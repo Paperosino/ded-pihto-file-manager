@@ -107,7 +107,7 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().watch_gate = WatchGate::default();
         let Some(serial) = self.rust().watch_serial.checked_add(1) else {
             self.set_watch_error(QString::from(
-                "Исчерпан счётчик наблюдения. Обновляйте каталог вручную.",
+                "Исчерпан счётчик наблюдения. Обновляйте папку вручную.",
             ));
             return;
         };
@@ -130,7 +130,7 @@ impl qobject::FolderModel {
             let mut stream=match result {
                 Ok(stream)=>stream,
                 Err(error)=>{
-                    let message=format!("Автообновление недоступно: {error}. Обновляйте каталог вручную (F5).");
+                    let message=format!("Автообновление недоступно: {error}. Обновляйте папку вручную (F5).");
                     let _=qt.queue(move |mut model| {
                         if !token.is_cancelled() && model.rust().watch_serial==serial {
                             model.as_mut().set_watch_error(QString::from(&message));
@@ -190,8 +190,8 @@ impl qobject::FolderModel {
                             model.as_mut().set_watching(false);
                             model.as_mut().set_watch_mechanism(QString::default());
                             let message=match event {
-                                Err(detail)=>format!("Автообновление остановлено: {detail}. Откройте каталог заново."),
-                                _=>"Наблюдаемый каталог перемещён, удалён или отключён. Откройте его заново.".into(),
+                                Err(detail)=>format!("Автообновление остановлено: {detail}. Откройте папку заново."),
+                                _=>"Наблюдаемая папка перемещена, удалена или отключена. Откройте её заново.".into(),
                             };
                             model.as_mut().set_watch_error(QString::from(&message));
                         }

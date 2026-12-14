@@ -1,5 +1,8 @@
 // Included inside SmokeProbe::check(), after the ordinary ready gate.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_GALLERY") == 1 && !m_galleryDone) {
+    static bool checking = false;
+    if (checking) return;
+    QScopedValueRollback<bool> dispatch(checking, true);
     static int stage = 0;
     static QElapsedTimer deadline;
     static QSharedPointer<QQuickItemGrabResult> frame;
@@ -24,6 +27,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_GALLERY") == 1 && !m_galleryDone
         if (auto* owner=root->findChild<QQuickItem*>("galleryView"))
             QMetaObject::invokeMethod(owner,"ensureItemVisible",Q_ARG(QVariant,QVariant::fromValue(item)));
         const QPointF scene = item->mapToScene(QPointF(item->width()/2, item->height()/2));
+        QMouseEvent move(QEvent::MouseMove, scene, scene, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(window, &move);
         QMouseEvent press(QEvent::MouseButtonPress, scene, scene, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
         QCoreApplication::sendEvent(window, &press);
         QMouseEvent release(QEvent::MouseButtonRelease, scene, scene, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
@@ -133,6 +138,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_GALLERY") == 1 && !m_galleryDone
         if (!composition || !pane || !size || !name || !pane->isVisible()
                 || name->property("text").toString()!=gallery->property("entryName").toString()
                 || size->property("value").toString().isEmpty()) { fail("metadata pane absent or stale"); return; }
+        auto* tip = size->findChild<QObject*>("gallerySizeTip");
+        const auto bytes = QFileInfo(QDir::homePath() + "/" + gallery->property("entryName").toString()).size();
+        const auto exact = QLocale().toString(bytes);
+        if (bytes <= 0 || size->property("exactSize").toString() != exact || !tip
+            || !tip->property("text").toString().contains(exact)) { fail("gallery exact byte tooltip"); return; }
         const auto previewRect=surface->mapRectToScene(surface->boundingRect());
         const auto paneRect=pane->mapRectToScene(pane->boundingRect());
         const auto compositionRect=composition->mapRectToScene(composition->boundingRect());
@@ -204,12 +214,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_GALLERY") == 1 && !m_galleryDone
     if(stage==8) {
         const QString updated=thumbnailReady(cursorUri,Qt::green);
         if(!mainReady(Qt::green) || updated.isEmpty() || updated==oldThumbnail) { tick(); return; }
-        QQuickItem* zoom=nullptr;
-        for(auto* item: gallery->findChildren<QQuickItem*>()) if(item->property("symbol").toString()=="add") zoom=item;
+        auto* zoom = gallery->findChild<QQuickItem*>("galleryZoomIn");
         stage=9; if(!click(zoom)) { fail("zoom button"); return; } tick(); return;
     }
     if(stage==9) {
         if(!gallery->property("panMode").toBool() || gallery->property("zoom").toDouble()<=1) { fail("explicit zoom"); return; }
+        static int beforeRefresh = -1;
+        if (beforeRefresh < 0) {
+            beforeRefresh = gallery->property("publicationEpoch").toInt();
+            QMetaObject::invokeMethod(model,"refresh");
+            tick(); return;
+        }
+        if (gallery->property("publicationEpoch").toInt() <= beforeRefresh
+            || gallery->property("publishing").toBool() || !mainReady(Qt::green)) { tick(); return; }
+        qInfo() << "PASS: gallery zoom survives refresh of the same identity";
         key(Qt::Key_0); stage=10; tick(); return;
     }
     if(stage==10) {

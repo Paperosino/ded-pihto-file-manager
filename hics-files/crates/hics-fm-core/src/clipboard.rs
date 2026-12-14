@@ -285,6 +285,26 @@ mod tests {
     use super::*;
     type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
     #[test]
+    fn plain_paths_are_not_shell_quoted_or_percent_encoded() -> Result<()> {
+        let paths = ["/я # %", "/a b", "/'quoted' \\path", "/literal%20space"];
+        let uris = paths
+            .iter()
+            .map(|p| Uri::from_absolute_bytes(p.as_bytes()))
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        for effect in [ClipboardEffect::Copy, ClipboardEffect::Cut] {
+            let encoded = FileClipboard::from_uris(uris.clone(), effect)?.encode()?;
+            assert_eq!(encoded.text, paths.join("\n"));
+            let parsed = parse_file_clipboard(FileClipboardOffer {
+                text: Some(encoded.text.as_bytes()),
+                ..Default::default()
+            })?;
+            assert_eq!(parsed.uris, uris);
+            assert_eq!(parsed.effect, ClipboardEffect::Copy);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn desktop_offers_match_literal_uri_bytes() -> Result<()> {
         let uri = Uri::from_absolute_bytes("/я # %\n".as_bytes())?;
         let expected = "file:///%D1%8F%20%23%20%25%0A";

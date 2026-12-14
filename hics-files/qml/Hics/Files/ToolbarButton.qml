@@ -45,7 +45,7 @@ Button {
         spacing: Theme.small
         MaterialIcon { visible: control.symbol.length > 0; symbol: control.symbol; color: control.contentColor; opacity: control.enabled ? 1 : 0.38 }
         Text {
-            visible: !control.compact
+            visible: !control.compact || !control.symbol.length
             text: control.text
             font: control.font
             color: control.contentColor

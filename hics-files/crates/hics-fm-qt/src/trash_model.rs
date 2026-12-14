@@ -24,7 +24,7 @@ mod qobject {
         /// Controller for the trash panel.
         #[qobject]
         #[qml_element]
-        /// JSON array of `{name, original, date, conflict}` entries.
+        /// JSON array of `{key, name, original, date, conflict}` entries.
         #[qproperty(QString, entries)]
         /// JSON array of human-readable problems found while reading the trash.
         #[qproperty(QString, problems)]
@@ -49,9 +49,11 @@ mod qobject {
         fn purge(self: Pin<&mut TrashModel>, name: &QString);
         /// Permanently remove every entry.
         #[qinvokable]
+        #[cxx_name = "emptyAll"]
         fn empty_all(self: Pin<&mut TrashModel>);
         /// Restore one entry under a fresh alternative name (occupied original).
         #[qinvokable]
+        #[cxx_name = "restoreWithAlternative"]
         fn restore_with_alternative(self: Pin<&mut TrashModel>, name: &QString);
         /// Absolute path of the home trash directory.
         #[qinvokable]
@@ -71,14 +73,21 @@ pub struct TrashModelRust {
     total_size: QString,
 }
 
+// The UI carries an opaque string, never a lossy filename or a JS number.
+// Include the trash root and the observed record identity across confirmation.
+fn entry_key(entry: &trash::TrashEntry) -> String {
+    serde_json::json!([entry.info_path.as_os_str().as_bytes(), entry.info_identity]).to_string()
+}
+
 /// One trash entry serialised for QML.
 fn entry_json(entry: &trash::TrashEntry) -> serde_json::Value {
     let display = entry.original.to_string_lossy().into_owned();
     serde_json::json!({
         "name": entry.name.to_string_lossy(),
+        "key": entry_key(entry),
         "original": display,
         // `conflict` tells the UI the recorded path is taken, so restore must ask.
-        "conflict": entry.original.exists(),
+        "conflict": entry.original.symlink_metadata().is_ok(),
         "date": entry.deletion_date,
     })
 }
@@ -129,40 +138,40 @@ fn read_trash() -> Result<(serde_json::Value, serde_json::Value), String> {
     Ok((serde_json::Value::Array(rows), serde_json::json!(problems)))
 }
 
-/// Find one entry by its object name across every visible trash.
-///
-/// The search covers the same locations the panel lists, so an entry shown from a
-/// per-mount trash can still be restored or purged. Names are compared as raw bytes.
-fn find_entry(name: &str) -> Result<trash::TrashEntry, String> {
-    let wanted = name.as_bytes();
+/// Re-read all visible locations and require the record selected in the panel.
+fn find_entry(key: &str) -> Result<trash::TrashEntry, String> {
     for location in trash::discover_all() {
         let Ok((entries, _)) = trash::list(&location) else { continue };
-        if let Some(entry) =
-            entries.into_iter().find(|entry| entry.name.as_os_str().as_bytes() == wanted)
-        {
+        if let Some(entry) = entries.into_iter().find(|entry| entry_key(entry) == key) {
             return Ok(entry);
         }
     }
-    Err(format!("Запись «{name}» больше не находится в корзине."))
+    Err(std::io::Error::from(std::io::ErrorKind::NotFound).to_string())
 }
 
 /// Alternative path next to the original: `name (restored).ext`, then numbered.
-fn alternative_path(original: &Path) -> PathBuf {
-    let parent = original.parent().unwrap_or(Path::new("/"));
-    let stem = original.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-    let extension = original.extension().map(|value| value.to_string_lossy().into_owned());
+fn alternative_path(original: &Path) -> std::io::Result<PathBuf> {
+    let parent = original.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
+    let stem = original.file_stem().ok_or(std::io::ErrorKind::InvalidInput)?;
     for counter in 1..=100 {
-        let suffix =
-            if counter == 1 { " (restored)".to_owned() } else { format!(" (restored {counter})") };
-        let candidate = match &extension {
-            Some(extension) => parent.join(format!("{stem}{suffix}.{extension}")),
-            None => parent.join(format!("{stem}{suffix}")),
-        };
-        if candidate.symlink_metadata().is_err() {
-            return candidate;
+        let mut leaf = stem.to_os_string();
+        if counter == 1 {
+            leaf.push(" (restored)");
+        } else {
+            leaf.push(format!(" (restored {counter})"));
+        }
+        if let Some(extension) = original.extension() {
+            leaf.push(".");
+            leaf.push(extension);
+        }
+        let candidate = parent.join(leaf);
+        match candidate.symlink_metadata() {
+            Ok(_) => {},
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(candidate),
+            Err(e) => return Err(e),
         }
     }
-    original.to_path_buf()
+    Err(std::io::ErrorKind::AlreadyExists.into())
 }
 
 impl qobject::TrashModel {
@@ -291,7 +300,7 @@ impl qobject::TrashModel {
         let name = name.to_string();
         self.run_job(move || {
             let entry = find_entry(&name)?;
-            let destination = alternative_path(&entry.original);
+            let destination = alternative_path(&entry.original).map_err(|e| e.to_string())?;
             trash::restore(&entry, &destination).map_err(|error| error.to_string())
         });
     }
@@ -300,29 +309,38 @@ impl qobject::TrashModel {
 #[cfg(test)]
 mod tests {
     use super::alternative_path;
-    use std::path::Path;
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
 
     #[test]
-    fn alternative_keeps_extension_and_avoids_taken_names() {
-        let dir = std::env::temp_dir().join(format!("dpfm-alt-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
-        let original = dir.join("report.txt");
-        let first = alternative_path(&original);
-        assert_eq!(first, dir.join("report (restored).txt"));
-        if std::fs::write(&first, b"x").is_err() {
-            return;
+    fn alternative_keeps_extension_and_avoids_taken_names() -> std::io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let original = dir.path().join("report.txt");
+        let first = alternative_path(&original)?;
+        assert_eq!(first, dir.path().join("report (restored).txt"));
+        std::os::unix::fs::symlink("missing", &first)?;
+        assert_eq!(alternative_path(&original)?, dir.path().join("report (restored 2).txt"));
+        for n in 2..=100 {
+            std::fs::write(dir.path().join(format!("report (restored {n}).txt")), b"x")?;
         }
-        let second = alternative_path(&original);
-        assert_eq!(second, dir.join("report (restored 2).txt"));
-        let _ = std::fs::remove_dir_all(&dir);
+        assert!(
+            matches!(alternative_path(&original), Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists)
+        );
+        Ok(())
     }
 
     #[test]
-    fn alternative_for_name_without_extension() {
-        let dir = std::env::temp_dir().join(format!("dpfm-alt2-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
-        let original: &Path = &dir.join("README");
-        assert_eq!(alternative_path(original), dir.join("README (restored)"));
-        let _ = std::fs::remove_dir_all(&dir);
+    fn alternative_for_name_without_extension() -> std::io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        for (name, expected) in [
+            (b"README".as_slice(), b"README (restored)".as_slice()),
+            (b"a\xff.\xfe", b"a\xff (restored).\xfe"),
+        ] {
+            assert_eq!(
+                alternative_path(&dir.path().join(OsStr::from_bytes(name)))?,
+                dir.path().join(OsStr::from_bytes(expected))
+            );
+        }
+        Ok(())
     }
 }

@@ -52,7 +52,7 @@
         </message>
         <message>
             <source>Could not create a directory column.</source>
-            <translation>Не удалось создать колонку каталога.</translation>
+            <translation>Не удалось создать колонку папки.</translation>
         </message>
         <message>
             <source>Choose an absolute local folder.</source>
@@ -123,7 +123,7 @@
         <name>CopyDialog</name>
         <message>
             <source>Copy to folder</source>
-            <translation>Копировать в каталог</translation>
+            <translation>Копировать в папку</translation>
         </message>
         <message>
             <source>unknown</source>
@@ -135,7 +135,7 @@
         </message>
         <message>
             <source>Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run.</source>
-            <translation>Не удалось зафиксировать выделение. Обновите каталог или уменьшите число выбранных элементов: не более 10 000 элементов и 4 МиБ данных за запуск.</translation>
+            <translation>Не удалось зафиксировать выделение. Обновите папку или уменьшите число выбранных элементов: не более 10 000 элементов и 4 МиБ данных за запуск.</translation>
         </message>
         <message>
             <source>Files, folders and symbolic links are copied. Existing objects are never overwritten.</source>
@@ -155,7 +155,7 @@
         </message>
         <message>
             <source>Home folder</source>
-            <translation>Домашний каталог</translation>
+            <translation>Домашняя папка</translation>
         </message>
         <message>
             <source>Create folder here</source>
@@ -191,7 +191,7 @@
         </message>
         <message>
             <source>Folder auto-refresh: polling</source>
-            <translation>Автообновление каталога: опрос</translation>
+            <translation>Автообновление папки: опрос</translation>
         </message>
         <message>
             <source>Cancelling…</source>
@@ -1132,7 +1132,7 @@
         </message>
         <message>
             <source>Rename</source>
-            <translation>Переименование</translation>
+            <translation>Переименовать</translation>
         </message>
         <message>
             <source>Create folder</source>
@@ -1180,7 +1180,7 @@
         </message>
         <message>
             <source>Reading folder…</source>
-            <translation>Чтение каталога…</translation>
+            <translation>Чтение папки…</translation>
         </message>
         <message>
             <source>Preparing clipboard…</source>
@@ -1192,7 +1192,7 @@
         </message>
         <message>
             <source>Refreshing folder…</source>
-            <translation>Обновление каталога…</translation>
+            <translation>Обновление папки…</translation>
         </message>
         <message>
             <source>Selected: %1 of %2 · auto-refresh by polling</source>
@@ -1272,7 +1272,7 @@
         </message>
         <message>
             <source>The destination is full.</source>
-            <translation>Каталог назначения заполнен.</translation>
+            <translation>Папка назначения заполнена.</translation>
         </message>
         <message>
             <source>The selected entry could not be deleted permanently.</source>
@@ -2372,7 +2372,7 @@ Last observed location: %2
         </message>
         <message>
             <source>The source object has no verified identity. Cancel, refresh the folder (F5) and select the object again.</source>
-            <translation>Нет проверенной идентичности исходного объекта. Отмените ввод, обновите каталог (F5) и выберите объект заново.</translation>
+            <translation>Нет проверенной идентичности исходного объекта. Отмените ввод, обновите папку (F5) и выберите объект заново.</translation>
         </message>
         <message>
             <source>Remove bidirectional control characters from the new name. Ordinary Arabic and Hebrew letters are allowed.</source>
@@ -2396,7 +2396,7 @@ Last observed location: %2
         </message>
         <message>
             <source>The destination folder is not valid.</source>
-            <translation>Некорректный каталог назначения.</translation>
+            <translation>Некорректный папку назначения.</translation>
         </message>
         <message>
             <source>The search text is too long.</source>
@@ -2404,12 +2404,12 @@ Last observed location: %2
         </message>
         <message>
             <source>The folder is still loading. Try again in a moment.</source>
-            <translation>Каталог ещё загружается. Повторите через мгновение.</translation>
+            <translation>Папка ещё загружается. Повторите через мгновение.</translation>
         </message>
         <message>
             <source>"%1" has left the folder since it was listed.</source>
             <extracomment>%1 is the object's displayed name.</extracomment>
-            <translation>«%1» больше нет в каталоге с момента показа.</translation>
+            <translation>«%1» больше нет в папке с момента показа.</translation>
         </message>
         <message>
             <source>An object with this name already exists in the destination: %1</source>
@@ -2577,27 +2577,27 @@ Details: %2</source>
         </message>
         <message>
             <source>You do not have permission to rename items in this folder.</source>
-            <translation>Нет прав на переименование в этом каталоге.</translation>
+            <translation>Нет прав на переименование в этой папке.</translation>
         </message>
         <message>
             <source>You do not have permission to create a folder here.</source>
-            <translation>Нет прав на создание папки в этом каталоге.</translation>
+            <translation>Нет прав на создание папки в этой папке.</translation>
         </message>
         <message>
             <source>The source changed or its identity could not be confirmed. The rename was refused. Your draft was kept; cancel editing, refresh the folder and select the object again.</source>
-            <translation>Исходный объект изменился или его идентичность не подтверждена. Переименование отклонено. Черновик сохранён; отмените ввод, обновите каталог и выберите объект заново.</translation>
+            <translation>Исходный объект изменился или его идентичность не подтверждена. Переименование отклонено. Черновик сохранён; отмените ввод, обновите папку и выберите объект заново.</translation>
         </message>
         <message>
             <source>The item no longer exists. Cancel editing and refresh the folder.</source>
-            <translation>Элемент больше не существует. Отмените редактирование и обновите каталог.</translation>
+            <translation>Элемент больше не существует. Отмените редактирование и обновите папку.</translation>
         </message>
         <message>
             <source>The outcome of operation %1 is unconfirmed. Files may have changed. Cancel editing and refresh the folder. %2</source>
-            <translation>Результат операции %1 не подтверждён. Файлы могли измениться. Отмените редактирование и обновите каталог. %2</translation>
+            <translation>Результат операции %1 не подтверждён. Файлы могли измениться. Отмените редактирование и обновите папку. %2</translation>
         </message>
         <message>
             <source>The engine did not confirm the outcome. Files may have changed. Cancel editing and refresh the folder. %1</source>
-            <translation>Движок не подтвердил результат. Файлы могли измениться. Отмените редактирование и обновите каталог. %1</translation>
+            <translation>Движок не подтвердил результат. Файлы могли измениться. Отмените редактирование и обновите папку. %1</translation>
         </message>
         <message>
             <source>The journal needs recovery. No new file change was started.</source>

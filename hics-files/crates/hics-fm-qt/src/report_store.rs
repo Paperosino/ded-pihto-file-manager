@@ -47,7 +47,7 @@ pub(crate) fn save(report: &Value, directory: &Path) -> io::Result<Saved> {
     {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "Каталог отчётов должен быть приватным обычным каталогом, а не ссылкой. Существующий файл не изменён.",
+            "Для отчётов нужна обычная приватная папка, а не ссылка. Существующий файл не изменён.",
         ));
     }
     let mut temporary = tempfile::NamedTempFile::new_in(directory)?;
@@ -93,7 +93,7 @@ pub(crate) fn load(directory: &Path) -> io::Result<Option<Loaded>> {
     let metadata = dir.metadata()?;
     if metadata.uid() != uid || metadata.permissions().mode() & 0o077 != 0 {
         return Err(invalid(
-            "Каталог сохранённого отчёта должен принадлежать пользователю и быть приватным.",
+            "Папка сохранённого отчёта должна принадлежать пользователю и быть приватной.",
         ));
     }
     // SAFETY: dir owns a live directory fd; the fixed NUL-terminated name is not user input.

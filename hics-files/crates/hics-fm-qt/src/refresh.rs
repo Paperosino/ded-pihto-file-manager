@@ -302,7 +302,7 @@ impl qobject::FolderModel {
                                 model.as_mut().start_listing(uri);
                             }
                             model.as_mut().set_error(QString::from(
-                                "Ошибка согласования модели. Каталог перечитывается.",
+                                "Ошибка согласования модели. Папка перечитывается.",
                             ));
                             return;
                         }
@@ -356,7 +356,7 @@ impl qobject::FolderModel {
                                 model.as_mut().start_listing(uri);
                             }
                             model.as_mut().set_error(QString::from(
-                                "Ошибка обновления строк. Каталог перечитывается.",
+                                "Ошибка обновления строк. Папка перечитывается.",
                             ));
                             return;
                         }
@@ -393,7 +393,7 @@ impl qobject::FolderModel {
                             .as_mut()
                             .set_listing_failure(QString::from(listing_failure_kind(&error)));
                         model.as_mut().set_error(QString::from(&format!(
-                            "Не удалось обновить каталог; показан предыдущий снимок: {error}"
+                            "Не удалось обновить папку; показан предыдущий снимок: {error}"
                         )));
                     },
                 }

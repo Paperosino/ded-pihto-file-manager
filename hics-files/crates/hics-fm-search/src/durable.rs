@@ -96,6 +96,9 @@ fn reopen(
     if !dir.symlink_metadata()?.is_dir() || !owned(dir) {
         return Err("unsafe index".into());
     }
+    if dir.join(RESCAN).try_exists()? {
+        return Err("event stream lost; rebuild root".into());
+    }
     let directory = fs::File::open(dir)?;
     if directory.metadata()?.mode() & 0o777 != 0o700 {
         directory.set_permissions(fs::Permissions::from_mode(0o700))?;
@@ -459,12 +462,59 @@ pub(super) struct Changes {
     _watcher: notify::RecommendedWatcher,
     events: std::sync::mpsc::Receiver<()>,
 }
+const RESCAN: &str = ".rescan";
+
+/// Persist loss before coalescing wakeups. A stale subscription can only mark
+/// the generation it was attached to, never the replacement at the same path.
+fn needs_wake(slot: &fs::File, event: notify::Result<notify::Event>) -> bool {
+    use rustix::fs::{Mode, OFlags, openat};
+    match event {
+        Ok(ev) if !ev.need_rescan() => !matches!(ev.kind, notify::EventKind::Access(_)),
+        _ => {
+            if let Err(err) = openat(
+                slot,
+                RESCAN,
+                OFlags::CREATE | OFlags::EXCL | OFlags::WRONLY,
+                Mode::RUSR | Mode::WUSR,
+            ) {
+                if err != rustix::io::Errno::EXIST {
+                    eprintln!("search rescan marker unavailable: {err}");
+                }
+            }
+            true
+        },
+    }
+}
+
+#[test]
+fn lost_events_invalidate_only_the_affected_generation() -> Result<()> {
+    use notify::{Event, EventKind, event::Flag};
+    let root = tempfile::tempdir()?;
+    let cache = tempfile::tempdir()?;
+    fs::write(root.path().join("entry"), b"data")?;
+    let scan = || obtain(root.path(), cache.path(), false, false, false, &|| false);
+    assert!(!scan()?.reused);
+    let slot = fs::File::open(cache.path().join("catalog-v3"))?;
+    assert!(!needs_wake(&slot, Ok(Event::new(EventKind::Access(notify::event::AccessKind::Any)))));
+    assert!(scan()?.reused);
+    for event in [
+        Ok(Event::new(EventKind::Other).set_flag(Flag::Rescan)),
+        Err(notify::Error::generic("queue lost")),
+    ] {
+        let current = fs::File::open(cache.path().join("catalog-v3"))?;
+        assert!(needs_wake(&current, event));
+        assert!(!scan()?.reused);
+        assert!(scan()?.reused);
+    }
+    Ok(())
+}
+
 impl Changes {
     pub(super) fn attach(base: &Path, full: bool, cancel: &impl Fn() -> bool) -> Result<Self> {
         use notify::{RecursiveMode, Watcher};
         let _lock = exclusive(base)?;
         let slot = base.join(if full { "text-v3" } else { "catalog-v3" });
-        let index = Index::open_in_dir(slot)?;
+        let index = Index::open_in_dir(&slot)?;
         let record: Record =
             serde_json::from_str(&index.load_metas()?.payload.ok_or("missing payload")?)?;
         if record.version != VERSION || record.cursor.is_some() {
@@ -473,11 +523,10 @@ impl Changes {
         let (tx, events) = std::sync::mpsc::sync_channel(1);
         let signal = tx.clone();
         let owner = std::thread::current();
+        let watched_slot = fs::File::open(&slot)?;
         let mut watcher =
             notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-                if event.is_ok_and(|ev| {
-                    matches!(ev.kind, notify::EventKind::Access(_)) && !ev.need_rescan()
-                }) {
+                if !needs_wake(&watched_slot, event) {
                     return;
                 }
                 use std::sync::mpsc::TrySendError;

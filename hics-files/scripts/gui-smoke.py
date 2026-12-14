@@ -279,6 +279,14 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if raw_rename:
         with open(os.fsencode(home) + b"/raw-\xff.txt", "wb") as source:
             source.write(b"raw rename contents")
+    restore_probe = os.environ.get("HICS_FM_SMOKE_RESTORE") == "1"
+    if restore_probe:
+        trash = private / "data/Trash"
+        for sub in (trash, trash / "files", trash / "info"):
+            sub.mkdir(mode=0o700, parents=True)
+        (trash / "files/file2.txt").write_bytes(b"recovered bytes")
+        (trash / "info/file2.txt.trashinfo").write_text(
+            f"[Trash Info]\nPath={home}/file2.txt\nDeletionDate=2026-01-01T10:00:00\n")
     environment = dict(os.environ)
     if environment.get("HICS_FM_SMOKE_PROPERTIES") == "1":
         import grp
@@ -1034,7 +1042,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print("PASS: stable refresh/cursor/selection/scroll, failure snapshot/recovery and own-copy automatic refresh without reset")
         if watch_probe:
             print("PASS: external namespace/replacement and moved-directory detection via " + ("real polling fallback" if poll_probe else "real inotify") + ", without F5; automatic recovery after return")
-    removed = 2 if trash_probe else 1 if move_probe or os.environ.get("HICS_FM_SMOKE_FILTER_RETAIN") == "1" else 0
+    if restore_probe:
+        assert (home / "file2.txt").read_bytes() == b"second file"
+        assert (home / "file2 (restored).txt").read_bytes() == b"recovered bytes"
+        assert not list((trash / "files").iterdir()) and not list((trash / "info").iterdir())
+        print("PASS: occupied original preserved and alternative restored after explicit action")
+    removed = -1 if restore_probe else 2 if trash_probe else 1 if move_probe or os.environ.get("HICS_FM_SMOKE_FILTER_RETAIN") == "1" else 0
     if os.environ.get("HICS_FM_SMOKE_FILTER_RETAIN") == "1":
         assert not (home / "file2.txt").exists(), "the owned hidden-deletion fixture must be removed"
         assert (home / "file10.txt").is_file() and (home / folder_name).is_dir()

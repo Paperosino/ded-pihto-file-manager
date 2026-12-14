@@ -194,8 +194,8 @@ pub const DEFAULT_BINDINGS: &[Binding] = &[
     Binding { command: Command::PasteAs, primary: Chord::new("Ctrl+Shift+V"), alternative: None },
     Binding {
         command: Command::PasteIntoFolder,
-        primary: Chord::new("Ctrl+Alt+V"),
-        alternative: None,
+        primary: Chord::new("Ctrl+Shift+Insert"),
+        alternative: Some(Chord::new("Ctrl+Alt+V")),
     },
     Binding {
         command: Command::Trash,
@@ -346,24 +346,13 @@ mod tests {
     use super::*;
 
     /// REQ-KBD-006 and REQ-KBD-007: no default binding may use Meta, and no primary may
-    /// be Ctrl+Alt. The table in §7 violates both on purpose in one place (`Paste into
-    /// folder` is Ctrl+Alt+V), so this test documents the spec's own exception.
+    /// be Ctrl+Alt. Keep the §7 chord only as an alternative.
     #[test]
     fn the_default_table_has_no_forbidden_modifiers() {
         let violations = validate(DEFAULT_BINDINGS);
-        // `Ctrl+Alt+V` is the spec's own row for "paste into folder", and it is marked as
-        // a non-single action; it is the only permitted Ctrl+Alt primary.
-        let ctrl_alt: Vec<_> = violations
-            .iter()
-            .filter(|violation| matches!(violation, Violation::CtrlAltPrimary(..)))
-            .collect();
-        assert_eq!(ctrl_alt.len(), 1, "only the documented exception: {violations:?}");
         assert!(
-            matches!(
-                ctrl_alt.first(),
-                Some(Violation::CtrlAltPrimary(Command::PasteIntoFolder, _))
-            ),
-            "{ctrl_alt:?}"
+            !violations.iter().any(|v| matches!(v, Violation::CtrlAltPrimary(..))),
+            "{violations:?}"
         );
         assert!(
             !violations.iter().any(|violation| matches!(violation, Violation::MetaUsed(..))),

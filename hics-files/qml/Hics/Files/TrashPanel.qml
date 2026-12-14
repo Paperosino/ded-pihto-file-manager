@@ -24,14 +24,9 @@ Dialog {
     readonly property var problems: {
         try { return JSON.parse(trashModel.problems) } catch (error) { return [] }
     }
-    // Identity of the row the user acted on: its position in the snapshot plus the
-    // percent-encoded raw name. Never the display name — two different byte sequences
-    // can render identically, and the spec stores names as raw bytes.
-    /// The trash file name of the entry the user asked to act on. The backend addresses
-    /// trash entries by this name, so it is what every restore/purge call takes.
-    property string pendingName: ""
+    // Opaque record key. Display names may collide across mounts and raw byte sequences.
+    property string pendingKey: ""
     property string pendingOriginal: ""
-    property bool confirmingEmpty: false
 
     parent: Overlay.overlay
     anchors.centerIn: parent
@@ -40,7 +35,7 @@ Dialog {
     padding: 0
     modal: true
     closePolicy: Popup.CloseOnEscape
-    onOpened: { confirmingEmpty = false; trashModel.refresh(); closeButton.forceActiveFocus() }
+    onOpened: { trashModel.refresh(); closeButton.forceActiveFocus() }
     onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
 
     font.family: Theme.fontFamily
@@ -127,6 +122,7 @@ Dialog {
 
                 delegate: Rectangle {
                     id: row
+                    required property int index
                     required property var modelData
                     width: entryList.width
                     height: 64
@@ -176,19 +172,17 @@ Dialog {
                         ToolbarButton {
                             objectName: "trashRestore-" + row.index
                             text: qsTr("Restore")
-                            compact: true
+                            symbol: "undo"
+                            compact: row.width < 480
                             enabled: !trashModel.busy
                             onClicked: {
-                                // The backend identifies a trash entry by its file name in
-                                // the trash directory; the model's JSON carries `name`, not
-                                // `index`/`key`, and `restore` takes two arguments
-                                // (name, alternative). Passing anything else is a TypeError.
-                                panel.pendingName = row.modelData.name
+                                // Preserve the exact trash record across confirmation.
+                                panel.pendingKey = row.modelData.key
                                 panel.pendingOriginal = row.modelData.original
                                 if (row.modelData.conflict === true) {
                                     conflictDialog.open()
                                 } else {
-                                    trashModel.restore(panel.pendingName, "")
+                                    trashModel.restore(panel.pendingKey, "")
                                 }
                             }
                         }
@@ -197,10 +191,12 @@ Dialog {
                             // Permanent removal is never a single click (REQ-OPS-062):
                             // it opens the confirmation with this object named.
                             text: qsTr("Delete forever…")
+                            symbol: "delete_forever"
+                            contentColor: Theme.error
                             compact: true
                             enabled: !trashModel.busy
                             onClicked: {
-                                panel.pendingName = row.modelData.name
+                                panel.pendingKey = row.modelData.key
                                 panel.pendingOriginal = row.modelData.original
                                 purgeDialog.open()
                             }
@@ -245,7 +241,9 @@ Dialog {
             }
             ToolbarButton {
                 objectName: "trashEmptyButton"
-                text: panel.confirmingEmpty ? qsTr("Empty the trash permanently") : qsTr("Empty the trash…")
+                text: qsTr("Empty the trash…")
+                symbol: "delete_forever"
+                contentColor: Theme.error
                 enabled: trashModel.count > 0 && !trashModel.busy
                 // Emptying the trash is destructive and needs the confirmation dialog;
                 // toggling a label alone left the action with no effect at all.
@@ -254,6 +252,7 @@ Dialog {
             ToolbarButton {
                 id: closeButton
                 objectName: "trashPanelClose"
+                Layout.leftMargin: Theme.spaceM
                 text: qsTr("Close")
                 onClicked: panel.close()
             }
@@ -263,6 +262,7 @@ Dialog {
     // Second step of emptying: the button above only arms the action.
     Dialog {
         id: confirmEmpty
+        onOpened: emptyCancel.forceActiveFocus()
         objectName: "trashEmptyConfirm"
         parent: Overlay.overlay
         anchors.centerIn: parent
@@ -283,11 +283,13 @@ Dialog {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: Theme.spaceS
-                ToolbarButton { text: qsTr("Cancel"); onClicked: confirmEmpty.close() }
+                ToolbarButton { id: emptyCancel; text: qsTr("Cancel"); onClicked: confirmEmpty.close() }
                 ToolbarButton {
                     objectName: "trashEmptyConfirmButton"
+                    contentColor: Theme.error
+                    symbol: "delete_forever"
                     text: qsTr("Clear")
-                    onClicked: { confirmEmpty.close(); panel.confirmingEmpty = false; trashModel.emptyAll() }
+                    onClicked: { confirmEmpty.close(); trashModel.emptyAll() }
                 }
             }
         }
@@ -326,7 +328,7 @@ Dialog {
                     text: qsTr("Delete forever")
                     onClicked: {
                         purgeDialog.close()
-                        trashModel.purge(panel.pendingName)
+                        trashModel.purge(panel.pendingKey)
                     }
                 }
             }
@@ -364,7 +366,7 @@ Dialog {
                     text: qsTr("Under a new name")
                     onClicked: {
                         conflictDialog.close()
-                        trashModel.restoreWithAlternative(panel.pendingName)
+                        trashModel.restoreWithAlternative(panel.pendingKey)
                     }
                 }
             }

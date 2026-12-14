@@ -55,7 +55,9 @@ FocusScope {
         pendingEpoch = -1
         if (!keepPreview) ++thumbnailRevision
         publishing = false
-        if (!keepPreview) syncPreview()
+        // Reload pixels after publication, but keep the viewport when the
+        // previously captured item still resolves to the same source.
+        if (!keepPreview) syncPreview(cursor >= 0 && currentSourceSnapshot === directoryModel.rowSourceSnapshot(cursor))
     }
     function completeEntryEdit(owner, row) {
         if (!owner || owner !== directoryModel) return
@@ -87,16 +89,18 @@ FocusScope {
     signal propertiesRequested(int row)
     signal contextMenuRequested(int row, real sceneX, real sceneY)
 
-    function syncPreview() {
+    function syncPreview(keepPosition) {
         // Clear pixels before updating identifying fields. PreviewModel also rejects
         // cancelled generations; a late reply cannot relabel the previous picture.
         preview.cancel()
         picture.source = ""
         imageFailed = false
-        zoom = 1
-        panMode = false
-        canvas.contentX = 0
-        canvas.contentY = 0
+        if (!keepPosition) {
+            zoom = 1
+            panMode = false
+            canvas.contentX = 0
+            canvas.contentY = 0
+        }
         const valid = !publishing && !directoryModel.busy && !directoryModel.refreshing && currentIndex >= 0 && currentIndex < directoryModel.count
         currentSourceSnapshot = valid ? directoryModel.rowSourceSnapshot(currentIndex) : ""
         entryUri = valid ? directoryModel.rowUri(currentIndex) : ""
@@ -241,7 +245,7 @@ FocusScope {
             Item { Layout.fillWidth: true }
             ToolbarButton { text: qsTr("Zoom and pan"); symbol: "zoom_in"; compact: true; checkable: true; checked: gallery.panMode; enabled: gallery.imageReady; onClicked: { gallery.panMode = checked; if (!checked) gallery.zoom = 1 } }
             ToolbarButton { text: qsTr("Zoom out"); symbol: "remove"; compact: true; enabled: gallery.imageReady && gallery.zoom > 1; onClicked: gallery.changeZoom(0.8) }
-            ToolbarButton { text: qsTr("Zoom in"); symbol: "add"; compact: true; enabled: gallery.imageReady && gallery.zoom < 8; onClicked: gallery.changeZoom(1.25) }
+            ToolbarButton { objectName: "galleryZoomIn"; text: qsTr("Zoom in"); symbol: "add"; compact: true; enabled: gallery.imageReady && gallery.zoom < 8; onClicked: gallery.changeZoom(1.25) }
             ToolbarButton { text: qsTr("Fit"); enabled: gallery.imageReady; onClicked: { gallery.zoom = 1; canvas.contentX = 0; canvas.contentY = 0 } }
         }
         GridLayout {
@@ -365,6 +369,13 @@ FocusScope {
                         }
                         PropertyField {
                             objectName: "galleryMetadataSize"
+                            readonly property string exactSize: gallery.metadataCard ? Format.exactBytesText(gallery.metadataCard.sizeBytes) : ""
+                            HoverHandler { id: gallerySizeHover }
+                            MetadataTip {
+                                objectName: "gallerySizeTip"
+                                visible: gallerySizeHover.hovered && parent.exactSize.length > 0
+                                text: qsTranslate("PropertiesDialog", "%1 (%2 bytes)").arg(parent.value).arg(parent.exactSize)
+                            }
                             Layout.fillWidth: true
                             label: qsTr("Size")
                             value: gallery.metadataCard ? Format.dataSizeText(gallery.metadataCard.sizeBytes) : ""

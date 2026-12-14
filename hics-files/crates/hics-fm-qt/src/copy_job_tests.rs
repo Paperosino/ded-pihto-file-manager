@@ -80,7 +80,7 @@ async fn destination_replacement_stops_remaining_batch() -> Result<(), Box<dyn E
     replacement_result?;
     assert!(replaced);
     assert_eq!((report.phase, report.processed, report.failed, report.copied), (5, 1, 1, 0));
-    assert!(report.error.contains("Каталог назначения изменился"));
+    assert!(report.error.contains("Папка назначения изменилась"));
     assert!(engine.recovery_report().await?.pending.is_empty());
     let records = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
     let records: Vec<Value> =

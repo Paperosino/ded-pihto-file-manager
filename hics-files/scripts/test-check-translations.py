@@ -29,6 +29,12 @@ class CatalogGateTests(unittest.TestCase):
             gate.check_catalog(path, "", problems)
             return problems
 
+    def test_glossary(self):
+        for source, wrong in (("Open folder", "Открыть каталог"), ("Copy…", "Скопировать…"),
+                              ("Merge", "Слить"), ("Location", "Локация")):
+            self.assertTrue(self.check(message(source, wrong), "ru_RU"))
+        self.assertEqual(self.check(message("Open folder", "Открыть папку"), "ru_RU"), [])
+
     def test_media_and_archive_commands_have_distinct_infinitives(self):
         good = message("Eject", "Извлечь") + message("Extract here", "Распаковать сюда")
         self.assertEqual(self.check(good, "ru_RU"), [])

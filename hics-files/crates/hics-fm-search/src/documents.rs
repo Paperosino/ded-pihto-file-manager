@@ -152,6 +152,19 @@ mod tests {
     use lopdf::{Document, Stream, dictionary};
     use std::io::Write;
     fn pdf() -> Result<Vec<u8>> {
+        pdf_pages(1)
+    }
+
+    #[test]
+    fn large_pdf_has_a_page_budget_and_honours_cancellation() -> Result<()> {
+        let pdf = pdf_pages(500)?;
+        assert!(extract("pdf", &pdf, &|| true).is_none());
+        let text = extract("pdf", &pdf, &|| false).ok_or("missing pdf text")?;
+        assert_eq!(text.matches("findable").count(), 200);
+        Ok(())
+    }
+
+    fn pdf_pages(count: u32) -> Result<Vec<u8>> {
         let mut doc = Document::with_version("1.5");
         let pages = doc.new_object_id();
         let font=doc.add_object(dictionary!{"Type"=>"Font","Subtype"=>"Type1","BaseFont"=>"Helvetica","Encoding"=>"WinAnsiEncoding"});
@@ -159,10 +172,10 @@ mod tests {
             dictionary! {},
             b"BT /F1 12 Tf 10 10 Td (findable) Tj ET".to_vec(),
         ));
-        let page=doc.add_object(dictionary!{"Type"=>"Page","Parent"=>pages,"MediaBox"=>vec![0.into(),0.into(),612.into(),792.into()],"Resources"=>dictionary!{"Font"=>dictionary!{"F1"=>font}},"Contents"=>contents});
+        let kids: Vec<lopdf::Object> = (0..count).map(|_| doc.add_object(dictionary!{"Type"=>"Page","Parent"=>pages,"MediaBox"=>vec![0.into(),0.into(),612.into(),792.into()],"Resources"=>dictionary!{"Font"=>dictionary!{"F1"=>font}},"Contents"=>contents}).into()).collect();
         doc.objects.insert(
             pages,
-            dictionary! {"Type"=>"Pages","Kids"=>vec![page.into()],"Count"=>1}.into(),
+            dictionary! {"Type"=>"Pages","Kids"=>kids,"Count"=>i64::from(count)}.into(),
         );
         let catalog = doc.add_object(dictionary! {"Type"=>"Catalog","Pages"=>pages});
         doc.trailer.set("Root", catalog);

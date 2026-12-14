@@ -1108,6 +1108,7 @@ ApplicationWindow {
         }
         Label {
             Layout.fillWidth: true
+            objectName: "folderErrorBanner"
             readonly property bool explained: !folder.count && ["missing", "denied", "timeout", "stale", "disconnected"].includes(folder.listingFailure)
             visible: text.length > 0
             text: (!explained && folder.error) || folder.clipboardError || folder.watchError

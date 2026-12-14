@@ -38,6 +38,7 @@ PLACEHOLDER = re.compile(r"%L?(?:[1-9][0-9]?|n)")
 
 # REQ-I18N-038/040: forbidden Russian renderings per the normative glossary.
 FORBIDDEN = [
+    (re.compile(r"\bкаталог", re.I), "«каталог» — используйте «папка» (REQ-I18N-040)"),
     (re.compile(r"директори", re.I), "«директория» — используйте «папка» (REQ-I18N-040)"),
     (re.compile(r"\bмусор", re.I), "«мусор» — используйте «корзина» (REQ-I18N-038)"),
     (re.compile(r"\bслить", re.I), "«слить» — используйте «дополнить» (REQ-I18N-038)"),
@@ -144,8 +145,26 @@ def check_catalog(path: Path, language: str, problems: list[str]) -> int:
                 if pattern.search(translation):
                     problems.append(f"{path}: {translation!r} uses {hint}")
             # Check the action verb, including menu mnemonics and ellipses.
-            action = source.replace("&", "").strip().casefold()
+            action = source.replace("&", "").strip().casefold().replace("…", "...")
             label = translation.replace("&", "").strip().casefold()
+            # Match complete action labels, not substrings in descriptive sentences.
+            terms = {"file": "файл", "folder": "папка", "trash": "корзина", "bookmark": "закладка",
+                     "search": "поиск", "filter": "фильтр", "copy": "копировать", "cut": "вырезать",
+                     "paste": "вставить", "move": "переместить", "rename": "переименовать",
+                     "properties": "свойства", "permissions": "права", "owner": "владелец",
+                     "size": "размер", "undo": "отменить", "redo": "повторить", "skip": "пропустить",
+                     "overwrite": "заменить", "path": "путь", "location": "расположение",
+                     "mount": "смонтировать", "resume": "возобновить", "merge": "дополнить"}
+            term = terms.get(action.rstrip("."))
+            context = contexts.get(message, "")
+            if action == "cut" and context in {"FileDelegate", "FolderTree", "GalleryView", "ColumnsView", "HicsFileManager"} and label == "вырезано":
+                term = label  # state badge
+            if action == "rename" and context in {"NewFolderEditor", "RecoveryDialog"}:
+                term = "переименование"  # dialog title
+            if action == "permissions" and label == "права доступа":
+                term = label
+            if term and label.rstrip("….") != term:
+                problems.append(f"{path}: {source!r} must be «{term}», got {translation!r}")
             for verb, expected in (("eject", "извлечь"), ("extract", "распаковать")):
                 if re.match(rf"^{verb}\b", action) and not re.match(rf"^{expected}\b", label):
                     problems.append(f"{path}: '{verb}' must be «{expected}», got {translation!r}")

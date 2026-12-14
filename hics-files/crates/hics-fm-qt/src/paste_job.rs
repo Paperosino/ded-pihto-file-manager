@@ -178,7 +178,7 @@ impl qobject::PasteJob {
                 let uris = parse_uris(&uris)?;
                 let fresh_target = observe(target.uri.clone(), &context, true).await?;
                 if !target.expected.zip(fresh_target.expected).is_some_and(|(expected, actual)|expected.matches_observation(actual)) {
-                    return Err("Каталог назначения изменился. Вставка остановлена.".into());
+                    return Err("Папка назначения изменилась. Вставка остановлена.".into());
                 }
                 let mut sources = Vec::with_capacity(uris.len());
                 // Freeze every source before the first namespace mutation.

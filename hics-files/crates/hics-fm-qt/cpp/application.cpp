@@ -1496,6 +1496,50 @@ void SmokeProbe::check() {
     // Trash flow proof (REQ-OPS-060/062): Delete moves the selection to the freedesktop
     // trash, Shift+Delete opens the confirmation dialog and permanently removes the file
     // only after the explicit confirm button is pressed.
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RESTORE") && m_trashStage < 5) {
+        QTimer::singleShot(40, this, &SmokeProbe::check);
+        auto* panel = root->findChild<QObject*>("trashPanel");
+        auto* conflict = root->findChild<QObject*>("trashRestoreConflict");
+        auto* list = root->findChild<QQuickItem*>("trashPanelList");
+        if (!panel || !list || !conflict) { QCoreApplication::exit(474); return; }
+        if (m_trashStage == 0) {
+            m_trashStage = 1;
+            QMetaObject::invokeMethod(root->findChild<QObject*>("trashButton"), "click");
+            return;
+        }
+        if (m_trashStage == 1) {
+            if (!panel->property("opened").toBool() || !list->property("count").toInt()) return;
+            QQuickItem* row = nullptr;
+            QMetaObject::invokeMethod(list,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,row),Q_ARG(int,0));
+            auto* restore = row ? row->findChild<QQuickItem*>("trashRestore-0") : nullptr;
+            if (!restore || !restore->isEnabled()) return;
+            QQmlExpression original(qmlContext(row), row, "modelData.original");
+            if (original.evaluate().toString() != QDir::homePath()+"/file2.txt") {
+                qWarning() << "not the isolated restore fixture";
+                QCoreApplication::exit(476); return;
+            }
+            m_trashStage = 2;
+            if (!restore->isVisible() || restore->width() <= 0 || restore->property("symbol").toString() != "undo") {
+                QCoreApplication::exit(478); return;
+            }
+            const auto pos = restore->mapToScene(QPointF(restore->width()/2, restore->height()/2));
+            QMouseEvent move(QEvent::MouseMove, pos, pos, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+            QMouseEvent press(QEvent::MouseButtonPress, pos, pos, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+            QMouseEvent release(QEvent::MouseButtonRelease, pos, pos, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+            for (auto* event : {&move, &press, &release}) QCoreApplication::sendEvent(window, event);
+            return;
+        }
+        if (m_trashStage == 2) {
+            if (!conflict->property("opened").toBool()) return;
+            if (QFileInfo::exists(QDir::homePath()+"/file2 (restored).txt")) { QCoreApplication::exit(475); return; }
+            m_trashStage = 3;
+            QMetaObject::invokeMethod(root->findChild<QObject*>("trashRestoreAlternative"), "click");
+            return;
+        }
+        if (list->property("count").toInt() || model->property("count").toInt() != m_expected+1) return;
+        ++m_expected;
+        m_trashStage = 5;
+    }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH") == 1 && m_trashStage < 5) {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* view = root->findChild<QQuickItem*>("folderView");
@@ -1578,7 +1622,41 @@ void SmokeProbe::check() {
                 QCoreApplication::exit(469); return;
             }
             std::fprintf(stderr, "PASS: confirmed permanent deletion removed the file\n");
+            m_trashStage = 4;
+            auto* button = root->findChild<QQuickItem*>("trashButton");
+            if (!button || !QMetaObject::invokeMethod(button, "click")) { QCoreApplication::exit(470); return; }
+        }
+        if (m_trashStage == 4) {
+            auto* panel = root->findChild<QObject*>("trashPanel");
+            auto* empty = root->findChild<QQuickItem*>("trashEmptyButton");
+            auto* confirm = root->findChild<QObject*>("trashEmptyConfirm");
+            auto* trash = root->findChild<QObject*>("trashModel");
+            if (!trash || trash->metaObject()->indexOfMethod("emptyAll()") < 0
+                || trash->metaObject()->indexOfMethod("restoreWithAlternative(QString)") < 0) {
+                QCoreApplication::exit(477); return;
+            }
+            if (!panel || !empty || !confirm) { QCoreApplication::exit(471); return; }
+            if (!panel->property("opened").toBool() || !empty->isEnabled()) {
+                QTimer::singleShot(40, this, &SmokeProbe::check);
+                return;
+            }
+            if (!confirm->property("visible").toBool()) {
+                if (!QMetaObject::invokeMethod(empty, "click") || !confirm->property("visible").toBool()) {
+                    QCoreApplication::exit(472);
+                    return;
+                }
+            }
+            if (!confirm->property("opened").toBool()) {
+                QTimer::singleShot(40, this, &SmokeProbe::check);
+                return;
+            }
+            auto* clear = root->findChild<QQuickItem*>("trashEmptyConfirmButton");
+            if (!clear || clear->hasActiveFocus() || empty->property("symbol").toString() != "delete_forever") {
+                QCoreApplication::exit(473);
+                return;
+            }
             m_trashStage = 5;
+            qInfo() << "PASS: empty trash requires confirmation with safe default focus";
             QMetaObject::invokeMethod(this, &SmokeProbe::check, Qt::QueuedConnection);
             return;
         }
@@ -3891,6 +3969,10 @@ void SmokeProbe::check() {
             if (!m_clipboardCompetitor || m_clipboardCompetitor->clipboardBusy()) return;
             const auto* mime = QGuiApplication::clipboard()->mimeData();
             if (model->property("clipboardError").toString().isEmpty() || !m_clipboardCompetitor->clipboardError().isEmpty() || !mime || mime->data("text/uri-list") != "file:///clipboard-competitor\r\n") { QCoreApplication::exit(236); return; }
+            auto* alert = root->findChild<QQuickItem*>("folderErrorBanner");
+            if (!alert || !alert->isVisible() || alert->property("text") != model->property("clipboardError")) {
+                QCoreApplication::exit(238); return;
+            }
             m_clipboardCompetitor->deleteLater();m_clipboardCompetitor.clear();
             m_fileClipboardStage = 5;view->forceActiveFocus();
             QKeyEvent copy(QEvent::KeyPress,Qt::Key_Insert,Qt::ControlModifier);QCoreApplication::sendEvent(window,&copy);frame();return;
@@ -5450,6 +5532,22 @@ void SmokeProbe::check() {
         auto marked = [&] {
             return view->property("cursorRow").toInt() == 0 && view->hasActiveFocus();
         };
+        if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_SKELETON")) {
+            auto* placeholder = view->findChild<QQuickItem*>("loadingPlaceholder");
+            auto* skeleton = placeholder ? placeholder->findChild<QQuickItem*>("loadingSkeleton") : nullptr;
+            const bool reduced = qEnvironmentVariableIntValue("HICS_FM_REDUCED_MOTION") == 1;
+            if (!placeholder || !skeleton || !placeholder->setProperty("loading", true)
+                || !placeholder->isVisible() || skeleton->property("active").toBool() == reduced
+                || skeleton->isVisible() == reduced) {
+                qWarning() << "unexpected skeleton state" << placeholder << skeleton << reduced;
+                QCoreApplication::exit(684);
+                return;
+            }
+            qInfo() << "PASS: loading skeleton, reduced" << reduced;
+            m_focusChecked = true;
+            QTimer::singleShot(0, this, &SmokeProbe::check);
+            return;
+        }
         switch (m_focusRowStage) {
         case 0:
             view->forceActiveFocus();
@@ -5486,6 +5584,30 @@ void SmokeProbe::check() {
             m_focusRowStage = 5;
             QTimer::singleShot(150, this, &SmokeProbe::check);
             return;
+        case 5: {
+            if (!qEnvironmentVariableIsSet("HICS_FM_SMOKE_THEME_FOCUS")) break;
+            const auto state = qEnvironmentVariable("XDG_STATE_HOME");
+            if (state != QFileInfo(QDir::homePath()).absolutePath() + "/state"
+                || !QDir().mkpath(state + "/hics")) { QCoreApplication::exit(685); return; }
+            QJsonObject colours;
+            const auto defaults = hicsFallbackColours();
+            for (auto i = defaults.cbegin(); i != defaults.cend(); ++i)
+                colours.insert(i.key(), i.value().toString().mid(1));
+            colours.insert("primary", "90cef4");
+            QFile file(state + "/hics/scheme.json");
+            const auto json = QJsonDocument(QJsonObject{{"colours", colours}}).toJson();
+            if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly) || file.write(json) != json.size()) {
+                QCoreApplication::exit(686); return;
+            }
+            m_focusRowStage = 6;
+            return;
+        }
+        case 6: {
+            auto* palette = m_engine.rootContext()->contextProperty("hicsPalette").value<QObject*>();
+            if (!palette || palette->property("colours").toMap().value("primary").toString() != "#90cef4") return;
+            qInfo() << "PASS: live HICS palette reload";
+            break;
+        }
         default:
             break;
         }
@@ -6774,7 +6896,9 @@ void SmokeProbe::check() {
     m_grab=window->contentItem()->grabToImage();
     if (!m_grab) { QCoreApplication::exit(4); return; }
     if (!root->property("fontsReady").toBool()) { QCoreApplication::exit(7); return; }
-    const auto defaults = hicsFallbackColours();
+    auto defaults = hicsFallbackColours();
+    if (m_focusRowStage == 6 && qEnvironmentVariableIsSet("HICS_FM_SMOKE_THEME_FOCUS"))
+        defaults.insert("primary", "#90cef4");
     for (auto it = defaults.cbegin(); it != defaults.cend(); ++it) {
         auto alias = it.key(); alias[0] = alias[0].toUpper();
         QQmlExpression canonical(qmlContext(root), root, "Theme." + it.key());

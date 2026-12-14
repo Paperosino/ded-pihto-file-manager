@@ -45,6 +45,9 @@ pub(super) fn read_verified(
     meta: &Metadata,
     cancel: &impl Fn() -> bool,
 ) -> Result<Option<String>> {
+    if !meta.is_file() || meta.len() > INPUT {
+        return Ok(None);
+    }
     let start = Instant::now();
     let ext =
         relative.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
@@ -59,7 +62,8 @@ pub(super) fn read_verified(
         if start.elapsed() >= Duration::from_secs(2) {
             return Ok(None);
         }
-        let Ok(n) = file.read(&mut chunk) else { return Ok(None) };
+        let remaining = chunk.len().min(limit - input.len());
+        let Ok(n) = file.read(&mut chunk[..remaining]) else { return Ok(None) };
         if n == 0 {
             break;
         }
@@ -115,4 +119,23 @@ fn bounded_unicode_excerpt() {
     let excerpt = snippet(&text, "глава");
     assert_eq!(excerpt.chars().count(), 200);
     assert!(excerpt.contains("глава"));
+}
+
+#[test]
+fn enforce_limits_even_for_already_open_files() -> Result<()> {
+    use std::io::{Seek, Write};
+    let mut file = tempfile::tempfile()?;
+    let path = Path::new("text.txt");
+    file.set_len(100 * 1024 * 1024)?;
+    let meta = file.metadata()?;
+    assert!(read_verified(file.try_clone()?, path, &meta, &|| false)?.is_none());
+    assert_eq!(file.stream_position()?, 0);
+    file.set_len(0)?;
+    file.write_all(&vec![b'a'; OUTPUT + 64])?;
+    file.rewind()?;
+    let meta = file.metadata()?;
+    let text = read_verified(file.try_clone()?, path, &meta, &|| false)?.ok_or("missing text")?;
+    assert_eq!(text.len(), OUTPUT);
+    assert_eq!(file.stream_position()?, (OUTPUT + 4) as u64);
+    Ok(())
 }

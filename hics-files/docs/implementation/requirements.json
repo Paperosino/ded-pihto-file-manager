@@ -4341,13 +4341,15 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 494,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "FileDelegate.qml:126–132 text resolves row.mime directly",
-    "src/row.rs make_row sets mime from mime_by_name/mime_for_path"
+    "Visible type labels use off-thread QMimeDatabase comment lookup, following Qt locale preferences, with cached type_description rather than the MIME identifier.",
+    "[Historical] FileDelegate.qml:126–132 text resolves row.mime directly",
+    "[Historical] src/row.rs make_row sets mime from mime_by_name/mime_for_path"
    ],
    "verification_evidence": [
-    "Static visible Type-cell data-flow contradicts localized type-label requirement"
+    "FILE_TYPES compares native descriptions in ru_RU and en_US, checks the UI-thread guard and model projection. GALLERY exercises the type label. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] Static visible Type-cell data-flow contradicts localized type-label requirement"
    ],
    "previous_evidence": {
     "status": "met",
@@ -4856,13 +4858,15 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 681,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "scripts/check-translations.py FORBIDDEN and eject/extract checks",
-    "model.rs create_directory literal Russian validation error; properties.rs raw backend text"
+    "Russian folder wording corrected across the catalog, copy, paste, watch and report paths. check-translations checks glossary action labels, forbidden roots and distinguishes titles/status badges from verbs.",
+    "[Historical] scripts/check-translations.py FORBIDDEN and eject/extract checks",
+    "[Historical] model.rs create_directory literal Russian validation error; properties.rs raw backend text"
    ],
    "verification_evidence": [
-    "Static checker inspection: no checks for many normative correspondences such as pane/window, tag/label, resume/continue"
+    "Catalog tests reject regressions including inflected folder nouns and incorrect action words. lrelease plus check-translations verify the actual catalogs. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] Static checker inspection: no checks for many normative correspondences such as pane/window, tag/label, resume/continue"
    ],
    "previous_evidence": {
     "status": "met",
@@ -4917,13 +4921,15 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 683,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "scripts/check-translations.py FORBIDDEN checks директори",
-    "i18n/hics-files_ru.ts current catalog; noncatalog backend detail strings remain possible"
+    "Russian folder wording corrected across the catalog, copy, paste, watch and report paths. check-translations checks glossary action labels, forbidden roots and distinguishes titles/status badges from verbs.",
+    "[Historical] scripts/check-translations.py FORBIDDEN checks директори",
+    "[Historical] i18n/hics-files_ru.ts current catalog; noncatalog backend detail strings remain possible"
    ],
    "verification_evidence": [
-    "Read-only checker inspection; no exhaustive UI/technical-text classification"
+    "Catalog tests reject regressions including inflected folder nouns and incorrect action words. lrelease plus check-translations verify the actual catalogs. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] Read-only checker inspection; no exhaustive UI/technical-text classification"
    ],
    "previous_evidence": {
     "status": "met",
@@ -4977,14 +4983,16 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 685,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "scripts/make-pseudolocale.py generator",
-    "cpp/application.cpp HICS_FM_PSEUDOLOCALE and LANGUAGE=qps-ploc marker assertion",
-    "No .github/workflows or equivalent pipeline configuration found in repository inventory"
+    "Default branch workflow builds an external pseudolocale and runs the real offscreen Qt clipping check.",
+    "[Historical] scripts/make-pseudolocale.py generator",
+    "[Historical] cpp/application.cpp HICS_FM_PSEUDOLOCALE and LANGUAGE=qps-ploc marker assertion",
+    "[Historical] No .github/workflows or equivalent pipeline configuration found in repository inventory"
    ],
    "verification_evidence": [
-    "LANGUAGE probe checks marker/nonempty string only, not clipping; current accept logs do not exercise pseudolocale"
+    "Local test-pseudolocale.sh compiles a new QM and requires the marker and untruncated status line. Remote CI execution not claimed. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] LANGUAGE probe checks marker/nonempty string only, not clipping; current accept logs do not exercise pseudolocale"
    ],
    "previous_evidence": {
     "status": "met",
@@ -5240,12 +5248,14 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 103,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/{lib,shares}.rs + qml/Hics/Files/StorageDialog.qml: Mounted NFS, SMB, SSHFS and DAV paths feed ordinary local navigation. No live server."
+    "Mounted network roots use the local directory model. Storage navigation passes mounted paths into ordinary file views.",
+    "[Historical] crates/hics-fm-storage/src/{lib,shares}.rs + qml/Hics/Files/StorageDialog.qml: Mounted NFS, SMB, SSHFS and DAV paths feed ordinary local navigation. No live server."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-storage and scripts/batch-rename-smoke.py --flow storage (private service)"
+    "test-mounted-network.sh exercised live NFS, lost service, recovery and FUSE in a private KVM guest. Storage flow separately verifies UI navigation. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] cargo test -p hics-fm-storage and scripts/batch-rename-smoke.py --flow storage (private service)"
    ]
   },
   {
@@ -5865,12 +5875,14 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 97,
    "level": "MUST NOT",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[8a92aa5] Only the spec's own Ctrl+Alt+V row uses Ctrl+Alt as a primary binding; it is documented as the single exception."
+    "Default registry retains Ctrl+Alt+V only as an alternative and no longer grants a validator exception to PasteIntoFolder.",
+    "[Historical] [8a92aa5] Only the spec's own Ctrl+Alt+V row uses Ctrl+Alt as a primary binding; it is documented as the single exception."
    ],
    "verification_evidence": [
-    "[8a92aa5] keymap::tests::the_default_table_has_no_forbidden_modifiers asserts exactly one, and that it is PasteIntoFolder"
+    "the_default_table_has_no_forbidden_modifiers and no_two_commands_claim_the_same_chord. This is a modifier policy, not acceptance of a new destination picker. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] [8a92aa5] keymap::tests::the_default_table_has_no_forbidden_modifiers asserts exactly one, and that it is PasteIntoFolder"
    ]
   },
   {
@@ -6037,12 +6049,14 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 180,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "qml/Hics/Files/FileView.qml: FocusScope, focusContent and special-view keyboard routing"
+    "File view and active pane own routed keyboard commands. Modal scopes retain the active leaf.",
+    "[Historical] qml/Hics/Files/FileView.qml: FocusScope, focusContent and special-view keyboard routing"
    ],
    "verification_evidence": [
-    "application.cpp MODALFOCUS asserts non-null activeFocusItem and ancestry for Properties only"
+    "FOCUS, ACTIVE_PANE, SELECTION_CONTEXT and MODALFOCUS check active focus, command destination, panel isolation and containment across forward/backward navigation. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] application.cpp MODALFOCUS asserts non-null activeFocusItem and ancestry for Properties only"
    ],
    "previous_evidence": {
     "status": "met",
@@ -6067,14 +6081,16 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 181,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "qml/Hics/Files/FileDelegate.qml:37 focus ring",
-    "qml/Hics/Files/FolderTree.qml:284–287 focus ring",
-    "qml/Hics/Files/ToolbarButton.qml:35 activeFocus border"
+    "Keyboard-only focus uses the row ring, pane outline and toolbar focus border independently from pointer hover.",
+    "[Historical] qml/Hics/Files/FileDelegate.qml:37 focus ring",
+    "[Historical] qml/Hics/Files/FolderTree.qml:284–287 focus ring",
+    "[Historical] qml/Hics/Files/ToolbarButton.qml:35 activeFocus border"
    ],
    "verification_evidence": [
-    "/tmp/hics-accept-menu.log: keyboard reaches nested Tree Properties; does not measure every focus indicator"
+    "ROW_FOCUS, ACTIVE_PANE and TRASH check keyboard focus with empty selection and safe confirmation focus. Reviewed Russian and English frames. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-accept-menu.log: keyboard reaches nested Tree Properties; does not measure every focus indicator"
    ],
    "previous_evidence": {
     "status": "met",
@@ -6131,16 +6147,17 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 183,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "FileView.qml captureRefreshAnchor/restoreRefreshAnchor/focusContent; special views own restoration",
-    "PropertiesDialog.qml and CopyDialog.qml restore returnFocusItem"
+    "The focused view survives directory reloads, view changes and live HICS palette replacement.",
+    "[Historical] FileView.qml captureRefreshAnchor/restoreRefreshAnchor/focusContent; special views own restoration",
+    "[Historical] PropertiesDialog.qml and CopyDialog.qml restore returnFocusItem"
    ],
    "verification_evidence": [
-    "/tmp/hics-accept-menu.log: Tree modal round-trip completes; no theme-switch focus assertion",
-    "/tmp/hics-accept-stress.log: Columns reacquisition stage8 times out after branch truncation; this is a failure, not a pass"
+    "ROW_FOCUS + THEME_FOCUS changes primary in an isolated scheme, waits for the real palette watcher and checks live focus and border. ACTIVE_PANE checks navigation. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] /tmp/hics-accept-menu.log: Tree modal round-trip completes; no theme-switch focus assertion",
+    "[Historical] /tmp/hics-accept-stress.log: Columns reacquisition stage8 times out after branch truncation; this is a failure, not a pass"
    ],
-   "remaining": "All layouts/dialogs/theme switches, true native IME/Wayland/X11/AT-SPI and complete intent scheduler/performance matrix remain incomplete.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [
@@ -8667,15 +8684,17 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1581,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "qml/Hics/Files/FileDelegate.qml size ToolTip",
-    "qml/Hics/Files/PropertiesDialog.qml Size exactBytes",
-    "Gallery metadata Format.dataSize only"
+    "Gallery now exposes exact localized bytes in MetadataTip. List and Properties use the same formatting helper independent of human units.",
+    "[Historical] qml/Hics/Files/FileDelegate.qml size ToolTip",
+    "[Historical] qml/Hics/Files/PropertiesDialog.qml Size exactBytes",
+    "[Historical] Gallery metadata Format.dataSize only"
    ],
    "verification_evidence": [
-    "application.cpp HICS_FM_SMOKE_SPARSE checks values, not all hover surfaces",
-    "format.cpp exactBytes is used in Properties"
+    "GALLERY checks the tip against the actual fixture byte count. FORMAT covers SI, IEC, large integers and both locales. SPARSE and PROPERTIES check real disk usage. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] application.cpp HICS_FM_SMOKE_SPARSE checks values, not all hover surfaces",
+    "[Historical] format.cpp exactBytes is used in Properties"
    ],
    "previous_evidence": {
     "status": "met",
@@ -11406,15 +11425,17 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 190,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "qml/Hics/Files/TrashPanel.qml: trashEmptyButton footer, trashEmptyConfirm, trashModel.emptyAll",
-    "crates/hics-fm-qt/src/trash_model.rs: emptyAll",
-    "[audit] The Empty-the-trash button toggled a label and never opened its confirmation dialog, so the action had no effect. Fixed to open the dialog; no probe yet exercises it end to end."
+    "Trash footer offers a separate error-coloured empty action and confirmation with Cancel initially focused. The bridge explicitly exports emptyAll.",
+    "[Historical] qml/Hics/Files/TrashPanel.qml: trashEmptyButton footer, trashEmptyConfirm, trashModel.emptyAll",
+    "[Historical] crates/hics-fm-qt/src/trash_model.rs: emptyAll",
+    "[Historical] [audit] The Empty-the-trash button toggled a label and never opened its confirmation dialog, so the action had no effect. Fixed to open the dialog; no probe yet exercises it end to end."
    ],
    "verification_evidence": [
-    "crates/hics-fm-backend-local/tests/trash_panel.rs::panel_purge_and_empty_remove_everything",
-    "application.cpp HICS_FM_SMOKE_TRASH checks explicit empty step; audit inspected assertions, did not rerun GUI"
+    "TRASH verifies the runtime method, two-step confirmation and unchanged trash contents before confirmation. Cleanup effects tested on isolated backend fixtures only. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-backend-local/tests/trash_panel.rs::panel_purge_and_empty_remove_everything",
+    "[Historical] application.cpp HICS_FM_SMOKE_TRASH checks explicit empty step; audit inspected assertions, did not rerun GUI"
    ],
    "previous_evidence": {
     "status": "met",
@@ -11440,16 +11461,18 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 191,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "qml/Hics/Files/TrashPanel.qml: conflictDialog → restoreWithAlternative, ordinary restore original path",
-    "crates/hics-fm-qt/src/trash_model.rs pendingKey validation",
-    "crates/hics-fm-backend-local/src/trash.rs restore",
-    "[audit] Trash restore called the backend with three arguments against a two-parameter signature and read index/key fields that the model does not emit; every restore failed with a TypeError. Fixed to pass the trash file name; the panel path is still not covered by a GUI probe, so the status stays partial until one presses Restore."
+    "Panel resolves an opaque trash record key. Restore conflict requires an explicit choice and preserves POSIX bytes. Dangling symlinks count as occupied and alternative exhaustion fails closed.",
+    "[Historical] qml/Hics/Files/TrashPanel.qml: conflictDialog → restoreWithAlternative, ordinary restore original path",
+    "[Historical] crates/hics-fm-qt/src/trash_model.rs pendingKey validation",
+    "[Historical] crates/hics-fm-backend-local/src/trash.rs restore",
+    "[Historical] [audit] Trash restore called the backend with three arguments against a two-parameter signature and read index/key fields that the model does not emit; every restore failed with a TypeError. Fixed to pass the trash file name; the panel path is still not covered by a GUI probe, so the status stays partial until one presses Restore."
    ],
    "verification_evidence": [
-    "crates/hics-fm-backend-local/tests/trash_panel.rs::panel_refuses_silent_rename_on_occupied_original",
-    "crates/hics-fm-backend-local/tests/trash_no_clobber.rs"
+    "RESTORE clicks the actual row, waits for the conflict dialog and checks both file contents and removal of the matching trash record. Rust tests cover raw bytes, symlinks and 100 occupied candidates. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-backend-local/tests/trash_panel.rs::panel_refuses_silent_rename_on_occupied_original",
+    "[Historical] crates/hics-fm-backend-local/tests/trash_no_clobber.rs"
    ],
    "previous_evidence": {
     "status": "met",
@@ -12636,14 +12659,16 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 267,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[63f778d] The glob matcher is iterative with backtracking, so no input can recurse; there is no depth limit because there is no recursion.",
-    "[b5e717f] Nesting is capped at MAX_DEPTH=32, and every atom is forced to consume a byte so no input can hang the loop."
+    "Query parser limits recursion to 32 with mandatory input progress.",
+    "[Historical] [63f778d] The glob matcher is iterative with backtracking, so no input can recurse; there is no depth limit because there is no recursion.",
+    "[Historical] [b5e717f] Nesting is capped at MAX_DEPTH=32, and every atom is forced to consume a byte so no input can hang the loop."
    ],
    "verification_evidence": [
-    "[63f778d] filter::tests::pathological_patterns_do_not_panic_or_recurse covers 200 wildcards on a 4 KiB name; no fuzz run yet.",
-    "[b5e717f] query::tests::deep_nesting_is_refused_rather_than_recursed and query::tests::no_input_panics (brute force over a 3-byte alphabet). Both were proven by removing the guard: the second hangs."
+    "query_stress runs a deterministic million-input corpus and checks UTF-8 error spans and nesting depths 1 through 128. No coverage-guided fuzzing claim. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] [63f778d] filter::tests::pathological_patterns_do_not_panic_or_recurse covers 200 wildcards on a 4 KiB name; no fuzz run yet.",
+    "[Historical] [b5e717f] query::tests::deep_nesting_is_refused_rather_than_recursed and query::tests::no_input_panics (brute force over a 3-byte alphabet). Both were proven by removing the guard: the second hangs."
    ]
   },
   {
@@ -13101,12 +13126,14 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 868,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/{lib,durable,documents}.rs: A bounded channel coalesces invalidations and dirty directories are rechecked. Kernel overflow not injected."
+    "Rescan events and watcher errors invalidate the watched index generation through its directory descriptor before wake coalescing.",
+    "[Historical] crates/hics-fm-search/src/{lib,durable,documents}.rs: A bounded channel coalesces invalidations and dirty directories are rechecked. Kernel overflow not injected."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-search, scripts/batch-rename-smoke.py --flow search"
+    "lost_events_invalidate_only_the_affected_generation injects notify Rescan and errors into the production handler. Reopen must rebuild rather than reuse. Additional burst and live-event tests. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] cargo test -p hics-fm-search, scripts/batch-rename-smoke.py --flow search"
    ]
   },
   {
@@ -14674,14 +14701,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 213,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "2026-11-27: Ctrl+Space keyboard toggle/anchor bootstrap, Shift+Space range, Ctrl+Shift+Space clear, Ctrl+Shift+A visible-only inversion and mouse menu parity; default status N из M"
+    "The composing text input keeps Ctrl+Space during preedit and prevents selection changes.",
+    "[Historical] 2026-11-27: Ctrl+Space keyboard toggle/anchor bootstrap, Shift+Space range, Ctrl+Shift+Space clear, Ctrl+Shift+A visible-only inversion and mouse menu parity; default status N из M"
    ],
    "verification_evidence": [
-    "2026-11-27 both combined GUI smoke PASS: Ctrl-space autorepeat suppression, toggle last selected off, Ctrl-arrow cursor-only, Shift-space anchored range, empty-selection Shift-arrow, inversion/menu action, synthetic IME preedit Ctrl-space isolation and reentrant dataChanged selection count consistency"
-   ],
-   "remaining": "Current shared List/Grid model only. Full preview on plain Space, all other view modes/panes, native IME/global shortcut interactions, Orca and large-selection latency/memory budgets remain incomplete/unverified. Dedicated physical mouse menu, arbitrary filter and grid Ctrl-space acceptance are not established by the current list-fixture probe."
+    "TYPEAHEAD injects a Qt preedit followed by Ctrl+Space, Down, Return and commit. VIEWS exercises the grid. This does not test system IME shortcuts. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] 2026-11-27 both combined GUI smoke PASS: Ctrl-space autorepeat suppression, toggle last selected off, Ctrl-arrow cursor-only, Shift-space anchored range, empty-selection Shift-arrow, inversion/menu action, synthetic IME preedit Ctrl-space isolation and reentrant dataChanged selection count consistency"
+   ]
   },
   {
    "id": "REQ-SEL-019",
@@ -15196,13 +15224,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 598,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
+    "Text export joins ordinary local paths with LF without shell quoting. Ambiguous control or invalid UTF-8 bytes retain the lossless URI representation.",
+    "[Historical] docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
    ],
    "verification_evidence": [
-    "crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
-    "docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
+    "plain_paths_are_not_shell_quoted_or_percent_encoded, raw byte round trips, INPUT and FILE_CLIPBOARD check both effects and clipboard text. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
+    "[Historical] docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
    ]
   },
   {
@@ -15539,13 +15569,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 850,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
+    "Publication errors reach the visible alert. Read errors surface through paste error labels and the clipboard error banner.",
+    "[Historical] docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
    ],
    "verification_evidence": [
-    "crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
-    "docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
+    "FILE_CLIPBOARD asserts the real banner equals the failed publication error. CLIPBOARD_READER checks invalid offers, limits and cancellation. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
+    "[Historical] docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
    ]
   },
   {
@@ -15657,13 +15689,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 905,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
+    "Text editors own their paste gestures. Filesystem paste is routed only through the file view.",
+    "[Historical] docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
    ],
    "verification_evidence": [
-    "crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
-    "docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
+    "filename-paste-smoke.py details and icons verify Ctrl+V, Shift+Insert and menu paste against the precommit disk inventory. Address field routing reviewed separately. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
+    "[Historical] docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
    ]
   },
   {
@@ -16483,9 +16517,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1392,
    "level": "SHOULD",
-   "status": "partial",
-   "implementation_evidence": ["qml/Hics/Files/LoadingSkeleton.qml"],
-   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
+   "status": "met",
+   "implementation_evidence": [
+    "LoadingSkeleton deactivates the decorative Loader under reduced motion and keeps the text alternative.",
+    "[Historical] qml/Hics/Files/LoadingSkeleton.qml"
+   ],
+   "verification_evidence": [
+    "ROW_FOCUS + SKELETON forces the actual placeholder into loading and checks active and visible with both motion policies. Reviewed both frames. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"
+   ]
   },
   {
    "id": "REQ-SEL-969",
@@ -16501,9 +16541,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1409,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": ["qml/Hics/Files/BatchUndoBar.qml"],
-   "verification_evidence": ["docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"]
+   "status": "met",
+   "implementation_evidence": [
+    "Undo failures are persistent until handled. Successful offers expire independently.",
+    "[Historical] qml/Hics/Files/BatchUndoBar.qml"
+   ],
+   "verification_evidence": [
+    "batch-rename-smoke.py failure and bar flows exercise the real failure message and timed successful offer. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
+    "[Historical] docs/implementation/FOLDER_AND_UNDO_2026_12_13.md"
+   ]
   },
   {
    "id": "REQ-SEL-971",

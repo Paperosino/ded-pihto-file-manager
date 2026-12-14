@@ -154,7 +154,7 @@ impl qobject::CopyJob {
         runtime.spawn(async move {
             let result = tokio::task::spawn_blocking(move || -> Result<_, String> {
                 let journal = crate::operations::journal_path().map_err(|e| e.to_string())?;
-                let parent = journal.parent().ok_or("Не найден каталог состояния приложения.")?;
+                let parent = journal.parent().ok_or("Не найдена папка состояния приложения.")?;
                 let Some(loaded) = crate::report_store::load(&parent.join("reports")).map_err(|e| e.to_string())? else { return Ok(None); };
                 use std::os::unix::ffi::OsStrExt;
                 let uri = Uri::from_absolute_bytes(loaded.path.as_os_str().as_bytes()).map_err(|e| e.to_string())?.to_string();
@@ -203,7 +203,7 @@ impl qobject::CopyJob {
         runtime.spawn(async move {
             let result = tokio::task::spawn_blocking(move || -> Result<_, String> {
                 let journal = crate::operations::journal_path().map_err(|error| error.to_string())?;
-                let parent = journal.parent().ok_or("Не найден каталог состояния приложения.")?;
+                let parent = journal.parent().ok_or("Не найдена папка состояния приложения.")?;
                 let saved = crate::report_store::save(&report, &parent.join("reports")).map_err(|error| error.to_string())?;
                 use std::os::unix::ffi::OsStrExt;
                 let uri = Uri::from_absolute_bytes(saved.path.as_os_str().as_bytes()).map_err(|error| error.to_string())?;
@@ -536,9 +536,9 @@ fn parse_request(sources: &str, target: &str) -> Result<(Vec<Source>, Uri), Stri
     } else {
         Uri::parse(target)
     }
-    .map_err(|_| "Выберите абсолютный локальный каталог.")?;
+    .map_err(|_| "Выберите абсолютный путь к локальной папке.")?;
     if target.local_bytes().split(|b| *b == b'/').any(|part| part == b"..") {
-        return Err("Путь с «..» не поддерживается. Выберите каталог напрямую.".into());
+        return Err("Путь с «..» не поддерживается. Выберите папку напрямую.".into());
     }
     Ok((uris, target))
 }
@@ -739,14 +739,13 @@ async fn run_batch(
             Some(identity) => identity,
             None => {
                 report.phase = 5;
-                report.error = "Не удалось подтвердить идентичность каталога назначения.".into();
+                report.error = "Не удалось подтвердить идентичность папки назначения.".into();
                 return report;
             },
         },
         Ok(_) => {
             report.phase = 5;
-            report.error =
-                "Цель должна быть существующим каталогом, а не ссылкой или файлом.".into();
+            report.error = "Цель должна быть существующей папкой, а не ссылкой или файлом.".into();
             return report;
         },
         Err(VfsError::Cancelled | VfsError::Timeout) => {
@@ -755,14 +754,14 @@ async fn run_batch(
         },
         Err(error) => {
             report.phase = 5;
-            report.error = format!("Каталог назначения недоступен: {error}");
+            report.error = format!("Папка назначения недоступна: {error}");
             return report;
         },
     };
     if context.destination_guard.as_ref().is_some_and(|(uri, expected)| {
         uri != &target || !expected.matches_observation(target_identity)
     }) {
-        return Report::failure("Каталог назначения изменился. Вставка остановлена.".into());
+        return Report::failure("Папка назначения изменилась. Вставка остановлена.".into());
     }
     let mut preflight = Vec::with_capacity(sources.len());
     let mut identities = BTreeMap::new();
@@ -794,7 +793,7 @@ async fn run_batch(
         }
         let mut metadata = observed.and_then(|metadata| {
             let expected = captured.expected.ok_or_else(|| VfsError::InvalidInput(
-                "Идентичность источника не зафиксирована. Обновите каталог и выберите объект заново.".into()
+                "Идентичность источника не зафиксирована. Обновите папку и выберите объект заново.".into()
             ))?;
             if !metadata.local_identity.is_some_and(|actual| expected.matches_observation(actual)) {
                 return Err(VfsError::SourceChanged { uri: source.clone() });
@@ -960,7 +959,7 @@ async fn run_batch(
                 || matches!(&error, VfsError::Io { source, .. } if source.kind() == std::io::ErrorKind::NotADirectory) =>
         {
             report.phase = 5;
-            report.error = format!("Каталог назначения больше недоступен: {error}");
+            report.error = format!("Папка назначения больше недоступна: {error}");
             return report;
         },
         Err(error) => {
@@ -1459,7 +1458,7 @@ async fn copy_named(
             result => return result,
         }
     }
-    Err(VfsError::InvalidInput("Не найдено свободное имя среди первых 10 000 вариантов. Освободите имя или выберите другой каталог.".into()).into())
+    Err(VfsError::InvalidInput("Не найдено свободное имя среди первых 10 000 вариантов. Освободите имя или выберите другую папку.".into()).into())
     }.await;
     result.map_err(|error| hics_fm_ops::TreeCopyError { completed, error })
 }
@@ -1478,7 +1477,7 @@ fn estimate_bytes(
     })
 }
 fn source_error(error: &VfsError) -> String {
-    match error {VfsError::SourceChanged{..}=>"Исходный объект изменился или его идентичность не подтверждена. Обновите каталог и выберите объект заново.".into(),_=>error.to_string()}
+    match error {VfsError::SourceChanged{..}=>"Исходный объект изменился или его идентичность не подтверждена. Обновите папку и выберите объект заново.".into(),_=>error.to_string()}
 }
 fn error_message(error: &OperationError) -> String {
     match error {
@@ -1491,14 +1490,14 @@ fn error_message(error: &OperationError) -> String {
             "Недостаточно прав для копирования.".into()
         },
         OperationError::Backend(VfsError::DestinationInsideSource { .. }) => {
-            "Нельзя копировать папку в саму себя или в её вложенный каталог. Выберите другое назначение.".into()
+            "Нельзя копировать папку в саму себя или в её вложенную папку. Выберите другое назначение.".into()
         },
         OperationError::Backend(VfsError::DestinationChanged { .. }) => {
-            "Каталог назначения изменился. Задание остановлено; уже завершённые копии сохранены."
+            "Папка назначения изменилась. Задание остановлено; уже завершённые копии сохранены."
                 .into()
         },
         OperationError::Backend(VfsError::SourceChanged { .. }) => {
-            "Источник изменился. Обновите каталог и повторите копирование.".into()
+            "Источник изменился. Обновите папку и повторите копирование.".into()
         },
         OperationError::Backend(VfsError::Cancelled) => {
             "Копирование отменено. Уже завершённые копии сохранены.".into()
