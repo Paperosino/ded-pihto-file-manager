@@ -927,7 +927,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         }
         return;
     }
-    if (scenario == "search" || scenario == "denied") {
+    if (scenario == "search" || scenario == "denied" || scenario == "limit") {
         if (!window->isActive() || !root->property("fontsReady").toBool() || !ready() || model->property("busy").toBool()) return;
         auto* search = root->findChild<QObject*>("indexedSearch");
         auto* query = root->findChild<QQuickItem*>("searchQuery");
@@ -942,7 +942,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         };
         const auto target = QUrl::fromLocalFile(home + "/Docs/Квартальный.txt").toString(QUrl::FullyEncoded);
         if (result["failed"].toBool()) { fail("search error"); return; }
-        if (scenario == "denied") {
+        if (scenario == "denied" || scenario == "limit") {
             if (p.stage == 0) {
                 key(Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
                 ++p.stage; return;
@@ -953,6 +953,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             }
             if (!result.contains("rows") || search->property("busy").toBool()) return;
             auto* notice = root->findChild<QQuickItem*>("searchIncomplete");
+            if (scenario == "limit") {
+                auto* empty = root->findChild<QQuickItem*>("searchEmptyState");
+                if (!result["limited"].toBool() || result["rows"].toArray().size()!=10000 ||
+                    !notice || !notice->isVisible() || !notice->property("text").toString().contains("10000") ||
+                    !empty || empty->isVisible()) { fail("limit feedback"); return; }
+                if (!window->grabWindow().save(m_output + ".limit.png")) { fail("limit frame"); return; }
+                p.stage=-1; std::fprintf(stderr,"PASS: search limit\n"); QCoreApplication::exit(0); return;
+            }
             if (!result["indexed"].toBool() || result["rows"].toArray().size()!=9 ||
                 result["skipped"].toInt()!=1 || result["denied"].toInt()!=1 ||
                 !notice || !notice->isVisible() || !notice->property("text").toString().contains("1")) {
@@ -969,17 +977,42 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             ++p.stage; return;
         case 1:
             if (!popup->property("opened").toBool() || !query->hasActiveFocus()) return;
+            if (qEnvironmentVariableIntValue("HICS_SEARCH_REOPEN")==1) window->setWidth(660);
             input("never-present"); ++p.stage; return;
         case 2:
             if (!result.contains("rows")) return;
             if (!result["rows"].toArray().isEmpty() || !result["indexed"].toBool()) { fail("empty index"); return; }
             if (!result["reused"].toBool()) { fail("startup catalog missing"); return; }
-            input("АРТАЛ"); ++p.stage; return;
+            input("\\xff"); p.stage=20; return;
+        case 20:
+            if (!result.contains("rows")) return;
+            if (result["rows"].toArray().size()!=1 ||
+                !result["rows"].toArray().first().toObject()["uri"].toString().endsWith("/%FF.txt")) {
+                fail("raw byte search"); return;
+            }
+            input("ёж-strasse"); p.stage=21; return;
+        case 21:
+            if (!result.contains("rows")) return;
+            if (result["rows"].toArray().size()!=1 ||
+                !result["rows"].toArray().first().toObject()["name"].toString().contains("Straße")) {
+                fail("Unicode normalization and case folding"); return;
+            }
+            input("АРТАЛ"); p.stage=3; return;
         case 3:
             if (!result.contains("rows")) return;
             if (!result["reused"].toBool() || result["rows"].toArray().size()!=1 ||
                 result["rows"].toArray().first().toObject()["uri"].toString()!=target) {
                 qWarning() << result; fail("indexed substring"); return;
+            }
+            {
+                auto* results = root->findChild<QQuickItem*>("searchResults");
+                auto* row = results ? results->property("currentItem").value<QQuickItem*>() : nullptr;
+                if (!row) return;
+                const bool wide = popup->property("width").toDouble() >= 700;
+                if (wide == (qEnvironmentVariableIntValue("HICS_SEARCH_REOPEN")==1)) {fail("responsive search width");return;}
+                auto* path = row->findChild<QQuickItem*>(wide ? "parentColumn" : "stackedParent");
+                if (!path || !path->isVisible() || path->width() <= 0 ||
+                    path->property("text").toString()!=home+"/Docs") {fail("parent path missing");return;}
             }
             if (!window->grabWindow().save(m_output + ".search.png")) { fail("search frame"); return; }
             if (!pointer(root->findChild<QQuickItem*>("searchContent"),Qt::LeftButton)) { fail("contents button"); return; }
@@ -994,6 +1027,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             }
             if (!window->grabWindow().save(m_output + ".content.png")) { fail("contents frame"); return; }
             {
+                p.folderOpen.start();
                 QFile added(home+"/Docs/auto.txt");
                 if (!added.open(QIODevice::WriteOnly|QIODevice::NewOnly) || added.write("preserve")!=8 || !added.flush()) {
                     fail("background fixture"); return;
@@ -1002,6 +1036,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             p.stage=13; return;
         case 13:
             if (result["rows"].toArray().size()!=2) return;
+            std::fprintf(stderr, "SEARCH_VISIBLE_MS=%lld\n", static_cast<long long>(p.folderOpen.elapsed()));
+            if (p.folderOpen.elapsed()>1000) {fail("search visibility over 1s");return;}
             if (result["refreshed"].toInt()!=1 || !QFile::remove(home+"/Docs/auto.txt")) {
                 fail("incremental addition"); return;
             }
@@ -1037,7 +1073,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             key(Qt::Key_Down); key(Qt::Key_Return); ++p.stage; return;
         case 7:
             if (popup->property("visible").toBool() || model->property("selectedCount").toInt()!=1) return;
-            if (model->property("selectionLeadUri").toString()!=target) { fail("wrong search selection"); return; }
+            if (model->property("location").toString()!=home+"/Docs" || model->property("selectionLeadUri").toString()!=target) { fail("wrong search selection"); return; }
             if (qEnvironmentVariableIntValue("HICS_SEARCH_REOPEN")==1) {
                 key(Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier); ++p.stage; return;
             }

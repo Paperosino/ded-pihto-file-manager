@@ -14,6 +14,7 @@ Dialog {
     padding: Theme.padXL
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    readonly property bool pathColumn: width >= 700
     property Item owner
     property string folderUri: ""
     property bool walk: false
@@ -238,7 +239,21 @@ Dialog {
                                 color: Theme.onSurface
                                 font.family: Theme.fontFamily
                             }
-                            Label { Layout.fillWidth: true; text: hit.modelData.folder; color: Theme.onSurfaceVariant; textFormat: Text.PlainText; elide: Text.ElideMiddle; font.family: Theme.fontFamily }
+                            Label { objectName: "stackedParent"; visible: !dialog.pathColumn; Layout.fillWidth: true; text: hit.modelData.folder; color: Theme.onSurfaceVariant; textFormat: Text.PlainText; elide: Text.ElideMiddle; font.family: Theme.fontFamily }
+                        }
+                        Label {
+                            objectName: "parentColumn"
+                            visible: dialog.pathColumn
+                            Layout.preferredWidth: hit.width * 0.36
+                            Layout.minimumWidth: 0
+                            text: hit.modelData.folder
+                            textFormat: Text.PlainText
+                            elide: Text.ElideMiddle
+                            font.family: Theme.fontFamily
+                            color: Theme.onSurfaceVariant
+                            ToolTip.visible: parentHover.hovered && truncated
+                            ToolTip.text: text
+                            HoverHandler { id: parentHover }
                         }
                         Label { visible: dialog.width > 520 && !hit.modelData.directory; text: dialog.recentMode ? (hit.modelData.modified == null ? "" : Qt.formatDate(new Date(hit.modelData.modified), Qt.DefaultLocaleShortDate)) : Format.dataSizeText(hit.modelData.size); color: Theme.onSurfaceVariant }
                         MaterialIcon { symbol: "chevron_right"; color: Theme.onSurfaceVariant }
@@ -246,6 +261,7 @@ Dialog {
                 }
             }
             EmptyState {
+                objectName: "searchEmptyState"
                 anchors.fill: parent
                 visible: !!dialog.report.rows && !dialog.report.partial && !results.count && !search.busy
                 reason: dialog.recentMode ? (input.text.trim() ? qsTr("No matching files.") : qsTr("No recent files.")) : dialog.report.needsIndex ? qsTr("Enable indexing in settings to search file contents.") : dialog.report.failed ? qsTr("Search is unavailable.") : dialog.walk ? qsTr("No matching files.") : qsTr("No matches in the index.")

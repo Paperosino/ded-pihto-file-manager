@@ -52,3 +52,17 @@ awk '
     }
 ' "$work/trace"
 echo 'PASS 25 full text results, 25 verified opens including 20 snippets'
+trace tests::resume_after_process_death
+awk '
+    /resume-start-marker/ && /O_CREAT/ { start++; active=1 }
+    /resume-end-marker/ && /O_CREAT/ && active { stop++; active=0 }
+    /level\/[ab]\/resume-/ { if (active) repeated++; else completed++ }
+    active && /level\/c\/resume-/ { remaining++ }
+    END {
+        if (start != 1 || stop != 1 || completed < 1000 || repeated || !remaining) {
+            print "bad checkpoint trace:", start, stop, completed, repeated+0, remaining+0
+            exit 1
+        }
+    }
+' "$work/trace"
+echo 'PASS resumed scan processes remaining files without revisiting 1000 completed children'

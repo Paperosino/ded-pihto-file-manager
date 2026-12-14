@@ -4,12 +4,29 @@ use rustix::fs::{FlockOperation, flock};
 use serde::{Deserialize, Serialize};
 use std::os::unix::ffi::OsStringExt;
 
+#[derive(Serialize, Deserialize, PartialEq, Eq)]
+struct GlobalIgnore {
+    path: Vec<u8>,
+    stamp: Option<(u64, i64, i64)>,
+}
+fn global_ignore(respect: bool) -> Option<GlobalIgnore> {
+    if !respect {
+        return None;
+    }
+    let path = ignore::gitignore::gitconfig_excludes_path()?;
+    Some(GlobalIgnore {
+        stamp: path.metadata().ok().map(|m| stamp(&m)),
+        path: path.into_os_string().into_vec(),
+    })
+}
+
 #[derive(Serialize, Deserialize)]
 struct Record {
     version: u64,
     root: Vec<u8>,
     mount: u64,
     respect: bool,
+    global_ignore: Option<GlobalIgnore>,
     content: bool,
     entries: usize,
     cursor: Option<Vec<u8>>,
@@ -39,6 +56,7 @@ impl Record {
             && self.root == params.root
             && self.mount == params.mount
             && self.respect == params.respect
+            && self.global_ignore == params.global_ignore
             && self.content == params.content
             && !self.stamps.is_empty()
             && self.entries <= MAX_DOCS
@@ -78,6 +96,10 @@ fn reopen(
     if !dir.symlink_metadata()?.is_dir() || !owned(dir) {
         return Err("unsafe index".into());
     }
+    let directory = fs::File::open(dir)?;
+    if directory.metadata()?.mode() & 0o777 != 0o700 {
+        directory.set_permissions(fs::Permissions::from_mode(0o700))?;
+    }
     // Tantivy 0.22 reads the final eight bytes before checking the footer.
     // Reject truncated segments before any mmap or checksum inspection.
     let index = Index::open_in_dir(dir)?;
@@ -89,11 +111,14 @@ fn reopen(
         if !entry.file_type()?.is_file() {
             return Err("unexpected segment".into());
         }
+        let meta = entry.metadata()?;
+        if meta.mode() & 0o777 != 0o600 {
+            make_private(&entry)?;
+        }
         // A killed writer can leave zero-length, uncommitted segment files.
         if !active.contains(Path::new(&entry.file_name())) {
             continue;
         }
-        let meta = entry.metadata()?;
         files.push((entry.path(), stamp(&meta)));
         if meta.len() < 8 {
             return Err("truncated segment".into());
@@ -155,14 +180,27 @@ fn commit(writer: &mut tantivy::IndexWriter, record: &Record, dir: &Path) -> Res
     commit.commit()?;
     protect(dir)
 }
+fn make_private(entry: &fs::DirEntry) -> std::io::Result<()> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(entry.path())?;
+    let meta = file.metadata()?;
+    if !meta.is_file() || meta.nlink() != 1 {
+        return Err(std::io::Error::other("unexpected index file"));
+    }
+    file.set_permissions(fs::Permissions::from_mode(0o600))?;
+    Ok(())
+}
 fn protect(dir: &Path) -> Result<()> {
     for file in fs::read_dir(dir)? {
         let file = file?;
         if file.file_type()?.is_file() {
-            let result = fs::set_permissions(file.path(), fs::Permissions::from_mode(0o600));
-            if let Err(e) = result {
-                if e.kind() != std::io::ErrorKind::NotFound {
-                    return Err(e.into());
+            if let Err(error) = make_private(&file) {
+                // Tantivy can retire obsolete segments during a merge.
+                if error.kind() != std::io::ErrorKind::NotFound {
+                    return Err(error.into());
                 }
             }
         }
@@ -186,6 +224,7 @@ pub(super) fn obtain(
         root: root.as_os_str().as_bytes().to_vec(),
         mount,
         respect,
+        global_ignore: global_ignore(respect),
         content: full,
         entries: 0,
         cursor: None,
@@ -295,7 +334,7 @@ fn document(
     let identity = schema.get_field("stamp")?;
     let mut doc = TantivyDocument::default();
     doc.add_text(raw, hex(filename(p)?));
-    doc.add_text(name, folded(&display(p)?)?);
+    doc.add_text(name, name_key(p)?);
     doc.add_bytes(path, p.as_os_str().as_bytes());
     doc.add_u64(version, VERSION);
     if full {
@@ -335,7 +374,7 @@ fn refresh(
         }
         if record.cursor.is_some()
             || !path.starts_with(&root)
-            || path.file_name().is_some_and(|n| n.as_bytes().starts_with(b"."))
+            || (path != root && path.file_name().is_some_and(|n| n.as_bytes().starts_with(b".")))
         {
             return Err("policy or checkpoint changed".into());
         }

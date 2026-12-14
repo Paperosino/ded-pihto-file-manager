@@ -1,4 +1,6 @@
 //! Local search with private checkpoints and explicit full-text mode.
+#[cfg(test)]
+mod acceptance;
 mod background;
 mod recent;
 pub use recent::{recent, recent_target};
@@ -26,9 +28,9 @@ use tantivy::{
     tokenizer::NgramTokenizer,
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
-const MAX_ROWS: usize = 10_000;
+const MAX_ROWS: usize = hics_fm_core::DEFAULT_LIMIT;
 const MAX_DOCS: usize = 2_000_000;
-const VERSION: u64 = 6;
+const VERSION: u64 = 7;
 struct Snapshot {
     index: Index,
     scan: Scan,
@@ -76,6 +78,10 @@ fn filename(path: &Path) -> Result<&[u8]> {
 }
 fn folded(s: &str) -> Result<String> {
     Ok(hics_fm_unicode::prepare(s)?.folded)
+}
+// Keep the search key independent of the display-only byte annotations.
+fn name_key(path: &Path) -> Result<String> {
+    folded(&String::from_utf8_lossy(filename(path)?))
 }
 fn display(path: &Path) -> Result<String> {
     Ok(EntryName::new(path.file_name().ok_or("missing name")?.as_bytes().to_vec())?
@@ -363,7 +369,7 @@ fn run(
         if let Some(raw) = &bytes {
             return Ok(filename(p)?.windows(raw.len()).any(|part| part == raw));
         }
-        Ok(folded(&display(p)?)?.contains(&needle))
+        Ok(name_key(p)?.contains(&needle))
     };
     let mut rows = Vec::new();
     let mut scan;
@@ -467,9 +473,12 @@ fn run(
     } else {
         scan = walk(root, respect, &cancel, None, 32, |p, m, _| {
             if p != root && matches(p)? {
+                if rows.len() == MAX_ROWS {
+                    return Ok(false);
+                }
                 rows.push((p.to_owned(), hit(p, m)?));
             }
-            Ok(rows.len() < MAX_ROWS)
+            Ok(true)
         })?;
     }
     rows.sort_by(|(a, _), (b, _)| (a.file_name(), a).cmp(&(b.file_name(), b)));
@@ -526,8 +535,20 @@ pub fn clear_index() -> Result<()> {
 fn lower_priority() {
     // SAFETY: zero selects only this dedicated Linux thread.
     unsafe {
-        libc::setpriority(libc::PRIO_PROCESS, 0, 10);
-        libc::syscall(libc::SYS_ioprio_set, 1, 0, 3 << 13);
+        if libc::getpriority(libc::PRIO_PROCESS, 0) < 10
+            && libc::setpriority(libc::PRIO_PROCESS, 0, 10) != 0
+        {
+            eprintln!(
+                "hics-fm: failed to lower search CPU priority: {}",
+                std::io::Error::last_os_error()
+            );
+        }
+        if libc::syscall(libc::SYS_ioprio_set, 1, 0, 3 << 13) != 0 {
+            eprintln!(
+                "hics-fm: failed to set idle search I/O: {}",
+                std::io::Error::last_os_error()
+            );
+        }
     }
 }
 /// Run on a dedicated worker. Use a fresh traversal when explicitly requested.
@@ -752,7 +773,9 @@ mod tests {
         let query = || -> Result<Json> {
             Ok(serde_json::from_str(&run(&root, "resume", Some(&cache), true, || false)?)?)
         };
+        fs::File::create_new(cache.join("resume-start-marker"))?;
         let a = query()?;
+        fs::File::create_new(cache.join("resume-end-marker"))?;
         assert!(a["resumed"].as_u64().is_some_and(|n| n > 0));
         let walk: Json = serde_json::from_str(&run(&root, "resume", None, true, || false)?)?;
         assert_eq!(walk["rows"].as_array().map(Vec::len), Some(1500));

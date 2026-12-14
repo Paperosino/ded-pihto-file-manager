@@ -17,7 +17,7 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
-parser.add_argument('--flow', choices=('s3', 'nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--flow', choices=('s3', 'nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'limit', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 parser.add_argument('--reduced-motion', action='store_true')
 a = parser.parse_args()
@@ -221,6 +221,21 @@ try:
         assert inventory(home) == before
         result['status'] = 'passed'
         print('PASS: private storage lifecycle')
+    elif a.flow == 'limit':
+        folder = home / 'many'
+        folder.mkdir()
+        for number in range(10001):
+            (folder / f'{number:05}-keep.txt').touch()
+        config = private['config'] / 'hics-fm'
+        config.mkdir(exist_ok=True)
+        (config / 'config.toml').write_text('version = 1\n[search.index]\nenabled = false\n')
+        before = inventory(home)
+        run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=45, check=False)
+        transcript = run.stdout + run.stderr
+        assert run.returncode == 0 and b'PASS: search limit' in transcript, transcript[-1600:]
+        assert b'hics-fm-qml:' not in transcript and inventory(home) == before, transcript[-1600:]
+        result['status'] = 'passed'
+        print('PASS: 10001 matches, 10000 displayed, visible limit warning')
     elif a.flow == 'denied':
         for number in range(10):
             folder = home / str(number)
@@ -243,6 +258,9 @@ try:
     elif a.flow == 'search':
         (home / "Docs").mkdir()
         (home / "Docs/Квартальный.txt").write_bytes(b"preserve")
+        (home / "Docs/Е\u0308Ж-Straße.txt").write_bytes(b"unicode")
+        with open(os.fsencode(home / "Docs") + b"/\xff.txt", "xb") as raw:
+            raw.write(b"raw")
         (home / "private").mkdir()
         (home / "private/.hics-noindex").touch()
         (home / "private/Квартальный.txt").write_bytes(b"excluded")

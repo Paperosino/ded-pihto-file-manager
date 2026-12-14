@@ -12749,18 +12749,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 373,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-unicode/cpp/unicode_key.cpp ICU u_strFoldCase",
-    "crates/hics-fm-qt/src/type_ahead.rs uses adapter",
-    "2026-11-28: common bounded ICU NFC/full case-fold backend reused by core filter, type-ahead and report search; raw paths unchanged"
+    "Directory filters, type-ahead, indexed names and direct traversal share hics_fm_unicode::prepare (ICU default full case folding)."
    ],
    "verification_evidence": [
-    "search_text adapter tests cover dotted-I/sigma/ligatures/Cyrillic",
-    "filter::tests::plain_matching_folds_unicode_case tests Cyrillic/ß only; не доказывает full casefold",
-    "Core regressions: dotless i, sharp s, composed/decomposed accents, strict case, query fields and late normalization error preserving the complete result; /tmp/hics-unicode-exception-tests.log"
+    "unicode_and_bytes_survive_reopen_and_refresh, core filter::unicode_regressions and GUI search for ёж-strasse against decomposed uppercase ЁЖ-Straße. See docs/implementation/search-storage-acceptance.md."
    ],
-   "remaining": "Full index ingestion, all-Unicode conformance/cross-ICU-version matrix and native multi-layout acceptance remain unverified; large-catalog filter projection still runs on UI and has no measured budget. Glob question-mark semantics on expanded folded scalars require further specification.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [
@@ -12896,12 +12891,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 586,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Default .gitignore and respect_gitignore, local edits invalidate snapshots. Global ignore changes not validated."
+    "The default WalkBuilder policy reads local and global Git rules. The snapshot records the effective global excludes path and stamp. search.respect_gitignore=false bypasses these rules."
    ],
    "verification_evidence": [
-    "index_and_walk_agree_across_changes and scripts/batch-rename-smoke.py --flow search"
+    "gitignore_policy_reopens_in_isolated_home verifies local exclusion, global rule creation and disabling rules in both modes. index_and_walk_agree_across_changes edits local rules. See docs/implementation/search-storage-acceptance.md."
    ]
   },
   {
@@ -12909,12 +12904,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 587,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Limited scan reports visited, hits, errors and suppresses the no-results state. Limit exercised in core only."
+    "SearchDialog reports visited, matched and error counts on truncation and suppresses the empty placeholder. Direct traversal now probes for a further match before declaring truncation."
    ],
    "verification_evidence": [
-    "crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
+    "exact_limit_is_not_truncation and --flow limit with 10001 files, 10000 displayed, visible notice and hidden empty state. See docs/implementation/search-storage-acceptance.md."
    ]
   },
   {
@@ -12922,12 +12917,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 588,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Walker errors, failed statx and disappeared hits counted. Restricted-user directory fixture outstanding."
+    "The walker retains accessible matches and records errors, skipped and denied. Incomplete prefixes cannot resume as complete."
    ],
    "verification_evidence": [
-    "crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
+    "unreadable_subtree_preserves_other_hits, incomplete_checkpoint_cannot_hide_denied_subtree and --flow denied with a real unreadable directory. See docs/implementation/search-storage-acceptance.md."
    ]
   },
   {
@@ -12957,12 +12952,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 769,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: Schema and payload version checked on reopen. Metadata corruption tested, dedicated version migration fixture pending."
+    "schema_version is stored on documents. The committed payload version and Tantivy schema gate reuse, including migration to v7."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+    "old_version_and_corrupt_segment_rebuild_both_catalogs edits committed versions, verifies rebuild, correct hits and subsequent reuse for both slots. See docs/implementation/search-storage-acceptance.md."
    ]
   },
   {
@@ -12970,12 +12965,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 770,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Registers name_ngram before writer creation. Tested with Cyrillic substring."
+    "The name_ngram tokenizer is registered before initial and incremental writers and before querying reopened catalogs."
    ],
    "verification_evidence": [
-    "index_and_walk_agree_across_changes and scripts/batch-rename-smoke.py --flow search"
+    "unicode_and_bytes_survive_reopen_and_refresh and --flow search verify Cyrillic infix matches on fresh, reopened and refreshed indexes. See docs/implementation/search-storage-acceptance.md."
    ]
   },
   {
@@ -12983,12 +12978,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 867,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/{lib,durable,documents}.rs: Notify events wake reconciliation against directory/file stamps. Mount boundaries use statx. Large event bursts outstanding."
+    "Notifications trigger reconciliation. durable::refresh compares filesystem stamps and replaces dirty children. Hidden root names no longer trigger a policy reset."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-search, scripts/batch-rename-smoke.py --flow search"
+    "rescan_without_events_reconciles_burst checks a same-size rewrite and 256 additions with 128 removals without a watcher. incremental_refresh_tracks_real_events exercises actual notifications. See docs/implementation/search-storage-acceptance.md."
    ]
   },
   {
@@ -13035,12 +13030,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 871,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/{lib,durable,documents}.rs: Active dialog receives a new snapshot after direct-child changes. No one-second latency gate yet."
+    "Active SearchModel subscriptions publish refreshed committed results through the Qt event loop."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-search, scripts/batch-rename-smoke.py --flow search"
+    "--flow search gates elapsed time from file creation through the second matching row at 1000 ms, cold/warm, ru/en. See docs/implementation/search-storage-acceptance.md."
    ]
   },
   {
@@ -13074,12 +13069,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 905,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/background.rs and crates/hics-fm-qt/src/index_search.rs: Dedicated workers call setpriority and ioprio_set. Effective priority under arbitrary host policy not measured."
+    "Idle and foreground index workers use lower_priority on their dedicated Linux thread, preserve lower scheduling priority and report syscall failures."
    ],
    "verification_evidence": [
-    "scripts/idle-acceptance.py and scripts/batch-rename-smoke.py --flow search"
+    "effective_index_worker_priority reads getpriority and ioprio_get during traversal. Observed nice 10 and I/O class 3 (idle). See docs/implementation/search-storage-acceptance.md."
    ]
   },
   {
@@ -13113,12 +13108,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 966,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: Truncated segment and malformed metadata both trigger rebuild. Other corruption classes unverified."
+    "Reopen checks segment length, checksum, schema and committed metadata before reusing the index. Invalid managed slots rebuild from source."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+    "resume_after_process_death covers truncation and broken metadata. old_version_and_corrupt_segment_rebuild_both_catalogs flips a segment byte and alters versions. See docs/implementation/search-storage-acceptance.md."
    ]
   },
   {
@@ -13126,12 +13121,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 967,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: Ordered cursor prunes committed siblings. Traversal cost after restart not instrumented."
+    "Ordered cursor recovery skips committed siblings. Only complete checkpoint prefixes are eligible."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+    "scripts/test-search-io.sh traces resume_after_process_death. No child path calls for the first 1000 files during recovery. Final 1500 rows match direct traversal. See docs/implementation/search-storage-acceptance.md."
    ]
   },
   {
@@ -13224,12 +13219,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1035,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/{durable,content,lib}.rs + qml/Hics/Files/SearchDialog.qml: Private directories and files checked after commit. Other-user test pending."
+    "The cache root and managed slots use 0700 and index files use 0600. Reopen repairs relaxed permissions on dedicated owned cache entries."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-search and scripts/batch-rename-smoke.py --flow search (cold and warm)"
+    "private_catalogs_on_create_and_reopen checks both slots and every file after creation and repair. --flow search verifies real XDG index permissions. See docs/implementation/search-storage-acceptance.md."
    ]
   },
   {
@@ -13409,12 +13404,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1276,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Parent folder displayed with filename, not a sortable column."
+    "SearchDialog displays the parent in a separate aligned column, stacking it below the name on narrow screens."
    ],
    "verification_evidence": [
-    "index_and_walk_agree_across_changes and scripts/batch-rename-smoke.py --flow search"
+    "--flow search checks a visible, nonzero-width parent label with the exact Docs path in both layouts. See docs/implementation/search-storage-acceptance.md."
    ]
   },
   {
@@ -13422,12 +13417,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1277,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Reveal result in parent and select by identity. Local test only."
+    "SearchDialog delegates reveal to FileView, which navigates to the parent and selects by identity in the real folder model."
    ],
    "verification_evidence": [
-    "index_and_walk_agree_across_changes and scripts/batch-rename-smoke.py --flow search"
+    "--flow search uses Down and Return and checks the closed dialog, model location, selection count and selected URI in two processes. See docs/implementation/search-storage-acceptance.md."
    ]
   },
   {
@@ -13568,12 +13563,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1490,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Hex ngrams in name_raw with exact byte verification and backslash-x escapes. Core verified, GUI byte query outstanding."
+    "name_key uses lossy UTF-8 independent of displayed byte annotations. name_raw indexes hex ngrams with an exact byte check. URI bytes remain unchanged."
    ],
    "verification_evidence": [
-    "crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
+    "unicode_and_bytes_survive_reopen_and_refresh distinguishes FF and FE with identical replacement text. --flow search enters a byte escape and asserts the %FF.txt URI. See docs/implementation/search-storage-acceptance.md."
    ]
   },
   {
@@ -13653,18 +13648,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1499,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-unicode/cpp/unicode_key.cpp: ICU NFC → u_strFoldCase(U_FOLD_CASE_DEFAULT) → NFC with bounds/error propagation",
-    "crates/hics-fm-qt/src/search_text.rs: owned search keys and borrowing into pure Rust matcher; raw filesystem names remain separate",
-    "2026-11-27: UI type-ahead worker calls ICU adapter for query and visible candidate names before core matching",
-    "2026-11-28: common bounded ICU NFC/full case-fold backend reused by core filter, type-ahead and report search; raw paths unchanged"
+    "ICU NFC normalization precedes matching on both names and query strings. The index and the direct walk use the same keys."
    ],
    "verification_evidence": [
-    "2026-11-27 adapter unit tests PASS: Straße/strasse, ffi ligature, sigma, dotted I, ЁЖ, decomposed й/ЙО matching, ring composition, non-NFKC behavior and 16 KiB boundary",
-    "Core regressions: dotless i, sharp s, composed/decomposed accents, strict case, query fields and late normalization error preserving the complete result; /tmp/hics-unicode-exception-tests.log"
-   ],
-   "remaining": "Full index ingestion, all-Unicode conformance/cross-ICU-version matrix and native multi-layout acceptance remain unverified; large-catalog filter projection still runs on UI and has no measured budget. Glob question-mark semantics on expanded folded scalars require further specification."
+    "unicode_and_bytes_survive_reopen_and_refresh covers composed and decomposed Cyrillic in both directions. --flow search enters composed ё against a decomposed filename. See docs/implementation/search-storage-acceptance.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-092",
