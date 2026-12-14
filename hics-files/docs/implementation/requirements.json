@@ -10127,18 +10127,26 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1101,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "Local §7.1 thresholds with 25% tolerance in dav_tls and openssh_chunks. WAN, GUI frame, first batch and reference nightly runs outstanding."
+   ],
+   "verification_evidence": [
+    "Checked 1000 distinct WebDAV labels over mTLS and OpenSSH subsystem listing, open/read, median of 21 stats and rename. The subsystem runs over pipes."
+   ]
   },
   {
    "id": "REQ-NET-093",
    "source": "docs/spec/17-network-remote.md",
    "line": 1102,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "StorageDialog.onAboutToHide calls StorageModel.leave and cancels the active token. End-to-end timing across transports outstanding."
+   ],
+   "verification_evidence": [
+    "sftp_acceptance holds READDIR until disconnect. The 100 ms deadline covers token cancellation, client join and peer inflight returning to zero. Loopback passed in 0.417 ms."
+   ]
   },
   {
    "id": "REQ-NET-094",

@@ -11,12 +11,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         format!("davs://127.0.0.1:{port}/docs/")
     };
+    let start = std::time::Instant::now();
     let result = Browser::connect(&address, String::new(), Zeroizing::new(String::new())).await;
     match mode.as_deref() {
         Some("s3") => assert_eq!(result?.1["scheme"], "s3"),
         Some("ok") => {
             let (_, listing) = result?;
+            let elapsed = start.elapsed();
             assert_eq!(listing["scheme"], "https");
+            let items = listing["items"].as_array().ok_or("missing listing")?;
+            assert_eq!(items.len(), 1000);
+            let names = items
+                .iter()
+                .filter_map(|v| v["label"].as_str())
+                .collect::<std::collections::HashSet<_>>();
+            for i in 0..1000 {
+                assert!(names.contains(format!("item-{i:04}.txt").as_str()));
+            }
+            // §7.1 LAN budget + 25% tolerance. Include TLS and client setup.
+            println!("WebDAV 1000 entries (loopback mTLS): {elapsed:?}");
+            if std::env::var("HICS_TRACE_RUNTIME").as_deref() != Ok("1") {
+                assert!(elapsed <= std::time::Duration::from_millis(400 * 125 / 100));
+            }
         },
         Some("bad-key") => assert_eq!(result.err(), Some("tlsProfile")),
         Some("reject") => assert_eq!(result.err(), Some("connection")),

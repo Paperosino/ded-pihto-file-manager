@@ -37,6 +37,12 @@ def exercise(root):
         return hashlib.sha256(openssl("pkey", "-pubin", "-outform", "DER", data=pub)).hexdigest()
 
     requests = []
+    children = b"".join(
+        (f"<d:response><d:href>/docs/item-{i:04}.txt</d:href><d:propstat><d:prop>"
+         "<d:resourcetype/><d:getcontentlength>12</d:getcontentlength></d:prop>"
+         "<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>").encode()
+        for i in range(1000)
+    )
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -57,7 +63,7 @@ def exercise(root):
             requests.append(self.path)
             body = (b'<d:multistatus xmlns:d="DAV:"><d:response><d:href>/docs/</d:href>'
                     b'<d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop>'
-                    b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>')
+                    b'<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>' + children + b'</d:multistatus>')
             self.send_response(207)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()

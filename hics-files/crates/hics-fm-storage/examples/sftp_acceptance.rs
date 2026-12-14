@@ -537,24 +537,36 @@ async fn exercise() -> TestResult {
     assert!(matches!(cause, Some(hics_fm_vfs::VfsError::Protocol { scheme: "SFTP", reason: 2 })));
     println!("PASS: SSH_FX_NO_SUCH_FILE retained as SFTP 2");
     MODE.store(93, SeqCst);
+    // Match StorageModel::leave: cancel the operation through its token.
+    let leave = tokio_util::sync::CancellationToken::new();
     let pending = tokio::spawn({
         let url = url.clone();
+        let token = leave.clone();
         async move {
-            Browser::connect(&url, "fixture".into(), Zeroizing::new("local-fixture".to_owned()))
-                .await
+            let login = Browser::connect(
+                &url,
+                "fixture".into(),
+                Zeroizing::new("local-fixture".to_owned()),
+            );
+            tokio::select! {
+                _ = token.cancelled() => (),
+                _ = login => panic!("READDIR finished before cancellation"),
+            }
         }
     });
     tokio::time::timeout(Duration::from_secs(3), LIST_STARTED.notified()).await?;
     assert_eq!(LIST_INFLIGHT.load(SeqCst), 1);
     let cancelled = std::time::Instant::now();
-    pending.abort();
-    assert!(pending.await.err().is_some_and(|e| e.is_cancelled()));
     tokio::time::timeout(Duration::from_millis(100), async {
+        leave.cancel();
+        pending.await?;
         while LIST_INFLIGHT.load(SeqCst) > 0 {
             tokio::task::yield_now().await;
         }
+        Ok::<_, tokio::task::JoinError>(())
     })
-    .await?;
+    .await??;
+    assert!(cancelled.elapsed() <= Duration::from_millis(100));
     println!(
         "PASS: cancelled READDIR, peer observed transport close, zero in flight in {:?}",
         cancelled.elapsed()
