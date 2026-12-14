@@ -530,7 +530,12 @@ ApplicationWindow {
         activeFileView.forceActiveFocus(Qt.ShortcutFocusReason)
     }
     function cycleFocus(reverse) {
-        const regions = [view, secondaryLoader.item ? secondaryLoader.item.fileView : null, widePlaces.visible ? widePlaces.navigationItem : null, address].filter(item => item && item.visible && item.enabled)
+        const places = widePlaces.navigationItem
+        const regions = [
+            view, splitOpen && secondaryLoader.item ? secondaryLoader.item.fileView : null,
+            widePlaces.visible && places.count > 0 ? places : null,
+            address, filterBar.visible ? filterBar.navigationItem : null
+        ].filter(item => item && item.visible && item.enabled)
         if (!regions.length) return
         let index = regions.findIndex(item => item.activeFocus)
         if (index < 0) index = reverse ? 0 : -1

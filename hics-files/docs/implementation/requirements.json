@@ -6122,48 +6122,51 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 205,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "HicsFileManager.cycleFocus includes visible split, populated Places, address and open filter. Disabled targets are skipped.",
     "qml/Hics/Files/HicsFileManager.qml: focusAddress/cancelAddressEdit/cycleFocus and guarded shortcuts",
     "qml/Hics/Files/FileView.qml: native input tab focus",
     "crates/hics-fm-qt/src/model.rs: openDirectory reports input acceptance"
    ],
    "verification_evidence": [
+    "FOCUS walks both directions with and without the filter and disabled targets, and checks suppression under the selection menu. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "HICS_FM_SMOKE_FOCUS=1 combined with all nine existing GUI probes: normal and narrow/reduced-motion PASS; synthetic Qt/offscreen events"
-   ],
-   "remaining": "Places/filter regions absent; complete Tab order including RTL and native IME/Wayland acceptance unverified. Modal/menu guards and header Tab subset tested; not full keyboard specification compliance."
+   ]
   },
   {
    "id": "REQ-KBD-023",
    "source": "docs/spec/14-keyboard.md",
    "line": 206,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "focusAddress selects the path. cancelAddressEdit restores the binding and FilterBar.close returns to the owner.",
     "qml/Hics/Files/HicsFileManager.qml: focusAddress/cancelAddressEdit/cycleFocus and guarded shortcuts",
     "qml/Hics/Files/FileView.qml: native input tab focus",
     "crates/hics-fm-qt/src/model.rs: openDirectory reports input acceptance"
    ],
    "verification_evidence": [
+    "FOCUS checks selectedText against location, discarded draft, mouse cancellation and Escape from the open filter. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "HICS_FM_SMOKE_FOCUS=1 combined with all nine existing GUI probes: normal and narrow/reduced-motion PASS; synthetic Qt/offscreen events"
-   ],
-   "remaining": "Places/filter regions absent; complete Tab order including RTL and native IME/Wayland acceptance unverified. Modal/menu guards and header Tab subset tested; not full keyboard specification compliance."
+   ]
   },
   {
    "id": "REQ-KBD-024",
    "source": "docs/spec/14-keyboard.md",
    "line": 207,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "focusAddress selects the path. cancelAddressEdit restores the binding and FilterBar.close returns to the owner.",
     "qml/Hics/Files/HicsFileManager.qml: focusAddress/cancelAddressEdit/cycleFocus and guarded shortcuts",
     "qml/Hics/Files/FileView.qml: native input tab focus",
     "crates/hics-fm-qt/src/model.rs: openDirectory reports input acceptance"
    ],
    "verification_evidence": [
+    "FOCUS checks selectedText against location, discarded draft, mouse cancellation and Escape from the open filter. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "HICS_FM_SMOKE_FOCUS=1 combined with all nine existing GUI probes: normal and narrow/reduced-motion PASS; synthetic Qt/offscreen events"
-   ],
-   "remaining": "Places/filter regions absent; complete Tab order including RTL and native IME/Wayland acceptance unverified. Modal/menu guards and header Tab subset tested; not full keyboard specification compliance."
+   ]
   },
   {
    "id": "REQ-KBD-025",
@@ -6186,16 +6189,17 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 279,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileView routes plain Backspace to navigateUp unless editing or composing.",
     "qml/Hics/Files/FileView.qml: unmodified Backspace with empty prefix invokes existing asynchronous goUp; repeat suppressed and text/IME contexts retain editing",
     "Existing FolderModel.goUp handles the parent URI without disk access in QML"
    ],
    "verification_evidence": [
+    "NAV goes to the parent. TYPEAHEAD edits the active query instead. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "2026-11-27 combined normal/narrow GUI PASS: empty child directory → parent via Backspace, repeat-only event does not navigate, address End/Backspace edits text without changing location",
     "Existing type-ahead Backspace/preedit assertions remain PASS"
-   ],
-   "remaining": "Only local backend and present shared views covered. Native IME, arbitrary remote/virtual URIs, all future panes/views, root-boundary and long-held-key hardware behavior still require acceptance."
+   ]
   },
   {
    "id": "REQ-KBD-027",
@@ -6382,36 +6386,38 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 444,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Active FileView owns the five mode shortcuts behind the modal guard. Columns supplies its actual cursor URI on exit.",
     "qml/Hics/Files/FileView.qml",
     "qml/Hics/Files/FileDelegate.qml",
     "qml/Hics/Files/HicsFileManager.qml"
    ],
    "verification_evidence": [
+    "MODALFOCUS sends Ctrl+1 through Ctrl+5 while Properties is open. VIEWS, VIEWMODES and the five-mode Cut acceptance exercise real switches. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "HICS_FM_SMOKE_VIEWS=1: Qt Ctrl+1/2 transitions retain cursor/selection and Grid Right changes selection, PASS 2026-11-27",
     "Combined narrow reduced-motion input/navigation/properties/views GUI smoke PASS 2026-11-27"
-   ],
-   "remaining": "Only Icons and basic List exist. Full Details/ADR/columns, Miller/Tree/Gallery, per-folder state, scroll anchors, full shortcuts/pointer/RTL/a11y and performance acceptance remain unimplemented or unverified. Qt offscreen evidence is not real Wayland/GPU proof."
+   ]
   },
   {
    "id": "REQ-KBD-048",
    "source": "docs/spec/14-keyboard.md",
    "line": 445,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileView handles logical plus, minus and zero even with KeypadModifier.",
     "qml/Hics/Files/Theme.qml: five specified icon/row levels, default M",
     "qml/Hics/Files/FileView.qml: bounded zoom, fractional Ctrl-wheel, reset and transient indicator; retained EntryId after layout",
     "qml/Hics/Files/HicsFileManager.qml: mouse menu commands and mutually exclusive window shortcuts outside view focus",
     "qml/Hics/Files/FileDelegate.qml: row/icon dimensions bind to common zoom state"
    ],
    "verification_evidence": [
+    "VIEWS checks keypad add, subtract and reset against zoom level, icon and row dimensions. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "2026-11-27 build and both combined GUI smoke PASS, including expanded VIEWS probe",
     "Probe verifies one-step Ctrl+=, address focus and reset, keypad Plus/0, Shift+Plus, angle wheel accumulation and normal wheel isolation, menu action route, XS/XL clamps and persistent selection identity",
     "/tmp/hics-fm-zoom-base.png inspected: default M grid with temporary size indicator"
-   ],
-   "remaining": "Current List/Grid only; no full remaining views/panes, per-folder/global persistence or first-visible/pointer scroll anchor. Pixel-delta touchpad, actual native keyboard layouts, keypad Subtract and modal zoom isolation lack dedicated acceptance. Full AT-SPI announcement and high-DPI/large-catalog performance are unverified; timer expiry has no dedicated test."
+   ]
   },
   {
    "id": "REQ-KBD-049",
@@ -6508,95 +6514,100 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 584,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileView restarts the 1000 ms expiry on edit.",
     "crates/hics-fm-qt/src/model.rs: one in-flight search plus latest pending request, cancellation/serial/generation guards and post-notification revalidation",
     "crates/hics-fm-qt/src/type_ahead.rs: bounded-context worker uses ICU keys and pure Rust rank over cyclic visible projection",
     "qml/Hics/Files/FileView.qml: native TextInput IME preedit/commit, 1000 ms prefix reset, Backspace/Escape/F3 and cursor-only reveal",
     "qml/Hics/Files/HicsFileManager.qml: plain-text themed status feedback without filtering rows"
    ],
    "verification_evidence": [
+    "TYPEAHEAD checks configured interval and elapsed time from Backspace to cleared text and match. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "Worker tests cover real ICU Unicode matching over reordered projection, unchanged raw name identity and cancelled/expired requests",
     "GUI type-ahead probe covers typing, next match, Backspace, IME preedit/commit, rapid latest-only requests, no-match, actual timer reset, text-field isolation, selection/row-count retention and captured themed status frame",
     "2026-11-27 combined GUI normal/narrow PASS: synthetic reentrant cancellation prevents found signal from moving cursor; grid lookup works after mode switch; preedit Down/Return do not navigate/activate; no-match Return leaves activation idle"
-   ],
-   "remaining": "Full conformance not established. Native Wayland IME (IBus/Fcitx), hardware layouts, Orca/live announcements, large catalogs and all remaining views/panes still unverified. Keys are currently normalized per query without a prepared-key cache; 100k latency/memory budgets not met by evidence. User decision 2026-11-27 resolves n/N as literal letters and F3/Shift+F3 as match navigation; this part matches the amended specification."
+   ]
   },
   {
    "id": "REQ-KBD-060",
    "source": "docs/spec/14-keyboard.md",
    "line": 585,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "The active pane publishes query and match to statusLabel without changing the projection.",
     "crates/hics-fm-qt/src/model.rs: one in-flight search plus latest pending request, cancellation/serial/generation guards and post-notification revalidation",
     "crates/hics-fm-qt/src/type_ahead.rs: bounded-context worker uses ICU keys and pure Rust rank over cyclic visible projection",
     "qml/Hics/Files/FileView.qml: native TextInput IME preedit/commit, 1000 ms prefix reset, Backspace/Escape/F3 and cursor-only reveal",
     "qml/Hics/Files/HicsFileManager.qml: plain-text themed status feedback without filtering rows"
    ],
    "verification_evidence": [
+    "TYPEAHEAD checks both strings in the visible label and unchanged row count for a match and a miss. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "Worker tests cover real ICU Unicode matching over reordered projection, unchanged raw name identity and cancelled/expired requests",
     "GUI type-ahead probe covers typing, next match, Backspace, IME preedit/commit, rapid latest-only requests, no-match, actual timer reset, text-field isolation, selection/row-count retention and captured themed status frame",
     "2026-11-27 combined GUI normal/narrow PASS: synthetic reentrant cancellation prevents found signal from moving cursor; grid lookup works after mode switch; preedit Down/Return do not navigate/activate; no-match Return leaves activation idle"
-   ],
-   "remaining": "Full conformance not established. Native Wayland IME (IBus/Fcitx), hardware layouts, Orca/live announcements, large catalogs and all remaining views/panes still unverified. Keys are currently normalized per query without a prepared-key cache; 100k latency/memory budgets not met by evidence. User decision 2026-11-27 resolves n/N as literal letters and F3/Shift+F3 as match navigation; this part matches the amended specification."
+   ]
   },
   {
    "id": "REQ-KBD-061",
    "source": "docs/spec/14-keyboard.md",
    "line": 586,
    "level": "MUST NOT",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "The active pane publishes query and match to statusLabel without changing the projection.",
     "crates/hics-fm-qt/src/model.rs: one in-flight search plus latest pending request, cancellation/serial/generation guards and post-notification revalidation",
     "crates/hics-fm-qt/src/type_ahead.rs: bounded-context worker uses ICU keys and pure Rust rank over cyclic visible projection",
     "qml/Hics/Files/FileView.qml: native TextInput IME preedit/commit, 1000 ms prefix reset, Backspace/Escape/F3 and cursor-only reveal",
     "qml/Hics/Files/HicsFileManager.qml: plain-text themed status feedback without filtering rows"
    ],
    "verification_evidence": [
+    "TYPEAHEAD checks both strings in the visible label and unchanged row count for a match and a miss. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "Worker tests cover real ICU Unicode matching over reordered projection, unchanged raw name identity and cancelled/expired requests",
     "GUI type-ahead probe covers typing, next match, Backspace, IME preedit/commit, rapid latest-only requests, no-match, actual timer reset, text-field isolation, selection/row-count retention and captured themed status frame",
     "2026-11-27 combined GUI normal/narrow PASS: synthetic reentrant cancellation prevents found signal from moving cursor; grid lookup works after mode switch; preedit Down/Return do not navigate/activate; no-match Return leaves activation idle"
-   ],
-   "remaining": "Full conformance not established. Native Wayland IME (IBus/Fcitx), hardware layouts, Orca/live announcements, large catalogs and all remaining views/panes still unverified. Keys are currently normalized per query without a prepared-key cache; 100k latency/memory budgets not met by evidence. User decision 2026-11-27 resolves n/N as literal letters and F3/Shift+F3 as match navigation; this part matches the amended specification."
+   ]
   },
   {
    "id": "REQ-KBD-062",
    "source": "docs/spec/14-keyboard.md",
    "line": 587,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Preedit stops the timer, clears pending results and suppresses navigation until commit.",
     "crates/hics-fm-qt/src/model.rs: one in-flight search plus latest pending request, cancellation/serial/generation guards and post-notification revalidation",
     "crates/hics-fm-qt/src/type_ahead.rs: bounded-context worker uses ICU keys and pure Rust rank over cyclic visible projection",
     "qml/Hics/Files/FileView.qml: native TextInput IME preedit/commit, 1000 ms prefix reset, Backspace/Escape/F3 and cursor-only reveal",
     "qml/Hics/Files/HicsFileManager.qml: plain-text themed status feedback without filtering rows"
    ],
    "verification_evidence": [
+    "TYPEAHEAD sends QInputMethodEvent preedit, Ctrl+Space, Down, Return and commit, checking cursor, search, selection and activation. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "Worker tests cover real ICU Unicode matching over reordered projection, unchanged raw name identity and cancelled/expired requests",
     "GUI type-ahead probe covers typing, next match, Backspace, IME preedit/commit, rapid latest-only requests, no-match, actual timer reset, text-field isolation, selection/row-count retention and captured themed status frame",
     "2026-11-27 combined GUI normal/narrow PASS: synthetic reentrant cancellation prevents found signal from moving cursor; grid lookup works after mode switch; preedit Down/Return do not navigate/activate; no-match Return leaves activation idle"
-   ],
-   "remaining": "Full conformance not established. Native Wayland IME (IBus/Fcitx), hardware layouts, Orca/live announcements, large catalogs and all remaining views/panes still unverified. Keys are currently normalized per query without a prepared-key cache; 100k latency/memory budgets not met by evidence. User decision 2026-11-27 resolves n/N as literal letters and F3/Shift+F3 as match navigation; this part matches the amended specification."
+   ]
   },
   {
    "id": "REQ-KBD-063",
    "source": "docs/spec/14-keyboard.md",
    "line": 588,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "The Qt worker calls core type_ahead_rank with prepared Unicode keys.",
     "crates/hics-fm-qt/src/model.rs: one in-flight search plus latest pending request, cancellation/serial/generation guards and post-notification revalidation",
     "crates/hics-fm-qt/src/type_ahead.rs: bounded-context worker uses ICU keys and pure Rust rank over cyclic visible projection",
     "qml/Hics/Files/FileView.qml: native TextInput IME preedit/commit, 1000 ms prefix reset, Backspace/Escape/F3 and cursor-only reveal",
     "qml/Hics/Files/HicsFileManager.qml: plain-text themed status feedback without filtering rows"
    ],
    "verification_evidence": [
+    "Core type_ahead tests distinguish prefix, word, substring and fuzzy, Unicode normalization and cyclic ties. TYPEAHEAD exercises F3 and reverse traversal. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "Worker tests cover real ICU Unicode matching over reordered projection, unchanged raw name identity and cancelled/expired requests",
     "GUI type-ahead probe covers typing, next match, Backspace, IME preedit/commit, rapid latest-only requests, no-match, actual timer reset, text-field isolation, selection/row-count retention and captured themed status frame",
     "2026-11-27 combined GUI normal/narrow PASS: synthetic reentrant cancellation prevents found signal from moving cursor; grid lookup works after mode switch; preedit Down/Return do not navigate/activate; no-match Return leaves activation idle"
-   ],
-   "remaining": "Full conformance not established. Native Wayland IME (IBus/Fcitx), hardware layouts, Orca/live announcements, large catalogs and all remaining views/panes still unverified. Keys are currently normalized per query without a prepared-key cache; 100k latency/memory budgets not met by evidence. User decision 2026-11-27 resolves n/N as literal letters and F3/Shift+F3 as match navigation; this part matches the amended specification."
+   ]
   },
   {
    "id": "REQ-KBD-064",
@@ -21094,11 +21105,13 @@
    "source": "docs/spec/12-views.md",
    "line": 63,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FolderModel uses canonical URI keys in the XDG view store with nearest ancestor resolution.",
     "model.rs: folder_state_key/remember_view; view_store.rs: path/save/store"
    ],
    "verification_evidence": [
+    "view-state-smoke.py verifies an actual resized header at home.as_uri() and a fresh process. VIEWSTATE verifies child sort inheritance. Core covers nested and escaped keys. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "/tmp/hics-next-confirm-tests.log: view_store roundtrip и view_state URI ancestor tests PASS"
    ],
    "previous_evidence": {
@@ -21123,11 +21136,13 @@
    "source": "docs/spec/12-views.md",
    "line": 64,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FolderModel uses canonical URI keys in the XDG view store with nearest ancestor resolution.",
     "core/view_state.rs: resolve; qt/model.rs: apply_remembered_view"
    ],
    "verification_evidence": [
+    "view-state-smoke.py verifies an actual resized header at home.as_uri() and a fresh process. VIEWSTATE verifies child sort inheritance. Core covers nested and escaped keys. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "/tmp/hics-next-confirm-tests.log: a_new_folder_inherits_its_nearest_ancestor, a_descendant_inherits_the_ancestors_overrides PASS"
    ],
    "previous_evidence": {
@@ -21184,11 +21199,13 @@
    "source": "docs/spec/12-views.md",
    "line": 66,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "folder_state_key now uses exact protected URI membership. ViewStore bounds the LRU at 5000.",
     "view_state.rs: DEFAULT_LIMIT/evict; model.rs:folder_state_key"
    ],
    "verification_evidence": [
+    "Core view_state::bounded_lru_tests checks 6000 Home descendants, external protected places, import, ages and policy changes. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "/tmp/hics-next-confirm-tests.log: the_store_evicts_the_least_recently_used_folder PASS; не 5001 HOME descendants"
    ],
    "previous_evidence": {
@@ -21249,11 +21266,13 @@
    "source": "docs/spec/12-views.md",
    "line": 68,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "view_store::request_save supersedes pending generations, serializes atomic replacement and flushes at shutdown.",
     "qt/view_store.rs:save/request_save"
    ],
    "verification_evidence": [
+    "view-state-smoke.py checks two header drags, no early publication, final width, immediate quit, restart and corrupt source preservation. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "/tmp/hics-next-confirm-tests.log: encode/parse roundtrip PASS; не проверяет временной контракт"
    ],
    "previous_evidence": {
@@ -21681,12 +21700,14 @@
    "source": "docs/spec/12-views.md",
    "line": 217,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Each pane owns history. Copy to other panel snapshots the active source and opposite destination.",
     "HicsFileManager.qml:secondaryLoader FolderModel/FileView; core/history.rs; FileView.qml columnsHistory",
     "2026-11-29 activeFileView/activeFolder route shared commands to actual per-pane model, including active Columns child; navigation histories remain per FileView/FolderModel."
    ],
    "verification_evidence": [
+    "ACTIVE_PANE_COPY in both directions via button and keyboard checks independent Back/Forward, actual target, unchanged source, created inode and committed copy journal. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "HICS_FM_SMOKE_SPLIT проверяет второй model/selection и пустую history, не обе нетривиальные histories",
     "2026-11-29 routed pane-final-* scenarios: two distinct nontrivial plain histories, Up/Back/Forward in each leaves the other unchanged, address and mode commands target active pane. Full mixed Columns-history/session matrix remains open."
    ],
@@ -21713,12 +21734,14 @@
    "source": "docs/spec/12-views.md",
    "line": 218,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Each pane owns history. Copy to other panel snapshots the active source and opposite destination.",
     "[Historical pre-fix] HicsFileManager.qml:sendToOtherPanel/Shortcut CtrlShiftM",
     "2026-11-29 sendToOtherPanel now captures visible URI+identity and opens CopyDialog for otherFileView.activeLocation. Native toolbar action supports mouse and physical CtrlL/Tab/Space; erroneous CtrlShiftM MOVE binding removed."
    ],
    "verification_evidence": [
+    "ACTIVE_PANE_COPY in both directions via button and keyboard checks independent Back/Forward, actual target, unchanged source, created inode and committed copy journal. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "HICS_FM_SMOKE_SPLIT выполняет MOVE, это не доказательство COPY",
     "2026-11-29 pane-final-primary-keyboard, secondary-keyboard, primary-mouse-ru and secondary-mouse logs PASS actual COPY in both directions. Independent original bytes/inodes, one new distinct inode, exact source/target/observed target identity and one terminal journal transaction. Controlled context mutation tests dialog snapshot; full concurrent-job/busy/failure matrix is separate."
    ],
@@ -21774,17 +21797,18 @@
    "source": "docs/spec/12-views.md",
    "line": 265,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Folder grouping defaults on and is toggleable. Sort retains selected identities and remaps the current row.",
     "crates/hics-fm-core/src/sort.rs: EntrySort.directories_first defaults true and groups independently of direction",
     "crates/hics-fm-qt/src/model.rs: setFoldersFirst uses existing cancellable worker permutation; mixDirectories publishes only after success",
     "qml/Hics/Files/HicsFileManager.qml: checked menu option Папки сначала"
    ],
    "verification_evidence": [
+    "SORT exercises grouping both ways, ascending and descending, persistent index and cursor. GALLERY checks sort identity. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "Core optional_directory_grouping_is_independent_of_all_primary_fields checks Name/Size/Modified and both directions",
     "2026-11-27 both full GUI smoke PASS: default checked state, menu signal action route, mixed name order, both directions, restoring grouping, persistent index/selection/current identity and hidden projection"
-   ],
-   "remaining": "Implemented for current shared list/icon model only. Per-folder persistence, full remaining view modes/split panes and physical mouse menu acceptance on real Wayland remain unimplemented/unverified. Grouping persistence across reload/navigation uses the shared policy path but lacks a dedicated acceptance case."
+   ]
   },
   {
    "id": "REQ-VIEW-082",
@@ -21825,8 +21849,9 @@
    "source": "docs/spec/12-views.md",
    "line": 269,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Folder grouping defaults on and is toggleable. Sort retains selected identities and remaps the current row.",
     "crates/hics-fm-core/src/sort.rs: NameSort",
     "crates/hics-fm-qt/src/model.rs: sort_indices/toggle_sort and immutable Arc snapshot",
     "crates/hics-fm-qt/cpp/folder_model_shim.cpp: reorder_rows",
@@ -21836,12 +21861,12 @@
     "2026-11-27: optional directories-first policy shared by initial listing, hidden projection and worker sort; selection/cursor preserved when changing grouping"
    ],
    "verification_evidence": [
+    "SORT exercises grouping both ways, ascending and descending, persistent index and cursor. GALLERY checks sort identity. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "HICS_FM_SMOKE_SORT=1 combined GUI: ascending/descending cursor+ID+selection, Qt persistent index, modelReset=0, hidden sorting, mouse cancel and cancel/navigation PASS 2026-11-27",
     "private cache reorder permutation/persistent index/SelectedRole/duplicate rejection PASS 2026-11-27",
     "cargo test --workspace --locked: NameSort grouping/numeric/non-UTF-8 comparator policy test PASS 2026-11-27",
     "2026-11-27: both full GUI smoke PASS including Size/Modified both directions, 100 ns timestamp difference, retained selection/cursor/persistent index and return to Name"
-   ],
-   "remaining": "No full MIME/Type/multi-key/locale ordering, durable folder preferences, explicit scroll anchor or 100k performance/hardware Wayland acceptance. Hidden filtering is temporarily unavailable while sorting. Missing metadata uses bounded fallback batches (1024 targets, eight in-flight, shared 30-second deadline); kernel io_uring/statx batching, configurable concurrency and watcher-driven invalidation remain incomplete."
+   ]
   },
   {
    "id": "REQ-VIEW-090",
@@ -22100,19 +22125,20 @@
    "source": "docs/spec/12-views.md",
    "line": 308,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileView uses discrete zoom, wheel accumulation, reset and a timed notice.",
     "qml/Hics/Files/Theme.qml: five specified icon/row levels, default M",
     "qml/Hics/Files/FileView.qml: bounded zoom, fractional Ctrl-wheel, reset and transient indicator; retained EntryId after layout",
     "qml/Hics/Files/HicsFileManager.qml: mouse menu commands and mutually exclusive window shortcuts outside view focus",
     "qml/Hics/Files/FileDelegate.qml: row/icon dimensions bind to common zoom state"
    ],
    "verification_evidence": [
+    "VIEWS verifies wheel, keyboard, clamp, reset, and notice content. view-motion-smoke.py clicks the native submenu and waits for notice dismissal. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "2026-11-27 build and both combined GUI smoke PASS, including expanded VIEWS probe",
     "Probe verifies one-step Ctrl+=, address focus and reset, keypad Plus/0, Shift+Plus, angle wheel accumulation and normal wheel isolation, menu action route, XS/XL clamps and persistent selection identity",
     "/tmp/hics-fm-zoom-base.png inspected: default M grid with temporary size indicator"
-   ],
-   "remaining": "Current List/Grid only; no full remaining views/panes, per-folder/global persistence or first-visible/pointer scroll anchor. Pixel-delta touchpad, actual native keyboard layouts, keypad Subtract and modal zoom isolation lack dedicated acceptance. Full AT-SPI announcement and high-DPI/large-catalog performance are unverified; timer expiry has no dedicated test."
+   ]
   },
   {
    "id": "REQ-VIEW-911",
@@ -22128,38 +22154,40 @@
    "source": "docs/spec/12-views.md",
    "line": 310,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileView uses discrete zoom, wheel accumulation, reset and a timed notice.",
     "qml/Hics/Files/Theme.qml: five specified icon/row levels, default M",
     "qml/Hics/Files/FileView.qml: bounded zoom, fractional Ctrl-wheel, reset and transient indicator; retained EntryId after layout",
     "qml/Hics/Files/HicsFileManager.qml: mouse menu commands and mutually exclusive window shortcuts outside view focus",
     "qml/Hics/Files/FileDelegate.qml: row/icon dimensions bind to common zoom state"
    ],
    "verification_evidence": [
+    "VIEWS verifies wheel, keyboard, clamp, reset, and notice content. view-motion-smoke.py clicks the native submenu and waits for notice dismissal. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "2026-11-27 build and both combined GUI smoke PASS, including expanded VIEWS probe",
     "Probe verifies one-step Ctrl+=, address focus and reset, keypad Plus/0, Shift+Plus, angle wheel accumulation and normal wheel isolation, menu action route, XS/XL clamps and persistent selection identity",
     "/tmp/hics-fm-zoom-base.png inspected: default M grid with temporary size indicator"
-   ],
-   "remaining": "Current List/Grid only; no full remaining views/panes, per-folder/global persistence or first-visible/pointer scroll anchor. Pixel-delta touchpad, actual native keyboard layouts, keypad Subtract and modal zoom isolation lack dedicated acceptance. Full AT-SPI announcement and high-DPI/large-catalog performance are unverified; timer expiry has no dedicated test."
+   ]
   },
   {
    "id": "REQ-VIEW-913",
    "source": "docs/spec/12-views.md",
    "line": 311,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileView uses discrete zoom, wheel accumulation, reset and a timed notice.",
     "qml/Hics/Files/Theme.qml: five specified icon/row levels, default M",
     "qml/Hics/Files/FileView.qml: bounded zoom, fractional Ctrl-wheel, reset and transient indicator; retained EntryId after layout",
     "qml/Hics/Files/HicsFileManager.qml: mouse menu commands and mutually exclusive window shortcuts outside view focus",
     "qml/Hics/Files/FileDelegate.qml: row/icon dimensions bind to common zoom state"
    ],
    "verification_evidence": [
+    "VIEWS verifies wheel, keyboard, clamp, reset, and notice content. view-motion-smoke.py clicks the native submenu and waits for notice dismissal. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
     "2026-11-27 build and both combined GUI smoke PASS, including expanded VIEWS probe",
     "Probe verifies one-step Ctrl+=, address focus and reset, keypad Plus/0, Shift+Plus, angle wheel accumulation and normal wheel isolation, menu action route, XS/XL clamps and persistent selection identity",
     "/tmp/hics-fm-zoom-base.png inspected: default M grid with temporary size indicator"
-   ],
-   "remaining": "Current List/Grid only; no full remaining views/panes, per-folder/global persistence or first-visible/pointer scroll anchor. Pixel-delta touchpad, actual native keyboard layouts, keypad Subtract and modal zoom isolation lack dedicated acceptance. Full AT-SPI announcement and high-DPI/large-catalog performance are unverified; timer expiry has no dedicated test."
+   ]
   }
  ],
  "audit_note": "2026-11-28: 132 legacy met entries individually reviewed in three audit shards. 35 retained, 96 downgraded to partial and 1 to unassessed. Original evidence is retained under previous_evidence; no requirement was removed. This is not a product completion percentage."

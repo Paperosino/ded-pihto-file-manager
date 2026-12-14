@@ -88,9 +88,21 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_NOTICE") == 1) {
         QCoreApplication::sendEvent(window, &event);
         return false;
     };
+    // A horizontally scrollable list can legitimately extend beyond the pane.
+    // Keep whole-control checks for notice buttons, intersect only file rows.
+    auto visibleRow = [&](QQuickItem* row, QQuickItem* viewport) {
+        if (!row->isVisible() || !row->isEnabled() || viewport->property("moving").toBool()) return QRectF();
+        auto bounds = rect(row).intersected(rect(viewport))
+            .intersected(QRectF(0, 0, window->width(), window->height()));
+        for (auto* parent = row->parentItem(); parent; parent = parent->parentItem())
+            if (parent->clip()) bounds = bounds.intersected(rect(parent));
+        return bounds.width() >= 4 && bounds.height() >= 4 ? bounds : QRectF();
+    };
     auto click = [&](QQuickItem* item, QQuickItem* viewport, bool button) {
-        if (!reachable(item, viewport)) return false;
-        const QPointF p = item->mapToScene(QPointF(item->width()/2, item->height()/2));
+        if (button && !reachable(item, viewport)) return false;
+        const auto target = button ? rect(item) : visibleRow(item, viewport);
+        if (target.isEmpty()) return false;
+        const QPointF p = target.center();
         for (auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
             QMouseEvent event(type, p, p, type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
                 type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
@@ -178,7 +190,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_NOTICE") == 1) {
         }
         if (!row) return;
         if (row->property("entryUri").toString() != uri || uri.isEmpty()) { fail("pooled secondary delegate"); return; }
-        if (!reachable(row, viewport)) return;
+        if (visibleRow(row, viewport).isEmpty()) return;
         stage = 7;
         if (!click(row, viewport, false)) { fail("secondary row pointer unreachable"); return; }
         return;
@@ -232,7 +244,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_NOTICE") == 1) {
         }
         if (!row) return;
         if (uri.isEmpty() || row->property("entryUri").toString() != uri) { fail("pooled primary switchback row"); return; }
-        if (!reachable(row, viewport)) return;
+        if (visibleRow(row, viewport).isEmpty()) return;
         stage = 14;
         if (!click(row, viewport, false)) { fail("primary switchback pointer unreachable"); return; }
         return;

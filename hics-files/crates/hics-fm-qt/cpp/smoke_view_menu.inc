@@ -15,7 +15,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         connected = true;
         connect(window, &QQuickWindow::frameSwapped, this, [] { ++frames; }, Qt::QueuedConnection);
     }
-    static QElapsedTimer lifetime;
+    static QElapsedTimer lifetime, zoomTime;
     if (!lifetime.isValid()) lifetime.start();
     if (lifetime.elapsed() > 20000) {
         std::fprintf(stderr, "view-menu timeout stage=%d choice=%d\n", stage, choice);
@@ -337,11 +337,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
             if (!options->property("opened").toBool() || !inputFrameReady()) return;
             zoomBefore = view->property("zoomLevel").toInt();
             if (!zoom->isEnabled() || !click(zoom)) { fail("zoom command inaccessible"); return; }
+            zoomTime.start();
             stage = 42; return;
         }
         if (stage == 42) {
             if (options->property("visible").toBool() || menu->property("visible").toBool() || !inputFrameReady()) return;
             if (view->property("zoomLevel").toInt() != zoomBefore + 1) { fail("actual zoom command had no effect"); return; }
+            auto* notice = view->findChild<QQuickItem*>("zoomIndicator");
+            if (!notice || (zoomTime.elapsed() < 900 && !notice->isVisible())) {
+                fail("zoom notice absent or too brief"); return;
+            }
+            if (notice->isVisible()) {
+                if (zoomTime.elapsed() > 2100) fail("zoom notice stayed visible");
+                return;
+            }
             if (!click(button)) { fail("menu unavailable after zoom"); return; }
             stage = 43; return;
         }

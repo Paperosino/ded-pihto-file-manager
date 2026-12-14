@@ -77,6 +77,10 @@ def run_notice(label, split=False):
     result['phases'].append(dict(phase=label, returncode=0))
 
 try:
+    if not a.raw_config:
+        run('debounce', 'coalesced-header-edits')
+        assert json.loads(config.read_bytes())['views'][home.as_uri()]['widths'][1] == 137
+        config.unlink()  # Private fixture. The next process must start with default widths.
     run('write', 'write-immediate-exit')
     document = json.loads(config.read_bytes())
     assert document['views'][home.as_uri()]['widths'][1] == 137, document

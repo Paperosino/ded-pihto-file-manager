@@ -3930,12 +3930,18 @@ void SmokeProbe::check() {
             commit("file2");
             return;
         }
+        static QElapsedTimer lastPrefixEdit;
         if (m_typeAheadStage==5) {
             if (text()!="file2" || match!="file2.txt" || m_typeAheadGrab) return;
+            auto* status = root->findChild<QQuickItem*>("statusLabel");
+            const auto message = status ? status->property("text").toString() : QString();
+            if (!status || !status->isVisible() || message.count("file2") != 2 || !message.contains(match)
+                || projection->rowCount()!=3) { qWarning()<<message; QCoreApplication::exit(128); return; }
             m_typeAheadGrab=window->contentItem()->grabToImage();
             if (!m_typeAheadGrab) { QCoreApplication::exit(121); return; }
             connect(m_typeAheadGrab.data(),&QQuickItemGrabResult::ready,this,[this,window] {
                 if (!m_typeAheadGrab->saveToFile(m_output+".typeahead.png")) { QCoreApplication::exit(122); return; }
+                lastPrefixEdit.start();
                 m_typeAheadStage=6;
                 QKeyEvent backspace(QEvent::KeyPress,Qt::Key_Backspace,Qt::NoModifier);
                 QCoreApplication::sendEvent(window,&backspace);
@@ -3954,6 +3960,9 @@ void SmokeProbe::check() {
         if (m_typeAheadStage==7) {
             if (!text().isEmpty() || !match.isEmpty()) return;
             if (cursor!=1 || projection->rowCount()!=3) { QCoreApplication::exit(118); return; }
+            auto* timer = view->findChild<QObject*>("typeAheadExpiry");
+            if (!timer || timer->property("interval").toInt()!=1000 || lastPrefixEdit.elapsed()<950
+                || lastPrefixEdit.elapsed()>1800) { qWarning()<<"expiry"<<lastPrefixEdit.elapsed(); QCoreApplication::exit(129); return; }
             m_typeAheadStage=8;
             commit("file10");
             return;
@@ -3994,14 +4003,36 @@ void SmokeProbe::check() {
         };
         if (m_focusStage==0) {
             view->forceActiveFocus();
+            auto* sidebar = root->findChild<QQuickItem*>("widePlacesSidebar");
+            auto* places = sidebar ? sidebar->findChild<QQuickItem*>("placesList") : nullptr;
+            auto* needle = root->findChild<QQuickItem*>("filterNeedle");
+            if (!places || !places->isVisible() || !needle) { QCoreApplication::exit(147); return; }
+            key(Qt::Key_F6);
+            if (!places->hasActiveFocus()) { QCoreApplication::exit(148); return; }
             key(Qt::Key_F6);
             if (!address->hasActiveFocus() || address->property("selectedText").toString()!=address->property("text").toString()) { QCoreApplication::exit(150); return; }
             key(Qt::Key_F6,Qt::ShiftModifier);
+            if (!places->hasActiveFocus()) { QCoreApplication::exit(151); return; }
+            key(Qt::Key_F6,Qt::ShiftModifier);
             if (!view->hasActiveFocus()) { QCoreApplication::exit(151); return; }
+            key(Qt::Key_F,Qt::ControlModifier);
+            if (!needle->hasActiveFocus()) { QCoreApplication::exit(170); return; }
+            key(Qt::Key_F6);
+            if (!view->hasActiveFocus()) { QCoreApplication::exit(171); return; }
+            key(Qt::Key_F6,Qt::ShiftModifier);
+            if (!needle->hasActiveFocus()) { QCoreApplication::exit(172); return; }
+            key(Qt::Key_F6,Qt::ShiftModifier);
+            if (!address->hasActiveFocus()) { QCoreApplication::exit(173); return; }
+            key(Qt::Key_F6);
+            if (!needle->hasActiveFocus()) { QCoreApplication::exit(174); return; }
+            key(Qt::Key_Escape);
+            if (!view->hasActiveFocus() || needle->isVisible()) { QCoreApplication::exit(175); return; }
+            places->setEnabled(false);
             address->setEnabled(false);
             key(Qt::Key_F6);
             if (!view->hasActiveFocus()) { QCoreApplication::exit(152); return; }
             address->setEnabled(true);
+            places->setEnabled(true);
             home->forceActiveFocus(); key(Qt::Key_F6);
             if (!view->hasActiveFocus()) { QCoreApplication::exit(153); return; }
             home->forceActiveFocus(); key(Qt::Key_F6,Qt::ShiftModifier);
@@ -5115,6 +5146,12 @@ void SmokeProbe::check() {
             if (!dialog->property("opened").toBool()) { QTimer::singleShot(100, this, &SmokeProbe::check); return; }
             auto* page = qobject_cast<QQuickItem*>(dialog->property("contentItem").value<QObject*>());
             if (!page) { QCoreApplication::exit(701); return; }
+            const auto beforeMode = view->property("mode");
+            for (int code = Qt::Key_1; code <= Qt::Key_5; ++code) {
+                QKeyEvent press(QEvent::KeyPress, code, Qt::ControlModifier);
+                QCoreApplication::sendEvent(window, &press);
+                if (view->property("mode") != beforeMode) { QCoreApplication::exit(705); return; }
+            }
             // A popup's own focus scope is the object that owns its content item.
             auto* scope = page->parentItem();
             for (int i = 0; i < 24; ++i) {
@@ -5430,6 +5467,8 @@ void SmokeProbe::check() {
         if (!level(3,48,40)) { QCoreApplication::exit(99); return; }
         key(Qt::Key_Minus); key(Qt::Key_Plus,Qt::ControlModifier|Qt::KeypadModifier);
         if (!level(3,48,40)) { QCoreApplication::exit(100); return; }
+        key(Qt::Key_Minus,Qt::ControlModifier|Qt::KeypadModifier);
+        if (!level(2,32,32)) { QCoreApplication::exit(109); return; }
         key(Qt::Key_0);
         wheel(60,Qt::ControlModifier);
         if (!level(2,32,32) || view->property("wheelRemainder").toDouble()!=0.5) { QCoreApplication::exit(101); return; }
@@ -5446,6 +5485,10 @@ void SmokeProbe::check() {
         for (int n=0;n<10;++n) key(Qt::Key_Plus,Qt::ControlModifier|Qt::ShiftModifier);
         if (!level(4,64,48)) { QCoreApplication::exit(107); return; }
         key(Qt::Key_0,Qt::ControlModifier|Qt::KeypadModifier);
+        auto* notice = view->findChild<QQuickItem*>("zoomIndicator");
+        if (!notice || !notice->isVisible() || !notice->property("text").toString().contains("32")) {
+            QCoreApplication::exit(110); return;
+        }
         view->setHeight(previousHeight);
         if (!level(2,32,32) || !retained.isValid() || retained.data(identityRole)!=identity
             || !retained.data(selectedRole).toBool() || view->property("currentIndex").toInt()!=1) {

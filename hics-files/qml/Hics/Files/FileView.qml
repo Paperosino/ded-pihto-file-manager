@@ -763,7 +763,8 @@ FocusScope {
         cancelBand()
         const previousLocation = activeLocation
         const lead = directoryModel.selectionLeadUri
-        const visualCursor = readyTreeItem ? readyTreeItem.currentUri : activeDirectoryModel.rowUri(currentIndex)
+        const visualCursor = readyTreeItem ? readyTreeItem.currentUri
+            : readyColumnsItem ? readyColumnsItem.currentUri : activeDirectoryModel.rowUri(currentIndex)
         representationCursorUri = lead.length && !projectionContainsUri(lead) ? lead : visualCursor || lead
         representationLeadAtStage = lead
         beginViewCrossfade()
