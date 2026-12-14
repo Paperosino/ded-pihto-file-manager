@@ -169,7 +169,32 @@ def exercise(env, binary, case):
                     calls.append('restart')
                     self.respond(200, body)
 
+        def do_LOCK(self):
+            assert self.path == '/docs/Notes/remote-copy.txt' and self.headers['Authorization'] == expected
+            assert self.headers['If-Match'] == '"v1"' and self.headers['Depth'] == '0'
+            assert b'<D:exclusive/>' in self.rfile.read(int(self.headers['Content-Length']))
+            calls.append('lock')
+            self.send_response(200)
+            self.send_header('Lock-Token', '<opaquelocktoken:test>')
+            self.end_headers()
+
+        def do_UNLOCK(self):
+            assert self.path == '/docs/Notes/remote-copy.txt' and self.headers['Authorization'] == expected
+            assert self.headers['Lock-Token'] == '<opaquelocktoken:test>'
+            calls.append('unlock')
+            self.respond(204)
+
         def do_OPTIONS(self):
+            if self.path == '/docs/Notes/remote-copy.txt':
+                assert self.headers['Authorization'] == expected
+                calls.append('lock-options')
+                if fixed_length:
+                    self.respond(405)
+                    return
+                self.send_response(200)
+                self.send_header('DAV', '1, 2')
+                self.end_headers()
+                return
             assert self.headers.get('Authorization') == expected and self.path == '/docs/Notes/'
             calls.append('options')
             if fixed_length:
@@ -183,6 +208,7 @@ def exercise(env, binary, case):
             assert self.headers.get('Authorization') == expected
             if self.path.endswith('/remote-copy.txt'):
                 assert self.headers.get('If-Match') == '"v1"'
+                assert self.headers.get('If') == (None if fixed_length else '(<opaquelocktoken:test>)')
                 assert files[self.path] == b'Hello from WebDAV'
                 files[self.path] = self.rfile.read(int(self.headers['Content-Length']))
                 calls.append('replace')
@@ -274,9 +300,10 @@ def exercise(env, binary, case):
     first, second = ('restart', 'resume') if restart_first else ('resume', 'restart')
     transfers = ['download', first, 'download', second]
     transfers.insert(2 if restart_first else 0, 'probe')
+    replacement = ['replace'] if fixed_length else ['lock', 'replace', 'unlock']
     verify = ['verify-stage'] if fixed_length else []
     assert calls == ['denied', '/docs/', '/docs/Notes/', 'read', *transfers,
-                     'copy', '/docs/Notes/', 'mkdir', '/docs/Notes/', 'options', 'drop-upload', 'put', *verify, 'move', '/docs/Notes/', 'replace', '/docs/Notes/',
+                     'copy', '/docs/Notes/', 'mkdir', '/docs/Notes/', 'options', 'drop-upload', 'put', *verify, 'move', '/docs/Notes/', 'lock-options', *replacement, '/docs/Notes/',
                      'delete', '/docs/Notes/', 'stale',
                      '/docs/', '/docs/', 'outage'], calls
     assert not pending and files['/docs/Notes/a.txt'] == b'a.txt\x00\xff'

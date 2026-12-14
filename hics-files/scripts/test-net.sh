@@ -25,6 +25,8 @@ run=$(mktemp -d "$root/net.XXXXXXXX")
 echo "Network acceptance output: $run"
 python3 -B scripts/test-smb-credits.py
 cargo test --offline --locked -p hics-fm-storage --lib --tests --features network-acceptance
+cargo build --offline --locked -p hics-fm-storage --example dav_tls
+python3 -B scripts/test-dav-tls.py
 cargo build --offline --locked -p hics-fm-app
 cargo build --offline --locked -p hics-fm-storage --example sftp_acceptance
 sftp="$CARGO_TARGET_DIR/debug/examples/sftp_acceptance"
@@ -32,7 +34,7 @@ for lang in ru en; do
     options=()
     export QT_SCALE_FACTOR=1
     if [[ $lang == en ]]; then
-        export QT_SCALE_FACTOR=1.25 HICS_FM_DAV_RESTART_FIRST=1
+        export QT_SCALE_FACTOR=1.25 HICS_FM_DAV_RESTART_FIRST=1 HICS_FM_DAV_FIXED=1
         options+=(--reduced-motion)
     fi
     for flow in nfs s3 smb ftp ftps dav; do
@@ -43,6 +45,7 @@ for lang in ru en; do
     HICS_SFTP_LANG="$lang" HICS_SFTP_GUI_CASE="$run/sftp-$lang" "$sftp"
 done
 "$sftp"
+HICS_SFTP_FREEZE=1 "$sftp"
 if [[ ${HICS_NET_FULL:-0} == 1 ]]; then
     : "${HICS_GVFS_MTP_PACKAGE:?Provide the matching gvfs-mtp package for the guest}"
     cargo run --offline --locked -p hics-fm-storage --example openssh_chunks

@@ -12,6 +12,7 @@ use std::{
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
 
 mod backoff;
+mod locking;
 #[cfg(feature = "native-sftp")]
 mod recovery;
 #[cfg(feature = "native-sftp")]
@@ -258,14 +259,21 @@ impl Browser {
             },
             _ => return Err("invalid"),
         };
-        let response =
-            send(request.header("If-Match", tag), user, password).await.map_err(|e| match e {
-                "signIn" | "locked" | "noSpace" => e,
-                "missingFolder" => "changed",
-                _ => "unconfirmed",
-            })?;
+        let lease = if action == "replace" {
+            locking::acquire(client, &row.url, user, password, tag).await?
+        } else {
+            None
+        };
+        let request = if let Some(l) = &lease { l.apply(request) } else { request };
+        let result = send(request.header("If-Match", tag), user, password).await;
+        let released = if let Some(l) = lease { l.release().await } else { Ok(()) };
+        let response = result.map_err(|e| match e {
+            "signIn" | "locked" | "noSpace" => e,
+            "missingFolder" => "changed",
+            _ => "unconfirmed",
+        })?;
         match response.status().as_u16() {
-            200 | 204 => Ok(()),
+            200 | 204 => released,
             412 => Err("changed"),
             _ => Err("unconfirmed"),
         }
@@ -294,6 +302,7 @@ impl Browser {
         expected: Option<hics_fm_vfs::LocalIdentity>,
         mut report: impl FnMut(usize) + Send,
     ) -> Result<Value> {
+        self.ensure_live().await?;
         let base = self.stack.last().ok_or("changed")?.clone();
         if matches!(self.transport, Transport::Camera(_) | Transport::S3(_)) {
             return Err("unsupported");

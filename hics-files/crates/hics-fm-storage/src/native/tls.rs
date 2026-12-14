@@ -38,14 +38,8 @@ pub(super) fn builder(
     ClientConfig::builder_with_provider(crypto).with_protocol_versions(VERSIONS)
 }
 
-pub(super) fn webdav() -> super::Result<ClientConfig> {
-    let mut config = builder(provider())
-        .map_err(|_| "connection")?
-        .with_root_certificates(roots()?)
-        .with_no_client_auth();
-    config.alpn_protocols = vec![b"http/1.1".to_vec()];
-    Ok(config)
-}
+mod profile;
+pub(super) use profile::webdav;
 
 #[test]
 fn only_tls12_and_tls13_with_aead() {

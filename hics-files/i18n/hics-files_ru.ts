@@ -3025,6 +3025,10 @@ Details: %2</source>
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>Check the WebDAV TLS profile and certificate file permissions.</source>
+            <translation>Проверьте профиль TLS для WebDAV и права доступа к файлам сертификата и ключа.</translation>
+        </message>
+        <message>
             <source>Filter by name…</source>
             <translation>Фильтр по имени…</translation>
         </message>

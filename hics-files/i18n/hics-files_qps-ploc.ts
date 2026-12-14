@@ -1936,6 +1936,10 @@
     <context>
         <name>StorageDialog</name>
         <message>
+            <source>Check the WebDAV TLS profile and certificate file permissions.</source>
+            <translation>⟦Check the WebDAV TLS profile and certificate file permissions.⟧</translation>
+        </message>
+        <message>
             <source>Filter by name…</source>
             <translation>⟦Filter by name…⟧</translation>
         </message>

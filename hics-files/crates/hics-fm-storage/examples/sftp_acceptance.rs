@@ -319,6 +319,41 @@ impl russh_sftp::server::Handler for Listing {
 
 type TestResult = std::result::Result<(), Box<dyn std::error::Error + Send + Sync>>;
 
+static FROZEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static CLOSED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+static PROBES: AtomicUsize = AtomicUsize::new(0);
+
+// Only the selected transport is frozen. Leave TCP open and count bursts of
+// inbound traffic during idle periods, without inspecting encrypted data.
+async fn relay(
+    mut socket: tokio::net::TcpStream,
+    mut peer: tokio::io::DuplexStream,
+) -> std::io::Result<()> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut input = [0; 8192];
+    let mut output = [0; 8192];
+    let mut last = std::time::Instant::now();
+    loop {
+        tokio::select! {
+            read=socket.read(&mut input)=>{
+                let n=read?;
+                if n==0 { CLOSED.notify_one(); return Ok(()); }
+                if FROZEN.load(SeqCst){
+                    if last.elapsed()>Duration::from_secs(5) {
+                        assert!((13..=17).contains(&last.elapsed().as_secs()));
+                        PROBES.fetch_add(1,SeqCst);
+                    }
+                }else {peer.write_all(&input[..n]).await?;}
+                last=std::time::Instant::now();
+            }
+            read=peer.read(&mut output)=>{
+                let n=read?;
+                if n==0{return Ok(());}
+                if !FROZEN.load(SeqCst){socket.write_all(&output[..n]).await?;}
+            }
+        }
+    }
+}
 async fn exercise() -> TestResult {
     use keys::ssh_key::rand_core::OsRng;
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
@@ -351,6 +386,18 @@ async fn exercise() -> TestResult {
             }
             let config = if switch.load(SeqCst) { rotated.clone() } else { config.clone() };
             let approved = approved.clone();
+            if MODE.load(SeqCst) == 15 {
+                let (peer, remote) = tokio::io::duplex(65536);
+                tokio::spawn(relay(stream, peer));
+                tokio::spawn(async move {
+                    if let Ok(session) =
+                        server::run_stream(config, remote, TestPeer(None, approved)).await
+                    {
+                        let _ = session.await;
+                    }
+                });
+                continue;
+            }
             let cancellation_probe = MODE.load(SeqCst) == 93;
             tokio::spawn(async move {
                 if let Ok(session) =
@@ -433,6 +480,24 @@ async fn exercise() -> TestResult {
     assert_eq!(login("local-fixture").await.err(), Some("hostKey"));
     write_key(&key)?;
     assert_eq!(login("wrong").await.err(), Some("signIn"));
+    if std::env::var_os("HICS_SFTP_FREEZE").is_some() {
+        MODE.store(15, SeqCst);
+        let (mut browser, _) = login("local-fixture").await?;
+        MODE.store(0, SeqCst);
+        let before = PASSWORDS.load(SeqCst);
+        let start = std::time::Instant::now();
+        FROZEN.store(true, SeqCst);
+        tokio::time::timeout(Duration::from_secs(66), CLOSED.notified()).await?;
+        assert!((58..=65).contains(&start.elapsed().as_secs()));
+        assert_eq!(PROBES.load(SeqCst), 3);
+        assert_eq!(browser.select(0).await?["preview"], "local preview");
+        assert_eq!(PASSWORDS.load(SeqCst), before + 1);
+        println!(
+            "PASS: frozen SFTP, three probes at 15s intervals, expired after {:?}, one reconnect on next preview",
+            start.elapsed()
+        );
+        return Ok(());
+    }
     MODE.store(93, SeqCst);
     let pending = tokio::spawn({
         let url = url.clone();

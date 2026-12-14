@@ -400,6 +400,7 @@ Dialog {
                 if (service.failure.startsWith("certificate:"))
                     return dialog.offeredHash ? qsTr("Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.") : ""
                 switch (service.failure) {
+                case "tlsProfile": return qsTr("Check the WebDAV TLS profile and certificate file permissions.")
                 case "profile": return qsTr("Could not update saved places.")
                 case "mtpNative": return qsTr("Camera import is unavailable. Use Open to connect through GVfs.")
                 case "backendUnavailable": return dialog.cameraListing ? qsTr("Device disconnected. Reconnect it and reopen import.") : qsTr("Connection unavailable. Nothing was queued.")

@@ -9154,12 +9154,12 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 292,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-storage/src/native.rs and native/transfer/recovery.rs: Keepalives configured at 15 s with three missed replies. Stalled SFTP READ is covered separately, idle keepalive loss not exercised."
+    "native.rs: russh checks idle sessions every 15 seconds, closes after three unanswered probes. Browser reopens expired connections on demand for selection and creation. Download recovery is independent."
    ],
    "verification_evidence": [
-    "cargo run -p hics-fm-storage --example sftp_acceptance and jitter_bounds_match_the_schedule"
+    "HICS_SFTP_FREEZE=1 sftp_acceptance: loopback relay holds TCP open, observes three idle bursts 15 s apart and disconnect at 60.06 s. Next preview authenticated exactly once and returned expected data."
    ]
   },
   {
@@ -9571,9 +9571,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 539,
    "level": "MAY",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/transfer/locking.rs and transfer.rs: Discover DAV write locks per resource. Conditional replacement holds an exclusive depth-zero lease across PUT, then awaits UNLOCK. If-Match remains mandatory."
+   ],
+   "verification_evidence": [
+    "scripts/dav_fixture.py via batch-rename-smoke.py --flow dav: RU verified OPTIONS, LOCK, If token + ETag, PUT and UNLOCK. EN at 1.25 reduced motion verified OPTIONS 405, no lock token and conditional PUT. Both confirmed replacement bytes."
+   ]
   },
   {
    "id": "REQ-NET-049",
@@ -10273,9 +10277,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1206,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/tls/profile.rs: Optional per-origin WebDAV SPKI SHA-256 after standard rustls verification. See docs/implementation/search-storage-acceptance.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-dav-tls.py and examples/dav_tls.rs: real loopback HTTPS, second trusted key refused before PROPFIND and accepted after explicit pin update."
+   ]
   },
   {
    "id": "REQ-NET-107",
@@ -10347,9 +10355,13 @@
    "source": "docs/spec/17-network-remote.md",
    "line": 1212,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "native/tls/profile.rs: WebDAV PEM client chain and key opened without following final links, descriptor ownership, mode, type and bounded length checked before read."
+   ],
+   "verification_evidence": [
+    "identity_permissions unit test plus scripts/test-dav-tls.py: mandatory client auth succeeds with private files, 0640 rejected independently on certificate and key before request."
+   ]
   },
   {
    "id": "REQ-NET-113",

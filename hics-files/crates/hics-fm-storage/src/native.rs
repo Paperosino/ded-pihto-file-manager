@@ -243,8 +243,10 @@ impl Browser {
             if user.is_empty() && !password.is_empty() {
                 return Err("invalid");
             }
-            let config =
-                tokio::task::spawn_blocking(tls::webdav).await.map_err(|_| "connection")??;
+            let origin = url.clone();
+            let config = tokio::task::spawn_blocking(move || tls::webdav(&origin))
+                .await
+                .map_err(|_| "connection")??;
             let client = Client::builder()
                 .https_only(true)
                 .use_preconfigured_tls(config)
@@ -273,8 +275,20 @@ impl Browser {
         }
         Ok((browser, view))
     }
+    /// Reopen an expired idle connection on demand. Never replay a mutation.
+    async fn ensure_live(&mut self) -> Result<()> {
+        #[cfg(feature = "native-sftp")]
+        if let Transport::Sftp { connection, session, login } = &mut self.transport {
+            if connection.is_closed() {
+                let url = self.stack.last().ok_or("changed")?;
+                (*connection, *session) = login.open(url).await?;
+            }
+        }
+        Ok(())
+    }
     /// Navigate from an immutable row selection, without accepting user-supplied destination URLs.
     pub async fn select(&mut self, index: i32) -> Result<Value> {
+        self.ensure_live().await?;
         if index == -1 {
             let n = self.stack.len();
             if n < 2 {
