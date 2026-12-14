@@ -14,6 +14,7 @@ const MAX_PREVIEW: usize = 65536;
 
 #[cfg(feature = "native-sftp")]
 struct KnownHost {
+    _transport: crate::admission::SshLease,
     known: Vec<keys::PublicKey>,
     choice: Option<CertificateChoice>,
     seen: Arc<std::sync::OnceLock<keys::PublicKey>>,
@@ -93,7 +94,7 @@ pub struct Browser {
     stack: Vec<Url>,
     entries: Vec<Entry>,
     smb_pending: Option<(Url, String, Value)>,
-    _lease: Arc<crate::admission::HostLease>,
+    host_lease: Arc<crate::admission::HostLease>,
     _connection: crate::connection::ConnectionId,
 }
 pub(crate) fn endpoint(text: &str) -> Result<Url> {
@@ -237,6 +238,7 @@ impl Browser {
                     return Err("signIn");
                 }
                 let login = Box::new(SftpLogin {
+                    lease: lease.clone(),
                     user,
                     password: SessionSecret(password),
                     agent,
@@ -265,7 +267,7 @@ impl Browser {
         };
         let mut browser = Browser {
             bridge: None,
-            _lease: lease,
+            host_lease: lease,
             _connection: connection_id,
             profile,
             transport,
@@ -575,6 +577,7 @@ pub use transfer::pump;
 
 #[cfg(feature = "native-sftp")]
 struct SftpLogin {
+    lease: Arc<crate::admission::HostLease>,
     user: String,
     password: SessionSecret,
     agent: bool,
@@ -613,7 +616,7 @@ impl SftpLogin {
         let mut handle = client::connect(
             Arc::new(config),
             (host.as_str(), port),
-            KnownHost { known, choice, seen: self.pinned.clone() },
+            KnownHost { _transport: self.lease.ssh()?, known, choice, seen: self.pinned.clone() },
         )
         .await
         .map_err(|e| {

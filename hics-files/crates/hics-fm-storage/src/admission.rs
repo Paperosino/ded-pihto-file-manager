@@ -53,7 +53,13 @@ impl Drop for Admission {
 
 // Reserve both control and data capacity for FTP, and room for asynchronous
 // recovery/cleanup on the other native transports. Two SFTP sessions at most.
-static HOSTS: LazyLock<Mutex<HashMap<String, usize>>> = LazyLock::new(Mutex::default);
+#[derive(Default)]
+struct HostCounts {
+    sessions: usize,
+    #[cfg(feature = "native-sftp")]
+    ssh: usize,
+}
+static HOSTS: LazyLock<Mutex<HashMap<String, HostCounts>>> = LazyLock::new(Mutex::default);
 pub(crate) struct HostLease(String);
 impl HostLease {
     pub(crate) fn reserve(url: &reqwest::Url) -> Result<std::sync::Arc<Self>> {
@@ -63,10 +69,10 @@ impl HostLease {
         }
         let mut hosts = HOSTS.lock().map_err(|_| "unavailable")?;
         let count = hosts.entry(host.clone()).or_default();
-        if *count >= 2 {
+        if count.sessions >= 2 {
             return Err("backendUnavailable");
         }
-        *count += 1;
+        count.sessions += 1;
         Ok(std::sync::Arc::new(Self(host)))
     }
 }
@@ -74,10 +80,38 @@ impl Drop for HostLease {
     fn drop(&mut self) {
         let mut hosts = HOSTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(count) = hosts.get_mut(&self.0) {
-            *count -= 1;
-            if *count == 0 {
+            count.sessions -= 1;
+            if count.sessions == 0 {
                 hosts.remove(&self.0);
             }
+        }
+    }
+}
+
+// A recovery attempt can overlap a previously stalled connection. Count the
+// SSH transport itself until russh drops its handler, not just Browser objects.
+#[cfg(feature = "native-sftp")]
+pub(crate) struct SshLease(std::sync::Arc<HostLease>);
+
+#[cfg(feature = "native-sftp")]
+impl HostLease {
+    pub(crate) fn ssh(self: &std::sync::Arc<Self>) -> Result<SshLease> {
+        let mut hosts = HOSTS.lock().map_err(|_| "unavailable")?;
+        let counts = hosts.get_mut(&self.0).ok_or("unavailable")?;
+        if counts.ssh >= 2 {
+            return Err("backendUnavailable");
+        }
+        counts.ssh += 1;
+        Ok(SshLease(self.clone()))
+    }
+}
+
+#[cfg(feature = "native-sftp")]
+impl Drop for SshLease {
+    fn drop(&mut self) {
+        let mut hosts = HOSTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(counts) = hosts.get_mut(&self.0.0) {
+            counts.ssh -= 1;
         }
     }
 }

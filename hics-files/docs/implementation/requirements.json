@@ -9034,10 +9034,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "HostLease reserves two native session slots per normalized host across protocols, ports and paths. FTP blocking workers retain their slot until exit."
+    "HostLease limits native sessions per normalized host. SSH handler owns a further per-transport reservation (max two across connecting, stalled and recovering sessions). FTP workers and detached DAV unlock operations retain the host slot."
    ],
    "verification_evidence": [
-    "host_budget_survives_worker_and_ignores_port_path_and_scheme plus SFTP recovery. Raw concurrent sockets during cleanup and GVfs-managed sessions not measured."
+    "host_budget_survives_worker_and_ignores_port_path_and_scheme, stalled_ssh_keeps_its_host_and_socket_reservations and loopback SFTP recovery passed. GVfs and raw sockets in HTTP pools and helper processes not measured."
    ]
   },
   {

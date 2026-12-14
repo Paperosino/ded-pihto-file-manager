@@ -260,7 +260,7 @@ impl Browser {
             _ => return Err("invalid"),
         };
         let lease = if action == "replace" {
-            locking::acquire(client, &row.url, user, password, tag).await?
+            locking::acquire(client, &row.url, user, password, tag, &self.host_lease).await?
         } else {
             None
         };

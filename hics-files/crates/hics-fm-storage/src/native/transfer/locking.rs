@@ -6,13 +6,16 @@ use reqwest::{Method, RequestBuilder, header::HeaderValue};
 pub(super) struct Lease {
     release: Option<RequestBuilder>,
     condition: HeaderValue,
+    host: Arc<crate::admission::HostLease>,
 }
 impl Drop for Lease {
     fn drop(&mut self) {
         if let (Some(request), Ok(runtime)) =
             (self.release.take(), tokio::runtime::Handle::try_current())
         {
+            let host = self.host.clone();
             runtime.spawn(async move {
+                let _host = host;
                 let _ = request.send().await;
             });
         }
@@ -37,6 +40,7 @@ pub(super) async fn acquire(
     user: &str,
     password: &str,
     tag: &str,
+    host: &Arc<crate::admission::HostLease>,
 ) -> Result<Option<Lease>> {
     let response = send(client.request(Method::OPTIONS, url.clone()), user, password).await?;
     if matches!(response.status().as_u16(), 405 | 501) {
@@ -78,5 +82,5 @@ pub(super) async fn acquire(
         .header("Lock-Token", token);
     let release =
         Some(if user.is_empty() { request } else { request.basic_auth(user, Some(password)) });
-    Ok(Some(Lease { release, condition }))
+    Ok(Some(Lease { release, condition, host: host.clone() }))
 }

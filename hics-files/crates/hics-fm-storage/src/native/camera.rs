@@ -117,7 +117,7 @@ impl Browser {
                 entries,
                 smb_pending: None,
                 bridge: None,
-                _lease: lease,
+                host_lease: lease,
                 _connection: crate::connection::ConnectionId::start("mtp"),
             },
             view,
