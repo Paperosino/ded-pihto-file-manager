@@ -1066,10 +1066,8 @@ FocusScope {
     function treeSelectedSourcesJson() { return readyTreeItem ? readyTreeItem.selectedSourcesJson() : "[]" }
     readonly property int selectionCount: treeActive ? treeSelectionCount : activeDirectoryModel.selectedCount
     readonly property int entryCount: treeActive ? (readyTreeItem ? readyTreeItem.count : 0) : activeDirectoryModel.count
-    /// The "of M" the status line reports (REQ-SEL-024): the folder's own entry count,
-    /// hidden and filtered rows included, so a filter visibly narrows how much of the
-    /// folder the "select all" covers instead of silently redefining "all".
-    readonly property int statusTotal: treeActive || !activeDirectoryModel.totalCount ? entryCount : activeDirectoryModel.totalCount
+    // The denominator follows the same projection as Select All, including tree expansion.
+    readonly property int statusTotal: entryCount
     readonly property string treeCurrentName: readyTreeItem ? readyTreeItem.currentName : ""
     // Section 5 of the interaction spec: the rubber band. Details and Icons only — the
     // tree, Miller columns and the gallery each need their own rule for what a rectangle
@@ -1983,7 +1981,20 @@ FocusScope {
                 enabled: root.bandAvailable && !root.contextMenuShowing && !root.externalModalOpen
                 // Qt 6.12 sets active=false before emitting grabChanged. Finish here,
                 // never from onActiveChanged, which can also run during grab arbitration.
+                property point admittedStart: Qt.point(0, 0)
+                property bool admitted: false
                 onGrabChanged: (transition, point) => {
+                    // A selection change can resize the footer before the drag
+                    // threshold is crossed. Hit-test the original viewport now.
+                    if (transition === PointerDevice.GrabPassive && point.state === EventPoint.Pressed) {
+                        root.bandCancelled = false
+                        const viewport = loader.item
+                        admitted = false
+                        if (!viewport) return
+                        const start = viewport.mapFromItem(null, point.scenePosition.x, point.scenePosition.y)
+                        admitted = root.bandMayStartAt(start.x, start.y)
+                        if (admitted) admittedStart = Qt.point(start.x + viewport.contentX, start.y + viewport.contentY)
+                    }
                     if ((transition === PointerDevice.UngrabExclusive || transition === PointerDevice.UngrabPassive)
                         && point.state === EventPoint.Released) {
                         if (root.band && !root.bandCancelled && loader.item) {
@@ -2001,9 +2012,7 @@ FocusScope {
                     const item = loader.item
                     if (!active || !item || root.bandCancelled) return
                     if (!root.band) {
-                        const press = item.mapFromItem(null, centroid.scenePressPosition.x, centroid.scenePressPosition.y)
-                        if (!root.bandMayStartAt(press.x, press.y)) return
-                        if (!root.beginBand(press.x + item.contentX, press.y + item.contentY, centroid.modifiers)) return
+                        if (!admitted || !root.beginBand(admittedStart.x, admittedStart.y, centroid.modifiers)) return
                         root.clearTypeAhead()
                         root.cancelPendingOpen()
                         root.forceActiveFocus()

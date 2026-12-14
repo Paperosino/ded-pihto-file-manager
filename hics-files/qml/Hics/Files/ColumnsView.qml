@@ -978,8 +978,12 @@ FocusScope {
                                 TapHandler {
                                     acceptedButtons: Qt.LeftButton
                                     enabled: columns.interactionEnabled
-                                    onTapped: eventPoint => columns.choose(card.index, row.index, point.modifiers, true)
+                                    onTapped: {
+                                        if (!(point.modifiers & (Qt.AltModifier | Qt.MetaModifier)))
+                                            columns.choose(card.index, row.index, point.modifiers, !point.modifiers)
+                                    }
                                     onDoubleTapped: {
+                                        if (point.modifiers) return
                                         columns.choose(card.index, row.index, 0, false)
                                         columns.openCurrent(false)
                                     }
@@ -988,12 +992,13 @@ FocusScope {
                                     acceptedButtons: Qt.RightButton
                                     enabled: columns.interactionEnabled
                                     onTapped: {
+                                        if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
                                         columns.interacted()
                                         columns.activateColumn(card.index, false)
                                         if (!row.isSelected) columns.choose(card.index, row.index, 0, false)
                                         else { card.setCursor(row.index); columns.currentIndex = row.index; card.folderModel.moveSelectionCursor(row.index) }
-                                        const point = row.mapToItem(null, row.width / 2, row.height / 2)
-                                        columns.contextMenuRequested(row.index, point.x, point.y)
+                                        const position = row.mapToItem(null, row.width / 2, row.height / 2)
+                                        columns.contextMenuRequested(row.index, position.x, position.y)
                                     }
                                 }
                             }

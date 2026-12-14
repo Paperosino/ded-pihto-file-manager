@@ -268,6 +268,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
             move(to, modifiers);
         } else if (m_bandDragStep == 3) {
             if (view->property("bandActive").toBool() == ignored || band->isVisible() == ignored) {
+                qWarning()<<"band state"<<view->property("bandCancelled")<<view->property("band")<<view->property("newFolderEditing");
                 fail("modifier drag has the wrong band visibility", 825); return;
             }
             const auto expected = m_bandStage == 5 ? QStringLiteral("1:0,0,1")

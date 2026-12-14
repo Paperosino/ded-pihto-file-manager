@@ -17,6 +17,7 @@ parser.add_argument("--weston-prefix", type=Path, default=Path("/usr"))
 parser.add_argument("--binary", type=Path, default=root / "target/debug/hics-fm-app")
 parser.add_argument("--output", type=Path, required=True, help="Fresh evidence directory")
 parser.add_argument("--cut", action="store_true")
+parser.add_argument("--expect-unsupported", action="store_true", help="Require explicit rejection on stock Qt, without mutations")
 parser.add_argument("--peer-binary", type=Path, required=True)
 parser.add_argument("--trigger", choices=["context", "keyboard"], required=True)
 parser.add_argument("--qt-wayland-runtime", type=Path, help="Private exact-version runtime prefix with lib/ and manifest.json; never installs system Qt")
@@ -53,7 +54,7 @@ target = destination / source.name
 runtime = output / "run"
 runtime.mkdir(mode=0o700)
 environment = dict(
-    PATH="/usr/bin:/bin", LANG="C.UTF-8", HOME=str(home),
+    PATH="/usr/bin:/bin", LANG="C.UTF-8", HOME=str(home), TMPDIR=str(runtime),
     XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=str(output / "config"),
     XDG_DATA_HOME=str(output / "data"), XDG_CACHE_HOME=str(output / "cache"),
     XDG_STATE_HOME=str(output / "state"), WAYLAND_DISPLAY="hics-fm-private-clipboard",
@@ -75,6 +76,10 @@ if qt_runtime:
     environment["QT_QPA_PLATFORM_PLUGIN_PATH"] = str(validated_qt.qpa_platform_plugin_path)
 modules = list((prefix / "lib/libweston-15").glob("*.so")) + list((prefix / "lib/weston").glob("*.so"))
 environment["WESTON_MODULE_MAP"] = ";".join(path.name + "=" + str(path) for path in modules)
+if args.expect_unsupported:
+    if qt_runtime:
+        parser.error("unsupported gate requires stock Qt")
+    environment["HICS_TEST_UNSUPPORTED_PASTE"] = "1"
 if args.protocol_log:
     environment["WAYLAND_DEBUG"] = "1"
 def sha(path):
@@ -104,7 +109,8 @@ try:
         status = process.wait(timeout=25)
     log = (output / "session.log").read_text()
     assert status == 0, f"Private session exited {status}; see {output / 'session.log'}"
-    assert "PASS foreign GUI Paste" in log, log[-5000:]
+    marker = "PASS foreign GUI unsupported" if args.expect_unsupported else "PASS foreign GUI Paste"
+    assert marker in log, log[-5000:]
     assert "PASS foreign GUI prelude actual own Cut exact source and visible cut state" in log, log[-5000:]
     assert "PASS foreign GUI real compositor owner loss cleared own Cut before Paste" in log, log[-5000:]
     result["actualOwnCutOwnerLoss"] = True
@@ -115,21 +121,30 @@ try:
     result["peerNativePointerEnter"] = True
     assert "hics-fm-qml:" not in log and "hics-fm-app: GUI exited" not in log, log[-5000:]
     assert (output / "frame.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
-    assert target.read_bytes() == expected
-    assert decoy.read_bytes() == b"must stay"
-    events = [json.loads(line) for line in (output / "state/hics-fm/undo.jsonl").read_text().splitlines()]
-    begins = [event for event in events if event.get("k") == "op.begin" and event.get("kind") == ("rename" if args.cut else "copy")]
-    assert begins, "actual Paste did not journal the requested operation"
-    operation = begins[-1]["op"]
-    assert any(event.get("k") == "op.commit" and event.get("op") == operation for event in events), "Paste was not committed"
-    if args.cut:
-        assert not source.exists(), "committed Cut Paste left the original path"
-        assert (target.stat().st_dev, target.stat().st_ino) == source_identity, "same-filesystem move lost identity"
-    else:
-        assert source.read_bytes() == expected
+    if args.expect_unsupported:
+        assert not os.path.lexists(target)
+        assert decoy.read_bytes() == b"must stay" and source.read_bytes() == expected
         assert (source.stat().st_dev, source.stat().st_ino) == source_identity
-    result["status"] = "passed"
-    print("PASS foreign GUI", "Cut" if args.cut else "Copy", "Paste", args.trigger, "raw URI, bytes and committed journal")
+        journal = output / "state/hics-fm/undo.jsonl"
+        assert not journal.exists() or not journal.read_bytes()
+        result.update(status="passed", scope="Owner replacement followed by visible unsupported-runtime rejection")
+        print("PASS owner loss, explicit unsupported-runtime error, untouched source and destination")
+    else:
+        assert target.read_bytes() == expected
+        assert decoy.read_bytes() == b"must stay"
+        events = [json.loads(line) for line in (output / "state/hics-fm/undo.jsonl").read_text().splitlines()]
+        begins = [event for event in events if event.get("k") == "op.begin" and event.get("kind") == ("rename" if args.cut else "copy")]
+        assert begins, "actual Paste did not journal the requested operation"
+        operation = begins[-1]["op"]
+        assert any(event.get("k") == "op.commit" and event.get("op") == operation for event in events), "Paste was not committed"
+        if args.cut:
+            assert not source.exists(), "committed Cut Paste left the original path"
+            assert (target.stat().st_dev, target.stat().st_ino) == source_identity, "same-filesystem move lost identity"
+        else:
+            assert source.read_bytes() == expected
+            assert (source.stat().st_dev, source.stat().st_ino) == source_identity
+        result["status"] = "passed"
+        print("PASS foreign GUI", "Cut" if args.cut else "Copy", "Paste", args.trigger, "raw URI, bytes and committed journal")
 except BaseException:
     result["status"] = "failed"
     raise

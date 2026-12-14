@@ -270,6 +270,7 @@ ListView {
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: Theme.spaceM + treeRow.indent
+            anchors.rightMargin: Theme.spaceM
             spacing: Theme.spaceS
             Item {
                 objectName: "treeTwisty-" + treeRow.index
@@ -298,7 +299,7 @@ ListView {
                 TapHandler {
                     acceptedButtons: Qt.LeftButton
                     enabled: treeView.interactionEnabled && treeRow.modelData.directory
-                    onTapped: { treeView.forceActiveFocus(); treeView.toggle(treeRow.index) }
+                    onTapped: { if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return; treeView.forceActiveFocus(); treeView.toggle(treeRow.index) }
                 }
             }
             Item {
@@ -340,7 +341,7 @@ ListView {
                 TapHandler {
                     enabled: treeView.interactionEnabled
                     acceptedButtons: Qt.LeftButton
-                    onTapped: { treeView.forceActiveFocus(); treeView.choose(treeRow.index, point.modifiers, false) }
+                    onTapped: { if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return; treeView.forceActiveFocus(); treeView.choose(treeRow.index, point.modifiers, false) }
                     onDoubleTapped: { if (!(point.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier))) { treeView.forceActiveFocus(); treeView.activateCurrent() } }
                 }
             }
@@ -349,6 +350,7 @@ ListView {
             enabled: treeView.interactionEnabled
             acceptedButtons: Qt.RightButton
             onTapped: {
+                if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
                 const position = treeRow.mapToItem(null, point.position.x, point.position.y)
                 treeView.requestContext(treeRow.index, position.x, position.y)
             }

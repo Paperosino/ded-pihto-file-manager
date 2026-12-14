@@ -55,7 +55,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
     };
     auto click = [&](QQuickItem* item, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
         if (!item || !item->isVisible() || !item->isEnabled() || item->width() <= 0 || item->height() <= 0) return false;
-        const QPointF point = item->mapToScene(QPointF(item->width()/2, item->height()/2));
+        auto visible=item->mapRectToScene(QRectF(0,0,item->width(),item->height()))
+            .intersected(QRectF(0,0,window->width(),window->height()));
+        for (auto* parent=item->parentItem(); parent; parent=parent->parentItem())
+            if (parent->clip()) visible=visible.intersected(parent->mapRectToScene(parent->boundingRect()));
+        if (visible.width()<4 || visible.height()<4) return false;
+        const auto point=visible.center();
         if (!QRectF(0, 0, window->width(), window->height()).contains(point)) return false;
         static ulong timestamp = 920000;
         timestamp += 1000;
@@ -231,7 +236,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
         // Reduced motion can emit opened before the popup's first layout frame.
         if (!menu->property("opened").toBool() || !readyFrame()) return;
         stage = 6;
-        if (!click(root->findChild<QQuickItem*>(qPrintable("viewMode-" + modes[modeIndex])))) fail("mode control unavailable"); return;
+        if (!click(root->findChild<QQuickItem*>(qPrintable("viewMode-" + modes[modeIndex])))) fail("mode control unavailable");
+        return;
     }
     if (stage == 6) {
         if (menu->property("visible").toBool() || view->property("mode").toString() != modes[modeIndex]) return;

@@ -63,6 +63,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CUT_VISUALS") == 1) {
         if (view->property("mode").toString() != modes[cut.mode] || !label) { tick(); return; }
         const auto point = label->mapRectToScene(label->boundingRect()).center();
         if (!cut.pointSeen || point != cut.stablePoint) { cut.pointSeen = true; cut.stablePoint = point; tick(); return; }
+        if (cut.mode == 0) {
+            if (tracker.active() || tracker.isCut(source) || qAbs(label->opacity() - 1) > 0.001
+                || find(view, "cutVisualBadge", "Cut")) { fail("unexpected restored Cut"); return; }
+            if (qEnvironmentVariable("HICS_TEST_CUT_PHASE") == QStringLiteral("verify"))
+                std::fprintf(stderr, "PASS clean Cut state after restart\n");
+        }
         qInfo() << "Cut visual pointer" << cut.mode << point << "label" << label->size() << "selection before" << view->property("selectionCount");
         if (!click(label)) { fail("visible file pointer selection"); return; }
         cut.selectionDeadline = cut.elapsed.elapsed() + 1000;
@@ -88,6 +94,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CUT_VISUALS") == 1) {
         const auto receipt = tracker.latest();
         if (!tracker.active() || !tracker.isCut(source) || !tracker.ownsPublished(receipt) || !label) { tick(); return; }
         if (qAbs(label->opacity() - 0.55) > 0.001 || !find(view, "cutVisualBadge", "Cut")) { fail("visible name opacity/badge"); return; }
+        if (modes[cut.mode] == "tree") {
+            auto* badge = find(view, "cutVisualBadge", "Cut");
+            if (badge->mapToItem(view, QPointF(badge->width(), 0)).x() >= view->width() - 2) {
+                fail("tree badge overlaps focus outline"); return;
+            }
+        }
         if (receipt->payload[0] != source.toUtf8() + "\r\n" || receipt->payload[1] != "cut\n" + source.toUtf8() || receipt->payload[2] != "1") { fail("exact cut URI payload"); return; }
         if (cut.mode == 0 && !cut.probesDone) {
             if (!cut.probesStarted) {
@@ -112,6 +124,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CUT_VISUALS") == 1) {
             tick(); return;
         }
         if (cut.reader) { delete cut.reader.data(); cut.reader = nullptr; }
+        if (qEnvironmentVariable("HICS_TEST_CUT_PHASE") == QStringLiteral("seed")) {
+            std::fprintf(stderr, "PASS exit with active Cut\n");
+            QCoreApplication::exit(0);
+            return;
+        }
         cut.grab = window->contentItem()->grabToImage();
         if (!cut.grab) { fail("cut capture"); return; }
         cut.stage = 5;
@@ -120,7 +137,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CUT_VISUALS") == 1) {
             if (!cut.grab->image().save(path)) { QCoreApplication::exit(891); return; }
             QKeyEvent press(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier); QCoreApplication::sendEvent(window, &press);
             QKeyEvent release(QEvent::KeyRelease, Qt::Key_Escape, Qt::NoModifier); QCoreApplication::sendEvent(window, &release);
-            cut.stage = 6; QTimer::singleShot(30, this, &SmokeProbe::check);
+            cut.selectionDeadline = cut.elapsed.elapsed()+500; cut.stage = 6; QTimer::singleShot(30, this, &SmokeProbe::check);
         });
         return;
     }
@@ -128,7 +145,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CUT_VISUALS") == 1) {
     if (cut.stage == 6) {
         const auto receipt = tracker.latest();
         if (tracker.active() || !tracker.ownsPublished(receipt)) { tick(); return; }
-        if (!label || qAbs(label->opacity() - 1) > 0.001 || find(view, "cutVisualBadge", "Cut")) { fail("Escape restores visuals"); return; }
+        // The tracker coalesces changed() on the event loop. Check observable
+        // bindings after publication, including the gallery's two delegates.
+        if (!label || qAbs(label->opacity() - 1) > 0.001 || find(view, "cutVisualBadge", "Cut")) {
+            if (cut.elapsed.elapsed() > cut.selectionDeadline) { fail("Escape restores visuals"); return; }
+            tick(); return;
+        }
         if (view->property("selectionCount").toInt() != 1 || selection() != cut.selection || receipt->payload[0] != source.toUtf8() + "\r\n" || receipt->payload[1] != "copy\n" + source.toUtf8() || receipt->payload[2] != "0") { fail("Escape selection/exact copy downgrade"); return; }
         std::fprintf(stderr, "PASS actual GUI Cut visuals mode %d name opacity badge Escape selection exact URI downgrade\n", cut.mode);
         if (++cut.mode == 5) { QCoreApplication::exit(0); return; }

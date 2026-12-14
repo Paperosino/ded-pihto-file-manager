@@ -46,7 +46,7 @@ frames.mkdir()
 runtime = output / "run"
 runtime.mkdir(mode=0o700)
 environment = dict(
-    PATH="/usr/bin:/bin", LANG="C.UTF-8", HOME=str(home),
+    PATH="/usr/bin:/bin", LANG="C.UTF-8", HOME=str(home), TMPDIR=str(runtime),
     XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=str(output / "config"),
     XDG_DATA_HOME=str(output / "data"), XDG_CACHE_HOME=str(output / "cache"),
     XDG_STATE_HOME=str(output / "state"), WAYLAND_DISPLAY="hics-fm-private-clipboard",
@@ -87,16 +87,19 @@ record = output / "result.json"
 record.write_text(json.dumps(result, indent=2) + "\n")
 process = None
 try:
-    with (output / "session.log").open("w") as log:
-        # Weston's built-in launch waits for compositor readiness, then exits with the client.
-        process = subprocess.Popen([
-            str(weston), "--backend=headless", "--renderer=pixman", "--fake-seat",
-            "--shell=kiosk-shell.so", "--width=1100", "--height=760", "--idle-time=0",
-            "--no-config", "--socket=hics-fm-private-clipboard", "--", str(binary), "--smoke-test",
-        ], env=environment, stdout=log, stderr=log, start_new_session=True)
-        status = process.wait(timeout=25)
+    for phase in ("seed", "verify"):
+        environment["HICS_TEST_CUT_PHASE"] = phase
+        with (output / "session.log").open("w" if phase == "seed" else "a") as log:
+            # Weston's built-in launch waits for compositor readiness, then exits with the client.
+            process = subprocess.Popen([
+                str(weston), "--backend=headless", "--renderer=pixman", "--fake-seat",
+                "--shell=kiosk-shell.so", "--width=1100", "--height=760", "--idle-time=0",
+                "--no-config", "--socket=hics-fm-private-clipboard", "--", str(binary), "--smoke-test",
+            ], env=environment, stdout=log, stderr=log, start_new_session=True)
+            status = process.wait(timeout=25)
+        assert status == 0, f"Private session exited {status}; see {output / 'session.log'}"
     log = (output / "session.log").read_text()
-    assert status == 0, f"Private session exited {status}; see {output / 'session.log'}"
+    assert "PASS exit with active Cut" in log and "PASS clean Cut state after restart" in log, log[-5000:]
     for mode in range(5):
         assert f"PASS actual GUI Cut visuals mode {mode} " in log, log[-5000:]
         assert (frames / f"cut-{mode}.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")

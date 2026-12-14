@@ -140,7 +140,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FOREIGN_PASTE") == 1) {
         });
         QObject::connect(paste.peer, &QProcess::finished, this, [](int status, QProcess::ExitStatus exit) {
             if (!paste.quitting || status || exit != QProcess::NormalExit) QCoreApplication::exit(885);
-            else { std::fprintf(stderr, "PASS foreign GUI Paste stock peer, real native offer, user action and projection\n"); QCoreApplication::exit(0); }
+            else {
+                std::fprintf(stderr, "%s\n", qEnvironmentVariableIsSet("HICS_TEST_UNSUPPORTED_PASTE")
+                    ? "PASS foreign GUI unsupported runtime visibly rejected"
+                    : "PASS foreign GUI Paste stock peer, real native offer, user action and projection");
+                QCoreApplication::exit(0);
+            }
         });
         paste.peer->setProgram(qEnvironmentVariable("HICS_FM_FOREIGN_PASTE_PEER"));
         paste.stage = 1;
@@ -192,6 +197,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FOREIGN_PASTE") == 1) {
         auto* copy = root->findChild<QObject*>("copyJob");
         auto* job = root->findChild<QObject*>("pasteJob");
         if ((copy && copy->property("busy").toBool()) || (job && job->property("busy").toBool())) { tick(); return; }
+        if (qEnvironmentVariableIsSet("HICS_TEST_UNSUPPORTED_PASTE")) {
+            auto* error=root->findChild<QQuickItem*>("trashErrorLabel");
+            if (!error || !error->isVisible() || error->width()<=0 || error->height()<=0) { tick();return; }
+            if (!error->property("text").toString().contains("native clipboard support") ||
+                rowItem(qEnvironmentVariable("HICS_FM_TEST_PASTE_RESULT"))) {fail("wrong rejection");return;}
+            paste.stage=7; tick(); return;
+        }
         if (!rowItem(qEnvironmentVariable("HICS_FM_TEST_PASTE_RESULT"))) { tick(); return; }
         if (!cut) {
             auto* dialog = root->findChild<QObject*>("copyDialog");

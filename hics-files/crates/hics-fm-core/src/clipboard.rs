@@ -285,6 +285,21 @@ mod tests {
     use super::*;
     type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
     #[test]
+    fn desktop_offers_match_literal_uri_bytes() -> Result<()> {
+        let uri = Uri::from_absolute_bytes("/я # %\n".as_bytes())?;
+        let expected = "file:///%D1%8F%20%23%20%25%0A";
+        for (effect, verb, flag) in
+            [(ClipboardEffect::Copy, "copy", b"0"), (ClipboardEffect::Cut, "cut", b"1")]
+        {
+            let offer = FileClipboard::from_uris(vec![uri.clone()], effect)?.encode()?;
+            assert_eq!(offer.uri_list, format!("{expected}\r\n").as_bytes());
+            assert_eq!(offer.gnome, format!("{verb}\n{expected}").as_bytes());
+            assert_eq!(offer.kde_cut, flag.as_slice());
+        }
+        Ok(())
+    }
+
+    #[test]
     fn raw_bytes_controls_and_all_formats_roundtrip_without_text_aliases() -> Result<()> {
         for byte in 1..=255 {
             if byte == b'/' {

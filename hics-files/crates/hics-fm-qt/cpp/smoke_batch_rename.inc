@@ -894,6 +894,77 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         }
         return;
     }
+    if (scenario == "selection") {
+        const int mode = qEnvironmentVariableIntValue("HICS_SELECTION_MODE");
+        const QStringList modes{"icons","list","columns","tree","gallery"};
+        if (mode<1 || mode>5) {fail("selection mode");return;}
+        if (!window->isActive() || !root->property("fontsReady").toBool() ||
+            !ready() || model->property("busy").toBool() || view->property("switching").toBool()) return;
+        if (p.stage==0) {
+            if (model->property("count").toInt()!=3) return;
+            key(Qt::Key_1+mode-1, Qt::ControlModifier);
+            ++p.stage;return;
+        }
+        if (view->property("mode").toString()!=modes.at(mode-1)) return;
+        auto* viewport=view->property("renameViewport").value<QQuickItem*>();
+        if (!viewport) return;
+        QQuickItem* rows[3]{};
+        QStringList uris;
+        for (int i=0;i<3;++i) {
+            if (!QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,rows[i]),Q_ARG(int,i)) || !rows[i]) return;
+            uris << rows[i]->property("renameAnchorUri").toString();
+            if (uris.last().isEmpty()) return;
+        }
+        if (!uris[0].endsWith("/file2.txt") || !uris[1].endsWith("/file3.txt") || !uris[2].endsWith("/file10.txt")) {
+            qWarning()<<uris;fail("natural display order");return;
+        }
+        auto* projection=mode==3 ? view->findChild<QQuickItem*>("columnsView") :
+            mode==4 ? viewport : mode==5 ? view->findChild<QQuickItem*>("galleryView") : view;
+        if (!projection) {fail("missing projection");return;}
+        const auto ctrl=Qt::ControlModifier, shift=Qt::ShiftModifier, plain=Qt::NoModifier;
+        struct Step { int row; Qt::KeyboardModifiers modifiers; int expected; int cursor; };
+        // Bit masks refer to actual visible order, never click or storage order.
+        const Step steps[]={
+            {0,shift,1,0}, {1,shift,3,1}, {2,plain,4,2}, {0,ctrl,5,0},
+            {1,shift,6,1}, {0,plain,1,0}, {2,ctrl,5,2}, {1,ctrl|shift,7,1},
+            {1,plain,2,1}, {1,ctrl,0,1}, {0,Qt::AltModifier,0,1}, {2,Qt::MetaModifier,0,1},
+            {0,plain,1,0}, {-1,ctrl,7,-1}
+        };
+        if (p.stage>1) {
+            QVariant value;
+            QMetaObject::invokeMethod(view,"selectionSourcesJson",Q_RETURN_ARG(QVariant,value));
+            const auto selection=QJsonDocument::fromJson(value.toString().toUtf8()).array();
+            int mask=0;
+            for (const auto entry:selection) {
+                const auto index=uris.indexOf(entry.toObject()["uri"].toString());
+                if (index<0) {fail("off projection selection");return;}
+                mask|=1<<index;
+            }
+            const auto& previous=steps[p.stage-2];
+            const int cursor=projection->property("currentIndex").toInt();
+            if (previous.expected!=mask || (previous.cursor>=0 && cursor!=previous.cursor) ||
+                selection.size()!=view->property("selectionCount").toInt()) {
+                qWarning()<<"selection mismatch"<<mode<<p.stage-2<<mask<<cursor<<uris;
+                fail("selection or cursor");return;
+            }
+        }
+        if (p.stage>int(std::size(steps))) {
+            auto* status=root->findChild<QQuickItem*>("statusLabel");
+            const auto expectedStatus = qEnvironmentVariable("HICS_FM_UI_LANGUAGE") == "ru"
+                ? QStringLiteral("Выделено: 3 из 3") : QStringLiteral("Selected: 3 of 3");
+            if (!status || !status->isVisible() || !status->property("text").toString().startsWith(expectedStatus)) {
+                qWarning()<<"selection status"<<(status?status->property("text"):QVariant());
+                fail("visible selection total");return;
+            }
+            std::fprintf(stderr,"PASS: selection mode %d order %s\n",mode,qPrintable(uris.join(",")));
+            p.stage=-1;QCoreApplication::exit(0);return;
+        }
+        const auto& step=steps[p.stage-1];
+        p.timestamp+=1000;
+        if (step.row<0) key(Qt::Key_A,ctrl);
+        else if (!pointer(rows[step.row],Qt::LeftButton,false,step.modifiers)) {fail("row click");return;}
+        ++p.stage;return;
+    }
     if (scenario == "recent") {
         if (!window->isActive() || !root->property("fontsReady").toBool() || !ready() || model->property("busy").toBool()) return;
         auto* search = root->findChild<QObject*>("indexedSearch");

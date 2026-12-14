@@ -18,7 +18,7 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
-parser.add_argument('--flow', choices=('validation', 'order', 'presets', 's3', 'nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'limit', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--flow', choices=('selection', 'validation', 'order', 'presets', 's3', 'nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'limit', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 parser.add_argument('--reduced-motion', action='store_true')
 a = parser.parse_args()
@@ -117,6 +117,8 @@ try:
     home = private['home']
     (case / 'batch-fixture').write_text('owned batch rename acceptance fixture\n')
     names = () if a.flow == 'folders' else ('a.txt', 'b.txt', 'c.txt')
+    if a.flow == 'selection':
+        names = ('file3.txt', 'file10.txt', 'file2.txt')
     for name in names:
         payload = name.encode() + b'\x00\xff'
         if a.flow == 's3' and name == 'a.txt':
@@ -222,6 +224,19 @@ try:
         assert inventory(home) == before
         result['status'] = 'passed'
         print('PASS: private storage lifecycle')
+    elif a.flow == 'selection':
+        failures = []
+        for number in range(1, 6):
+            env['HICS_SELECTION_MODE'] = str(number)
+            run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=38, check=False)
+            transcript = run.stdout + run.stderr
+            (case / f'mode-{number}.log').write_bytes(transcript)
+            if run.returncode or b'PASS: selection mode' not in transcript or b'hics-fm-qml:' in transcript:
+                failures.append((number, transcript[-650:]))
+            assert inventory(home) == before and (not journal.exists() or not journal.read_bytes())
+        assert not failures, failures
+        result['status'] = 'passed'
+        print('PASS: five selection modes, modifiers, visible order and cursor')
     elif a.flow in ('presets', 'validation'):
         def verify_dialog(session, directory, marker):
             run = subprocess.run([binary, '--smoke-test'], env=session, capture_output=True, timeout=40, check=False)

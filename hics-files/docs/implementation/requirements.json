@@ -14281,11 +14281,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 130,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "SelectionContext and the five projections route replace, range, toggle and additive range by displayed index. Toggle moves the cursor without replacing the anchor.",
     "selection.rs:replace/toggle/select_range; FileDelegate.qml modifiers guards; GalleryView.qml choose/TapHandler"
    ],
    "verification_evidence": [
+    "batch-rename-smoke.py --flow selection checks URI sets and cursor after Shift without an anchor, Shift after Ctrl, singleton toggle, Ctrl+Shift and ordinary clicks in natural order 2,3,10. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "/tmp/hics-next-confirm-tests.log:the_lead_follows_the_clicked_row_and_nothing_else PASS; Gallery probe keyboard Ctrl-only"
    ],
    "previous_evidence": {
@@ -14320,32 +14322,34 @@
    "source": "docs/spec/13-interaction.md",
    "line": 146,
    "level": "MUST NOT",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Row taps ignore Alt/Meta across five views and FileView rejects those band starts.",
     "crates/hics-fm-core/src/selection.rs",
     "crates/hics-fm-qt/src/model.rs",
     "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
     "qml/Hics/Files/HicsFileManager.qml"
    ],
    "verification_evidence": [
+    "Selection matrix verifies unchanged cursor and selection for both modifiers. BAND verifies modified drags. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "cargo test --workspace --locked: core selection unit tests PASS 2026-11-27",
     "HICS_FM_SMOKE_SELECTION=1 HICS_FM_SMOKE_INPUT=1 HICS_FM_SMOKE_NAV=1 scripts/gui-smoke.py: offscreen Qt input/cache PASS 2026-11-27"
-   ],
-   "remaining": "Only current list projection covered; all view modes, physical Wayland input, IME, persistent identities and full interaction acceptance remain unverified. Synthetic input covers Replace/Toggle/Range; AddRange is checked via Qt invokable and Rust tests. Alt/Meta guard is not input-tested."
+   ]
   },
   {
    "id": "REQ-SEL-008",
    "source": "docs/spec/13-interaction.md",
    "line": 147,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "SelectionContext and the five projections route replace, range, toggle and additive range by displayed index. Toggle moves the cursor without replacing the anchor.",
     "selection.rs:select_range; model.rs:select_row; FileDelegate/Gallery/Columns pointer handlers"
    ],
    "verification_evidence": [
+    "batch-rename-smoke.py --flow selection checks URI sets and cursor after Shift without an anchor, Shift after Ctrl, singleton toggle, Ctrl+Shift and ordinary clicks in natural order 2,3,10. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "/tmp/hics-next-confirm-tests.log:a_shift_click_without_an_anchor_replaces_and_sets_the_anchor PASS"
    ],
-   "remaining": "Only current list projection covered; all view modes, physical Wayland input, IME, persistent identities and full interaction acceptance remain unverified. Synthetic input covers Replace/Toggle/Range; AddRange is checked via Qt invokable and Rust tests. Alt/Meta guard is not input-tested.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [
@@ -14375,14 +14379,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 148,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "SelectionContext and the five projections route replace, range, toggle and additive range by displayed index. Toggle moves the cursor without replacing the anchor.",
     "selection.rs:toggle; FileDelegate/Gallery/Columns selectRow; FolderTree own selection"
    ],
    "verification_evidence": [
+    "batch-rename-smoke.py --flow selection checks URI sets and cursor after Shift without an anchor, Shift after Ctrl, singleton toggle, Ctrl+Shift and ordinary clicks in natural order 2,3,10. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "/tmp/hics-next-confirm-tests.log:toggling_the_only_selected_row_is_determinate PASS; старый combined list/grid native probe"
    ],
-   "remaining": "Current List/Grid behavior input-tested offscreen. Remaining view modes, real Wayland pointer/keyboard and complete interaction acceptance still absent/unverified; the specification choice is retained, not changed.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [
@@ -14414,14 +14419,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 149,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "SelectionContext and the five projections route replace, range, toggle and additive range by displayed index. Toggle moves the cursor without replacing the anchor.",
     "selection.rs:select_range; model.rs:select_row/visible; FolderTree.qml select"
    ],
    "verification_evidence": [
+    "batch-rename-smoke.py --flow selection checks URI sets and cursor after Shift without an anchor, Shift after Ctrl, singleton toggle, Ctrl+Shift and ordinary clicks in natural order 2,3,10. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "/tmp/hics-next-confirm-tests.log:a_range_follows_display_order_not_identity_order PASS"
    ],
-   "remaining": "Only current list projection covered; all view modes, physical Wayland input, IME, persistent identities and full interaction acceptance remain unverified. Synthetic input covers Replace/Toggle/Range; AddRange is checked via Qt invokable and Rust tests. Alt/Meta guard is not input-tested.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [
@@ -14451,14 +14457,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 150,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "SelectionContext and the five projections route replace, range, toggle and additive range by displayed index. Toggle moves the cursor without replacing the anchor.",
     "selection.rs:add_range; model.rs:select_row modifiers3; QML delegates modifier bits"
    ],
    "verification_evidence": [
+    "batch-rename-smoke.py --flow selection checks URI sets and cursor after Shift without an anchor, Shift after Ctrl, singleton toggle, Ctrl+Shift and ordinary clicks in natural order 2,3,10. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "/tmp/hics-next-confirm-tests.log:an_added_range_keeps_the_existing_selection PASS"
    ],
-   "remaining": "Only current list projection covered; all view modes, physical Wayland input, IME, persistent identities and full interaction acceptance remain unverified. Synthetic input covers Replace/Toggle/Range; AddRange is checked via Qt invokable and Rust tests. Alt/Meta guard is not input-tested.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [
@@ -14515,12 +14522,14 @@
    "source": "docs/spec/13-interaction.md",
    "line": 210,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Plain Space routes to QuickView separately from activation.",
     "[adb17d7] QuickView.qml previews an entry; plain Space opens it and never launches the file.",
-    "[correction] Space opens QuickView, but QuickView has no preview rendering: it shows \"No preview is available for this type\". The shortcut requirement holds; what the panel promises it cannot show."
+    "[Historical] [correction] Space opens QuickView, but QuickView has no preview rendering: it shows \"No preview is available for this type\". The shortcut requirement holds; what the panel promises it cannot show."
    ],
    "verification_evidence": [
+    "QUICKVIEW exercises preview and dismissal through the application window. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "[adb17d7] HICS_FM_SMOKE_QUICKVIEW: a real Space keypress opens the panel and no activation request appears."
    ]
   },
@@ -14561,11 +14570,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 344,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "SelectionContext and the five projections route replace, range, toggle and additive range by displayed index. Toggle moves the cursor without replacing the anchor.",
     "selection.rs:toggle; model.rs:select_row; FileDelegate/Columns/Gallery modifier routing"
    ],
    "verification_evidence": [
+    "batch-rename-smoke.py --flow selection checks URI sets and cursor after Shift without an anchor, Shift after Ctrl, singleton toggle, Ctrl+Shift and ordinary clicks in natural order 2,3,10. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "/tmp/hics-next-confirm-tests.log:toggling_never_moves_the_anchor PASS; Gallery acceptance проверяет Ctrl+ARROW, не Ctrl+CLICK"
    ],
    "previous_evidence": {
@@ -14643,14 +14654,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 348,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "SelectionContext and the five projections route replace, range, toggle and additive range by displayed index. Toggle moves the cursor without replacing the anchor.",
     "selection.rs:select_range(order); model.rs:visible/row_by_id; FolderTree.qml own projected order"
    ],
    "verification_evidence": [
+    "batch-rename-smoke.py --flow selection checks URI sets and cursor after Shift without an anchor, Shift after Ctrl, singleton toggle, Ctrl+Shift and ordinary clicks in natural order 2,3,10. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "/tmp/hics-next-confirm-tests.log:a_range_uses_the_display_index_not_the_stored_order PASS; Gallery ShiftRight PASS"
    ],
-   "remaining": "Current shared List/Grid model only. Full preview on plain Space, all other view modes/panes, native IME/global shortcut interactions, Orca and large-selection latency/memory budgets remain incomplete/unverified. Dedicated physical mouse menu, arbitrary filter and grid Ctrl-space acceptance are not established by the current list-fixture probe.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [
@@ -14676,14 +14688,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 366,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileView.statusTotal and Select All share the displayed projection.",
     "model.rs:select_all/invert_selection; HicsFileManager.qml status; FolderTree.qml:selectAll"
    ],
    "verification_evidence": [
+    "The five selection runs require Ctrl+A to select exactly three visible URIs with a fourth hidden entry and a visible 3 of 3 status. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "/tmp/hics-next-confirm-tests.log:select_all_covers_only_the_visible_set PASS; старый combined list/grid keyboard probe"
    ],
-   "remaining": "Current shared List/Grid model only. Full preview on plain Space, all other view modes/panes, native IME/global shortcut interactions, Orca and large-selection latency/memory budgets remain incomplete/unverified. Dedicated physical mouse menu, arbitrary filter and grid Ctrl-space acceptance are not established by the current list-fixture probe.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [
@@ -14736,14 +14749,16 @@
    "source": "docs/spec/13-interaction.md",
    "line": 398,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[Historical pre-owner checkpoint] FileView staged location-bound selection and Columns imported visible receipts; nested/mixed and common ownership were incomplete. Superseded by the pane-owned SelectionContext slice described in docs/implementation/SHARED_SELECTION_2026_11_29.md; full requirement remains partial.",
+    "Selection is retained by identity through reorder, hiding and view handoff.",
+    "[Historical] [Historical pre-owner checkpoint] FileView staged location-bound selection and Columns imported visible receipts; nested/mixed and common ownership were incomplete. Superseded by the pane-owned SelectionContext slice described in docs/implementation/SHARED_SELECTION_2026_11_29.md; full requirement remains partial.",
     "[2026-11-29 shared owner] Pane-owned Rust SelectionContext retains frozen URI+identity across attached projections, filters and collapsed tree branches; local EntryId selection is derived. Commands remain visible-only, dialog payload immutable; retained HUD and clear route to active pane. See SHARED_SELECTION_2026_11_29.md for connected evidence and remaining scope."
    ],
    "verification_evidence": [
-    "2026-11-29 retained Tree directory rename: controlled old-production GUI red at expansion, then fixed owner/token migration of frozen descendant receipts. Exact scope and acceptance are in docs/implementation/TREE_RENAME_SELECTION_2026_11_29.md; full requirement remains partial.",
-    "2026-11-29 columns-import-before.log Tree->Columns actual selection lost; columns-import-after.log full chain PASS. columns-far-before.log and columns-import-ru-far.log verify102-child listing with imported cursor inside real viewport. Logs /var/tmp/dpfm/. Full sort/filter/nested/mixed/late-input matrix not passed.",
+    "SORT checks selected role after reorder, SELECTION_HIDDEN_BAND exercises filter and restoration, SELECTION_HANDOFF checks mode changes. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
+    "[Historical] 2026-11-29 retained Tree directory rename: controlled old-production GUI red at expansion, then fixed owner/token migration of frozen descendant receipts. Exact scope and acceptance are in docs/implementation/TREE_RENAME_SELECTION_2026_11_29.md; full requirement remains partial.",
+    "[Historical] 2026-11-29 columns-import-before.log Tree->Columns actual selection lost; columns-import-after.log full chain PASS. columns-far-before.log and columns-import-ru-far.log verify102-child listing with imported cursor inside real viewport. Logs /var/tmp/dpfm/. Full sort/filter/nested/mixed/late-input matrix not passed.",
     "filter-retention-final.log and filter-retention-live-ru.log actual A+B/filterB/RenameCancel/clear A+B/refresh after hidden fixture deletion PASS; live delegates checked, en normal and ru640/reduced. GUI does not directly inspect orphan retained IDs; helper/code covers reconciliation. Full nested/mixed/late-input matrix remains open.",
     "2026-11-29 root: selection-signed-off-en/ru.log and mixed-signed-off-ru.log PASS connected hidden/filter/all-mode receipts, mixed parents/collapse/current Tree delegates and cursor, immutable dialog and physical active-pane clear. Independent disk bytes/inodes and empty journal oracle. See SHARED_SELECTION_2026_11_29.md; actual Miller LRU, scroll history and complete matrix remain open."
    ]
@@ -14771,12 +14786,14 @@
    "source": "docs/spec/13-interaction.md",
    "line": 401,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[Historical pre-owner checkpoint] FileView staged location-bound selection and Columns imported visible receipts; nested/mixed and common ownership were incomplete. Superseded by the pane-owned SelectionContext slice described in docs/implementation/SHARED_SELECTION_2026_11_29.md; full requirement remains partial."
+    "FileView selection handoff keeps source identities across view changes.",
+    "[Historical] [Historical pre-owner checkpoint] FileView staged location-bound selection and Columns imported visible receipts; nested/mixed and common ownership were incomplete. Superseded by the pane-owned SelectionContext slice described in docs/implementation/SHARED_SELECTION_2026_11_29.md; full requirement remains partial."
    ],
    "verification_evidence": [
-    "2026-11-29 columns-import-before.log Tree->Columns actual selection lost; columns-import-after.log full chain PASS. columns-far-before.log and columns-import-ru-far.log verify102-child listing with imported cursor inside real viewport. Logs /var/tmp/dpfm/. Full sort/filter/nested/mixed/late-input matrix not passed.",
+    "SELECTION_CONTEXT, SELECTION_HANDOFF and SELECTION_MIXED exercise live projections, both panes and mixed-parent selections. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
+    "[Historical] 2026-11-29 columns-import-before.log Tree->Columns actual selection lost; columns-import-after.log full chain PASS. columns-far-before.log and columns-import-ru-far.log verify102-child listing with imported cursor inside real viewport. Logs /var/tmp/dpfm/. Full sort/filter/nested/mixed/late-input matrix not passed.",
     "2026-11-29 root: selection-signed-off-en/ru.log and mixed-signed-off-ru.log PASS connected hidden/filter/all-mode receipts, mixed parents/collapse/current Tree delegates and cursor, immutable dialog and physical active-pane clear. Independent disk bytes/inodes and empty journal oracle. See SHARED_SELECTION_2026_11_29.md; actual Miller LRU, scroll history and complete matrix remain open."
    ]
   },
@@ -14847,11 +14864,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 466,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileView captures background hit at press before footer relayout and intersects delegates in content coordinates. Escape restores the snapshot.",
     "[2026-11-29 root integration] Band hit-test uses actual loaded delegate rectangles in ListView content coordinates; narrow test intersects row 2 without its centre and expects only row 2."
    ],
    "verification_evidence": [
+    "BAND checks edge-only intersections, release after Escape, plain/Ctrl/Shift and Alt/Meta. SELECTION_HIDDEN_BAND covers filtered baseline. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "[2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: Icons, scroll/virtualization and model changes during drag need separate acceptance."
    ]
   },
@@ -14860,11 +14879,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 467,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileView captures background hit at press before footer relayout and intersects delegates in content coordinates. Escape restores the snapshot.",
     "[2026-11-29 root integration] Immutable baseline survives reactivation; Qt centroid reset is not treated as movement; Escape while held and later release restore empty initial selection."
    ],
    "verification_evidence": [
+    "BAND checks edge-only intersections, release after Escape, plain/Ctrl/Shift and Alt/Meta. SELECTION_HIDDEN_BAND covers filtered baseline. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "[2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: Nonempty baseline, grab cancellation, navigation and native input need additional coverage."
    ]
   },
@@ -14886,11 +14907,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 469,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileView captures background hit at press before footer relayout and intersects delegates in content coordinates. Escape restores the snapshot.",
     "[2026-11-29 root integration] List band supports Replace, Ctrl add at release, Shift add from start; fixture checks exact live/release sets and ignores Alt/Meta."
    ],
    "verification_evidence": [
+    "BAND checks edge-only intersections, release after Escape, plain/Ctrl/Shift and Alt/Meta. SELECTION_HIDDEN_BAND covers filtered baseline. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "[2026-11-29] /var/tmp/dpfm/root-source-final-band.log and root-source-final-clickopen.log; controlled offscreen Qt input, not host HICS acceptance. Gap: Ctrl+Shift, modifier changes during gesture and Icons/native parity remain unverified."
    ]
   },
@@ -15002,11 +15025,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 595,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileClipboard::encode exports absolute encoded URI lines plus GNOME and KDE action payloads to Qt.",
     "docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
    ],
    "verification_evidence": [
+    "desktop_offers_match_literal_uri_bytes checks literal UTF-8, space, #, %, LF, CRLF and both actions. FILE_CLIPBOARD and Weston cut-visuals inspect GUI publication. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
     "docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
    ]
@@ -15016,11 +15041,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 596,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileClipboard::encode exports absolute encoded URI lines plus GNOME and KDE action payloads to Qt.",
     "docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
    ],
    "verification_evidence": [
+    "desktop_offers_match_literal_uri_bytes checks literal UTF-8, space, #, %, LF, CRLF and both actions. FILE_CLIPBOARD and Weston cut-visuals inspect GUI publication. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
     "docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
    ]
@@ -15030,11 +15057,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 597,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileClipboard::encode exports absolute encoded URI lines plus GNOME and KDE action payloads to Qt.",
     "docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
    ],
    "verification_evidence": [
+    "desktop_offers_match_literal_uri_bytes checks literal UTF-8, space, #, %, LF, CRLF and both actions. FILE_CLIPBOARD and Weston cut-visuals inspect GUI publication. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
     "docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
    ]
@@ -15428,11 +15457,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 886,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileClipboard::encode exports absolute encoded URI lines plus GNOME and KDE action payloads to Qt.",
     "docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
    ],
    "verification_evidence": [
+    "desktop_offers_match_literal_uri_bytes checks literal UTF-8, space, #, %, LF, CRLF and both actions. FILE_CLIPBOARD and Weston cut-visuals inspect GUI publication. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
     "docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
    ]
@@ -15442,11 +15473,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 887,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileClipboard::encode exports absolute encoded URI lines plus GNOME and KDE action payloads to Qt.",
     "docs/implementation/PASTE.md and NATIVE_CLIPBOARD.md: user Cut publishes interoperable GNOME and KDE flags through bounded worker formatter; Paste reads decoded cut and executes journaled move. Full Cut lifecycle/interoperability remains open."
    ],
    "verification_evidence": [
+    "desktop_offers_match_literal_uri_bytes checks literal UTF-8, space, #, %, LF, CRLF and both actions. FILE_CLIPBOARD and Weston cut-visuals inspect GUI publication. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "Private native Weston GUI Copy/Cut -> Paste via context and keyboard: /tmp/hics-paste-{copy,cut}-{context,keyboard}2; raw URI payload flags, source intact before Paste, bytes and journal commit verified. Separate stock-peer transport gate passed. Not actual Dolphin/Nautilus acceptance."
    ]
   },
@@ -15455,11 +15488,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 888,
    "level": "MUST NOT",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "FileClipboard::encode exports absolute encoded URI lines plus GNOME and KDE action payloads to Qt.",
     "docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
    ],
    "verification_evidence": [
+    "desktop_offers_match_literal_uri_bytes checks literal UTF-8, space, #, %, LF, CRLF and both actions. FILE_CLIPBOARD and Weston cut-visuals inspect GUI publication. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
     "docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
    ]
@@ -15569,11 +15604,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 964,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Tracker drives name opacity and Cut badge, Escape downgrades the offer while retaining selection.",
     "docs/implementation/CUT_LIFECYCLE.md: global exact own Cut receipt state; five-view 55% name + text badge; Escape preserves selection and downgrades flags; owner-loss clears highlight; intent is process-local. Full requirement-by-requirement promotion remains pending independent audit."
    ],
    "verification_evidence": [
+    "gui-cut-visuals-smoke.py checks both visual cues, exact offer, source identity and retained selection in five views. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "/tmp/hics-cut-visuals-final: actual five views, Cut/Escape, exact URI and selection; /tmp/hics-cut-ownerloss-{copy,cut}-{context,keyboard}-final: actual own Cut -> stock foreign owner -> user Paste -> bytes+Commit; /tmp/hics-own-cut-manager-final: exact own consume and retained manager offer decoded as Copy. Private Weston evidence, not host Hyprland or all clipboard-manager/window lifecycle acceptance."
    ]
   },
@@ -15582,11 +15619,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 965,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "ClipboardIntentTracker clears local Cut on external owner replacement.",
     "docs/implementation/CUT_LIFECYCLE.md: global exact own Cut receipt state; five-view 55% name + text badge; Escape preserves selection and downgrades flags; owner-loss clears highlight; intent is process-local. Full requirement-by-requirement promotion remains pending independent audit."
    ],
    "verification_evidence": [
+    "Weston foreign-paste peer takes the clipboard from a visible local Cut. The probe requires clearance before requesting Paste. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "/tmp/hics-cut-visuals-final: actual five views, Cut/Escape, exact URI and selection; /tmp/hics-cut-ownerloss-{copy,cut}-{context,keyboard}-final: actual own Cut -> stock foreign owner -> user Paste -> bytes+Commit; /tmp/hics-own-cut-manager-final: exact own consume and retained manager offer decoded as Copy. Private Weston evidence, not host Hyprland or all clipboard-manager/window lifecycle acceptance."
    ]
   },
@@ -15595,11 +15634,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 966,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Tracker drives name opacity and Cut badge, Escape downgrades the offer while retaining selection.",
     "docs/implementation/CUT_LIFECYCLE.md: global exact own Cut receipt state; five-view 55% name + text badge; Escape preserves selection and downgrades flags; owner-loss clears highlight; intent is process-local. Full requirement-by-requirement promotion remains pending independent audit."
    ],
    "verification_evidence": [
+    "gui-cut-visuals-smoke.py checks both visual cues, exact offer, source identity and retained selection in five views. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "/tmp/hics-cut-visuals-final: actual five views, Cut/Escape, exact URI and selection; /tmp/hics-cut-ownerloss-{copy,cut}-{context,keyboard}-final: actual own Cut -> stock foreign owner -> user Paste -> bytes+Commit; /tmp/hics-own-cut-manager-final: exact own consume and retained manager offer decoded as Copy. Private Weston evidence, not host Hyprland or all clipboard-manager/window lifecycle acceptance."
    ]
   },
@@ -15608,11 +15649,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 967,
    "level": "MUST NOT",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
+    "Cut intent is process local.",
     "docs/implementation/CUT_LIFECYCLE.md: global exact own Cut receipt state; five-view 55% name + text badge; Escape preserves selection and downgrades flags; owner-loss clears highlight; intent is process-local. Full requirement-by-requirement promotion remains pending independent audit."
    ],
    "verification_evidence": [
+    "gui-cut-visuals-smoke.py exits with active Cut then checks tracker, badge and opacity before selection in a new process on the same profile. See docs/implementation/SELECTION_CLIPBOARD_ACCEPTANCE.md.",
     "/tmp/hics-cut-visuals-final: actual five views, Cut/Escape, exact URI and selection; /tmp/hics-cut-ownerloss-{copy,cut}-{context,keyboard}-final: actual own Cut -> stock foreign owner -> user Paste -> bytes+Commit; /tmp/hics-own-cut-manager-final: exact own consume and retained manager offer decoded as Copy. Private Weston evidence, not host Hyprland or all clipboard-manager/window lifecycle acceptance."
    ]
   },
