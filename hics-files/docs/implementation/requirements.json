@@ -14092,12 +14092,12 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1432,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-search/src/durable.rs: 20 MB writer budget. Build RSS 83224 KiB with 1M empty files. Not an enforced global heap cap."
+    "crates/hics-fm-qt/src/index_worker.rs and crates/hics-fm-search/src/lib.rs: isolated follow and maintain with hard and soft RLIMIT_DATA at most 96 MiB before request decoding."
    ],
    "verification_evidence": [
-    "scripts/search-million.py and crates/hics-fm-search/examples/million.rs; results in docs/implementation/search-storage-acceptance.md"
+    "scripts/test-index-limits.py, scripts/search-million.py and docs/implementation/INDEX_LIMIT_ACCEPTANCE.md: live process limits, inherited lower budget, 1M build and 150 warm queries."
    ]
   },
   {

@@ -483,7 +483,10 @@ fn run(
         let name = schema.get_field(if bytes.is_some() { "name_raw" } else { "name_ngram" })?;
         let path = schema.get_field("path_bytes")?;
         let identity = schema.get_field(if full { "stamp" } else { "listing" })?;
-        let reader = snap.index.reader()?;
+        // Each search opens a fresh snapshot. follow() already watches for commits.
+        // Per-query watcher threads otherwise outlive short queries and exhaust the data limit.
+        let reader =
+            snap.index.reader_builder().reload_policy(tantivy::ReloadPolicy::Manual).try_into()?;
         let searcher = reader.searcher();
         let chars: Vec<char> = needle.chars().collect();
         let terms: Vec<(Occur, Box<dyn Query>)> = if full {
@@ -1050,4 +1053,17 @@ fn documents_first_and_every_cursor_preserves_the_remaining_prefix() -> Result<(
         assert_eq!(actual, expected[start..], "cursor before index {start}");
     }
     Ok(())
+}
+
+/// Cap private data allocations in the dedicated Linux index process.
+/// Never raise inherited limits or apply this to the interactive process.
+pub fn limit_index_heap() -> std::io::Result<u64> {
+    rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable)?;
+    use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
+    let old = getrlimit(Resource::Data);
+    let bytes = [old.current, old.maximum].into_iter().flatten().fold(96 * 1024 * 1024, u64::min);
+    for (resource, value) in [(Resource::Core, 0), (Resource::Data, bytes)] {
+        setrlimit(resource, Rlimit { current: Some(value), maximum: Some(value) })?;
+    }
+    Ok(bytes)
 }

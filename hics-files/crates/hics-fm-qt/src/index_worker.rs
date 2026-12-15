@@ -1,0 +1,144 @@
+//! One bounded worker per active index task. Paths and queries stay off argv.
+use std::{
+    io::{self, Read, Write},
+    process::Stdio,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+use tokio_util::sync::CancellationToken;
+
+const FLAG: &str = "--hics-index-worker";
+const REQUEST: usize = 256 * 1024;
+const RESPONSE: usize = 64 * 1024 * 1024;
+type Request = Option<(String, String, bool)>;
+
+/// Dispatch internal index jobs before starting Qt or the shared runtime.
+pub fn index_process() -> Option<bool> {
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_none_or(|a| a != FLAG) {
+        return None;
+    }
+    Some(args.next().is_none() && work().is_ok())
+}
+
+fn work() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    hics_fm_search::limit_index_heap()?;
+    let request: Request = {
+        let mut input = io::stdin().lock();
+        let mut size = [0; 4];
+        input.read_exact(&mut size)?;
+        let len = u32::from_le_bytes(size) as usize;
+        if len > REQUEST {
+            return Err("index request too large".into());
+        }
+        let mut data = vec![0; len];
+        input.read_exact(&mut data)?;
+        serde_json::from_slice(&data)?
+    };
+    // Parent closes the request pipe to cancel. EOF also covers parent crashes.
+    let stop = Arc::new(AtomicBool::new(false));
+    let flag = stop.clone();
+    let owner = std::thread::current();
+    std::thread::Builder::new().name("index-cancel".into()).stack_size(128 * 1024).spawn(
+        move || {
+            let _ = io::stdin().read(&mut [0]);
+            flag.store(true, Ordering::Release);
+            owner.unpark();
+        },
+    )?;
+    let cancelled = || stop.load(Ordering::Acquire);
+    match request {
+        Some((uri, text, walk)) => {
+            let mut delivery = Ok(());
+            hics_fm_search::follow(&uri, &text, walk, cancelled, |s| {
+                delivery = send(&s);
+                delivery.is_ok()
+            })?;
+            delivery?;
+        },
+        None => hics_fm_search::maintain(cancelled, || {
+            if send("").is_err() {
+                stop.store(true, Ordering::Release);
+            }
+        })?,
+    }
+    Ok(())
+}
+
+fn send(value: &str) -> io::Result<()> {
+    if value.len() > RESPONSE {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let mut output = io::stdout().lock();
+    output.write_all(
+        &u32::try_from(value.len()).map_err(|_| io::ErrorKind::InvalidData)?.to_le_bytes(),
+    )?;
+    output.write_all(value.as_bytes())?;
+    output.flush()
+}
+
+pub(super) async fn run(
+    request: Request,
+    token: &CancellationToken,
+    mut publish: impl FnMut(String) -> bool,
+) -> bool {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let Ok(data) = serde_json::to_vec(&request) else { return false };
+    if data.len() > REQUEST || token.is_cancelled() {
+        return false;
+    }
+    let Ok(mut child) = tokio::process::Command::new("/proc/self/exe")
+        .arg(FLAG)
+        .env("MALLOC_ARENA_MAX", "1")
+        .env("RAYON_NUM_THREADS", "2")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+    else {
+        return false;
+    };
+    let exchange = async {
+        let mut input = child.stdin.take().ok_or(io::ErrorKind::BrokenPipe)?;
+        let mut output = child.stdout.take().ok_or(io::ErrorKind::BrokenPipe)?;
+        input
+            .write_u32_le(u32::try_from(data.len()).map_err(|_| io::ErrorKind::InvalidData)?)
+            .await?;
+        input.write_all(&data).await?;
+        let mut delivered = false;
+        loop {
+            let mut size = [0; 4];
+            if output.read(&mut size[..1]).await? == 0 {
+                return Ok::<_, io::Error>(delivered);
+            }
+            output.read_exact(&mut size[1..]).await?;
+            let len = u32::from_le_bytes(size) as usize;
+            if len > RESPONSE || (len == 0) != request.is_none() {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            let mut bytes = vec![0; len];
+            output.read_exact(&mut bytes).await?;
+            if !publish(String::from_utf8(bytes).map_err(|_| io::ErrorKind::InvalidData)?) {
+                return Ok(false);
+            }
+            delivered = true;
+        }
+    };
+    let ok = tokio::select! {
+        _ = token.cancelled() => false,
+        result = exchange => result.unwrap_or(false),
+    };
+    let grace =
+        if token.is_cancelled() { Duration::from_millis(50) } else { Duration::from_secs(1) };
+    match tokio::time::timeout(grace, child.wait()).await {
+        Ok(Ok(status)) => ok && status.success(),
+        _ => {
+            let _ = child.kill().await;
+            false
+        },
+    }
+}

@@ -9,6 +9,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if !root.starts_with("/var/tmp/dpfm") || !root.join(".million-fixture").is_file() {
         return Err("private fixture required".into());
     }
+    println!("data_limit={}", hics_fm_search::limit_index_heap()?);
     let uri = format!("file://{}", root.display());
     let query = |n| -> Result<(Value, f64), Box<dyn std::error::Error + Send + Sync>> {
         let start = Instant::now();
@@ -96,6 +97,12 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 counts[0], counts[49], ms[24], ms[47], ms[49]
             );
         }
+    }
+    for line in fs::read_to_string("/proc/self/status")?
+        .lines()
+        .filter(|s| s.starts_with("VmHWM:") || s.starts_with("VmData:"))
+    {
+        println!("{line}");
     }
     Ok(())
 }

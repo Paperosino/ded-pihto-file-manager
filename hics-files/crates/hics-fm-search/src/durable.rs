@@ -158,7 +158,7 @@ fn reopen(
         if !index.validate_checksum()?.is_empty() {
             return Err("checksum mismatch".into());
         }
-        index.reader()?;
+        index.reader_builder().reload_policy(tantivy::ReloadPolicy::Manual).try_into()?;
         *previous = files;
     }
     drop(previous);
@@ -279,7 +279,14 @@ pub(super) fn obtain(
     };
     index.tokenizers().register("name_ngram", NgramTokenizer::all_ngrams(1, 3)?);
     if reused && record.cursor.is_none() {
-        record.entries = usize::try_from(index.reader()?.searcher().num_docs())? + 1;
+        record.entries = usize::try_from(
+            index
+                .reader_builder()
+                .reload_policy(tantivy::ReloadPolicy::Manual)
+                .try_into()?
+                .searcher()
+                .num_docs(),
+        )? + 1;
         return Ok(Snapshot {
             index,
             scan: Scan { entries: record.entries, ..Scan::default() },

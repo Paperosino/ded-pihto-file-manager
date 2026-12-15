@@ -42,16 +42,12 @@ pub struct SearchModelRust {
     busy: bool,
     revision: u32,
     suspended: bool,
-    sleeper: std::sync::Arc<std::sync::OnceLock<std::thread::Thread>>,
     snapshot: QString,
     token: CancellationToken,
 }
 impl Drop for SearchModelRust {
     fn drop(&mut self) {
         self.token.cancel();
-        if let Some(thread) = self.sleeper.get() {
-            thread.unpark();
-        }
     }
 }
 impl qobject::SearchModel {
@@ -130,9 +126,6 @@ impl qobject::SearchModel {
 
     fn cancel(mut self: Pin<&mut Self>) {
         self.rust().token.cancel();
-        if let Some(thread) = self.rust().sleeper.get() {
-            thread.unpark();
-        }
         self.as_mut().set_snapshot(QString::default());
         self.set_busy(false);
     }
@@ -145,49 +138,27 @@ impl qobject::SearchModel {
             return;
         };
         let token = CancellationToken::new();
-        let sleeper = std::sync::Arc::new(std::sync::OnceLock::new());
         self.as_mut().rust_mut().token = token.clone();
-        self.as_mut().rust_mut().sleeper = sleeper.clone();
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let permit = tokio::select! {
                 Ok(permit)=WORK.acquire()=>permit,
                 _=token.cancelled()=>return,
             };
-            let job = runtime.spawn_blocking(move || {
-                let _permit = permit;
-                std::thread::Builder::new()
-                    .name("hics-index".into())
-                    .spawn(move || {
-                        sleeper.get_or_init(std::thread::current);
-                        if token.is_cancelled() {
-                            return true;
-                        }
-                        hics_fm_search::maintain(
-                            || token.is_cancelled(),
-                            || {
-                                let live = token.clone();
-                                if qt
-                                    .queue(move |mut model| {
-                                        crate::require_gui_thread();
-                                        if !live.is_cancelled() {
-                                            let next = model.rust().revision.wrapping_add(1);
-                                            model.as_mut().set_revision(next);
-                                        }
-                                    })
-                                    .is_err()
-                                {
-                                    token.cancel();
-                                }
-                            },
-                        )
-                        .is_ok()
-                    })
-                    .ok()
-                    .and_then(|t| t.join().ok())
-                    .unwrap_or(false)
-            });
-            if !job.await.unwrap_or(false) {
+            let _permit = permit;
+            let ok = crate::index_worker::run(None, &token, |_| {
+                let live = token.clone();
+                qt.queue(move |mut model| {
+                    crate::require_gui_thread();
+                    if !live.is_cancelled() {
+                        let next = model.rust().revision.wrapping_add(1);
+                        model.as_mut().set_revision(next);
+                    }
+                })
+                .is_ok()
+            })
+            .await;
+            if !ok && !token.is_cancelled() {
                 eprintln!("hics-fm: background indexing unavailable");
             }
         });
@@ -220,64 +191,36 @@ impl qobject::SearchModel {
             if token.is_cancelled() {
                 return;
             }
-            let worker = token.clone();
-            let updates = qt.clone();
-            // Priority changes belong to a dedicated thread, never the shared Tokio pool.
-            let result = tokio::task::spawn_blocking(move || {
-                let _permit = permit;
-                std::thread::Builder::new()
-                    .name("hics-search".into())
-                    .spawn(move || {
-                        if worker.is_cancelled() {
-                            return None;
-                        }
-                        match request {
-                            Some((uri, query, walk)) => {
-                                hics_fm_search::follow(
-                                    &uri,
-                                    &query,
-                                    walk,
-                                    || worker.is_cancelled(),
-                                    |snapshot| {
-                                        let current = worker.clone();
-                                        updates
-                                            .queue(move |mut model| {
-                                                crate::require_gui_thread();
-                                                if current.is_cancelled() {
-                                                    return;
-                                                }
-                                                model
-                                                    .as_mut()
-                                                    .set_snapshot(QString::from(&snapshot));
-                                                if !current.is_cancelled() {
-                                                    model.set_busy(false);
-                                                }
-                                            })
-                                            .is_ok()
-                                    },
-                                )
-                                .ok()?;
-                                Some(None)
-                            },
-                            None => hics_fm_search::clear_index()
-                                .ok()
-                                .map(|()| Some(r#"{"cleared":true}"#.to_owned())),
-                        }
-                    })
-                    .ok()?
-                    .join()
-                    .ok()?
-            })
-            .await
-            .ok()
-            .flatten();
-            if token.is_cancelled() {
-                return;
-            }
-            let snapshot = match result {
-                Some(None) => return,
-                Some(Some(value)) => value,
-                None => r#"{"failed":true,"rows":[]}"#.to_owned(),
+            let _permit = permit;
+            let snapshot = if let Some(request) = request {
+                let updates = qt.clone();
+                let success = crate::index_worker::run(Some(request), &token, |snapshot| {
+                    let current = token.clone();
+                    updates
+                        .queue(move |mut model| {
+                            crate::require_gui_thread();
+                            if current.is_cancelled() {
+                                return;
+                            }
+                            model.as_mut().set_snapshot(QString::from(&snapshot));
+                            if !current.is_cancelled() {
+                                model.set_busy(false);
+                            }
+                        })
+                        .is_ok()
+                })
+                .await;
+                if success || token.is_cancelled() {
+                    return;
+                }
+                r#"{"failed":true,"rows":[]}"#.to_owned()
+            } else if matches!(
+                tokio::task::spawn_blocking(hics_fm_search::clear_index).await,
+                Ok(Ok(()))
+            ) {
+                r#"{"cleared":true}"#.to_owned()
+            } else {
+                r#"{"failed":true,"rows":[]}"#.to_owned()
             };
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
