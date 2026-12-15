@@ -1,7 +1,15 @@
 # Private Qt Wayland clipboard extension v2
 
-This dependency patch supports **Qt 6.12.0 only**, pinned to QtBase commit
-`025bdad181de241e81bf853c8a2d7bf3d19261a9` (the `v6.12.0` release tag).
+The builder selects the pinned QtBase revision for the installed Qt version.
+
+| Host Qt | QtBase release commit |
+|---|---|
+| 6.12.0 | `025bdad181de241e81bf853c8a2d7bf3d19261a9` |
+| 6.12.1 | `5af1a37e31a869cd6eb8a73d82e2c71a450e6634` |
+
+Both releases use the same v2 patch. Use a fresh work directory after a Qt
+update or when migrating an older build without a qtbase.commit marker.
+The validator rejects mismatched host and runtime patch versions.
 It does not change the application's general Qt 6.9 minimum into a claim that
 unpatched Qt 6.9 provides asynchronous foreign clipboard receive.
 
@@ -10,7 +18,7 @@ existing parent filesystem before creating work/cache/temp data; `/tmp`, tmpfs
 and ramfs are refused. Its subprocesses inherit a verified disk TMPDIR:
 
 ```sh
-TMPDIR=/var/tmp/dpfm/tmp python3 tooling/qt-wayland-runtime/build.py --work /var/tmp/dpfm/hics-qt-wayland-v2 --jobs 2
+TMPDIR=/var/tmp/dpfm/tmp python3 tooling/qt-wayland-runtime/build.py --work /var/tmp/dpfm/hics-qt-wayland-v2-$(pkg-config --modversion Qt6Gui) --jobs 2
 ```
 
 Requires exact-version installed Qt Core/Gui private development packages,
@@ -35,7 +43,7 @@ from the same source/configuration/build. The QPA plugin's `main.cpp` performs
 `new QWaylandIntegration`; matching the plugin avoids assuming its private
 allocation layout merely from a version number. The build also compares the
 host/built WaylandClient public/private feature define sets; both are empty for
-this Qt 6.12.0 installation. Conditional layout features in
+the matching Qt installation. Conditional layout features in
 `qwaylandintegration_p.h` come from the imported host Gui configuration.
 There is no `cmake --install`, preload/interposition, system plugin replacement,
 ABI field-offset access, exported selection pointer, or second `wl_data_device`.
@@ -46,7 +54,7 @@ Launch the development application with the checked private runtime:
 
 ```sh
 python3 -B tooling/qt-wayland-runtime/run.py \
-  --runtime /var/tmp/dpfm/hics-qt-wayland-v2/runtime \
+  --runtime /var/tmp/dpfm/hics-qt-wayland-v2-$(pkg-config --modversion Qt6Gui)/runtime \
   --binary ./target/debug/hics-fm-app
 ```
 

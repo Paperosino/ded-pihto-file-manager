@@ -13,9 +13,12 @@ import re
 import tarfile
 import urllib.request
 
-VERSION = '6.12.0'
-COMMIT = '025bdad181de241e81bf853c8a2d7bf3d19261a9'
-ARCHIVE_SHA256 = '5045b90abc04c9403aedb2e44e1c696bf047930a6a6ca49d7242a0c139453978'
+SOURCES = {
+    '6.12.0': ('025bdad181de241e81bf853c8a2d7bf3d19261a9',
+               '5045b90abc04c9403aedb2e44e1c696bf047930a6a6ca49d7242a0c139453978'),
+    '6.12.1': ('5af1a37e31a869cd6eb8a73d82e2c71a450e6634',
+               '825489f6b597b5e7f160a2d1007992c2874c8cfc31ade7bd4b1cbe96ca950f93'),
+}
 PATCH = Path(__file__).resolve().with_name('qtbase-6.12.0-hics-clipboard-v2.patch')
 
 def run(*args, **kwargs):
@@ -76,8 +79,9 @@ def main():
     if work == Path('/') or work == Path('/usr') or str(work).startswith('/usr/'):
         parser.error('work must be a private, writable directory outside /usr')
     installed = subprocess.check_output(['pkg-config', '--modversion', 'Qt6Gui'], text=True).strip()
-    if installed != VERSION:
-        parser.error(f'patch requires exact host Qt {VERSION}; found {installed}')
+    if installed not in SOURCES:
+        parser.error(f'no pinned QtBase source for host Qt {installed}')
+    commit, archive_hash = SOURCES[installed]
     work.mkdir(parents=True, exist_ok=True)
     temporary_directory.mkdir(parents=True, exist_ok=True)
     os.environ['TMPDIR'] = str(temporary_directory)
@@ -86,10 +90,13 @@ def main():
         if args.source_archive:
             parser.error('--source-archive does not exist')
         temporary = archive.with_suffix('.download')
-        urllib.request.urlretrieve(f'https://codeload.github.com/qt/qtbase/tar.gz/{COMMIT}', temporary)
+        urllib.request.urlretrieve(f'https://codeload.github.com/qt/qtbase/tar.gz/{commit}', temporary)
         temporary.rename(archive)
-    if hashlib.sha256(archive.read_bytes()).hexdigest() != ARCHIVE_SHA256:
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != archive_hash:
         raise SystemExit('Refusing Qt archive with unexpected SHA256')
+    revision = work / 'qtbase.commit'
+    if source.exists() and (not revision.is_file() or revision.read_text().strip() != commit):
+        parser.error('source revision differs or is unknown, use a fresh --work directory')
     if not source.exists():
         source.mkdir()
         # Verified upstream archive; strip its one top-level directory explicitly.
@@ -100,6 +107,7 @@ def main():
                     continue
                 member.name = str(Path(*pieces[1:]))
                 package.extract(member, source, filter='data')
+        revision.write_text(commit + '\n')
     patch_hash = hashlib.sha256(PATCH.read_bytes()).hexdigest()
     marker = work / 'patch.sha256'
     if not marker.exists():
@@ -110,7 +118,7 @@ def main():
         raise SystemExit('Patch changed: use a fresh --work directory (existing build retained)')
     build.mkdir(exist_ok=True)
     run('cmake', '-S', PATCH.parent, '-B', build, '-G', 'Ninja',
-        f'-DQTBASE_SOURCE={source}', f'-DCMAKE_INSTALL_PREFIX={runtime}',
+        f'-DHICS_QT_VERSION={installed}', f'-DQTBASE_SOURCE={source}', f'-DCMAKE_INSTALL_PREFIX={runtime}',
         '-DQT_BUILD_TESTS=OFF', '-DQT_BUILD_EXAMPLES=OFF', '-DCMAKE_BUILD_TYPE=Release')
     run('cmake', '--build', build, '--target', 'QWaylandIntegrationPlugin', '--parallel', args.jobs)
     # No cmake --install: stage the rebuilt Wayland library AND its matching QPA
@@ -121,7 +129,7 @@ def main():
     feature_defines = {}
     for name, host in (
         ('qtwaylandclient-config.h', include_root / 'QtWaylandClient' / 'qtwaylandclient-config.h'),
-        ('qtwaylandclient-config_p.h', include_root / 'QtWaylandClient' / VERSION / 'QtWaylandClient' / 'private' / 'qtwaylandclient-config_p.h'),
+        ('qtwaylandclient-config_p.h', include_root / 'QtWaylandClient' / installed / 'QtWaylandClient' / 'private' / 'qtwaylandclient-config_p.h'),
     ):
         def features(path):
             return sorted(re.findall(r'^#define QT_FEATURE_\w+\s+[^\n]+', path.read_text(), re.MULTILINE))
@@ -129,7 +137,7 @@ def main():
         if built != features(host):
             raise SystemExit(f'Host/build Wayland feature mismatch: {name}')
         feature_defines[name] = built
-    lib = build / 'lib' / 'libQt6WaylandClient.so.6.12.0'
+    lib = build / 'lib' / f'libQt6WaylandClient.so.{installed}'
     if not lib.is_file():
         raise SystemExit(f'Expected build output missing: {lib}')
     (runtime / 'lib').mkdir(parents=True, exist_ok=True)
@@ -151,12 +159,12 @@ def main():
         atomic_publish(plugin_directory / plugin.name, source_file, plugin.stat().st_mode & 0o777)
     host_paths = {name: Path(path).resolve() for name, path in
                   json.loads((build / 'host-qt-libraries.json').read_text()).items()}
-    manifest = {'qt_version': VERSION, 'qtbase_commit': COMMIT, 'patch_sha256': patch_hash,
+    manifest = {'qt_version': installed, 'qtbase_commit': commit, 'patch_sha256': patch_hash,
                 'library_sha256': hashlib.sha256(lib.read_bytes()).hexdigest(),
                 'platform_plugin_sha256': hashlib.sha256(plugin.read_bytes()).hexdigest(),
                 'wayland_feature_defines': feature_defines,
                 'host_gui_version': installed,
-                'source_archive_sha256': ARCHIVE_SHA256,
+                'source_archive_sha256': archive_hash,
                 'host_libraries': {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
                                    for path in host_paths.values()},
                 'host_library_paths': {name: str(path) for name, path in host_paths.items()},

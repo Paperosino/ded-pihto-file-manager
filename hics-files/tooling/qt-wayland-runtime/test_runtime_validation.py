@@ -12,7 +12,10 @@ from unittest.mock import patch
 
 import run
 from build import atomic_publish, require_disk_path
-from runtime_validation import API, LIBRARY, QT_VERSION, RuntimeValidationError, validate_runtime
+from runtime_validation import API, RuntimeValidationError, validate_runtime
+
+QT_VERSION = '6.12.0'
+LIBRARY = f'libQt6WaylandClient.so.{QT_VERSION}'
 
 
 def digest(path):
@@ -83,6 +86,14 @@ class RuntimeValidationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, '/tmp is forbidden'):
                 require_disk_path('/tmp/hics-forbidden-small-file')
             mount_query.assert_not_called()
+
+    def test_rejects_unpinned_patch_and_mixed_gui_versions(self):
+        for version, gui in [('6.12.2', '6.12.2'), ('6.12.0', '6.12.1')]:
+            with self.subTest(version=version, gui=gui):
+                self.manifest.update(qt_version=version, host_gui_version=gui)
+                self.write_manifest()
+                with self.assertRaises(RuntimeValidationError):
+                    validate_runtime(self.prefix)
 
     def test_v1_only_manifest_cannot_claim_primary_support(self):
         self.manifest['api'] = 'hics_wayland_clipboard_receive_v1'

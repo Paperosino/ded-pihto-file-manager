@@ -74,7 +74,7 @@ QuickTemplates2. `build.rs` получает версию и пути через
 Для предпросмотра сборка создаёт отдельный `hics-fm-preview` рядом с приложением. `bubblewrap` используется при доступности; фактическая изоляция и ограничения описаны в [описании среза](docs/implementation/VIEWS_AND_PREVIEW.md).
 
 Для асинхронного чтения внешнего файлового буфера и текста в имени
-(Clipboard/PRIMARY) на Qt 6.12.0 используется приватный Wayland runtime v2;
+(Clipboard/PRIMARY) на Qt 6.12.0 и 6.12.1 используется приватный Wayland runtime v2;
 системный Qt не заменяется. Обычный `cargo run` использует системный Qt и не
 подтверждает доступность этого транспорта. Встраивание runtime в штатную поставку
 и поддержка минимальной Qt 6.9 пока не завершены.
@@ -86,8 +86,8 @@ QuickTemplates2. `build.rs` получает версию и пути через
 export TMPDIR=/var/tmp/dpfm/tmp
 export CARGO_TARGET_DIR=/var/tmp/dpfm/target-base
 cargo build --offline --locked -p hics-fm-app
-python3 tooling/qt-wayland-runtime/build.py --work /var/tmp/dpfm/hics-qt-wayland-v2 --jobs 2
-python3 tooling/qt-wayland-runtime/run.py --runtime /var/tmp/dpfm/hics-qt-wayland-v2/runtime --binary "$CARGO_TARGET_DIR/debug/hics-fm-app"
+python3 tooling/qt-wayland-runtime/build.py --work /var/tmp/dpfm/hics-qt-wayland-v2-$(pkg-config --modversion Qt6Gui) --jobs 2
+python3 tooling/qt-wayland-runtime/run.py --runtime /var/tmp/dpfm/hics-qt-wayland-v2-$(pkg-config --modversion Qt6Gui)/runtime --binary "$CARGO_TARGET_DIR/debug/hics-fm-app"
 ```
 
 [Контракт, зависимости и ограничения](tooling/qt-wayland-runtime/README.md).

@@ -7,9 +7,8 @@ from pathlib import Path
 import stat
 import subprocess
 
-QT_VERSION = '6.12.0'
+SUPPORTED_VERSIONS = ('6.12.0', '6.12.1')
 API = 'hics_wayland_clipboard_receive_v2'
-LIBRARY = f'libQt6WaylandClient.so.{QT_VERSION}'
 
 
 class RuntimeValidationError(ValueError):
@@ -51,7 +50,7 @@ def _sha256(path):
     return digest.hexdigest()
 
 
-def _installed_qt():
+def _installed_qt(expected):
     """Derive trusted host locations from installed Qt packages, never the manifest."""
     result = {}
     for module in ('Core', 'Gui'):
@@ -59,18 +58,18 @@ def _installed_qt():
         def query(option):
             return subprocess.check_output(['pkg-config', option, package], text=True).strip()
         version = query('--modversion')
-        if version != QT_VERSION:
-            _fail(f'{package} version mismatch: expected {QT_VERSION}, found {version}')
+        if version != expected:
+            _fail(f'{package} version mismatch: expected {expected}, found {version}')
         prefix = Path(query('--variable=prefix')).resolve(strict=True)
         libdir = Path(query('--variable=libdir')).resolve(strict=True)
-        path = (libdir / f'libQt6{module}.so.{QT_VERSION}').resolve(strict=True)
+        path = (libdir / f'libQt6{module}.so.{expected}').resolve(strict=True)
         if not path.is_relative_to(prefix) or not path.is_file():
             _fail(f'{package} library is outside its installed Qt prefix')
         result[module] = path
     return result
 
 
-def _runtime_library(libdir, name):
+def _runtime_library(libdir, name, filename):
     """Accept only the staged flat library graph, never a link outside lib/."""
     path = libdir / name
     for _ in range(40):
@@ -84,7 +83,7 @@ def _runtime_library(libdir, name):
             _fail('Runtime library symlink leaves its private lib directory')
     else:
         _fail('Runtime library symlink loop')
-    if path != libdir / LIBRARY:
+    if path != libdir / filename:
         _fail('Runtime library symlink does not name the versioned library')
     _private(path)
     if path.stat().st_size > 128 * 1024 * 1024:
@@ -119,21 +118,23 @@ def validate_runtime(prefix):
         manifest = json.loads(manifest_path.read_text())
         if not isinstance(manifest, dict):
             _fail('Runtime manifest must be an object')
-        if manifest.get('api') != API or manifest.get('qt_version') != QT_VERSION:
-            _fail(f'Runtime requires API {API} and exact Qt {QT_VERSION}')
-        if manifest.get('host_gui_version') != QT_VERSION:
+        version = manifest.get('qt_version')
+        if manifest.get('api') != API or version not in SUPPORTED_VERSIONS:
+            _fail(f'Runtime requires API {API} and a supported exact Qt version')
+        if manifest.get('host_gui_version') != version:
             _fail('Runtime host Qt version mismatch')
-        allowed_files = {LIBRARY, 'libQt6WaylandClient.so.6', 'libQt6WaylandClient.so'}
+        filename = f'libQt6WaylandClient.so.{version}'
+        allowed_files = {filename, 'libQt6WaylandClient.so.6', 'libQt6WaylandClient.so'}
         if {path.name for path in libdir.iterdir()} != allowed_files:
             _fail('Runtime lib directory must contain only the validated Wayland library and its aliases')
-        library = _runtime_library(libdir, LIBRARY)
+        library = _runtime_library(libdir, filename, filename)
         for alias in ('libQt6WaylandClient.so.6', 'libQt6WaylandClient.so'):
-            _runtime_library(libdir, alias)
+            _runtime_library(libdir, alias, filename)
         if _sha256(library) != manifest.get('library_sha256'):
             _fail('Runtime Wayland library SHA256 mismatch; rebuild the private runtime')
         if _sha256(plugin) != manifest.get('platform_plugin_sha256'):
             _fail('Runtime Wayland QPA plugin SHA256 mismatch; rebuild the private runtime')
-        host_paths = _installed_qt()
+        host_paths = _installed_qt(version)
         recorded_paths = manifest.get('host_library_paths')
         recorded_hashes = manifest.get('host_libraries')
         if not isinstance(recorded_paths, dict) or not isinstance(recorded_hashes, dict):
