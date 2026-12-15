@@ -30,7 +30,7 @@ pub use copy_space::{
     headroom, needed_bytes,
 };
 pub use entry_meta::{EAGER, EntryMeta, MetaHave, Timestamp as MetaTimestamp};
-pub use filter::{DirFilter, EntryClass, FilterEntry, FilterError, MatchMode};
+pub use filter::{DirFilter, EntryClass, FilterEntry, FilterError, MatchMode, NameGlob};
 pub use keymap::{
     Binding, Chord, Command, DEFAULT_BINDINGS, EscapeLayer, EscapeState, Violation, chord_for,
     validate as validate_keymap,

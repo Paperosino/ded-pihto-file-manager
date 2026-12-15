@@ -172,6 +172,37 @@ impl<I: Clone + Eq> SelectionContext<I> {
         self.current.lead = order.last().map(|(uri, _)| uri.clone());
         self.changed(before);
     }
+    /// Apply a frozen pattern result. None replaces, true adds, false subtracts.
+    /// Addition and subtraction leave receipts outside the visible projection alone.
+    pub fn apply_matches(&mut self, matches: &[(String, I)], additive: Option<bool>) {
+        let Some(add) = additive else {
+            self.select_all(matches);
+            return;
+        };
+        let before = self.current.clone();
+        if add {
+            self.current.items.extend(matches.iter().cloned());
+            if let Some((uri, _)) = matches.last() {
+                self.current.lead = Some(uri.clone());
+            }
+            if self.current.anchor.is_none() {
+                self.current.anchor = matches.first().map(|(uri, _)| uri.clone());
+            }
+        } else {
+            for (uri, id) in matches {
+                if self.contains(uri, id) {
+                    self.current.items.remove(uri);
+                    if self.current.anchor.as_ref() == Some(uri) {
+                        self.current.anchor = None;
+                    }
+                    if self.current.lead.as_ref() == Some(uri) {
+                        self.current.lead = None;
+                    }
+                }
+            }
+        }
+        self.changed(before);
+    }
     /// Move the logical cursor for an explicit user navigation intent, retaining all
     /// frozen selected receipts and the range anchor. The caller validates visibility;
     /// representation fallback cursors must not overwrite an off-projection lead.
@@ -440,6 +471,21 @@ mod tests {
     fn item(uri: &str, inode: u64) -> (String, u64) {
         (uri.into(), inode)
     }
+    #[test]
+    fn pattern_actions_preserve_unmatched_receipts_and_check_identity() {
+        let mut context = SelectionContext::default();
+        context.apply_matches(&[("a".into(), 1), ("hidden".into(), 2)], None);
+        context.apply_matches(&[("b".into(), 3)], Some(true));
+        assert_eq!(context.len(), 3, "add must retain hidden selection");
+        context.apply_matches(&[("a".into(), 9), ("b".into(), 3)], Some(false));
+        assert!(
+            context.contains("a", &1) && context.contains("hidden", &2) && context.len() == 2,
+            "subtract must not remove a replacement by name"
+        );
+        context.apply_matches(&[], None);
+        assert!(context.is_empty(), "replace with no matches must clear selection");
+    }
+
     #[test]
     fn mixed_parents_filter_and_replacement_keep_frozen_receipts() {
         let a = item("file:///a/x", 1);

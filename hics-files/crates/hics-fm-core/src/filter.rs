@@ -452,23 +452,105 @@ enum Matcher {
     Substring(String),
     Regex(regex::Regex),
     /// Glob segments.
-    Glob(Vec<GlobToken>),
+    Glob(regex::Regex),
     /// Case-folded subsequence.
     Subsequence(String),
 }
 
-/// One element of a compiled glob.
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum GlobToken {
-    Literal(char),
-    Class {
-        inverted: bool,
-        ranges: Vec<(char, char)>,
-    },
-    /// `?` — exactly one character, never a separator.
-    AnyOne,
-    /// `*` — any run that does not contain a separator.
-    AnyRun,
+/// Whole-name matcher shared by filtering and pattern selection.
+pub struct NameGlob {
+    pattern: regex::Regex,
+    sensitive: bool,
+}
+impl NameGlob {
+    /// Compile one bounded expression without expanding the Cartesian product of alternatives.
+    pub fn compile(pattern: &str, sensitive: bool) -> Result<Self, FilterError> {
+        if pattern.is_empty() || pattern.len() > 4096 || pattern.contains('/') {
+            return Err(FilterError::InvalidGlob);
+        }
+        let prepared = matching_text(pattern, sensitive)?;
+        Ok(Self { pattern: compile_glob(&prepared)?, sensitive })
+    }
+    /// Match the same normalized name the directory filter sees.
+    pub fn matches(&self, name: &str) -> Result<bool, FilterError> {
+        Ok(!name.contains('/') && self.pattern.is_match(&matching_text(name, self.sensitive)?))
+    }
+}
+
+fn compile_glob(prepared: &str) -> Result<regex::Regex, FilterError> {
+    if prepared.len() > 4096 {
+        return Err(FilterError::InvalidGlob);
+    }
+    let mut expression = String::from(r"\A");
+    let mut groups = Vec::new();
+    let mut chars = prepared.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '*' => expression.push_str(".*"),
+            '?' => expression.push('.'),
+            '{' => {
+                if groups.len() >= 16 {
+                    return Err(FilterError::InvalidGlob);
+                }
+                expression.push_str("(?:");
+                groups.push((expression.len(), false));
+            },
+            ',' if !groups.is_empty() => {
+                let (start, alternatives) = groups.last_mut().ok_or(FilterError::InvalidGlob)?;
+                if *start == expression.len() {
+                    return Err(FilterError::InvalidGlob);
+                }
+                expression.push('|');
+                *start = expression.len();
+                *alternatives = true;
+            },
+            '}' => {
+                let (start, alternatives) = groups.pop().ok_or(FilterError::InvalidGlob)?;
+                if !alternatives || start == expression.len() {
+                    return Err(FilterError::InvalidGlob);
+                }
+                expression.push(')');
+            },
+            '[' => {
+                expression.push('[');
+                if chars.next_if(|c| matches!(c, '!' | '^')).is_some() {
+                    expression.push('^');
+                }
+                let mut first = true;
+                loop {
+                    let start = chars.next().ok_or(FilterError::InvalidGlob)?;
+                    if start == ']' && !first {
+                        break;
+                    }
+                    first = false;
+                    expression.push_str(&format!(r"\x{{{:x}}}", u32::from(start)));
+                    if chars.next_if_eq(&'-').is_some() {
+                        if chars.peek() == Some(&']') {
+                            expression.push_str(r"\x{2d}");
+                        } else {
+                            let end = chars.next().ok_or(FilterError::InvalidGlob)?;
+                            if end < start {
+                                return Err(FilterError::InvalidGlob);
+                            }
+                            expression.push_str(&format!(r"-\x{{{:x}}}", u32::from(end)));
+                        }
+                    }
+                }
+                expression.push(']');
+            },
+            literal => expression.push_str(&regex::escape(&literal.to_string())),
+        }
+    }
+    if !groups.is_empty() {
+        return Err(FilterError::InvalidGlob);
+    }
+    expression.push_str(r"\z");
+    regex::RegexBuilder::new(&expression)
+        .dot_matches_new_line(true)
+        .size_limit(1_000_000)
+        .dfa_size_limit(1_000_000)
+        .build()
+        .map_err(|_| FilterError::InvalidGlob)
 }
 
 impl Matcher {
@@ -490,41 +572,7 @@ impl Matcher {
                 .build()
                 .map(Self::Regex)
                 .map_err(|_| FilterError::InvalidRegex),
-            MatchMode::Glob => {
-                let mut tokens = Vec::new();
-                let mut chars = prepared.chars().peekable();
-                while let Some(character) = chars.next() {
-                    tokens.push(match character {
-                        '*' => GlobToken::AnyRun,
-                        '?' => GlobToken::AnyOne,
-                        '[' => {
-                            let inverted = chars.next_if(|c| matches!(c, '!' | '^')).is_some();
-                            let mut ranges = Vec::new();
-                            loop {
-                                let start = chars.next().ok_or(FilterError::InvalidGlob)?;
-                                if start == ']' && !ranges.is_empty() {
-                                    break;
-                                }
-                                let mut end = start;
-                                if chars.next_if_eq(&'-').is_some() {
-                                    if chars.peek() == Some(&']') {
-                                        ranges.push(('-', '-'));
-                                    } else {
-                                        end = chars.next().ok_or(FilterError::InvalidGlob)?;
-                                        if end < start {
-                                            return Err(FilterError::InvalidGlob);
-                                        }
-                                    }
-                                }
-                                ranges.push((start, end));
-                            }
-                            GlobToken::Class { inverted, ranges }
-                        },
-                        other => GlobToken::Literal(other),
-                    });
-                }
-                Ok(Self::Glob(tokens))
-            },
+            MatchMode::Glob => compile_glob(&prepared).map(Self::Glob),
         }
     }
 
@@ -549,54 +597,9 @@ impl Matcher {
                 }
                 next.is_none()
             },
-            Self::Glob(tokens) => !name.contains('/') && glob_matches(tokens, name),
+            Self::Glob(pattern) => !name.contains('/') && pattern.is_match(name),
         }
     }
-}
-
-/// Iterative glob matcher with backtracking on `*`, so a pathological pattern cannot blow
-/// the stack (REQ-SEARCH-003 forbids a panic on any input).
-fn glob_matches(tokens: &[GlobToken], name: &str) -> bool {
-    let name: Vec<char> = name.chars().collect();
-    let mut token_index = 0usize;
-    let mut name_index = 0usize;
-    let mut star: Option<(usize, usize)> = None;
-    while name_index < name.len() {
-        match tokens.get(token_index) {
-            Some(GlobToken::AnyRun) => {
-                star = Some((token_index, name_index));
-                token_index += 1;
-            },
-            Some(GlobToken::Class { inverted, ranges })
-                if ranges.iter().any(|&(a, b)| (a..=b).contains(&name[name_index]))
-                    != *inverted =>
-            {
-                token_index += 1;
-                name_index += 1;
-            },
-            Some(GlobToken::AnyOne) => {
-                token_index += 1;
-                name_index += 1;
-            },
-            Some(GlobToken::Literal(expected)) if *expected == name[name_index] => {
-                token_index += 1;
-                name_index += 1;
-            },
-            _ => match star {
-                // Backtrack: let the last `*` consume one more character.
-                Some((star_index, consumed)) => {
-                    token_index = star_index + 1;
-                    name_index = consumed + 1;
-                    star = Some((star_index, consumed + 1));
-                },
-                None => return false,
-            },
-        }
-    }
-    // Trailing `*` tokens match the empty remainder; anything else cannot.
-    tokens
-        .get(token_index..)
-        .is_some_and(|rest| rest.iter().all(|token| matches!(token, GlobToken::AnyRun)))
 }
 
 #[cfg(test)]
@@ -660,6 +663,41 @@ mod tests {
     }
 
     /// Glob matches the whole name, and `*` does not cross a separator.
+    #[test]
+    fn selection_and_filter_share_bounded_alternatives() -> Result<(), FilterError> {
+        let pattern = "{a,{b,c}}[!0-3]?.{jpg,png}";
+        let matcher = NameGlob::compile(pattern, false)?;
+        let names = ["A4я.JPG", "b9x.png", "c0y.jpg", "c8😺.png", "d8z.jpg"];
+        let mut filter = DirFilter::new();
+        filter.set_mode(MatchMode::Glob);
+        filter.set_needle(pattern);
+        assert_eq!(
+            filter.apply(&entries(&names))?,
+            [0, 1, 3],
+            "nested alternatives and Unicode wildcards"
+        );
+        for (i, name) in names.iter().enumerate() {
+            assert_eq!(matcher.matches(name)?, [0, 1, 3].contains(&i), "name {name:?}");
+        }
+        assert!(!NameGlob::compile("*.PNG", true)?.matches("a.png")?, "case-sensitive suffix");
+        assert!(NameGlob::compile("?.txt", false)?.matches("\n.txt")?, "LF is a valid name byte");
+        for bad in [
+            "",
+            "{a,}",
+            "{a",
+            "b}",
+            "{,b}",
+            "[z-a]",
+            "[",
+            "a/b",
+            &"{".repeat(17),
+            &"*".repeat(4097),
+        ] {
+            assert!(NameGlob::compile(bad, false).is_err(), "accepted malformed pattern {bad:?}");
+        }
+        Ok(())
+    }
+
     #[test]
     fn glob_classes_and_invalid_edits() -> Result<(), FilterError> {
         let list = entries(&["a2", "a3", "я4", "[", "]", "-"]);
