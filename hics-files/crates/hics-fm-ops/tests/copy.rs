@@ -64,6 +64,18 @@ async fn actual_copy_records_policy_distinct_inodes_bytes_and_conflict_abort() -
     assert_eq!(std::fs::read(&target)?, bytes);
     let rows = events(&path)?;
     assert_eq!(rows.len(), 3);
+    assert_eq!(
+        rows[2].copy_method,
+        receipt.copied.map(|copy| copy.method),
+        "persisted transfer path must match actual backend receipt for {target:?}"
+    );
+    let mut legacy = serde_json::to_value(&rows[2])?;
+    legacy.as_object_mut().ok_or("commit object")?.remove("copy_method").ok_or("missing method")?;
+    assert_eq!(
+        serde_json::from_value::<Event>(legacy)?.copy_method,
+        None,
+        "an old commit must not invent a transfer path"
+    );
     match &rows[0].kind {
         EventKind::Begin {
             symlink: None,

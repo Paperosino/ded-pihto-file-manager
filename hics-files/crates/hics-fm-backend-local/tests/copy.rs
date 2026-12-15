@@ -86,7 +86,11 @@ async fn sparse_and_all_hole_files_do_not_materialize_holes() -> TestResult {
     let source = root.path().join("source");
     let target = root.path().join("target");
     let file = File::create(&source)?;
-    let size = 128 * 1024 * 1024;
+    let size = if std::env::var_os("HICS_FM_TEST_SPARSE_10G").is_some() {
+        10_u64 << 30
+    } else {
+        128 << 20
+    };
     file.set_len(size)?;
     file.write_all_at(b"first", 1024 * 1024)?;
     file.write_all_at(b"last", size - 4096)?;
@@ -99,7 +103,15 @@ async fn sparse_and_all_hole_files_do_not_materialize_holes() -> TestResult {
     let output = File::open(&target)?;
     let metadata = output.metadata()?;
     assert_eq!(metadata.size(), size);
-    assert!(metadata.blocks() * 512 < size / 2);
+    let before = file.metadata()?.blocks() * 512;
+    let after = metadata.blocks() * 512;
+    assert!(
+        after <= before + 1024 * 1024,
+        "sparse copy allocated {after} bytes vs source {before}, logical {size}"
+    );
+    let mut hole = [1; 4096];
+    output.read_exact_at(&mut hole, size / 2)?;
+    assert_eq!(hole.iter().position(|byte| *byte != 0), None, "hole at midpoint of {size}");
     let mut buffer = [0; 5];
     output.read_exact_at(&mut buffer, 1024 * 1024)?;
     assert_eq!(&buffer, b"first");

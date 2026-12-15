@@ -45,7 +45,8 @@ impl CopyFileOptions {
     }
 }
 /// Transfer path used for the final data extent (earlier extents may use faster paths).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum CopyMethod {
     /// No allocated extent was copied (empty/all-hole file).

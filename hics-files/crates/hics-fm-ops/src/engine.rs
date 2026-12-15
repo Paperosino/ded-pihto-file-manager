@@ -939,7 +939,7 @@ impl OperationEngine {
                 if needs_recovery {
                     journal.sync_for_recovery()?;
                 } else {
-                    journal.append(Event::new(
+                    let mut commit = Event::new(
                         op,
                         EventKind::Commit {
                             warnings: copied
@@ -958,7 +958,9 @@ impl OperationEngine {
                             items: 1,
                             bytes: copied.map_or(0, |copy| copy.logical_bytes),
                         },
-                    )?)?;
+                    )?;
+                    commit.copy_method = copied.map(|copy| copy.method);
+                    journal.append(commit)?;
                 }
                 Ok(())
             })

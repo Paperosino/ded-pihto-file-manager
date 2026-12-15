@@ -6,6 +6,7 @@ repository.workspace = true
 rust-version.workspace = true
 license.workspace = true
 [dependencies]
+serde.workspace = true
 hics-fm-core.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

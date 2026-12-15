@@ -1748,6 +1748,7 @@ name = "hics-fm-vfs"
 version = "0.1.0"
 dependencies = [
  "hics-fm-core",
+ "serde",
  "thiserror 2.0.18",
  "tokio",
  "tokio-util",

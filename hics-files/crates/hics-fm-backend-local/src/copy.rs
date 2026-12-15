@@ -14,6 +14,7 @@ use std::{
         unix::fs::{FileExt, MetadataExt, OpenOptionsExt, PermissionsExt},
     },
 };
+const MAX_EXTENTS: usize = 1_000_000;
 const CHUNK: usize = 1024 * 1024;
 const BUFFER: usize = 256 * 1024;
 #[derive(Clone, Copy)]
@@ -317,23 +318,40 @@ fn copy_inner(
         if !cloned {
             let mut position = 0;
             let mut paths = TransferPaths { cfr: true, sendfile: true, buffer: Vec::new() };
+            let mut extent_count = 0;
             while position < size {
                 context.blocking_copy_step()?;
+                if options.preserve_sparse && extent_count >= MAX_EXTENTS {
+                    // Keep the copied prefix. Never issue another extent query on the tail.
+                    method = stream_sparse_tail(&source, &output, position, size, context, from)?;
+                    break;
+                }
                 let (start, end) = if options.preserve_sparse {
+                    extent_count += 1;
                     let start = match seek(&source, position, libc::SEEK_DATA) {
                         Ok(n) => n,
                         Err(e) if e.raw_os_error() == Some(libc::ENXIO) => break,
                         Err(e) if capability_error(&e) => {
-                            return Err(unsupported("sparse extent discovery"));
+                            method = stream_sparse_tail(
+                                &source, &output, position, size, context, from,
+                            )?;
+                            break;
                         },
                         Err(e) => return Err(VfsError::from_io(e, from)),
                     };
                     if start >= size {
                         break;
                     }
-                    let end = seek(&source, start, libc::SEEK_HOLE)
-                        .map_err(|e| VfsError::from_io(e, from))?
-                        .min(size);
+                    let end = match seek(&source, start, libc::SEEK_HOLE) {
+                        Ok(n) => n.min(size),
+                        Err(e) if capability_error(&e) => {
+                            method = stream_sparse_tail(
+                                &source, &output, position, size, context, from,
+                            )?;
+                            break;
+                        },
+                        Err(e) => return Err(VfsError::from_io(e, from)),
+                    };
                     if start < position || end <= start {
                         return Err(VfsError::InvalidInput("invalid sparse extent".into()));
                     }
@@ -377,11 +395,12 @@ fn copy_inner(
             return Err(VfsError::SourceChanged { uri: from.clone() });
         }
         let mode = if options.preserve_mode { initial.mode() & 0o777 } else { 0o600 };
-        output.set_permissions(Permissions::from_mode(mode)).map_err(map_target)?;
         let warnings = extra.apply(&output, to, context)?;
         if !unchanged(&before, &source.metadata().map_err(|e| VfsError::from_io(e, from))?) {
             return Err(VfsError::SourceChanged { uri: from.clone() });
         }
+        // Apply the final mode after xattrs and ACLs, before restoring timestamps.
+        output.set_permissions(Permissions::from_mode(mode)).map_err(map_target)?;
         if options.preserve_times {
             let times = [
                 libc::timespec { tv_sec: initial.atime(), tv_nsec: initial.atime_nsec() },
@@ -486,6 +505,80 @@ fn capability_error(error: &io::Error) -> bool {
 }
 
 use crate::sys::copy_io::seek;
+// The output is newly created and the suffix has never been written. Skip
+// aligned all-zero pages even when the filesystem cannot enumerate holes.
+fn stream_sparse_tail(
+    source: &File,
+    output: &File,
+    position: i64,
+    size: i64,
+    context: &OpContext,
+    from: &Uri,
+) -> Result<CopyMethod, VfsError> {
+    let checked = |n: i64| u64::try_from(n).map_err(|e| VfsError::InvalidInput(e.to_string()));
+    let mut at = checked(position)?;
+    let end = checked(size)?;
+    let mut buf = vec![0; BUFFER];
+    while at < end {
+        context.blocking_copy_step()?;
+        let limit = usize::try_from((end - at).min(BUFFER as u64))
+            .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+        let n = match source.read_at(&mut buf[..limit], at) {
+            Ok(0) => return Err(VfsError::SourceChanged { uri: from.clone() }),
+            Ok(n) => n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(VfsError::from_io(e, from)),
+        };
+        let mut pending = 0;
+        let mut pos = 0;
+        while pos < n {
+            let next = n.min(pos + 4096 - (((at % 4096) as usize + pos) % 4096));
+            if buf[pos..next].iter().all(|b| *b == 0) {
+                if pending < pos {
+                    write_chunk(
+                        &buf[pending..pos],
+                        at + pending as u64,
+                        context,
+                        |data, offset| output.write_at(data, offset),
+                    )?;
+                }
+                pending = next;
+            }
+            pos = next;
+        }
+        write_chunk(&buf[pending..n], at + pending as u64, context, |data, offset| {
+            output.write_at(data, offset)
+        })?;
+        at += n as u64;
+        if let Some(progress) = &context.copy_progress {
+            progress.advance_to(at);
+        }
+    }
+    Ok(CopyMethod::Buffered)
+}
+
+fn write_chunk(
+    mut data: &[u8],
+    mut offset: u64,
+    context: &OpContext,
+    mut write: impl FnMut(&[u8], u64) -> io::Result<usize>,
+) -> Result<(), VfsError> {
+    let fail = |source| VfsError::Io { source, uri: None };
+    while !data.is_empty() {
+        context.blocking_copy_step()?;
+        match write(data, offset) {
+            Ok(0) => return Err(fail(io::ErrorKind::WriteZero.into())),
+            Ok(n) => {
+                data = &data[n..];
+                offset += n as u64;
+            },
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {},
+            Err(e) => return Err(fail(e)),
+        }
+    }
+    Ok(())
+}
+
 struct TransferPaths {
     cfr: bool,
     sendfile: bool,
@@ -556,16 +649,9 @@ impl TransferPaths {
                     Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
                     result => result.map_err(fail)?,
                 };
-                let mut written = 0;
-                while written < n {
-                    context.blocking_copy_step()?;
-                    match target.write_at(&self.buffer[written..n], offset + written as u64) {
-                        Ok(0) => return Err(fail(io::Error::from(io::ErrorKind::WriteZero))),
-                        Ok(n) => written += n,
-                        Err(e) if e.kind() == io::ErrorKind::Interrupted => {},
-                        Err(e) => return Err(fail(e)),
-                    }
-                }
+                write_chunk(&self.buffer[..n], offset, context, |data, at| {
+                    target.write_at(data, at)
+                })?;
                 method = CopyMethod::Buffered;
                 isize::try_from(n).map_err(|e| VfsError::InvalidInput(e.to_string()))?
             };
@@ -598,6 +684,74 @@ mod tests {
         path::Path,
     };
     type TestResult = Result<(), Box<dyn std::error::Error>>;
+    #[test]
+    fn short_writes_retry_at_exact_offset_and_stop_on_zero() -> TestResult {
+        let mut offsets = Vec::new();
+        let mut bytes = Vec::new();
+        write_chunk(b"abcdefg", 19, &context(), |data, at| {
+            offsets.push(at);
+            if offsets.len() == 2 {
+                return Err(io::ErrorKind::Interrupted.into());
+            }
+            let n = 3.min(data.len());
+            bytes.extend_from_slice(&data[..n]);
+            Ok(n)
+        })?;
+        assert_eq!(offsets, [19, 22, 22, 25], "EINTR cannot advance the output position");
+        assert_eq!(bytes, b"abcdefg", "short writes must neither skip nor duplicate data");
+        let zero = write_chunk(b"x", 8, &context(), |_, _| Ok(0));
+        assert!(
+            matches!(&zero,Err(VfsError::Io{source,..}) if source.kind()==io::ErrorKind::WriteZero),
+            "zero progress at offset 8 must stop with WriteZero, got {zero:?}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn capability_fallback_never_masks_storage_failures() {
+        for code in [libc::EXDEV, libc::EOPNOTSUPP, libc::ENOSYS, libc::EINVAL] {
+            assert!(
+                capability_error(&io::Error::from_raw_os_error(code)),
+                "expected fallback for errno {code}"
+            );
+        }
+        for code in [libc::ENOSPC, libc::EIO, libc::EACCES, libc::EDQUOT] {
+            assert!(
+                !capability_error(&io::Error::from_raw_os_error(code)),
+                "must propagate errno {code}"
+            );
+        }
+    }
+
+    #[test]
+    fn sparse_tail_keeps_prefix_holes_and_unaligned_last_byte() -> TestResult {
+        let input = tempfile::tempfile()?;
+        let output = tempfile::tempfile()?;
+        let from = uri(Path::new("/test/sparse"))?;
+        let size = 4 * BUFFER as i64 + 31;
+        input.write_all_at(b"end", u64::try_from(size)? - 3)?;
+        output.write_all_at(b"prefix", 0)?;
+        let result = stream_sparse_tail(&input, &output, 6, size, &context(), &from)?;
+        assert_eq!(result, CopyMethod::Buffered, "extent budget exhausted");
+        let mut expected = vec![0; usize::try_from(size)?];
+        expected[..6].copy_from_slice(b"prefix");
+        expected[usize::try_from(size)? - 3..].copy_from_slice(b"end");
+        let mut actual = vec![0; expected.len()];
+        output.read_exact_at(&mut actual, 0)?;
+        assert_eq!(
+            actual.iter().zip(&expected).position(|(a, b)| a != b),
+            None,
+            "first mismatched offset after streaming tail"
+        );
+        assert!(output.metadata()?.blocks() * 512 < BUFFER as u64, "zero pages must remain sparse");
+        let short = stream_sparse_tail(&input, &output, size, size + 1, &context(), &from);
+        assert!(
+            matches!(short, Err(VfsError::SourceChanged { .. })),
+            "premature EOF must fail: {short:?}"
+        );
+        Ok(())
+    }
+
     fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
         Uri::from_absolute_bytes(path.as_os_str().as_bytes())
     }

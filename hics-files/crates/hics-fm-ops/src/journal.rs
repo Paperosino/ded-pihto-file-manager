@@ -243,6 +243,9 @@ pub enum RetirementIntent {
 pub struct Event {
     /// Record schema: one for ordinary records, two for explicitly typed retirement intent.
     pub v: u32,
+    /// Last extent transfer method from a completed file copy. Absent in older journals.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copy_method: Option<hics_fm_vfs::CopyMethod>,
     /// Explicit retirement intent, valid only on a version-two rename Begin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retirement: Option<RetirementIntent>,
@@ -287,6 +290,7 @@ impl Event {
             },
             retirement: None,
             move_parents: None,
+            copy_method: None,
             retained_anchor: None,
             restore_of: None,
             restore_claim: None,
@@ -819,6 +823,15 @@ impl Journal {
         Ok(())
     }
     fn validate(&self, event: &Event) -> Result<(), JournalError> {
+        if event.copy_method.is_some()
+            && (!matches!(event.kind, EventKind::Commit { items: 1, .. })
+                || !self.events.iter().rev().any(|e| {
+                    e.op == event.op
+                        && matches!(e.kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
+                }))
+        {
+            return Err(JournalError::Invalid("transfer method outside file copy commit"));
+        }
         if let Some(parents) = &event.move_parents {
             if event.v != 1
                 || event.retirement.is_some()

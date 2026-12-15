@@ -82,16 +82,17 @@ async fn benchmark() -> Result<(), Box<dyn std::error::Error>> {
     let mut options = CopyFileOptions::private_data();
     options.strict_durability = true;
     let started = Instant::now();
-    LocalBackend
+    let download = LocalBackend
         .copy_file(&source, &local, options, mounts.copy_context(&source, &local, &ctx))
         .await?;
     let read = 100. / started.elapsed().as_secs_f64();
     println!("NFS read {read:.2} MB/s");
     let started = Instant::now();
-    LocalBackend
+    let upload = LocalBackend
         .copy_file(&local, &target, options, mounts.copy_context(&local, &target, &ctx))
         .await?;
     let write = 100. / started.elapsed().as_secs_f64();
+    println!("NFS transfer methods download={:?} upload={:?}", download.method, upload.method);
     let different = Uri::parse("file:///export/probe")?;
     let conflict = LocalBackend
         .copy_file(&different, &target, options, mounts.copy_context(&different, &target, &ctx))

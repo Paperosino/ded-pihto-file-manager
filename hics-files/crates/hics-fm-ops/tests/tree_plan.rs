@@ -218,10 +218,12 @@ enum Fault {
     Generation,
     Eof,
     Error,
+    Device(i32),
 }
 struct Broken {
     root: StatxLike,
     fault: Fault,
+    calls: std::sync::atomic::AtomicUsize,
 }
 impl VfsBackend for Broken {
     fn stat(
@@ -240,6 +242,10 @@ impl VfsBackend for Broken {
         options: ListOptions,
         context: OpContext,
     ) -> Result<DirStream, VfsError> {
+        let call = self.calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if matches!(self.fault, Fault::Device(_)) && call > 0 {
+            return Err(VfsError::Worker("unexpected retry".into()));
+        }
         assert!(options.expected_directory.is_some() && options.include_hidden && options.stat_all);
         let (sender, receiver) = tokio::sync::mpsc::channel(1);
         let mut entry = DirEntry::new(
@@ -259,7 +265,9 @@ impl VfsBackend for Broken {
         } else {
             context.generation
         };
-        let value = if matches!(self.fault, Fault::Error) {
+        let value = if let Fault::Device(errno) = self.fault {
+            Err(VfsError::Io { source: std::io::Error::from_raw_os_error(errno), uri: None })
+        } else if matches!(self.fault, Fault::Error) {
             Err(VfsError::Worker("fixture failure".into()))
         } else {
             Ok(DirectoryBatch::new(generation, entries, !matches!(self.fault, Fault::Eof)))
@@ -285,7 +293,7 @@ async fn cycles_duplicate_names_missing_id_stale_generation_and_missing_eof_fail
         Fault::Eof,
         Fault::Error,
     ] {
-        let backend = Arc::new(Broken { root: metadata.clone(), fault });
+        let backend = Arc::new(Broken { root: metadata.clone(), fault, calls: Default::default() });
         assert!(
             plan_tree(backend, source.clone(), expected, TreeLimits::default(), context())
                 .await
@@ -328,6 +336,37 @@ async fn local_listing_producer_acknowledges_pause_before_emitting_and_wakes_on_
             assert_eq!(batch.entries.len(), 1);
         }
         tokio::time::timeout(std::time::Duration::from_secs(5), stream.close()).await??;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn device_loss_aborts_tree_plan_on_first_failed_page()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let source = uri(dir.path())?;
+    let root = metadata(&source).await?;
+    let expected = root.local_identity.ok_or("directory identity")?;
+    for errno in [libc::EIO, libc::ENODEV] {
+        let backend = Arc::new(Broken {
+            root: root.clone(),
+            fault: Fault::Device(errno),
+            calls: Default::default(),
+        });
+        let result =
+            plan_tree(backend.clone(), source.clone(), expected, TreeLimits::default(), context())
+                .await;
+        assert_eq!(
+            backend.calls.load(std::sync::atomic::Ordering::Relaxed),
+            1,
+            "retry after device error {errno}"
+        );
+        let observed = match result {
+            Err(VfsError::Io { source, .. }) => source.raw_os_error(),
+            Err(other) => return Err(format!("device errno {errno} replaced by {other:?}").into()),
+            Ok(_) => return Err(format!("partial plan after errno {errno}").into()),
+        };
+        assert_eq!(observed, Some(errno), "original device error must survive");
     }
     Ok(())
 }

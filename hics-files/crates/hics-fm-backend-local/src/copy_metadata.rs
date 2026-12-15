@@ -18,6 +18,9 @@ pub(crate) struct Snapshot {
     allow_warnings: bool,
     warnings: CopyWarnings,
 }
+fn copy_raw_attribute(name: &[u8]) -> bool {
+    !matches!(name, b"security.selinux" | b"system.posix_acl_access" | b"system.posix_acl_default")
+}
 fn limit() -> VfsError {
     VfsError::InvalidInput("copy extended metadata exceeds bounded snapshot limits".into())
 }
@@ -101,7 +104,8 @@ impl Snapshot {
         for name in names.split_inclusive(|byte| *byte == 0) {
             context.check()?;
             let bytes = &name[..name.len() - 1];
-            if bytes == b"system.posix_acl_access" || bytes == b"system.posix_acl_default" {
+            // The destination policy owns its SELinux label. ACLs use libacl.
+            if !copy_raw_attribute(bytes) {
                 continue;
             }
             // ACL namespaces are handled by their library, never as raw attribute bytes.
@@ -119,7 +123,8 @@ impl Snapshot {
             }
             let name = CString::new(bytes).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
             let value = match read_value(file, &name, context, uri, MAX_TOTAL - total, symlink) {
-                Ok(value) => value,
+                Ok(Some(value)) => value,
+                Ok(None) => continue,
                 Err(error)
                     if degrade(&error, &name, snapshot.allow_warnings, &mut snapshot.warnings) =>
                 {
@@ -238,44 +243,46 @@ fn read_value(
     uri: &Uri,
     budget: usize,
     symlink: bool,
-) -> Result<Vec<u8>, VfsError> {
-    let fail = |error: io::Error| {
-        if error.raw_os_error() == Some(libc::ENODATA) {
-            VfsError::SourceChanged { uri: uri.clone() }
+) -> Result<Option<Vec<u8>>, VfsError> {
+    bounded_value(context, uri, budget, |buf| {
+        if symlink {
+            crate::xattr_fd::get(file, name, buf)
         } else {
-            metadata_error(error, uri)
+            crate::sys::access::value(file, name, buf)
         }
-    };
-    // Three bounded retries cover list/value races without spinning on a mutating source.
-    for _ in 0..3 {
+    })
+}
+
+fn bounded_value(
+    context: &OpContext,
+    uri: &Uri,
+    budget: usize,
+    mut get: impl FnMut(&mut [u8]) -> io::Result<usize>,
+) -> Result<Option<Vec<u8>>, VfsError> {
+    // ENODATA is different from a present attribute whose value is empty.
+    // The caller independently validates source identity and ctime before publication.
+    for _ in 0..8 {
         context.check()?;
-        // SAFETY: live FD and terminated name; null buffer with size zero queries length.
-        let size = if symlink {
-            crate::xattr_fd::get(file, name, &mut [])
-        } else {
-            // SAFETY: live fd and terminated name; null/zero queries the value length.
-            crate::sys::access::value(file, name, &mut [])
-        }
-        .map_err(fail)?;
+        let size = match get(&mut []) {
+            Ok(n) => n,
+            Err(e) if e.raw_os_error() == Some(libc::ENODATA) => return Ok(None),
+            Err(e) if e.raw_os_error() == Some(libc::ERANGE) => continue,
+            Err(e) => return Err(metadata_error(e, uri)),
+        };
         if size > MAX_VALUE || size > budget {
             return Err(limit());
         }
         let mut value = vec![0; size.max(1)];
-        // SAFETY: allocated writable buffer, owned source FD and terminated name.
-        let read = if symlink {
-            crate::xattr_fd::get(file, name, &mut value)
-        } else {
-            // SAFETY: retained descriptor/name and an allocated writable value buffer.
-            crate::sys::access::value(file, name, &mut value)
-        };
-        match read {
+        context.check()?;
+        match get(&mut value) {
             Ok(n) if n <= value.len() && n <= budget => {
                 value.truncate(n);
-                return Ok(value);
+                return Ok(Some(value));
             },
             Ok(_) => return Err(limit()),
-            Err(error) if error.raw_os_error() == Some(libc::ERANGE) => continue,
-            Err(error) => return Err(fail(error)),
+            Err(e) if e.raw_os_error() == Some(libc::ENODATA) => return Ok(None),
+            Err(e) if e.raw_os_error() == Some(libc::ERANGE) => continue,
+            Err(e) => return Err(metadata_error(e, uri)),
         }
     }
     Err(VfsError::SourceChanged { uri: uri.clone() })
@@ -284,6 +291,46 @@ fn read_value(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn label_policy_and_disappearing_values() -> Result<(), Box<dyn std::error::Error>> {
+        assert!(!copy_raw_attribute(b"security.selinux"), "destination policy supplies the label");
+        assert!(copy_raw_attribute(b"user.security.selinux"), "user namespace must survive");
+        let ctx = OpContext::new(hics_fm_core::DirGeneration(1));
+        let uri = Uri::from_absolute_bytes(b"/fixture")?;
+        let file = tempfile::tempfile()?;
+        let name = CString::new("user.absent")?;
+        assert_eq!(
+            read_value(&file, &name, &ctx, &uri, 16, false)?,
+            None,
+            "absent attribute on disk"
+        );
+        set_attribute(&file, &name, b"")?;
+        assert_eq!(
+            read_value(&file, &name, &ctx, &uri, 16, false)?,
+            Some(vec![]),
+            "present empty value"
+        );
+        let lost = bounded_value(&ctx, &uri, 16, |buf| {
+            if buf.is_empty() { Ok(4) } else { Err(io::Error::from_raw_os_error(libc::ENODATA)) }
+        })?;
+        assert_eq!(lost, None, "attribute vanished after length probe");
+        let mut attempts = 0;
+        let unstable = bounded_value(&ctx, &uri, 16, |buf| {
+            if buf.is_empty() {
+                attempts += 1;
+                Ok(1)
+            } else {
+                Err(io::Error::from_raw_os_error(libc::ERANGE))
+            }
+        });
+        assert_eq!(attempts, 8, "volatile xattr must have bounded retries");
+        assert!(
+            matches!(unstable, Err(VfsError::SourceChanged { .. })),
+            "unstable attribute result {unstable:?}"
+        );
+        Ok(())
+    }
 
     #[test]
     fn value_budget_and_cancellation_are_checked_before_allocation()

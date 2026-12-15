@@ -121,6 +121,15 @@ fn invalid_transitions_and_caps_never_write_partial_records()
     assert!(matches!(journal.append(commit(id)?), Err(JournalError::Invalid(_))));
     assert_eq!(fs::metadata(&path)?.len(), 0);
     journal.append(begin(id)?)?;
+    let mut invalid = commit(id)?;
+    invalid.copy_method = Some(hics_fm_vfs::CopyMethod::Buffered);
+    let unchanged = fs::read(&path)?;
+    let result = journal.append(invalid);
+    assert!(
+        matches!(result, Err(JournalError::Invalid(_))),
+        "non-copy terminal with transfer path must fail: {result:?}"
+    );
+    assert_eq!(fs::read(&path)?, unchanged, "rejected method must not reach disk");
     let before = fs::read(&path)?;
     assert!(matches!(journal.append(begin(id)?), Err(JournalError::Invalid(_))));
     assert_eq!(fs::read(&path)?, before);
