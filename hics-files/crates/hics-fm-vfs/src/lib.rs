@@ -472,6 +472,15 @@ pub enum RenameFlags {
 }
 
 /// Initial VFS contract for the listing vertical slice. Further operations extend this trait.
+///
+/// A backend receives a URI, never an ambient filesystem path.
+///
+/// ```compile_fail,E0308
+/// use hics_fm_vfs::{VfsBackend, OpContext, ListOptions};
+/// fn wrong(backend: &impl VfsBackend, options: ListOptions, cx: OpContext) {
+///     let _ = backend.list(std::path::Path::new("/"), options, cx);
+/// }
+/// ```
 pub trait VfsBackend: Send + Sync + 'static {
     /// Optional WATCH capability. Returning the interface itself keeps the
     /// advertised capability and the registration implementation in sync.

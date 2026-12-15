@@ -26,13 +26,18 @@ pub struct EntryName(Box<[u8]>);
 impl EntryName {
     /// Validate and retain the exact bytes; never normalize Unicode or case.
     pub fn new(bytes: Vec<u8>) -> Result<Self, NameError> {
+        Self::validate(&bytes)?;
+        Ok(Self(bytes.into_boxed_slice()))
+    }
+
+    pub(crate) fn validate(bytes: &[u8]) -> Result<(), NameError> {
         if bytes.is_empty() || bytes == b"." || bytes == b".." {
             return Err(NameError::Reserved);
         }
         if bytes.contains(&0) || bytes.contains(&b'/') {
             return Err(NameError::Separator);
         }
-        Ok(Self(bytes.into_boxed_slice()))
+        Ok(())
     }
 
     /// The original bytes, which must be used for filesystem operations.

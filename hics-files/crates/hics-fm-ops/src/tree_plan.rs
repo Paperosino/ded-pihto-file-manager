@@ -96,12 +96,7 @@ fn key(id: LocalIdentity) -> (u32, u32, u64) {
     (id.device_major, id.device_minor, id.inode)
 }
 fn append_source(parent: &Uri, name: &EntryName) -> Result<Uri, VfsError> {
-    let mut bytes = parent.local_bytes().to_vec();
-    if !bytes.ends_with(b"/") {
-        bytes.push(b'/');
-    }
-    bytes.extend_from_slice(name.as_bytes());
-    Uri::from_absolute_bytes(&bytes).map_err(|error| invalid(&error.to_string()))
+    parent.join(name.as_bytes()).map_err(|error| invalid(&error.to_string()))
 }
 /// Enumerate a captured local directory without mutations, recursion or following leaf symlinks.
 /// Cancellation/pause is shared with the caller. A failed enumeration never yields a partial plan.

@@ -8,7 +8,7 @@
 //! what REQ-VIEW-042 means by "must not scan recursively".
 use std::collections::BTreeMap;
 
-use crate::{EntryId, EntryName, Uri, UriError};
+use crate::{EntryId, EntryName, Uri};
 
 /// One row of the flattened tree.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -163,7 +163,7 @@ impl TreeState {
         }
         let Some(node) = self.nodes.get(&parent.to_string()) else { return };
         for (id, name, directory) in &node.children {
-            let Ok(child) = child_uri(parent, name.as_bytes()) else { continue };
+            let Ok(child) = parent.join(name.as_bytes()) else { continue };
             let expanded = self.expanded.contains(&child.to_string());
             let (loading, empty) = match self.nodes.get(&child.to_string()) {
                 Some(child_node) if *directory => {
@@ -219,16 +219,6 @@ impl TreeState {
             .filter(|rest| !rest.is_empty())
             .collect()
     }
-}
-
-/// Build a child URI the same way the folder model does.
-fn child_uri(parent: &Uri, name: &[u8]) -> Result<Uri, UriError> {
-    let mut bytes = parent.local_bytes().to_vec();
-    if !bytes.ends_with(b"/") {
-        bytes.push(b'/');
-    }
-    bytes.extend_from_slice(name);
-    Uri::from_absolute_bytes(&bytes)
 }
 
 #[cfg(test)]

@@ -7,6 +7,9 @@ pub enum UriError {
     /// The first local backend requires an absolute local path or file URI.
     #[error("expected an absolute path or a local file URI")]
     NotLocal,
+    /// The argument must identify one child, never a path or a parent.
+    #[error("uri.invalid_name")]
+    InvalidName,
     /// Reject credentials before scheme dispatch, without echoing the input.
     #[error("URI credentials are forbidden")]
     CredentialsForbidden,
@@ -27,9 +30,12 @@ pub enum UriError {
 /// # Ok::<(), hics_fm_core::UriError>(())
 /// ```
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
-pub struct Uri {
-    encoded: Arc<str>,
-    local: Arc<[u8]>,
+pub struct Uri(Arc<UriData>);
+
+#[derive(Debug, Eq, Hash, PartialEq)]
+struct UriData {
+    encoded: Box<str>,
+    local: Box<[u8]>,
 }
 
 impl Uri {
@@ -40,6 +46,17 @@ impl Uri {
         }
         if path.contains(&0) {
             return Err(UriError::Invalid);
+        }
+        // Validate depth without rewriting a/.. (a could be a symlink).
+        if path.windows(3).any(|w| w == b"/..") {
+            let mut depth = 0usize;
+            for part in path.split(|b| *b == b'/') {
+                match part {
+                    b"" | b"." => {},
+                    b".." => depth = depth.checked_sub(1).ok_or(UriError::Invalid)?,
+                    _ => depth += 1,
+                }
+            }
         }
         let mut encoded = String::from("file://");
         const HEX: &[u8; 16] = b"0123456789ABCDEF";
@@ -52,7 +69,19 @@ impl Uri {
                 encoded.push(char::from(HEX[usize::from(byte & 15)]));
             }
         }
-        Ok(Self { encoded: encoded.into(), local: path.into() })
+        Ok(Self(Arc::new(UriData { encoded: encoded.into(), local: path.into() })))
+    }
+
+    /// Append exactly one raw POSIX child name, without interpreting percent escapes.
+    pub fn join(&self, name: &[u8]) -> Result<Self, UriError> {
+        crate::EntryName::validate(name).map_err(|_| UriError::InvalidName)?;
+        let mut path = Vec::with_capacity(self.local_bytes().len() + name.len() + 1);
+        path.extend_from_slice(self.local_bytes());
+        if !path.ends_with(b"/") {
+            path.push(b'/');
+        }
+        path.extend_from_slice(name);
+        Self::from_absolute_bytes(&path)
     }
 
     /// Parse and normalize escapes, preserving dot segments and the exact local path.
@@ -93,13 +122,13 @@ impl Uri {
     /// Canonical ASCII serialization.
     #[must_use]
     pub fn as_str(&self) -> &str {
-        &self.encoded
+        &self.0.encoded
     }
 
     /// Exact local path bytes, not a display string.
     #[must_use]
     pub fn local_bytes(&self) -> &[u8] {
-        &self.local
+        &self.0.local
     }
 }
 

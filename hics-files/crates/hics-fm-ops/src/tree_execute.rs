@@ -20,12 +20,7 @@ fn invalid(message: &str) -> VfsError {
     VfsError::InvalidInput(message.into())
 }
 fn append(parent: &Uri, name: &EntryName) -> Result<Uri, VfsError> {
-    let mut bytes = parent.local_bytes().to_vec();
-    if !bytes.ends_with(b"/") {
-        bytes.push(b'/');
-    }
-    bytes.extend_from_slice(name.as_bytes());
-    Uri::from_absolute_bytes(&bytes).map_err(|e| invalid(&e.to_string()))
+    parent.join(name.as_bytes()).map_err(|e| invalid(&e.to_string()))
 }
 fn parent(uri: &Uri) -> Result<Uri, VfsError> {
     let bytes = uri.local_bytes();

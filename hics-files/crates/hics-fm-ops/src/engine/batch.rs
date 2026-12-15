@@ -95,12 +95,9 @@ impl PersistedEntry {
 fn stage(source: &Uri, op: OpId, index: u64) -> Result<Uri, VfsError> {
     let parent =
         Uri::parse(&parent_key(source)?).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
-    let mut bytes = parent.local_bytes().to_vec();
-    if !bytes.ends_with(b"/") {
-        bytes.push(b'/');
-    }
-    bytes.extend_from_slice(format!(".hics-rn-{op}-{index}").as_bytes());
-    Uri::from_absolute_bytes(&bytes).map_err(|e| VfsError::InvalidInput(e.to_string()))
+    parent
+        .join(format!(".hics-rn-{op}-{index}").as_bytes())
+        .map_err(|e| VfsError::InvalidInput(e.to_string()))
 }
 fn invalid(message: &str) -> OperationError {
     VfsError::InvalidInput(message.into()).into()

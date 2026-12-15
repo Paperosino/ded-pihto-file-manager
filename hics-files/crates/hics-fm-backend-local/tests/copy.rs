@@ -281,3 +281,35 @@ async fn clone_policy_tracks_real_filesystem_support_and_byte_fallback() -> Test
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn joined_children_keep_raw_names_and_distinct_unicode_forms() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let target = root.path().join("dest");
+    std::fs::create_dir(&target)?;
+    let names = [b"\xff\xfe".as_slice(), "é".as_bytes(), "e\u{301}".as_bytes(), b"%2F#?"];
+    for (index, name) in names.into_iter().enumerate() {
+        let path = root.path().join(OsStr::from_bytes(name));
+        let content = format!("payload {index}");
+        std::fs::write(&path, &content)?;
+        let source = uri(root.path())?.join(name)?;
+        let destination = uri(&target)?.join(name)?;
+        let receipt = LocalBackend
+            .copy_file(&source, &destination, CopyFileOptions::private_data(), context())
+            .await?;
+        assert_eq!(
+            receipt.logical_bytes,
+            u64::try_from(content.len())?,
+            "copied length for {name:?}"
+        );
+    }
+    for (index, name) in names.into_iter().enumerate() {
+        let file = target.join(OsStr::from_bytes(name));
+        assert_eq!(
+            std::fs::read_to_string(file)?,
+            format!("payload {index}"),
+            "identity of copied bytes for {name:?}"
+        );
+    }
+    Ok(())
+}
