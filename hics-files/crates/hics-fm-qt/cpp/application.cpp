@@ -727,6 +727,7 @@ void SmokeProbe::check() {
     // listing. Generic early returns below must not consume its only pending tick.
 #include "smoke_view_notice.inc"
 #include "smoke_view_motion.inc"
+#include "smoke_selection_pattern.inc"
 #include "smoke_selection_context.inc"
 #include "smoke_selection_mixed.inc"
 #include "smoke_selection_hidden_band.inc"
@@ -1745,6 +1746,13 @@ void SmokeProbe::check() {
                 Q_ARG(QString, QStringLiteral("file2")), Q_ARG(int, 0), Q_ARG(bool, false));
             const int narrowed = folder->property("count").toInt();
             std::fprintf(stderr, "filter: full=%d narrowed=%d\n", full, narrowed);
+            auto *resultCount=root->findChild<QQuickItem*>("filterResultCount");
+            if (!resultCount || folder->property("filterCandidateCount").toInt()!=full ||
+                !resultCount->property("text").toString().contains(QString::number(narrowed)) ||
+                !resultCount->property("text").toString().contains(QString::number(full))) {
+                qWarning()<<"filter count mismatch"<<(resultCount ? resultCount->property("text") : QVariant())<<narrowed<<full<<folder->property("filterCandidateCount");
+                QCoreApplication::exit(541);return;
+            }
             if (narrowed >= full || narrowed == 0) {
                 std::fprintf(stderr, "filter probe: the needle did not narrow the list\n");
                 QCoreApplication::exit(541); return;
@@ -1877,12 +1885,13 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "filter probe: match-all regex did not restore the listing\n");
                 QCoreApplication::exit(904); return;
             }
-            // An unclosed regex group is a whole-pattern failure without a query span.
+            // Highlight the opening parenthesis after a non-BMP character in UTF-16 units.
             QMetaObject::invokeMethod(folder, "setFilter",
-                Q_ARG(QString, QStringLiteral("(.*")), Q_ARG(int, 2), Q_ARG(bool, false));
+                Q_ARG(QString, QStringLiteral("я😺(.*")), Q_ARG(int, 2), Q_ARG(bool, false));
             if (folder->property("filterError").toString().isEmpty()
-                || folder->property("filterErrorStart").toInt() != -1) {
-                std::fprintf(stderr, "filter probe: a range-less failure reported a range\n");
+                || folder->property("filterErrorStart").toInt() != 3
+                || folder->property("filterErrorLength").toInt() != 1) {
+                std::fprintf(stderr, "filter probe: regex error range drifted\n");
                 QCoreApplication::exit(904); return;
             }
             needleItem->setProperty("text", QString());
@@ -2338,6 +2347,8 @@ void SmokeProbe::check() {
             auto* projection = qobject_cast<QAbstractItemModel*>(model);
             const auto identityRole = projection->roleNames().key("entryId");
             if (identityRole == 0) { QCoreApplication::exit(717); return; }
+            m_headerPrimary = model->property("sortField").toInt();
+            if (m_headerPrimary==1) { QCoreApplication::exit(717); return; }
             m_headerRow = view->property("currentIndex").toInt();
             m_headerIdentity = projection->data(projection->index(m_headerRow, 0), identityRole);
             m_viewModesStage = 10;
@@ -2350,7 +2361,7 @@ void SmokeProbe::check() {
             const auto identityRole = projection->roleNames().key("entryId");
             // REQ-VIEW-032: a Shift+click on another column keeps the primary key and only
             // adds the clicked column as a secondary one, so the order and the cursor stay.
-            if (model->property("sortField").toInt() != 0 || model->property("secondarySort").toInt()!=2) {
+            if (model->property("sortField").toInt() != m_headerPrimary || model->property("secondarySort").toInt()!=2) {
                 std::fprintf(stderr, "viewmodes: Shift+click replaced the primary key (%d)\n",
                     model->property("sortField").toInt());
                 QCoreApplication::exit(718); return;
@@ -2367,7 +2378,7 @@ void SmokeProbe::check() {
         case 11: {
             if (!quiet()) return;
             // The Type column is not sortable; its header must not re-sort the folder.
-            if (model->property("sortField").toInt() != 0) {
+            if (model->property("sortField").toInt() != m_headerPrimary) {
                 std::fprintf(stderr, "viewmodes: the Type header re-sorted the folder\n");
                 QCoreApplication::exit(721); return;
             }
@@ -4681,37 +4692,42 @@ void SmokeProbe::check() {
         if (m_activationStage==6) {
             if (projection->rowCount()!=3) return;
             if (!activation->property("preparationError").toString().isEmpty() || !activation->property("portalError").toString().isEmpty()) { QCoreApplication::exit(85); return; }
-            m_activationStage=11;
-            // A single click used to open nothing at all and also consumed the press the
-            // double click needed, so a real double click on a row never opened it.
-            view->setProperty("currentIndex",-1);
-            {
-                auto* viewport = root->findChild<QQuickItem*>("listViewport");
-                auto* window = qobject_cast<QQuickWindow*>(root);
-                QQuickItem* item = nullptr;
-                if (!viewport || !window
-                    || !QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, 0))
-                    || !item) { QCoreApplication::exit(813); return; }
-                const auto position = item->mapToScene(QPointF(std::min(150.0, item->width() / 2), item->height() / 2));
-                QMouseEvent press(QEvent::MouseButtonPress, position, position, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-                QCoreApplication::sendEvent(window, &press);
-                QMouseEvent release(QEvent::MouseButtonRelease, position, position, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
-                QCoreApplication::sendEvent(window, &release);
-                QMouseEvent again(QEvent::MouseButtonDblClick, position, position, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-                QCoreApplication::sendEvent(window, &again);
-                QCoreApplication::sendEvent(window, &release);
+            // The refreshed model can publish its rows a frame before ListView
+            // creates delegates. Wait for the first visible row before sending input.
+            auto *viewport = view->findChild<QQuickItem*>("listViewport");
+            QQuickItem *item=nullptr;
+            if (!viewport || !QMetaObject::invokeMethod(viewport,"itemAtIndex",
+                Q_RETURN_ARG(QQuickItem*,item),Q_ARG(int,0)) || !item
+                || !item->isVisible() || item->width()<=0 || item->height()<=0) {
+                QTimer::singleShot(16,this,&SmokeProbe::check);
+                return;
             }
+            m_clickActivated=connect(view,SIGNAL(activationRequested(int)),this,SLOT(click_activated(int)));
+            if (!m_clickActivated) { QCoreApplication::exit(813); return; }
+            m_activationStage=7;
+            const auto point=item->mapToScene(QPointF(std::min(150.0,item->width()/2),item->height()/2));
+            ulong stamp=static_cast<ulong>(QGuiApplication::styleHints()->mouseDoubleClickInterval())+10;
+            for (auto type : {QEvent::MouseMove,QEvent::MouseButtonPress,QEvent::MouseButtonRelease,
+                              QEvent::MouseButtonPress,QEvent::MouseButtonRelease}) {
+                QMouseEvent event(type,point,point,type==QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                    type==QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+                event.setTimestamp(++stamp);
+                QCoreApplication::sendEvent(window,&event);
+            }
+            QTimer::singleShot(16,this,&SmokeProbe::check);
             return;
         }
         if (m_activationStage==7) {
-            if (projection->rowCount()!=3) return;
-            if (!activation->property("preparationError").toString().isEmpty() || !activation->property("portalError").toString().isEmpty()) { QCoreApplication::exit(89); return; }
-            std::fprintf(stderr, "PASS: a real double click is the one pointer gesture that opens a row\n");
-            m_activationStage=12;
-            view->setProperty("currentIndex",0);
-            view->forceActiveFocus();
-            QKeyEvent enter(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier);
-            QCoreApplication::sendEvent(window,&enter);
+            if (projection->rowCount()!=0) return;
+            if (m_clickActivations!=1 || !model->property("canBack").toBool()) {
+                qWarning()<<"unexpected activation count"<<m_clickActivations;
+                QCoreApplication::exit(89); return;
+            }
+            disconnect(m_clickActivated);
+            m_clickActivations=0;
+            m_activationStage=11;
+            std::fprintf(stderr,"PASS: double click emitted one activation and entered the folder\n");
+            QMetaObject::invokeMethod(model,"goBack");
             return;
         }
     }
@@ -4776,8 +4792,7 @@ void SmokeProbe::check() {
             release(position, modifiers);
             return true;
         };
-        // A real double click at one point: Qt delivers press, release, then the same
-        // press again as QEvent::MouseButtonDblClick.
+        // Two pointer taps at the same position within the platform interval.
         auto doubleClick = [&](int row) {
             clickTimestamp += static_cast<ulong>(interval) + 1;
             QQuickItem* item = itemAt(row);
@@ -4786,9 +4801,7 @@ void SmokeProbe::check() {
             hover(position);
             press(position, Qt::NoModifier);
             release(position, Qt::NoModifier);
-            QMouseEvent again(QEvent::MouseButtonDblClick, position, position, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-            again.setTimestamp(++clickTimestamp);
-            QCoreApplication::sendEvent(window, &again);
+            press(position, Qt::NoModifier);
             release(position, Qt::NoModifier);
             return true;
         };
@@ -4920,7 +4933,8 @@ void SmokeProbe::check() {
             // the row nor the window's row handler, so the row hit test proves the press
             // really landed on no row before the cancel is read.
             if (!click(0, Qt::NoModifier) || pending() != 0) { QCoreApplication::exit(830); return; }
-            const auto background = viewport->mapToScene(QPointF(viewport->width() / 2, viewport->height() - 2));
+            // Stay clear of the horizontal scroll bar and the bottom resize margin.
+            const auto background = viewport->mapToScene(QPointF(viewport->width() / 2, viewport->height() * 0.72));
             bool onRow = false;
             for (int row = 0; row < projection->rowCount() && !onRow; ++row) {
                 QQuickItem* candidate = itemAt(row);
@@ -4976,6 +4990,10 @@ void SmokeProbe::check() {
                 m_clickActivations = 0;
                 m_clickStage = 8;
                 return;
+            }
+            if (!itemAt(0)) {
+                if (m_clickDeadline.elapsed() >= 2000) { QCoreApplication::exit(838); return; }
+                QTimer::singleShot(16,this,&SmokeProbe::check); return;
             }
             m_clickActivations = 0;
             view->forceActiveFocus();
@@ -7431,6 +7449,7 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_NOTICE") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_PATTERN") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_MIXED") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HIDDEN_BAND") == 1

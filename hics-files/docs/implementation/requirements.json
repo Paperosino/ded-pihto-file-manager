@@ -4612,9 +4612,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 518,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Batch preview checks the converted target against the destination byte limit."
+   ],
+   "verification_evidence": [
+    "rename_case_limit.rs verifies Turkish uppercase i to İ is rejected at one byte and accepted at two. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-I18N-023",
@@ -6422,18 +6426,26 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 280,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "History shortcuts dispatch navigateHistory and do not call goUp."
+   ],
+   "verification_evidence": [
+    "COLUMNS checks Alt+Left/Right separately from structural Backspace. NAV checks canBack and canForward. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-028",
    "source": "docs/spec/14-keyboard.md",
    "line": 281,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Home and End target projection boundaries in list, grid, columns, gallery and tree."
+   ],
+   "verification_evidence": [
+    "SELECTION_HANDOFF with a distant final entry and COLUMNS_STRESS exercise the displayed order. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-029",
@@ -6449,9 +6461,13 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 283,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Cursor movement uses the loaded projection, cached receipt order and view indexes. New directory listings are requested only for navigation into another location."
+   ],
+   "verification_evidence": [
+    "Reviewed moveCursor, select_row and move_selection_cursor paths. INPUT, VIEWS and distant End selection exercise projection navigation. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-031",
@@ -6530,9 +6546,13 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 371,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The focused file view handles Shift+F10 and Menu with the current cursor and frozen selection."
+   ],
+   "verification_evidence": [
+    "INPUT opens row menus by pointer, Menu key and Shift+F10, then checks the exact selected rows. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-040",
@@ -6922,9 +6942,13 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 648,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "ColumnsView retains its parent cursor and switches the active column inside the existing view."
+   ],
+   "verification_evidence": [
+    "COLUMNS exercises right and left navigation, current model, cache and selection restore. COLUMNS_STRESS covers deep navigation. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-073",
@@ -6940,18 +6964,26 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 650,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FolderTree handles Right on a closed directory by toggling expansion without choosing a child."
+   ],
+   "verification_evidence": [
+    "TREEREAL plus TREE_COPY drives Home and Right, checks retained root selection and then descends through a raw-byte directory. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-075",
    "source": "docs/spec/14-keyboard.md",
    "line": 651,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "ColumnsView retains its parent cursor and switches the active column inside the existing view."
+   ],
+   "verification_evidence": [
+    "COLUMNS exercises right and left navigation, current model, cache and selection restore. COLUMNS_STRESS covers deep navigation. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-076",
@@ -14286,9 +14318,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1108,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Name-only walks set partial independently of scan errors. SearchDialog exposes limited coverage and retains separate limit and access notices."
+   ],
+   "verification_evidence": [
+    "busy_index_walk_is_marked_partial_and_recovers and GUI limit, denied, broken-cache and normal indexed searches. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-113",
@@ -14331,9 +14367,13 @@
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 990,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Name-only walks set partial independently of scan errors. SearchDialog exposes limited coverage and retains separate limit and access notices."
+   ],
+   "verification_evidence": [
+    "busy_index_walk_is_marked_partial_and_recovers and GUI limit, denied, broken-cache and normal indexed searches. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-213",
@@ -14828,12 +14868,15 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
+    "FileView forwards Ctrl+Shift+S from its type-ahead focus target. Selection menu and keyboard open the same dialog with replace/add/subtract semantics.",
     "CopyDialog destination creation reuses FolderModel durable async mkdir: inline name/error editor, IME guard, Escape draft cancellation, mutation/navigation exclusion, error focus restoration and directoryCreated navigation. See docs/implementation/COPY_UI.md. Full operation/interaction scope remains incomplete.",
     "Copy keep-both policy uses the existing StrongFocus checkable ToolbarButton; actual mouse and keyboard Space activation tested normal/narrow. Raw directory address falls back to canonical URI so mouse selection preserves operation bytes; full raw-name presentation/rename/a11y remains incomplete."
    ],
    "verification_evidence": [
+    "PATTERN, INPUT, SELECTION_CONTEXT and SELECTION_HANDOFF probes. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md.",
     "27.11.2026: 114 workspace tests PASS; combined 15 offscreen GUI probes normal and narrow/reduced-motion + warnings history PASS with HICS_FM_SMOKE_COPY_MKDIR. Actual pointer opening, invalid name without mutation, conflict Abort/preserved bytes, Unicode creation/Commit, auto-entry, copy/conflict receipts, scroll/Escape/focus and raw-byte target checks PASS. Native IME/a11y, hardware timing and native clipboard interoperability remain unverified/incomplete."
-   ]
+   ],
+   "remaining": "Full section 3.7 mouse and keyboard parity is pending, including new tabs/windows and command palette."
   },
   {
    "id": "REQ-SEL-002",
@@ -14874,9 +14917,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 129,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The rubber-band drag uses Qt.styleHints.startDragDistance and stays passive until threshold crossing."
+   ],
+   "verification_evidence": [
+    "BAND checks sub-threshold motion, actual intersection and modifiers. CLICKOPEN reads the platform threshold and cancels on drag. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-005",
@@ -14915,9 +14962,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 131,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileDelegate cancels the delayed single-click action on double tap. Both modes use the same activation route."
+   ],
+   "verification_evidence": [
+    "ACTIVATE counts activation signals after two pointer taps. CLICKOPEN checks the single-click preference and delayed activation. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-007",
@@ -15115,9 +15166,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 174,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The list header is independent of row selection and preserves identity through sort and resize."
+   ],
+   "verification_evidence": [
+    "HEADER_GEOMETRY with horizontal drag, VIEWMODES secondary sort and SORT. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-015",
@@ -15140,9 +15195,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 211,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Back and Forward mouse handlers and Alt+Left/Right dispatch the same directional history functions."
+   ],
+   "verification_evidence": [
+    "Inspected both event bindings and exercised column history and model back/forward. No physical side buttons attached. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-017",
@@ -15205,18 +15264,26 @@
    "source": "docs/spec/13-interaction.md",
    "line": 345,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "SelectionContext establishes a missing anchor from the clicked item and starts new navigation scopes empty. Revisits can restore their saved receipts."
+   ],
+   "verification_evidence": [
+    "visible_selection integration tests exercise Ctrl then Shift, display order and sixteen new folders. NAV checks the listing round trip. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-021",
    "source": "docs/spec/13-interaction.md",
    "line": 346,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "SelectionContext establishes a missing anchor from the clicked item and starts new navigation scopes empty. Revisits can restore their saved receipts."
+   ],
+   "verification_evidence": [
+    "visible_selection integration tests exercise Ctrl then Shift, display order and sixteen new folders. NAV checks the listing round trip. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-022",
@@ -15326,27 +15393,39 @@
    "source": "docs/spec/13-interaction.md",
    "line": 367,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Pattern selection validates the whole expression before changing any receipts. Matching uses the model's frozen URI and identity list on a worker, with revision and projection checks before publication."
+   ],
+   "verification_evidence": [
+    "PATTERN via menu and keys checks invalid range, unchanged selection, replace/add/subtract and Escape. Source review confirms no filesystem requests. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-026",
    "source": "docs/spec/13-interaction.md",
    "line": 368,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Pattern selection validates the whole expression before changing any receipts. Matching uses the model's frozen URI and identity list on a worker, with revision and projection checks before publication."
+   ],
+   "verification_evidence": [
+    "PATTERN via menu and keys checks invalid range, unchanged selection, replace/add/subtract and Escape. Source review confirms no filesystem requests. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-027",
    "source": "docs/spec/13-interaction.md",
    "line": 369,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Inversion takes the current visible order from the active model or expanded tree."
+   ],
+   "verification_evidence": [
+    "visible_selection regression checks hidden b never joins the inverse. Selection context probes check hidden receipts. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-028",
@@ -15372,9 +15451,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 399,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The selection context reconciles receipts back to projected EntryIds and checks URI plus identity across listing generations."
+   ],
+   "verification_evidence": [
+    "REFRESH checks stable selection and recovery. SELECTION_HANDOFF checks cross-projection identity and cursor. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-030",
@@ -20394,9 +20477,13 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 260,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Sorting reorders surviving IDs. Filtering retains off-projection receipts and maps them back on clear."
+   ],
+   "verification_evidence": [
+    "SORT, FILTER_RETAIN, SELECTION_CONTEXT and SELECTION_HIDDEN_BAND. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-UI-032",
@@ -22771,9 +22858,13 @@
    "source": "docs/spec/12-views.md",
    "line": 268,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Shift-click on another header adds a secondary sort key without replacing the primary."
+   ],
+   "verification_evidence": [
+    "VIEWMODES captures the initial sort and verifies secondary size sorting, primary and cursor identity. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VIEW-085",
@@ -22894,9 +22985,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1035,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FilterBar exposes explicit Plain, Glob, Regex and Fuzzy modes and a case toggle. Invalid drafts preserve the previous rows."
+   ],
+   "verification_evidence": [
+    "FILTER probe and core tests for explicit modes, brace alternatives, Unicode matching and invalid glob and regex recovery. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VIEW-107",
@@ -23002,36 +23097,52 @@
    "source": "docs/spec/12-views.md",
    "line": 289,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FilterBar exposes explicit Plain, Glob, Regex and Fuzzy modes and a case toggle. Invalid drafts preserve the previous rows."
+   ],
+   "verification_evidence": [
+    "FILTER probe and core tests for explicit modes, brace alternatives, Unicode matching and invalid glob and regex recovery. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VIEW-901",
    "source": "docs/spec/12-views.md",
    "line": 290,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The regex parser supplies the invalid token range. The Qt model converts original UTF-8 bytes to UTF-16 editor offsets."
+   ],
+   "verification_evidence": [
+    "Regex span test and FILTER check an opening parenthesis after Cyrillic and a surrogate pair. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VIEW-902",
    "source": "docs/spec/12-views.md",
    "line": 291,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FilterBar exposes explicit Plain, Glob, Regex and Fuzzy modes and a case toggle. Invalid drafts preserve the previous rows."
+   ],
+   "verification_evidence": [
+    "FILTER probe and core tests for explicit modes, brace alternatives, Unicode matching and invalid glob and regex recovery. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VIEW-903",
    "source": "docs/spec/12-views.md",
    "line": 292,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FilterBar applies a 50 ms debounce and displays matches out of the eligible row count, excluding hidden items when hidden files are disabled."
+   ],
+   "verification_evidence": [
+    "FILTER checks the rendered count against the baseline. The fixture includes a hidden file. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VIEW-904",

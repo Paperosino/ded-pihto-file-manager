@@ -207,6 +207,7 @@ private:
     int m_viewModesRetries = 0;
     int m_columnsRow = -1;
     int m_columnsShown = 0;
+    int m_headerPrimary = -1;
     int m_headerRow = -1;
     QVariant m_headerIdentity;
     QString m_columnsSources;

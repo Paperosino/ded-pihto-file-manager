@@ -197,7 +197,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         (home / folder_name / ("z-file10.txt" if far else "file10.txt")).write_text("child identity, distinct from root file10.txt")
         if far:
             for index in range(100):
-                (home / folder_name / f"a{index:03d}.txt").write_text("scroll fixture")
+                item = home / folder_name / f"a{index:03d}.txt"
+                item.write_text("scroll fixture")
+                # End uses display order. Keep the sentinel last under mtime and name sorting.
+                os.utime(item, (1600000000 + index, 1600000000 + index))
     if os.environ.get("HICS_FM_SMOKE_COLUMNS") == "1" or os.environ.get("HICS_FM_SMOKE_VIEWMODES") == "1":
         # The view-mode probe opens this folder as a second Columns column and selects a
         # file row in it to get a preview. An empty folder is correct behaviour and would
@@ -361,6 +364,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         "HICS_FM_SMOKE_HEADER_GEOMETRY",
         "HICS_FM_SMOKE_SELECTION_HANDOFF",
         "HICS_FM_SMOKE_FILTER_RETAIN",
+        "HICS_FM_SMOKE_PATTERN",
         "HICS_FM_SMOKE_SELECTION_CONTEXT",
         "HICS_FM_SMOKE_SELECTION_MIXED",
         "HICS_FM_SMOKE_SELECTION_HIDDEN_BAND",

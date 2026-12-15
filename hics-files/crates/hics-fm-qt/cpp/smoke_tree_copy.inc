@@ -33,7 +33,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_COPY") == 1) {
         if (!folder || !view || !dialog || !destination || !job) {
             fail(762, "missing product objects"); return;
         }
-        if (folder->property("selectedCount").toInt() != 0) {
+        // Home intentionally selects the root folder before Right expands it.
+        // Only the subsequent nested selection must disappear from the root projection.
+        if (treeCopy.stage == 1) {
+            if (folder->property("selectedCount").toInt()!=1) { fail(763,"Home must select the first folder"); return; }
+        } else if (folder->property("selectedCount").toInt() != 0) {
             fail(763, "nested selection leaked into root model"); return;
         }
         auto key = [&](int code, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {

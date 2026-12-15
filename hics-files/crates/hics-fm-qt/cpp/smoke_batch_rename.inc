@@ -1080,6 +1080,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                     p.stage=-1; std::fprintf(stderr,"PASS: search limit and disabled content prompt\n");
                     QCoreApplication::exit(0); return;
                 }
+                auto* walkWarning = root->findChild<QQuickItem*>("searchFallback");
+                if (!result["partial"].toBool() || result["indexed"].toBool() || !walkWarning
+                    || !walkWarning->isVisible() || walkWarning->property("text").toString().isEmpty()) {
+                    fail("disabled index must disclose limited coverage"); return;
+                }
                 auto feedback = notice ? notice->property("text").toString() : QString();
                 feedback.remove(QChar(0x00a0)).remove(QChar(0x202f)).remove(' ').remove(',');
                 if (!result["limited"].toBool() || result["rows"].toArray().size()!=10000 ||
