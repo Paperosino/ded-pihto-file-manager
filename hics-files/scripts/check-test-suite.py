@@ -310,6 +310,23 @@ def source_contract(path: pathlib.Path, text: str) -> list[str]:
     return [f"{path}: {problem}" for problem in problems]
 
 
+def process_policy(path: pathlib.Path, source: str) -> list[str]:
+    banned = {
+        "REQ-I18N-035": r"\bsetlocale\s*\(",
+        "REQ-VFS-031": r"\b(?:IORING_SETUP_SQPOLL|setup_sqpoll|io_uring_setup_sqpoll)\b",
+    }
+    return [f"{path}: {rule} forbidden call or flag: {hit[0]}"
+            for rule, pattern in banned.items() if (hit := re.search(pattern, source))]
+
+
+def check_process_policy() -> list[str]:
+    sources = [*rust_files(), *sorted((ROOT / "qml").rglob("*.qml"))]
+    for suffix in ("*.cpp", "*.h", "*.inc", "*.c"):
+        sources.extend(CRATES.rglob(suffix))
+    return [problem for path in sources
+            for problem in process_policy(path.relative_to(ROOT), path.read_text(encoding="utf-8"))]
+
+
 def check_source_contracts() -> list[str]:
     paths = [*rust_files(), *sorted((ROOT / "qml").rglob("*.qml"))]
     large = [f"{path.relative_to(ROOT)}: ENG-010 fixture exceeds 64 KiB"
@@ -532,6 +549,26 @@ def check_single_command() -> list[str]:
     return problems
 
 
+# Disk-backed CI skips. An unrelated skip cannot replace a known missing fixture.
+CI_SKIPS = frozenset({
+    "a_copy_into_a_nearly_full_filesystem_still_finishes",
+    "an_absent_btime_is_absent_not_zero",
+    "a_tree_from_a_trashless_mount_is_copied_but_source_retained",
+    "thumbnails::space_tests::a_real_full_disk_yields_no_space",
+})
+
+
+def unexpected_skips(log: str, count: int) -> str:
+    names = set()
+    parts = re.split(r"^---- (.+?) stdout ----$", log, flags=re.MULTILINE)
+    for name, output in zip(parts[1::2], parts[2::2], strict=True):
+        if re.search(r"^SKIPPED (?!a_skip_is_counted:)", output, re.MULTILINE):
+            names.add(name)
+    if count > len(CI_SKIPS) or count != len(names) or not names <= CI_SKIPS:
+        return f"skipped={count}, baseline={len(CI_SKIPS)}, unexpected={sorted(names - CI_SKIPS)}"
+    return ""
+
+
 def measure_suite() -> tuple[int, float] | None:
     """Measure prebuild separately; retain all cargo-test wall time in the budget."""
     command = ["cargo", "test", "--workspace", "--locked", "--offline"]
@@ -565,6 +602,9 @@ def measure_suite() -> tuple[int, float] | None:
         print(result.stderr)
         return None
     print(f"INFO workspace passed={passed} skipped={skipped} failed={failed}")
+    if "--ci" in sys.argv and (reason := unexpected_skips(result.stdout, skipped)):
+        print(f"FAIL REQ-TEST-032 {reason}")
+        return None
     if failed or passed == 0:
         print(f"FAIL REQ-TEST-002 passed={passed}, failed={failed}")
         return None
@@ -601,6 +641,7 @@ def main() -> int:
         ("REQ-META-031 no owned handles in metadata", check_meta_types),
         ("REQ-ENG-006 unsafe confined to sys/", check_unsafe_confinement),
         ("Rust and QML source contracts", check_source_contracts),
+        ("REQ-I18N-035/REQ-VFS-031 process policy", check_process_policy),
         ("REQ-ENG-004/005/007/011 workspace rules", check_workspace_rules),
         ("REQ-ENG-008 file sizes", check_file_sizes),
         ("probes have distinct flags", check_probe_registry),

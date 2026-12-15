@@ -18,6 +18,27 @@ def result(passed=2, failed=0, ignored=0):
 
 
 class AuditTests(unittest.TestCase):
+    def test_process_policy_detects_locale_mutation_and_sqpoll(self):
+        for text, rule in [("::setlocale (LC_ALL, lang)", "I18N-035"),
+                           ("flags |= IORING_SETUP_SQPOLL", "VFS-031"),
+                           ("ring.setup_sqpoll(100)", "VFS-031")]:
+            with self.subTest(text=text):
+                self.assertIn(rule, audit.process_policy(Path("dummy"), text)[0])
+        self.assertEqual(audit.process_policy(Path("dummy"), "QLocale::system()"), [])
+
+
+    def test_workspace_skip_baseline_rejects_growth_and_substitution(self):
+        def sample(names):
+            return "".join(f"---- {name} stdout ----\nSKIPPED {name}: fixture unavailable\n" for name in names)
+        names = sorted(audit.CI_SKIPS)
+        self.assertEqual(audit.unexpected_skips(sample(names), len(names)), "")
+        self.assertEqual(audit.unexpected_skips(sample(names[:1]), 1), "")
+        self.assertEqual(audit.unexpected_skips("", 0), "")
+        self.assertTrue(audit.unexpected_skips(sample(names + ["new"]), len(names) + 1))
+        self.assertIn("new", audit.unexpected_skips(sample(["new"]), 1))
+        self.assertTrue(audit.unexpected_skips(sample(names), len(names) + 1))
+        self.assertTrue(audit.unexpected_skips("", 1), "ignored libtest case must fail CI")
+
     def test_assertions_distinguish_nested_commas_and_multiline_messages(self):
         fixture = r'''assert!(ok(1, "x,y"));
 assert!(matches!(value, Some((a,b))),);
