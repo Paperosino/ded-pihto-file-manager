@@ -45,7 +45,22 @@ assert!(false, r#"message with a comma, and brackets )"#);
         fn product() { unsafe
             { f() } } // unsafe
         """
-        self.assertEqual(audit.unsafe_sites(source), 2)
+        self.assertEqual(audit.unsafe_sites(source), 3)
+        injected = source.replace('extern "C++" {}', 'extern "C++" {} fn extra() { unsafe { op() } }')
+        self.assertEqual(audit.unsafe_sites(injected), 4)
+        self.assertEqual(audit.unsafe_sites('unsafe extern "C++" {}'), 1)
+
+    def test_source_contracts_reject_regressions(self):
+        for source in ('value.unwrap()', 'todo!()', 'thread::sleep(d)', 'Box::leak(x)',
+                       '#[cfg(test)] pub fn hidden() {}', '#[rustfmt::skip]', 'Command::new("/bin/sh")'):
+            self.assertTrue(audit.source_contract(Path("src/file.rs"), source), source)
+        self.assertFalse(audit.source_contract(Path("src/file.rs"), 'let s = "value.unwrap()";'))
+        for source in ('import Qt.labs.platform', 'FileDialog {}', 'eval(script)', 'console.log(x)',
+                       'required property int index', 'color: "#123456"',
+                       'Loader { sourceComponent: Image { asynchronous: true } }'):
+            self.assertTrue(audit.source_contract(Path("GalleryView.qml"), source), source)
+        self.assertFalse(audit.source_contract(Path("GalleryView.qml"),
+                         'Loader {\n asynchronous: true\n sourceComponent: Item {} }'))
 
     def test_qml_embedding_rejects_actual_resources_and_literals(self):
         cases = [

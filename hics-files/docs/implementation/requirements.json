@@ -2224,16 +2224,17 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 291,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Inventory skips complete test and bridge items rather than truncating mixed files. Only the two named sys and ffi directories are exempt.",
-    "[4a6733b] ['mkdir, openat and fstatvfs now live in sys/ as thin wrappers; renameat2, hardlink, xattr and copy_metadata calls still sit outside it.']"
+    "Handwritten native operations live in backend-local/src/sys or use safe rustix APIs. Trash fixtures set HOME only on spawned children.",
+    "[Historical] Inventory skips complete test and bridge items rather than truncating mixed files. Only the two named sys and ffi directories are exempt.",
+    "[Historical] [4a6733b] ['mkdir, openat and fstatvfs now live in sys/ as thin wrappers; renameat2, hardlink, xattr and copy_metadata calls still sit outside it.']"
    ],
    "verification_evidence": [
-    "test_mixed_bridge_and_test_items_do_not_hide_production_unsafe and check-test-suite.py inventory. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md.",
-    "[4a6733b] ['The audit counts 62 remaining unsafe sites in production code, down from the previous spread; three files now have none.']"
-   ],
-   "remaining": "89 lexical unsafe sites outside permitted layers. Not a compiler-level inventory."
+    "check_unsafe_confinement scans production, build and test Rust including mixed bridge modules. Regression tests exercise violations. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md.",
+    "[Historical] test_mixed_bridge_and_test_items_do_not_hide_production_unsafe and check-test-suite.py inventory. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md.",
+    "[Historical] [4a6733b] ['The audit counts 62 remaining unsafe sites in production code, down from the previous spread; three files now have none.']"
+   ]
   },
   {
    "id": "REQ-ENG-007",
@@ -2301,9 +2302,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 295,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The checked-in tests/fixtures input is a fixed external-reference SVG. Large test data are not stored there."
+   ],
+   "verification_evidence": [
+    "Fixture inventory and a 64 KiB file-size gate for crate and workspace fixtures. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-011",
@@ -2350,27 +2355,39 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 350,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Workspace rustfmt configuration applies without skip attributes."
+   ],
+   "verification_evidence": [
+    "cargo fmt --all -- --check and Rust source contracts. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-014",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 351,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Workspace rustfmt configuration applies without skip attributes."
+   ],
+   "verification_evidence": [
+    "cargo fmt --all -- --check and Rust source contracts. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-015",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 352,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Stable 1.85.0 toolchain builds the application and checks every workspace target."
+   ],
+   "verification_evidence": [
+    "Locked offline build and all-feature all-target Clippy with warnings denied. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-016",
@@ -2386,9 +2403,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 417,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Stable 1.85.0 toolchain builds the application and checks every workspace target."
+   ],
+   "verification_evidence": [
+    "Locked offline build and all-feature all-target Clippy with warnings denied. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-018",
@@ -2422,18 +2443,26 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 436,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Library paths propagate errors without unwrap, expect or panic macros. Test doubles are separate."
+   ],
+   "verification_evidence": [
+    "Workspace Clippy and source review of panic and unreachable sites. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-022",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 437,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Library paths propagate errors without unwrap, expect or panic macros. Test doubles are separate."
+   ],
+   "verification_evidence": [
+    "Workspace Clippy and source review of panic and unreachable sites. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-023",
@@ -2503,18 +2532,26 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 445,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Rust uses owned resources, argv-based child execution and event-driven waits."
+   ],
+   "verification_evidence": [
+    "Source contracts scan leak primitives, shell invocations and thread sleeps across crates. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-031",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 446,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Rust uses owned resources, argv-based child execution and event-driven waits."
+   ],
+   "verification_evidence": [
+    "Source contracts scan leak primitives, shell invocations and thread sleeps across crates. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-032",
@@ -2530,9 +2567,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 448,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Rust uses owned resources, argv-based child execution and event-driven waits."
+   ],
+   "verification_evidence": [
+    "Source contracts scan leak primitives, shell invocations and thread sleeps across crates. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-034",
@@ -2674,9 +2715,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 551,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Workspace lint inheritance denies missing API docs and broken intra-doc links."
+   ],
+   "verification_evidence": [
+    "Locked workspace cargo doc --no-deps. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-050",
@@ -2737,18 +2782,26 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 563,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Crate sources use named module files within the three-level limit."
+   ],
+   "verification_evidence": [
+    "Source contracts inspect module file names and depth from src. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-057",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 564,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Crate sources use named module files within the three-level limit."
+   ],
+   "verification_evidence": [
+    "Source contracts inspect module file names and depth from src. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-058",
@@ -2863,27 +2916,39 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 703,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "QML routes operations through application models without platform imports, direct file dialogs or runtime code evaluation."
+   ],
+   "verification_evidence": [
+    "QML source contracts plus live GUI smoke tests. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-071",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 704,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "QML routes operations through application models without platform imports, direct file dialogs or runtime code evaluation."
+   ],
+   "verification_evidence": [
+    "QML source contracts plus live GUI smoke tests. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-072",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 705,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "QML routes operations through application models without platform imports, direct file dialogs or runtime code evaluation."
+   ],
+   "verification_evidence": [
+    "QML source contracts plus live GUI smoke tests. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-073",
@@ -2926,18 +2991,26 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 738,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Model consumers bind component scope explicitly and avoid console logging in delegates."
+   ],
+   "verification_evidence": [
+    "Source contracts check Bound and reject console.log/debug. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-078",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 739,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Model consumers bind component scope explicitly and avoid console logging in delegates."
+   ],
+   "verification_evidence": [
+    "Source contracts check Bound and reject console.log/debug. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-079",
@@ -3016,9 +3089,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 756,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileDelegate detail cells and GalleryView thumbnail Loaders instantiate asynchronously."
+   ],
+   "verification_evidence": [
+    "Loader checks plus header geometry and gallery probes with actual images. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-088",
@@ -3052,9 +3129,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 765,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "HicsBlob shadow derives from the theme, including its opacity."
+   ],
+   "verification_evidence": [
+    "QML color guard, membrane and menu rendering probes. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-092",
@@ -3205,9 +3286,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 886,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Invalid filename bytes are generated at runtime by fixtures including scripts/batch-rename-smoke.py."
+   ],
+   "verification_evidence": [
+    "Strict UTF-8 decode of git ls-files -z and inspection of raw-byte fixtures. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-109",
@@ -17792,9 +17877,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 292,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Private helpers remain internal to unit tests without cfg(test) public function exports."
+   ],
+   "verification_evidence": [
+    "Rust source review and a synthetic export rejected by the source gate. See docs/implementation/SYSCALL_BOUNDARY_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-TEST-029",

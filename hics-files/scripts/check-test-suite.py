@@ -234,49 +234,103 @@ def check_meta_types() -> list[str]:
     return problems
 
 
-# Lexical inventory, not expansion of macros. Skip only complete test items and
-# bridge modules, never the rest of a mixed source file.
+# Lexical inventory. Mask literals and comments before inspecting bridge boundaries.
 _RUST_LITERAL = re.compile(
     r'//[^\n]*|/\*.*?\*/|\br(\#*)".*?"\1|"(?:\\.|[^"\\])*"|\x27(?:\\.|[^\x27\\])\x27',
     re.S,
 )
-_EXEMPT_ITEM = re.compile(
-    r'#\[\s*(?:cfg\(\s*test\s*\)|(?:cxx_qt|cxx)::bridge(?:\([^]]*\))?)\s*\]'
-    r'\s*(?:#\[[^]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:mod|fn|async fn)\s+\w+[^;{]*[;{]'
+_BRIDGE = re.compile(
+    r'#\[\s*(?:cxx_qt|cxx)::bridge(?:\([^]]*\))?\s*\]'
+    r'\s*(?:#\[[^]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{'
 )
 
 
 def unsafe_sites(text: str) -> int:
-    code = _RUST_LITERAL.sub(" ", text)
-    start = count = 0
-    for item in _EXEMPT_ITEM.finditer(code):
-        if item.start() < start:
-            continue
-        end = item.end()
-        if code[end - 1] == "{":
-            depth = 1
-            while end < len(code) and depth:
-                depth += (code[end] == "{") - (code[end] == "}")
-                end += 1
-            if depth:
-                continue
-        count += len(re.findall(r"\bunsafe\b", code[start:item.start()]))
-        start = end
-    return count + len(re.findall(r"\bunsafe\b", code[start:]))
+    def keep_abi(match):
+        return match[0] if match[0] in ('"C++"', '"RustQt"') else " "
+
+    code = _RUST_LITERAL.sub(keep_abi, text)
+    count = len(re.findall(r"\bunsafe\b", code))
+    # Only the declaration of a generated bridge is exempt, never a handwritten
+    # unsafe block inside the module. Include unit and integration test sources.
+    for item in _BRIDGE.finditer(code):
+        depth = 1
+        for token in re.compile(r'[{}]|\bunsafe\s+extern\s+"(?:C\+\+|RustQt)"\s*(?=\{)').finditer(code, item.end()):
+            if token[0] == "{":
+                depth += 1
+            elif token[0] == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            elif depth == 1:
+                count -= 1
+    return count
+
+
+def source_contract(path: pathlib.Path, text: str) -> list[str]:
+    """Fast lexical guards for the Rust/QML boundary, supplemented by runtime probes."""
+    problems: list[str] = []
+    if path.suffix == ".rs":
+        if path.name == "mod.rs":
+            problems.append("ENG-056 legacy mod.rs")
+        if "src" in path.parts and len(path.parts) - path.parts.index("src") - 1 > 3:
+            problems.append("ENG-057 module path deeper than three")
+        code = _RUST_LITERAL.sub(" ", text)
+        rules = {
+            "TEST-028 test-only public function": r"#\s*\[\s*cfg\s*\(\s*test\s*\)\s*\]\s*pub\s+(?:async\s+)?fn\b",
+            "ENG-014 formatter bypass": r"rustfmt\s*::\s*skip",
+            "ENG-021 unchecked extraction": r"\.\s*(?:expect|unwrap)\s*\(",
+            "ENG-030 leaked ownership": r"\b(?:mem::forget|Box::leak|ManuallyDrop)\b",
+            "ENG-033 blocking sleep": r"\bthread\s*::\s*sleep\s*\(",
+        }
+        if "src" in path.parts:
+            rules["ENG-022 unfinished or panicking path"] = r"\b(?:todo|unimplemented|panic)\s*!"
+        if re.search(r'Command::new\(\s*"(?:/[^"]*/)?(?:ba|da|z)?sh"\s*\)', text):
+            problems.append("ENG-031 shell interpreter")
+    else:
+        code = strip_comments(text)
+        rules = {
+            "ENG-070 platform import": r"\bimport\s+Qt\.labs\.platform\b",
+            "ENG-071 direct IO": r"\b(?:XMLHttpRequest|FileDialog|FolderListModel|Qt\.openUrlExternally)\b",
+            "ENG-072 runtime evaluation": r"\b(?:Qt\.createQmlObject|eval)\s*\(",
+            "ENG-078 hot logging": r"\bconsole\.(?:debug|log)\s*\(",
+        }
+        if path.name != "Theme.qml":
+            rules["ENG-091 component color literal"] = r"""Qt\.rgba\s*\(|["']#[a-fA-F0-9]{6,8}["']"""
+        if re.search(r"\brequired\s+property\b|\bmodel\b", code) and not re.search(
+            r"(?m)^\s*pragma\s+ComponentBehavior:\s*Bound\s*$", code
+        ):
+            problems.append("ENG-077 missing Bound")
+        if path.name in ("FileDelegate.qml", "GalleryView.qml"):
+            for loader in re.split(r"\bLoader\s*\{", code)[1:]:
+                # An asynchronous Image nested in a synchronous Loader is not enough.
+                if not re.search(r"(?m)^\s*asynchronous:\s*true\b", loader.split("{", 1)[0]):
+                    problems.append("ENG-087 synchronous delegate Loader")
+    problems.extend(rule for rule, pattern in rules.items() if re.search(pattern, code))
+    return [f"{path}: {problem}" for problem in problems]
+
+
+def check_source_contracts() -> list[str]:
+    paths = [*rust_files(), *sorted((ROOT / "qml").rglob("*.qml"))]
+    large = [f"{path.relative_to(ROOT)}: ENG-010 fixture exceeds 64 KiB"
+             for base in (ROOT / "tests/fixtures", *CRATES.glob("*/tests/fixtures"))
+             for path in base.rglob("*") if path.is_file() and path.stat().st_size > 65536]
+    return large + [problem for path in paths
+            for problem in source_contract(path.relative_to(ROOT), path.read_text(encoding="utf-8"))]
 
 
 def check_unsafe_confinement() -> list[str]:
-    """REQ-ENG-006. Report even if migration is incomplete."""
-    count = 0
+    """REQ-ENG-006. Enforce the syscall boundary on all workspace Rust files."""
+    problems = []
     for path in rust_files():
         relative = path.relative_to(CRATES)
-        if "tests" in relative.parts or relative.name == "tests.rs":
-            continue
         if relative.parts[:3] in (("hics-fm-backend-local", "src", "sys"),
                                   ("hics-fm-meta", "src", "ffi")):
             continue
-        count += unsafe_sites(path.read_text(encoding="utf-8"))
-    return [f"{count} unsafe sites outside permitted layers in production code"] if count else []
+        sites = unsafe_sites(path.read_text(encoding="utf-8"))
+        if sites:
+            problems.append(f"{relative}: {sites} unsafe sites outside permitted layers")
+    return problems
 
 
 def embeds_qml(text: str, suffix: str) -> bool:
@@ -546,6 +600,7 @@ def main() -> int:
         ("no silently discarded writes", check_discarded_writes),
         ("REQ-META-031 no owned handles in metadata", check_meta_types),
         ("REQ-ENG-006 unsafe confined to sys/", check_unsafe_confinement),
+        ("Rust and QML source contracts", check_source_contracts),
         ("REQ-ENG-004/005/007/011 workspace rules", check_workspace_rules),
         ("REQ-ENG-008 file sizes", check_file_sizes),
         ("probes have distinct flags", check_probe_registry),
@@ -556,7 +611,6 @@ def main() -> int:
         problems = check()
         if problems and (
             name.startswith("REQ-TEST-006")
-            or name.startswith("REQ-ENG-006")
             or name.startswith("probes have")
         ):
             # Reported, not enforced: the debt is real and the count is the honest measure.
