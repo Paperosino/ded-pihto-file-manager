@@ -9,7 +9,11 @@ use std::{
     path::Path,
     time::Duration,
 };
-struct SpaceProbe(Option<hics_fm_vfs::FilesystemSpace>, Option<std::io::ErrorKind>);
+struct SpaceProbe(
+    Option<hics_fm_vfs::FilesystemSpace>,
+    Option<std::io::ErrorKind>,
+    Option<std::sync::atomic::AtomicUsize>,
+);
 impl VfsBackend for SpaceProbe {
     fn filesystem_space(
         &self,
@@ -20,6 +24,15 @@ impl VfsBackend for SpaceProbe {
             dyn std::future::Future<Output = Result<hics_fm_vfs::FilesystemSpace, VfsError>> + Send,
         >,
     > {
+        if self
+            .2
+            .as_ref()
+            .is_some_and(|calls| calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed) > 0)
+        {
+            return Box::pin(async {
+                Err(VfsError::Unsupported { op: "filesystem_space", scheme: "test" })
+            });
+        }
         let result = match self.1 {
             Some(kind) => Err(VfsError::Io { source: std::io::Error::from(kind), uri: None }),
             None => self.0.ok_or(VfsError::Unsupported { op: "filesystem_space", scheme: "test" }),
@@ -576,15 +589,35 @@ async fn space_confirmation_precedes_mutations_and_read_only_cannot_be_overridde
         read_only: false,
         max_name_bytes: Some(255),
     };
+    let stale = SpaceProbe(Some(low), None, Some(std::sync::atomic::AtomicUsize::new(0)));
+    let stopped = run_batch(
+        &engine,
+        &stale,
+        capture_sources(vec![uri(&source)?]).await,
+        uri(&target)?,
+        OpContext::new(DirGeneration(1)),
+        BatchOptions { allow_low_space: true, ..BatchOptions::default() },
+        &mut |_| {},
+    )
+    .await;
+    assert_eq!(
+        (stopped.phase, stopped.processed),
+        (5, 0),
+        "failed recheck must block publication despite consent"
+    );
+    assert_eq!(stopped.space_warning_kind, "unreadable", "distinguish unknown capacity");
+    assert_eq!(std::fs::read_dir(&target)?.count(), 0, "no file before a successful recheck");
     for (space, allow, phase) in [
         (Some(low), false, 6),
         (Some(FilesystemSpace { available_bytes: 4096, ..low }), false, 6),
-        (None, false, 6),
+        // REQ-OPS-953. Consent to low space cannot authorize an unknown volume.
+        (None, false, 5),
+        (None, true, 5),
         (Some(FilesystemSpace { read_only: true, ..low }), true, 5),
     ] {
         let report = run_batch(
             &engine,
-            &SpaceProbe(space, None),
+            &SpaceProbe(space, None, None),
             capture_sources(vec![uri(&source)?]).await,
             uri(&target)?,
             OpContext::new(DirGeneration(1)),
@@ -595,6 +628,11 @@ async fn space_confirmation_precedes_mutations_and_read_only_cannot_be_overridde
         assert_eq!((report.phase, report.processed, report.copied), (phase, 0, 0));
         assert_eq!(std::fs::read_dir(&target)?.count(), 0);
         assert_eq!(std::fs::metadata(temp.path().join("state/undo.jsonl"))?.len(), 0);
+        if space.is_none() {
+            assert_eq!(report.space_warning_kind, "unreadable", "identify the measurement error");
+            assert_ne!(report.copy_safety, "direct", "no direct fallback without a measurement");
+            assert!(!report.error.is_empty(), "preserve the capacity failure");
+        }
         if let Some(space) = space.filter(|space| !space.read_only) {
             assert_eq!(
                 (report.required_bytes, report.available_bytes),
@@ -614,7 +652,7 @@ async fn space_confirmation_precedes_mutations_and_read_only_cannot_be_overridde
     {
         let report = run_batch(
             &engine,
-            &SpaceProbe(None, Some(std::io::ErrorKind::NotADirectory)),
+            &SpaceProbe(None, Some(std::io::ErrorKind::NotADirectory), None),
             capture_sources(vec![uri(&source)?]).await,
             uri(&target)?,
             OpContext::new(DirGeneration(2)),
@@ -628,7 +666,7 @@ async fn space_confirmation_precedes_mutations_and_read_only_cannot_be_overridde
     }
     let report = run_batch(
         &engine,
-        &SpaceProbe(Some(low), None),
+        &SpaceProbe(Some(low), None, None),
         capture_sources(vec![uri(&source)?]).await,
         uri(&target)?,
         OpContext::new(DirGeneration(2)),
@@ -939,7 +977,7 @@ async fn captured_sources_reject_replacement_and_missing_identity_even_with_spac
     for allow in [false, true] {
         let report = run_batch(
             &engine,
-            &SpaceProbe(None, None),
+            &SpaceProbe(None, None, None),
             captured.clone(),
             uri(&target)?,
             OpContext::new(DirGeneration(1)),

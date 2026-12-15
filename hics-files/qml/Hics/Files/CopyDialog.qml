@@ -363,9 +363,7 @@ Dialog {
                 text: dialog.report.spaceWarningKind === "short"
                     ? qsTr("Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?")
                         .arg(dialog.sizeText(dialog.report.requiredBytes)).arg(dialog.sizeText(dialog.report.availableBytes))
-                    : dialog.report.spaceWarningKind === "unreadable"
-                        ? qsTr("Free space could not be measured. The copy will write directly, which is not safe against interruption. Continue?")
-                        : qsTr("The size of every file could not be determined, so free space is no guarantee. Continue?")
+                    : qsTr("The size of every file could not be determined, so free space is no guarantee. Continue?")
             }
             // Only the case the mode label does not cover: the sizes were unknown, so the
             // copy proceeds without a space guarantee. Repeating the numbers here would show
@@ -380,7 +378,7 @@ Dialog {
                 Accessible.role: Accessible.AlertMessage
                 text: qsTr("The size of every file could not be determined, so free space is no guarantee. Continue?")
             }
-            Label { Layout.fillWidth: true; visible: dialog.report.error.length > 0; text: dialog.report.error; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
+            Label { Layout.fillWidth: true; visible: dialog.report.error.length > 0; text: dialog.report.spaceWarningKind === "unreadable" ? qsTr("Copy stopped because free space could not be measured.") : dialog.report.error; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
             Label { Layout.fillWidth: true; visible: dialog.report.truncated; text: qsTr("The first 200 results are shown. Totals include every processed item."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             ListView {
                 id: results

@@ -2226,11 +2226,14 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
+    "Inventory skips complete test and bridge items rather than truncating mixed files. Only the two named sys and ffi directories are exempt.",
     "[4a6733b] ['mkdir, openat and fstatvfs now live in sys/ as thin wrappers; renameat2, hardlink, xattr and copy_metadata calls still sit outside it.']"
    ],
    "verification_evidence": [
+    "test_mixed_bridge_and_test_items_do_not_hide_production_unsafe and check-test-suite.py inventory. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md.",
     "[4a6733b] ['The audit counts 62 remaining unsafe sites in production code, down from the previous spread; three files now have none.']"
-   ]
+   ],
+   "remaining": "89 lexical unsafe sites outside permitted layers. Not a compiler-level inventory."
   },
   {
    "id": "REQ-ENG-007",
@@ -10999,16 +11002,18 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
+    "No publication on an unmeasured destination. Direct publication preserves errno and reports a published failure.",
     "crates/hics-fm-backend-local/src/copy.rs + hics-fm-vfs/src/copy.rs: explicit single regular-file copy, O_TMPFILE/linkat no-clobber publication, reflink/CFR/sendfile/buffer chain, sparse extents, selected mode/times, strict durability result boundary. See docs/implementation/COPY.md.",
     "OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
     "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open."
    ],
    "verification_evidence": [
+    "Guest ext4 exhaustion left a zero-byte published file. Source and preexisting sentinel survived. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md.",
     "87 workspace tests PASS; real-file copy integrations and deterministic cancellation/source-target-parent substitution tests; explicit sendfile/buffer tests. No hardware cancellation/performance/power-loss acceptance.",
     "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
     "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance."
    ],
-   "remaining": "Only mkdir/rename and single regular-file copy are journaled. Explicit limited xattr/SELinux-capability warning policy and durable CLI/GUI warning history now work; full user metadata default/security semantics, ACL degradation, owner/special bits/hardlinks, directory ACLs, copy/paste UI/clipboard, recursion, named-temp fallback, batch/priority/byte credits, live progress/conflicts/resume/Undo, rotation/retention, automatic recovery, large-history UI and native FS/power-loss/performance acceptance remain incomplete."
+   "remaining": "The direct mode mandated by OPS-947 exposes the final name before all bytes are written. Interrupted direct publication conflicts with the unconditional final-name guarantee."
   },
   {
    "id": "REQ-OPS-002",
@@ -12339,10 +12344,10 @@
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
-    "[ops-952] run_batch re-measures the destination space as it runs: core::batch_space decides per element, an element larger than what is left stops the batch, and an unmeasured disk is reported as unknown rather than room. A batch the user explicitly allowed to proceed ignores the re-check, so the confirmation is not overruled."
+    "[ops-952] run_batch re-measures the destination space as it runs: core::batch_space decides per element, an element larger than what is left stops the batch, and an unmeasured disk is reported as unknown rather than room. Every entry is rechecked, including zero-byte entries and confirmed batches. Consent covers measured low space only. Failure to measure or a read-only remount stops the batch."
    ],
    "verification_evidence": [
-    "[ops-952] copy_space::batch_tests (5): an element that no longer fits stops the batch, a large element is checked between intervals, an exact fit proceeds, an unmeasured disk is unknown, and a zero interval does not panic. copy_job tests assert the batch issues more than one space measurement."
+    "[ops-952] copy_space::batch_tests (5): an element that no longer fits stops the batch, a large element is checked between intervals, an exact fit proceeds, an unmeasured disk is unknown, and a zero interval does not panic. space_confirmation_precedes_mutations_and_read_only_cannot_be_overridden injects a successful forecast followed by an unavailable measurement despite prior consent, checking the empty destination and journal."
    ]
   },
   {
@@ -12352,9 +12357,10 @@
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
-    "[ops-944] the figure comes from statvfs on the target directory; an unmeasurable filesystem yields ModeReason::SpaceUnknown, which selects the marked direct path rather than claiming safety."
+    "Failed capacity measurement stops initial and repeated admission. Only measured scarcity can select direct mode."
    ],
    "verification_evidence": [
+    "an_unmeasured_disk_does_not_claim_safety, missing parent integration and space-warning GUI probe. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md.",
     "[ops-944] copy_space::tests::an_unmeasured_disk_does_not_claim_safety; it fails when the unknown case is treated as roomy."
    ]
   },
@@ -17410,9 +17416,10 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "scripts/check-test-suite.py measure_suite separates build then measures workspace; main fails only elapsed>60"
+    "scripts/test_level.py times the isolated T0 after prebuild with a 20 second gate, separate from the workspace budget."
    ],
    "verification_evidence": [
+    "Local check-test-suite.py exercises both budgets. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md.",
     "/tmp/hics-next-confirm-tests.log per-binary durations are not an end-to-end reference-hardware T0 measurement"
    ],
    "previous_evidence": {
@@ -17433,7 +17440,8 @@
     "missing_assertions": [
      "Separate T0 wall time on documented 8-core reference runner, asserted <=20s"
     ]
-   }
+   },
+   "remaining": "Reference CI hardware timing is still outstanding."
   },
   {
    "id": "REQ-TEST-003",
@@ -18590,9 +18598,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 270,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Raster decoder normalizes sRGB, RGBA8. TMS publication rewrites chunks including sniffed source MIME and explicit sRGB, never ICC. Current producers write normal and large."
+   ],
+   "verification_evidence": [
+    "Gallery reads both published files and verifies CRCs, bit depth, color marker, dimensions and all five required tags against the source. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-002",
@@ -18631,9 +18643,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 272,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Raster decoder normalizes sRGB, RGBA8. TMS publication rewrites chunks including sniffed source MIME and explicit sRGB, never ICC. Current producers write normal and large."
+   ],
+   "verification_evidence": [
+    "Gallery reads both published files and verifies CRCs, bit depth, color marker, dimensions and all five required tags against the source. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-004",
@@ -19049,9 +19065,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 440,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Eviction requires matching private evidence and Software. Foreign entries do not become victims to meet a budget."
+   ],
+   "verification_evidence": [
+    "eviction_requires_both_matching_index_and_software and shared_budget_never_replaces_a_foreign_entry. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-024",
@@ -19067,18 +19087,26 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 570,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Gallery subscribers share one in-flight URI. Both raster sizes come from that job, with no independent normal worker."
+   ],
+   "verification_evidence": [
+    "three_subscriptions_one_dispatch, running_work_survives_cancellation_and_serves_late_subscribers and actual_decoder_classes_and_live_policy. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-026",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 571,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Gallery subscribers share one in-flight URI. Both raster sizes come from that job, with no independent normal worker."
+   ],
+   "verification_evidence": [
+    "three_subscriptions_one_dispatch, running_work_survives_cancellation_and_serves_late_subscribers and actual_decoder_classes_and_live_policy. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-027",
@@ -19094,9 +19122,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 573,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Fresh pixel surface and allowlisted PNG chunks. Source text, EXIF, ICC and unknown chunks are discarded."
+   ],
+   "verification_evidence": [
+    "annotation_discards_private_chunks_and_replaces_color_metadata injects six private chunks, gallery checks the actual output chunk set. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-029",
@@ -19112,27 +19144,39 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 575,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Queued work checks receiver count before dispatch under the admission lock. Running work owns its cancellation token. Stale Qt replies are ignored."
+   ],
+   "verification_evidence": [
+    "running_work_survives_cancellation_and_serves_late_subscribers synchronizes at worker entry, cancels the last waiter then verifies two later subscribers get the original result. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-031",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 576,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Deadline covers queue and child lifetime. The guard kills the private process group and waits for the child. Production decoder cannot fork under seccomp."
+   ],
+   "verification_evidence": [
+    "blocked_helper_is_killed_and_reaped_at_deadline and real_helper_denies_file_network_and_process_creation. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-032",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 866,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "QImageReader header dimensions and widened pixel product are checked before read. Qt also applies an allocation limit."
+   ],
+   "verification_evidence": [
+    "real_helper_rejects_active_content_archives_and_oversized_headers rejects 100000 by 100000 BMP with image_too_large. Output bounds checked independently. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-033",
@@ -19166,9 +19210,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 870,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Only raster formats enter image decode. No SVG resource resolution, office app, archive extraction or desktop command dispatch. Unsupported input falls back to an icon."
+   ],
+   "verification_evidence": [
+    "Real helper negative fixtures and strace on SVG, DOCM signature, desktop entry, sparse ZIP signature and huge BMP. No external executables and 311296 bytes read from the 1 GiB sparse archive. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-037",
@@ -19211,9 +19259,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 875,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Only raster formats enter image decode. No SVG resource resolution, office app, archive extraction or desktop command dispatch. Unsupported input falls back to an icon."
+   ],
+   "verification_evidence": [
+    "Real helper negative fixtures and strace on SVG, DOCM signature, desktop entry, sparse ZIP signature and huge BMP. No external executables and 311296 bytes read from the 1 GiB sparse archive. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-042",
@@ -19229,9 +19281,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 877,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Only raster formats enter image decode. No SVG resource resolution, office app, archive extraction or desktop command dispatch. Unsupported input falls back to an icon."
+   ],
+   "verification_evidence": [
+    "Real helper negative fixtures and strace on SVG, DOCM signature, desktop entry, sparse ZIP signature and huge BMP. No external executables and 311296 bytes read from the 1 GiB sparse archive. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-044",
@@ -19247,9 +19303,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 879,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Only raster formats enter image decode. No SVG resource resolution, office app, archive extraction or desktop command dispatch. Unsupported input falls back to an icon."
+   ],
+   "verification_evidence": [
+    "Real helper negative fixtures and strace on SVG, DOCM signature, desktop entry, sparse ZIP signature and huge BMP. No external executables and 311296 bytes read from the 1 GiB sparse archive. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-046",
@@ -19265,27 +19325,39 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1125,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Command spawns the standalone decoder with an owned file on stdin. Source paths never appear in the helper arguments. No pre_exec."
+   ],
+   "verification_evidence": [
+    "strace of five real helper calls shows clone3 followed by execve, raster mode flag only, input on fd 0. Protocol and changed-source tests. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-048",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1126,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Command spawns the standalone decoder with an owned file on stdin. Source paths never appear in the helper arguments. No pre_exec."
+   ],
+   "verification_evidence": [
+    "strace of five real helper calls shows clone3 followed by execve, raster mode flag only, input on fd 0. Protocol and changed-source tests. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-049",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1127,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Command spawns the standalone decoder with an owned file on stdin. Source paths never appear in the helper arguments. No pre_exec."
+   ],
+   "verification_evidence": [
+    "strace of five real helper calls shows clone3 followed by execve, raster mode flag only, input on fd 0. Protocol and changed-source tests. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-050",
@@ -19301,36 +19373,52 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1129,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The preview helper uses bwrap --unshare-all where available. No unsandboxed retry of a failed decode."
+   ],
+   "verification_evidence": [
+    "strace of QuickView text and image shows new user, mount, network, IPC and PID namespaces and execve of /app/hics-fm-preview. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-052",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1130,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Default-deny seccomp blocks file open, socket, exec, process creation and tracing. Failed filter installation now prevents decoding. Ambient descriptors closed before reading input."
+   ],
+   "verification_evidence": [
+    "real_helper_denies_file_network_and_process_creation checks actual syscall denial. Filter allowlist reviewed separately. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-053",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1131,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Helper limits AS, CPU, FSIZE and CORE before Qt. Lowers priority to nice 10 or lower scheduling priority and idle I/O."
+   ],
+   "verification_evidence": [
+    "Isolation self-test reads back all four hard limits, getpriority and ioprio_get before installing seccomp. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-054",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1132,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Deadline covers queue and child lifetime. The guard kills the private process group and waits for the child. Production decoder cannot fork under seccomp."
+   ],
+   "verification_evidence": [
+    "blocked_helper_is_killed_and_reaped_at_deadline and real_helper_denies_file_network_and_process_creation. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-055",
@@ -19346,9 +19434,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1134,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Default-deny seccomp blocks file open, socket, exec, process creation and tracing. Failed filter installation now prevents decoding. Ambient descriptors closed before reading input."
+   ],
+   "verification_evidence": [
+    "real_helper_denies_file_network_and_process_creation checks actual syscall denial. Filter allowlist reviewed separately. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-057",
@@ -19373,9 +19465,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1216,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Helper limits AS, CPU, FSIZE and CORE before Qt. Lowers priority to nice 10 or lower scheduling priority and idle I/O."
+   ],
+   "verification_evidence": [
+    "Isolation self-test reads back all four hard limits, getpriority and ioprio_get before installing seccomp. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-060",
@@ -19409,9 +19505,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1220,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Sliding per-parent 60 second window admits at most 200 source generations. Hits bypass admission. Directory map capped at 512 active windows."
+   ],
+   "verification_evidence": [
+    "rolling_window_is_per_directory checks 200, 201, distinct directory and exact expiration. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-064",
@@ -19445,9 +19545,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1313,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "File lists use Qt Quick scene graph delegates."
+   ],
+   "verification_evidence": [
+    "Source inventory across crates and qml found no QQuickPaintedItem. Gallery and details smoke renders. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-068",
@@ -19472,9 +19576,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1451,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "QuickView opens inside the current window. Its content is captured via the existing window content item."
+   ],
+   "verification_evidence": [
+    "QuickView smoke sends Space, checks the opened overlay and captures text and image from the same root. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-071",
@@ -19598,18 +19706,26 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1531,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Fingerprint checks compare the retained descriptor and reopened no-follow name after helper output. Empty input rejected before helper and cache."
+   ],
+   "verification_evidence": [
+    "empty_source_and_changed_observation_do_not_launch_helpers and disk_hit_redecodes_cached_raster_and_edits_replacements_and_hostile_idat_miss. Deterministic change between observations. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-085",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1532,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Fingerprint checks compare the retained descriptor and reopened no-follow name after helper output. Empty input rejected before helper and cache."
+   ],
+   "verification_evidence": [
+    "empty_source_and_changed_observation_do_not_launch_helpers and disk_hit_redecodes_cached_raster_and_edits_replacements_and_hostile_idat_miss. Deterministic change between observations. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-086",
@@ -19625,18 +19741,26 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1534,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Unavailable cache leaves the decoded bitmap available in memory."
+   ],
+   "verification_evidence": [
+    "Gallery on an empty read-only bind mount asserts main and ribbon pixels, refresh and empty cache on exit. Three consecutive passes after a separate exit timeout. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-088",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 1535,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Cache no-space errors use a once-per-directory report and never enter the negative decode branch. Memory result remains independent."
+   ],
+   "verification_evidence": [
+    "Guest ext4 exhaustion a_real_full_disk_yields_no_space, a_full_disk_is_logged_once_per_directory and inspection of publish_shared. UI fallback separately exercised with read-only cache. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-THM-089",

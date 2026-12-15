@@ -225,7 +225,8 @@ pub(super) async fn run_batch(
     report.bytes_total = estimate_bytes(sizes.iter().copied(), 1);
     // A full-data estimate is deliberately conservative for sparse files/reflinks.
     // It is neither a reservation nor a bound on metadata/quota usage.
-    let mut max_name_bytes = usize::MAX;
+    const READ_ONLY: &str = "Файловая система назначения доступна только для чтения.";
+    let max_name_bytes;
     let space = preflight_step(
         &context,
         || mounts.preflight(&target, &context, |ctx| backend.filesystem_space(&target, ctx)),
@@ -251,7 +252,7 @@ pub(super) async fn run_batch(
                 .unwrap_or(usize::MAX);
             if space.read_only {
                 report.phase = 5;
-                report.error = "Файловая система назначения доступна только для чтения.".into();
+                report.error = READ_ONLY.into();
                 return report;
             }
             report.available_bytes = Some(space.available_bytes);
@@ -287,8 +288,9 @@ pub(super) async fn run_batch(
         Err(error) => {
             // REQ-OPS-953: an unmeasured filesystem is reported, not assumed to be roomy.
             report.space_warning_kind = "unreadable".into();
-            report.copy_safety = "direct".into();
-            let _ = &error;
+            report.phase = 5;
+            report.error = error.to_string();
+            return report;
         },
     }
     if preflight_step(&context, || async { Ok(()) }, &mut report, &mut last, progress)
@@ -312,7 +314,6 @@ pub(super) async fn run_batch(
     // re-measured as the batch proceeds, and an element that no longer fits stops it with an
     // honest report instead of a run of identical failures.
     let mut published = BTreeMap::<_, (Uri, Option<hics_fm_vfs::LocalIdentity>, _)>::new();
-    const SPACE_RECHECK_INTERVAL: usize = 16;
     const GROUP_BYTES: u64 = 256 * 1024 * 1024;
     let mut context = context;
     let mut group_bytes = 0;
@@ -362,31 +363,39 @@ pub(super) async fn run_batch(
         } else {
             metadata.as_ref().ok().and_then(|value| value.size).map_or(0, u128::from)
         };
-        // A user who explicitly accepted low space has already made this decision; the
-        // re-check must not overrule it, or the confirmation would be meaningless.
-        let recheck = index % SPACE_RECHECK_INTERVAL == 0;
-        if !batch.allow_low_space && (recheck || next_needed > 0) {
-            let space = mounts
-                .preflight(&target, &context, |ctx| backend.filesystem_space(&target, ctx))
-                .await;
-            if matches!(space, Err(VfsError::Cancelled | VfsError::Timeout)) {
+        // Consent covers measured scarcity only. Even an empty file needs a writable
+        // directory entry. Never bypass a failed measurement or a read-only remount.
+        let space =
+            mounts.preflight(&target, &context, |ctx| backend.filesystem_space(&target, ctx)).await;
+        let measured = match space {
+            Err(VfsError::Cancelled | VfsError::Timeout) => {
                 report.phase = 4;
                 return report;
-            }
-            let observed = space.ok().map(|v| v.available_bytes);
-            match hics_fm_core::batch_space(index, SPACE_RECHECK_INTERVAL, next_needed, observed) {
-                hics_fm_core::BatchSpace::Stop => {
-                    report.space_warning_kind = "short".into();
-                    report.copy_safety = "direct".into();
-                    report.phase = 6;
-                    report.current.clear();
-                    return report;
-                },
-                hics_fm_core::BatchSpace::Unknown => {
-                    report.space_warning_kind = "unreadable".into()
-                },
-                hics_fm_core::BatchSpace::Room => {},
-            }
+            },
+            Err(error) => {
+                report.phase = 5;
+                report.space_warning_kind = "unreadable".into();
+                report.error = error.to_string();
+                return report;
+            },
+            Ok(space) if space.read_only => {
+                report.phase = 5;
+                report.error = READ_ONLY.into();
+                return report;
+            },
+            Ok(space) => space,
+        };
+        if !batch.allow_low_space
+            && hics_fm_core::batch_space(index, 1, next_needed, Some(measured.available_bytes))
+                == hics_fm_core::BatchSpace::Stop
+        {
+            report.space_warning_kind = "short".into();
+            report.available_bytes = Some(measured.available_bytes);
+            report.required_bytes = Some(next_needed);
+            report.copy_safety = "direct".into();
+            report.phase = 6;
+            report.current.clear();
+            return report;
         }
         if context.check().is_err() {
             report.phase = 4;

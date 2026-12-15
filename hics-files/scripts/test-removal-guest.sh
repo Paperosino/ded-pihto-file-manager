@@ -11,7 +11,22 @@ export TMPDIR=$base/tmp CARGO_TARGET_DIR=$base/target-base
 work=$(mktemp -d "$base/removal.XXXXXXXX")
 echo "Guest output in $work/boot.log"
 trap 'rm -rf -- "$work/root" "$work/root.img" "$work/cache.img"' EXIT
-mkdir -p "$work/root"/{usr/{lib,bin},proc,dev,mnt}
+mkdir -p "$work/root"/{usr/{lib,bin},proc,dev,mnt,tmp}
+# Install the exact Cargo-reported test binaries. Never pick stale hashes by glob.
+install_guest_test() {
+    local target=$1 binary
+    shift
+    binary=$(cargo test --locked --offline --no-run --message-format=json "$@" |
+        python3 -c 'import json,sys
+paths=[r["executable"] for r in map(json.loads,sys.stdin) if r.get("executable") and r["profile"]["test"]]
+assert len(paths)==1,paths
+print(paths[0])')
+    strip -o "$work/root/usr/bin/$target" "$binary"
+}
+install_guest_test metadata -p hics-fm-backend-local --test metadata
+install_guest_test trash -p hics-fm-backend-local --test trash
+install_guest_test space -p hics-fm-backend-local --test copy_space
+install_guest_test thumbs -p hics-fm-core --lib
 cargo build --offline --locked -p hics-fm-backend-local --example removal_guest
 binary="$CARGO_TARGET_DIR/debug/examples/removal_guest"
 touch "$work/root/removal-guest"
@@ -20,7 +35,7 @@ chmod 755 "$work/root"/{data,data/Trash}
 cd "$work"
 cp "$binary" root/usr/bin/check
 strip root/usr/bin/check
-for i in bash mkdir mount chmod setpriv chattr; do cp -L "/usr/bin/$i" root/usr/bin/; done
+for i in bash mkdir mount chmod setpriv chattr dd ln truncate stat sync; do cp -L "/usr/bin/$i" root/usr/bin/; done
 for i in bin lib lib64; do ln -s "usr/${i%64}" "root/$i"; done
 for i in root/usr/bin/*; do ldd "$i"; done | awk '/=> \//{print $3}' | sort -u | xargs -r cp -L -t root/usr/lib/
 cp -L /lib64/ld-linux-x86-64.so.2 root/usr/lib/
@@ -32,6 +47,15 @@ mount -t proc proc /proc
 trap 'echo b >/proc/sysrq-trigger' EXIT
 set -ex
 mount -o nodelalloc -t ext4 /dev/vdb /mnt
+chmod 1777 /tmp
+export TMPDIR=/tmp
+mkdir -p /mnt/src/nested
+printf 'alpha\n' >/mnt/src/a.txt
+printf 'beta\n' >/mnt/src/nested/b.txt
+ln -s ../a.txt /mnt/src/nested/link
+chmod 0755 /mnt
+HICS_FM_TEST_TRASHLESS_MOUNT=/mnt setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/trash a_tree_from_a_trashless_mount --nocapture
+TMPDIR=/mnt /usr/bin/metadata an_absent_btime --nocapture
 chmod 1777 /mnt
 export XDG_DATA_HOME=/data
 mkdir /mnt/.Trash
@@ -42,14 +66,35 @@ setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/check private
 setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/check access
 /usr/bin/check immutable
 /usr/bin/check busy
+# Only this disposable guest volume is filled. No host directory is exported.
+export HICS_FM_TEST_FULL_FS=/mnt
+printf sentinel >/mnt/payload.bin
+/usr/bin/space a_copy_into_a_nearly_full --nocapture
+mkdir -p /mnt/thumbnails/normal
+dd if=/dev/zero of=/mnt/filler bs=4096 status=none || :
+sync
+[[ $(stat -f -c %a /mnt) == 0 ]]
+/usr/bin/thumbs a_real_full_disk --nocapture
+size=$(stat -c %s /mnt/filler)
+truncate -s "$((size-12288))" /mnt/filler
+sync
+/usr/bin/space a_copy_into_a_nearly_full --nocapture
+[[ $(</mnt/payload.bin) == sentinel ]]
+echo "PASS guest protected foreign payload"
 /usr/bin/check readonly
 GUEST
 chmod +x root/init
-mkfs.ext4 -q -F -d root root.img 96M
-mkfs.ext4 -q -m 0 -F cache.img 24M
+mkfs.ext4 -q -F -d root root.img 192M
+mkfs.ext4 -q -I 128 -b 4096 -m 0 -F cache.img 24M
 timeout 35 qemu-system-x86_64 -accel kvm -cpu host -m 384 -smp 2 -kernel "/lib/modules/$(uname -r)/vmlinuz" \
     -drive file=root.img,if=virtio,format=raw -drive file=cache.img,if=virtio,format=raw \
     -net none -display none -serial stdio -no-reboot -append 'root=/dev/vda rw init=/init console=ttyS0 quiet panic=1' >boot.log 2>&1
+if ! grep -q 'observed ENOSPC after publishing' boot.log || grep -q SKIPPED boot.log || [[ $(grep -c 'test result: ok. 1 passed' boot.log) != 5 ]] ||
+   ! grep -q '^PASS guest protected foreign payload' boot.log; then
+    tail -50 boot.log
+    exit 1
+fi
+grep -E 'test result:|observed ENOSPC' boot.log
 for scenario in shared private access immutable busy readonly; do
     grep -q "PASS guest $scenario retained source" boot.log || { tail -25 boot.log; exit 1; }
 done

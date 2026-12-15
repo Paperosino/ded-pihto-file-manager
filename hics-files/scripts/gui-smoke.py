@@ -471,6 +471,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
                             b"Thumb::MTime\0" + str(int(rejected.stat().st_mtime)).encode()])
         foreign.chmod(0o600)
         original_failure = foreign.read_bytes()
+        # The gallery rewrites red to green. Shared TMS is no-clobber,
+        # whereas the private entry must describe the new generation.
+        original_image = (home / "image-a.bmp").stat()
     if environment.get("HICS_FM_SMOKE_QUICKVIEW") == "1":
         # A tiny real RGB PNG outside the visible listing; no dependency on an image library.
         import struct, zlib
@@ -708,11 +711,26 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "native app did not save PNG"
         result = subprocess.CompletedProcess([], 0, "", native_log)
     else:
+        command = [str(args.binary.resolve()), "--smoke-test"]
+        readonly_thumbnails = os.environ.get("HICS_FM_TEST_THUMB_READONLY") == "1"
+        if readonly_thumbnails:
+            if not gallery_probe or thumbnail_gate:
+                parser.error("read-only cache needs gallery without the publication probe")
+            cache_root = private / "cache"
+            cache_root.mkdir(exist_ok=True)
+            assert not list(cache_root.iterdir())
+            command = ["bwrap", "--die-with-parent", "--bind", "/", "/", "--dev-bind", "/dev", "/dev",
+                       "--proc", "/proc", "--ro-bind", str(cache_root), str(cache_root),
+                       "--", *command]
         result = subprocess.run(
-            [str(args.binary.resolve()), "--smoke-test"], env=environment,
+            command, env=environment,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
             timeout=65 if live_times or long_copy else 60 if (trash_probe or move_probe or language_probe or keys_probe or structure_probe or view_probes) else 20,
         )
+        if readonly_thumbnails and result.returncode == 0:
+            assert not list(cache_root.iterdir())
+            assert "PASS gallery actual main/thumbnail pixels" in result.stderr
+            print("PASS gallery renders from memory with an empty read-only cache")
     if os.environ.get("HICS_FM_SMOKE_VERBOSE") == "1":
         # Debug aid for the long trash/panel flows: show the app log first.
         print(f"--- app stderr (rc={result.returncode}) ---\n{result.stderr}")
@@ -732,9 +750,38 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert "thumbnail admission foreign_or_shared=true" in result.stderr, result.stderr[-2000:]
         assert "thumbnail probe source generation" not in result.stderr, result.stderr[-2000:]
         assert foreign.read_bytes() == original_failure
-        for category, edge in [("normal", 128), ("large", 256)]:
-            cached = shared / category / cache_name(home / "image-a.bmp")
+        source = home / "image-a.bmp"
+        latest = source.stat()
+        assert original_image.st_mtime_ns != latest.st_mtime_ns
+        for directory, edge, expected in [
+            (shared / "normal", 128, original_image),
+            (shared / "large", 256, original_image),
+            (private / "cache/hics-files/thumbnail-runtime/large", 256, latest),
+        ]:
+            cached = directory / cache_name(source)
             png = cached.read_bytes()
+            assert png[:8] == b"\x89PNG\r\n\x1a\n" and png[24] == 8
+            offset, tags, chunks = 8, {}, []
+            while offset < len(png):
+                length, kind = struct.unpack_from(">I4s", png, offset)
+                end = offset + 8 + length
+                data = png[offset + 8:end]
+                assert struct.unpack_from(">I", png, end)[0] == zlib.crc32(kind + data)
+                assert kind in (b"IHDR", b"sRGB", b"tEXt", b"IDAT", b"IEND"), kind
+                chunks.append(kind)
+                if kind == b"tEXt":
+                    key, value = data.split(b"\0", 1)
+                    assert key not in tags
+                    tags[key] = value
+                offset = end + 4
+            assert chunks[:2] == [b"IHDR", b"sRGB"] and chunks[-1] == b"IEND"
+            assert chunks.count(b"sRGB") == 1 and b"IDAT" in chunks
+            assert tags[b"Thumb::URI"] == source.as_uri().encode()
+            assert tags[b"Thumb::MTime"] == str(expected.st_mtime_ns // 10**9).encode()
+            assert tags[b"Thumb::Size"] == str(expected.st_size).encode()
+            assert tags[b"Hics::SourceIdentity"] == ":".join(map(str, (expected.st_dev, expected.st_ino, expected.st_size, *divmod(expected.st_mtime_ns, 10**9), *divmod(expected.st_ctime_ns, 10**9)))).encode()
+            assert tags[b"Thumb::Mimetype"] == b"image/bmp"
+            assert tags[b"Software"] == b"HICS Files"
             assert struct.unpack(">II", png[16:24]) == (edge, edge * 3 // 4)
             assert (cached.stat().st_mode & 0o777) == 0o600
         print("PASS gallery foreign failure suppresses source generation, both URI-MD5 classes published")

@@ -222,35 +222,49 @@ def check_meta_types() -> list[str]:
     return problems
 
 
-def check_unsafe_confinement() -> list[str]:
-    """REQ-ENG-006: `unsafe` belongs to `sys/` (and to generated cxx bridges).
+# Lexical inventory, not expansion of macros. Skip only complete test items and
+# bridge modules, never the rest of a mixed source file.
+_RUST_LITERAL = re.compile(
+    r'//[^\n]*|/\*.*?\*/|\br(\#*)".*?"\1|"(?:\\.|[^"\\])*"|\x27(?:\\.|[^\x27\\])\x27',
+    re.S,
+)
+_EXEMPT_ITEM = re.compile(
+    r'#\[\s*(?:cfg\(\s*test\s*\)|(?:cxx_qt|cxx)::bridge(?:\([^]]*\))?)\s*\]'
+    r'\s*(?:#\[[^]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:mod|fn|async fn)\s+\w+[^;{]*[;{]'
+)
 
-    Every syscall in this codebase is a one-line wrapper with a SAFETY comment, which is
-    exactly the shape that belongs in `sys/`. The rest is debt and is reported rather than
-    enforced: a count that only goes down is honest, a threshold that fails the build while
-    the debt exists is not.
-    """
-    problems: list[str] = []
+
+def unsafe_sites(text: str) -> int:
+    code = _RUST_LITERAL.sub(" ", text)
+    start = count = 0
+    for item in _EXEMPT_ITEM.finditer(code):
+        if item.start() < start:
+            continue
+        end = item.end()
+        if code[end - 1] == "{":
+            depth = 1
+            while end < len(code) and depth:
+                depth += (code[end] == "{") - (code[end] == "}")
+                end += 1
+            if depth:
+                continue
+        count += len(re.findall(r"\bunsafe\b", code[start:item.start()]))
+        start = end
+    return count + len(re.findall(r"\bunsafe\b", code[start:]))
+
+
+def check_unsafe_confinement() -> list[str]:
+    """REQ-ENG-006. Report even if migration is incomplete."""
     count = 0
     for path in rust_files():
-        relative = path.relative_to(ROOT)
-        parts = relative.parts
-        # Generated bridge code and the syscall layer are allowed by the rule.
-        if "sys" in parts or "#[cxx_qt::bridge]" in path.read_text(errors="replace"):
+        relative = path.relative_to(CRATES)
+        if "tests" in relative.parts or relative.name == "tests.rs":
             continue
-        # Tests may call libc directly to build fixtures; the rule is about the product.
-        if "tests" in parts or path.name.endswith(".rs") and "mod tests" in path.read_text(errors="replace").split("unsafe")[0][-2000:] and False:
+        if relative.parts[:3] in (("hics-fm-backend-local", "src", "sys"),
+                                  ("hics-fm-meta", "src", "ffi")):
             continue
-        body = path.read_text(encoding="utf-8", errors="replace")
-        production = body.split("#[cfg(test)]")[0]
-        for line in production.splitlines():
-            if line.strip().startswith("//"):
-                continue
-            if "unsafe {" in line or "unsafe fn" in line:
-                count += 1
-    if count:
-        problems.append(f"{count} unsafe sites outside sys/ in production code")
-    return problems
+        count += unsafe_sites(path.read_text(encoding="utf-8"))
+    return [f"{count} unsafe sites outside permitted layers in production code"] if count else []
 
 
 def embeds_qml(text: str, suffix: str) -> bool:

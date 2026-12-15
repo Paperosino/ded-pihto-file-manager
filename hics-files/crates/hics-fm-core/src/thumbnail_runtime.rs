@@ -21,6 +21,10 @@ fn annotate(
     failed: Option<i64>,
 ) -> Option<Vec<u8>> {
     png_fields(png)?;
+    // The decoder normalizes to 8-bit sRGB. Do not relabel unconverted inputs.
+    if png.get(24) != Some(&8) {
+        return None;
+    }
     let w = u32::from_be_bytes(png.get(16..20)?.try_into().ok()?);
     let h = u32::from_be_bytes(png.get(20..24)?.try_into().ok()?);
     if w.max(h) > width.max(height) || w.min(h) > width.min(height) {
@@ -54,7 +58,8 @@ fn annotate(
         let length = u32::from_be_bytes(png[offset..offset + 4].try_into().ok()?) as usize;
         let next = offset + length + 12;
         let kind = &png[offset + 4..offset + 8];
-        // Remove all textual metadata, including compressed/international text, before adding ours.
+        // Keep only raster structure and transparency. Never forward opaque source
+        // chunks (eXIf, iCCP, XMP, comments, timestamps or private extensions).
         if kind == b"IEND" {
             for (key, value) in &fields {
                 if value.contains('\0') {
@@ -63,8 +68,11 @@ fn annotate(
                 chunk(&mut out, b"tEXt", &[key.as_bytes(), b"\0", value.as_bytes()].concat())?;
             }
         }
-        if !matches!(kind, b"tEXt" | b"zTXt" | b"iTXt") {
+        if matches!(kind, b"IHDR" | b"PLTE" | b"tRNS" | b"IDAT" | b"IEND") {
             out.extend(&png[offset..next]);
+            if kind == b"IHDR" {
+                chunk(&mut out, b"sRGB", &[0])?;
+            }
         }
         offset = next;
     }
@@ -345,6 +353,27 @@ mod tests {
     fn image(meta: &ThumbnailMeta, stamp: &str) -> Result<Vec<u8>, CacheError> {
         annotate_thumbnail(&encode_fail_png(meta, &|| 100), meta, stamp, 1, 1)
             .ok_or_else(|| io::Error::other("invalid fixture").into())
+    }
+    #[test]
+    fn annotation_discards_private_chunks_and_replaces_color_metadata()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let meta = facts("file:///image.jpg");
+        let mut png = encode_fail_png(&meta, &|| 0);
+        let mut injected = Vec::new();
+        for key in [b"eXIf", b"iCCP", b"zTXt", b"iTXt", b"vpAg", b"tEXt"] {
+            chunk(&mut injected, key, b"GPS\0private-marker").ok_or("chunk construction")?;
+        }
+        png.splice(33..33, injected);
+        let clean = annotate_thumbnail(&png, &meta, "fresh", 1, 1).ok_or("valid PNG required")?;
+        assert_eq!(clean[24], 8, "eight bits per channel");
+        assert_eq!(&clean[37..41], b"sRGB", "explicit sRGB after IHDR");
+        assert!(!clean.windows(14).any(|s| s == b"private-marker"), "source metadata survived");
+        assert!(
+            png_fields(&clean).is_some_and(|fields| fields.contains(&("Software", SOFTWARE))),
+            "Software must identify the cache writer"
+        );
+        assert_eq!(parse_metadata(&clean), Some(meta), "TMS fields must survive sanitization");
+        Ok(())
     }
     #[test]
     fn annotation_replaces_conflicting_tags_and_rejects_corruption() -> Result<(), CacheError> {

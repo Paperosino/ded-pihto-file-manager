@@ -31,6 +31,8 @@ mod qobject {
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use hics_fm_core::Uri;
+#[path = "thumbnail_jobs.rs"]
+mod thumbnail_jobs;
 #[path = "thumbnail_runtime.rs"]
 mod thumbnail_runtime;
 use std::{
@@ -55,8 +57,11 @@ const MAX_TEXT: usize = 256 * 1024;
 const MAX_OUTPUT: usize = 32 * 1024 * 1024;
 const MAX_THUMB_OUTPUT: usize = 512 * 1024;
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
-static SLOTS: LazyLock<Arc<tokio::sync::Semaphore>> =
-    LazyLock::new(|| Arc::new(tokio::sync::Semaphore::new(2)));
+static SLOTS: LazyLock<Arc<tokio::sync::Semaphore>> = LazyLock::new(|| {
+    Arc::new(tokio::sync::Semaphore::new(
+        (std::thread::available_parallelism().map_or(1, usize::from) / 2).clamp(1, 4),
+    ))
+});
 
 #[derive(Default)]
 pub struct PreviewModelRust {
@@ -125,22 +130,11 @@ impl qobject::PreviewModel {
         let qt = self.qt_thread();
         let deadline = Instant::now() + Duration::from_secs(2);
         runtime.spawn(async move {
-            let result = async {
-                let permit = tokio::select! {
-                    biased;
-                    _ = cancellation.cancelled() => return Err("cancelled"),
-                    _ = tokio::time::sleep_until(deadline.into()) => return Err("timeout"),
-                    permit = SLOTS.clone().acquire_owned() => permit.map_err(|_| "worker_failed")?,
-                };
-                let worker_cancel = cancellation.clone();
-                tokio::task::spawn_blocking(move || {
-                    let _permit = permit;
-                    prepare(&parsed, &worker_cancel, deadline, thumbnail)
-                })
-                .await
-                .unwrap_or(Err("worker_failed"))
-            }
-            .await;
+            let result = if thumbnail {
+                thumbnail_jobs::request(parsed, &cancellation, deadline).await
+            } else {
+                full_preview(parsed, &cancellation, deadline).await
+            };
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if !accept_reply(generation, model.rust().generation, &cancellation) {
@@ -176,10 +170,30 @@ impl qobject::PreviewModel {
         });
     }
 }
+async fn full_preview(
+    parsed: Uri,
+    cancellation: &CancellationToken,
+    deadline: Instant,
+) -> Result<PreparedReply, &'static str> {
+    let permit = tokio::select! {
+        biased;
+        _ = cancellation.cancelled() => return Err("cancelled"),
+        _ = tokio::time::sleep_until(deadline.into()) => return Err("timeout"),
+        permit = SLOTS.clone().acquire_owned() => permit.map_err(|_| "worker_failed")?,
+    };
+    let worker_cancel = cancellation.clone();
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        prepare(&parsed, &worker_cancel, deadline, false)
+    })
+    .await
+    .unwrap_or(Err("worker_failed"))
+}
+
 fn accept_reply(reply: u64, current: u64, cancellation: &CancellationToken) -> bool {
     reply == current && !cancellation.is_cancelled()
 }
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 enum Prepared {
     Image(String),
     Text { text: String, truncated: bool },
@@ -221,6 +235,7 @@ fn helper_path() -> Result<PathBuf, &'static str> {
     }
     Err("helper_unavailable")
 }
+#[derive(Clone)]
 struct PreparedReply {
     prepared: Result<Prepared, &'static str>,
     isolation: String,
@@ -242,6 +257,9 @@ fn prepare(
     let before = file.metadata().map_err(|_| "read_failed")?;
     if !before.is_file() {
         return Err("not_regular");
+    }
+    if thumbnail && before.len() == 0 {
+        return Err("unsupported");
     }
     let helper = helper_path()?;
     let sandbox = bwrap_available(cancellation, deadline)?;
@@ -553,6 +571,7 @@ fn parse_reply(bytes: Vec<u8>) -> Result<Prepared, &'static str> {
     if let Some(code) = bytes.strip_prefix(b"E:") {
         return Err(match code.strip_suffix(b"\n").unwrap_or(code) {
             b"unsupported" => "unsupported",
+            b"sandbox_failed" => "sandbox_failed",
             b"encoding_unsupported" => "encoding_unsupported",
             b"image_too_large" | b"image_input_too_large" => "image_too_large",
             b"not_regular" => "not_regular",

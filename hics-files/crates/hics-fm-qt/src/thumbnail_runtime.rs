@@ -168,6 +168,21 @@ pub(super) fn prepare(
         },
     )
 }
+// Sniff only the formats accepted by the raster helper. Positional reads
+// leave the inherited input offset unchanged, including after a cache miss.
+fn source_mime(file: &File) -> &'static str {
+    use std::os::unix::fs::FileExt;
+    let mut bytes = [0u8; 12];
+    let n = file.read_at(&mut bytes, 0).unwrap_or_default();
+    match &bytes[..n] {
+        [0xff, 0xd8, 0xff, ..] => "image/jpeg",
+        [b'B', b'M', ..] => "image/bmp",
+        b if b.starts_with(b"\x89PNG\r\n\x1a\n") => "image/png",
+        b if b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a") => "image/gif",
+        b if b.starts_with(b"RIFF") && b.get(8..12) == Some(b"WEBP") => "image/webp",
+        _ => "application/octet-stream",
+    }
+}
 fn prepare_at(
     file: &File,
     uri: &Uri,
@@ -179,11 +194,15 @@ fn prepare_at(
 ) -> Result<PreparedReply, &'static str> {
     let CacheContext { roots, stats, config } = context;
     let (helper, sandbox) = decoder;
+    if before.len() == 0 {
+        return Err("unsupported");
+    }
+    check_current(file, uri, before, cancel, deadline)?;
     let meta = ThumbnailMeta {
         uri: uri.as_str().to_owned(),
         mtime: before.mtime(),
         size: before.len(),
-        mimetype: "application/octet-stream".to_owned(),
+        mimetype: source_mime(file).to_owned(),
     };
     let identity = stamp(before);
     let private = roots.map(|(_, private)| ThumbnailCache::new(private));
@@ -258,13 +277,11 @@ fn prepare_at(
         return Err("unsupported");
     }
     check_current(file, uri, before, cancel, deadline)?;
-    if before.len() == 0 {
-        return Err("unsupported");
-    }
     #[cfg(debug_assertions)]
     if std::env::var("HICS_FM_TEST_THUMB_URI").as_deref() == Ok(uri.as_str()) {
         eprintln!("thumbnail probe source generation");
     }
+    super::thumbnail_jobs::admit(uri.as_str())?;
     stats.source_generations.fetch_add(1, Ordering::Relaxed);
     let output = run_helper_observed(
         file,
@@ -391,6 +408,91 @@ mod tests {
             }
         }
         !crc
+    }
+    #[test]
+    fn empty_source_and_changed_observation_do_not_launch_helpers()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let roots = (temp.path().join("shared"), temp.path().join("private"));
+        let path = temp.path().join("fake.png");
+        std::fs::write(&path, [])?;
+        let stats = RuntimeStats::default();
+        assert!(request(&path, &roots, Path::new("/does-not-exist"), &stats).is_err());
+        assert_eq!(stats.helper_launches.load(Ordering::Relaxed), 0);
+        assert_eq!(stats.source_generations.load(Ordering::Relaxed), 0);
+        std::fs::write(&path, bmp([0, 40, 80]))?;
+        let file = File::open(&path)?;
+        let before = file.metadata()?;
+        assert_eq!(source_mime(&file), "image/bmp", "suffix must not dictate source metadata");
+        std::fs::write(&path, b"changed")?;
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        assert_eq!(
+            check_current(
+                &file,
+                &uri,
+                &before,
+                &CancellationToken::new(),
+                Instant::now() + Duration::from_secs(1)
+            ),
+            Err("source_changed")
+        );
+        assert!(!roots.0.exists() && !roots.1.exists(), "no failure cache on empty input");
+        Ok(())
+    }
+    #[test]
+    fn real_helper_rejects_active_content_archives_and_oversized_headers()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let helper = helper_path().map_err(io::Error::other)?;
+        let stats = RuntimeStats::default();
+        let roots = (temp.path().join("shared"), temp.path().join("private"));
+        for (name, content) in [
+            ("external.svg", include_str!("../tests/fixtures/external.svg")),
+            ("document.docm", "PK\x03\x04word/vbaProject.bin"),
+            ("launch.desktop", "[Desktop Entry]\nType=Application\nExec=false"),
+            ("archive.zip", "PK\x03\x04"),
+        ] {
+            let path = temp.path().join(name);
+            std::fs::write(&path, content)?;
+            if name == "archive.zip" {
+                File::options().write(true).open(&path)?.set_len(1 << 30)?;
+            }
+            assert_eq!(
+                request(&path, &roots, &helper, &stats).err().map(|e| e.to_string()).as_deref(),
+                Some("unsupported"),
+                "{name}"
+            );
+        }
+        let path = temp.path().join("huge.bmp");
+        let mut bytes = bmp([1, 2, 3]);
+        for offset in [18, 22] {
+            bytes[offset..offset + 4].copy_from_slice(&100_000_u32.to_le_bytes());
+        }
+        std::fs::write(&path, bytes)?;
+        assert_eq!(
+            request(&path, &roots, &helper, &stats).err().map(|e| e.to_string()).as_deref(),
+            Some("image_too_large")
+        );
+        Ok(())
+    }
+    #[test]
+    fn inaccessible_cache_still_returns_memory_thumbnail() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let temp = tempfile::tempdir()?;
+        let roots = (temp.path().join("shared"), temp.path().join("private"));
+        for root in [&roots.0, &roots.1] {
+            std::fs::write(root, b"foreign")?;
+        }
+        let path = temp.path().join("sample.bmp");
+        std::fs::write(&path, bmp([0, 40, 80]))?;
+        let helper = helper_path().map_err(io::Error::other)?;
+        let stats = RuntimeStats::default();
+        let _image = request(&path, &roots, &helper, &stats)?;
+        assert_eq!(stats.source_generations.load(Ordering::Relaxed), 1);
+        for root in [&roots.0, &roots.1] {
+            assert_eq!(std::fs::read(root)?, b"foreign");
+        }
+        Ok(())
     }
     #[test]
     fn default_unit_requests_cannot_open_user_cache() {

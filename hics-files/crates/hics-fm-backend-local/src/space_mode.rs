@@ -4,29 +4,23 @@
 //! The decision itself lives in `hics_fm_core::copy_space`, which needs no filesystem and is
 //! tested against plain numbers. This module only supplies those numbers.
 use hics_fm_core::{ModeDecision, choose_mode, needed_bytes};
-use hics_fm_vfs::{OpContext, VfsBackend as _};
+use hics_fm_vfs::{OpContext, VfsBackend as _, VfsError};
 
 /// Decide how a copy of `size` bytes into `target` may run.
 ///
-/// A failed measurement yields a decision rather than an error: "the free space is unknown"
-/// is a real answer, and it pushes the operation to the marked direct path instead of letting
-/// it claim safety it cannot demonstrate (REQ-OPS-953).
+/// A missing measurement is not consent to direct publication (REQ-OPS-953).
 pub(crate) async fn decide_for(
     target: &hics_fm_core::Uri,
     size: u64,
     context: &OpContext,
-) -> ModeDecision {
+) -> Result<ModeDecision, VfsError> {
     let backend = crate::LocalBackend;
     // The space is measured for the directory the file lands in: that is the filesystem the
     // copy actually writes to.
     let directory = parent_uri(target);
-    let space = backend.filesystem_space(&directory, context.child()).await.ok();
-    let (available, total) = match space {
-        Some(space) => (Some(space.available_bytes), space.total_bytes),
-        None => (None, 0),
-    };
-    let needed = needed_bytes(u128::from(size), space.map_or(0, |s| s.allocation_unit));
-    choose_mode(needed, available, total)
+    let space = backend.filesystem_space(&directory, context.child()).await?;
+    let needed = needed_bytes(u128::from(size), space.allocation_unit);
+    Ok(choose_mode(needed, Some(space.available_bytes), space.total_bytes))
 }
 
 /// The directory a file URI lives in.

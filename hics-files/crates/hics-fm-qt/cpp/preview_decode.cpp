@@ -20,6 +20,7 @@
 #include <fcntl.h>
 #include <cerrno>
 #include <sys/resource.h>
+#include <linux/ioprio.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <algorithm>
@@ -201,12 +202,26 @@ int main(int argc, char** argv) {
     limit(RLIMIT_CPU, 2);
     limit(RLIMIT_FSIZE, maxOutput);
     limit(RLIMIT_CORE, 0);
+    // Never raise priority inherited from a more restrictive launcher.
+    if (::getpriority(PRIO_PROCESS, 0) < 10) ::setpriority(PRIO_PROCESS, 0, 10);
+    ::syscall(SYS_ioprio_set, IOPRIO_WHO_PROCESS, 0, IOPRIO_PRIO_VALUE(IOPRIO_CLASS_IDLE, 0));
     QCoreApplication app(argc, argv);
     warmPlugins();
     QImageReader::setAllocationLimit(128);
     closeAmbientDescriptors();
     limit(RLIMIT_NOFILE, 64);
     const bool testing = argc == 2 && QByteArray(argv[1]) == "--self-test-isolation";
+    if (testing) {
+        const auto io = ::syscall(SYS_ioprio_get, IOPRIO_WHO_PROCESS, 0);
+        if (::getpriority(PRIO_PROCESS, 0) < 10 || io < 0 || IOPRIO_PRIO_CLASS(io) != IOPRIO_CLASS_IDLE)
+            return 120;
+        const auto bounded = [](decltype(RLIMIT_AS) resource, rlim_t maximum) {
+            rlimit actual{};
+            return ::getrlimit(resource, &actual) == 0 && actual.rlim_max <= maximum;
+        };
+        if (!bounded(RLIMIT_AS, 1ULL << 30) || !bounded(RLIMIT_CPU, 10)
+            || !bounded(RLIMIT_FSIZE, 64ULL << 20) || !bounded(RLIMIT_CORE, 0)) return 120;
+    }
     const bool bothClasses = argc == 2 && QByteArray(argv[1]) == "--thumbnail-source-all";
     const bool autoClasses = argc == 2 && QByteArray(argv[1]) == "--thumbnail-source-auto";
     const bool sourceThumbnail = bothClasses || autoClasses || (argc == 2 && QByteArray(argv[1]) == "--thumbnail-source");
@@ -227,6 +242,7 @@ int main(int argc, char** argv) {
     if (isolation.isEmpty()) isolation = "none";
     if (!writeAll(QByteArray("S:") + isolation + '\n')) return 121;
     if (testing) return isolationTest(landlocked, filtered, landlockFileDenied);
+    if (!filtered) return error("sandbox_failed");
     QFile input;
     if (!input.open(STDIN_FILENO, QIODevice::ReadOnly, QFileDevice::DontCloseHandle)) return error("read_failed");
     struct stat before{};

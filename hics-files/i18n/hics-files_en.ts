@@ -310,8 +310,8 @@
             <translation>Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?</translation>
         </message>
         <message>
-            <source>Free space could not be measured. The copy will write directly, which is not safe against interruption. Continue?</source>
-            <translation>Free space could not be measured. The copy will write directly, which is not safe against interruption. Continue?</translation>
+            <source>Copy stopped because free space could not be measured.</source>
+            <translation>Copy stopped because free space could not be measured.</translation>
         </message>
         <message>
             <source>The size of every file could not be determined, so free space is no guarantee. Continue?</source>

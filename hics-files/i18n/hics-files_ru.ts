@@ -314,8 +314,8 @@
             <translation>Недостаточно места для безопасного копирования: нужно %1, доступно %2. Копия будет записана напрямую, и прерывание может оставить неполный файл. Продолжить?</translation>
         </message>
         <message>
-            <source>Free space could not be measured. The copy will write directly, which is not safe against interruption. Continue?</source>
-            <translation>Не удалось измерить свободное место. Копия будет записана напрямую, что небезопасно при прерывании. Продолжить?</translation>
+            <source>Copy stopped because free space could not be measured.</source>
+            <translation>Копирование остановлено. Не удалось определить объём свободного места.</translation>
         </message>
         <message>
             <source>The size of every file could not be determined, so free space is no guarantee. Continue?</source>

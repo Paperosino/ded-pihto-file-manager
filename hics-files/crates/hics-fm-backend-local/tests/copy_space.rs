@@ -7,28 +7,7 @@ use hics_fm_core::Uri;
 use hics_fm_vfs::{CopyFileOptions, OpContext, VfsBackend as _, VfsError};
 use std::path::PathBuf;
 
-#[derive(Debug)]
-struct TestResult;
-impl From<std::io::Error> for TestResult {
-    fn from(_: std::io::Error) -> Self {
-        Self
-    }
-}
-impl From<VfsError> for TestResult {
-    fn from(_: VfsError) -> Self {
-        Self
-    }
-}
-impl From<hics_fm_core::UriError> for TestResult {
-    fn from(_: hics_fm_core::UriError) -> Self {
-        Self
-    }
-}
-impl From<&str> for TestResult {
-    fn from(_: &str) -> Self {
-        Self
-    }
-}
+type TestResult = Box<dyn std::error::Error>;
 
 fn uri(path: &std::path::Path) -> Result<Uri, hics_fm_core::UriError> {
     use std::os::unix::ffi::OsStrExt;
@@ -53,14 +32,11 @@ async fn a_copy_into_a_nearly_full_filesystem_still_finishes() -> Result<(), Tes
     };
     let source_dir = tempfile::tempdir()?;
     let source = source_dir.path().join("payload.bin");
-    // Larger than the free space left by the fixture, small enough to fit once the staging
-    // copy is not needed.
     let payload = vec![0x5a_u8; 32 * 1024];
     std::fs::write(&source, &payload)?;
-
-    let target = full.join("payload.bin");
-    // A leftover from an earlier interrupted run must not decide the outcome of this one.
-    let _ = std::fs::remove_file(&target);
+    // Never unlink a pre-existing name in a caller-supplied fixture.
+    let private = tempfile::tempdir_in(&full)?;
+    let target = private.path().join("payload.bin");
     let backend = hics_fm_backend_local::LocalBackend;
     let Ok(space) = backend
         .filesystem_space(&uri(&full)?, OpContext::new(hics_fm_core::DirGeneration(1)))
@@ -88,34 +64,43 @@ async fn a_copy_into_a_nearly_full_filesystem_still_finishes() -> Result<(), Tes
             OpContext::new(hics_fm_core::DirGeneration(1)),
         )
         .await;
-    // Clean up whatever this run created, so the next run starts from the same state.
-    let cleanup = || {
-        let _ = std::fs::remove_file(&target);
-    };
-    match result {
-        Ok(_) => {
-            // The bytes are what matters, not the reported method.
-            assert_eq!(std::fs::read(&target)?, payload, "the data must arrive intact");
-            cleanup();
-        },
-        Err(error) => {
-            // A refusal is acceptable only if it names the space, and nothing was created.
-            let message = error.to_string();
-            assert!(
-                message.contains("места") || message.contains("space"),
-                "a refusal must name the reason, got: {message}"
-            );
-            assert!(
-                !target.exists(),
-                "a refusal must leave nothing at the destination: {message} target={target:?}"
-            );
-        },
+    if space.available_bytes >= 128 * 1024 {
+        let receipt = result?;
+        assert_eq!(
+            receipt.safety,
+            hics_fm_vfs::CopySafety::Direct,
+            "low-space copy must be explicit"
+        );
+        assert_eq!(std::fs::read(&target)?, payload, "direct copy bytes");
+    } else {
+        match result {
+            Ok(_) => assert_eq!(std::fs::read(&target)?, payload, "complete data"),
+            Err(VfsError::Published { source, .. }) => {
+                assert_eq!(
+                    source.raw_os_error(),
+                    Some(libc::ENOSPC),
+                    "preserve published failure errno"
+                );
+                let written = std::fs::read(&target)?;
+                assert!(
+                    written.len() < payload.len() && payload.starts_with(&written),
+                    "ENOSPC published an unexpected prefix, bytes={}",
+                    written.len()
+                );
+                eprintln!("observed ENOSPC after publishing {} payload bytes", written.len());
+            },
+            Err(VfsError::Io { source, .. }) => {
+                assert_eq!(source.raw_os_error(), Some(libc::ENOSPC), "preserve refusal errno");
+                assert!(!target.try_exists()?, "unpublished refusal");
+            },
+            Err(error) => return Err(error.into()),
+        }
     }
+    assert_eq!(std::fs::read(&source)?, payload, "source remains intact");
     Ok(())
 }
 
-/// The measurement and the decision agree: whatever `decide_for` says, the copy does not
-/// create a partial file under the final name when it fails.
+/// A failed capacity query cannot authorize publication.
 #[tokio::test]
 async fn a_failed_copy_leaves_no_partial_file_at_the_final_name() -> Result<(), TestResult> {
     let root = tempfile::tempdir()?;

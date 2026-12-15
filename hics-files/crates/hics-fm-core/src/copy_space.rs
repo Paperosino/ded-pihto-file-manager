@@ -19,6 +19,8 @@ pub enum CopyMode {
     /// Write straight to the destination. Faster to start and needs no scratch space, but an
     /// interruption can leave a partial file that looks real.
     Direct,
+    /// No measurement is available, so neither mode is admissible.
+    Unavailable,
 }
 
 /// Why the mode was chosen, so the interface can explain it (REQ-OPS-948).
@@ -49,7 +51,7 @@ impl ModeDecision {
     /// Whether the interface must warn before starting (REQ-OPS-948).
     #[must_use]
     pub fn requires_warning(self) -> bool {
-        self.mode == CopyMode::Direct
+        self.mode != CopyMode::Safe
     }
 
     /// The stable name used in operation reports (REQ-OPS-955).
@@ -58,6 +60,7 @@ impl ModeDecision {
         match self.mode {
             CopyMode::Safe => "safe",
             CopyMode::Direct => "direct",
+            CopyMode::Unavailable => "unavailable",
         }
     }
 }
@@ -96,7 +99,7 @@ pub fn needed_bytes(logical: u128, allocation_unit: u64) -> u128 {
 pub fn choose_mode(needed: u128, available: Option<u128>, total: u128) -> ModeDecision {
     let Some(free) = available else {
         return ModeDecision {
-            mode: CopyMode::Direct,
+            mode: CopyMode::Unavailable,
             reason: ModeReason::SpaceUnknown,
             needed_bytes: needed,
             available_bytes: None,
@@ -130,6 +133,7 @@ pub fn direct_mode_allows(mode: CopyMode, target_exists: bool) -> bool {
     match mode {
         CopyMode::Safe => true,
         CopyMode::Direct => !target_exists,
+        CopyMode::Unavailable => false,
     }
 }
 
@@ -189,7 +193,11 @@ mod tests {
     #[test]
     fn an_unmeasured_disk_does_not_claim_safety() {
         let decision = choose_mode(10 * MIB, None, 0);
-        assert_eq!(decision.mode, CopyMode::Direct);
+        assert_eq!(decision.mode, CopyMode::Unavailable);
+        assert!(
+            !direct_mode_allows(decision.mode, false),
+            "unknown space must not publish a target"
+        );
         assert_eq!(decision.reason, ModeReason::SpaceUnknown);
         assert_eq!(decision.available_bytes, None);
         assert!(decision.requires_warning());

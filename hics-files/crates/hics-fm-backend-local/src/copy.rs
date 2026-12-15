@@ -68,13 +68,20 @@ pub(crate) fn copy(
         // The size is read before the worker so the decision describes the real data: a zero
         // here would let a large copy pass the check on a full disk.
         let probe = from.clone();
+        let destination = to.clone();
         let source_size = crate::blocking::run(context.child(), move || {
+            // A swapped directory must not be reported as a capacity query failure.
+            // copy_inner still verifies the opened directory before any publication.
+            if let Some(expected) = options.expected_target_parent {
+                let (parent, _) = crate::namespace::split(&destination)?;
+                check_directory(parent, expected, &destination)?;
+            }
             std::fs::symlink_metadata(local_path(&probe))
                 .map(|meta| meta.len())
                 .map_err(|err| VfsError::from_io(err, &probe))
         })
         .await?;
-        let decision = crate::space_mode::decide_for(&to, source_size, &context).await;
+        let decision = crate::space_mode::decide_for(&to, source_size, &context).await?;
         crate::blocking::run_mutation(context, move |context| {
             copy_inner(&from, &to, options, decision, context, |_| {})
         })
@@ -433,7 +440,10 @@ fn copy_inner(
         Err(error) if direct => {
             return Err(VfsError::Published {
                 uri: to.clone(),
-                source: io::Error::other(error.to_string()),
+                source: match error {
+                    VfsError::Io { source, .. } | VfsError::Published { source, .. } => source,
+                    other => io::Error::other(other),
+                },
             });
         },
         Err(error) => return Err(error),

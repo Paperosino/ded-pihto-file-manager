@@ -18,6 +18,20 @@ def result(passed=2, failed=0, ignored=0):
 
 
 class AuditTests(unittest.TestCase):
+    def test_mixed_bridge_and_test_items_do_not_hide_production_unsafe(self):
+        source = r"""
+        #[cxx_qt::bridge(namespace = "a")]
+        mod ffi { unsafe extern "C++" {} }
+        #[cfg(test)]
+        mod fixtures { fn test() { unsafe { f() } } }
+        const LABEL: &str = r#"unsafe { a() }"#;
+        unsafe impl Send for Handle {}
+        #[cfg(test)] mod separate;
+        fn product() { unsafe
+            { f() } } // unsafe
+        """
+        self.assertEqual(audit.unsafe_sites(source), 2)
+
     def test_qml_embedding_rejects_actual_resources_and_literals(self):
         cases = [
             ('const UI: &str = include_str!("../../qml/FileView.qml");', ".rs"),
