@@ -4102,10 +4102,10 @@
    "implementation_evidence": [
     "crates/hics-fm-core/src/name.rs NameError enum with English Display sentences",
     "crates/hics-fm-vfs/src/lib.rs VfsError structured variants and free-text parameters",
-    "crates/hics-fm-qt/src/properties.rs:209 error.to_string() assigned directly to displayed error"
+    "crates/hics-fm-qt/src/properties.rs: inspection errors now use translated keys. Other core/VFS diagnostics remain free text."
    ],
    "verification_evidence": [
-    "application.cpp LANGUAGE checks only two translated message codes; not exhaustive core/VFS-to-UI errors"
+    "application.cpp LANGUAGE covers invalid property URIs, trash and internal state. Generic VFS-to-UI coverage is still incomplete."
    ],
    "previous_evidence": {
     "status": "met",
@@ -4133,9 +4133,9 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "model.rs create_directory: QString::from Russian invalid-name sentence",
-    "properties.rs:111 literal generation error and :209 raw error",
-    "scripts/check-translations.py checks fragments in existing catalogs, not string extraction completeness"
+    "model/namespace_edits.rs uses INVALID_ENTRY_NAME. copy_batch.rs still has literal user-visible text.",
+    "properties.rs now uses extracted messages for inspection, runtime and generation errors.",
+    "scripts/check-translations.py checks lupdate for QML and C++ units. It cannot certify free text created in Rust."
    ],
    "verification_evidence": [
     "Static inspection of these user entrypoints contradicts all-strings coverage"
@@ -4532,9 +4532,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 496,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileDelegate.qml: translated File fallback for missing regular file description."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh with actual app, crates/hics-fm-backend-local/tests/copy.rs and crates/hics-fm-core/tests/uri_contract.rs. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-I18N-019",
@@ -4603,9 +4607,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 517,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/src/row.rs: LC_ALL, LC_COLLATE, LANG precedence. C and POSIX compare original bytes in name sort."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh with actual app, crates/hics-fm-backend-local/tests/copy.rs and crates/hics-fm-core/tests/uri_contract.rs. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-I18N-022",
@@ -4625,9 +4633,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 519,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/src/row.rs: equal collation keys are resolved by total natural comparison on raw bytes."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh with actual app, crates/hics-fm-backend-local/tests/copy.rs and crates/hics-fm-core/tests/uri_contract.rs. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-I18N-024",
@@ -4952,18 +4964,26 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 598,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-core/src/name.rs and uri.rs preserve both Unicode forms as distinct entries."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh with actual app, crates/hics-fm-backend-local/tests/copy.rs and crates/hics-fm-core/tests/uri_contract.rs. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-I18N-035",
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 617,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "No direct setlocale call in workspace crates or QML. QLocale and locale category variables select presentation."
+   ],
+   "verification_evidence": [
+    "scripts/check-test-suite.py process_policy and a deliberately forbidden call fixture. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-I18N-036",
@@ -4985,9 +5005,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 619,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/application.cpp: first supported LANGUAGE preference, then system fallback."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh with actual app, crates/hics-fm-backend-local/tests/copy.rs and crates/hics-fm-core/tests/uri_contract.rs. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-I18N-038",
@@ -5203,9 +5227,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1135,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-core/src/uri.rs and crates/hics-fm-qt/src/row.rs: raw POSIX names survive display and copy."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh with actual app, crates/hics-fm-backend-local/tests/copy.rs and crates/hics-fm-core/tests/uri_contract.rs. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-INT-001",
@@ -9035,54 +9063,78 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1582,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/ListHeader.qml and FileDelegate.qml: field 3 renders allocated bytes and the On disk header."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh with FORMAT, CAPTION, SPARSE and mixed-language probes in the real application. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-112",
    "source": "docs/spec/08-metadata.md",
    "line": 1583,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/format.cpp: QLocale localized SI and IEC units, exact byte strings."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh with FORMAT, CAPTION, SPARSE and mixed-language probes in the real application. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-113",
    "source": "docs/spec/08-metadata.md",
    "line": 1633,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/format.cpp: file timestamps switch to absolute date at seven days."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh with FORMAT, CAPTION, SPARSE and mixed-language probes in the real application. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-114",
    "source": "docs/spec/08-metadata.md",
    "line": 1634,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/format.cpp: resolve per-instant local date and UTC offset with Qt."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh with FORMAT, CAPTION, SPARSE and mixed-language probes in the real application. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-115",
    "source": "docs/spec/08-metadata.md",
    "line": 1635,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/application.cpp: date locale comes from selected UI catalog, independently of LC_TIME."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh with FORMAT, CAPTION, SPARSE and mixed-language probes in the real application. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-116",
    "source": "docs/spec/08-metadata.md",
    "line": 1636,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/format.cpp: file timestamps later than the reference use absolute dates."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh with FORMAT, CAPTION, SPARSE and mixed-language probes in the real application. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-117",
@@ -9151,18 +9203,26 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1710,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/format.cpp: grapheme boundaries and suffix reservation in elideName."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh with FORMAT, CAPTION, SPARSE and mixed-language probes in the real application. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-122",
    "source": "docs/spec/08-metadata.md",
    "line": 1711,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/format.cpp: QFontMetricsF horizontal advances for name fitting."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh with FORMAT, CAPTION, SPARSE and mixed-language probes in the real application. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-123",
@@ -18037,9 +18097,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 289,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/test-file-locales.sh and cpp/smoke_format.inc explicitly select ru/en and named time zones."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh against the freshly built debug application. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-TEST-026",
@@ -18104,9 +18168,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 392,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/check-test-suite.py --ci checks a named four-case workspace skip budget. Wired into .github/workflows/workspace-acceptance.yml."
+   ],
+   "verification_evidence": [
+    "scripts/test-check-test-suite.py checks growth, substitution, unknown skips and reduced counts. Local CI command run, hosted workflow not executed. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-TEST-033",
@@ -18446,9 +18514,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 1004,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/test_level.py T5/T6 and scripts/gui-smoke.py run hics-fm-app. Locale checks use the same executable."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh against the freshly built debug application. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-TEST-086",
@@ -21112,9 +21184,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 829,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-vfs/src/lib.rs: VfsBackend accepts URI references. MountPlan stores private implementation paths only."
+   ],
+   "verification_evidence": [
+    "Compile-fail doctest for Path and scan of public rustdoc signatures. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-019",
@@ -21143,36 +21219,52 @@
    "source": "docs/spec/06-vfs.md",
    "line": 832,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-core/src/uri.rs: join validates a single child via EntryName::validate. Used for tree planning, copy and staging."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-core/tests/uri_contract.rs, examples/uri_clone.rs and backend-local/tests/copy.rs. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-022",
    "source": "docs/spec/06-vfs.md",
    "line": 833,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-core/src/uri.rs: one shared Arc<UriData> owns both buffers. Eq and Hash by content."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-core/tests/uri_contract.rs, examples/uri_clone.rs and backend-local/tests/copy.rs. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-023",
    "source": "docs/spec/06-vfs.md",
    "line": 834,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-core/src/uri.rs: reject lexical underflow after percent decoding, preserve internal parent components."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-core/tests/uri_contract.rs, examples/uri_clone.rs and backend-local/tests/copy.rs. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-024",
    "source": "docs/spec/06-vfs.md",
    "line": 835,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-core/src/uri.rs: uppercase percent escapes with a fixed unreserved set. Golden wire format for persisted local URIs."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-core/tests/uri_contract.rs, examples/uri_clone.rs and backend-local/tests/copy.rs. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-025",
@@ -21242,9 +21334,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1283,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Workspace code does not request SQPOLL. No claim of an io_uring backend."
+   ],
+   "verification_evidence": [
+    "scripts/check-test-suite.py process_policy, negative fixtures in scripts/test-check-test-suite.py. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-032",
@@ -21948,9 +22044,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 2047,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/format.cpp: file timestamp wrappers show an em dash outside 1..4133980799 epoch seconds."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-qt/cpp/smoke_format.inc boundary cases via scripts/test-file-locales.sh. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-093",
