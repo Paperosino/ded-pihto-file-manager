@@ -345,6 +345,42 @@
             <source>Minimize</source>
             <translation>Свернуть</translation>
         </message>
+        <message>
+            <source>Keep both for all conflicts</source>
+            <translation>Сохранить оба для всех конфликтов</translation>
+        </message>
+        <message>
+            <source>Conflict count unavailable</source>
+            <translation>Число конфликтов неизвестно</translation>
+        </message>
+        <message>
+            <source>Checking for conflicts…</source>
+            <translation>Проверка конфликтов…</translation>
+        </message>
+        <message numerus="yes">
+            <source>Remaining name conflicts: %n</source>
+            <translation>
+                <numerusform>Осталось конфликтов имён: %n</numerusform>
+                <numerusform>Осталось конфликтов имён: %n</numerusform>
+                <numerusform>Осталось конфликтов имён: %n</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>Name conflicts if copied now: %n</source>
+            <translation>
+                <numerusform>Конфликтов при копировании сейчас: %n</numerusform>
+                <numerusform>Конфликтов при копировании сейчас: %n</numerusform>
+                <numerusform>Конфликтов при копировании сейчас: %n</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>Not processed: %n</source>
+            <translation>
+                <numerusform>Не обработано: %n</numerusform>
+                <numerusform>Не обработано: %n</numerusform>
+                <numerusform>Не обработано: %n</numerusform>
+            </translation>
+        </message>
     </context>
     <context>
         <name>CopyReportDialog</name>
@@ -1442,6 +1478,26 @@
             <source>Copy report · Show details</source>
             <translation>Отчёт о копировании · Подробнее</translation>
         </message>
+        <message>
+            <source>Owner column</source>
+            <translation>Колонка «Владелец»</translation>
+        </message>
+        <message>
+            <source>Link target column</source>
+            <translation>Колонка «Цель ссылки»</translation>
+        </message>
+        <message>
+            <source>Processed: %1 · Not processed: %2 · Failed: %3</source>
+            <translation>Обработано: %1 · Не обработано: %2 · Ошибок: %3</translation>
+        </message>
+        <message numerus="yes">
+            <source>Processing %n items</source>
+            <translation>
+                <numerusform>Обработка %n объекта</numerusform>
+                <numerusform>Обработка %n объектов</numerusform>
+                <numerusform>Обработка %n объектов</numerusform>
+            </translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -1464,6 +1520,14 @@
         <message>
             <source>Type</source>
             <translation>Тип</translation>
+        </message>
+        <message>
+            <source>Owner</source>
+            <translation>Владелец</translation>
+        </message>
+        <message>
+            <source>Link target</source>
+            <translation>Цель ссылки</translation>
         </message>
 </context>
     <context>
@@ -3987,8 +4051,8 @@ Details: %2</source>
             <translation>Выделение слишком велико для копирования текста (лимит 4 МиБ).</translation>
         </message>
         <message>
-            <source>Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).</source>
-            <translation>Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).</translation>
+            <source>Выделение слишком велико для файлового буфера (лимит 4 МиБ).</source>
+            <translation>Выделение слишком велико для файлового буфера (лимит 4 МиБ).</translation>
         </message>
         <message>
             <source>Не удалось подготовить файловый буфер: %1</source>

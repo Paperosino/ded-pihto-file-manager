@@ -18,7 +18,7 @@ pub use copy::{
     CopyStage, CopyWarnings,
 };
 mod batch;
-pub use batch::stat_batch;
+pub use batch::{stat_batch, statx_batch};
 mod symlink_copy;
 pub use symlink_copy::{SymlinkCopyOptions, SymlinkCopyReceipt};
 mod directory_metadata;
@@ -319,6 +319,9 @@ pub struct OpContext {
     /// Immutable destination-directory observation for guarded GUI transfers.
     /// Rename backends must compare the pinned target parent before mutation.
     pub destination_guard: Option<(Uri, LocalIdentity)>,
+    /// Shared open directory for a bounded local copy group. Consumers must check
+    /// both the descriptor and the current path against the expected identity.
+    pub batch_directory: Option<(Uri, std::sync::Arc<std::fs::File>)>,
     /// Cooperative pause shared by one copy job and its child scopes.
     pub copy_pause: Option<std::sync::Arc<CopyPause>>,
 }
@@ -333,6 +336,7 @@ impl OpContext {
             generation,
             copy_progress: None,
             destination_guard: None,
+            batch_directory: None,
             copy_pause: None,
         }
     }
@@ -346,6 +350,7 @@ impl OpContext {
             generation: self.generation,
             copy_progress: self.copy_progress.clone(),
             destination_guard: self.destination_guard.clone(),
+            batch_directory: self.batch_directory.clone(),
             copy_pause: self.copy_pause.clone(),
         }
     }
@@ -478,9 +483,10 @@ pub trait VfsBackend: Send + Sync + 'static {
     fn observe(&self, target: &Uri, mode: WatchMode, context: OpContext) -> WatchRegistration {
         match self.watcher() {
             Some(watcher) => watcher.watch(target, mode, context),
-            None => {
-                Box::pin(async { Err(VfsError::Unsupported { op: "watch", scheme: "unknown" }) })
-            },
+            None => Box::pin(async move {
+                context.check()?;
+                Err(VfsError::Unsupported { op: "watch", scheme: "unknown" })
+            }),
         }
     }
 
@@ -491,9 +497,12 @@ pub trait VfsBackend: Send + Sync + 'static {
         &self,
         _directory: &Uri,
         _expected: LocalIdentity,
-        _context: OpContext,
+        context: OpContext,
     ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
-        Box::pin(async { Err(VfsError::Unsupported { op: "sync_directory", scheme: "unknown" }) })
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "sync_directory", scheme: "unknown" })
+        })
     }
 
     /// Read-only ancestry observation for recursive-copy destination preparation.
@@ -504,9 +513,10 @@ pub trait VfsBackend: Send + Sync + 'static {
         _directory: &Uri,
         _expected: LocalIdentity,
         _source_directories: Vec<LocalIdentity>,
-        _context: OpContext,
+        context: OpContext,
     ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
-        Box::pin(async {
+        Box::pin(async move {
+            context.check()?;
             Err(VfsError::Unsupported { op: "check_tree_destination", scheme: "unknown" })
         })
     }
@@ -516,9 +526,12 @@ pub trait VfsBackend: Send + Sync + 'static {
     fn filesystem_space(
         &self,
         _directory: &Uri,
-        _context: OpContext,
+        context: OpContext,
     ) -> Pin<Box<dyn Future<Output = Result<FilesystemSpace, VfsError>> + Send>> {
-        Box::pin(async { Err(VfsError::Unsupported { op: "filesystem_space", scheme: "unknown" }) })
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "filesystem_space", scheme: "unknown" })
+        })
     }
 
     /// Copy one regular file with atomic no-clobber publication. No recursive traversal.
@@ -532,9 +545,12 @@ pub trait VfsBackend: Send + Sync + 'static {
         _from: &Uri,
         _to: &Uri,
         _options: CopyFileOptions,
-        _context: OpContext,
+        context: OpContext,
     ) -> Pin<Box<dyn Future<Output = Result<CopyReceipt, VfsError>> + Send>> {
-        Box::pin(async { Err(VfsError::Unsupported { op: "copy_file", scheme: "unknown" }) })
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "copy_file", scheme: "unknown" })
+        })
     }
 
     /// Rename an entry atomically without following its leaf symlink.
@@ -545,9 +561,12 @@ pub trait VfsBackend: Send + Sync + 'static {
         _from: &Uri,
         _to: &Uri,
         _flags: RenameFlags,
-        _context: OpContext,
+        context: OpContext,
     ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
-        Box::pin(async { Err(VfsError::Unsupported { op: "rename", scheme: "unknown" }) })
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "rename", scheme: "unknown" })
+        })
     }
 
     /// Create exactly one directory, never replacing an existing entry or creating parents.
@@ -558,9 +577,12 @@ pub trait VfsBackend: Send + Sync + 'static {
         &self,
         _uri: &Uri,
         _mode: u32,
-        _context: OpContext,
+        context: OpContext,
     ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
-        Box::pin(async { Err(VfsError::Unsupported { op: "mkdir", scheme: "unknown" }) })
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "mkdir", scheme: "unknown" })
+        })
     }
 
     /// Copy literal source symlink bytes without opening the referent or replacing a target.
@@ -570,9 +592,12 @@ pub trait VfsBackend: Send + Sync + 'static {
         _from: &Uri,
         _to: &Uri,
         _options: SymlinkCopyOptions,
-        _context: OpContext,
+        context: OpContext,
     ) -> Pin<Box<dyn Future<Output = Result<SymlinkCopyReceipt, VfsError>> + Send>> {
-        Box::pin(async { Err(VfsError::Unsupported { op: "copy_symlink", scheme: "unknown" }) })
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "copy_symlink", scheme: "unknown" })
+        })
     }
 
     /// Apply captured source metadata to an existing captured directory after its children.
@@ -583,9 +608,10 @@ pub trait VfsBackend: Send + Sync + 'static {
         _from: &Uri,
         _to: &Uri,
         _options: DirectoryMetadataOptions,
-        _context: OpContext,
+        context: OpContext,
     ) -> Pin<Box<dyn Future<Output = Result<DirectoryMetadataReceipt, VfsError>> + Send>> {
-        Box::pin(async {
+        Box::pin(async move {
+            context.check()?;
             Err(VfsError::Unsupported { op: "set_directory_metadata", scheme: "unknown" })
         })
     }
@@ -600,9 +626,12 @@ pub trait VfsBackend: Send + Sync + 'static {
         _to: &Uri,
         _expected_source: LocalIdentity,
         _expected_parent: LocalIdentity,
-        _context: OpContext,
+        context: OpContext,
     ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send>> {
-        Box::pin(async { Err(VfsError::Unsupported { op: "hard_link", scheme: "unknown" }) })
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "hard_link", scheme: "unknown" })
+        })
     }
 
     /// Create one directory under a captured parent, with strict child/parent durability.
@@ -614,9 +643,12 @@ pub trait VfsBackend: Send + Sync + 'static {
         _uri: &Uri,
         _mode: u32,
         _expected_parent: LocalIdentity,
-        _context: OpContext,
+        context: OpContext,
     ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send>> {
-        Box::pin(async { Err(VfsError::Unsupported { op: "mkdir_checked", scheme: "unknown" }) })
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "mkdir_checked", scheme: "unknown" })
+        })
     }
 
     /// Create an empty regular file exclusively under a captured parent.
@@ -627,9 +659,10 @@ pub trait VfsBackend: Send + Sync + 'static {
         _uri: &Uri,
         _mode: u32,
         _expected_parent: LocalIdentity,
-        _context: OpContext,
+        context: OpContext,
     ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send>> {
-        Box::pin(async {
+        Box::pin(async move {
+            context.check()?;
             Err(VfsError::Unsupported { op: "create_file_checked", scheme: "unknown" })
         })
     }
@@ -664,9 +697,12 @@ pub trait VfsBackend: Send + Sync + 'static {
         _uri: &Uri,
         _mode: u32,
         _keep_special_bits: bool,
-        _context: OpContext,
+        context: OpContext,
     ) -> Pin<Box<dyn Future<Output = Result<PermissionChange, VfsError>> + Send>> {
-        Box::pin(async { Err(VfsError::Unsupported { op: "set_mode", scheme: "unknown" }) })
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "set_mode", scheme: "unknown" })
+        })
     }
 }
 

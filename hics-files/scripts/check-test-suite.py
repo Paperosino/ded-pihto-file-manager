@@ -531,7 +531,6 @@ def main() -> int:
         if problems and (
             name.startswith("REQ-TEST-006")
             or name.startswith("REQ-ENG-006")
-            or name.startswith("REQ-ENG-008")
             or name.startswith("probes have")
         ):
             # Reported, not enforced: the debt is real and the count is the honest measure.

@@ -1,0 +1,529 @@
+use super::*;
+impl qobject::FolderModel {
+    pub fn selected_names_json(&self) -> QString {
+        let mut names = Vec::new();
+        let mut rows: Vec<i32> = self
+            .rust()
+            .selection
+            .ids()
+            .filter_map(|id| self.rust().row_by_id.get(&id).copied())
+            .collect();
+        rows.sort_unstable();
+        for row in rows.into_iter().take(50) {
+            if let Some(name) = self.entry_at_row(row) {
+                names.push(name.name.display_one_line().into_owned());
+            }
+        }
+        QString::from(&serde_json::to_string(&names).unwrap_or_else(|_| String::from("[]")))
+    }
+
+    pub fn tree_list(self: Pin<&mut Self>, path: &QString) {
+        let text = path.to_string();
+        let parsed = if text.starts_with("file://") {
+            Uri::parse(&text)
+        } else {
+            Uri::from_absolute_bytes(text.as_bytes())
+        };
+        let Ok(uri) = parsed else {
+            self.tree_set_children(path, &QString::from("[]"), true);
+            return;
+        };
+        let requested = path.clone();
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.tree_set_children(&requested, &QString::from("[]"), true);
+            return;
+        };
+        let semaphore = self
+            .rust()
+            .tree_parallel
+            .get_or_init(|| Arc::new(tokio::sync::Semaphore::new(8)))
+            .clone();
+        let Ok(permit) = semaphore.try_acquire_owned() else {
+            self.tree_set_children(&requested, &QString::from("[]"), true);
+            return;
+        };
+        let cancellation = self
+            .rust()
+            .tree_cancellation
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .child_token();
+        let generation = self.rust().generation;
+        let show_hidden = self.rust().show_hidden;
+        let tree_epoch = self.rust().tree_epoch.load(std::sync::atomic::Ordering::Relaxed);
+        let selection_owner = Arc::clone(&self.rust().selection_context);
+        let observation = selection_owner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .begin_observation(uri.as_str());
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let _permit = permit;
+            let mut context = OpContext::new(DirGeneration(generation));
+            context.cancellation = cancellation;
+            let listed = crate::model::list_tree_children(&uri, context, true).await;
+            // The Qt thread delivers the result; the model is not touched from here.
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if model.rust().generation != generation
+                    || model.rust().tree_epoch.load(std::sync::atomic::Ordering::Relaxed)
+                        != tree_epoch
+                {
+                    return;
+                }
+                match listed {
+                    Ok(names) => {
+                        let Ok(mut values) = serde_json::from_str::<Vec<serde_json::Value>>(&names)
+                        else {
+                            return;
+                        };
+                        let receipts: Vec<_> = values
+                            .iter()
+                            .filter_map(|value| {
+                                let source =
+                                    crate::copy_sources::decode(value["sourceSnapshot"].as_str()?)
+                                        .ok()?
+                                        .into_iter()
+                                        .next()?;
+                                Some((source.uri.to_string(), source.expected?))
+                            })
+                            .collect();
+                        if Arc::ptr_eq(&selection_owner, &model.rust().selection_context) {
+                            selection_owner
+                                .lock()
+                                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                .finish_observation(
+                                    &observation,
+                                    &receipts,
+                                    receipts.len() == values.len(),
+                                );
+                        }
+                        if !show_hidden {
+                            values.retain(|value| {
+                                value["uri"]
+                                    .as_str()
+                                    .and_then(|text| Uri::parse(text).ok())
+                                    .is_some_and(|uri| {
+                                        !uri.local_bytes()
+                                            .rsplit(|byte| *byte == b'/')
+                                            .next()
+                                            .is_some_and(|name| name.starts_with(b"."))
+                                    })
+                            });
+                        }
+                        let visible = serde_json::to_string(&values).unwrap_or_default();
+                        model.as_mut().tree_set_children(
+                            &requested,
+                            &QString::from(&visible),
+                            false,
+                        );
+                        model.as_mut().sync_selection_context();
+                    },
+                    Err(_) => {
+                        model.as_mut().tree_set_children(&requested, &QString::from("[]"), true)
+                    },
+                }
+            });
+        });
+    }
+
+    pub fn escape_layer(&self, flags: u32) -> i32 {
+        // A bitmask rather than seven booleans: the layer order is the interesting part and
+        // seven positional flags make a call site unreadable and easy to mis-order.
+        let state = hics_fm_core::EscapeState {
+            filter: flags & escape_flags::FILTER != 0,
+            quick_view: flags & escape_flags::QUICK_VIEW != 0,
+            dialog: flags & escape_flags::DIALOG != 0,
+            menu: flags & escape_flags::MENU != 0,
+            rename: flags & escape_flags::RENAME != 0,
+            new_folder: flags & escape_flags::NEW_FOLDER != 0,
+            type_ahead: flags & escape_flags::TYPE_AHEAD != 0,
+            selection: !self.rust().selection.is_empty(),
+        };
+        match state.next_layer() {
+            hics_fm_core::EscapeLayer::Filter => 1,
+            hics_fm_core::EscapeLayer::QuickView => 2,
+            hics_fm_core::EscapeLayer::Dialog => 3,
+            hics_fm_core::EscapeLayer::Menu => 4,
+            hics_fm_core::EscapeLayer::Rename => 5,
+            hics_fm_core::EscapeLayer::NewFolder => 6,
+            hics_fm_core::EscapeLayer::TypeAhead => 7,
+            hics_fm_core::EscapeLayer::Selection => 8,
+            hics_fm_core::EscapeLayer::Nothing => 0,
+        }
+    }
+
+    pub fn row_name(&self, row: i32) -> QString {
+        QString::from(
+            &self
+                .entry_at_row(row)
+                .map(|entry| String::from_utf8_lossy(entry.name.as_bytes()).into_owned())
+                .unwrap_or_default(),
+        )
+    }
+    pub fn open_row(self: Pin<&mut Self>, row: i32) {
+        let uri = self
+            .entry_at_row(row)
+            .filter(|entry| entry.kind == EntryKind::Directory)
+            .and_then(|entry| {
+                let mut bytes = self.rust().uri.as_ref()?.local_bytes().to_vec();
+                if !bytes.ends_with(b"/") {
+                    bytes.push(b'/');
+                }
+                bytes.extend(entry.name.as_bytes());
+                Uri::from_absolute_bytes(&bytes).ok()
+            });
+        if let Some(uri) = uri {
+            self.start_listing(uri);
+        }
+    }
+    pub fn go_back(mut self: Pin<&mut Self>) {
+        let uri = self.as_mut().rust_mut().history.back();
+        if let Some(uri) = uri {
+            self.start_listing(uri);
+        }
+    }
+    pub fn go_forward(mut self: Pin<&mut Self>) {
+        let uri = self.as_mut().rust_mut().history.forward();
+        if let Some(uri) = uri {
+            self.start_listing(uri);
+        }
+    }
+    pub fn select_row(self: Pin<&mut Self>, row: i32, modifiers: i32) {
+        if self.rust().busy || self.rust().projecting {
+            return;
+        }
+        let Some(id) = self.entry_at_row(row).map(|entry| entry.id) else {
+            return;
+        };
+        let order = self.context_order();
+        let Some(target) = self.entry_receipt(id) else { return };
+        self.rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .select(&target, modifiers, &order);
+        self.sync_selection_context();
+    }
+    pub fn move_selection_cursor(mut self: Pin<&mut Self>, row: i32) {
+        if self.rust().busy || self.rust().projecting || self.entry_at_row(row).is_none() {
+            return;
+        }
+        let uri = self.row_uri(row).to_string();
+        if uri.is_empty() {
+            return;
+        }
+        self.rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .move_lead(uri);
+        self.as_mut().sync_selection_context();
+    }
+    pub fn anchor_range(mut self: Pin<&mut Self>, row: i32) {
+        if let Some(target) = self.entry_at_row(row).and_then(|entry| self.entry_receipt(entry.id))
+        {
+            self.rust()
+                .selection_context
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .anchor_if_absent(target.0);
+            self.as_mut().sync_selection_context();
+        }
+    }
+    /// Replace the selection with the visible rows named by `sources_json`.
+    ///
+    /// The rubber band already knows which rows it intersects; this only maps those
+    /// URIs onto the current projection, so the hit test stays where the rectangles are
+    /// and the model never guesses geometry. Unmatched URIs are dropped rather than
+    /// selected by name, and the empty set is a legitimate result of a band over empty
+    /// space (REQ-SEL-037 restores through `restore_selection_sources`).
+    pub fn select_sources(mut self: Pin<&mut Self>, sources_json: &QString) -> i32 {
+        if self.rust().busy || self.rust().projecting {
+            return -1;
+        }
+        let Some(parent) = self.rust().uri.clone() else {
+            return -1;
+        };
+        let text = sources_json.to_string();
+        let wanted = if text == "[]" {
+            Vec::new()
+        } else {
+            let Ok(wanted) = crate::copy_sources::decode(&text) else { return -1 };
+            wanted
+        };
+        let wanted: BTreeMap<String, Option<hics_fm_vfs::LocalIdentity>> =
+            wanted.into_iter().map(|source| (source.uri.to_string(), source.expected)).collect();
+        let order = self.visible_order();
+        let selected: Vec<EntryId> = order
+            .iter()
+            .filter(|id| {
+                self.rust()
+                    .row_by_id
+                    .get(id)
+                    .and_then(|row| self.entry_at_row(*row))
+                    .and_then(|entry| child_uri(&parent, &entry.name).ok())
+                    .is_some_and(|uri| {
+                        wanted.get(uri.as_str()).is_some_and(|identity| {
+                            self.entry_receipt(**id)
+                                .is_some_and(|(_, actual)| *identity == Some(actual))
+                        })
+                    })
+            })
+            .copied()
+            .collect();
+        let before = self.rust().selection.ids().collect();
+        self.as_mut().replace_context_ids(&selected);
+        self.publish_selection(before);
+        i32::try_from(selected.len()).unwrap_or(i32::MAX)
+    }
+    /// Republish how many entries the folder holds.
+    ///
+    /// The count changes on a listing, on a hidden toggle and on a filter, so every path
+    /// that rebuilds `visible` or `entries` ends here; QML compares it for the "of M"
+    /// part of REQ-SEL-024 and nothing else reads it.
+    pub(crate) fn refresh_total_count(mut self: Pin<&mut Self>) {
+        self.as_mut().publish_total_count();
+    }
+    pub(super) fn publish_total_count(mut self: Pin<&mut Self>) {
+        let total = i32::try_from(self.rust().entries.len()).unwrap_or(i32::MAX);
+        self.as_mut().set_total_count(total);
+    }
+    pub fn select_all(mut self: Pin<&mut Self>) {
+        if self.rust().busy || self.rust().projecting {
+            return;
+        }
+        let before = self.rust().selection.ids().collect();
+        let order: Vec<_> = self.visible_order();
+        self.as_mut().replace_context_ids(&order);
+        self.publish_selection(before);
+    }
+    pub fn invert_selection(self: Pin<&mut Self>) {
+        if self.rust().busy || self.rust().projecting {
+            return;
+        }
+        let before = self.rust().selection.ids().collect();
+        let receipts = self.context_order();
+        self.rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .invert(&receipts);
+        self.publish_selection(before);
+    }
+    pub fn clear_selection(self: Pin<&mut Self>) {
+        if self.rust().projecting {
+            return;
+        }
+        let before = self.rust().selection.ids().collect();
+        self.rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+        self.publish_selection(before);
+    }
+    /// Operation targets remain the visible selection, even while filtered identities
+    /// are retained for restoration. Never expand a command to off-projection files.
+    pub(super) fn visible_selected_ids(&self) -> Vec<EntryId> {
+        visible_selection_ids(&self.rust().selection, &self.rust().row_by_id)
+    }
+
+    pub(crate) fn publish_selected_count(mut self: Pin<&mut Self>) {
+        let count = i32::try_from(self.visible_selected_ids().len()).unwrap_or(i32::MAX);
+        self.as_mut().set_selected_count(count);
+    }
+
+    /// A rebuilt projection has fresh cached rows, even when the identity set did not
+    /// change. Restore their selected role before notifying count consumers.
+    pub(crate) fn publish_visible_selection(self: Pin<&mut Self>) {
+        self.sync_selection_context();
+    }
+
+    pub(super) fn publish_selection(mut self: Pin<&mut Self>, _before: BTreeSet<EntryId>) {
+        self.as_mut().sync_selection_context();
+        self.publish_total_count();
+    }
+    pub(super) fn entry_receipt(
+        &self,
+        id: EntryId,
+    ) -> Option<(String, hics_fm_vfs::LocalIdentity)> {
+        let entry = self
+            .rust()
+            .row_by_id
+            .get(&id)
+            .and_then(|row| self.entry_at_row(*row))
+            .or_else(|| self.rust().entries.iter().find(|entry| entry.id == id))?;
+        Some((
+            child_uri(self.rust().uri.as_ref()?, &entry.name).ok()?.to_string(),
+            entry.local_identity?,
+        ))
+    }
+    pub(super) fn context_order(&self) -> Vec<(String, hics_fm_vfs::LocalIdentity)> {
+        self.visible_order().into_iter().filter_map(|id| self.entry_receipt(id)).collect()
+    }
+    pub(super) fn replace_context_ids(self: Pin<&mut Self>, ids: &[EntryId]) {
+        let receipts: Vec<_> = ids.iter().filter_map(|id| self.entry_receipt(*id)).collect();
+        self.rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .select_all(&receipts);
+    }
+    pub fn filter_state_json(&self) -> QString {
+        let mode = match self.rust().filter.mode() {
+            hics_fm_core::MatchMode::Plain => 0,
+            hics_fm_core::MatchMode::Glob => 1,
+            hics_fm_core::MatchMode::Regex => 2,
+            hics_fm_core::MatchMode::Fuzzy => 3,
+        };
+        QString::from(
+            &serde_json::json!({
+                "text": self.rust().filter.needle(),
+                "mode": mode,
+                "caseSensitive": self.rust().filter_case_sensitive,
+            })
+            .to_string(),
+        )
+    }
+    pub fn copy_filter(mut self: Pin<&mut Self>, owner: &Self) {
+        let mode = match owner.rust().filter.mode() {
+            hics_fm_core::MatchMode::Plain => 0,
+            hics_fm_core::MatchMode::Glob => 1,
+            hics_fm_core::MatchMode::Regex => 2,
+            hics_fm_core::MatchMode::Fuzzy => 3,
+        };
+        let needle = QString::from(owner.rust().filter.needle());
+        self.as_mut().set_filter(&needle, mode, owner.rust().filter_case_sensitive);
+    }
+    pub fn share_selection_context(mut self: Pin<&mut Self>, owner: &Self) {
+        self.as_mut().copy_filter(owner);
+        self.as_mut().rust_mut().selection_observation = None;
+        self.as_mut().rust_mut().selection_context = Arc::clone(&owner.rust().selection_context);
+        self.as_mut().rust_mut().selection_seen_revision = None;
+        self.sync_selection_context();
+    }
+    pub fn sync_selection_context(mut self: Pin<&mut Self>) {
+        loop {
+            let owner = Arc::clone(&self.rust().selection_context);
+            let (ids, revision, count, lead) = {
+                let context = self
+                    .rust()
+                    .selection_context
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let ids: Vec<_> = self
+                    .rust()
+                    .entries
+                    .iter()
+                    .filter_map(|entry| {
+                        let uri = child_uri(self.rust().uri.as_ref()?, &entry.name).ok()?;
+                        let identity = entry.local_identity?;
+                        context.contains(uri.as_str(), &identity).then_some(entry.id)
+                    })
+                    .collect();
+                (ids, context.revision(), context.len(), context.lead().unwrap_or("").to_string())
+            };
+            self.as_mut().rust_mut().selection.select_all(&ids);
+            let changes: Vec<_> = self
+                .rust()
+                .row_by_id
+                .iter()
+                .map(|(id, row)| qobject::SelectionChange {
+                    row: *row,
+                    selected: self.rust().selection.contains(*id),
+                })
+                .collect();
+            self.as_mut().update_selection(&changes);
+            self.as_mut().publish_selected_count();
+            // dataChanged and selectedCountChanged handlers may synchronously select,
+            // navigate, or attach this projection to a different owner.
+            let current_revision = self
+                .rust()
+                .selection_context
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .revision();
+            if !Arc::ptr_eq(&owner, &self.rust().selection_context) || current_revision != revision
+            {
+                continue;
+            }
+            if self.rust().selection_seen_revision == Some(revision) {
+                return;
+            }
+            self.as_mut().rust_mut().selection_seen_revision = Some(revision);
+            self.as_mut().rust_mut().selection_revision = QString::from(&revision.to_string());
+            self.as_mut().rust_mut().retained_selection_count =
+                i32::try_from(count).unwrap_or(i32::MAX);
+            self.as_mut().rust_mut().selection_lead_uri = QString::from(&lead);
+            self.as_mut().selection_revision_changed();
+            self.as_mut().retained_selection_count_changed();
+            self.as_mut().selection_lead_uri_changed();
+            self.as_mut().selection_context_changed();
+            return;
+        }
+    }
+    pub(crate) fn observe_selection_parent(mut self: Pin<&mut Self>) {
+        let receipts: Vec<_> = self
+            .rust()
+            .entries
+            .iter()
+            .filter_map(|entry| {
+                Some((
+                    child_uri(self.rust().uri.as_ref()?, &entry.name).ok()?.to_string(),
+                    entry.local_identity?,
+                ))
+            })
+            .collect();
+        let complete = receipts.len() == self.rust().entries.len();
+        let observation = self.as_mut().rust_mut().selection_observation.take();
+        if let Some(observation) = observation {
+            self.rust()
+                .selection_context
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .finish_observation(&observation, &receipts, complete);
+        }
+        self.as_mut().sync_selection_context();
+    }
+    /// One captured URI/identity observation; never resolve metadata on the UI thread.
+    pub fn row_source_snapshot(&self, row: i32) -> QString {
+        let state = self.rust();
+        if state.busy {
+            return QString::default();
+        }
+        let Some(parent) = state.uri.as_ref() else { return QString::default() };
+        let Some(entry) = self.entry_at_row(row) else { return QString::default() };
+        QString::from(&entry_source_snapshot(parent, entry).unwrap_or_default())
+    }
+    /// -1 means retry after pending work; -2 means invalid, missing or replaced.
+    pub fn row_for_source_snapshot(&self, snapshot: &QString) -> i32 {
+        let state = self.rust();
+        if state.busy || state.refreshing || state.sorting || state.projecting {
+            return -1;
+        }
+        let Some(parent) = state.uri.as_ref() else { return -2 };
+        let Ok(sources) = crate::copy_sources::decode(&snapshot.to_string()) else { return -2 };
+        if sources.len() != 1 || sources[0].expected.is_none() {
+            return -2;
+        }
+        matching_visible_source_ids(parent, &state.entries, &state.visible, &sources)
+            .first()
+            .and_then(|id| state.row_by_id.get(id))
+            .copied()
+            .unwrap_or(-2)
+    }
+    pub fn row_identity(&self, row: i32) -> QString {
+        QString::from(
+            &self.entry_at_row(row).map(|entry| entry.id.0.to_string()).unwrap_or_default(),
+        )
+    }
+    pub fn row_for_identity(&self, identity: &QString) -> i32 {
+        identity
+            .to_string()
+            .parse::<u64>()
+            .ok()
+            .and_then(|id| self.rust().row_by_id.get(&EntryId(id)).copied())
+            .unwrap_or(-1)
+    }
+}

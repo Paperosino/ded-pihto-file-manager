@@ -664,3 +664,56 @@ async fn backend_cannot_hide_metadata_loss_under_a_strict_intent() -> TestResult
     assert_eq!(std::fs::read(target)?, b"warning data");
     Ok(())
 }
+
+#[tokio::test]
+async fn paused_copy_allows_unrelated_work_and_cancels_within_one_second() -> TestResult {
+    let folder = tempfile::tempdir()?;
+    let left = folder.path().join("left");
+    let right = folder.path().join("right");
+    std::fs::create_dir(&left)?;
+    std::fs::create_dir(&right)?;
+    let source = left.join("source");
+    let target = left.join("target");
+    let unrelated = right.join("unrelated");
+    std::fs::write(&source, b"retained")?;
+    let engine = OperationEngine::open(
+        folder.path().join("journal"),
+        Arc::new(LocalBackend),
+        Limits::default(),
+    )
+    .await?;
+    let pause = Arc::new(hics_fm_vfs::CopyPause::default());
+    let mut events = pause.subscribe();
+    pause.request(true);
+    let mut ctx = context();
+    ctx.copy_pause = Some(pause.clone());
+    let stop = ctx.cancellation.clone();
+    let worker = engine.clone();
+    let mutation = copy(&source, &target)?;
+    let task = tokio::spawn(async move { worker.execute(mutation, ctx).await });
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        events.wait_for(|state| state.status() == hics_fm_vfs::PauseStatus::Paused),
+    )
+    .await??;
+    tokio::time::timeout(
+        Duration::from_secs(2),
+        engine.execute(Mutation::Mkdir { target: uri(&unrelated)?, mode: 0o700 }, context()),
+    )
+    .await??;
+    assert!(
+        unrelated.is_dir() && !task.is_finished(),
+        "unrelated mkdir must commit before resuming the first job"
+    );
+    let start = std::time::Instant::now();
+    stop.cancel();
+    let result = tokio::time::timeout(Duration::from_secs(1), task).await??;
+    assert!(
+        matches!(result, Err(OperationError::Backend(VfsError::Cancelled))),
+        "expected acknowledged cancellation, got {result:?}"
+    );
+    eprintln!("COPY_CANCEL_LATENCY_US={}", start.elapsed().as_micros());
+    assert_eq!(std::fs::read(source)?, b"retained", "cancellation must preserve source");
+    assert!(!target.try_exists()?, "cancelled copy must not leave a published destination");
+    Ok(())
+}

@@ -2246,16 +2246,18 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 293,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[4a6733b] ['model.rs is 2750 lines and copy_job.rs 2387, both over the 1500-line review threshold.']",
-    "[f2ed290] model.rs was split: the cross-filesystem tree move moved to move_tree.rs and row construction with sorting to row.rs, each with a doc comment naming its responsibility. model.rs went from 2750 to 2430 lines.",
-    "[bf5f110] copy_job.rs was split from 2387 to 1306 lines by moving its 17 tests into copy_job_tests.rs; model.rs was split earlier (2750 to 2430) into move_tree.rs and row.rs. The test count was verified unchanged at 64 for the package before and after the copy_job split."
+    "Split Rust model, local trash and Qt copy modules by responsibility. check-test-suite fails over 1500 lines in Rust.",
+    "[Historical] [4a6733b] ['model.rs is 2750 lines and copy_job.rs 2387, both over the 1500-line review threshold.']",
+    "[Historical] [f2ed290] model.rs was split: the cross-filesystem tree move moved to move_tree.rs and row construction with sorting to row.rs, each with a doc comment naming its responsibility. model.rs went from 2750 to 2430 lines.",
+    "[Historical] [bf5f110] copy_job.rs was split from 2387 to 1306 lines by moving its 17 tests into copy_job_tests.rs; model.rs was split earlier (2750 to 2430) into move_tree.rs and row.rs. The test count was verified unchanged at 64 for the package before and after the copy_job split."
    ],
    "verification_evidence": [
-    "[4a6733b] ['Measured and reported by the audit; not yet split.']",
-    "[f2ed290] The size audit still reports model.rs at 2430 and copy_job.rs at 2387, both above the 1500-line threshold, so the requirement stays partial. 536 tests and every probe pass after the split.",
-    "[bf5f110] The size audit reports model.rs at 2430, still above the 1500-line threshold: it needs its private FolderModelRust state reshaped before its methods can move, which is a larger change than a file move."
+    "REQ-ENG-008 file size audit and compiled workspace. The advisory 1000 line target is not a hard gate. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md.",
+    "[Historical] [4a6733b] ['Measured and reported by the audit; not yet split.']",
+    "[Historical] [f2ed290] The size audit still reports model.rs at 2430 and copy_job.rs at 2387, both above the 1500-line threshold, so the requirement stays partial. 536 tests and every probe pass after the split.",
+    "[Historical] [bf5f110] The size audit reports model.rs at 2430, still above the 1500-line threshold: it needs its private FolderModelRust state reshaped before its methods can move, which is a larger change than a file move."
    ]
   },
   {
@@ -3968,13 +3970,15 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 38,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[8602e7a] QLocale.Format helper (cpp/format.cpp) formats numbers and sizes; dates use QLocale.",
-    "[8602e7a] Sorting is locale-independent by design (byte order), so the locale clause is only met for display."
+    "QLocale formatting plus numeric QCollator for local primary and secondary sort. Non-text names form a separate byte-ordered partition.",
+    "[Historical] [8602e7a] QLocale.Format helper (cpp/format.cpp) formats numbers and sizes; dates use QLocale.",
+    "[Historical] [8602e7a] Sorting is locale-independent by design (byte order), so the locale clause is only met for display."
    ],
    "verification_evidence": [
-    "[8602e7a] GUI probe prints SIZE ru/en with locale separators; fmt/tests cover formatting."
+    "FILE_TYPES ru/en reverses Cyrillic/Latin order and preserves numeric order. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md.",
+    "[Historical] [8602e7a] GUI probe prints SIZE ru/en with locale separators; fmt/tests cover formatting."
    ]
   },
   {
@@ -6266,16 +6270,17 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 208,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "qml/Hics/Files/HicsFileManager.qml: focusAddress/cancelAddressEdit/cycleFocus and guarded shortcuts",
-    "qml/Hics/Files/FileView.qml: native input tab focus",
-    "crates/hics-fm-qt/src/model.rs: openDirectory reports input acceptance"
+    "Main navigation and action toolbars follow mirrored visual order, with disabled controls skipped. Existing dialog traversal matrix applies.",
+    "[Historical] qml/Hics/Files/HicsFileManager.qml: focusAddress/cancelAddressEdit/cycleFocus and guarded shortcuts",
+    "[Historical] qml/Hics/Files/FileView.qml: native input tab focus",
+    "[Historical] crates/hics-fm-qt/src/model.rs: openDirectory reports input acceptance"
    ],
    "verification_evidence": [
-    "HICS_FM_SMOKE_FOCUS=1 combined with all nine existing GUI probes: normal and narrow/reduced-motion PASS; synthetic Qt/offscreen events"
-   ],
-   "remaining": "Places/filter regions absent; complete Tab order including RTL and native IME/Wayland acceptance unverified. Modal/menu guards and header Tab subset tested; not full keyboard specification compliance."
+    "FOCUS checks 18 visible stops in both directions in LTR and RTL, then Escape and address edit cancellation. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md.",
+    "[Historical] HICS_FM_SMOKE_FOCUS=1 combined with all nine existing GUI probes: normal and narrow/reduced-motion PASS; synthetic Qt/offscreen events"
+   ]
   },
   {
    "id": "REQ-KBD-026",
@@ -6443,18 +6448,26 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 440,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Delete sends to trash. Shift+Delete requires explicit confirmation with frozen names. PermanentDeleteDialog exposes all overflow names and defaults to Cancel."
+   ],
+   "verification_evidence": [
+    "TRASH delivers both keys, checks the displayed name and a seven-item presentation fixture, confirms via pointer and checks resulting counts. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-044",
    "source": "docs/spec/14-keyboard.md",
    "line": 441,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Delete sends to trash. Shift+Delete requires explicit confirmation with frozen names. PermanentDeleteDialog exposes all overflow names and defaults to Cancel."
+   ],
+   "verification_evidence": [
+    "TRASH delivers both keys, checks the displayed name and a seven-item presentation fixture, confirms via pointer and checks resulting counts. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-045",
@@ -7256,15 +7269,17 @@
    "source": "docs/spec/08-metadata.md",
    "line": 122,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-qt/src/row.rs modified seconds",
-    "qml/Hics/Files/FileDelegate.qml date; PropertiesDialog Modified",
-    "core sort.rs and Qt sortBy"
+    "ViewState defaults to modified time. The directory worker supplies mtime including nanoseconds. Explicit preferences win.",
+    "[Historical] crates/hics-fm-qt/src/row.rs modified seconds",
+    "[Historical] qml/Hics/Files/FileDelegate.qml date; PropertiesDialog Modified",
+    "[Historical] core sort.rs and Qt sortBy"
    ],
    "verification_evidence": [
-    "sort metadata_sort_tests preserve total order",
-    "application.cpp HICS_FM_SMOKE_PROPERTIES modified assertion"
+    "SORT with file2 and file10 timestamps 100 ns apart, HIDDEN, REFRESH. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md.",
+    "[Historical] sort metadata_sort_tests preserve total order",
+    "[Historical] application.cpp HICS_FM_SMOKE_PROPERTIES modified assertion"
    ],
    "previous_evidence": {
     "status": "met",
@@ -7637,15 +7652,17 @@
    "source": "docs/spec/08-metadata.md",
    "line": 140,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-core/src/mime_icon.rs::symbol_for",
-    "crates/hics-fm-qt/src/row.rs icon",
-    "FileDelegate MaterialIcon"
+    "FolderModelShim resolves generic MIME icon names with QMimeDatabase on the worker. row.rs caches HICS symbols and preserves specializations.",
+    "[Historical] crates/hics-fm-core/src/mime_icon.rs::symbol_for",
+    "[Historical] crates/hics-fm-qt/src/row.rs icon",
+    "[Historical] FileDelegate MaterialIcon"
    ],
    "verification_evidence": [
-    "mime_icon unit table tests",
-    "scripts/check-symbols.py validates shipped glyph names"
+    "FILE_TYPES and theme_resolves_generic_icons_without_losing_specializations. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md.",
+    "[Historical] mime_icon unit table tests",
+    "[Historical] scripts/check-symbols.py validates shipped glyph names"
    ],
    "previous_evidence": {
     "status": "met",
@@ -11007,16 +11024,18 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 155,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
-    "All-source preflight failure completes with accurate per-item counts before space prompt. Cancellation after the final metadata read is checked before this shortcut; mixed batch keeps valid results and source failures distinct.",
-    "2026-11-27: CopyJob captures destination LocalIdentity at batch preflight; every native file copy checks expected_target_parent on opened O_PATH parent FD before O_TMPFILE/publication. DestinationChanged stops remaining batch and is journaled Abort, not Uncertain. Runtime observation, not persistent directory capability; see COPY_SOURCE_SNAPSHOT.md."
+    "Copy, paste and mutation summaries retain totals, processed, skipped, failed and unprocessed counts including early failure and cancellation.",
+    "[Historical] docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
+    "[Historical] All-source preflight failure completes with accurate per-item counts before space prompt. Cancellation after the final metadata read is checked before this shortcut; mixed batch keeps valid results and source failures distinct.",
+    "[Historical] 2026-11-27: CopyJob captures destination LocalIdentity at batch preflight; every native file copy checks expected_target_parent on opened O_PATH parent FD before O_TMPFILE/publication. DestinationChanged stops remaining batch and is journaled Abort, not Uncertain. Runtime observation, not persistent directory capability; see COPY_SOURCE_SNAPSHOT.md."
    ],
    "verification_evidence": [
-    "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
-    "145 workspace tests plus GUI Copy Guard: processed 1/1, copied 0, failed 1; mixed processed 2/copied 1/failed 1; cancellation phase 4 with zero processed/failed/copied. Existing combined normal/narrow copy/RenameAll/history probes PASS.",
-    "147 workspace tests PASS: real replacement directory/symlink refuse without output; captured renamed original remains explicitly usable. Controlled batch replacement before first copy stops after one refusal; exactly Begin+Abort and no pending recovery. No whole-batch pinned target/mount-alias claim."
+    "COPY_JOB and TRASH validate final model and visible counts. Workspace accounting tests. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md.",
+    "[Historical] copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
+    "[Historical] 145 workspace tests plus GUI Copy Guard: processed 1/1, copied 0, failed 1; mixed processed 2/copied 1/failed 1; cancellation phase 4 with zero processed/failed/copied. Existing combined normal/narrow copy/RenameAll/history probes PASS.",
+    "[Historical] 147 workspace tests PASS: real replacement directory/symlink refuse without output; captured renamed original remains explicitly usable. Controlled batch replacement before first copy stops after one refusal; exactly Begin+Abort and no pending recovery. No whole-batch pinned target/mount-alias claim."
    ]
   },
   {
@@ -11024,21 +11043,22 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 156,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-backend-local/src/copy.rs + hics-fm-vfs/src/copy.rs: explicit single regular-file copy, O_TMPFILE/linkat no-clobber publication, reflink/CFR/sendfile/buffer chain, sparse extents, selected mode/times, strict durability result boundary. See docs/implementation/COPY.md.",
-    "OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
-    "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
-    "CopyDialog destination creation reuses FolderModel durable async mkdir: inline name/error editor, IME guard, Escape draft cancellation, mutation/navigation exclusion, error focus restoration and directoryCreated navigation. See docs/implementation/COPY_UI.md. Full operation/interaction scope remains incomplete.",
-    "Local GUI copy now performs cancellable async space preflight before engine.execute, with no operation ULID/journal mutation while awaiting explicit low/unknown-space confirmation. Same shared bounded filesystem pool; no GUI-thread disk calls. See REQ-OPS-027/COPY_UI.md; whole-operation independence/SLA remains incomplete."
+    "Copy workers run off the UI thread. Unrelated work can progress under the same engine while conflicting paths retain serialization.",
+    "[Historical] crates/hics-fm-backend-local/src/copy.rs + hics-fm-vfs/src/copy.rs: explicit single regular-file copy, O_TMPFILE/linkat no-clobber publication, reflink/CFR/sendfile/buffer chain, sparse extents, selected mode/times, strict durability result boundary. See docs/implementation/COPY.md.",
+    "[Historical] OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
+    "[Historical] docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
+    "[Historical] CopyDialog destination creation reuses FolderModel durable async mkdir: inline name/error editor, IME guard, Escape draft cancellation, mutation/navigation exclusion, error focus restoration and directoryCreated navigation. See docs/implementation/COPY_UI.md. Full operation/interaction scope remains incomplete.",
+    "[Historical] Local GUI copy now performs cancellable async space preflight before engine.execute, with no operation ULID/journal mutation while awaiting explicit low/unknown-space confirmation. Same shared bounded filesystem pool; no GUI-thread disk calls. See REQ-OPS-027/COPY_UI.md; whole-operation independence/SLA remains incomplete."
    ],
    "verification_evidence": [
-    "87 workspace tests PASS; real-file copy integrations and deterministic cancellation/source-target-parent substitution tests; explicit sendfile/buffer tests. No hardware cancellation/performance/power-loss acceptance.",
-    "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
-    "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
-    "27.11.2026: 114 workspace tests PASS; combined 15 offscreen GUI probes normal and narrow/reduced-motion + warnings history PASS with HICS_FM_SMOKE_COPY_MKDIR. Actual pointer opening, invalid name without mutation, conflict Abort/preserved bytes, Unicode creation/Commit, auto-entry, copy/conflict receipts, scroll/Escape/focus and raw-byte target checks PASS. Native IME/a11y, hardware timing and native clipboard interoperability remain unverified/incomplete."
-   ],
-   "remaining": "Only mkdir/rename and single regular-file copy are journaled. Explicit limited xattr/SELinux-capability warning policy and durable CLI/GUI warning history now work; full user metadata default/security semantics, ACL degradation, owner/special bits/hardlinks, directory ACLs, copy/paste UI/clipboard, recursion, named-temp fallback, batch/priority/byte credits, live progress/conflicts/resume/Undo, rotation/retention, automatic recovery, large-history UI and native FS/power-loss/performance acceptance remain incomplete."
+    "paused_copy_allows_unrelated_work_and_cancels_within_one_second creates an unrelated folder while paused. COPY_LONG with COPY_BACKGROUND navigates and reopens before completion. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md.",
+    "[Historical] 87 workspace tests PASS; real-file copy integrations and deterministic cancellation/source-target-parent substitution tests; explicit sendfile/buffer tests. No hardware cancellation/performance/power-loss acceptance.",
+    "[Historical] 95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
+    "[Historical] copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
+    "[Historical] 27.11.2026: 114 workspace tests PASS; combined 15 offscreen GUI probes normal and narrow/reduced-motion + warnings history PASS with HICS_FM_SMOKE_COPY_MKDIR. Actual pointer opening, invalid name without mutation, conflict Abort/preserved bytes, Unicode creation/Commit, auto-entry, copy/conflict receipts, scroll/Escape/focus and raw-byte target checks PASS. Native IME/a11y, hardware timing and native clipboard interoperability remain unverified/incomplete."
+   ]
   },
   {
    "id": "REQ-OPS-007",
@@ -11412,15 +11432,17 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 187,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "crates/hics-fm-backend-local/src/trash.rs implements freedesktop trash-spec 1.0: Trash/{files,info}, info/<name>.trashinfo with percent-encoded absolute Path and local-time DeletionDate, 0600 mode, O_NOFOLLOW, unique names, per-mount .Trash/$uid verification. See docs/implementation/TRASH.md.",
-    "[2026-11-29 retained fallback] Cross-filesystem trash fallback keeps source and created copy/info and returns Published, never completed success. See docs/implementation/TRASH.md for current contract and gaps.",
-    "[2026-11-29 relative Path] list/read/original_path_of resolve relative bytes against verified home/topdir base; unknown layouts are refused. parse_info remains absolute-only; contextual parse_info_with_base is explicit. Own writing remains absolute."
+    "Verified topdir roots, sticky shared directory, private fallback, mount-relative paths and exact Trash Info header, ordered claims and no-clobber restore. statvfs mount flags replace magic.",
+    "[Historical] crates/hics-fm-backend-local/src/trash.rs implements freedesktop trash-spec 1.0: Trash/{files,info}, info/<name>.trashinfo with percent-encoded absolute Path and local-time DeletionDate, 0600 mode, O_NOFOLLOW, unique names, per-mount .Trash/$uid verification. See docs/implementation/TRASH.md.",
+    "[Historical] [2026-11-29 retained fallback] Cross-filesystem trash fallback keeps source and created copy/info and returns Published, never completed success. See docs/implementation/TRASH.md for current contract and gaps.",
+    "[Historical] [2026-11-29 relative Path] list/read/original_path_of resolve relative bytes against verified home/topdir base; unknown layouts are refused. parse_info remains absolute-only; contextual parse_info_with_base is explicit. Own writing remains absolute."
    ],
    "verification_evidence": [
-    "[2026-11-29] /var/tmp/dpfm/: trash-retained-unit2.log passes 13 unit tests; trash-retirement-mutant.log fails both source-retention assertions after deliberate dangerous-step mutation (not old HEAD reproduction). Full trash compatibility remains partial: relative Path parsing, metadata fidelity, namespace races, info claim ownership, crash durability and retirement/review journal.",
-    "[2026-11-29] trash-relative-path.log: 3 PASS (home raw-name list/reread/restore with disk oracle, parser traversal/NUL/one-decode, unknown layouts retained); final suite includes serialized-environment fixture. Actual per-mount restore remains unverified. Supersedes earlier absolute-only parser gap for contextual reads, not other trash gaps."
+    "Two-volume ext4 guest as uid 1000, shared and fallback roundtrips. trash, trash_no_clobber, trash_sizes, TRASH and RESTORE. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md.",
+    "[Historical] [2026-11-29] /var/tmp/dpfm/: trash-retained-unit2.log passes 13 unit tests; trash-retirement-mutant.log fails both source-retention assertions after deliberate dangerous-step mutation (not old HEAD reproduction). Full trash compatibility remains partial: relative Path parsing, metadata fidelity, namespace races, info claim ownership, crash durability and retirement/review journal.",
+    "[Historical] [2026-11-29] trash-relative-path.log: 3 PASS (home raw-name list/reread/restore with disk oracle, parser traversal/NUL/one-decode, unknown layouts retained); final suite includes serialized-environment fixture. Actual per-mount restore remains unverified. Supersedes earlier absolute-only parser gap for contextual reads, not other trash gaps."
    ]
   },
   {
@@ -11675,14 +11697,15 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 444,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "CopyJob RenameAll/keep-both policy + EntryName::numbered: raw stem (n).last-extension, leading-dot handling, reported f_namemax/fallback budget, UTF-8 boundary shortening, explicit impossible-budget failure. Async no-follow candidate probes followed by authoritative shared-engine no-clobber; only AlreadyExists retries, 10k bound, cancellation between probes. CopyDialog existing HICS Styled checkable button fixes policy per run and reports actual chosen display name. See COPY_UI.md."
+    "CopyDialog offers keep-both for all clashes. copy_conflicts probes without following links, counts duplicate basenames and excludes processed indices. Publication still guards collisions.",
+    "[Historical] CopyJob RenameAll/keep-both policy + EntryName::numbered: raw stem (n).last-extension, leading-dot handling, reported f_namemax/fallback budget, UTF-8 boundary shortening, explicit impossible-budget failure. Async no-follow candidate probes followed by authoritative shared-engine no-clobber; only AlreadyExists retries, 10k bound, cancellation between probes. CopyDialog existing HICS Styled checkable button fixes policy per run and reports actual chosen display name. See COPY_UI.md."
    ],
    "verification_evidence": [
-    "27.11.2026: 122 workspace tests PASS. Core naming bounds/raw/hidden/LF tests; actual occupied file/symlink/directory raw-name copy test; controlled stale-stat writer test preserves racing bytes and produces next name with durable Abort/Commit and no pending entries after drain/close. Combined 16 GUI probes normal + narrow/reduced-motion/warnings history PASS; pointer and Space toggle, file2 (3)/file10 (2), original preservation, raw source + raw destination bytes and journal terminals verified. Strict Clippy/build/fmt/glyph/manifest/Python checks PASS. Controlled race is not natural external-FM/native filesystem race acceptance."
-   ],
-   "remaining": "Full Ask conflict manager, paired type/date/size/thumbnails, individual choices/apply-to-all remaining-conflict count, cancellation preview, overwrite/merge/resume, recursive/source links/hardlink groups, compound-extension MIME policy, full report/export, live view reconciliation and native filesystem/concurrent-client/performance/a11y acceptance remain incomplete. Existing default is still NoReplace per-item error, not the specified complete Ask flow."
+    "COPY_JOB with COPY_RENAME and TEST_CONFLICTS checks two repeated conflicts and the resulting renamed outputs. Raw-byte/dangling-link unit test. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md.",
+    "[Historical] 27.11.2026: 122 workspace tests PASS. Core naming bounds/raw/hidden/LF tests; actual occupied file/symlink/directory raw-name copy test; controlled stale-stat writer test preserves racing bytes and produces next name with durable Abort/Commit and no pending entries after drain/close. Combined 16 GUI probes normal + narrow/reduced-motion/warnings history PASS; pointer and Space toggle, file2 (3)/file10 (2), original preservation, raw source + raw destination bytes and journal terminals verified. Strict Clippy/build/fmt/glyph/manifest/Python checks PASS. Controlled race is not natural external-FM/native filesystem race acceptance."
+   ]
   },
   {
    "id": "REQ-OPS-102",
@@ -15315,13 +15338,15 @@
    "source": "docs/spec/13-interaction.md",
    "line": 599,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
+    "deferred_files.h validates bounded pages and defers combined formats until MIME retrieval above 10000 entries. Existing byte ceiling retained.",
+    "[Historical] docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
    ],
    "verification_evidence": [
-    "crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
-    "docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
+    "FILE_CLIPBOARD checks 10001 distinct URLs, zero premature requests, GNOME and text payloads, ownership loss. CLIPBOARD_READER. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md.",
+    "[Historical] crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
+    "[Historical] docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
    ]
   },
   {
@@ -20317,21 +20342,27 @@
    "source": "docs/spec/06-vfs.md",
    "line": 671,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "VFS production dependency boundaries contain only core and unicode among project crates and no GTK, GLib or GIO."
+   ],
+   "verification_evidence": [
+    "cargo tree --offline -p hics-fm-vfs -e normal --prefix none inspected. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-002",
    "source": "docs/spec/06-vfs.md",
    "line": 672,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "backend-local/mkdir.rs and blocking.rs: cancellation before mutation, bounded admission, committed result not overwritten by cancellation"
+    "Context admission before local metadata cache, move, trash, deletion and unsupported calls. Rechecked during work and at publication boundaries.",
+    "[Historical] backend-local/mkdir.rs and blocking.rs: cancellation before mutation, bounded admission, committed result not overwritten by cancellation"
    ],
    "verification_evidence": [
-    "backend-local mkdir integration and mutation executor tests: cancellation before admission and after commit boundary"
+    "context_admission cancels and expires local requests before mutation. VFS scheduler cancellation/deadline tests. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md.",
+    "[Historical] backend-local mkdir integration and mutation executor tests: cancellation before admission and after commit boundary"
    ]
   },
   {
@@ -20366,9 +20397,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 676,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Local start_listing rejects batch_max outside 256..4096 with the project invalid argument variant InvalidInput."
+   ],
+   "verification_evidence": [
+    "mixed_refresh_preserves_each_slot_and_checks_listing_limits checks 0,255,256,4096,4097,usize::MAX. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-007",
@@ -20393,9 +20428,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 679,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "statx_batch preserves ordered per-URI results. Qt sort enrichment tolerates vanished peers. Strict stat_batch remains fail-fast."
+   ],
+   "verification_evidence": [
+    "mixed_refresh_preserves_each_slot_and_checks_listing_limits checks 90 distinct sizes and 10 missing slots. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-010",
@@ -20457,27 +20496,39 @@
    "source": "docs/spec/06-vfs.md",
    "line": 826,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Uri::canonicalize preserves dot segments and losslessly normalizes escaping through the local URI codec."
+   ],
+   "verification_evidence": [
+    "canonical_roundtrip_for_ten_thousand_posix_paths and exhaustive legal single byte coverage. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-016",
    "source": "docs/spec/06-vfs.md",
    "line": 827,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Uri::canonicalize preserves dot segments and losslessly normalizes escaping through the local URI codec."
+   ],
+   "verification_evidence": [
+    "canonical_roundtrip_for_ten_thousand_posix_paths and exhaustive legal single byte coverage. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-017",
    "source": "docs/spec/06-vfs.md",
    "line": 828,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "URI encoder escapes path delimiters. Parser rejects authority userinfo before scheme dispatch with CredentialsForbidden and no credential payload."
+   ],
+   "verification_evidence": [
+    "authority_and_path_have_distinct_escape_rules covers # ? % @ double escaping and file, smb, sftp authorities. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-018",
@@ -20493,9 +20544,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 830,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "URI encoder escapes path delimiters. Parser rejects authority userinfo before scheme dispatch with CredentialsForbidden and no credential payload."
+   ],
+   "verification_evidence": [
+    "authority_and_path_have_distinct_escape_rules covers # ? % @ double escaping and file, smb, sftp authorities. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-020",
@@ -21848,12 +21903,14 @@
    "source": "docs/spec/12-views.md",
    "line": 153,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "[8eb0a75] Size and modification time come from the same statx pass as the listing; no separate lazy fetch is needed because both are cheap."
+    "FileDelegate instantiates DetailColumns only for requested visible details, uses placeholders and invalidates on recycle. Bounded NSS and literal readlink workers.",
+    "[Historical] [8eb0a75] Size and modification time come from the same statx pass as the listing; no separate lazy fetch is needed because both are cheap."
    ],
    "verification_evidence": [
-    "[8eb0a75] Owner and link target are not implemented, which is where lazy loading would matter."
+    "HEADER_GEOMETRY with HICS_FM_TEST_DETAILS toggles both columns and checks a dangling link. target_is_literal_even_for_dangling_links. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md.",
+    "[Historical] [8eb0a75] Owner and link target are not implemented, which is where lazy loading would matter."
    ]
   },
   {

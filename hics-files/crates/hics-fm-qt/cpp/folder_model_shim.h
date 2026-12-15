@@ -1,5 +1,6 @@
 #pragma once
 #include <QStringList>
+#include "deferred_files.h"
 #include <QMetaObject>
 #include <QAbstractListModel>
 #include <QByteArray>
@@ -11,6 +12,8 @@
 
 namespace hics {
 // Worker-only database access; UI calls return empty before any MIME lookup.
+int32_t compare_local_names(::rust::Str left, ::rust::Str right);
+QString mime_theme_key(const QString& mime);
 QString hics_mime_description(const QString& mime);
 struct UiRow;
 struct RowInsertion;
@@ -57,7 +60,7 @@ private:
     void queueClipboardSnapshot(const QVector<QString>& uris, ClipboardKind kind);
     void startClipboard(ClipboardJob job);
     void finishClipboard();
-    struct FilePayload { QByteArray uriList, gnome, kde; QString text, error; };
+    struct FilePayload { QVector<ClipboardPage> pages; QByteArray uriList, gnome, kde; QString text, error; };
     QFutureWatcher<FilePayload> m_fileClipboard;
     quint64 m_clipboardTicket = 0;
     QFutureWatcher<QString> m_clipboard;

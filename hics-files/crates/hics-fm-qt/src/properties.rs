@@ -9,6 +9,14 @@ mod qobject {
     extern "RustQt" {
         #[qobject]
         #[qml_element]
+        #[qproperty(QString, owner)]
+        #[qproperty(QString, link_target, cxx_name = "linkTarget")]
+        type DetailColumns = super::DetailColumnsRust;
+        #[qinvokable]
+        #[cxx_name = "loadDetails"]
+        fn load_details(self: Pin<&mut DetailColumns>, uri: &QString, owner: bool, link: bool);
+        #[qobject]
+        #[qml_element]
         #[qproperty(QString, display_name, cxx_name = "displayName")]
         #[qproperty(QString, requested_uri, cxx_name = "requestedUri")]
         #[qproperty(QString, name_bytes, cxx_name = "nameBytes")]
@@ -67,11 +75,15 @@ mod qobject {
         #[cxx_name = "clearSpecialBits"]
         fn clear_special_bits(self: Pin<&mut PropertiesModel>);
     }
+    impl cxx_qt::Threading for DetailColumns {}
     impl cxx_qt::Threading for PropertiesModel {}
 }
+#[path = "detail_columns.rs"]
+mod details;
 use crate::model::{codes, message};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
+pub use details::DetailColumnsRust;
 use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_vfs::{EntryKind, Follow, OpContext, StatSync, VfsBackend, VfsError};

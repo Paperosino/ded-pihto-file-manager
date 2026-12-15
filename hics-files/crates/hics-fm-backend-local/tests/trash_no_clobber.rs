@@ -425,10 +425,11 @@ fn the_move_into_files_uses_rename_noreplace() -> TestResult {
     // destroyed), so its absence is asserted on the shipped trash() body, excluding
     // independent cfg(test) fixtures later in the file.
     let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/trash.rs"))?;
-    // Both public entry points share the actual mutation body. Keep checking that
+    // All three public entry points share the actual mutation body. Keep checking that
     // body after the checked API split, rather than only the delegating wrapper.
-    assert!(source.contains("trash_impl(original, None)"));
-    assert!(source.contains("trash_impl(original, Some(expected))"));
+    assert!(source.contains("trash_impl(original, None, None)"));
+    assert!(source.contains("trash_impl(original, Some(expected), None)"));
+    assert!(source.contains("trash_impl(original, Some(expected), Some(context))"));
     let trash_fn = trash_function_source(&source).ok_or("complete trash_impl() must exist")?;
     assert!(
         trash_fn.contains("rename_noreplace("),

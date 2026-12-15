@@ -465,12 +465,24 @@ ApplicationWindow {
         if (secondaryLocation.length) splitOpen = true
         syncWatchActivity()
     }
+    function operationCounts(total, processed, failed) {
+        return qsTr("Processed: %1 · Not processed: %2 · Failed: %3")
+            .arg(Format.number(processed)).arg(Format.number(Math.max(0, total - processed))).arg(Format.number(failed))
+    }
+    function showMutationResult(source) {
+        if (source.trashing || source.trashTotal < 1) return
+        mutationSummary.text = operationCounts(source.trashTotal, source.trashProcessed,
+            source.trashProcessed - source.trashDone)
+        mutationLifetime.restart()
+    }
     Connections {
         target: primaryFolder
+        function onTrashingChanged() { window.showMutationResult(target) }
         function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
     }
     Connections {
         target: view.activeDirectoryModel !== primaryFolder ? view.activeDirectoryModel : null
+        function onTrashingChanged() { window.showMutationResult(target) }
         function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
     }
     function showPermanentDelete() { showPermanentDeleteFor(activeFileView) }
@@ -862,6 +874,24 @@ ApplicationWindow {
                             HicsMenuItem { text: qsTr("Default icon size"); symbol: "restart_alt"; enabled: activeFileView.zoomLevel !== Theme.defaultZoom; onTriggered: activeFileView.resetZoom() }
                             MenuSeparator {}
                             HicsMenuItem { objectName: "showHiddenAction"; text: qsTr("Show hidden files"); symbol: "visibility"; enabled: !folder.sorting && !folder.refreshing; checkable: true; checked: folder.showHidden; onTriggered: window.toggleHidden() }
+                            HicsMenuItem {
+                                objectName: "ownerColumnAction"
+                                text: qsTr("Owner column")
+                                symbol: "person"
+                                enabled: activeFileView.mode === "list"
+                                checkable: true
+                                checked: activeFileView.showOwners
+                                onTriggered: activeFileView.showOwners = checked
+                            }
+                            HicsMenuItem {
+                                objectName: "targetColumnAction"
+                                text: qsTr("Link target column")
+                                symbol: "link"
+                                enabled: activeFileView.mode === "list"
+                                checkable: true
+                                checked: activeFileView.showTargets
+                                onTriggered: activeFileView.showTargets = checked
+                            }
                             MenuSeparator {}
                             HicsMenuItem {
                                 objectName: "singleClickOpenAction"
@@ -1280,11 +1310,13 @@ ApplicationWindow {
                 }
                 Connections {
                     target: secondaryFolder
-                    function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
+                    function onTrashingChanged() { window.showMutationResult(target) }
+        function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
                 }
                 Connections {
                     target: secondaryView.activeDirectoryModel !== secondaryFolder ? secondaryView.activeDirectoryModel : null
-                    function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
+                    function onTrashingChanged() { window.showMutationResult(target) }
+        function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
                 }
                 Connections {
                     target: secondaryView.activeDirectoryModel
@@ -1416,7 +1448,9 @@ ApplicationWindow {
             Label {
                 objectName: "pasteStatusLabel"
                 Layout.fillWidth: true
-                text: window.pasteView ? qsTr("Reading clipboard…") : qsTr("Paste: %1 of %2").arg(window.pasteReport.processed || 0).arg(window.pasteReport.total || 0)
+                text: window.pasteView ? qsTr("Reading clipboard…") : pasteJob.busy
+                    ? qsTr("Paste: %1 of %2").arg(Format.number(window.pasteReport.processed || 0)).arg(Format.number(window.pasteReport.total || 0))
+                    : window.operationCounts(window.pasteReport.total || 0, window.pasteReport.processed || 0, window.pasteReport.failed || 0)
                 color: Theme.mOnSurfaceVariant
                 wrapMode: Text.Wrap
             }
@@ -1474,6 +1508,34 @@ ApplicationWindow {
             Layout.fillWidth: true
             Label { text: qsTr("Opening file…"); color: Theme.mOnSurfaceVariant; Layout.fillWidth: true }
             ToolbarButton { text: qsTr("Cancel"); onClicked: { activation.cancel(); activeFileView.forceActiveFocus() } }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: window.selectionStatusModel.trashing
+            Label {
+                Layout.fillWidth: true
+                color: Theme.mOnSurfaceVariant
+                text: qsTr("Processing %n items", "", window.selectionStatusModel.trashTotal)
+                wrapMode: Text.Wrap
+            }
+            ToolbarButton {
+                objectName: "cancelMutation"
+                text: qsTr("Cancel")
+                symbol: "close"
+                onClicked: window.selectionStatusModel.cancelTrash()
+            }
+        }
+        Label {
+            id: mutationSummary
+            objectName: "mutationSummary"
+            visible: mutationLifetime.running
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            color: Theme.mOnSurfaceVariant
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            Accessible.role: Accessible.StaticText
+            Timer { id: mutationLifetime; interval: 8000 }
         }
         Label {
             objectName: "retainedSelectionNotice"

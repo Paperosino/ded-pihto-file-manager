@@ -1,0 +1,912 @@
+//! Execution and publication of a preflighted local copy batch.
+use super::*;
+// Construct the next request only after the pause boundary, and keep progress live
+// while an already issued request completes. No future is dropped to fake a pause.
+async fn preflight_step<T, F: std::future::Future<Output = Result<T, VfsError>>>(
+    context: &OpContext,
+    request: impl FnOnce() -> F,
+    report: &mut Report,
+    last: &mut Instant,
+    progress: &mut impl FnMut(&Report),
+) -> Result<T, VfsError> {
+    let work = async {
+        context.copy_step().await?;
+        request().await
+    };
+    tokio::pin!(work);
+    let period = UPDATE_PERIOD;
+    let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
+    ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        tokio::select! {
+            biased;
+            result = &mut work => { report.pause = PauseStatus::Running; return result; },
+            _ = ticks.tick() => {
+                report.pause = context.copy_pause.as_ref().map_or(PauseStatus::Running, |pause| pause.status());
+                if last.elapsed() >= period { progress(report); *last = Instant::now(); }
+            }
+        }
+    }
+}
+pub(super) async fn run_batch(
+    engine: &OperationEngine,
+    backend: &dyn VfsBackend,
+    sources: Vec<Source>,
+    target: Uri,
+    context: OpContext,
+    batch: BatchOptions,
+    progress: &mut impl FnMut(&Report),
+) -> Report {
+    let mut report = Report { phase: 1, total: sources.len(), ..Report::default() };
+    progress(&report);
+    let mut last = Instant::now();
+    if context.check().is_err() {
+        report.phase = 4;
+        return report;
+    }
+    let mounts = hics_fm_vfs::mounts::MountPlan::load().await;
+    let target_identity = match preflight_step(
+        &context,
+        || {
+            mounts.preflight(&target, &context, |ctx| {
+                backend.stat(&target, Follow::NoFollow, StatSync::Refresh, ctx)
+            })
+        },
+        &mut report,
+        &mut last,
+        progress,
+    )
+    .await
+    {
+        Ok(metadata) if metadata.kind == EntryKind::Directory => match metadata.local_identity {
+            Some(identity) => identity,
+            None => {
+                report.phase = 5;
+                report.error = "Не удалось подтвердить идентичность папки назначения.".into();
+                return report;
+            },
+        },
+        Ok(_) => {
+            report.phase = 5;
+            report.error = "Цель должна быть существующей папкой, а не ссылкой или файлом.".into();
+            return report;
+        },
+        Err(VfsError::Cancelled | VfsError::Timeout) => {
+            report.phase = 4;
+            return report;
+        },
+        Err(error) => {
+            report.phase = 5;
+            report.error = format!("Папка назначения недоступна: {error}");
+            return report;
+        },
+    };
+    if context.destination_guard.as_ref().is_some_and(|(uri, expected)| {
+        uri != &target || !expected.matches_observation(target_identity)
+    }) {
+        return Report {
+            total: sources.len(),
+            ..Report::failure("Папка назначения изменилась. Вставка остановлена.".into())
+        };
+    }
+    let mut preflight = Vec::with_capacity(sources.len());
+    let mut estimated = std::collections::BTreeSet::new();
+    let mut trees = BTreeMap::new();
+    let mut tree_entries = 0_usize;
+    let mut tree_uri_bytes = 0_usize;
+    for captured in &sources {
+        let source = &captured.uri;
+        if context.check().is_err() {
+            report.phase = 4;
+            return report;
+        }
+        report.current = source.to_string();
+        let observed = preflight_step(
+            &context,
+            || {
+                mounts.preflight(source, &context, |ctx| {
+                    backend.stat(source, Follow::NoFollow, StatSync::Refresh, ctx)
+                })
+            },
+            &mut report,
+            &mut last,
+            progress,
+        )
+        .await;
+        if matches!(observed, Err(VfsError::Cancelled | VfsError::Timeout)) {
+            report.phase = 4;
+            return report;
+        }
+        let mut metadata = observed.and_then(|metadata| {
+            let expected = captured.expected.ok_or_else(|| VfsError::InvalidInput(
+                "Идентичность источника не зафиксирована. Обновите папку и выберите объект заново.".into()
+            ))?;
+            if !metadata.local_identity.is_some_and(|actual| expected.matches_observation(actual)) {
+                return Err(VfsError::SourceChanged { uri: source.clone() });
+            }
+            Ok(metadata)
+        });
+        if let Ok(m) = &metadata {
+            if m.kind == EntryKind::Directory {
+                let planned = preflight_step(
+                    &context,
+                    || {
+                        mounts.preflight(source, &context, |ctx| async move {
+                            plan_tree_ref(
+                                backend,
+                                source.clone(),
+                                m.local_identity.ok_or_else(|| {
+                                    VfsError::InvalidInput("Идентичность папки недоступна.".into())
+                                })?,
+                                TreeLimits::default(),
+                                ctx,
+                            )
+                            .await
+                        })
+                    },
+                    &mut report,
+                    &mut last,
+                    progress,
+                )
+                .await;
+                match planned {
+                    Ok(plan) => {
+                        tree_entries += plan.entries.len();
+                        tree_uri_bytes +=
+                            plan.entries.iter().map(|n| n.source.as_str().len()).sum::<usize>();
+                        if tree_entries > 100_000 || tree_uri_bytes > 16 * 1024 * 1024 {
+                            report.phase = 5;
+                            report.error = "Общий план копирования превышает 100 000 объектов или 16 МиБ путей. Уменьшите выделение.".into();
+                            return report;
+                        }
+                        trees.insert(source.to_string(), plan);
+                    },
+                    Err(VfsError::Cancelled | VfsError::Timeout) => {
+                        report.phase = 4;
+                        return report;
+                    },
+                    Err(error) => metadata = Err(error),
+                }
+            }
+        }
+        preflight.push(metadata);
+        report.checked_sources += 1;
+        if last.elapsed() >= UPDATE_PERIOD {
+            report.current = source.to_string();
+            report.transfer = CopyProgressSnapshot::default();
+            report.estimate = Estimate::default();
+            progress(&report);
+            last = Instant::now();
+        }
+    }
+    if context.check().is_err() {
+        report.phase = 4;
+        return report;
+    }
+    if preflight_step(&context, || async { Ok(()) }, &mut report, &mut last, progress)
+        .await
+        .is_err()
+    {
+        report.phase = 4;
+        return report;
+    }
+    if preflight.iter().all(Result::is_err) {
+        for (source, error) in sources.iter().zip(&preflight) {
+            if let Err(error) = error {
+                report.failed += 1;
+                report.item(&source.uri, "error", source_error(error));
+            }
+        }
+        report.phase = 3;
+        return report;
+    }
+    // Count actual file transfers. Each tree has its own hardlink scope.
+    // Keep logical bytes separate from allocation rounding and safe-space margins.
+    let mut sizes: Vec<_> = preflight
+        .iter()
+        .filter_map(|m| m.as_ref().ok())
+        .filter(|m| {
+            m.kind == EntryKind::File
+                && m.local_identity.is_none_or(|id| estimated.insert(link_key(id)))
+        })
+        .map(|m| m.size)
+        .collect();
+    for tree in trees.values() {
+        let aliases: std::collections::BTreeSet<_> =
+            tree.hardlink_groups.iter().flat_map(|g| g.iter().skip(1).copied()).collect();
+        sizes.extend(
+            tree.entries
+                .iter()
+                .enumerate()
+                .filter(|(i, n)| n.entry.kind == EntryKind::File && !aliases.contains(i))
+                .map(|(_, n)| n.entry.size),
+        );
+    }
+    report.bytes_total = estimate_bytes(sizes.iter().copied(), 1);
+    // A full-data estimate is deliberately conservative for sparse files/reflinks.
+    // It is neither a reservation nor a bound on metadata/quota usage.
+    let mut max_name_bytes = 255;
+    let space = preflight_step(
+        &context,
+        || mounts.preflight(&target, &context, |ctx| backend.filesystem_space(&target, ctx)),
+        &mut report,
+        &mut last,
+        progress,
+    )
+    .await;
+    if context.check().is_err() {
+        report.phase = 4;
+        return report;
+    }
+    if matches!(space, Err(VfsError::Cancelled | VfsError::Timeout)) {
+        report.phase = 4;
+        return report;
+    }
+    match space {
+        Ok(space) => {
+            max_name_bytes = space
+                .max_name_bytes
+                .and_then(|size| usize::try_from(size).ok())
+                .filter(|size| *size > 0)
+                .unwrap_or(255);
+            if space.read_only {
+                report.phase = 5;
+                report.error = "Файловая система назначения доступна только для чтения.".into();
+                return report;
+            }
+            report.available_bytes = Some(space.available_bytes);
+            report.required_bytes = estimate_bytes(sizes.into_iter(), space.allocation_unit);
+            // REQ-OPS-948: the warning states the mode, the reason and the consequence
+            // before anything is copied. The text is built in QML from these numbers, because
+            // a message assembled here can only ever be in one language.
+            let mode = hics_fm_core::choose_mode(
+                report.required_bytes.unwrap_or(0),
+                Some(space.available_bytes),
+                space.total_bytes,
+            );
+            report.copy_safety = mode.report_name().to_string();
+            match report.required_bytes {
+                Some(required) if mode.mode == hics_fm_core::CopyMode::Direct => {
+                    // Show the same safe-copy threshold that selected direct mode.
+                    report.required_bytes =
+                        Some(required.saturating_add(hics_fm_core::headroom(space.total_bytes)));
+                    report.space_warning_kind = "short".into();
+                },
+                None => report.space_warning_kind = "unknown".into(),
+                _ => {},
+            }
+        },
+        Err(error)
+            if matches!(&error, VfsError::NotFound { .. } | VfsError::PermissionDenied { .. })
+                || matches!(&error, VfsError::Io { source, .. } if source.kind() == std::io::ErrorKind::NotADirectory) =>
+        {
+            report.phase = 5;
+            report.error = format!("Папка назначения больше недоступна: {error}");
+            return report;
+        },
+        Err(error) => {
+            // REQ-OPS-953: an unmeasured filesystem is reported, not assumed to be roomy.
+            report.space_warning_kind = "unreadable".into();
+            report.copy_safety = "direct".into();
+            let _ = &error;
+        },
+    }
+    if preflight_step(&context, || async { Ok(()) }, &mut report, &mut last, progress)
+        .await
+        .is_err()
+    {
+        report.phase = 4;
+        return report;
+    }
+    if !report.space_warning_kind.is_empty() && !batch.allow_low_space {
+        report.phase = 6;
+        report.current.clear();
+        return report;
+    }
+    report.phase = 2;
+    report.current = sources.first().map(|source| source.uri.to_string()).unwrap_or_default();
+    progress(&report);
+    last = Instant::now();
+    // REQ-OPS-952: the up-front figure is a forecast. Another program can fill the disk while
+    // this batch runs, and every remaining element would then fail. The space is therefore
+    // re-measured as the batch proceeds, and an element that no longer fits stops it with an
+    // honest report instead of a run of identical failures.
+    let mut published = BTreeMap::<_, (Uri, Option<hics_fm_vfs::LocalIdentity>, _)>::new();
+    const SPACE_RECHECK_INTERVAL: usize = 16;
+    const GROUP_BYTES: u64 = 256 * 1024 * 1024;
+    let mut context = context;
+    let mut group_bytes = 0;
+    let mut group_len = 0;
+    let mut shared_supported = true;
+    for (index, (captured, metadata)) in sources.into_iter().zip(preflight).enumerate() {
+        let source = captured.uri;
+        let regular = metadata
+            .as_ref()
+            .ok()
+            .filter(|m| m.kind == EntryKind::File)
+            .and_then(|m| m.size)
+            .filter(|size| *size <= GROUP_BYTES);
+        if let Some(bytes) = regular {
+            if group_len == 1024 || group_bytes + bytes > GROUP_BYTES {
+                group_len = 0;
+                group_bytes = 0;
+                context.batch_directory = None;
+            }
+            if group_len == 0
+                && shared_supported
+                && report.total > 1
+                && !batch.allow_low_space
+                && mounts.lookup(&target).is_none()
+            {
+                let fd =
+                    hics_fm_backend_local::batch_directory(target.clone(), context.child()).await;
+                shared_supported = fd.is_some();
+                context.batch_directory = fd.map(|file| (target.clone(), file));
+            }
+            group_len += 1;
+            group_bytes += bytes;
+        } else {
+            context.batch_directory = None;
+            group_len = 0;
+            group_bytes = 0;
+        }
+        let group = metadata
+            .as_ref()
+            .ok()
+            .filter(|m| m.kind == EntryKind::File)
+            .and_then(|m| m.local_identity)
+            .map(link_key);
+        let sibling = group.and_then(|key| published.get(&key)).cloned();
+        let next_needed = if sibling.is_some() {
+            0
+        } else {
+            metadata.as_ref().ok().and_then(|value| value.size).map_or(0, u128::from)
+        };
+        // A user who explicitly accepted low space has already made this decision; the
+        // re-check must not overrule it, or the confirmation would be meaningless.
+        let recheck = index % SPACE_RECHECK_INTERVAL == 0;
+        if !batch.allow_low_space && (recheck || next_needed > 0) {
+            let space = mounts
+                .preflight(&target, &context, |ctx| backend.filesystem_space(&target, ctx))
+                .await;
+            if matches!(space, Err(VfsError::Cancelled | VfsError::Timeout)) {
+                report.phase = 4;
+                return report;
+            }
+            let observed = space.ok().map(|v| v.available_bytes);
+            match hics_fm_core::batch_space(index, SPACE_RECHECK_INTERVAL, next_needed, observed) {
+                hics_fm_core::BatchSpace::Stop => {
+                    report.space_warning_kind = "short".into();
+                    report.copy_safety = "direct".into();
+                    report.phase = 6;
+                    report.current.clear();
+                    return report;
+                },
+                hics_fm_core::BatchSpace::Unknown => {
+                    report.space_warning_kind = "unreadable".into()
+                },
+                hics_fm_core::BatchSpace::Room => {},
+            }
+        }
+        if context.check().is_err() {
+            report.phase = 4;
+            break;
+        }
+        report.current = source.to_string();
+        report.transfer = CopyProgressSnapshot::default();
+        report.estimate = Estimate::default();
+        report.pause = PauseStatus::Running;
+        if last.elapsed() >= UPDATE_PERIOD {
+            progress(&report);
+            last = Instant::now();
+        }
+        let metadata = match metadata {
+            Ok(value)
+                if matches!(
+                    value.kind,
+                    EntryKind::File | EntryKind::Directory | EntryKind::Symlink
+                ) && value.local_identity.is_some() =>
+            {
+                value
+            },
+            Ok(_) => {
+                report.failed += 1;
+                report.item(
+                    &source,
+                    "error",
+                    "Копирование специальных файлов пока недоступно.".into(),
+                );
+                continue;
+            },
+            Err(error) => {
+                report.failed += 1;
+                report.item(&source, "error", source_error(&error));
+                continue;
+            },
+        };
+        let name = match source
+            .local_bytes()
+            .rsplit(|b| *b == b'/')
+            .next()
+            .and_then(|name| EntryName::new(name.to_vec()).ok())
+        {
+            Some(name) => name,
+            None => {
+                report.failed += 1;
+                report.item(&source, "error", "Некорректное имя источника.".into());
+                continue;
+            },
+        };
+        let mut bytes = target.local_bytes().to_vec();
+        if !bytes.ends_with(b"/") {
+            bytes.push(b'/');
+        }
+        bytes.extend_from_slice(name.as_bytes());
+        let destination = match Uri::from_absolute_bytes(&bytes) {
+            Ok(uri) => uri,
+            Err(error) => {
+                report.failed += 1;
+                report.item(&source, "error", error.to_string());
+                continue;
+            },
+        };
+        let mut options = CopyFileOptions::private_data();
+        options.expected_source = metadata.local_identity;
+        options.expected_target_parent = Some(target_identity);
+        options.preserve_mode = true;
+        options.preserve_times = true;
+        options.preserve_xattrs = true;
+        options.preserve_acl = true;
+        options.allow_metadata_warnings = true;
+        options.strict_durability = true;
+        let transfer = Arc::new(CopyProgress::default());
+        let mut copy_context = mounts.copy_context(&source, &destination, &context);
+        copy_context.copy_progress = Some(transfer.clone());
+        report.current_is_tree = metadata.kind == EntryKind::Directory;
+        let tree = trees.remove(source.as_str());
+        let mut tree_receipts = Vec::new();
+        let result = {
+            let copying = async {
+                if let Some(plan) = &tree {
+                    match copy_tree_with_policy(
+                        engine,
+                        backend,
+                        plan,
+                        destination.clone(),
+                        options,
+                        ConflictNaming { keep_both: batch.keep_both, max_name_bytes },
+                        copy_context,
+                    )
+                    .await
+                    {
+                        Ok(receipts) => {
+                            tree_receipts = receipts;
+                            tree_receipts.last().cloned().ok_or_else(|| {
+                                OperationError::Backend(VfsError::InvalidInput(
+                                    "Пустой результат копирования дерева.".into(),
+                                ))
+                            })
+                        },
+                        Err(failure) => {
+                            tree_receipts = failure.completed;
+                            Err(failure.error)
+                        },
+                    }
+                } else if let Some((first, identity, stamp)) = sibling {
+                    // The receipt names the newly copied inode, never the original.
+                    // Reject a replaced or edited alias before linking to that receipt.
+                    let current = backend
+                        .stat(&source, Follow::NoFollow, StatSync::Refresh, copy_context.child())
+                        .await?;
+                    if current.kind != EntryKind::File
+                        || !metadata
+                            .local_identity
+                            .zip(current.local_identity)
+                            .is_some_and(|(a, b)| a.matches_observation(b))
+                        || (current.size, current.mtime, current.ctime) != stamp
+                    {
+                        return Err(VfsError::SourceChanged { uri: source.clone() }.into());
+                    }
+                    let id = identity
+                        .ok_or_else(|| VfsError::DestinationChanged { uri: first.clone() })?;
+                    single_receipt(
+                        copy_named(
+                            engine,
+                            backend,
+                            first,
+                            destination.clone(),
+                            NamedCopy::Hardlink(id, target_identity),
+                            ConflictNaming { keep_both: batch.keep_both, max_name_bytes },
+                            copy_context,
+                        )
+                        .await
+                        .map_err(|f| f.error)?,
+                    )
+                } else if metadata.kind == EntryKind::Symlink {
+                    let symlink_options =
+                        SymlinkCopyOptions::from_source(&metadata, target_identity, options)?;
+                    copy_link_with_policy(
+                        engine,
+                        backend,
+                        source.clone(),
+                        destination.clone(),
+                        symlink_options,
+                        ConflictNaming { keep_both: batch.keep_both, max_name_bytes },
+                        copy_context,
+                    )
+                    .await
+                } else {
+                    copy_with_policy(
+                        engine,
+                        backend,
+                        source.clone(),
+                        destination.clone(),
+                        options,
+                        ConflictNaming { keep_both: batch.keep_both, max_name_bytes },
+                        copy_context,
+                    )
+                    .await
+                }
+            };
+            tokio::pin!(copying);
+            let mut estimator = TransferEstimate::default();
+            let mut pause_changes = context.copy_pause.as_ref().map(|pause| pause.subscribe());
+            let period = UPDATE_PERIOD;
+            let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
+            ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                tokio::select! {
+                    biased;
+                    result = &mut copying => break result,
+                    _ = ticks.tick() => {
+                        report.transfer = if tree.is_some() { CopyProgressSnapshot::default() } else { transfer.snapshot() };
+                        let pause_changed = pause_changes.as_mut().is_some_and(|changes| {
+                            let changed = changes.has_changed().unwrap_or(true);
+                            drop(changes.borrow_and_update());
+                            changed
+                        });
+                        if pause_changed { estimator = TransferEstimate::default(); }
+                        report.pause = context.copy_pause.as_ref().map_or(PauseStatus::Running, |pause| pause.status());
+                        if report.pause == PauseStatus::Running {
+                            report.estimate = estimator.observe(report.transfer, Instant::now());
+                        } else {
+                            estimator = TransferEstimate::default();
+                            report.estimate = Estimate::default();
+                        }
+                        if last.elapsed() >= period {
+                            progress(&report);
+                            last = Instant::now();
+                        }
+                    }
+                }
+            }
+        };
+        report.changed |= !tree_receipts.is_empty();
+        report.bytes += tree_receipts
+            .iter()
+            .filter_map(|r| r.copied)
+            .map(|r| u128::from(r.logical_bytes))
+            .sum::<u128>();
+        report.transfer =
+            if tree.is_some() { CopyProgressSnapshot::default() } else { transfer.snapshot() };
+        report.estimate = Estimate::default();
+        report.pause = PauseStatus::Running;
+        match result {
+            Ok(receipt) => {
+                if let (Some(key), Some(copy)) = (group, receipt.copied) {
+                    published.insert(
+                        key,
+                        (
+                            receipt.target.clone(),
+                            copy.published_identity,
+                            (metadata.size, metadata.mtime, metadata.ctime),
+                        ),
+                    );
+                }
+                report.copied += 1;
+                // REQ-OPS-955/951: the report has to say which mode actually ran, per item.
+                // A direct copy is not hidden behind an aggregate count: the user needs to
+                // know which files could have been left incomplete.
+                if receipt.copied.is_some_and(|copy| copy.safety == hics_fm_vfs::CopySafety::Direct)
+                {
+                    report.copy_safety = "direct".into();
+                    report.direct_copies += 1;
+                }
+                let detail = if receipt.target == destination {
+                    "Скопировано".into()
+                } else {
+                    let bytes = receipt.target.local_bytes();
+                    format!(
+                        "Скопировано как \u{2068}{}\u{2069}",
+                        String::from_utf8_lossy(
+                            bytes.rsplit(|b| *b == b'/').next().unwrap_or_default()
+                        )
+                    )
+                };
+                if tree.is_some() {
+                    let warnings = tree_receipts.iter().any(receipt_has_warnings);
+                    if warnings {
+                        report.warnings += 1;
+                    }
+                    report.committed(
+                        &source,
+                        if warnings { "warning" } else { "ok" },
+                        if warnings {
+                            format!("{detail}. Есть предупреждения метаданных; проверьте журнал.")
+                        } else {
+                            detail
+                        },
+                        &receipt,
+                    );
+                    report.completed_steps(&tree_receipts);
+                    continue;
+                }
+                if receipt.symlink.is_some_and(|copy| !copy.warnings.is_empty()) {
+                    report.warnings += 1;
+                    report.committed(
+                        &source,
+                        "warning",
+                        format!("{detail}. Есть предупреждения метаданных; проверьте журнал."),
+                        &receipt,
+                    );
+                    continue;
+                }
+                if let Some(copy) = receipt.copied {
+                    report.bytes += u128::from(copy.logical_bytes);
+                    if !copy.warnings.is_empty() {
+                        report.warnings += 1;
+                        report.committed(&source,"warning",format!("{detail}. Часть расширенных атрибутов не сохранена. Подробности — в журнале."), &receipt);
+                        continue;
+                    }
+                }
+                report.committed(&source, "ok", detail, &receipt);
+            },
+            Err(error) => {
+                let fatal = matches!(
+                    error,
+                    OperationError::Backend(VfsError::DestinationChanged { .. })
+                        | OperationError::Uncertain { .. }
+                        | OperationError::Worker(_)
+                        | OperationError::Journal(_)
+                        | OperationError::RecoveryRequired
+                );
+                let cancelled = matches!(
+                    error,
+                    OperationError::Backend(VfsError::Cancelled | VfsError::Timeout)
+                );
+                if cancelled {
+                    report.item(&source, "cancelled", error_message(&error));
+                    report.completed_steps(&tree_receipts);
+                    report.phase = 4;
+                    break;
+                }
+                report.failed += 1;
+                report.item(&source, "error", error_message(&error));
+                report.completed_steps(&tree_receipts);
+                if let OperationError::Uncertain { op, .. } = &error {
+                    if let Some(actual) = transfer.direct_path() {
+                        report.uncertain_direct =
+                            Some((actual.to_string(), transfer.snapshot().logical_bytes));
+                    }
+                    if let Some(Value::Object(row)) = report.rows.last_mut() {
+                        row.insert("uncertain".into(), Value::Bool(true));
+                        row.insert("operationId".into(), Value::String(op.to_string()));
+                    }
+                }
+                if fatal {
+                    report.phase = 5;
+                    report.error = if matches!(
+                        error,
+                        OperationError::Backend(VfsError::DestinationChanged { .. })
+                    ) {
+                        error_message(&error)
+                    } else {
+                        format!(
+                            "Операции остановлены. Проверьте журнал перед повторным запуском; часть файлов могла быть скопирована. {}",
+                            error_message(&error).chars().take(1024).collect::<String>()
+                        )
+                    };
+                    break;
+                }
+            },
+        }
+    }
+    if report.phase == 2 {
+        report.phase = 3;
+    }
+    report.current.clear();
+    report
+}
+fn receipt_has_warnings(r: &hics_fm_ops::Receipt) -> bool {
+    r.copied.is_some_and(|c| !c.warnings.is_empty())
+        || r.symlink.is_some_and(|c| !c.warnings.is_empty())
+        || r.directory_metadata.is_some_and(|c| !c.warnings.is_empty())
+}
+fn link_key(id: hics_fm_vfs::LocalIdentity) -> (u32, u32, u64, Option<(i64, u32)>) {
+    (id.device_major, id.device_minor, id.inode, id.birth)
+}
+
+#[derive(Clone, Copy)]
+enum NamedCopy<'a> {
+    File(CopyFileOptions),
+    Link(SymlinkCopyOptions),
+    Hardlink(hics_fm_vfs::LocalIdentity, hics_fm_vfs::LocalIdentity),
+    Tree(&'a TreePlan, CopyFileOptions),
+}
+fn single_receipt(
+    mut receipts: Vec<hics_fm_ops::Receipt>,
+) -> Result<hics_fm_ops::Receipt, OperationError> {
+    receipts
+        .pop()
+        .ok_or_else(|| VfsError::InvalidInput("Пустой результат копирования.".into()).into())
+}
+pub(super) async fn copy_with_policy(
+    engine: &OperationEngine,
+    backend: &dyn VfsBackend,
+    source: Uri,
+    destination: Uri,
+    options: CopyFileOptions,
+    naming: ConflictNaming,
+    context: OpContext,
+) -> Result<hics_fm_ops::Receipt, OperationError> {
+    single_receipt(
+        copy_named(engine, backend, source, destination, NamedCopy::File(options), naming, context)
+            .await
+            .map_err(|f| f.error)?,
+    )
+}
+async fn copy_link_with_policy(
+    engine: &OperationEngine,
+    backend: &dyn VfsBackend,
+    source: Uri,
+    destination: Uri,
+    options: SymlinkCopyOptions,
+    naming: ConflictNaming,
+    context: OpContext,
+) -> Result<hics_fm_ops::Receipt, OperationError> {
+    single_receipt(
+        copy_named(engine, backend, source, destination, NamedCopy::Link(options), naming, context)
+            .await
+            .map_err(|f| f.error)?,
+    )
+}
+async fn copy_tree_with_policy(
+    engine: &OperationEngine,
+    backend: &dyn VfsBackend,
+    plan: &TreePlan,
+    destination: Uri,
+    options: CopyFileOptions,
+    naming: ConflictNaming,
+    context: OpContext,
+) -> Result<Vec<hics_fm_ops::Receipt>, hics_fm_ops::TreeCopyError> {
+    copy_named(
+        engine,
+        backend,
+        plan.entries
+            .first()
+            .ok_or_else(|| hics_fm_ops::TreeCopyError {
+                completed: Vec::new(),
+                error: VfsError::InvalidInput("Пустой план дерева.".into()).into(),
+            })?
+            .source
+            .clone(),
+        destination,
+        NamedCopy::Tree(plan, options),
+        naming,
+        context,
+    )
+    .await
+}
+async fn copy_named(
+    engine: &OperationEngine,
+    backend: &dyn VfsBackend,
+    source: Uri,
+    destination: Uri,
+    request: NamedCopy<'_>,
+    naming: ConflictNaming,
+    context: OpContext,
+) -> Result<Vec<hics_fm_ops::Receipt>, hics_fm_ops::TreeCopyError> {
+    let mut completed = Vec::new();
+    let result: Result<Vec<hics_fm_ops::Receipt>, OperationError> = async {
+    let raw = destination.local_bytes();
+    let split = raw
+        .iter()
+        .rposition(|b| *b == b'/')
+        .ok_or_else(|| VfsError::InvalidInput("Некорректное назначение.".into()))?;
+    let name = EntryName::new(raw[split + 1..].to_vec())
+        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    let prefix = raw[..=split].to_vec();
+    for number in 1..=10_000 {
+        context.copy_step().await?;
+        let candidate = if number == 1 {
+            destination.clone()
+        } else {
+            let name = name.numbered(number, naming.max_name_bytes).ok_or_else(|| {
+                VfsError::InvalidInput(
+                    "Не удалось подобрать имя в пределах ограничения файловой системы.".into(),
+                )
+            })?;
+            let mut bytes = prefix.clone();
+            bytes.extend_from_slice(name.as_bytes());
+            Uri::from_absolute_bytes(&bytes)
+                .map_err(|error| VfsError::InvalidInput(error.to_string()))?
+        };
+        if naming.keep_both {
+            match backend
+                .stat(&candidate, Follow::NoFollow, StatSync::Refresh, context.child())
+                .await
+            {
+                Ok(_) => continue,
+                Err(VfsError::NotFound { .. }) => {},
+                Err(error) => return Err(error.into()),
+            }
+        }
+        // The stat probe only avoids wasted transfers. Atomic no-clobber publication
+        // in the shared engine remains authoritative if a writer wins this race.
+        match match request {
+            NamedCopy::File(options) => engine.execute(Mutation::CopyFile { source: source.clone(), target: candidate, options }, context.child()).await.map(|r| vec![r]),
+            NamedCopy::Hardlink(expected_source,expected_parent) => engine.execute(Mutation::Hardlink {source:source.clone(),target:candidate,expected_source,expected_parent},context.child()).await.map(|r|vec![r]),
+            NamedCopy::Link(options) => engine.execute(Mutation::CopySymlink { source: source.clone(), target: candidate, options }, context.child()).await.map(|r| vec![r]),
+            NamedCopy::Tree(plan, options) => {
+                let parent = options.expected_target_parent.ok_or_else(|| VfsError::InvalidInput("Идентичность назначения отсутствует.".into()))?;
+                match engine.copy_tree(plan, candidate, parent, options, context.child()).await {
+                    Ok(receipts) => Ok(receipts),
+                    Err(failure) => { completed = failure.completed; Err(failure.error) },
+                }
+            },
+        } {
+            Err(OperationError::Backend(VfsError::Io { source, .. }))
+                if completed.is_empty() && naming.keep_both && source.kind() == std::io::ErrorKind::AlreadyExists =>
+            {
+                continue;
+            },
+            result => return result,
+        }
+    }
+    Err(VfsError::InvalidInput("Не найдено свободное имя среди первых 10 000 вариантов. Освободите имя или выберите другую папку.".into()).into())
+    }.await;
+    result.map_err(|error| hics_fm_ops::TreeCopyError { completed, error })
+}
+
+pub(super) fn estimate_bytes(
+    mut sizes: impl Iterator<Item = Option<u64>>,
+    allocation_unit: u64,
+) -> Option<u128> {
+    if allocation_unit == 0 {
+        return None;
+    }
+    let unit = u128::from(allocation_unit);
+    sizes.try_fold(0_u128, |sum, size| {
+        let size = u128::from(size?);
+        sum.checked_add(size.div_ceil(unit) * unit)
+    })
+}
+fn source_error(error: &VfsError) -> String {
+    match error {VfsError::SourceChanged{..}=>"Исходный объект изменился или его идентичность не подтверждена. Обновите папку и выберите объект заново.".into(),_=>error.to_string()}
+}
+pub(super) fn error_message(error: &OperationError) -> String {
+    match error {
+        OperationError::Backend(VfsError::Io { source, .. })
+            if source.kind() == std::io::ErrorKind::AlreadyExists =>
+        {
+            "Цель уже существует. Объект не перезаписан.".into()
+        },
+        OperationError::Backend(VfsError::PermissionDenied { .. }) => {
+            "Недостаточно прав для копирования.".into()
+        },
+        OperationError::Backend(VfsError::DestinationInsideSource { .. }) => {
+            "Нельзя копировать папку в саму себя или в её вложенную папку. Выберите другое назначение.".into()
+        },
+        OperationError::Backend(VfsError::DestinationChanged { .. }) => {
+            "Папка назначения изменилась. Задание остановлено; уже завершённые копии сохранены."
+                .into()
+        },
+        OperationError::Backend(VfsError::SourceChanged { .. }) => {
+            "Источник изменился. Обновите папку и повторите копирование.".into()
+        },
+        OperationError::Backend(VfsError::Cancelled) => {
+            "Копирование отменено. Уже завершённые копии сохранены.".into()
+        },
+        _ => error.to_string(),
+    }
+}

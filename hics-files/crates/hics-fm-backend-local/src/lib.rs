@@ -5,6 +5,7 @@ mod acl;
 mod ancestry;
 mod blocking;
 mod copy;
+pub use copy::batch_directory;
 mod copy_metadata;
 mod create_file;
 mod directory_metadata;

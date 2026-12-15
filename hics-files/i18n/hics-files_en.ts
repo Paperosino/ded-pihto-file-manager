@@ -344,6 +344,39 @@
             <source>Minimize</source>
             <translation>Minimize</translation>
         </message>
+        <message>
+            <source>Keep both for all conflicts</source>
+            <translation>Keep both for all conflicts</translation>
+        </message>
+        <message>
+            <source>Conflict count unavailable</source>
+            <translation>Conflict count unavailable</translation>
+        </message>
+        <message>
+            <source>Checking for conflicts…</source>
+            <translation>Checking for conflicts…</translation>
+        </message>
+        <message numerus="yes">
+            <source>Remaining name conflicts: %n</source>
+            <translation>
+                <numerusform>Remaining name conflicts: %n</numerusform>
+                <numerusform>Remaining name conflicts: %n</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>Name conflicts if copied now: %n</source>
+            <translation>
+                <numerusform>Name conflicts if copied now: %n</numerusform>
+                <numerusform>Name conflicts if copied now: %n</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>Not processed: %n</source>
+            <translation>
+                <numerusform>Not processed: %n</numerusform>
+                <numerusform>Not processed: %n</numerusform>
+            </translation>
+        </message>
     </context>
     <context>
         <name>CopyReportDialog</name>
@@ -1435,6 +1468,25 @@
             <source>Copy report · Show details</source>
             <translation>Copy report · Show details</translation>
         </message>
+        <message>
+            <source>Owner column</source>
+            <translation>Owner column</translation>
+        </message>
+        <message>
+            <source>Link target column</source>
+            <translation>Link target column</translation>
+        </message>
+        <message>
+            <source>Processed: %1 · Not processed: %2 · Failed: %3</source>
+            <translation>Processed: %1 · Not processed: %2 · Failed: %3</translation>
+        </message>
+        <message numerus="yes">
+            <source>Processing %n items</source>
+            <translation>
+                <numerusform>Processing %n item</numerusform>
+                <numerusform>Processing %n items</numerusform>
+            </translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -1457,6 +1509,14 @@
         <message>
             <source>Type</source>
             <translation>Type</translation>
+        </message>
+        <message>
+            <source>Owner</source>
+            <translation>Owner</translation>
+        </message>
+        <message>
+            <source>Link target</source>
+            <translation>Link target</translation>
         </message>
 </context>
     <context>
@@ -3973,8 +4033,8 @@ Details: %2</translation>
             <translation>The selection is too large to copy as text (4 MiB limit).</translation>
         </message>
         <message>
-            <source>Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).</source>
-            <translation>The selection exceeds the file clipboard limit of 4 MiB or 10,000 items.</translation>
+            <source>Выделение слишком велико для файлового буфера (лимит 4 МиБ).</source>
+            <translation>The selection exceeds the file clipboard limit of 4 MiB.</translation>
         </message>
         <message>
             <source>Не удалось подготовить файловый буфер: %1</source>

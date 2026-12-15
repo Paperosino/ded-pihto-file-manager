@@ -7,7 +7,7 @@
 //! review defect.
 use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::{EntryName, EntrySort, SortEntry, SortField, Uri};
-use hics_fm_vfs::{DirEntry, EntryKind, Follow, OpContext, StatSync, VfsError, stat_batch};
+use hics_fm_vfs::{DirEntry, EntryKind, Follow, OpContext, StatSync, VfsError, statx_batch};
 use std::sync::Arc;
 
 use crate::model::qobject;
@@ -19,6 +19,7 @@ pub(crate) struct CachedMime {
     fingerprint: String,
     mime: String,
     type_description: String,
+    symbol: &'static str,
     #[cfg(test)]
     origin: std::thread::ThreadId,
 }
@@ -142,6 +143,24 @@ fn sniff_entry(uri: &Uri, entry: &DirEntry, context: &OpContext) -> Result<Strin
     ))
 }
 /// Must run inside the bounded collection worker, never during Qt row publication.
+/// Resolve the freedesktop generic icon through the same HICS theme as exact MIME types.
+fn themed_symbol(mime: &str, key: &str) -> &'static str {
+    if let Some(symbol) = hics_fm_core::symbol_for_mime(mime) {
+        return symbol;
+    }
+    let representative = match key {
+        "image-x-generic" => "image/png",
+        "audio-x-generic" => "audio/mpeg",
+        "video-x-generic" => "video/mp4",
+        "text-x-generic" => "text/plain",
+        "x-office-document" => "application/msword",
+        "x-office-spreadsheet" => "application/vnd.ms-excel",
+        "package-x-generic" => "application/zip",
+        _ => mime,
+    };
+    hics_fm_core::symbol_for(representative, false)
+}
+
 pub(crate) fn collect_mimes(
     uri: &Uri,
     entries: &[DirEntry],
@@ -149,15 +168,18 @@ pub(crate) fn collect_mimes(
 ) -> Result<std::collections::BTreeMap<String, CachedMime>, VfsError> {
     let mut values = std::collections::BTreeMap::new();
     // Per-collection cache: no stale locale/database descriptions survive refresh.
-    let mut descriptions = std::collections::BTreeMap::<String, String>::new();
+    let mut descriptions = std::collections::BTreeMap::new();
     for entry in entries {
         context.check()?;
         let mime = sniff_entry(uri, entry, context)?;
-        let type_description = descriptions
+        let (type_description, symbol) = descriptions
             .entry(mime.clone())
             .or_insert_with(|| {
-                qobject::hics_mime_description(&cxx_qt_lib::QString::from(mime.as_str()))
-                    .to_string()
+                let key = cxx_qt_lib::QString::from(mime.as_str());
+                (
+                    qobject::hics_mime_description(&key).to_string(),
+                    themed_symbol(&mime, &qobject::mime_theme_key(&key).to_string()),
+                )
             })
             .clone();
         let uri = child_uri(uri, &entry.name)
@@ -168,6 +190,7 @@ pub(crate) fn collect_mimes(
                 fingerprint: mime_fingerprint(entry),
                 mime,
                 type_description,
+                symbol,
                 #[cfg(test)]
                 origin: std::thread::current().id(),
             },
@@ -199,12 +222,12 @@ pub(crate) fn make_row(
     // This constructor is called by UI projection/filter paths. Never initialize
     // the MIME database, open a path, or sniff content here.
     let key = child_uri(uri, &entry.name)?.to_string();
-    let (mime, type_description) = mimes
+    let (mime, type_description, symbol) = mimes
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .get(&key)
         .filter(|cached| cached.fingerprint == mime_fingerprint(entry))
-        .map(|cached| (cached.mime.clone(), cached.type_description.clone()))
+        .map(|cached| (cached.mime.clone(), cached.type_description.clone(), Some(cached.symbol)))
         .unwrap_or_default();
     Ok(qobject::UiRow {
         name: hics_fm_core::isolate_name(&display),
@@ -231,7 +254,7 @@ pub(crate) fn make_row(
             EntryKind::Directory => "folder",
             EntryKind::Symlink => "link",
             EntryKind::Special => "settings_input_component",
-            _ => hics_fm_core::symbol_for(&mime, false),
+            _ => symbol.unwrap_or_else(|| hics_fm_core::symbol_for(&mime, false)),
         }
         .to_owned(),
         // REQ-META-002: the type column names symlinks and special files as what they
@@ -282,7 +305,18 @@ pub(crate) fn compare_entries(
             id: entry.id,
         }
     }
-    sort.compare(key(left), key(right))
+    sort.compare_with(key(left), key(right), |a, b| {
+        // Keep invalid UTF-8 in its own ordered partition. Mixing byte comparisons
+        // with collation for a single invalid operand would violate transitivity.
+        match (std::str::from_utf8(a), std::str::from_utf8(b)) {
+            (Ok(x), Ok(y)) => qobject::compare_local_names(x, y)
+                .cmp(&0)
+                .then_with(|| hics_fm_core::natural_compare(a, b)),
+            (Ok(_), Err(_)) => std::cmp::Ordering::Less,
+            (Err(_), Ok(_)) => std::cmp::Ordering::Greater,
+            (Err(_), Err(_)) => hics_fm_core::natural_compare(a, b),
+        }
+    })
 }
 pub(crate) fn sort_indices(entries: &[DirEntry], visible: &mut [usize], sort: EntrySort) {
     visible.sort_by(|a, b| compare_entries(sort, &entries[*a], &entries[*b]));
@@ -324,7 +358,7 @@ pub(crate) async fn enrich_sort_metadata(
             );
             indices.push(index);
         }
-        let metadata = stat_batch(
+        let metadata = statx_batch(
             Arc::new(LocalBackend),
             targets,
             Follow::NoFollow,
@@ -335,6 +369,9 @@ pub(crate) async fn enrich_sort_metadata(
         )
         .await?;
         for (index, metadata) in indices.into_iter().zip(metadata) {
+            // A vanished or inaccessible sibling has an unknown sort key.
+            // Whole-request cancellation and deadline errors propagate above.
+            let Ok(metadata) = metadata else { continue };
             entries[index].allocated = metadata.blocks.and_then(|n| n.checked_mul(512));
             entries[index].size = metadata.size;
             entries[index].modified = metadata.mtime;
@@ -526,4 +563,17 @@ mod mime_worker_tests {
         assert!(matches!(collect_mimes(&uri, &[entry], &context), Err(VfsError::Cancelled)));
         Ok(())
     }
+}
+
+#[test]
+fn theme_resolves_generic_icons_without_losing_specializations() {
+    assert_eq!(
+        themed_symbol("application/x-private-image", "image-x-generic"),
+        hics_fm_core::symbol_for("image/png", false)
+    );
+    assert_eq!(
+        themed_symbol("application/pdf", "image-x-generic"),
+        hics_fm_core::symbol_for("application/pdf", false)
+    );
+    assert_eq!(themed_symbol("application/x-fixture", ""), "draft");
 }

@@ -1,0 +1,436 @@
+use super::*;
+impl qobject::FolderModel {
+    pub fn clear_creation_error(mut self: Pin<&mut Self>) {
+        if !self.rust().creating_directory {
+            self.as_mut().rust_mut().rename_target = None;
+            self.as_mut().set_rename_escaped(false);
+            self.set_creation_error(QString::default());
+        }
+    }
+    pub fn prepare_rename(mut self: Pin<&mut Self>) -> bool {
+        if self.rust().creating_directory
+            || self.rust().busy
+            || self.visible_selected_ids().len() != 1
+        {
+            return false;
+        }
+        let row = self
+            .visible_selected_ids()
+            .first()
+            .and_then(|id| self.rust().row_by_id.get(id).copied());
+        let Some(entry) = row.and_then(|row| self.entry_at_row(row)).cloned() else {
+            return false;
+        };
+        let Some(parent) = self.rust().uri.clone() else {
+            return false;
+        };
+        let Ok(source) = child_uri(&parent, &entry.name) else {
+            return false;
+        };
+        let display = QString::from(entry.name.edit_text().as_ref());
+        let escaped = entry.name.needs_escaped_edit();
+        let directory = entry.kind == EntryKind::Directory;
+        let selection_owner = self.rust().selection_context.clone();
+        let selection_rename = selection_owner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .begin_rename();
+        self.as_mut().rust_mut().rename_target = Some(RenameTarget {
+            id: entry.id,
+            tree_scope: None,
+            selection_rename: Some(selection_rename),
+            selection_owner: Some(selection_owner),
+            subtree: directory,
+            identity: entry.local_identity,
+            parent: parent.clone(),
+            source,
+            name: entry.name,
+        });
+        self.as_mut().set_rename_escaped(escaped);
+        self.as_mut().set_rename_name(display);
+        self.as_mut().set_rename_directory(directory);
+        self.rust().uri.as_ref() == Some(&parent) && !self.rust().busy
+    }
+    pub fn prepare_tree_rename(mut self: Pin<&mut Self>, snapshot: &QString) -> bool {
+        if self.rust().creating_directory || self.rust().busy {
+            return false;
+        }
+        let Some(root) = self.rust().uri.clone() else { return false };
+        let Some((source, identity, parent, name)) = tree_rename_source(&snapshot.to_string())
+        else {
+            return false;
+        };
+        // Admission uses the frozen selection receipt and current visible tree row. Never
+        // acquire a replacement identity from a later observation of the same pathname.
+        if self.tree_selected_receipts() != vec![(source.to_string(), identity)] {
+            return false;
+        }
+        let directory = tree_state(self.rust())
+            .rows(&root)
+            .iter()
+            .find(|row| row.uri == source)
+            .map(|row| row.directory);
+        let Some(directory) = directory else { return false };
+        let display = QString::from(name.edit_text().as_ref());
+        let escaped = name.needs_escaped_edit();
+        let selection_owner = self.rust().selection_context.clone();
+        let selection_rename = selection_owner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .begin_rename();
+        self.as_mut().rust_mut().rename_target = Some(RenameTarget {
+            id: EntryId(0),
+            tree_scope: Some(root),
+            selection_rename: Some(selection_rename),
+            selection_owner: Some(selection_owner),
+            subtree: directory,
+            identity: Some(identity),
+            parent,
+            source,
+            name,
+        });
+        self.as_mut().set_rename_escaped(escaped);
+        self.as_mut().set_rename_name(display);
+        self.as_mut().set_rename_directory(directory);
+        true
+    }
+    pub fn rename_entry(mut self: Pin<&mut Self>, name: &QString) {
+        if self.rust().creating_directory || self.rust().busy {
+            return;
+        }
+        let Some(target) = self.rust().rename_target.clone() else {
+            self.as_mut().set_creation_error(message(codes::FOLDER_MOVED_OUT, &[""]));
+            return;
+        };
+        if !rename_scope_matches(&target, self.rust().uri.as_ref()) {
+            let name = target.name.display_one_line().into_owned();
+            self.set_creation_error(message(codes::FOLDER_MOVED_OUT, &[&name]));
+            return;
+        }
+        let desired = if target.name.needs_escaped_edit() {
+            match EntryName::from_escaped_text(&name.to_string()) {
+                Ok(name) => name,
+                Err(_) => {
+                    self.set_creation_error(message(codes::INVALID_BYTE_NAME, &[]));
+                    return;
+                },
+            }
+        } else {
+            match EntryName::new(name.to_string().into_bytes()) {
+                Ok(name) => name,
+                Err(_) => {
+                    self.set_creation_error(message(codes::INVALID_ENTRY_NAME, &[]));
+                    return;
+                },
+            }
+        };
+        if desired == target.name {
+            self.as_mut().clear_creation_error();
+            self.entry_edit_finished();
+            return;
+        }
+        let Some(identity) = target.identity else {
+            self.set_creation_error(message(codes::MISSING_SOURCE_IDENTITY, &[]));
+            return;
+        };
+        self.start_namespace_change(desired, Some((target.source, identity)), false);
+    }
+    pub fn create_directory(self: Pin<&mut Self>, name: &QString) {
+        self.create_entry(name, false);
+    }
+    pub fn create_file(self: Pin<&mut Self>, name: &QString) {
+        self.create_entry(name, true);
+    }
+    pub(super) fn create_entry(mut self: Pin<&mut Self>, name: &QString, file: bool) {
+        if self.rust().creating_directory || self.rust().busy {
+            return;
+        }
+        self.as_mut().rust_mut().rename_target = None;
+        let name = match EntryName::new(name.to_string().into_bytes()) {
+            Ok(name) => name,
+            Err(_) => {
+                self.set_creation_error(message(codes::INVALID_ENTRY_NAME, &[]));
+                return;
+            },
+        };
+        self.start_namespace_change(name, None, file);
+    }
+    pub(super) fn start_namespace_change(
+        mut self: Pin<&mut Self>,
+        name: EntryName,
+        source: Option<(Uri, hics_fm_vfs::LocalIdentity)>,
+        file: bool,
+    ) {
+        if name.contains_bidi_controls() {
+            self.set_creation_error(message(codes::BIDI_CONTROLS_IN_NAME, &[]));
+            return;
+        }
+        let Some(scope) = self.rust().uri.clone() else { return };
+        let rename_target = self.rust().rename_target.clone().filter(|_| source.is_some());
+        let parent = rename_target
+            .as_ref()
+            .map(|target| target.parent.clone())
+            .unwrap_or_else(|| scope.clone());
+        if name.as_bytes().len() > 255 {
+            self.set_creation_error(message(
+                codes::ENTRY_NAME_TOO_LONG,
+                &[&name.as_bytes().len().to_string(), &name.display().chars().count().to_string()],
+            ));
+            return;
+        }
+        let target = match child_uri(&parent, &name) {
+            Ok(uri) => uri,
+            Err(error) => {
+                self.set_creation_error(QString::from(&error.to_string()));
+                return;
+            },
+        };
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.set_creation_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
+            return;
+        };
+        let Some(serial) = self.rust().creation_serial.checked_add(1) else {
+            self.set_creation_error(internal_state("creation_serial_exhausted"));
+            return;
+        };
+        let publication_owner = self.rust().selection_context.clone();
+        let publication_revision =
+            publication_owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner).revision();
+        let mut context = OpContext::new(DirGeneration(self.rust().generation));
+        context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(30));
+        self.as_mut().rust_mut().creation_serial = serial;
+        self.as_mut().rust_mut().creation_cancellation = context.cancellation.clone();
+        self.as_mut().set_creating_directory(true);
+        self.as_mut().set_creation_error(QString::default());
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let renaming = source.is_some();
+            // Preserve exactly the namespace operands passed to the worker.
+            let committed_rename =
+                source.as_ref().map(|(source, _)| (source.clone(), target.clone()));
+            let result = if file {
+                crate::operations::create_file(target, context).await
+            } else {
+                crate::operations::execute(source, target, context).await
+            };
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if model.rust().creation_serial != serial {
+                    return;
+                }
+                let error =
+                    match &result {
+                        Ok(_) => QString::default(),
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::Io {
+                            source, ..
+                        })) if source.kind() == std::io::ErrorKind::AlreadyExists => {
+                            message(codes::DESTINATION_EXISTS, &[name.display_one_line().as_ref()])
+                        },
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::PermissionDenied {
+                            ..
+                        })) => message(
+                            if renaming {
+                                codes::RENAME_PERMISSION
+                            } else if file {
+                                codes::CREATE_FILE_PERMISSION
+                            } else {
+                                codes::CREATE_DIRECTORY_PERMISSION
+                            },
+                            &[],
+                        ),
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::SourceChanged {
+                            ..
+                        })) if renaming => message(codes::RENAME_SOURCE_CHANGED, &[]),
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::NotFound {
+                            ..
+                        })) if renaming => message(codes::RENAME_SOURCE_MISSING, &[]),
+                        Err(hics_fm_ops::OperationError::Uncertain { op, detail }) => {
+                            message(codes::NAMESPACE_UNCERTAIN, &[&op.to_string(), detail])
+                        },
+                        Err(hics_fm_ops::OperationError::Worker(error)) => {
+                            message(codes::NAMESPACE_WORKER_FAILED, &[error])
+                        },
+                        Err(hics_fm_ops::OperationError::RecoveryRequired) => {
+                            message(codes::NAMESPACE_RECOVERY_REQUIRED, &[])
+                        },
+                        Err(hics_fm_ops::OperationError::Journal(error)) => {
+                            message(codes::NAMESPACE_JOURNAL_FAILED, &[&error.to_string()])
+                        },
+                        Err(error) => message(
+                            if renaming {
+                                codes::RENAME_FAILED
+                            } else if file {
+                                codes::CREATE_FILE_FAILED
+                            } else {
+                                codes::CREATE_DIRECTORY_FAILED
+                            },
+                            &[&error.to_string()],
+                        ),
+                    };
+                model.as_mut().set_creation_error(error);
+                model.as_mut().set_creating_directory(false);
+                if model.rust().creation_serial != serial {
+                    return;
+                }
+                if let Ok(receipt) = result.as_ref() {
+                    if model.rust().uri.as_ref() != Some(&scope) {
+                        return;
+                    }
+                    if name.is_hidden() {
+                        model.as_mut().set_show_hidden(true);
+                    }
+                    if model.rust().creation_serial != serial
+                        || model.rust().uri.as_ref() != Some(&scope)
+                    {
+                        return;
+                    }
+                    // Refresh can synchronously publish QML signals. Do not touch its
+                    // QObject afterwards; queue a lifetime-checked terminal notification.
+                    let refresh_then_notify = move |model: Pin<&mut qobject::FolderModel>| {
+                        let qt = model.qt_thread();
+                        model.refresh();
+                        if let Some((source, target)) = committed_rename {
+                            let _ = qt.queue(move |mut model| {
+                                crate::require_gui_thread();
+                                if model.rust().creation_serial != serial
+                                    || model.rust().uri.as_ref() != Some(&scope)
+                                {
+                                    return;
+                                }
+                                let source = QString::from(source.as_str());
+                                let target = QString::from(target.as_str());
+                                model.as_mut().rename_committed(&source, &target);
+                            });
+                        }
+                    };
+                    let identity = namespace_receipt_identity(
+                        receipt,
+                        rename_target.as_ref().and_then(|frozen| frozen.identity),
+                    );
+                    if let Some(frozen) = rename_target.as_ref().filter(|_| identity.is_some()) {
+                        {
+                            let destination = receipt.target.clone();
+                            if let Some(admission) = frozen.selection_rename.as_ref().filter(|_| {
+                                frozen.selection_owner.as_ref().is_some_and(|owner| {
+                                    Arc::ptr_eq(owner, &model.rust().selection_context)
+                                })
+                            }) {
+                                model
+                                    .rust()
+                                    .selection_context
+                                    .lock()
+                                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                                    .finish_rename(
+                                        admission,
+                                        &frozen.source,
+                                        &destination,
+                                        frozen.subtree,
+                                    );
+                            }
+                            // Rename the current expansion paths, not an old captured
+                            // projection. A branch collapsed meanwhile stays collapsed.
+                            if frozen.tree_scope.is_some() {
+                                let mut tree = tree_state(model.rust());
+                                let expanded = tree
+                                    .expanded_uris()
+                                    .into_iter()
+                                    .filter_map(|uri| {
+                                        remap_tree_uri(&uri, &frozen.source, &destination)
+                                    })
+                                    .collect::<Vec<_>>();
+                                tree.restore_expanded(&expanded);
+                            }
+                        }
+                        model.as_mut().rust_mut().rename_target = None;
+                        model.as_mut().sync_selection_context();
+                        if let Some(identity) = identity {
+                            let after_generation = model.rust().generation;
+                            model.as_mut().rust_mut().pending_created = Some(PendingCreated {
+                                parent: parent.clone(),
+                                target: receipt.target.clone(),
+                                name: name.clone(),
+                                identity,
+                                owner: publication_owner,
+                                revision: publication_revision,
+                                after_generation,
+                                create: false,
+                            });
+                        }
+                        refresh_then_notify(model);
+                        return;
+                    }
+                    // The committed rename is ours, so its old row disappearing is expected.
+                    // Uncommitted drafts still retain the stale-target protection in refresh.
+                    model.as_mut().rust_mut().rename_target = None;
+                    // An already-running read predates this commit and cannot consume the hint.
+                    let after_generation = model.rust().generation;
+                    // Conservative mkdir admission: even external reconciliation changes
+                    // cancel auto-selection rather than overwriting newer user intent.
+                    model.as_mut().rust_mut().pending_created =
+                        identity.filter(|_| !renaming).map(|identity| PendingCreated {
+                            parent: parent.clone(),
+                            target: receipt.target.clone(),
+                            name: name.clone(),
+                            identity,
+                            owner: publication_owner,
+                            revision: publication_revision,
+                            after_generation,
+                            create: true,
+                        });
+                    refresh_then_notify(model);
+                }
+            });
+        });
+    }
+
+    pub(super) fn publish_pending_created(mut self: Pin<&mut Self>, generation: u64) {
+        let Some(pending) = self
+            .as_mut()
+            .rust_mut()
+            .pending_created
+            .take_if(|pending| generation > pending.after_generation)
+        else {
+            return;
+        };
+        if self.rust().uri.as_ref() != Some(&pending.parent)
+            || !Arc::ptr_eq(&pending.owner, &self.rust().selection_context)
+        {
+            return;
+        }
+        {
+            let context = pending.owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            if !publication_selection_admitted(
+                &context,
+                &pending.target,
+                &pending.identity,
+                pending.create,
+                pending.revision,
+            ) {
+                return;
+            }
+        }
+        let row = self
+            .rust()
+            .visible
+            .iter()
+            .position(|&index| {
+                let entry = &self.rust().entries[index];
+                entry.name.as_bytes() == pending.name.as_bytes()
+                    && publication_entry_matches(
+                        &pending.target,
+                        child_uri(&pending.parent, &entry.name).ok().as_ref(),
+                        pending.identity,
+                        entry.local_identity,
+                    )
+            })
+            .and_then(|row| i32::try_from(row).ok());
+        if let Some(row) = row {
+            if pending.create {
+                self.as_mut().select_row(row, 0);
+            }
+            if self.rust().generation == generation {
+                self.as_mut().directory_created(row);
+            }
+        }
+    }
+}

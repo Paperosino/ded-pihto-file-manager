@@ -17,6 +17,31 @@ pub async fn stat_batch(
     context: OpContext,
     concurrency: NonZeroUsize,
 ) -> Result<Vec<StatxLike>, VfsError> {
+    schedule(backend, uris, follow, sync, context, concurrency, std::convert::identity).await
+}
+
+/// Ordered per-URI results. Only scheduling failures and cancellation of the
+/// whole request abort siblings. Keep the strict API for all-or-nothing callers.
+pub async fn statx_batch(
+    backend: Arc<dyn VfsBackend>,
+    uris: Vec<Uri>,
+    follow: Follow,
+    sync: StatSync,
+    context: OpContext,
+    concurrency: NonZeroUsize,
+) -> Result<Vec<Result<StatxLike, VfsError>>, VfsError> {
+    schedule(backend, uris, follow, sync, context, concurrency, Ok).await
+}
+
+async fn schedule<T: Send + 'static>(
+    backend: Arc<dyn VfsBackend>,
+    uris: Vec<Uri>,
+    follow: Follow,
+    sync: StatSync,
+    context: OpContext,
+    concurrency: NonZeroUsize,
+    classify: fn(Result<StatxLike, VfsError>) -> Result<T, VfsError>,
+) -> Result<Vec<T>, VfsError> {
     context.check()?;
     if uris.len() > 1024 || concurrency.get() > 64 {
         return Err(VfsError::InvalidInput("metadata batch exceeds scheduling limits".into()));
@@ -28,7 +53,7 @@ pub async fn stat_batch(
     let count = uris.len();
     let mut pending = uris.into_iter().enumerate();
     let mut jobs = JoinSet::new();
-    let mut results: Vec<Option<StatxLike>> = (0..count).map(|_| None).collect();
+    let mut results: Vec<Option<T>> = (0..count).map(|_| None).collect();
     loop {
         context.check()?;
         while jobs.len() < concurrency.get() {
@@ -39,9 +64,9 @@ pub async fn stat_batch(
             let request = context.child();
             jobs.spawn(async move {
                 request.check()?;
-                let metadata = backend.stat(&uri, follow, sync, request.clone()).await?;
+                let metadata = backend.stat(&uri, follow, sync, request.clone()).await;
                 request.check()?;
-                Ok::<_, VfsError>((index, metadata))
+                Ok::<_, VfsError>((index, classify(metadata)?))
             });
         }
         if jobs.is_empty() {

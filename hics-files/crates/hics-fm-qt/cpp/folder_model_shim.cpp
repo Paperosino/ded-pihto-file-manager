@@ -8,6 +8,7 @@
 #include <QMimeType>
 #include <QCoreApplication>
 #include <QThread>
+#include <QCollator>
 #include <QGuiApplication>
 #include <QClipboard>
 #include <QUrl>
@@ -21,6 +22,25 @@ static void requireGuiThread(const QObject* owner) {
     if (!QThread::isMainThread() || owner->thread() != QThread::currentThread())
         qFatal("FolderModelShim publication outside the GUI thread");
 }
+int32_t compare_local_names(::rust::Str left, ::rust::Str right) {
+    // The GUI language/locale is installed once at startup. A collator is reentrant,
+    // so each sorting worker keeps its own instance.
+    thread_local const auto collator = [] {
+        QCollator value{QLocale()};
+        value.setNumericMode(true);
+        return value;
+    }();
+    return collator.compare(QString::fromUtf8(left.data(), qsizetype(left.size())),
+                            QString::fromUtf8(right.data(), qsizetype(right.size())));
+}
+
+QString mime_theme_key(const QString& mime) {
+    if (QThread::isMainThread() || mime.isEmpty()) return {};
+    const auto type = QMimeDatabase().mimeTypeForName(mime);
+    if (!type.isValid()) return {};
+    return type.genericIconName();
+}
+
 QString hics_mime_description(const QString& mime) {
     // Even a name lookup may initialize/check the on-disk shared MIME database.
     // Refuse UI calls before constructing the database (including release builds).
@@ -54,9 +74,15 @@ FolderModelShim::FolderModelShim(QObject* parent) : QAbstractListModel(parent) {
     });
     connect(&m_fileClipboard, &QFutureWatcher<FilePayload>::finished, this, [this, stale] {
         auto completed = m_fileClipboard.future();
-        const auto payload = completed.takeResult();
+        auto payload = completed.takeResult();
         if (!ClipboardIntentTracker::instance().current(m_clipboardTicket)) stale();
         else if (!payload.error.isEmpty()) m_clipboardError = payload.error;
+        else if (!payload.pages.isEmpty()) {
+            QPointer<FolderModelShim> guard(this);
+            ClipboardIntentTracker::instance().publish(m_clipboardTicket,
+                new DeferredFiles(std::move(payload.pages), payload.kde == "1"));
+            if (!guard) return;
+        }
         else {
             auto* mime = new QMimeData();
             mime->setData(QStringLiteral("text/uri-list"), payload.uriList);
@@ -128,8 +154,7 @@ void FolderModelShim::queueClipboard(ClipboardKind kind) {
     for (const auto& row : m_rows) if (row.selected) {
         const bool files = kind == ClipboardKind::Files || kind == ClipboardKind::CutFiles;
         const qsizetype multiplier = files ? 3 : 2;
-        const bool overflowing = (files && uris.size() >= 10000)
-            || row.uri.size() > (4 * 1024 * 1024 - bytes - 8) / multiplier;
+        const bool overflowing = row.uri.size() > (4 * 1024 * 1024 - bytes - 8) / multiplier;
         uris.append(row.uri);
         // Match shared admission exactly. Retain its first overflowing record so it
         // rejects the entire operation rather than publishing a truncated selection.
@@ -152,8 +177,8 @@ void FolderModelShim::queueClipboardSnapshot(const QVector<QString>& uris, Clipb
         }
         const bool files = kind == ClipboardKind::Files || kind == ClipboardKind::CutFiles;
         const qsizetype multiplier = files ? 3 : 2;
-        if ((files && snapshot.size() >= 10000) || uri.size() > (limit - size - 8) / multiplier) {
-            m_clipboardError = files ? tr("Выделение слишком велико для файлового буфера (лимит 4 МиБ или 10000 элементов).") : tr("Выделение слишком велико для копирования текста (лимит 4 МиБ).");
+        if (uri.size() > (limit - size - 8) / multiplier) {
+            m_clipboardError = files ? tr("Выделение слишком велико для файлового буфера (лимит 4 МиБ).") : tr("Выделение слишком велико для копирования текста (лимит 4 МиБ).");
             ClipboardIntentTracker::instance().fail(ticket);
             emit clipboardChanged();return;
         }
@@ -192,17 +217,26 @@ void FolderModelShim::startClipboard(ClipboardJob job) {
         emit clipboardChanged();
         return;
     }
-    m_fileClipboard.setFuture(QtConcurrent::run([snapshot = std::move(job.uris), cut = job.kind == ClipboardKind::CutFiles] {
+    m_fileClipboard.setFuture(QtConcurrent::run([snapshot = std::move(job.uris), cut = job.kind == ClipboardKind::CutFiles]() mutable {
         FilePayload result;
         try {
-            ::rust::Vec<::rust::String> uris;
-            uris.reserve(static_cast<size_t>(snapshot.size()));
-            for (const auto& uri : snapshot) uris.push_back(::rust::String(uri.toStdString()));
-            const auto payload = encode_file_clipboard(std::move(uris), cut);
-            result.uriList = QByteArray(reinterpret_cast<const char*>(payload.uri_list.data()), static_cast<qsizetype>(payload.uri_list.size()));
-            result.gnome = QByteArray(reinterpret_cast<const char*>(payload.gnome.data()), static_cast<qsizetype>(payload.gnome.size()));
-            result.kde = QByteArray(reinterpret_cast<const char*>(payload.kde.data()), static_cast<qsizetype>(payload.kde.size()));
-            result.text = QString::fromUtf8(payload.text.data(), static_cast<qsizetype>(payload.text.size()));
+            constexpr qsizetype pageSize = 10000;
+            const bool deferred = snapshot.size() > pageSize;
+            if (deferred) snapshot.removeDuplicates();
+            for (qsizetype first = 0; first < snapshot.size(); first += pageSize) {
+                const qsizetype limit = std::min(snapshot.size(),first + pageSize);
+                ::rust::Vec<::rust::String> uris;
+                uris.reserve(static_cast<size_t>(limit - first));
+                for (qsizetype i = first; i < limit; ++i)
+                    uris.push_back(::rust::String(snapshot[i].toStdString()));
+                const auto payload = encode_file_clipboard(std::move(uris), cut);
+                result.uriList = QByteArray(reinterpret_cast<const char*>(payload.uri_list.data()), static_cast<qsizetype>(payload.uri_list.size()));
+                result.gnome = QByteArray(reinterpret_cast<const char*>(payload.gnome.data()), static_cast<qsizetype>(payload.gnome.size()));
+                result.kde = QByteArray(reinterpret_cast<const char*>(payload.kde.data()), static_cast<qsizetype>(payload.kde.size()));
+                result.text = QString::fromUtf8(payload.text.data(), static_cast<qsizetype>(payload.text.size()));
+                if (deferred) result.pages.append(ClipboardPage{
+                    std::move(result.uriList), result.gnome.mid(cut ? 3 : 4), std::move(result.text)});
+            }
         } catch (const std::exception& error) {
             result.error = tr("Не удалось подготовить файловый буфер: %1").arg(QString::fromUtf8(error.what()));
         }

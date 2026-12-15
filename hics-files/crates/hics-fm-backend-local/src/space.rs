@@ -16,15 +16,25 @@ pub(crate) fn query(
     uri: Uri,
     context: OpContext,
 ) -> Pin<Box<dyn Future<Output = Result<FilesystemSpace, VfsError>> + Send>> {
+    let shared =
+        context.batch_directory.as_ref().filter(|(dir, _)| dir == &uri).map(|(_, fd)| fd.clone());
     crate::blocking::run(context, move || {
         // Remove trailing separators so O_NOFOLLOW also protects "link/".
         let path = uri.local_bytes();
         let end = path.iter().rposition(|byte| *byte != b'/').map_or(1, |index| index + 1);
-        let directory = OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
-            .open(OsStr::from_bytes(&path[..end]))
-            .map_err(|error| VfsError::from_io(error, &uri))?;
+        let directory = if let Some(fd) = shared {
+            fd
+        } else {
+            std::sync::Arc::new(
+                OpenOptions::new()
+                    .read(true)
+                    .custom_flags(
+                        libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+                    )
+                    .open(OsStr::from_bytes(&path[..end]))
+                    .map_err(|error| VfsError::from_io(error, &uri))?,
+            )
+        };
         // The unsafe call lives in `sys` (REQ-ENG-006).
         let native = crate::sys::statvfs_at(directory.as_raw_fd())
             .map_err(|error| VfsError::from_io(error, &uri))?;

@@ -22,6 +22,7 @@ pub(crate) fn stat(
     context: OpContext,
 ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send>> {
     Box::pin(async move {
+        context.check()?;
         let mut context = context;
         let limit = std::time::Instant::now() + hics_fm_vfs::mounts::STAT_LIMIT;
         context.deadline = Some(context.deadline.map_or(limit, |d| d.min(limit)));

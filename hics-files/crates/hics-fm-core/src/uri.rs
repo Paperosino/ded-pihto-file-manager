@@ -7,6 +7,9 @@ pub enum UriError {
     /// The first local backend requires an absolute local path or file URI.
     #[error("expected an absolute path or a local file URI")]
     NotLocal,
+    /// Reject credentials before scheme dispatch, without echoing the input.
+    #[error("URI credentials are forbidden")]
+    CredentialsForbidden,
     /// Invalid escaping, NUL, query, fragment, or non-local authority.
     #[error("invalid local file URI")]
     Invalid,
@@ -52,8 +55,19 @@ impl Uri {
         Ok(Self { encoded: encoded.into(), local: path.into() })
     }
 
+    /// Parse and normalize escapes, preserving dot segments and the exact local path.
+    pub fn canonicalize(input: &str) -> Result<Self, UriError> {
+        Self::parse(input)
+    }
+
     /// Parse a local file URI. Remote schemes are not falsely advertised as local.
     pub fn parse(input: &str) -> Result<Self, UriError> {
+        if let Some((scheme, rest)) = input.split_once("://") {
+            let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+            if !scheme.contains('/') && authority.contains('@') {
+                return Err(UriError::CredentialsForbidden);
+            }
+        }
         let tail = input.strip_prefix("file://").ok_or(UriError::NotLocal)?;
         if !tail.starts_with('/') || tail.contains(['?', '#']) {
             return Err(UriError::Invalid);
@@ -129,6 +143,53 @@ mod tests {
             assert!(Uri::parse(bad).is_err());
         }
         assert!(Uri::from_absolute_bytes(b"relative").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn authority_and_path_have_distinct_escape_rules() -> Result<(), UriError> {
+        for input in ["sftp://u:p@h/", "file://secret@localhost/a", "smb://u%3Ap@h/a"] {
+            assert_eq!(
+                Uri::parse(input),
+                Err(UriError::CredentialsForbidden),
+                "userinfo must be refused without retaining input"
+            );
+        }
+        for (raw, escaped) in
+            [("#", "%23"), ("?", "%3F"), ("%", "%25"), ("@", "%40"), ("%23", "%2523")]
+        {
+            let path = format!("/dir/{raw}");
+            let uri = Uri::from_absolute_bytes(path.as_bytes())?;
+            assert_eq!(uri.as_str(), format!("file:///dir/{escaped}"), "delimiter {raw}");
+            assert_eq!(
+                Uri::parse(uri.as_str())?.local_bytes(),
+                path.as_bytes(),
+                "decoded delimiter {raw}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn canonical_roundtrip_for_ten_thousand_posix_paths() -> Result<(), UriError> {
+        let mut seed = 0x5186_3441_u32;
+        for i in 0..10_000 {
+            let mut path = b"/a/../b/".to_vec();
+            for _ in 0..=i % 255 {
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                let byte = seed.to_be_bytes()[0];
+                path.push(if matches!(byte, 0 | b'/') { b'.' } else { byte });
+            }
+            let uri = Uri::from_absolute_bytes(&path)?;
+            let first = Uri::canonicalize(uri.as_str())?;
+            assert_eq!(first.local_bytes(), path, "path #{i} must be lossless");
+            assert_eq!(
+                Uri::canonicalize(first.as_str())?,
+                first,
+                "canonical path #{i} must be stable"
+            );
+        }
+        assert_eq!(Uri::canonicalize("file:///%61%2b")?.as_str(), "file:///a%2B");
         Ok(())
     }
 }

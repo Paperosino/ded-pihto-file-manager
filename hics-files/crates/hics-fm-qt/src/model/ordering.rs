@@ -1,0 +1,565 @@
+use super::*;
+impl qobject::FolderModel {
+    pub fn cancel_sort(mut self: Pin<&mut Self>) {
+        self.rust().sort_cancellation.cancel();
+        self.as_mut().set_sorting(false);
+    }
+    pub fn toggle_sort(self: Pin<&mut Self>) {
+        let field = self.rust().sort_field;
+        let descending = !self.rust().sort_descending;
+        self.sort_by(field, descending);
+    }
+    pub fn sort_by(self: Pin<&mut Self>, field: i32, descending: bool) {
+        let mixed = self.rust().mix_directories;
+        self.request_sort(field, descending, mixed, 0);
+    }
+    pub fn add_sort_key(self: Pin<&mut Self>, field: i32) {
+        if decode_sort_field(field).is_none() {
+            return;
+        }
+        let state = self.rust();
+        let secondary = if field == state.sort_field {
+            0
+        } else if state.secondary_sort == field + 1 {
+            -(field + 1)
+        } else {
+            field + 1
+        };
+        let args = (state.sort_field, state.sort_descending, state.mix_directories);
+        self.request_sort(args.0, args.1, args.2, secondary);
+    }
+    pub fn set_folders_first(self: Pin<&mut Self>, enabled: bool) {
+        let field = self.rust().sort_field;
+        let descending = self.rust().sort_descending;
+        let secondary = self.rust().secondary_sort;
+        self.request_sort(field, descending, !enabled, secondary);
+    }
+    pub(super) fn request_sort(
+        mut self: Pin<&mut Self>,
+        field: i32,
+        descending: bool,
+        mixed: bool,
+        secondary: i32,
+    ) {
+        self.as_mut().clear_type_ahead();
+        let Some(sort_field) = decode_sort_field(field) else {
+            return;
+        };
+        if self.rust().busy
+            || self.rust().sorting
+            || self.rust().projecting
+            || self.rust().refreshing
+        {
+            return;
+        }
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.set_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
+            return;
+        };
+        let uri = self.rust().uri.clone();
+        let entries = Arc::clone(&self.rust().entries);
+        let mut visible = self.rust().visible.clone();
+        let generation = self.rust().generation;
+        self.rust().sort_cancellation.cancel();
+        let cancellation = CancellationToken::new();
+        self.as_mut().rust_mut().sort_cancellation = cancellation.clone();
+        self.as_mut().set_sorting(true);
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let mut context = OpContext::new(DirGeneration(generation));
+            context.cancellation = cancellation.clone();
+            context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(30));
+            let extra = secondary_key(secondary);
+            let enriched = async {
+                let entries =
+                    enrich_sort_metadata(entries, uri.clone(), sort_field, context.child()).await?;
+                match extra {
+                    Some((key, _)) => enrich_sort_metadata(entries, uri, key, context).await,
+                    None => Ok(entries),
+                }
+            }
+            .await;
+            if cancellation.is_cancelled() {
+                return;
+            }
+            let entries = match enriched {
+                Ok(entries) => entries,
+                Err(error) => {
+                    let _ = qt.queue(move |mut model| {
+                        crate::require_gui_thread();
+                        if !cancellation.is_cancelled() && model.rust().generation == generation {
+                            model.as_mut().set_error(QString::from(&error.to_string()));
+                            model.as_mut().set_sorting(false);
+                        }
+                    });
+                    return;
+                },
+            };
+            let published_entries = Arc::clone(&entries);
+            let worker_token = cancellation.clone();
+            let result = tokio::task::spawn_blocking(move || {
+                if worker_token.is_cancelled() {
+                    return None;
+                }
+                sort_indices(
+                    &entries,
+                    &mut visible,
+                    EntrySort {
+                        secondary: extra,
+                        field: sort_field,
+                        descending,
+                        directories_first: !mixed,
+                    },
+                );
+                if worker_token.is_cancelled() {
+                    return None;
+                }
+                let by_id = visible
+                    .iter()
+                    .enumerate()
+                    .map(|(row, source)| i32::try_from(row).map(|row| (entries[*source].id, row)))
+                    .collect::<Result<BTreeMap<_, _>, _>>();
+                let identities: Vec<_> =
+                    visible.iter().map(|source| entries[*source].id.0).collect();
+                Some((visible, by_id, identities))
+            })
+            .await;
+            if cancellation.is_cancelled() {
+                return;
+            }
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if cancellation.is_cancelled() || model.rust().generation != generation {
+                    return;
+                }
+                match result {
+                    Ok(Some((visible, Ok(by_id), identities))) => {
+                        model.as_mut().sort_about_to_apply();
+                        if cancellation.is_cancelled() || model.rust().generation != generation {
+                            return;
+                        }
+                        let old_map =
+                            std::mem::replace(&mut model.as_mut().rust_mut().row_by_id, by_id);
+                        let old_visible =
+                            std::mem::replace(&mut model.as_mut().rust_mut().visible, visible);
+                        model.as_mut().rust_mut().projecting = true;
+                        let applied = model.as_mut().reorder_rows(&identities);
+                        model.as_mut().rust_mut().projecting = false;
+                        if applied {
+                            model.as_mut().rust_mut().entries = published_entries;
+                            model.as_mut().publish_total_count();
+                            model.as_mut().set_mix_directories(mixed);
+                            model.as_mut().set_error(QString::default());
+                            model.as_mut().set_sort_field(field);
+                            model.as_mut().set_secondary_sort(secondary);
+                            model.as_mut().set_sort_descending(descending);
+                            // The new sort is now this folder's view state (REQ-VIEW-001).
+                            model.as_mut().remember_view();
+                            model.as_mut().sort_applied();
+                        } else {
+                            model.as_mut().rust_mut().row_by_id = old_map;
+                            model.as_mut().rust_mut().visible = old_visible;
+                            model.as_mut().set_error(internal_state("sort_projection"));
+                        }
+                    },
+                    Ok(Some((_, Err(error), _))) => {
+                        model.as_mut().set_error(QString::from(&error.to_string()))
+                    },
+                    Err(error) => model.as_mut().set_error(QString::from(&error.to_string())),
+                    Ok(None) => {},
+                }
+                model.as_mut().set_sorting(false);
+                let pending = model.as_mut().rust_mut().pending_navigation.take();
+                if let Some((uri, projection)) = pending {
+                    model.resume_listing(uri, projection);
+                }
+            });
+        });
+    }
+    pub(super) fn entry_at_row(&self, row: i32) -> Option<&DirEntry> {
+        if self.rust().projecting {
+            return None;
+        }
+        let source = self.rust().visible.get(usize::try_from(row).ok()?)?;
+        self.rust().entries.get(*source)
+    }
+    /// Set the filter needle and re-evaluate the visible projection.
+    ///
+    /// Spec §09: the filter works on the entries already loaded and never touches the
+    /// disk. The source order is kept, so the current sort survives (REQ-SEARCH-009).
+    pub fn set_filter(mut self: Pin<&mut Self>, needle: &QString, mode: i32, case_sensitive: bool) {
+        let text = needle.to_string();
+        let mode = match mode {
+            1 => hics_fm_core::MatchMode::Glob,
+            2 => hics_fm_core::MatchMode::Regex,
+            3 => hics_fm_core::MatchMode::Fuzzy,
+            _ => hics_fm_core::MatchMode::Plain,
+        };
+        // Re-applying an unchanged draft is not a new projection. A redundant
+        // reset would discard the viewport's scroll even though no rows changed.
+        if self.rust().filter.needle() == text
+            && self.rust().filter.mode() == mode
+            && self.rust().filter_case_sensitive == case_sensitive
+        {
+            return;
+        }
+        self.as_mut().rust_mut().filter.set_mode(mode);
+        self.as_mut().rust_mut().filter_case_sensitive = case_sensitive;
+        self.as_mut().rust_mut().filter.set_case_sensitive(case_sensitive);
+        self.as_mut().rust_mut().filter.set_needle(&text);
+        // User filter edits still have a coherent old entries/visible pair here.
+        // Internal refresh/toggle-hidden rebuilds have their own cursor lifecycle.
+        self.as_mut().filter_about_to_apply();
+        self.as_mut().apply_filter();
+        self.as_mut().filter_state_changed();
+    }
+
+    /// Publish the span of a filter error, converted from the parser's byte offsets into
+    /// the units a QML string uses.
+    ///
+    /// The text the user typed is passed through the same preparation the filter applies
+    /// to the needle, because the error's span indexes that prepared text. QML strings
+    /// count UTF-16 code units, so a non-ASCII needle would shift the highlight if the
+    /// byte offsets were taken as they are (REQ-SEARCH-002).
+    pub(super) fn set_filter_error_span(
+        mut self: Pin<&mut Self>,
+        span: Option<hics_fm_core::Span>,
+    ) {
+        let Some(span) = span else {
+            // Not every failure points at text: the regex mode is unavailable for the whole
+            // needle, and a normalization failure is not a range inside it.
+            self.as_mut().set_filter_error_start(-1);
+            self.as_mut().set_filter_error_length(0);
+            return;
+        };
+        let needle = match hics_fm_unicode::prepare(self.rust().filter.needle()) {
+            Ok(text) => text.original,
+            Err(_) => self.rust().filter.needle().to_owned(),
+        };
+        // A range that does not land on character boundaries is a programming error, not
+        // a user-facing one; it reports -1 rather than truncating a character.
+        let (start, length) = match needle.get(span.clone()) {
+            None => (-1_i64, 0_i64),
+            Some(text) => {
+                let before = needle.get(..span.start);
+                (
+                    before.map_or(0_i64, |text| text.encode_utf16().count() as i64),
+                    text.encode_utf16().count() as i64,
+                )
+            },
+        };
+        let start = i32::try_from(start).unwrap_or(-1);
+        let length = i32::try_from(length).unwrap_or(0);
+        self.as_mut().set_filter_error_start(start);
+        self.as_mut().set_filter_error_length(length);
+    }
+
+    /// Clear the filter and show every entry again.
+    pub fn clear_filter(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().filter.clear();
+        self.as_mut().filter_about_to_apply();
+        self.as_mut().apply_filter();
+        self.as_mut().filter_state_changed();
+    }
+    /// Rebuild the visible projection with the current filter applied.
+    ///
+    /// A pattern that cannot be applied leaves the previous projection in place and
+    /// reports the reason, rather than emptying the list (REQ-SEARCH-011).
+    pub(crate) fn apply_filter(mut self: Pin<&mut Self>) {
+        // The name text is a temporary, so it is materialised before the borrow.
+        //
+        // It is the lossy text of the raw name bytes — what the row shows — rather than
+        // `display_one_line`, which adds visible `\\`, `\\n` and `\\u{FFFD}` escapes for
+        // controls and invalid bytes: a user typing the name they see must find the file.
+        let filter_names: Vec<String> = self
+            .rust()
+            .entries
+            .iter()
+            .map(|entry| String::from_utf8_lossy(entry.name.as_bytes()).into_owned())
+            .collect();
+        // The projection must respect the same visibility rule the unfiltered list uses:
+        // a hidden entry the model holds but does not show must not appear because a
+        // filter is active.
+        let show_hidden = self.rust().show_hidden;
+        // `sources` maps a filter position back to the entry index, because the filter
+        // only sees the entries the user can actually see.
+        let mut sources = Vec::with_capacity(self.rust().entries.len());
+        let mut list = Vec::with_capacity(self.rust().entries.len());
+        // `path:` and `in:` need the full path, which the model can build from its own URI.
+        let parent_path = self.rust().uri.as_ref().map(|uri| uri.local_bytes().to_vec());
+        let mut paths: Vec<String> = Vec::with_capacity(self.rust().entries.len());
+        for entry in self.rust().entries.iter() {
+            let mut bytes = parent_path.clone().unwrap_or_default();
+            if !bytes.ends_with(b"/") {
+                bytes.push(b'/');
+            }
+            bytes.extend_from_slice(entry.name.as_bytes());
+            paths.push(String::from_utf8_lossy(&bytes).into_owned());
+        }
+        for (index, (entry, name)) in
+            self.rust().entries.iter().zip(filter_names.iter()).enumerate()
+        {
+            if !show_hidden && entry.name.is_hidden() {
+                continue;
+            }
+            sources.push(index);
+            list.push(hics_fm_core::FilterEntry {
+                id: entry.id,
+                name: name.as_str(),
+                size: entry.size,
+                modified: entry.modified.map(|time| time.sec),
+                kind: match entry.kind {
+                    EntryKind::Directory => hics_fm_core::EntryClass::Directory,
+                    EntryKind::Symlink => hics_fm_core::EntryClass::Symlink,
+                    EntryKind::File => hics_fm_core::EntryClass::File,
+                    _ => hics_fm_core::EntryClass::Special,
+                },
+                // The path is the parent plus the name; it is built here rather than kept
+                // per row so a filtered listing does not carry a second string per entry.
+                path: paths.get(index).map(String::as_str),
+            });
+        }
+        let previous = std::mem::take(&mut self.as_mut().rust_mut().visible);
+        match self.as_mut().rust_mut().filter.apply(&list) {
+            Ok(visible) => {
+                let mut kept: Vec<usize> = visible
+                    .iter()
+                    .filter_map(|index| usize::try_from(*index).ok())
+                    .filter_map(|index| sources.get(index).copied())
+                    .collect();
+                // Republish the projection: rows, the id→row map and the count all follow
+                // the filtered list, so selection and keyboard navigation stay consistent.
+                let Some(uri) = self.rust().uri.clone() else {
+                    self.as_mut().rust_mut().visible = previous;
+                    return;
+                };
+                // Filter results are in source order. Reapply the current sort before
+                // computing the delta so persistent indices of survivors remain valid.
+                let state = self.rust();
+                sort_indices(
+                    &state.entries,
+                    &mut kept,
+                    EntrySort {
+                        secondary: secondary_key(state.secondary_sort),
+                        field: decode_sort_field(state.sort_field).unwrap_or_default(),
+                        descending: state.sort_descending,
+                        directories_first: !state.mix_directories,
+                    },
+                );
+                let mut by_id = BTreeMap::new();
+                let mut inserted = Vec::new();
+                let mut order = Vec::with_capacity(kept.len());
+                for (row, &source) in kept.iter().enumerate() {
+                    let entry = &state.entries[source];
+                    let Ok(index) = i32::try_from(row) else {
+                        self.as_mut().rust_mut().visible = previous;
+                        self.set_error(internal_state("filter_index"));
+                        return;
+                    };
+                    by_id.insert(entry.id, index);
+                    order.push(entry.id.0);
+                    if !state.row_by_id.contains_key(&entry.id) {
+                        let Ok(entry) = make_row(&uri, entry, &state.mime_rows) else {
+                            self.as_mut().rust_mut().visible = previous;
+                            self.set_error(internal_state("filter_row"));
+                            return;
+                        };
+                        inserted.push(qobject::RowInsertion { row: index, entry });
+                    }
+                }
+                let removed: Vec<_> = previous
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, index)| !by_id.contains_key(&state.entries[**index].id))
+                    .filter_map(|(row, _)| i32::try_from(row).ok())
+                    .collect();
+                let old_map = std::mem::replace(&mut self.as_mut().rust_mut().row_by_id, by_id);
+                self.as_mut().rust_mut().visible = kept;
+                self.as_mut().rust_mut().projecting = true;
+                let applied = self.as_mut().patch_rows(&removed, &inserted);
+                let ordered = applied && self.as_mut().reorder_rows(&order);
+                self.as_mut().rust_mut().projecting = false;
+                if !applied {
+                    self.as_mut().rust_mut().visible = previous;
+                    self.as_mut().rust_mut().row_by_id = old_map;
+                    self.set_error(internal_state("filter_patch"));
+                    return;
+                }
+                if !ordered {
+                    self.as_mut().start_listing(uri);
+                    self.set_error(internal_state("filter_order"));
+                    return;
+                }
+                self.as_mut().set_filter_error(QString::default());
+                self.as_mut().set_filter_error_span(None);
+                // Filtering changes visibility, not existence: retain hidden identities.
+                self.as_mut().publish_visible_selection();
+                self.as_mut().publish_total_count();
+            },
+            Err(error) => {
+                // Keep the previous result: an unusable pattern must not blank the list.
+                self.as_mut().rust_mut().visible = previous;
+                let (code, span) = match (&error, error.span()) {
+                    (hics_fm_core::FilterError::QueryParse { code, .. }, Some((_, span))) => {
+                        (query_error_code(*code), Some(span))
+                    },
+                    (hics_fm_core::FilterError::RegexUnavailable, _) => {
+                        ("filter_regex_unavailable", None)
+                    },
+                    (hics_fm_core::FilterError::InvalidGlob, _) => ("filter_invalid_glob", None),
+                    _ => ("filter_normalization_failed", None),
+                };
+                // The range goes to QML so the bar can mark the offending text
+                // (REQ-SEARCH-002); without it the message alone would say "not a number"
+                // without saying which part of what the user typed is the number.
+                self.as_mut().set_filter_error(message(code, &[]));
+                self.as_mut().set_filter_error_span(span);
+            },
+        }
+    }
+
+    pub(super) fn visible_order(&self) -> Vec<EntryId> {
+        self.rust()
+            .visible
+            .iter()
+            .filter_map(|source| self.rust().entries.get(*source))
+            .map(|entry| entry.id)
+            .collect()
+    }
+    pub fn toggle_hidden(mut self: Pin<&mut Self>, current: i32) -> i32 {
+        if self.rust().projecting || self.rust().sorting || self.rust().refreshing {
+            return current;
+        }
+        self.as_mut().clear_type_ahead();
+        let next = !self.rust().show_hidden;
+        let identity = self.entry_at_row(current).map(|entry| entry.id);
+        let mut visible: Vec<_> = self
+            .rust()
+            .entries
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| next || !entry.name.is_hidden())
+            .map(|(source, _)| source)
+            .collect();
+        sort_indices(
+            &self.rust().entries,
+            &mut visible,
+            EntrySort {
+                secondary: secondary_key(self.rust().secondary_sort),
+                field: decode_sort_field(self.rust().sort_field).unwrap_or_default(),
+                descending: self.rust().sort_descending,
+                directories_first: !self.rust().mix_directories,
+            },
+        );
+        let Some(uri) = self.rust().uri.as_ref() else {
+            self.set_show_hidden(next);
+            return current;
+        };
+        let by_id: Result<BTreeMap<_, _>, _> = visible
+            .iter()
+            .enumerate()
+            .map(|(row, source)| {
+                i32::try_from(row).map(|row| (self.rust().entries[*source].id, row))
+            })
+            .collect();
+        let by_id = match by_id {
+            Ok(map) => map,
+            Err(error) => {
+                self.set_error(QString::from(&error.to_string()));
+                return current;
+            },
+        };
+        let count = match i32::try_from(visible.len()) {
+            Ok(count) => count,
+            Err(error) => {
+                self.set_error(QString::from(&error.to_string()));
+                return current;
+            },
+        };
+        let removed: Result<Vec<_>, _> = self
+            .rust()
+            .visible
+            .iter()
+            .enumerate()
+            .filter(|(_, source)| !by_id.contains_key(&self.rust().entries[**source].id))
+            .map(|(row, _)| i32::try_from(row))
+            .collect();
+        let removed = match removed {
+            Ok(rows) => rows,
+            Err(error) => {
+                self.set_error(QString::from(&error.to_string()));
+                return current;
+            },
+        };
+        let inserted: Result<Vec<_>, _> = visible
+            .iter()
+            .filter_map(|source| {
+                let entry = &self.rust().entries[*source];
+                if self.rust().row_by_id.contains_key(&entry.id) {
+                    return None;
+                }
+                by_id.get(&entry.id).map(|row| {
+                    make_row(uri, entry, &self.rust().mime_rows)
+                        .map(|entry| qobject::RowInsertion { row: *row, entry })
+                })
+            })
+            .collect();
+        let inserted = match inserted {
+            Ok(rows) => rows,
+            Err(error) => {
+                self.set_error(QString::from(&error.to_string()));
+                return current;
+            },
+        };
+        let cursor = identity
+            .and_then(|id| by_id.get(&id).copied())
+            .unwrap_or_else(|| if count == 0 { -1 } else { current.max(0).min(count - 1) });
+        let old_map = std::mem::replace(&mut self.as_mut().rust_mut().row_by_id, by_id);
+        let old_visible = std::mem::replace(&mut self.as_mut().rust_mut().visible, visible);
+        self.as_mut().rust_mut().projecting = true;
+        let applied = self.as_mut().patch_rows(&removed, &inserted);
+        self.as_mut().rust_mut().projecting = false;
+        if !applied {
+            self.as_mut().rust_mut().row_by_id = old_map;
+            self.as_mut().rust_mut().visible = old_visible;
+            self.as_mut().set_error(internal_state("visibility_projection_patch"));
+            let pending = self.as_mut().rust_mut().pending_navigation.take();
+            if let Some((uri, projection)) = pending {
+                self.resume_listing(uri, projection);
+                return -1;
+            }
+            return current;
+        }
+        self.as_mut().set_show_hidden(next);
+        if !self.rust().filter.needle().is_empty() {
+            self.as_mut().apply_filter();
+        } else {
+            self.as_mut().publish_visible_selection();
+        }
+        // Remember the change for this folder (REQ-VIEW-001); the disk write is debounced.
+        self.as_mut().remember_view();
+        let pending = self.as_mut().rust_mut().pending_navigation.take();
+        if let Some((uri, projection)) = pending {
+            self.resume_listing(uri, projection);
+            return -1;
+        }
+        // An active filter may have changed the row order/count again.
+        identity.and_then(|id| self.rust().row_by_id.get(&id).copied()).unwrap_or_else(|| {
+            let count = i32::try_from(self.rust().visible.len()).unwrap_or(i32::MAX);
+            if count == 0 { -1 } else { cursor.max(0).min(count - 1) }
+        })
+    }
+    /// Apply the remembered view state for `uri`, or its nearest ancestor's (REQ-VIEW-002).
+    ///
+    /// Called before the first batch arrives so the listing is drawn in the right mode and
+    /// sort from the start, rather than being re-sorted after it appears.
+    pub(super) fn apply_remembered_view(mut self: Pin<&mut Self>, uri: &Uri) {
+        let (path, important) = folder_state_key(uri);
+        let key = hics_fm_core::FolderKey { path: &path, important };
+        let state = crate::view_store::store(|store| store.resolve(&key));
+        self.as_mut().set_sort_field(state.sort_field);
+        self.as_mut().set_secondary_sort(state.secondary_sort);
+        self.as_mut().set_show_hidden(state.show_hidden);
+        self.as_mut().set_sort_descending(state.sort_descending);
+    }
+}

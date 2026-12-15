@@ -300,6 +300,42 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         if (!click("viewMode-list")) { fail("List menu item unavailable"); return; }
         stage = 2; return;
     }
+    if (stage == 2 && qEnvironmentVariableIsSet("HICS_FM_TEST_DETAILS")) {
+        if (menu->property("visible").toBool()) return;
+        auto* viewport = view->findChild<QQuickItem*>("listViewport");
+        if (!viewport) return;
+        static bool toggled = false;
+        if (!toggled) {
+            if (visual(viewport,"detailowner")) { fail("details visible by default"); return; }
+            for (const char* action : {"ownerColumnAction","targetColumnAction"}) {
+                auto* button = root->findChild<QQuickItem*>(action);
+                if (!button || !QMetaObject::invokeMethod(button,"click")) { fail("column action"); return; }
+            }
+            toggled = true;
+            return;
+        }
+        viewport->setProperty("contentX",viewport->property("contentWidth").toDouble()-viewport->width());
+        for (int i=0;i<3;++i) {
+            QQuickItem* delegate=nullptr;
+            QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,delegate),Q_ARG(int,i));
+            auto* target=visual(delegate,"detailtarget");
+            auto* owner=visual(delegate,"detailowner");
+            if (!target || !owner || !target->property("text").toString().contains("missing-detail-target")) continue;
+            const auto name=owner->property("text").toString();
+            if (name.isEmpty() || name=="…" || name=="—") return;
+            qInfo()<<"PASS lazy owner and dangling link target";
+            stage=-1;
+            m_copyJobGrab=window->contentItem()->grabToImage();
+            if (!m_copyJobGrab) {fail("details capture");return;}
+            connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this] {
+                const bool saved=m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
+                m_copyJobGrab.clear();
+                QCoreApplication::exit(saved ? 0 : 881);
+            });
+            return;
+        }
+        return;
+    }
     if (stage == 2) {
         if (menu->property("visible").toBool()) return;
         if (view->property("mode").toString() != "list" || !geometry()) { fail("initial handle misses column gap"); return; }

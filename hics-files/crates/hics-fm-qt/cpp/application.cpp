@@ -1625,6 +1625,23 @@ void SmokeProbe::check() {
                 qWarning() << "trash probe: confirmation dialog did not open";
                 QCoreApplication::exit(465); return;
             }
+            auto* summary=dialog->findChild<QQuickItem*>("permanentDeleteSummary");
+            if (!summary || !summary->isVisible() || !summary->property("text").toString().contains("file10.txt")) {
+                qWarning()<<"missing permanent deletion name"<<dialog->property("summary");
+                QCoreApplication::exit(472);return;
+            }
+            // Exercise the long-list presentation only. Restore the original
+            // names and never modify the captured operation payload.
+            const auto originalNames=dialog->property("names");
+            const auto payload=dialog->property("sourcesJson");
+            dialog->setProperty("names",QStringList{"a","b","c","d","e","<b>six</b>","seven"});
+            auto* allNames=dialog->findChild<QQuickItem*>("permanentDeleteNames");
+            const bool complete=allNames && allNames->isVisible() && allNames->property("count").toInt()==7;
+            dialog->setProperty("names",originalNames);
+            if (!complete || dialog->property("sourcesJson")!=payload || dialog->property("count").toInt()!=1) {
+                qWarning()<<"permanent delete overflow or captured intent changed";
+                QCoreApplication::exit(473);return;
+            }
             // Nothing may be deleted until the confirm button is pressed.
             if (folder->property("count").toInt() != m_expected - 1) {
                 qWarning() << "trash probe: dialog already deleted something";
@@ -1658,6 +1675,11 @@ void SmokeProbe::check() {
                 || !successorSelected || folder->property("selectedCount").toInt()!=1) {
                 qWarning()<<"missing successor after delete"<<m_trashStage<<folder->property("selectedCount");
                 QCoreApplication::exit(471);return;
+            }
+            auto* totals=root->findChild<QQuickItem*>("mutationSummary");
+            if (!totals || !totals->isVisible() || folder->property("trashProcessed").toInt()!=1
+                || folder->property("trashDone").toInt()!=1 || !totals->property("text").toString().contains("1")) {
+                qWarning()<<"missing mutation counters"; QCoreApplication::exit(471); return;
             }
             std::fprintf(stderr, "PASS: confirmed permanent deletion removed the file\n");
             m_trashStage = 4;
@@ -4046,9 +4068,22 @@ void SmokeProbe::check() {
             QMouseEvent release(QEvent::MouseButtonRelease,point,point,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
             QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);frame();return;
         }
+        if (m_fileClipboardStage == -1 && m_clipboardCompetitor->clipboardBusy()) return;
         const auto* mime = QGuiApplication::clipboard()->mimeData();
         const auto formats = mime ? mime->formats() : QStringList();
         if (formats.size() < 4 || formats[0] != "text/uri-list" || formats[1] != "x-special/gnome-copied-files" || formats[2] != "application/x-kde-cutselection" || !mime->hasText() || !model->property("clipboardError").toString().isEmpty()) { qWarning() << "file clipboard stage" << m_fileClipboardStage << "formats" << formats << "error" << model->property("clipboardError"); QCoreApplication::exit(234); return; }
+        if (m_fileClipboardStage == -1) {
+            const auto* deferred = dynamic_cast<const DeferredFiles*>(mime);
+            if (!deferred || deferred->requests()!=0) {QCoreApplication::exit(237);return;}
+            const auto all = mime->data("text/uri-list");
+            if (all.count("\r\n")!=10001 || !all.endsWith("file:///limit-entry-10000\r\n")
+                || mime->data("x-special/gnome-copied-files").count('\n')!=10001
+                || mime->text().count('\n')!=10000 || mime->urls().size()!=10001) {
+                qWarning()<<"bad delayed offer"<<all.size()<<mime->urls().size();
+                QCoreApplication::exit(237);return;
+            }
+            qInfo()<<"PASS 10001 delayed file records";
+        } else {
         QByteArray uris, gnome("copy");QStringList paths;
         const auto role = projection->roleNames().key("entryUri",-1);
         for (int row=0;row<projection->rowCount();++row) {
@@ -4081,18 +4116,20 @@ void SmokeProbe::check() {
             if (QFileInfo::exists(qEnvironmentVariable("HOME") + "/draft-clipboard-only")) { QCoreApplication::exit(242); return; }
             QMetaObject::invokeMethod(model,"clearSelection");view->forceActiveFocus();m_fileClipboardStage = 6;frame();return;
         }
-        {
-            FolderModelShim oversized;
-            std::vector<UiRow> rows;std::vector<SelectionChange> selection;
-            rows.reserve(10001);selection.reserve(10001);
-            for (int index=0;index<10001;++index) {
-                rows.push_back(smokeRow("entry", "file:///limit-entry", static_cast<uint64_t>(index)));
-                selection.push_back(SelectionChange{index,true});
-            }
-            oversized.append_rows({rows.data(),rows.size()});oversized.update_selection({selection.data(),selection.size()});
-            oversized.copySelectionFiles();
-            if (oversized.clipboardBusy() || oversized.clipboardError().isEmpty() || QGuiApplication::clipboard()->mimeData()->data("text/uri-list") != uris) { QCoreApplication::exit(237); return; }
         }
+        if (m_fileClipboardStage == 3) {
+            m_fileClipboardStage = -1;
+            m_clipboardCompetitor = new FolderModelShim(root);
+            QStringList large;
+            for (int index=0;index<10001;++index)
+                large.append(QStringLiteral("file:///limit-entry-%1").arg(index));
+            connect(m_clipboardCompetitor,SIGNAL(clipboardChanged()),this,SLOT(check()),Qt::QueuedConnection);
+            m_clipboardCompetitor->copyUris(large,2);
+            return;
+        }
+        if (m_fileClipboardStage != -1) return;
+        m_clipboardCompetitor->deleteLater();
+        m_clipboardCompetitor.clear();
         m_fileClipboardStage = 4;
         m_clipboardCompetitor = new FolderModelShim(root);
         const UiRow competitor[] = {smokeRow("competitor", "file:///clipboard-competitor", 1)};
@@ -4301,6 +4338,40 @@ void SmokeProbe::check() {
             address->setProperty("text",QStringLiteral("/unapplied-draft"));
             key(Qt::Key_Escape);
             if (!view->hasActiveFocus() || address->property("text").toString()!=model->property("location").toString()) { QCoreApplication::exit(156); return; }
+            // Walk both real toolbars in layout order. A disabled or hidden
+            // navigation item must never become a stop, even under mirroring.
+            auto* navBar = root->findChild<QQuickItem*>("navigationToolbar");
+            auto* actionBar = root->findChild<QQuickItem*>("actionToolbar");
+            auto* placesButton = root->findChild<QQuickItem*>("placesButton");
+            if (!navBar || !actionBar || !placesButton) { QCoreApplication::exit(157);return; }
+            placesButton->forceActiveFocus();
+            QList<QQuickItem*> tabStops;
+            const bool rtl = QGuiApplication::layoutDirection()==Qt::RightToLeft;
+            while (tabStops.size()<64) {
+                auto* stop=window->activeFocusItem();
+                if (!stop || (!navBar->isAncestorOf(stop) && !actionBar->isAncestorOf(stop))) break;
+                if (!stop->isVisible() || !stop->isEnabled() || tabStops.contains(stop)) {
+                    qWarning()<<"invalid Tab stop"<<stop; QCoreApplication::exit(157);return;
+                }
+                if (!tabStops.isEmpty()) {
+                    const auto prev=tabStops.last()->mapToScene(tabStops.last()->boundingRect().center());
+                    const auto next=stop->mapToScene(stop->boundingRect().center());
+                    if (next.y()<prev.y()-8 || (qAbs(next.y()-prev.y())<8 && (rtl ? next.x()>=prev.x() : next.x()<=prev.x()))) {
+                        qWarning()<<"nonvisual Tab order"<<prev<<next<<tabStops.last()->objectName()<<stop->objectName();
+                        QCoreApplication::exit(157);return;
+                    }
+                }
+                tabStops.append(stop);
+                key(Qt::Key_Tab);
+            }
+            if (tabStops.size()<6 || !tabStops.contains(address) || !tabStops.contains(up)) {
+                qWarning()<<"missing navigation stops"<<tabStops.size();QCoreApplication::exit(157);return;
+            }
+            for (auto it=tabStops.crbegin();it!=tabStops.crend();++it) {
+                key(Qt::Key_Backtab,Qt::ShiftModifier);
+                if (!(*it)->hasActiveFocus()) {qWarning()<<"asymmetric tab order"<<(*it)->objectName();QCoreApplication::exit(159);return;}
+            }
+            qInfo()<<"PASS visual Tab and Backtab order"<<tabStops.size()<<"RTL"<<rtl;
             home->forceActiveFocus(); key(Qt::Key_Tab);
             if (!up->hasActiveFocus()) { QCoreApplication::exit(157); return; }
             key(Qt::Key_Tab);
@@ -4318,6 +4389,16 @@ void SmokeProbe::check() {
             key(Qt::Key_F6);
             if (!menu->property("visible").toBool() || window->activeFocusItem()!=menuFocus || address->hasActiveFocus()) { QCoreApplication::exit(162); return; }
             key(Qt::Key_Escape);
+            QKeyEvent release(QEvent::KeyRelease,Qt::Key_Escape,Qt::NoModifier);
+            QCoreApplication::sendEvent(window,&release);
+            m_focusStage=-1;
+        }
+        if (m_focusStage==-1) {
+            // Wait for the popup to release the overlay before testing a separate edit.
+            if (root->findChild<QObject*>("selectionMenu")->property("visible").toBool()) {
+                QTimer::singleShot(16,this,&SmokeProbe::check);
+                return;
+            }
             key(Qt::Key_L,Qt::ControlModifier);
             address->setProperty("text",QStringLiteral("/mouse-cancel-draft"));
             m_focusStage=1;
@@ -4334,9 +4415,12 @@ void SmokeProbe::check() {
                 const auto point=button->mapToScene(QPointF(button->width()/2,button->height()/2));
                 QMouseEvent press(QEvent::MouseButtonPress,point,point,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
                 QMouseEvent release(QEvent::MouseButtonRelease,point,point,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
+                QMouseEvent move(QEvent::MouseMove,point,point,Qt::NoButton,Qt::NoButton,Qt::NoModifier);
+                move.setTimestamp(29990);
+                QCoreApplication::sendEvent(window,&move);
                 press.setTimestamp(30000); release.setTimestamp(30010);
                 QCoreApplication::sendEvent(window,&press); QCoreApplication::sendEvent(window,&release);
-                if (!view->hasActiveFocus() || address->property("text").toString()!=model->property("location").toString() || button->isVisible()) { QCoreApplication::exit(171); return; }
+                if (!view->hasActiveFocus() || address->property("text").toString()!=model->property("location").toString() || button->isVisible()) { qWarning()<<"address cancellation"<<point<<window->activeFocusItem()<<button->isVisible()<<address->property("text"); QCoreApplication::exit(171); return; }
                 m_focusStage=2;
                 check();
             });
@@ -4845,6 +4929,9 @@ void SmokeProbe::check() {
         const int identity = projection->roleNames().key("entryId");
         const int selected = projection->roleNames().key("isSelected");
         if (m_sortStage == 0) {
+            if (model->property("sortField").toInt()!=2) {
+                qWarning()<<"fresh folder must sort by modification time"; QCoreApplication::exit(74); return;
+            }
             connect(model, SIGNAL(sortingChanged()), this, SLOT(check()));
             connect(projection, &QAbstractItemModel::modelReset, this, [this] { ++m_sortResets; });
             view->setProperty("currentIndex", 1);
@@ -4871,7 +4958,7 @@ void SmokeProbe::check() {
                 || model->property("selectedCount").toInt()!=1) { QCoreApplication::exit(71); return; }
             if (m_sortStage == 1) {
                 QMetaObject::invokeMethod(root,"toggleHidden");
-                if (projection->rowCount()!=4 || m_sortIndex.row()!=2) { QCoreApplication::exit(72); return; }
+                if (projection->rowCount()!=4 || m_sortIndex.row()!=3 || m_sortIndex.data(identity).toULongLong()!=m_sortIdentity) { QCoreApplication::exit(72); return; }
                 QMetaObject::invokeMethod(root,"toggleHidden");
                 if (projection->rowCount()!=3 || m_sortIndex.row()!=2) { QCoreApplication::exit(73); return; }
                 m_sortStage = 2;
@@ -6272,6 +6359,24 @@ void SmokeProbe::check() {
             QMetaObject::invokeMethod(dialog, "close");
             return;
         }
+        if (report["unprocessed"].toInt(-1) != total-report["processed"].toInt()) {
+            qWarning()<<"unprocessed counter mismatch";QCoreApplication::exit(255);return;
+        }
+        if (m_copyJobStage==3 && qEnvironmentVariableIsSet("HICS_FM_TEST_CONFLICTS")) {
+            static bool requested = false;
+            if (!requested) {
+                requested=true;
+                connect(job,SIGNAL(conflictRowsChanged()),this,SLOT(check()),Qt::QueuedConnection);
+                QMetaObject::invokeMethod(dialog,"refreshConflicts");
+                return;
+            }
+            if (dialog->property("conflictsLeft").toInt() < 0) return;
+            if (dialog->property("conflictsLeft").toInt()!=copied) {
+                qWarning()<<"wrong conflict count"<<dialog->property("conflictsLeft")<<copied;
+                QCoreApplication::exit(255);return;
+            }
+            qInfo()<<"PASS recounted conflicts before second copy"<<copied;
+        }
         if (m_copyJobStage==3) { m_copyJobStage=4;if (!click(root->findChild<QQuickItem*>("copyStart"))) QCoreApplication::exit(254);return; }
         if (m_copyJobStage==14) m_copyJobStage=4;
         if (m_copyJobStage==4) {
@@ -6564,7 +6669,10 @@ void SmokeProbe::check() {
             const auto point = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
             QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
             QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
-            press.setTimestamp(30000); release.setTimestamp(30010);
+            QMouseEvent move(QEvent::MouseMove,point,point,Qt::NoButton,Qt::NoButton,Qt::NoModifier);
+                move.setTimestamp(29990);
+                QCoreApplication::sendEvent(window,&move);
+                press.setTimestamp(30000); release.setTimestamp(30010);
             QCoreApplication::sendEvent(window, &press);
             QCoreApplication::sendEvent(window, &release);
             return true;

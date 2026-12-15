@@ -1,0 +1,535 @@
+use super::*;
+impl qobject::FolderModel {
+    /// Move every selected object to the freedesktop trash.
+    ///
+    /// This is the default Delete action (REQ-OPS-060): permanent removal is a separate
+    /// explicit command. The job runs on the Rust runtime and the blocking pool; the
+    /// folder is re-read only after all objects have been processed, so a partially
+    /// finished batch still shows an accurate directory.
+    pub fn trash_selection(mut self: Pin<&mut Self>) {
+        if self.rust().trashing || self.rust().busy {
+            return;
+        }
+        let Some(parent) = self.rust().uri.clone() else {
+            return;
+        };
+        let mut sources = Vec::new();
+        // Admit the whole selection before starting work; never skip an invalid source.
+        let selected = self.visible_selected_ids();
+        for id in selected {
+            let source = self
+                .rust()
+                .row_by_id
+                .get(&id)
+                .copied()
+                .and_then(|row| self.entry_at_row(row))
+                .ok_or_else(|| message(codes::SOURCE_CHANGED, &[]))
+                .and_then(|entry| {
+                    let uri = child_uri(&parent, &entry.name)
+                        .map_err(|_| message(codes::SOURCE_CHANGED, &[]))?;
+                    checked_trash_source(uri, entry.local_identity)
+                });
+            match source {
+                Ok(source) => sources.push(source),
+                Err(error) => {
+                    self.as_mut().set_trash_error(error);
+                    return;
+                },
+            }
+        }
+        if sources.is_empty() {
+            self.as_mut().set_trash_error(message(codes::NOTHING_TO_TRASH, &[]));
+            return;
+        }
+        self.start_checked_trash(sources, false);
+    }
+    /// Consume only the frozen Tree snapshot, never the current flat selection.
+    pub fn trash_tree_sources(mut self: Pin<&mut Self>, sources_json: &QString) {
+        if self.rust().trashing || self.rust().busy {
+            self.as_mut().set_trash_error(message(codes::DIRECTORY_BUSY, &[]));
+            return;
+        }
+        let sources = strict_tree_sources(&sources_json.to_string()).and_then(|sources| {
+            sources
+                .into_iter()
+                .map(|source| {
+                    checked_trash_source(source.uri, source.expected)
+                        .map_err(|error| error.to_string())
+                })
+                .collect::<Result<Vec<_>, _>>()
+        });
+        match sources {
+            Ok(sources) => self.start_checked_trash(sources, true),
+            Err(error) => self.as_mut().set_trash_error(QString::from(&error)),
+        }
+    }
+    pub(super) fn start_checked_trash(
+        mut self: Pin<&mut Self>,
+        sources: Vec<CheckedTrashSource>,
+        tree: bool,
+    ) {
+        if sources.is_empty() {
+            self.as_mut().set_trash_error(message(codes::NOTHING_TO_TRASH, &[]));
+            return;
+        }
+        let intent = TreeDeleteSelectionIntent::capture(self.as_ref().get_ref(), tree);
+        let target_uris = sources.iter().map(|(uri, _, _)| uri.to_string()).collect();
+        let candidates = intent.candidates(&target_uris);
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.as_mut().set_trash_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
+            return;
+        };
+        let Some(serial) = self.rust().trash_serial.checked_add(1) else {
+            self.as_mut().set_trash_error(internal_state("trash_serial_exhausted"));
+            return;
+        };
+        let cancellation = CancellationToken::new();
+        self.as_mut().rust_mut().trash_serial = serial;
+        self.as_mut().rust_mut().trash_cancellation = cancellation.clone();
+        self.as_mut().set_trashing(true);
+        self.as_mut().set_trash_total(i32::try_from(sources.len()).unwrap_or(i32::MAX));
+        self.as_mut().set_trash_processed(0);
+        self.as_mut().set_trash_done(0);
+        self.as_mut().set_trash_error(QString::default());
+        let generation = self.rust().generation;
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let mut done = 0i32;
+            let mut processed = 0i32;
+            let mut failures: Vec<String> = Vec::new();
+            let mut removed = Vec::new();
+            let groups = if tree {
+                tree_trash_groups(sources)
+            } else {
+                sources.into_iter().map(|source| vec![source]).collect()
+            };
+            for group in groups {
+                if cancellation.is_cancelled() {
+                    failures.push(String::from("Операция отменена"));
+                    break;
+                }
+                let Some((_, path, expected)) = group.first() else { continue };
+                processed =
+                    processed.saturating_add(i32::try_from(group.len()).unwrap_or(i32::MAX));
+                if tree {
+                    if let Err(error) =
+                        preflight_tree_trash(&group, generation, &cancellation).await
+                    {
+                        failures.push(format!("{}: {error}", path.display()));
+                        continue;
+                    }
+                }
+                let expected = *expected;
+                let path = path.clone();
+                let attempt = path.clone();
+                let mut context = OpContext::new(DirGeneration(generation));
+                context.cancellation = cancellation.child_token();
+                let outcome = tokio::task::spawn_blocking(move || {
+                    hics_fm_backend_local::trash::trash_with_context(&attempt, expected, &context)
+                })
+                .await;
+                match outcome {
+                    Ok(Ok(_)) => {
+                        done = done.saturating_add(i32::try_from(group.len()).unwrap_or(i32::MAX));
+                        removed.extend(
+                            group.into_iter().map(|(uri, _, identity)| (uri.to_string(), identity)),
+                        );
+                    },
+                    Ok(Err(error)) => failures.push(format!(
+                        "{}: {}",
+                        path.display(),
+                        describe_checked_trash_error(&error)
+                    )),
+                    Err(error) => failures.push(format!("{}: {}", path.display(), error)),
+                }
+                let report = (done, failures.join("\n"));
+                let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
+                    crate::require_gui_thread();
+                    if model.rust().trash_serial != serial {
+                        return;
+                    }
+                    model.as_mut().set_trash_done(report.0);
+                    if !report.1.is_empty() {
+                        model.as_mut().set_trash_error(QString::from(&report.1));
+                    }
+                });
+            }
+            let backend = LocalBackend;
+            let mut successor = None;
+            if !cancellation.is_cancelled()
+                && intent
+                    .lead
+                    .as_ref()
+                    .is_some_and(|lead| removed.iter().any(|(uri, _)| uri == lead))
+            {
+                for (uri, expected) in candidates {
+                    if cancellation.is_cancelled() {
+                        break;
+                    }
+                    let Ok(parsed) = Uri::parse(&uri) else { continue };
+                    let context = OpContext::new(DirGeneration(generation));
+                    if let Ok(metadata) = backend
+                        .stat(&parsed, hics_fm_vfs::Follow::NoFollow, StatSync::Refresh, context)
+                        .await
+                    {
+                        if let Some(receipt) =
+                            validated_tree_successor((uri, expected), metadata.local_identity)
+                        {
+                            successor = Some(receipt);
+                            break;
+                        }
+                    }
+                }
+            }
+            let summary = failures.join("\n");
+            let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
+                crate::require_gui_thread();
+                if model.rust().trash_serial != serial {
+                    return;
+                }
+                model.as_mut().set_trash_done(done);
+                intent.apply(
+                    &model.rust().selection_context,
+                    model.rust().generation,
+                    &removed,
+                    successor,
+                    cancellation.is_cancelled(),
+                );
+                model.as_mut().sync_selection_context();
+                model.as_mut().set_trash_processed(processed);
+                model.as_mut().set_trashing(false);
+                if !summary.is_empty() {
+                    model.as_mut().set_trash_error(QString::from(&summary));
+                }
+                // Re-read the directory only if the user is still looking at it.
+                if model.rust().generation == generation && done > 0 {
+                    if model.rust().busy || model.rust().refreshing {
+                        // A listing or refresh is still in flight; mark the directory for a
+                        // re-read once it settles instead of dropping the update.
+                        model.as_mut().rust_mut().refresh_pending = true;
+                    } else {
+                        model.as_mut().refresh();
+                    }
+                }
+            });
+        });
+    }
+
+    /// Permanently delete the selected objects. The caller must have confirmed first.
+    pub fn delete_selection_permanently(self: Pin<&mut Self>) {
+        let sources = self.selected_sources_json();
+        self.delete_sources_permanently(&sources);
+    }
+    /// Consume captured sources, never the selection at confirmation time.
+    pub fn delete_sources_permanently(self: Pin<&mut Self>, sources_json: &QString) {
+        self.delete_sources_impl(sources_json, false);
+    }
+    pub fn delete_tree_sources_permanently(self: Pin<&mut Self>, sources_json: &QString) {
+        self.delete_sources_impl(sources_json, true);
+    }
+    pub(super) fn delete_sources_impl(
+        mut self: Pin<&mut Self>,
+        sources_json: &QString,
+        tree: bool,
+    ) {
+        if self.rust().trashing || self.rust().busy {
+            self.as_mut().set_trash_error(message(codes::DIRECTORY_BUSY, &[]));
+            return;
+        }
+        let targets = match destructive_sources(&sources_json.to_string()) {
+            Ok(sources) => sources,
+            Err(error) => {
+                self.as_mut().set_trash_error(QString::from(&error));
+                return;
+            },
+        };
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.as_mut().set_trash_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
+            return;
+        };
+        let Some(serial) = self.rust().trash_serial.checked_add(1) else {
+            self.as_mut().set_trash_error(internal_state("trash_serial_exhausted"));
+            return;
+        };
+        // Capture the published Tree order, never reconstruct a deleted cursor from a URI.
+        // The operation owns this intent only until its single completion callback.
+        let intent = TreeDeleteSelectionIntent::capture(self.as_ref().get_ref(), tree);
+        let target_uris: BTreeSet<_> =
+            targets.iter().map(|source| source.uri.to_string()).collect();
+        let candidates = intent.candidates(&target_uris);
+        let cancellation = CancellationToken::new();
+        self.as_mut().rust_mut().trash_serial = serial;
+        self.as_mut().rust_mut().trash_cancellation = cancellation.clone();
+        self.as_mut().set_trashing(true);
+        self.as_mut().set_trash_total(i32::try_from(targets.len()).unwrap_or(i32::MAX));
+        self.as_mut().set_trash_processed(0);
+        self.as_mut().set_trash_done(0);
+        self.as_mut().set_trash_error(QString::default());
+        let generation = self.rust().generation;
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let mut done = 0i32;
+            let mut processed = 0i32;
+            let mut removed = Vec::new();
+            let mut failures: Vec<String> = Vec::new();
+            // Refuse the entire batch if it contains a real directory, as the legacy
+            // selection API did. Observe only on the worker; links are not followed.
+            let backend = hics_fm_backend_local::LocalBackend;
+            let mut has_directory = false;
+            for source in &targets {
+                if cancellation.is_cancelled(){break;}
+                let mut context = OpContext::new(DirGeneration(generation));
+                context.cancellation=cancellation.child_token();
+                if let Ok(metadata) = backend.stat(&source.uri, hics_fm_vfs::Follow::NoFollow,
+                    hics_fm_vfs::StatSync::Refresh, context).await
+                {
+                    if metadata.kind == EntryKind::Directory {
+                        has_directory = true;
+                        processed = 1;
+                        failures.push(String::from("Папки удаляются только через корзину: безвозвратное удаление папок пока не поддерживается."));
+                        break;
+                    }
+                }
+            }
+            for source in targets.into_iter().filter(|_| !has_directory) {
+                let uri = source.uri;
+                if cancellation.is_cancelled() {
+                    failures.push(String::from("Операция отменена"));
+                    break;
+                }
+                processed += 1;
+                let attempt = uri.clone();
+                let Some(expected) = source.expected else {
+                    failures.push(message(codes::MISSING_SOURCE_IDENTITY, &[]).to_string());
+                    break;
+                };
+                let mut context=OpContext::new(DirGeneration(generation));
+                context.cancellation=cancellation.child_token();
+                let outcome=tokio::task::spawn_blocking(move ||
+                    hics_fm_backend_local::remove_checked(&attempt, expected,&context)).await;
+                match outcome {
+                    Ok(Ok(())) => {
+                        done += 1;
+                        removed.push((uri.to_string(), expected));
+                    },
+                    Ok(Err(error)) => failures.push(format!("{uri}: {}", describe_move_error(&error))),
+                    Err(error) => failures.push(format!("{uri}: {error}")),
+                }
+            }
+            let mut successor = None;
+            if !cancellation.is_cancelled()
+                && intent.lead.as_ref().is_some_and(|lead| removed.iter().any(|(uri, _)| uri == lead))
+            {
+                for (uri, expected) in candidates {
+                    if cancellation.is_cancelled() { break; }
+                    let Ok(parsed) = Uri::parse(&uri) else { continue };
+                    let context = OpContext::new(DirGeneration(generation));
+                    if let Ok(metadata) = backend.stat(&parsed, hics_fm_vfs::Follow::NoFollow,
+                        hics_fm_vfs::StatSync::Refresh, context).await
+                    {
+                        if let Some(receipt) = validated_tree_successor((uri, expected), metadata.local_identity) {
+                            successor = Some(receipt);
+                            break;
+                        }
+                    }
+                }
+            }
+            let summary = failures.join("\n");
+            let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| { crate::require_gui_thread();
+                if model.rust().trash_serial != serial {
+                    return;
+                }
+                intent.apply(&model.rust().selection_context, model.rust().generation,
+                    &removed, successor, cancellation.is_cancelled());
+                model.as_mut().sync_selection_context();
+                model.as_mut().set_trash_done(done);
+                model.as_mut().set_trash_processed(processed);
+                model.as_mut().set_trashing(false);
+                if !summary.is_empty() {
+                    model.as_mut().set_trash_error(QString::from(&summary));
+                }
+                if model.rust().generation == generation && done > 0 {
+                    if model.rust().busy || model.rust().refreshing {
+                        // A listing or refresh is still in flight; mark the directory for a
+                        // re-read once it settles instead of dropping the update.
+                        model.as_mut().rust_mut().refresh_pending = true;
+                    } else {
+                        model.as_mut().refresh();
+                    }
+                }
+            });
+        });
+    }
+
+    /// Move every selected object into `destination`.
+    ///
+    /// The job runs on the blocking pool one object at a time and reports progress
+    /// through the same `trashing`/`trashTotal`/`trashDone`/`trashError` properties the
+    /// trash flow uses, because both are "objects leave this folder" operations.
+    pub fn move_selection_to(self: Pin<&mut Self>, destination: &QString) {
+        let sources = self.selected_sources_json();
+        self.move_sources_to(&sources, destination);
+    }
+    pub fn move_sources_to(
+        mut self: Pin<&mut Self>,
+        sources_json: &QString,
+        destination: &QString,
+    ) {
+        if self.rust().trashing || self.rust().busy {
+            // Say why nothing happened instead of silently ignoring the request.
+            self.as_mut().set_trash_error(message(codes::DIRECTORY_BUSY, &[]));
+            return;
+        }
+        let destination_text = destination.to_string();
+        let parsed = if destination_text.starts_with("file://") {
+            Uri::parse(&destination_text)
+        } else {
+            Uri::from_absolute_bytes(destination_text.as_bytes())
+        };
+        let Ok(destination_uri) = parsed else {
+            self.as_mut().set_trash_error(message(codes::INVALID_DESTINATION, &[]));
+            return;
+        };
+        let sources = match destructive_sources(&sources_json.to_string()) {
+            Ok(sources) => sources,
+            Err(error) => {
+                self.as_mut().set_trash_error(QString::from(&error));
+                return;
+            },
+        };
+        let mut targets = Vec::with_capacity(sources.len());
+        for source in sources {
+            let bytes = source.uri.local_bytes();
+            let name = bytes.rsplit(|byte| *byte == b'/').next().unwrap_or_default();
+            let Ok(name) = EntryName::new(name.to_vec()) else {
+                self.as_mut().set_trash_error(internal_state("move_source_name"));
+                return;
+            };
+            let Ok(target) = child_uri(&destination_uri, &name) else {
+                self.as_mut().set_trash_error(internal_state("move_source_uri"));
+                return;
+            };
+            let Some(expected) = source.expected else {
+                self.as_mut().set_trash_error(message(codes::MISSING_SOURCE_IDENTITY, &[]));
+                return;
+            };
+            targets.push((source.uri, target, expected));
+        }
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.as_mut().set_trash_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
+            return;
+        };
+        let Some(serial) = self.rust().trash_serial.checked_add(1) else {
+            self.as_mut().set_trash_error(internal_state("move_serial_exhausted"));
+            return;
+        };
+        let cancellation = CancellationToken::new();
+        self.as_mut().rust_mut().trash_serial = serial;
+        self.as_mut().rust_mut().trash_cancellation = cancellation.clone();
+        self.as_mut().set_trashing(true);
+        self.as_mut().set_trash_total(i32::try_from(targets.len()).unwrap_or(i32::MAX));
+        self.as_mut().set_trash_processed(0);
+        self.as_mut().set_trash_done(0);
+        self.as_mut().set_trash_error(QString::default());
+        let generation = self.rust().generation;
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let backend = hics_fm_backend_local::LocalBackend;
+            let mut done = 0i32;
+            let mut processed = 0i32;
+            let mut failures: Vec<String> = Vec::new();
+            let mut source_may_have_changed = false;
+            for (source, target, expected) in targets {
+                if cancellation.is_cancelled() {
+                    failures.push(message(codes::OPERATION_CANCELLED, &[]).to_string());
+                    break;
+                }
+                let mut context = OpContext::new(DirGeneration(generation));
+                context.cancellation = cancellation.child_token();
+                processed += 1;
+                // Freeze the selected identity, never accept a freshly substituted object.
+                match backend.stat(&source, hics_fm_vfs::Follow::NoFollow, hics_fm_vfs::StatSync::Refresh, context.child()).await {
+                    Ok(metadata) if metadata.local_identity.is_some_and(|actual| expected.matches_observation(actual)) => {},
+                    Ok(_) => { failures.push(describe_move_error(&VfsError::SourceChanged { uri: source.clone() }).to_string()); continue; },
+                    Err(error) => { failures.push(describe_move_error(&error).to_string()); continue; },
+                }
+                match crate::operations::move_entry(source.clone(), target.clone(), expected, context.child()).await {
+                    // Cross-filesystem tree retirement is explicit partial/review-required;
+                    // verified copied bytes never authorize recursive source deletion.
+                    Err(hics_fm_ops::OperationError::Backend(VfsError::Unsupported {
+                        op: "move directory across filesystems", ..
+                    })) => {
+                        match crate::move_tree::move_directory_across_filesystems(
+                            &source, &target, expected, context.child(),
+                        ).await {
+                            Ok(outcome) => {
+                                source_may_have_changed = true;
+                                let retained = outcome.recovery.payload.as_ref().map(ToString::to_string)
+                                    .unwrap_or_else(|| message("move_retained_unknown", &[]).to_string());
+                                failures.push(message("move_retained_review", &[
+                                    &outcome.source.to_string(), &outcome.target.to_string(), &retained,
+                                    &format!("op={}; state={:?}; intended={}; quarantine={}; observation={:?}; {}", outcome.recovery.op, outcome.disposition, outcome.recovery.intended_payload, outcome.recovery.quarantine, outcome.recovery.disposition, outcome.detail),
+                                ]).to_string());
+                            },
+                            Err(error) => {
+                                source_may_have_changed |= error.destination_may_exist;
+                                failures.push(error.user_message());
+                            },
+                        }
+                        // No later selection is moved while the retained result needs review.
+                        break;
+                    },
+                    Ok(crate::operations::MoveResult::Renamed) => done += 1,
+                    Ok(crate::operations::MoveResult::Busy) => {
+                        failures.push(format!("{source}: {}",crate::operations::busy_move_detail()));
+                        break;
+                    },
+                    Ok(crate::operations::MoveResult::SourceRetained(receipt)) => {
+                        source_may_have_changed = true;
+                        failures.push(message("move_source_kept", &[
+                            &source.to_string(), &target.to_string(),
+                            &format!("copy_op={}; warnings={:?}", receipt.op, receipt.copied.as_ref().map(|copy| copy.warnings)),
+                        ]).to_string());
+                        break;
+                    },
+                    Err(hics_fm_ops::OperationError::Backend(error)) => {
+                        source_may_have_changed = true;
+                        failures.push(format!("{source}: {}", describe_move_error(&error)))
+                    },
+                    Err(error) => {
+                        source_may_have_changed = true;
+                        failures.push(message("move_tree_incomplete", &[&error.to_string()]).to_string());
+                        break;
+                    },
+                }
+            }
+            let summary = failures.join("\n");
+            let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| { crate::require_gui_thread();
+                if model.rust().trash_serial != serial {
+                    return;
+                }
+                model.as_mut().set_trash_done(done);
+                model.as_mut().set_trash_processed(processed);
+                model.as_mut().set_trashing(false);
+                if !summary.is_empty() {
+                    model.as_mut().set_trash_error(QString::from(&summary));
+                }
+                if model.rust().generation == generation && (done > 0 || source_may_have_changed) {
+                    if model.rust().busy || model.rust().refreshing {
+                        model.as_mut().rust_mut().refresh_pending = true;
+                    } else {
+                        model.as_mut().refresh();
+                    }
+                }
+            });
+        });
+    }
+
+    /// Cancel a running trash job. Objects already moved stay in the trash.
+    pub fn cancel_trash(self: Pin<&mut Self>) {
+        if !self.rust().trashing {
+            return;
+        }
+        self.rust().trash_cancellation.cancel();
+    }
+}

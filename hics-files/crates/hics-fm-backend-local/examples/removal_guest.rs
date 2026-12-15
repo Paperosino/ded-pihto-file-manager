@@ -22,6 +22,33 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let source = root.path().join("source");
     let target = root.path().join("target");
     fs::write(&source, b"keep")?;
+    if matches!(case.as_str(), "shared" | "private") {
+        use hics_fm_backend_local::trash;
+        let expected = if case == "shared" { "/mnt/.Trash/1000" } else { "/mnt/.Trash-1000" };
+        let facts = trash::mount_facts(&source).ok_or("missing mount")?;
+        assert_eq!(facts.flags & libc::ST_RDONLY, 0, "writable ext4 misclassified {facts:?}");
+        let receipt = trash::trash(&source)?;
+        assert!(receipt.info.starts_with(expected), "expected {expected}, got {receipt:?}");
+        let body = fs::read_to_string(&receipt.info)?;
+        let relative = source.strip_prefix("/mnt")?;
+        assert_eq!(
+            body.lines().nth(1),
+            Some(format!("Path={}", relative.display()).as_str()),
+            "mount-relative trash path"
+        );
+        let location = trash::discover_all()
+            .into_iter()
+            .find(|item| item.root == Path::new(expected))
+            .ok_or("missing mount trash")?;
+        let (entries, errors) = trash::list(&location)?;
+        assert!(errors.is_empty(), "{errors:?}");
+        let item = entries.first().ok_or("missing object")?;
+        assert_eq!(item.original, source, "mount resolution");
+        trash::restore(item, &source)?;
+        assert_eq!(fs::read(&source)?, b"keep", "mount restore");
+        println!("PASS guest {case} retained source after trash roundtrip");
+        return Ok(());
+    }
     match case.as_str() {
         "immutable" => command("chattr", &["+i", "source"])?,
         "busy" => command("mount", &["--bind", "source", "source"])?,
@@ -36,7 +63,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await?
         .local_identity
         .ok_or("missing statx identity")?;
-    let Err(error) = remove_checked(&uri, expected) else {
+    let Err(error) = remove_checked(&uri, expected, &context()) else {
         return Err("fixture must refuse removal".into());
     };
     let actual = match &error {

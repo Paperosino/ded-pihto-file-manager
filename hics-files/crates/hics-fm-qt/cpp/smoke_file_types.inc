@@ -15,7 +15,13 @@ bool localized_file_types_contract() {
             const auto label = hics_mime_description(id);
             knownTypes &= !label.isEmpty() && label!=id && label==provider.mimeTypeForName(id).comment();
         }
-        workerValid = knownTypes && !text.isEmpty() && !image.isEmpty()
+        const bool russian = QLocale().language()==QLocale::Russian;
+        const auto difference = compare_local_names(::rust::Str("Я"), ::rust::Str("Z"));
+        qInfo()<<"collation" << QLocale().name() << difference;
+        const auto icon=mime_theme_key(QStringLiteral("image/png"));
+        workerValid = !icon.isEmpty() && icon==provider.mimeTypeForName("image/png").genericIconName()
+            && (russian ? difference<0 : difference>0)
+            && compare_local_names(::rust::Str("text2"),::rust::Str("text10")) < 0 && knownTypes && !text.isEmpty() && !image.isEmpty()
             && text != QStringLiteral("text/plain") && image != QStringLiteral("image/png")
             && text == provider.mimeTypeForName(QStringLiteral("text/plain")).comment()
             && image == provider.mimeTypeForName(QStringLiteral("image/png")).comment()

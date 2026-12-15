@@ -487,7 +487,16 @@ fn info_without_the_first_line_is_reported_and_not_restorable() -> TestResult {
     let (entries, problems) = trash::list(&trash::TrashLocation { root, mount_scoped: false })?;
     assert!(entries.is_empty(), "a header-less info has no usable Path: {entries:?}");
     assert_eq!(problems.len(), 1, "{problems:?}");
-    assert!(problems[0].contains("Path"), "the reason names the missing field: {problems:?}");
+    assert!(
+        problems[0].contains("invalid first line"),
+        "Path exists but its header is absent: {problems:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(&trashed.info)?,
+        without_header,
+        "keep invalid metadata for recovery"
+    );
+    assert!(trashed.trashed.exists(), "invalid header must not discard the object");
     Ok(())
 }
 
@@ -515,7 +524,9 @@ fn shared_trash_permission_rule_follows_the_sticky_bit() -> TestResult {
     fs::create_dir(&shared)?;
     use std::os::unix::fs::PermissionsExt;
     let uid = trash::current_uid();
-    for (mode, accepted) in [(0o1777, true), (0o755, true), (0o777, false), (0o775, false)] {
+    for (mode, accepted) in
+        [(0o1777, true), (0o755, false), (0o1755, true), (0o777, false), (0o775, false)]
+    {
         fs::set_permissions(&shared, fs::Permissions::from_mode(mode))?;
         let root = shared.join(uid.to_string());
         remove_if_present(&root)?;
@@ -839,5 +850,21 @@ fn a_tree_from_a_trashless_mount_is_copied_but_source_retained() -> TestResult {
     assert!(fs::symlink_metadata(entry.object_path.join("nested/link"))?.file_type().is_symlink());
     assert!(fs::symlink_metadata(tree.join("nested/link"))?.file_type().is_symlink());
     test_support::ran();
+    Ok(())
+}
+
+#[test]
+fn exact_header_and_first_keys_survive_extensions() -> TestResult {
+    for prefix in ["# comment\n[Trash Info]", "[trash info]", " [Trash Info]"] {
+        assert!(
+            trash::parse_info(&format!("{prefix}\nPath=/x")).is_err(),
+            "invalid first line {prefix:?}"
+        );
+    }
+    let (path, date) = trash::parse_info(
+        "[Trash Info]\r\n[Extension]\nPath=/a%20\nPath=/b\nDeletionDate=first\nDeletionDate=second",
+    )?;
+    assert_eq!(path, std::path::Path::new("/a "), "first path preserves escaped spaces");
+    assert_eq!(date, "first", "first date wins");
     Ok(())
 }

@@ -1,0 +1,348 @@
+use super::*;
+impl qobject::FolderModel {
+    pub(super) fn tree_context_order(&self) -> Vec<(String, hics_fm_vfs::LocalIdentity)> {
+        let Some(root) = self.rust().uri.as_ref() else { return Vec::new() };
+        let rows = tree_state(self.rust()).rows(root);
+        let sources =
+            self.rust().tree_sources.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        rows.into_iter()
+            .filter_map(|row| {
+                let source = crate::copy_sources::decode(sources.get(row.uri.as_str())?)
+                    .ok()?
+                    .into_iter()
+                    .next()?;
+                Some((source.uri.to_string(), source.expected?))
+            })
+            .collect()
+    }
+    pub(super) fn tree_selected_receipts(&self) -> Vec<(String, hics_fm_vfs::LocalIdentity)> {
+        let order = self.tree_context_order();
+        let context =
+            self.rust().selection_context.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        order.into_iter().filter(|(uri, identity)| context.contains(uri, identity)).collect()
+    }
+    pub fn tree_select_uri(mut self: Pin<&mut Self>, path: &QString, modifiers: i32) {
+        let order = self.tree_context_order();
+        let Some(target) = order.iter().find(|(uri, _)| uri == &path.to_string()) else { return };
+        self.rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .select(target, modifiers, &order);
+        self.as_mut().sync_selection_context();
+    }
+    pub fn tree_move_selection_cursor(mut self: Pin<&mut Self>, path: &QString) {
+        if self.rust().busy || self.rust().projecting {
+            return;
+        }
+        let uri = path.to_string();
+        let visible = self.rust().uri.as_ref().is_some_and(|root| {
+            tree_state(self.rust()).rows(root).iter().any(|row| row.uri.as_str() == uri)
+        });
+        if !visible {
+            return;
+        }
+        self.rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .move_lead(uri);
+        self.as_mut().sync_selection_context();
+    }
+    pub fn tree_anchor_range(mut self: Pin<&mut Self>, path: &QString) {
+        let uri = path.to_string();
+        if self.tree_context_order().iter().any(|(visible, _)| visible == &uri) {
+            self.rust()
+                .selection_context
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .anchor_if_absent(uri);
+            self.as_mut().sync_selection_context();
+        }
+    }
+    pub fn tree_select_sources(mut self: Pin<&mut Self>, sources: &QString) -> i32 {
+        let text = sources.to_string();
+        let wanted = if text == "[]" {
+            Vec::new()
+        } else {
+            let Ok(sources) = crate::copy_sources::decode(&text) else { return -1 };
+            sources
+        };
+        let order: Vec<_> = self
+            .tree_context_order()
+            .into_iter()
+            .filter(|(uri, identity)| {
+                wanted
+                    .iter()
+                    .any(|source| source.uri.as_str() == uri && source.expected == Some(*identity))
+            })
+            .collect();
+        self.rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .select_all(&order);
+        self.as_mut().sync_selection_context();
+        i32::try_from(order.len()).unwrap_or(i32::MAX)
+    }
+    pub fn tree_select_all(mut self: Pin<&mut Self>) {
+        let order = self.tree_context_order();
+        self.rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .select_all(&order);
+        self.as_mut().sync_selection_context();
+    }
+    pub fn tree_invert_selection(mut self: Pin<&mut Self>) {
+        let order = self.tree_context_order();
+        self.rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .invert(&order);
+        self.as_mut().sync_selection_context();
+    }
+    pub fn tree_clear_selection(self: Pin<&mut Self>) {
+        self.clear_selection();
+    }
+    pub fn tree_selected_sources_json(&self) -> QString {
+        let sources: Vec<_> = self
+            .tree_selected_receipts()
+            .into_iter()
+            .filter_map(|(uri, identity)| {
+                Some(crate::copy_sources::Source {
+                    uri: Uri::parse(&uri).ok()?,
+                    expected: Some(identity),
+                })
+            })
+            .collect();
+        if sources.is_empty() {
+            return QString::from("[]");
+        }
+        QString::from(&crate::copy_sources::encode(&sources).unwrap_or_default())
+    }
+    pub fn tree_selected_uris_json(&self) -> QString {
+        let uris: Vec<_> = self.tree_selected_receipts().into_iter().map(|(uri, _)| uri).collect();
+        if uris.len() > 10_000 {
+            return QString::default();
+        }
+        let encoded = serde_json::to_string(&uris).unwrap_or_default();
+        if encoded.len() > crate::copy_sources::MAX_BYTES {
+            return QString::default();
+        }
+        QString::from(&encoded)
+    }
+    pub fn tree_selected_count(&self) -> i32 {
+        i32::try_from(self.tree_selected_receipts().len()).unwrap_or(i32::MAX)
+    }
+    pub fn tree_selection_lead_uri(&self) -> QString {
+        self.selection_lead_uri().clone()
+    }
+    pub fn tree_is_selected(&self, path: &QString) -> bool {
+        self.tree_selected_receipts().iter().any(|(uri, _)| uri == &path.to_string())
+    }
+
+    /// Record the current view state for the folder being shown (REQ-VIEW-001/006).
+    ///
+    /// The write is debounced by the caller; this only updates the in-memory store.
+    /// Rebuild the tree root from the current listing, keeping the open set.
+    pub fn tree_reset(&self) {
+        let state = self.rust();
+        state.tree_epoch.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        {
+            let mut cancellation =
+                state.tree_cancellation.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            cancellation.cancel();
+            *cancellation = state.cancellation.child_token();
+        }
+        let Some(root) = state.uri.clone() else { return };
+        // The tree follows the visible projection, so hidden entries and filtered-out rows
+        // do not appear in it either.
+        let children: Vec<(hics_fm_core::EntryId, hics_fm_core::EntryName, bool)> = state
+            .visible
+            .iter()
+            .filter_map(|source| state.entries.get(*source))
+            .map(|entry| (entry.id, entry.name.clone(), entry.kind == EntryKind::Directory))
+            .collect();
+        {
+            let mut sources =
+                state.tree_sources.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            sources.clear();
+            let mut source_bytes = 0usize;
+            for entry in state.visible.iter().filter_map(|source| state.entries.get(*source)) {
+                if let (Ok(uri), Some(snapshot)) =
+                    (child_uri(&root, &entry.name), entry_source_snapshot(&root, entry))
+                {
+                    source_bytes = source_bytes.saturating_add(uri.as_str().len() + snapshot.len());
+                    if source_bytes > 16 * 1024 * 1024 || sources.len() >= 100_000 {
+                        break;
+                    }
+                    sources.insert(uri.to_string(), snapshot);
+                }
+            }
+        }
+        let mut fresh = hics_fm_core::TreeState::new_raw(root.clone(), children);
+        let expanded = crate::view_store::expanded(&root);
+        fresh.restore_expanded(&expanded);
+        // `state.tree` is a OnceLock, so writing a fresh state with `set` succeeds only the
+        // first time; every later reset was silently dropped by `let _ =`, and the tree then
+        // kept the snapshot from whichever folder happened to be current first. Replacing
+        // the guarded value is what makes a reset actually reset.
+        match state.tree.get() {
+            Some(cell) => match cell.lock() {
+                Ok(mut current) => *current = fresh,
+                Err(poisoned) => *poisoned.into_inner() = fresh,
+            },
+            None => {
+                // Reached only from the `None` branch above, so this set cannot fail.
+                let _ = state.tree.set(std::sync::Mutex::new(fresh));
+            },
+        }
+    }
+
+    /// Open a directory row in the tree; `true` means its listing has to be fetched.
+    pub fn tree_expand(&self, path: &QString) -> bool {
+        let Ok(uri) = Uri::parse(&path.to_string()) else { return false };
+        let mut tree = tree_state(self.rust());
+        let fetch = tree.begin_expand(&uri);
+        if let Some(root) = self.rust().uri.as_ref() {
+            crate::view_store::remember_tree(root, &tree.expanded_uris());
+        }
+        fetch
+    }
+
+    /// Close a directory row in the tree.
+    pub fn tree_collapse(&self, path: &QString) {
+        if let Ok(uri) = Uri::parse(&path.to_string()) {
+            let mut tree = tree_state(self.rust());
+            tree.collapse(&uri);
+            if let Some(root) = self.rust().uri.as_ref() {
+                crate::view_store::remember_tree(root, &tree.expanded_uris());
+            }
+        }
+    }
+
+    /// Deliver a directory's children; `failed` stops the loading indicator.
+    pub fn tree_set_children(
+        mut self: Pin<&mut Self>,
+        path: &QString,
+        names_json: &QString,
+        failed: bool,
+    ) {
+        self.update_tree_children(path, names_json, failed);
+        self.as_mut().tree_rows_changed();
+    }
+    pub(super) fn update_tree_children(&self, path: &QString, names_json: &QString, failed: bool) {
+        let Ok(uri) = Uri::parse(&path.to_string()) else { return };
+        let mut state = tree_state(self.rust());
+        if failed {
+            state.set_failed(&uri);
+            return;
+        }
+        let Ok(values) = serde_json::from_str::<Vec<serde_json::Value>>(&names_json.to_string())
+        else {
+            state.set_failed(&uri);
+            return;
+        };
+        let parsed = values
+            .iter()
+            .enumerate()
+            .map(|(index, value)| {
+                // Legacy string fixtures are only accepted for the existing low-level probes.
+                if let Some(name) = value.as_str() {
+                    return hics_fm_core::EntryName::new(name.as_bytes().to_vec()).ok().map(
+                        |raw| {
+                            let directory = uri_child_is_directory(&uri, name, self.rust());
+                            (
+                                hics_fm_core::EntryId(u64::try_from(index).unwrap_or(0)),
+                                raw,
+                                directory,
+                            )
+                        },
+                    );
+                }
+                let child = Uri::parse(value["uri"].as_str()?).ok()?;
+                let raw = child.local_bytes();
+                let split = raw.iter().rposition(|b| *b == b'/')?;
+                let parent = if split == 0 { b"/".as_slice() } else { &raw[..split] };
+                if parent != uri.local_bytes() {
+                    return None;
+                }
+                let name = hics_fm_core::EntryName::new(raw[split + 1..].to_vec()).ok()?;
+                let id = value["id"].as_str()?.parse::<u64>().ok()?;
+                Some((hics_fm_core::EntryId(id), name, value["directory"].as_bool()?))
+            })
+            .collect::<Option<Vec<_>>>();
+        match parsed {
+            Some(children)
+                if state.loaded_entry_count().saturating_add(children.len()) <= 100_000 =>
+            {
+                let mut sources = self
+                    .rust()
+                    .tree_sources
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                // A new observation invalidates old snapshots under this parent. Selection
+                // keeps its own frozen source and admission must compare it on execution.
+                sources.retain(|key, _| {
+                    key.rsplit_once('/').map(|(parent, _)| parent)
+                        != Some(uri.as_str().trim_end_matches('/'))
+                });
+                let mut source_bytes: usize =
+                    sources.iter().map(|(uri, snapshot)| uri.len() + snapshot.len()).sum();
+                for value in &values {
+                    let Some(snapshot) = value["sourceSnapshot"].as_str() else { continue };
+                    let Ok(decoded) = crate::copy_sources::decode(snapshot) else { continue };
+                    if decoded.len() == 1
+                        && decoded[0].expected.is_some()
+                        && value["uri"].as_str() == Some(decoded[0].uri.as_str())
+                    {
+                        source_bytes = source_bytes
+                            .saturating_add(decoded[0].uri.as_str().len() + snapshot.len());
+                        if source_bytes > 16 * 1024 * 1024 || sources.len() >= 100_000 {
+                            break;
+                        }
+                        sources.insert(decoded[0].uri.to_string(), snapshot.to_string());
+                    }
+                }
+                state.set_children_raw(&uri, children);
+            },
+            _ => state.set_failed(&uri),
+        }
+    }
+
+    /// The flattened tree as a JSON array of rows.
+    pub fn tree_rows_json(&self) -> QString {
+        let Some(root) = self.rust().uri.clone() else { return QString::from("[]") };
+        let state = tree_state(self.rust());
+        let sources =
+            self.rust().tree_sources.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let rows: Vec<serde_json::Value> = state
+            .rows(&root)
+            .into_iter()
+            .map(|row| {
+                serde_json::json!({
+                    "name": row.name,
+                    "depth": row.depth,
+                    "directory": row.directory,
+                    "expanded": row.expanded,
+                    "loading": row.loading,
+                    "empty": row.empty,
+                    "failed": row.failed,
+                    "uri": row.uri.as_str(),
+                    "sourceSnapshot": sources.get(row.uri.as_str()).map(String::as_str).unwrap_or(""),
+                })
+            })
+            .collect();
+        QString::from(&serde_json::Value::Array(rows).to_string())
+    }
+
+    /// The open folders as paths relative to the tree root.
+    pub fn tree_expanded_paths_json(&self) -> QString {
+        let Some(root) = self.rust().uri.clone() else { return QString::from("[]") };
+        let state = tree_state(self.rust());
+        let paths = serde_json::to_value(state.expanded_paths(&root)).unwrap_or_default();
+        QString::from(&paths.to_string())
+    }
+}

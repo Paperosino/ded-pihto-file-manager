@@ -58,7 +58,9 @@ Dialog {
             wrapMode: Text.Wrap
         }
         Label {
+            id: summaryLabel
             objectName: "permanentDeleteSummary"
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             //: %n is the number of objects; %1 is the list of their names.
             text: dialog.summary.length
@@ -68,6 +70,31 @@ Dialog {
             wrapMode: Text.WrapAnywhere
             maximumLineCount: 6
             elide: Text.ElideRight
+        }
+        ListView {
+            id: allNames
+            objectName: "permanentDeleteNames"
+            visible: dialog.count > 5 || summaryLabel.truncated
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(180, Math.max(64, dialog.parent.height * 0.2))
+            clip: true
+            activeFocusOnTab: visible
+            model: visible ? dialog.names : []
+            ScrollBar.vertical: ScrollBar {}
+            delegate: Label {
+                required property string modelData
+                width: allNames.width - Theme.space2XL
+                padding: Theme.spaceS
+                text: Format.displayName(modelData)
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAnywhere
+                color: Theme.mOnSurface
+                background: Rectangle {
+                    radius: Theme.medium
+                    color: parent.ListView.isCurrentItem && allNames.activeFocus
+                        ? Theme.primaryContainer : Theme.surfaceContainerHigh
+                }
+            }
         }
     }
     footer: Item {

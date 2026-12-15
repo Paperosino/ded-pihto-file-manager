@@ -135,17 +135,22 @@ impl LocalBackend {
         to: &Uri,
         context: OpContext,
     ) -> Result<MoveReceipt, VfsError> {
+        context.check()?;
         let source = path_of(from);
         let target = path_of(to);
-        // Decision authority stays with the kernel: RENAME_NOREPLACE and the copier's
-        // linkat publication both refuse an existing entry atomically. This observation
-        // only avoids opening the source for an already hopeless request.
-        if target.symlink_metadata().is_ok() {
-            return Err(VfsError::Io {
-                source: io::Error::from_raw_os_error(libc::EEXIST),
-                uri: Some(to.clone()),
-            });
+        // Avoid transferring to an occupied cross-device name. Only no-replace
+        // publication decides races. Keep the observation on the blocking pool.
+        match self.stat(to, Follow::NoFollow, StatSync::Refresh, context.child()).await {
+            Ok(_) => {
+                return Err(VfsError::Io {
+                    source: io::Error::from_raw_os_error(libc::EEXIST),
+                    uri: Some(to.clone()),
+                });
+            },
+            Err(VfsError::NotFound { .. }) => {},
+            Err(error) => return Err(error),
         }
+        context.check()?;
         // Empty directories and plain files both move by rename when possible.
         match self.rename(from, to, RenameFlags::NoReplace, context.child()).await {
             Ok(()) => Ok(MoveReceipt {

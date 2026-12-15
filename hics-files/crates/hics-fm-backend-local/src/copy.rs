@@ -23,6 +23,38 @@ enum Checkpoint {
     BeforePublish,
     Published,
 }
+/// Try to reuse a single sync-capable directory handle for one local group.
+/// An inaccessible, remote or slow filesystem stays on the ordinary path.
+pub async fn batch_directory(target: Uri, context: OpContext) -> Option<std::sync::Arc<File>> {
+    crate::blocking::run(context, move || {
+        use std::os::unix::ffi::OsStrExt;
+        let directory = OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+            .open(std::ffi::OsStr::from_bytes(target.local_bytes()))
+            .map_err(|e| VfsError::from_io(e, &target))?;
+        Ok(crate::sys::batch_filesystem(directory.as_raw_fd())
+            .then(|| std::sync::Arc::new(directory)))
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+fn check_directory(
+    path: &[u8],
+    expected: hics_fm_vfs::LocalIdentity,
+    to: &Uri,
+) -> Result<(), VfsError> {
+    let actual = crate::sys::stat_at(libc::AT_FDCWD, path, Follow::NoFollow, StatSync::Refresh)
+        .map_err(|_| VfsError::DestinationChanged { uri: to.clone() })?
+        .local_identity;
+    if actual != Some(expected) {
+        return Err(VfsError::DestinationChanged { uri: to.clone() });
+    }
+    Ok(())
+}
+
 pub(crate) fn copy(
     from: Uri,
     to: Uri,
@@ -189,7 +221,17 @@ fn copy_inner(
         return Err(VfsError::SourceChanged { uri: from.clone() });
     }
     let extra = crate::copy_metadata::Snapshot::read(&source, from, options, context)?;
-    let target = crate::namespace::open(target_parent, to)?;
+    let shared = context
+        .batch_directory
+        .as_ref()
+        .filter(|(dir, _)| dir.local_bytes() == target_parent)
+        .zip(options.expected_target_parent);
+    let target = if let Some(((_, fd), expected)) = shared {
+        check_directory(target_parent, expected, to)?;
+        fd.clone()
+    } else {
+        std::sync::Arc::new(crate::namespace::open(target_parent, to)?)
+    };
     if let Some(expected) = options.expected_target_parent {
         let actual = crate::sys::stat_at(
             target.as_raw_fd(),
@@ -204,8 +246,12 @@ fn copy_inner(
         }
     }
     let map_target = |e| VfsError::from_io(e, to);
-    let sync_directory = if options.strict_durability {
-        Some(opened(&target, c".", libc::O_RDONLY | libc::O_DIRECTORY, 0).map_err(map_target)?)
+    let sync_directory = if options.strict_durability && shared.is_some() {
+        Some(target.clone())
+    } else if options.strict_durability {
+        Some(std::sync::Arc::new(
+            opened(&target, c".", libc::O_RDONLY | libc::O_DIRECTORY, 0).map_err(map_target)?,
+        ))
     } else {
         None
     };
@@ -398,6 +444,10 @@ fn copy_inner(
         // The forced refresh above may have blocked on a hard NFS mount.
         // A deadline or cancellation observed here still precedes publication.
         context.check()?;
+        if let Some((_, expected)) = shared {
+            check_directory(target_parent, expected, to)?;
+            context.check()?;
+        }
         // SAFETY: source is our own live stage FD via procfs. AT_SYMLINK_FOLLOW
         // follows only that trusted proc link, NOT the destination leaf. linkat atomically
         // refuses every existing target entry, including a dangling symlink.
@@ -580,6 +630,48 @@ mod tests {
         let mut options = CopyFileOptions::private_data();
         options.reflink = false;
         options
+    }
+    #[test]
+    fn shared_group_rechecks_the_current_destination_before_publication() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let src = root.path().join("source");
+        let dst = root.path().join("target");
+        let old = root.path().join("old");
+        std::fs::write(&src, b"source")?;
+        std::fs::create_dir(&dst)?;
+        let mut ctx = context();
+        let fd = std::sync::Arc::new(File::open(&dst)?);
+        let mut policy = options();
+        policy.strict_durability = true;
+        policy.expected_target_parent =
+            crate::sys::stat_at(fd.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)?
+                .local_identity;
+        assert!(policy.expected_target_parent.is_some(), "test requires parent identity");
+        ctx.batch_directory = Some((uri(&dst)?, fd));
+        for name in ["a", "b"] {
+            copy_inner(&uri(&src)?, &uri(&dst.join(name))?, policy, roomy(), &ctx.child(), |_| {})?;
+            assert_eq!(std::fs::read(dst.join(name))?, b"source", "shared directory copy {name}");
+        }
+        let mut replaced = Ok(());
+        let result = copy_inner(
+            &uri(&src)?,
+            &uri(&dst.join("c"))?,
+            policy,
+            roomy(),
+            &ctx.child(),
+            |point| {
+                if matches!(point, Checkpoint::BeforePublish) {
+                    replaced = std::fs::rename(&dst, &old).and_then(|()| std::fs::create_dir(&dst));
+                }
+            },
+        );
+        replaced?;
+        assert!(
+            matches!(result, Err(VfsError::DestinationChanged { .. })),
+            "replaced batch destination must stop: {result:?}"
+        );
+        assert!(!dst.join("c").exists() && !old.join("c").exists(), "neither folder may receive c");
+        Ok(())
     }
     #[test]
     fn direct_sparse_copy_preserves_extents_identity_and_exclusive_name() -> TestResult {

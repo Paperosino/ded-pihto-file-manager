@@ -11,6 +11,8 @@ import Hics.Files 1.0
 /// never looks identical to one sorted by name.
 Item {
     id: header
+    required property int ownerWidth
+    required property int targetWidth
     objectName: "listHeader"
     required property var directoryModel
     property real paneFrameRadius: 0
@@ -166,6 +168,35 @@ Item {
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSmall
                 }
+            }
+            Label {
+                id: ownerSlot
+                objectName: "headingowner"
+                width: header.ownerWidth
+                visible: width > 0
+                x: parent.rtl ? typeSlot.x - parent.gap - width : typeSlot.x + typeSlot.width + parent.gap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Owner")
+                textFormat: Text.PlainText
+                color: Theme.mOnSurfaceVariant
+                elide: Text.ElideMiddle
+            }
+            Label {
+                id: targetSlot
+                objectName: "headingtarget"
+                readonly property Item previous: ownerSlot.visible ? ownerSlot : typeSlot
+                width: header.targetWidth
+                visible: width > 0
+                x: parent.rtl ? previous.x - parent.gap - width : previous.x + previous.width + parent.gap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Link target")
+                textFormat: Text.PlainText
+                color: Theme.mOnSurfaceVariant
+                elide: Text.ElideMiddle
             }
         }
         // Drag handle between Size and Modified: drag resizes, double click auto-fits

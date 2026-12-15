@@ -169,12 +169,23 @@ impl EntrySort {
     /// Keep directories first and equal field values ordered by EntryId.
     #[must_use]
     pub fn compare(self, left: SortEntry<'_>, right: SortEntry<'_>) -> Ordering {
+        self.compare_with(left, right, natural_compare)
+    }
+
+    /// Apply a platform collation policy to both primary and secondary name keys.
+    #[must_use]
+    pub fn compare_with(
+        self,
+        left: SortEntry<'_>,
+        right: SortEntry<'_>,
+        names: impl Fn(&[u8], &[u8]) -> Ordering,
+    ) -> Ordering {
         let by = |field, descending: bool| match field {
             SortField::Name => {
                 if descending {
-                    natural_compare(right.name, left.name)
+                    names(right.name, left.name)
                 } else {
-                    natural_compare(left.name, right.name)
+                    names(left.name, right.name)
                 }
             },
             SortField::Allocated => compare_optional(left.allocated, right.allocated, descending),

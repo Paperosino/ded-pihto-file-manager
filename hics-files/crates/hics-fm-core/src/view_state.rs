@@ -88,7 +88,8 @@ impl Default for ViewState {
         Self {
             mode: ViewMode::Icons,
             zoom: 0,
-            sort_field: 0,
+            // REQ-META-009. Explicit per-folder and global choices win.
+            sort_field: 2,
             secondary_sort: 0,
             sort_descending: false,
             show_hidden: false,

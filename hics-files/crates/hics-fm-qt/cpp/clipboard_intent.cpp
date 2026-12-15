@@ -104,7 +104,7 @@ void ClipboardIntentTracker::publish(quint64 ticket, QMimeData* data) {
     Q_ASSERT(QThread::currentThread() == thread());
     if (!current(ticket)) { delete data;return; }
     const auto intent = m_intent;
-    // Never invoke a delayed/foreign MIME provider. Our writer creates plain eager QMimeData.
+    // Never invoke a delayed/foreign MIME provider. Snapshot only eager offers. DeferredFiles owns its immutable pages.
     if (data && typeid(*data) == typeid(QMimeData)) {
         constexpr const char* names[] = {"text/uri-list", "x-special/gnome-copied-files", "application/x-kde-cutselection", "text/plain"};
         qsizetype total = 0;

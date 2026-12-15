@@ -1,0 +1,97 @@
+use super::*;
+impl qobject::FolderModel {
+    /// The current folder's remembered column widths as a JSON array.
+    pub fn column_widths_json(&self) -> QString {
+        let Some(uri) = self.rust().uri.as_ref() else { return QString::default() };
+        let (path, important) = folder_state_key(uri);
+        let key = hics_fm_core::FolderKey { path: &path, important };
+        let widths = crate::view_store::store(|store| store.resolve(&key).column_widths);
+        let text = widths.iter().map(u16::to_string).collect::<Vec<_>>().join(",");
+        QString::from(&format!("[{text}]"))
+    }
+
+    /// Remember the column widths for the current folder.
+    pub fn set_column_widths(&self, widths_json: &QString) {
+        let text = widths_json.to_string();
+        let parsed: Vec<u16> = serde_json::from_str::<Vec<u16>>(&text).unwrap_or_default();
+        let mut widths = [0u16; hics_fm_core::COLUMN_COUNT];
+        for (slot, value) in widths.iter_mut().zip(parsed) {
+            *slot = value;
+        }
+        let Some(uri) = self.rust().uri.clone() else { return };
+        let (path, important) = folder_state_key(&uri);
+        let key = hics_fm_core::FolderKey { path: &path, important };
+        let changed = crate::view_store::store(|store| {
+            let state = hics_fm_core::ViewState { column_widths: widths, ..store.resolve(&key) };
+            store.remember_if_changed(&key, &state)
+        });
+        if changed {
+            crate::view_store::request_save();
+        }
+    }
+
+    /// Auto-fit one column: the widest visible cell at a nominal glyph advance.
+    ///
+    /// The exact width comes from the font in QML; this returns a pixel estimate from the
+    /// longest string, which is what the header can compute without measuring every row.
+    pub fn auto_fit_column(&self, index: i32) -> i32 {
+        let widest = self
+            .rust()
+            .visible
+            .iter()
+            .filter_map(|source| self.rust().entries.get(*source))
+            .map(|entry| {
+                let name = String::from_utf8_lossy(entry.name.as_bytes()).into_owned();
+                match index {
+                    // Size and date are short and fixed by the format; the name is the
+                    // column that actually grows with its content.
+                    0 => name.chars().count(),
+                    // A size cell is at most "999,99 МиБ": a dozen glyphs.
+                    1 => 12,
+                    _ => 12,
+                }
+            })
+            .max()
+            .unwrap_or(0);
+        // Roughly eight pixels per glyph plus the header arrow and padding.
+        i32::from(hics_fm_core::auto_fit_width(widest as f64 * 8.0, 32.0))
+    }
+
+    /// Set the global view default that every untouched folder follows (REQ-VIEW-003).
+    ///
+    /// Folders that chose their own value keep it; the caller re-opens a folder to see the
+    /// new default take effect.
+    pub fn set_global_view(&self, mode: i32, zoom: u16, show_hidden: bool) {
+        let global = hics_fm_core::ViewState {
+            mode: match mode {
+                1 => hics_fm_core::ViewMode::Details,
+                2 => hics_fm_core::ViewMode::Tree,
+                _ => hics_fm_core::ViewMode::Icons,
+            },
+            zoom,
+            show_hidden,
+            ..hics_fm_core::ViewState::default()
+        };
+        crate::view_store::store(|store| store.set_global(&global));
+        crate::view_store::request_save();
+    }
+
+    pub(super) fn remember_view(self: Pin<&mut Self>) {
+        let Some(uri) = self.rust().uri.clone() else { return };
+        let (path, important) = folder_state_key(&uri);
+        let key = hics_fm_core::FolderKey { path: &path, important };
+        let changed = crate::view_store::store(|store| {
+            let state = hics_fm_core::ViewState {
+                sort_field: self.rust().sort_field,
+                secondary_sort: self.rust().secondary_sort,
+                sort_descending: self.rust().sort_descending,
+                show_hidden: self.rust().show_hidden,
+                ..store.resolve(&key)
+            };
+            store.remember_if_changed(&key, &state)
+        });
+        if changed {
+            crate::view_store::request_save();
+        }
+    }
+}

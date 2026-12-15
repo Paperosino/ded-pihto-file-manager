@@ -21,7 +21,12 @@ fn immutable(attributes: u64, mask: u64) -> bool {
 /// Remove a single non-directory whose identity was observed by the listing.
 /// Call on a blocking worker. Linux provides no atomic compare-and-unlink:
 /// replacement between the final name observation and unlinkat remains possible.
-pub fn remove_checked(uri: &Uri, expected: LocalIdentity) -> Result<(), VfsError> {
+pub fn remove_checked(
+    uri: &Uri,
+    expected: LocalIdentity,
+    context: &hics_fm_vfs::OpContext,
+) -> Result<(), VfsError> {
+    context.check()?;
     let (parent, name) = namespace::split(uri)?;
     let dir = namespace::open(parent, uri)?;
     let pin = namespace::opened(&dir, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)
@@ -44,6 +49,7 @@ pub fn remove_checked(uri: &Uri, expected: LocalIdentity) -> Result<(), VfsError
             return Err(VfsError::from_io(io::Error::from_raw_os_error(libc::EISDIR), uri));
         }
     }
+    context.check()?;
     // SAFETY: live directory descriptor and validated single component, no AT_REMOVEDIR.
     if unsafe { libc::unlinkat(dir.as_raw_fd(), name.as_ptr(), 0) } != 0 {
         return Err(denied(io::Error::last_os_error(), &pin, uri));
@@ -73,16 +79,20 @@ mod tests {
             .ok_or_else(|| io::Error::other("missing local identity"))
         };
         fs::write(&path, b"original")?;
+        let context = hics_fm_vfs::OpContext::new(hics_fm_core::DirGeneration(0));
         let first = identity()?;
         fs::rename(&path, &old)?;
         symlink(&old, &path)?;
-        assert!(matches!(remove_checked(&uri, first), Err(VfsError::SourceChanged { .. })));
+        assert!(matches!(
+            remove_checked(&uri, first, &context),
+            Err(VfsError::SourceChanged { .. })
+        ));
         let listing = LocalIdentity { birth: None, mount_id: None, ..identity()? };
-        remove_checked(&uri, listing)?;
+        remove_checked(&uri, listing, &context)?;
         assert!(!path.try_exists()?);
         assert_eq!(fs::read(old)?, b"original");
         fs::create_dir(&path)?;
-        assert!(remove_checked(&uri, identity()?).is_err());
+        assert!(remove_checked(&uri, identity()?, &context).is_err());
         assert!(path.is_dir());
         Ok(())
     }

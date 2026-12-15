@@ -67,7 +67,10 @@ impl Drop for PasteJobRust {
     }
 }
 fn failure(error: impl ToString) -> String {
-    json!({"phase":5,"total":0,"processed":0,"copied":0,"failed":0,"warnings":0,"error":crate::model::message("paste_failed", &[&error.to_string()]).to_string(),"rows":[]}).to_string()
+    admission_failure(error, 0)
+}
+fn admission_failure(error: impl ToString, total: usize) -> String {
+    json!({"phase":5,"total":total,"processed":0,"copied":0,"failed":0,"warnings":0,"error":crate::model::message("paste_failed", &[&error.to_string()]).to_string(),"rows":[]}).to_string()
 }
 async fn observe(uri: Uri, context: &OpContext, directory: bool) -> Result<Source, String> {
     let metadata = LocalBackend
@@ -175,8 +178,10 @@ impl qobject::PasteJob {
         let qt = self.qt_thread();
         let progress_qt = self.qt_thread();
         runtime.spawn(async move {
+            let mut requested=0;
             let result = async {
                 let uris = parse_uris(&uris)?;
+                requested=uris.len();
                 let fresh_target = observe(target.uri.clone(), &context, true).await?;
                 if !target.expected.zip(fresh_target.expected).is_some_and(|(expected, actual)|expected.matches_observation(actual)) {
                     return Err("Папка назначения изменилась. Вставка остановлена.".into());
@@ -296,7 +301,7 @@ impl qobject::PasteJob {
                         if job.rust().cancellation.is_cancelled() { return; }
                         match copy_sources::encode(std::slice::from_ref(&target)) {
                             Ok(snapshot) => job.copy_ready(&QString::from(&sources), &QString::from(target.uri.as_str()), &QString::from(&snapshot)),
-                            Err(error) => job.as_mut().set_snapshot(QString::from(&failure(error))),
+                            Err(error) => job.as_mut().set_snapshot(QString::from(&admission_failure(error,requested))),
                         }
                     },
                     Ok((None, snapshot, changed, completed)) => {
@@ -312,7 +317,7 @@ impl qobject::PasteJob {
                             }
                         }
                     },
-                    Err(error) => job.as_mut().set_snapshot(QString::from(&failure(error))),
+                    Err(error) => job.as_mut().set_snapshot(QString::from(&admission_failure(error,requested))),
                 }
             });
         });

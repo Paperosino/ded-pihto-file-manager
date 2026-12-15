@@ -1,0 +1,174 @@
+use super::*;
+impl qobject::FolderModel {
+    pub(super) fn resume_listing(mut self: Pin<&mut Self>, uri: Uri, projection: bool) {
+        self.as_mut().rust_mut().loading_projection = projection;
+        self.as_mut().start_listing(uri);
+        self.as_mut().rust_mut().loading_projection = false;
+    }
+    pub(super) fn start_listing(mut self: Pin<&mut Self>, uri: Uri) {
+        if !self.rust().loading_projection {
+            let path = QString::from(uri.as_str());
+            self.as_mut().begin_selection_navigation(&path);
+        }
+        self.as_mut().apply_remembered_view(&uri);
+        if self.rust().pending_created.as_ref().is_some_and(|pending| pending.parent != uri) {
+            self.as_mut().rust_mut().pending_created = None;
+        }
+        self.as_mut().clear_type_ahead();
+        if self.rust().projecting {
+            let projection = self.rust().loading_projection;
+            self.as_mut().rust_mut().pending_navigation = Some((uri, projection));
+            return;
+        }
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.set_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
+            return;
+        };
+        self.rust().sort_cancellation.cancel();
+        self.as_mut().set_sorting(false);
+        self.rust().cancellation.cancel();
+        let Some(generation) = self.rust().generation.checked_add(1) else {
+            self.set_error(internal_state("directory_generation_exhausted"));
+            return;
+        };
+        self.as_mut().rust_mut().history.visit(uri.clone());
+        let can_back = self.rust().history.can_back();
+        let can_forward = self.rust().history.can_forward();
+        self.as_mut().set_can_back(can_back);
+        self.as_mut().set_can_forward(can_forward);
+        let context = OpContext::new(DirGeneration(generation));
+        self.as_mut().rust_mut().cancellation = context.cancellation.clone();
+        self.as_mut().rust_mut().generation = generation;
+        self.rust().refresh_cancellation.cancel();
+        self.as_mut().rust_mut().refresh_pending = false;
+        self.as_mut().rust_mut().watch_gate = Default::default();
+        self.as_mut().set_refreshing(false);
+        self.as_mut().rust_mut().entry_serial = 0;
+        let observation = self
+            .rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .begin_observation(uri.as_str());
+        self.as_mut().rust_mut().selection_observation = Some(observation);
+        self.as_mut().rust_mut().uri = Some(uri.clone());
+        self.as_mut().rust_mut().entries = Arc::new(Vec::new());
+        self.as_mut().rust_mut().visible.clear();
+        self.as_mut().rust_mut().row_by_id.clear();
+        self.as_mut().set_selected_count(0);
+        self.as_mut().set_total_count(0);
+        self.as_mut().clear_rows();
+        self.as_mut().set_busy(true);
+        self.as_mut().set_location(QString::from(location_text(&uri)));
+        self.as_mut().set_error(QString::default());
+        self.as_mut().set_listing_failure(QString::default());
+        self.as_mut().start_watching(uri.clone());
+        let qt_thread = self.qt_thread();
+        let descending = self.rust().sort_descending;
+        let field = decode_sort_field(self.rust().sort_field).unwrap_or_default();
+        let sort = EntrySort {
+            secondary: secondary_key(self.rust().secondary_sort),
+            field,
+            descending,
+            directories_first: !self.rust().mix_directories,
+        };
+        let mime_rows = Arc::clone(&self.rust().mime_rows);
+        runtime.spawn(async move {
+            let result = collect(&uri, context, sort, false, Arc::clone(&mime_rows)).await;
+            match result {
+                Ok(entries) => {
+                    let mut iter = entries.into_iter();
+                    loop {
+                        let batch: Vec<_> = iter.by_ref().take(1024).collect();
+                        if batch.is_empty() {
+                            break;
+                        }
+                        let rows = match batch
+                            .iter()
+                            .map(|entry| make_row(&uri, entry, &mime_rows))
+                            .collect::<Result<Vec<_>, _>>()
+                        {
+                            Ok(rows) => rows,
+                            Err(_) => return,
+                        };
+                        let (ack, received) = tokio::sync::oneshot::channel();
+                        if qt_thread
+                            .queue(move |mut model| {
+                                crate::require_gui_thread();
+                                if model.rust().generation == generation {
+                                    let offset = model.rust().entries.len();
+                                    let serial = batch
+                                        .iter()
+                                        .map(|entry| entry.id.0)
+                                        .max()
+                                        .unwrap_or(0)
+                                        .max(model.rust().entry_serial);
+                                    model.as_mut().rust_mut().entry_serial = serial;
+                                    let mut projected = Vec::new();
+                                    for ((index, entry), row) in batch.iter().enumerate().zip(rows)
+                                    {
+                                        if !model.rust().show_hidden && entry.name.is_hidden() {
+                                            continue;
+                                        }
+                                        if let Ok(position) =
+                                            i32::try_from(model.rust().visible.len())
+                                        {
+                                            model
+                                                .as_mut()
+                                                .rust_mut()
+                                                .row_by_id
+                                                .insert(entry.id, position);
+                                            model.as_mut().rust_mut().visible.push(offset + index);
+                                            projected.push(row);
+                                        }
+                                    }
+                                    if let Some(entries) =
+                                        Arc::get_mut(&mut model.as_mut().rust_mut().entries)
+                                    {
+                                        entries.extend(batch);
+                                        model.as_mut().append_rows(&projected);
+                                    } else {
+                                        model
+                                            .as_mut()
+                                            .set_error(internal_state("directory_snapshot_shared"));
+                                        model.as_mut().set_busy(false);
+                                    }
+                                }
+                                let _ = ack.send(());
+                            })
+                            .is_err()
+                        {
+                            return;
+                        }
+                        if received.await.is_err() {
+                            return;
+                        }
+                    }
+                    let _ = qt_thread.queue(move |mut model| {
+                        crate::require_gui_thread();
+                        if model.rust().generation == generation {
+                            model.as_mut().observe_selection_parent();
+                            model.as_mut().set_busy(false);
+                            if model.rust().generation != generation {
+                                return;
+                            }
+                            model.as_mut().publish_pending_created(generation);
+                        }
+                    });
+                },
+                Err(error) => {
+                    let failure = listing_failure_kind(&error);
+                    let message = error.to_string();
+                    let _ = qt_thread.queue(move |mut model| {
+                        crate::require_gui_thread();
+                        if model.rust().generation == generation {
+                            model.as_mut().set_listing_failure(QString::from(failure));
+                            model.as_mut().set_error(QString::from(&message));
+                            model.as_mut().set_busy(false);
+                        }
+                    });
+                },
+            }
+        });
+    }
+}

@@ -1,0 +1,165 @@
+use super::*;
+/// Bounded one-level listing with exact URIs and getdents type information.
+pub(super) async fn list_tree_children(
+    uri: &Uri,
+    context: OpContext,
+    show_hidden: bool,
+) -> Result<String, VfsError> {
+    let mut options = ListOptions::default();
+    options.include_hidden = show_hidden;
+    options.stat_all = true;
+    options.stat_sync = StatSync::Refresh;
+    let mut stream = LocalBackend.list(uri, options, context.child())?;
+    let result = async {
+        let mut rows = Vec::new();
+        let mut bytes_used = 0_usize;
+        let mut complete = false;
+        while let Some(batch) = stream.next().await {
+            context.copy_step().await?;
+            let batch = batch?;
+            for entry in batch.entries {
+                let child = child_uri(uri, &entry.name).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+                bytes_used += child.as_str().len();
+                if rows.len() >= 100_000 || bytes_used > 16*1024*1024 {
+                    return Err(VfsError::InvalidInput("tree listing budget exceeded".into()));
+                }
+                let kind = if entry.kind == EntryKind::Unknown {
+                    LocalBackend.stat(&child, hics_fm_vfs::Follow::NoFollow, StatSync::Refresh, context.child()).await?.kind
+                } else { entry.kind };
+                let snapshot = entry_source_snapshot(uri, &entry).unwrap_or_default();
+                bytes_used += snapshot.len();
+                if bytes_used > 16*1024*1024 { return Err(VfsError::InvalidInput("tree snapshot budget exceeded".into())); }
+                rows.push(serde_json::json!({"id":entry.id.0.to_string(),"uri":child.as_str(),"directory":kind == EntryKind::Directory,"sourceSnapshot":snapshot}));
+            }
+            if batch.complete { complete = true; break; }
+        }
+        if !complete { return Err(VfsError::InvalidInput("tree listing ended before EOF".into())); }
+        serde_json::to_string(&rows).map_err(|e| VfsError::InvalidInput(e.to_string()))
+    }.await;
+    let closed = stream.close().await.map_err(|e| VfsError::Worker(e.to_string()));
+    match result {
+        Ok(rows) => {
+            closed?;
+            Ok(rows)
+        },
+        Err(error) => Err(error),
+    }
+}
+
+pub(crate) async fn collect(
+    uri: &Uri,
+    context: OpContext,
+    sort: EntrySort,
+    refresh: bool,
+    mime_rows: Arc<crate::row::MimeRows>,
+) -> Result<Vec<DirEntry>, VfsError> {
+    use hics_fm_vfs::mounts::{self, MountIssue, MountedKind};
+    context.check()?;
+    let Some((kind, id)) = mounts::listing_mount(uri).await else {
+        return collect_once(uri, context, sort, refresh, false, mime_rows).await;
+    };
+    let _visible = mounts::Foreground::start(id);
+    let mut child = context.child();
+    let now = std::time::Instant::now();
+    let limit = now + std::time::Duration::from_secs(30);
+    let end = child.deadline.map_or(limit, |deadline| deadline.min(limit));
+    child.deadline = Some(end);
+    let token = child.cancellation.clone();
+    let work = async {
+        let result =
+            collect_once(uri, child.child(), sort, false, true, Arc::clone(&mime_rows)).await;
+        if kind == MountedKind::Nfs
+            && matches!(&result,Err(VfsError::Io{source,..}) if source.raw_os_error()==Some(libc::ESTALE))
+        {
+            mounts::mark(id, Some(MountIssue::Stale));
+            mime_rows.write().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            let retry = collect_once(uri, child.child(), sort, false, true, mime_rows).await;
+            if retry.is_ok() {
+                mounts::mark(id, None);
+            }
+            return retry;
+        }
+        if kind == MountedKind::Fuse
+            && matches!(&result, Err(VfsError::Io{source,..}) if matches!(source.raw_os_error(),Some(libc::ENOTCONN|libc::EIO)))
+        {
+            mounts::mark(id, Some(MountIssue::Disconnected));
+            mime_rows.write().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+        } else if result.is_ok() {
+            mounts::mark(id, None);
+        }
+        result
+    };
+    tokio::select! {
+        _=token.cancelled()=>Err(VfsError::Cancelled),
+        _=tokio::time::sleep_until(end.into())=>{token.cancel();Err(VfsError::Timeout)},
+        result=work=>result,
+    }
+}
+
+async fn collect_once(
+    uri: &Uri,
+    context: OpContext,
+    sort: EntrySort,
+    refresh: bool,
+    mounted: bool,
+    mime_rows: Arc<crate::row::MimeRows>,
+) -> Result<Vec<DirEntry>, VfsError> {
+    let mut options = ListOptions::default();
+    options.include_hidden = true;
+    // Size and modification-time columns need the metadata for every entry, not only when
+    // sorting by one of those fields.
+    options.stat_all = true;
+    options.stat_sync = if refresh { StatSync::Refresh } else { StatSync::Cached };
+    let mut stream = LocalBackend.list(uri, options, context.child())?;
+    let mut entries = Vec::new();
+    let mut complete = false;
+    let mut first = mounted;
+    loop {
+        let next = if first {
+            first = false;
+            tokio::time::timeout(hics_fm_vfs::mounts::FIRST_BATCH, stream.next())
+                .await
+                .map_err(|_| VfsError::Timeout)?
+        } else {
+            stream.next().await
+        };
+        let Some(batch) = next else { break };
+        let batch = batch?;
+        complete |= batch.complete;
+        entries.extend(batch.entries);
+    }
+    stream.close().await.map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    if !complete {
+        return Err(VfsError::Cancelled);
+    }
+    // Bound concurrent MIME/sniff workers across all cached columns and windows.
+    static MIME_WORKERS: std::sync::LazyLock<tokio::sync::Semaphore> =
+        std::sync::LazyLock::new(|| tokio::sync::Semaphore::new(8));
+    let wait_deadline = async {
+        match context.deadline {
+            Some(deadline) => tokio::time::sleep_until(deadline.into()).await,
+            None => std::future::pending::<()>().await,
+        }
+    };
+    let permit = tokio::select! {
+        biased;
+        _ = context.cancellation.cancelled() => return Err(VfsError::Cancelled),
+        _ = wait_deadline => return Err(VfsError::Timeout),
+        permit = MIME_WORKERS.acquire() => permit.map_err(|_| VfsError::Cancelled)?,
+    };
+    let uri = uri.clone();
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        context.check()?;
+        let values = crate::row::collect_mimes(&uri, &entries, &context)?;
+        entries.sort_by(|a, b| compare_entries(sort, a, b));
+        context.check()?;
+        let mut cache = mime_rows.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+        context.check()?;
+        *cache = values;
+        Ok(entries)
+    })
+    .await
+    .map_err(|error| VfsError::InvalidInput(error.to_string()))?
+}

@@ -848,7 +848,13 @@ FocusScope {
     }
     readonly property int rowIconWidth: Math.ceil(rowIconMetrics.advanceWidth)
     // Preserve every requested column on narrow panes; only the viewport shrinks.
+    property bool showOwners: false
+    property bool showTargets: false
+    property int detailRevision: 0
+    readonly property int ownerWidth: showOwners ? 156 : 0
+    readonly property int targetWidth: showTargets ? 260 : 0
     readonly property real fixedColumnsWidth: sizeColumnWidth + modifiedColumnWidth
+        + ownerWidth + targetWidth + (showOwners ? columnGap : 0) + (showTargets ? columnGap : 0)
         + typeColumnWidth + rowIconWidth + 4 * columnGap + 2 * Theme.medium
     // Distribute the extra space once. Independent RowLayouts can otherwise
     // allocate different slack to a label and its header while resizing.
@@ -1477,6 +1483,7 @@ FocusScope {
         function onSortApplied() { root.restoreRefreshAnchor() }
         function onRefreshAboutToApply() { root.cancelBand(); root.captureRefreshAnchor() }
         function onRefreshApplied() {
+            ++root.detailRevision
             contextMenu.refreshRevision = (contextMenu.refreshRevision + 1) % 1048576
             if (contextMenu.opened && contextMenu.targetRow < 0) contextMenu.close()
             root.restoreRefreshAnchor()
@@ -1698,6 +1705,8 @@ FocusScope {
         // header on the new width and the cells on their old built-in defaults.
         widths: root.columnWidths
         columnGap: root.columnGap
+        ownerWidth: root.ownerWidth
+        targetWidth: root.targetWidth
         nameWidth: root.detailsNameWidth
         iconWidth: root.rowIconWidth
         contentWidth: root.detailsContentWidth

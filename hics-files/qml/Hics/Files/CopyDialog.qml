@@ -43,6 +43,13 @@ Dialog {
         job.startFrozen(sources, target, targetSnapshot, false, false)
         return true
     }
+    readonly property var conflicts: job.conflictRows.length ? JSON.parse(job.conflictRows) : null
+    readonly property int conflictsLeft: conflicts === null ? -1 : conflicts.filter(i => !job.busy || i >= report.processed).length
+    function refreshConflicts() {
+        if (!job.busy) job.inspectConflicts(visible ? sourcesJson : "", path.text)
+    }
+    onVisibleChanged: Qt.callLater(refreshConflicts)
+    onSourcesJsonChanged: Qt.callLater(refreshConflicts)
     property bool minimized: false
     onAboutToHide: minimized = job.busy
     onAboutToShow: minimized = false
@@ -51,10 +58,16 @@ Dialog {
         else if (path.enabled && path.visible) path.forceActiveFocus()
     }
     onClosed: { creatingTarget = false; destination.stopWatching(); if (returnFocusItem) returnFocusItem.forceActiveFocus() }
-    CopyJob { id: job; objectName: "copyJob"; onDirectoryChanged: directory => dialog.directoryChanged(directory) }
+    CopyJob {
+        id: job
+        objectName: "copyJob"
+        onDirectoryChanged: directory => dialog.directoryChanged(directory)
+        onBusyChanged: if (!busy && dialog.visible) Qt.callLater(dialog.refreshConflicts)
+    }
     FolderModel {
         id: destination
         objectName: "copyDestinationModel"
+        onRefreshApplied: dialog.refreshConflicts()
         onLocationChanged: if (!dialog.pathEdited) path.text = location
         onCreatingDirectoryChanged: {
             if (!creatingDirectory && dialog.visible && dialog.creatingTarget && creationError.length)
@@ -85,6 +98,17 @@ Dialog {
             Label { Layout.fillWidth: true; text: qsTr("Selected: %1").arg(Format.number(dialog.sourcesJson.length ? JSON.parse(dialog.sourcesJson).length : 0)); color: Theme.mOnSurface; wrapMode: Text.Wrap }
             Label { Layout.fillWidth: true; visible: !dialog.sourcesJson.length; text: qsTr("Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run."); color: Theme.error; wrapMode: Text.Wrap }
             Label { Layout.fillWidth: true; visible: dialog.report.phase === 0; text: qsTr("Files, folders and symbolic links are copied. Existing objects are never overwritten."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label {
+                objectName: "copyConflictCount"
+                Layout.fillWidth: true
+                visible: dialog.report.phase !== 6 && dialog.sourcesJson.length > 2
+                text: dialog.conflictsLeft >= 0
+                    ? (job.busy ? qsTr("Remaining name conflicts: %n", "", dialog.conflictsLeft)
+                                : qsTr("Name conflicts if copied now: %n", "", dialog.conflictsLeft))
+                    : job.conflictRows.length ? qsTr("Conflict count unavailable") : qsTr("Checking for conflicts…")
+                color: dialog.conflictsLeft > 0 ? Theme.primary : Theme.mOnSurfaceVariant
+                wrapMode: Text.Wrap
+            }
             Label { text: qsTr("Destination folder"); color: Theme.mOnSurfaceVariant }
             RowLayout {
                 Layout.fillWidth: true
@@ -99,6 +123,7 @@ Dialog {
                     selectionColor: Theme.primaryContainer
                     selectedTextColor: Theme.mOnPrimaryContainer
                     Accessible.name: qsTr("Destination folder")
+                    onTextChanged: Qt.callLater(dialog.refreshConflicts)
                     onTextEdited: dialog.pathEdited = true
                     background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: path.activeFocus ? 2 : 1; border.color: path.activeFocus ? Theme.primary : Theme.outlineVariant }
                     onAccepted: if (!inputMethodComposing) { dialog.pathEdited = false; destination.openDirectory(text) }
@@ -121,7 +146,7 @@ Dialog {
                 ToolbarButton {
                     id: keepBoth
                     objectName: "copyKeepBoth"
-                    text: qsTr("Keep both")
+                    text: qsTr("Keep both for all conflicts")
                     symbol: checked ? "check" : ""
                     checkable: true
                     enabled: dialog.choosingTarget && dialog.report.phase !== 6
@@ -251,6 +276,13 @@ Dialog {
                     color: Theme.mOnSurfaceVariant
                     wrapMode: Text.Wrap
                 }
+            }
+            Label {
+                objectName: "copyNotProcessed"
+                visible: dialog.report.phase >= 3 && dialog.report.phase <= 5
+                text: qsTr("Not processed: %n", "", dialog.report.unprocessed || 0)
+                color: Theme.mOnSurfaceVariant
+                Layout.fillWidth: true
             }
             Label { objectName: "copyHumanSummary"; Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text: qsTr("Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6").arg(Format.number(dialog.report.processed)).arg(Format.number(dialog.report.total)).arg(Format.number(dialog.report.copied)).arg(Format.number(dialog.report.failed)).arg(Format.number(dialog.report.warnings)).arg(dialog.sizeText(dialog.report.bytes)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label {

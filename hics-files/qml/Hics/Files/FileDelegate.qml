@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Hics.Files 1.0
 Rectangle {
     id: row
     // REQ-A11Y-012: the selection plate is a background. Its fill and border are drawn
@@ -184,6 +185,51 @@ Rectangle {
             horizontalAlignment: Text.AlignRight
             LayoutMirroring.enabled: false
             elide: Text.ElideRight
+        }
+        Loader {
+            id: detailsLoader
+            readonly property var viewport: row.ListView.view
+            active: !row.controller.icons && (row.controller.showOwners || row.controller.showTargets)
+                && !!viewport && row.visible && row.y + row.height > viewport.contentY
+                && row.y < viewport.contentY + viewport.height
+            sourceComponent: Component {
+                DetailColumns {
+                    id: details
+                    readonly property string requestKey: JSON.stringify([row.entryUri, row.kindId,
+                        row.controller.showOwners, row.controller.showTargets, row.controller.detailRevision])
+                    onRequestKeyChanged: Qt.callLater(request)
+                    function request() {
+                        loadDetails(row.entryUri, row.controller.showOwners,
+                            row.controller.showTargets && row.kindId === "symlink")
+                    }
+                    Component.onCompleted: Qt.callLater(request)
+                }
+            }
+        }
+        Label {
+            id: ownerSlot
+            objectName: "detailowner"
+            width: row.controller.ownerWidth
+            visible: width > 0
+            x: parent.rtl ? typeSlot.x - parent.gap - width : typeSlot.x + typeSlot.width + parent.gap
+            anchors.verticalCenter: parent.verticalCenter
+            text: detailsLoader.item?.owner || "…"
+            textFormat: Text.PlainText
+            color: Theme.mOnSurfaceVariant
+            elide: Text.ElideMiddle
+        }
+        Label {
+            id: targetSlot
+            objectName: "detailtarget"
+            readonly property Item previous: ownerSlot.visible ? ownerSlot : typeSlot
+            width: row.controller.targetWidth
+            visible: width > 0
+            x: parent.rtl ? previous.x - parent.gap - width : previous.x + previous.width + parent.gap
+            anchors.verticalCenter: parent.verticalCenter
+            text: row.kindId === "symlink" ? Format.displayPath(detailsLoader.item?.linkTarget || "…") : "—"
+            textFormat: Text.PlainText
+            color: Theme.mOnSurfaceVariant
+            elide: Text.ElideMiddle
         }
     }
     ColumnLayout {

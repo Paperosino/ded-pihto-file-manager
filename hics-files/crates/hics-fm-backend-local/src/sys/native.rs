@@ -391,3 +391,31 @@ mod mask_tests {
         assert_eq!(LAZY_MASK, LISTING_MASK | libc::STATX_BTIME | libc::STATX_MNT_ID);
     }
 }
+/// Cached eligibility is conservative. Per-file capability failures still fall back.
+pub(crate) fn batch_filesystem(fd: RawFd) -> bool {
+    let start = std::time::Instant::now();
+    let mut fs = MaybeUninit::<libc::statfs>::uninit();
+    // SAFETY: fstatfs writes one complete statfs on success.
+    if unsafe { libc::fstatfs(fd, fs.as_mut_ptr()) } != 0 {
+        return false;
+    }
+    // SAFETY: the call above succeeded.
+    let fs = unsafe { fs.assume_init() };
+    start.elapsed() < std::time::Duration::from_millis(5)
+        && matches!(
+            fs.f_type,
+            libc::BTRFS_SUPER_MAGIC | libc::EXT4_SUPER_MAGIC | libc::XFS_SUPER_MAGIC
+        )
+}
+/// Mount policy is in statvfs.f_flag, never in the filesystem magic
+/// (ext4 magic 0xef53 also has the low bit set).
+pub(crate) fn mount_flags(path: &std::path::Path) -> Option<u64> {
+    let name = CString::new(path.as_os_str().as_encoded_bytes()).ok()?;
+    let mut value = MaybeUninit::<libc::statvfs>::uninit();
+    // SAFETY: name is NUL terminated and the output is writable until return.
+    if unsafe { libc::statvfs(name.as_ptr(), value.as_mut_ptr()) } != 0 {
+        return None;
+    }
+    // SAFETY: successful statvfs initialized the structure.
+    Some(unsafe { value.assume_init() }.f_flag)
+}

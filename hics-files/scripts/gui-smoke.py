@@ -260,7 +260,14 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
 
     os.utime(home / "file2.txt", ns=(1_700_000_000_000_000_100, 1_700_000_000_000_000_100))
     os.utime(home / "file10.txt", ns=(1_700_000_000_000_000_200, 1_700_000_000_000_000_200))
+    if os.getenv("HICS_FM_TEST_DETAILS") == "1":
+        (home / "file10.txt").unlink()
+        (home / "file10.txt").symlink_to("../missing-detail-target")
     (home / ".private").write_text("hidden file")
+    # Default mtime sort: put the hidden fixture before the selected file for
+    # HIDDEN and after both files for the reverse-order SORT probe.
+    private_time = 1_600_000_000 if os.getenv("HICS_FM_SMOKE_HIDDEN") == "1" else 1_800_000_000
+    os.utime(home / ".private", (private_time, private_time))
     raw_clipboard = os.environ.get("HICS_FM_SMOKE_RAW_CLIPBOARD") == "1"
     if raw_clipboard:
         os.close(os.open(os.fsencode(home) + b"/raw-\xff.txt", os.O_CREAT | os.O_WRONLY, 0o600))

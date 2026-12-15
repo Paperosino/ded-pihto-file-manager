@@ -1,0 +1,264 @@
+use super::*;
+impl qobject::FolderModel {
+    pub fn split_folder(&self) -> QString {
+        QString::from(crate::view_store::split_folder())
+    }
+    pub fn remember_split(&self, path: &QString) {
+        if path.is_empty() {
+            crate::view_store::set_split_folder(String::new());
+        } else if let Ok(uri) = canonical_location_uri(&path.to_string()) {
+            crate::view_store::set_split_folder(crate::view_store::folder_key(&uri));
+        }
+    }
+    pub fn preferred_mode(&self) -> QString {
+        self.rust()
+            .uri
+            .as_ref()
+            .map(|uri| QString::from(crate::view_store::mode_preference(uri, None)))
+            .unwrap_or_default()
+    }
+    pub fn remember_mode(&self, mode: &QString, global: bool) {
+        use hics_fm_core::ViewMode;
+        let Some(uri) = self.rust().uri.as_ref() else { return };
+        let mode = match mode.to_string().as_str() {
+            "list" => ViewMode::Details,
+            "icons" => ViewMode::Icons,
+            "tree" => ViewMode::Tree,
+            "gallery" => ViewMode::Gallery,
+            "columns" => ViewMode::Columns,
+            _ => return,
+        };
+        crate::view_store::mode_preference(uri, Some((mode, global)));
+    }
+    pub fn canonical_location(&self, path: &QString) -> QString {
+        canonical_location_uri(&path.to_string())
+            .map(|uri| QString::from(uri.as_str()))
+            .unwrap_or_default()
+    }
+    pub fn restore_selection_sources(mut self: Pin<&mut Self>, sources_json: &QString) -> i32 {
+        if self.rust().busy
+            || self.rust().refreshing
+            || self.rust().sorting
+            || self.rust().projecting
+        {
+            return -1;
+        }
+        // Invalid/empty snapshots restore nothing and clear an unrelated old selection.
+        // In particular, a missing identity never degrades into URI-only restoration.
+        let sources = crate::copy_sources::decode(&sources_json.to_string()).unwrap_or_default();
+        let ids = self
+            .rust()
+            .uri
+            .as_ref()
+            .map(|parent| {
+                matching_visible_source_ids(
+                    parent,
+                    &self.rust().entries,
+                    &self.rust().visible,
+                    &sources,
+                )
+            })
+            .unwrap_or_default();
+        let before = self.rust().selection.ids().collect();
+        self.as_mut().replace_context_ids(&ids);
+        let restored = i32::try_from(ids.len()).unwrap_or(i32::MAX);
+        self.publish_selection(before);
+        restored
+    }
+    pub fn begin_selection_preview(self: Pin<&mut Self>, additive: bool) -> bool {
+        self.rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .begin_preview(additive)
+    }
+    pub fn finish_selection_preview(mut self: Pin<&mut Self>, commit: bool) {
+        self.rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .finish_preview(commit);
+        self.as_mut().sync_selection_context();
+    }
+    pub fn load_projection(mut self: Pin<&mut Self>, path: &QString) -> bool {
+        self.as_mut().rust_mut().loading_projection = true;
+        let result = self.as_mut().open_directory(path);
+        self.as_mut().rust_mut().loading_projection = false;
+        result
+    }
+    pub fn begin_selection_navigation(mut self: Pin<&mut Self>, path: &QString) -> bool {
+        let text = path.to_string();
+        let uri = if text.starts_with("file://") {
+            Uri::parse(&text)
+        } else {
+            Uri::from_absolute_bytes(text.as_bytes())
+        };
+        let Ok(uri) = uri else { return false };
+        self.rust()
+            .selection_context
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .navigate(uri.to_string());
+        self.as_mut().sync_selection_context();
+        true
+    }
+    pub fn open_directory(mut self: Pin<&mut Self>, path: &QString) -> bool {
+        let text = path.to_string();
+        let parsed = if text.starts_with("file://") {
+            Uri::parse(&text)
+        } else {
+            Uri::from_absolute_bytes(text.as_bytes())
+        };
+        match parsed {
+            Ok(uri) => {
+                self.start_listing(uri);
+                true
+            },
+            Err(error) => {
+                self.as_mut().set_error(QString::from(&error.to_string()));
+                false
+            },
+        }
+    }
+    pub fn home_location(&self) -> QString {
+        QString::from(
+            &std::env::var_os("HOME")
+                .and_then(|home| Uri::from_absolute_bytes(home.as_bytes()).ok())
+                .map(|uri| uri.to_string())
+                .unwrap_or_default(),
+        )
+    }
+    pub fn go_home(mut self: Pin<&mut Self>) {
+        match std::env::var_os("HOME")
+            .and_then(|home| Uri::from_absolute_bytes(home.as_bytes()).ok())
+        {
+            Some(uri) => self.start_listing(uri),
+            None => self.as_mut().set_error(message(codes::HOME_NOT_ABSOLUTE, &[])),
+        }
+    }
+    pub fn go_up(self: Pin<&mut Self>) {
+        let uri = self.rust().uri.as_ref().and_then(|uri| {
+            Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()))
+                .parent()
+                .and_then(|parent| Uri::from_absolute_bytes(parent.as_os_str().as_bytes()).ok())
+        });
+        if let Some(uri) = uri {
+            self.start_listing(uri);
+        }
+    }
+    /// Whether the row is a directory (REQ-SEL-015: the quick view says which it is).
+    pub fn is_directory_row(&self, row: i32) -> bool {
+        self.entry_at_row(row).is_some_and(|entry| entry.kind == EntryKind::Directory)
+    }
+    pub fn is_row_selected(&self, row: i32) -> bool {
+        self.entry_at_row(row).is_some_and(|entry| self.rust().selection.contains(entry.id))
+    }
+
+    pub fn row_uri(&self, row: i32) -> QString {
+        let uri = self.entry_at_row(row).and_then(|entry| {
+            let mut bytes = self.rust().uri.as_ref()?.local_bytes().to_vec();
+            if !bytes.ends_with(b"/") {
+                bytes.push(b'/');
+            }
+            bytes.extend(entry.name.as_bytes());
+            Uri::from_absolute_bytes(&bytes).ok()
+        });
+        QString::from(&uri.map(|uri| uri.to_string()).unwrap_or_default())
+    }
+    pub fn selected_uris_json(&self) -> QString {
+        let Some(parent) = self.rust().uri.as_ref() else {
+            return QString::from("[]");
+        };
+        let mut uris = Vec::new();
+        let mut bytes = 0_usize;
+        let mut rows: Vec<_> = self
+            .rust()
+            .selection
+            .ids()
+            .filter_map(|id| self.rust().row_by_id.get(&id).copied())
+            .collect();
+        if rows.len() > 10_000 {
+            return QString::default();
+        }
+        rows.sort_unstable();
+        for row in rows {
+            let Some(entry) = self.entry_at_row(row) else {
+                return QString::default();
+            };
+            let Ok(uri) = child_uri(parent, &entry.name) else {
+                return QString::default();
+            };
+            bytes += uri.as_str().len() + 4;
+            if uris.len() >= 10_000 || bytes > 4 * 1024 * 1024 {
+                return QString::default();
+            }
+            uris.push(uri.to_string());
+        }
+        QString::from(&serde_json::to_string(&uris).unwrap_or_default())
+    }
+    pub fn selected_sources_json(&self) -> QString {
+        let Some(parent) = self.rust().uri.as_ref() else {
+            return QString::from("[]");
+        };
+        let mut rows: Vec<_> = self
+            .rust()
+            .selection
+            .ids()
+            .filter_map(|id| self.rust().row_by_id.get(&id).copied())
+            .collect();
+        if rows.len() > 10_000 {
+            return QString::default();
+        }
+        rows.sort_unstable();
+        let mut sources = Vec::with_capacity(rows.len());
+        let mut bytes = 0usize;
+        for row in rows {
+            let Some(entry) = self.entry_at_row(row) else {
+                return QString::default();
+            };
+            let Ok(uri) = child_uri(parent, &entry.name) else {
+                return QString::default();
+            };
+            bytes += uri.as_str().len();
+            if bytes > crate::copy_sources::MAX_BYTES {
+                return QString::default();
+            }
+            sources.push(crate::copy_sources::Source { uri, expected: entry.local_identity });
+        }
+        QString::from(&crate::copy_sources::encode(&sources).unwrap_or_default())
+    }
+    /// Display labels from the exact captured sources, including mixed-parent Tree selections.
+    /// No filesystem access or live selection lookup is needed.
+    pub fn source_names_json(&self, sources_json: &QString) -> QString {
+        QString::from(&source_names_snapshot(&sources_json.to_string()).unwrap_or_default())
+    }
+    /// The same snapshot shape as `selected_sources_json`, for an explicit list of rows.
+    ///
+    /// The rubber band decides its hits itself and then needs them in the form
+    /// `selectSources` accepts; passing plain URIs made `decode` reject the snapshot and the
+    /// model answered `-1` without selecting anything.
+    pub fn sources_snapshot_for_rows(&self, rows_json: &QString) -> QString {
+        let Some(parent) = self.rust().uri.as_ref() else {
+            return QString::from("[]");
+        };
+        let Ok(rows) = serde_json::from_str::<Vec<i32>>(&rows_json.to_string()) else {
+            return QString::default();
+        };
+        let mut sources = Vec::with_capacity(rows.len());
+        let mut bytes = 0usize;
+        for row in rows {
+            let Some(entry) = self.entry_at_row(row) else {
+                return QString::default();
+            };
+            let Ok(uri) = child_uri(parent, &entry.name) else {
+                return QString::default();
+            };
+            bytes += uri.as_str().len();
+            if bytes > crate::copy_sources::MAX_BYTES {
+                return QString::default();
+            }
+            sources.push(crate::copy_sources::Source { uri, expected: entry.local_identity });
+        }
+        QString::from(&crate::copy_sources::encode(&sources).unwrap_or_default())
+    }
+}
