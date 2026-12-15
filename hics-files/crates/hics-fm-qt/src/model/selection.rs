@@ -298,6 +298,103 @@ impl qobject::FolderModel {
         self.as_mut().replace_context_ids(&order);
         self.publish_selection(before);
     }
+    pub fn cancel_pattern(self: Pin<&mut Self>) {
+        self.rust().pattern_cancel.cancel();
+    }
+
+    pub fn select_pattern(mut self: Pin<&mut Self>, pattern: &QString, action: i32, tree: bool) {
+        self.as_mut().cancel_pattern();
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.pattern_finished(2);
+            return;
+        };
+        let state = self.rust();
+        if state.busy
+            || state.projecting
+            || state.sorting
+            || state.refreshing
+            || !(0..=2).contains(&action)
+        {
+            self.pattern_finished(2);
+            return;
+        }
+        let order = if tree { self.tree_context_order() } else { self.context_order() };
+        let generation = state.generation;
+        let sensitive = state.filter_case_sensitive;
+        let owner = Arc::clone(&state.selection_context);
+        let revision = owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner).revision();
+        let cancel = CancellationToken::new();
+        self.as_mut().rust_mut().pattern_cancel = cancel.clone();
+        let pattern = pattern.to_string();
+        let qt = self.qt_thread();
+        runtime.spawn_blocking(move || {
+            let result = (|| {
+                let glob = hics_fm_core::NameGlob::compile(&pattern, sensitive).map_err(|_| 1)?;
+                let mut matches = Vec::new();
+                for (encoded, id) in &order {
+                    if cancel.is_cancelled() {
+                        return Err(2);
+                    }
+                    let uri = Uri::parse(encoded).map_err(|_| 2)?;
+                    let name = uri.local_bytes().rsplit(|b| *b == b'/').next().ok_or(2)?;
+                    if glob.matches(&String::from_utf8_lossy(name)).map_err(|_| 2)? {
+                        matches.push((encoded.clone(), *id));
+                    }
+                }
+                Ok(matches)
+            })();
+            if cancel.is_cancelled() {
+                return;
+            }
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if cancel.is_cancelled() {
+                    return;
+                }
+                let matches = match result {
+                    Ok(matches) => matches,
+                    Err(code) => {
+                        model.pattern_finished(code);
+                        return;
+                    },
+                };
+                let state = model.rust();
+                if state.generation != generation
+                    || state.filter_case_sensitive != sensitive
+                    || state.busy
+                    || state.projecting
+                    || state.sorting
+                    || state.refreshing
+                    || !Arc::ptr_eq(&state.selection_context, &owner)
+                    || order
+                        != if tree { model.tree_context_order() } else { model.context_order() }
+                {
+                    model.pattern_finished(2);
+                    return;
+                }
+                let mut selection = owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                if selection.revision() != revision {
+                    drop(selection);
+                    model.pattern_finished(2);
+                    return;
+                }
+                selection.apply_matches(
+                    &matches,
+                    match action {
+                        1 => Some(true),
+                        2 => Some(false),
+                        _ => None,
+                    },
+                );
+                drop(selection);
+                model.as_mut().sync_selection_context();
+                if !cancel.is_cancelled() {
+                    model.pattern_finished(0);
+                }
+            });
+        });
+    }
+
     pub fn invert_selection(self: Pin<&mut Self>) {
         if self.rust().busy || self.rust().projecting {
             return;

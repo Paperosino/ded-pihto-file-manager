@@ -1,4 +1,30 @@
 use super::*;
+
+/// Point at the invalid token in the editor's original text. A size-limit
+/// rejection has no syntax error, so mark the rejected expression as a whole.
+fn regex_error_span(text: &str) -> Option<hics_fm_core::Span> {
+    if text.is_empty() {
+        return None;
+    }
+    if text.len() > 4096 {
+        return Some(0..text.len());
+    }
+    let span = match regex_syntax::Parser::new().parse(text) {
+        Err(regex_syntax::Error::Parse(error)) => *error.span(),
+        Err(regex_syntax::Error::Translate(error)) => *error.span(),
+        _ => return Some(0..text.len()),
+    };
+    let start = span.start.offset;
+    let end = span.end.offset;
+    if start < end {
+        return Some(start..end);
+    }
+    if let Some(ch) = text.get(start..)?.chars().next() {
+        return Some(start..start + ch.len_utf8());
+    }
+    text.char_indices().next_back().map(|(last, _)| last..text.len())
+}
+
 impl qobject::FolderModel {
     pub fn cancel_sort(mut self: Pin<&mut Self>) {
         self.rust().sort_cancellation.cancel();
@@ -226,15 +252,18 @@ impl qobject::FolderModel {
         span: Option<hics_fm_core::Span>,
     ) {
         let Some(span) = span else {
-            // Not every failure points at text: the regex mode is unavailable for the whole
-            // needle, and a normalization failure is not a range inside it.
+            // A normalization failure has no reliable position in the editor.
             self.as_mut().set_filter_error_start(-1);
             self.as_mut().set_filter_error_length(0);
             return;
         };
-        let needle = match hics_fm_unicode::prepare(self.rust().filter.needle()) {
-            Ok(text) => text.original,
-            Err(_) => self.rust().filter.needle().to_owned(),
+        let needle = if self.rust().filter.mode() == hics_fm_core::MatchMode::Regex {
+            self.rust().filter.needle().to_owned()
+        } else {
+            match hics_fm_unicode::prepare(self.rust().filter.needle()) {
+                Ok(text) => text.original,
+                Err(_) => self.rust().filter.needle().to_owned(),
+            }
         };
         // A range that does not land on character boundaries is a programming error, not
         // a user-facing one; it reports -1 rather than truncating a character.
@@ -390,6 +419,8 @@ impl qobject::FolderModel {
                     self.set_error(internal_state("filter_order"));
                     return;
                 }
+                self.as_mut()
+                    .set_filter_candidate_count(i32::try_from(sources.len()).unwrap_or(i32::MAX));
                 self.as_mut().set_filter_error(QString::default());
                 self.as_mut().set_filter_error_span(None);
                 // Filtering changes visibility, not existence: retain hidden identities.
@@ -403,7 +434,9 @@ impl qobject::FolderModel {
                     (hics_fm_core::FilterError::QueryParse { code, .. }, Some((_, span))) => {
                         (query_error_code(*code), Some(span))
                     },
-                    (hics_fm_core::FilterError::InvalidRegex, _) => ("filter_invalid_regex", None),
+                    (hics_fm_core::FilterError::InvalidRegex, _) => {
+                        ("filter_invalid_regex", regex_error_span(self.rust().filter.needle()))
+                    },
                     (hics_fm_core::FilterError::InvalidGlob, _) => ("filter_invalid_glob", None),
                     _ => ("filter_normalization_failed", None),
                 };
@@ -559,5 +592,22 @@ impl qobject::FolderModel {
         self.as_mut().set_secondary_sort(state.secondary_sort);
         self.as_mut().set_show_hidden(state.show_hidden);
         self.as_mut().set_sort_descending(state.sort_descending);
+    }
+}
+
+#[cfg(test)]
+mod pattern_tests {
+    use super::*;
+    #[test]
+    fn regex_range_uses_source_bytes_even_after_unicode_prefix() {
+        let needle = "я😺(";
+        assert_eq!(regex_error_span(needle), Some(6..7), "unclosed group after a surrogate pair");
+        assert_eq!(regex_error_span("["), Some(0..1), "empty class");
+        let long = "a".repeat(4097);
+        assert_eq!(
+            regex_error_span(&long),
+            Some(0..long.len()),
+            "budget rejection covers expression"
+        );
     }
 }

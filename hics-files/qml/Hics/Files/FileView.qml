@@ -1293,6 +1293,7 @@ FocusScope {
     /// Space: preview the entry without launching anything (REQ-SEL-015).
     signal quickViewRequested(int row)
     /// Ctrl+K: open the filter bar (REQ-KBD §7).
+    signal patternRequested()
     signal filterRequested()
     /// A pointer press landed inside; the window uses it to pick the active panel.
     signal activated()
@@ -2115,6 +2116,15 @@ FocusScope {
             return
         }
         if (typeInput.inputMethodComposing && event.key !== Qt.Key_Escape) { event.accepted = false; return }
+        if (event.key === Qt.Key_S && event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier)
+                && !root.externalModalOpen) {
+            event.accepted = true
+            if (!event.isAutoRepeat) {
+                root.clearTypeAhead()
+                root.patternRequested()
+            }
+            return
+        }
         if (event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier
                 && !typeInput.text.length && !root.externalModalOpen && !event.isAutoRepeat) {
             root.batchUndoRequested()

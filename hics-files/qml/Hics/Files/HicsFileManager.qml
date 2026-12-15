@@ -83,7 +83,7 @@ ApplicationWindow {
     /// The folder the second panel opens on.
     property string secondaryLocation: ""
     /// Any modal anywhere in the window, for the panels' popup suppression.
-    readonly property bool otherModalOpen: undoConflict.visible || properties.visible || riskDialog.visible
+    readonly property bool otherModalOpen: patternDialog.visible || undoConflict.visible || properties.visible || riskDialog.visible
         || recoveryDialog.visible || copyDialog.visible || copyReport.visible || batchRenameDialog.visible || searchDialog.visible || storageDialog.visible
         || permanentDelete.visible || trashPanel.visible || moveDialog.visible
         || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen
@@ -780,6 +780,7 @@ ApplicationWindow {
                         palette.highlightedText: Theme.mOnSurface
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
                         MenuItem { text: qsTr("Select all"); onTriggered: activeFileView.selectAllVisible() }
+                        MenuItem { objectName: "selectPatternAction"; text: qsTr("Select by pattern…"); enabled: activeFileView.entryCount > 0 && !folder.busy; onTriggered: patternDialog.begin() }
                         MenuItem { objectName: "invertSelectionAction"; text: qsTr("Invert selection"); enabled: folder.count > 0 && !folder.busy; onTriggered: activeFileView.invertVisibleSelection() }
                         MenuItem { text: qsTr("Deselect"); enabled: activeFileView.retainedSelectionCount > 0; onTriggered: activeFileView.clearVisibleSelection() }
                     }
@@ -1225,6 +1226,7 @@ ApplicationWindow {
             onPasteRequested: window.pasteFiles(view)
             onCopyToRequested: window.showCopyDialogFor(view)
             onMoveToRequested: window.showMoveDialogFor(view)
+            onPatternRequested: patternDialog.begin()
             onFilterRequested: window.openFilterFor(true)
             onQuickViewRequested: row => {
                 const uri = view.activeDirectoryModel.rowUri(row)
@@ -1296,6 +1298,7 @@ ApplicationWindow {
                     onPasteRequested: window.pasteFiles(secondaryView)
                     onCopyToRequested: window.showCopyDialogFor(secondaryView)
                     onMoveToRequested: window.showMoveDialogFor(secondaryView)
+                    onPatternRequested: patternDialog.begin()
                     onFilterRequested: window.openFilterFor(false)
                     onPermanentDeleteRequested: window.showPermanentDeleteFor(secondaryView)
                     onPropertiesRequested: row => {
@@ -1615,6 +1618,142 @@ ApplicationWindow {
             primaryFolder.refreshDirectory(directory)
             if (view.activeDirectoryModel !== primaryFolder) view.activeDirectoryModel.refreshDirectory(directory)
             if (secondaryLoader.item) secondaryLoader.item.fileView.activeDirectoryModel.refreshDirectory(directory)
+        }
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+S"
+        autoRepeat: false
+        enabled: !window.anyModalOpen && window.activeFileView.activeFocus && !window.activeFileView.newFolderEditing && !window.activeFileView.typeAheadComposing && !address.inputMethodComposing
+        onActivated: patternDialog.begin()
+    }
+    Dialog {
+        id: patternDialog
+        objectName: "patternDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(484, parent.width - Theme.space2XL)
+        padding: Theme.spaceL
+        modal: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        property var source: null
+        property bool tree: false
+        property int action: 0
+        property int failure: 0
+        property bool pending: false
+        function begin() {
+            if (visible || window.anyModalOpen) return
+            source = window.activeFileView.activeDirectoryModel
+            tree = window.activeFileView.treeActive
+            failure = 0
+            action = 0
+            patternText.text = "*"
+            open()
+        }
+        function submit() {
+            if (pending || !patternText.text.length || patternText.inputMethodComposing) return
+            if (source !== window.activeFileView.activeDirectoryModel || tree !== window.activeFileView.treeActive) {
+                failure = 2
+                return
+            }
+            pending = true
+            failure = 0
+            source.selectPattern(patternText.text, action, tree)
+        }
+        onOpened: { patternText.forceActiveFocus(); patternText.selectAll() }
+        onClosed: {
+            if (source) source.cancelPattern()
+            source = null
+            pending = false
+            window.activeFileView.forceActiveFocus()
+        }
+        Connections {
+            target: patternDialog.source
+            function onPatternFinished(status) {
+                patternDialog.pending = false
+                patternDialog.failure = status
+                if (!status) patternDialog.close()
+                else patternText.forceActiveFocus()
+            }
+        }
+        background: Rectangle {
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusLarge
+            border.color: Theme.outlineVariant
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceM
+            Label {
+                text: qsTr("Select by pattern")
+                color: Theme.mOnSurface
+                font.pixelSize: Theme.fontLarge
+                font.family: Theme.fontFamily
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
+            TextField {
+                id: patternText
+                objectName: "selectionPattern"
+                Layout.fillWidth: true
+                Accessible.name: qsTr("File name pattern")
+                Accessible.description: patternNote.text
+                readOnly: patternDialog.pending
+                maximumLength: 4096
+                selectByMouse: true
+                padding: Theme.spaceM
+                color: Theme.mOnSurface
+                font.family: Theme.fontFamily
+                selectionColor: Theme.primaryContainer
+                selectedTextColor: Theme.mOnPrimaryContainer
+                background: Rectangle {
+                    color: Theme.surfaceContainer
+                    radius: Theme.radiusMedium
+                    border.width: patternText.activeFocus ? 2 : 1
+                    border.color: patternDialog.failure ? Theme.mError : patternText.activeFocus ? Theme.primary : Theme.outlineVariant
+                }
+                onTextEdited: patternDialog.failure = 0
+                onAccepted: patternDialog.submit()
+            }
+            Label {
+                id: patternNote
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: patternDialog.failure ? Theme.mError : Theme.mOnSurfaceVariant
+                text: patternDialog.failure === 1 ? qsTr("Check the pattern. The selection has not changed.")
+                    : patternDialog.failure === 2 ? qsTr("The file list changed. Try again.")
+                    : qsTr("Examples: *.txt, photo-?.{jpg,png}, [a-z]*")
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: width < Theme.space2XL * 12 ? 1 : 3
+                columnSpacing: Theme.spaceXS
+                rowSpacing: Theme.spaceXS
+                Repeater {
+                    model: [qsTr("Replace selection"), qsTr("Add"), qsTr("Subtract")]
+                    delegate: ToolbarButton {
+                        required property int index
+                        required property string modelData
+                        objectName: "patternOption" + index
+                        text: modelData
+                        checked: patternDialog.action === index
+                        enabled: !patternDialog.pending
+                        wrapText: true
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: index === 0 ? 160 : 96
+                        onClicked: patternDialog.action = index
+                    }
+                }
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                ToolbarButton { text: qsTr("Cancel"); onClicked: patternDialog.close() }
+                ToolbarButton {
+                    objectName: "patternApply"
+                    text: qsTr("Select")
+                    symbol: "check"
+                    enabled: !patternDialog.pending && patternText.text.length > 0
+                    onClicked: patternDialog.submit()
+                }
+            }
         }
     }
     Dialog {

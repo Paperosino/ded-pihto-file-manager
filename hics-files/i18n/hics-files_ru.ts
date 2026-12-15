@@ -830,6 +830,11 @@
     <context>
         <name>FilterBar</name>
         <message>
+            <source>%1 of %2</source>
+            <extracomment>Number of visible entries followed by the total in the folder.</extracomment>
+            <translation>%1 из %2</translation>
+        </message>
+        <message>
             <source>Filter by name…</source>
             <translation>Фильтр по имени…</translation>
         </message>
@@ -1030,6 +1035,46 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Select by pattern…</source>
+            <translation>Выделить по шаблону…</translation>
+        </message>
+        <message>
+            <source>Select by pattern</source>
+            <translation>Выделить по шаблону</translation>
+        </message>
+        <message>
+            <source>File name pattern</source>
+            <translation>Шаблон имени файла</translation>
+        </message>
+        <message>
+            <source>Check the pattern. The selection has not changed.</source>
+            <translation>Проверьте шаблон. Выделение не изменилось.</translation>
+        </message>
+        <message>
+            <source>The file list changed. Try again.</source>
+            <translation>Список файлов изменился. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Examples: *.txt, photo-?.{jpg,png}, [a-z]*</source>
+            <translation>Примеры: *.txt, фото-?.{jpg,png}, [а-я]*</translation>
+        </message>
+        <message>
+            <source>Replace selection</source>
+            <translation>Заменить выделение</translation>
+        </message>
+        <message>
+            <source>Add</source>
+            <translation>Добавить</translation>
+        </message>
+        <message>
+            <source>Subtract</source>
+            <translation>Вычесть</translation>
+        </message>
+        <message>
+            <source>Select</source>
+            <translation>Выделить</translation>
+        </message>
         <message>
             <source>Original name is in use</source>
             <translation>Исходное имя занято</translation>
@@ -3331,6 +3376,10 @@ Details: %2</source>
     </context>
     <context>
         <name>SearchDialog</name>
+        <message>
+            <source>Searching by name without the index. Results may be incomplete.</source>
+            <translation>Поиск по имени без индекса. Результаты могут быть неполными.</translation>
+        </message>
         <message numerus="yes">
             <source>Search incomplete. Access denied for %Ln items.</source>
             <translation>

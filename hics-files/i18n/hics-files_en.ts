@@ -818,6 +818,11 @@
     <context>
         <name>FilterBar</name>
         <message>
+            <source>%1 of %2</source>
+            <extracomment>Number of visible entries followed by the total in the folder.</extracomment>
+            <translation>%1 of %2</translation>
+        </message>
+        <message>
             <source>Filter by name…</source>
             <translation>Filter by name…</translation>
         </message>
@@ -1017,6 +1022,46 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Select by pattern…</source>
+            <translation>Select by pattern…</translation>
+        </message>
+        <message>
+            <source>Select by pattern</source>
+            <translation>Select by pattern</translation>
+        </message>
+        <message>
+            <source>File name pattern</source>
+            <translation>File name pattern</translation>
+        </message>
+        <message>
+            <source>Check the pattern. The selection has not changed.</source>
+            <translation>Check the pattern. The selection has not changed.</translation>
+        </message>
+        <message>
+            <source>The file list changed. Try again.</source>
+            <translation>The file list changed. Try again.</translation>
+        </message>
+        <message>
+            <source>Examples: *.txt, photo-?.{jpg,png}, [a-z]*</source>
+            <translation>Examples: *.txt, photo-?.{jpg,png}, [a-z]*</translation>
+        </message>
+        <message>
+            <source>Replace selection</source>
+            <translation>Replace selection</translation>
+        </message>
+        <message>
+            <source>Add</source>
+            <translation>Add</translation>
+        </message>
+        <message>
+            <source>Subtract</source>
+            <translation>Subtract</translation>
+        </message>
+        <message>
+            <source>Select</source>
+            <translation>Select</translation>
+        </message>
         <message>
             <source>Original name is in use</source>
             <translation>Original name is in use</translation>
@@ -3294,6 +3339,10 @@ Details: %2</translation>
     </context>
     <context>
         <name>SearchDialog</name>
+        <message>
+            <source>Searching by name without the index. Results may be incomplete.</source>
+            <translation>Searching by name without the index. Results may be incomplete.</translation>
+        </message>
         <message numerus="yes">
             <source>Search incomplete. Access denied for %Ln items.</source>
             <translation>

@@ -271,6 +271,17 @@ Item {
             onActivated: bar.applyNow()
         }
         Label {
+            objectName: "filterResultCount"
+            visible: !bar.directoryModel.filterError.length && needle.text.length > 0
+            Layout.maximumWidth: bar.width / 4
+            elide: Text.ElideRight
+            //: Number of visible entries followed by the total in the folder.
+            text: qsTr("%1 of %2").arg(Format.number(bar.directoryModel.count)).arg(Format.number(bar.directoryModel.filterCandidateCount))
+            color: Theme.mOnSurfaceVariant
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSmall
+        }
+        Label {
             objectName: "filterError"
             Layout.maximumWidth: bar.width / 3
             wrapMode: Text.Wrap

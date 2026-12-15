@@ -122,6 +122,14 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>Total data size unknown</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóţáĺ đáţá šížé úńķńóŵń········</translation>
+        </message>
+        <message>
+            <source>Data to copy: %1</source>
+            <translation>Ĥíĉš Fíĺéš: Đáţá ţó ĉóṕý: %1·····</translation>
+        </message>
+        <message>
             <source>Copy to folder</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóṕý ţó ƒóĺđéŕ····</translation>
         </message>
@@ -129,9 +137,13 @@
             <source>unknown</source>
             <translation>Ĥíĉš Fíĺéš: úńķńóŵń··</translation>
         </message>
-        <message>
-            <source>Selected: %1</source>
-            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1····</translation>
+        <message numerus="yes">
+            <source>Selected: %Ln</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %Ĺń····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %Ĺń····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %Ĺń····</numerusform>
+            </translation>
         </message>
         <message>
             <source>Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run.</source>
@@ -233,9 +245,17 @@
             <source>Waiting for confirmation</source>
             <translation>Ĥíĉš Fíĺéš: Ŵáíţíńĝ ƒóŕ ĉóńƒíŕmáţíóń········</translation>
         </message>
+        <message numerus="yes">
+            <source>Sources checked: %1 of %Ln</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Šóúŕĉéš ĉĥéĉķéđ: %1 óƒ %Ĺń·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šóúŕĉéš ĉĥéĉķéđ: %1 óƒ %Ĺń·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šóúŕĉéš ĉĥéĉķéđ: %1 óƒ %Ĺń·········</numerusform>
+            </translation>
+        </message>
         <message>
-            <source>Sources checked: %1 of %2</source>
-            <translation>Ĥíĉš Fíĺéš: Šóúŕĉéš ĉĥéĉķéđ: %1 óƒ %2········</translation>
+            <source>Direct write interrupted. Confirmed data: %1. Check the destination for an incomplete file: %2</source>
+            <translation>Ĥíĉš Fíĺéš: Đíŕéĉţ ŵŕíţé íńţéŕŕúṕţéđ. Ĉóńƒíŕméđ đáţá: %1. Ĉĥéĉķ ţĥé đéšţíńáţíóń ƒóŕ áń íńĉómṕĺéţé ƒíĺé: %2································</translation>
         </message>
         <message numerus="yes">
             <source>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</source>
@@ -245,9 +265,13 @@
                 <numerusform>Ĥíĉš Fíĺéš: %n ƒíĺé(š) ŵéŕé ŵŕíţţéń ŵíţĥóúţ á šţáĝíńĝ ĉóṕý áńđ máý ƀé íńĉómṕĺéţé íƒ ţĥé ĉóṕý ŵáš íńţéŕŕúṕţéđ.·································</numerusform>
             </translation>
         </message>
-        <message>
-            <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</source>
-            <translation>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ %1 óƒ %2 · Ĉóṕíéđ %3 · Éŕŕóŕš %4 · Ŵáŕńíńĝš %5 · %6·····················</translation>
+        <message numerus="yes">
+            <source>Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ %1 óƒ %Ĺń · Ĉóṕíéđ %2 · Éŕŕóŕš %3 · Ŵáŕńíńĝš %4 · %5·····················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ %1 óƒ %Ĺń · Ĉóṕíéđ %2 · Éŕŕóŕš %3 · Ŵáŕńíńĝš %4 · %5·····················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ %1 óƒ %Ĺń · Ĉóṕíéđ %2 · Éŕŕóŕš %3 · Ŵáŕńíńĝš %4 · %5·····················</numerusform>
+            </translation>
         </message>
         <message>
             <source>Copying folder contents and preserving metadata… Detailed tree progress is not available yet.</source>
@@ -290,8 +314,8 @@
             <translation>Ĥíĉš Fíĺéš: Ńóţ éńóúĝĥ ƒŕéé šṕáĉé ƒóŕ á šáƒé ĉóṕý: %1 ńééđéđ, %2 áṽáíĺáƀĺé. Ţĥé ĉóṕý ŵíĺĺ ŵŕíţé đíŕéĉţĺý áńđ áń íńţéŕŕúṕţíóń ĉáń ĺéáṽé á ṕáŕţíáĺ ƒíĺé. Ĉóńţíńúé?···················································</translation>
         </message>
         <message>
-            <source>Free space could not be measured. The copy will write directly, which is not safe against interruption. Continue?</source>
-            <translation>Ĥíĉš Fíĺéš: Ƒŕéé šṕáĉé ĉóúĺđ ńóţ ƀé méášúŕéđ. Ţĥé ĉóṕý ŵíĺĺ ŵŕíţé đíŕéĉţĺý, ŵĥíĉĥ íš ńóţ šáƒé áĝáíńšţ íńţéŕŕúṕţíóń. Ĉóńţíńúé?·······································</translation>
+            <source>Copy stopped because free space could not be measured.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý šţóṕṕéđ ƀéĉáúšé ƒŕéé šṕáĉé ĉóúĺđ ńóţ ƀé méášúŕéđ.··················</translation>
         </message>
         <message>
             <source>The size of every file could not be determined, so free space is no guarantee. Continue?</source>
@@ -332,6 +356,42 @@
         <message>
             <source>Minimize</source>
             <translation>Ĥíĉš Fíĺéš: Míńímížé··</translation>
+        </message>
+        <message>
+            <source>Keep both for all conflicts</source>
+            <translation>Ĥíĉš Fíĺéš: Ķééṕ ƀóţĥ ƒóŕ áĺĺ ĉóńƒĺíĉţš·········</translation>
+        </message>
+        <message>
+            <source>Conflict count unavailable</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńƒĺíĉţ ĉóúńţ úńáṽáíĺáƀĺé·········</translation>
+        </message>
+        <message>
+            <source>Checking for conflicts…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķíńĝ ƒóŕ ĉóńƒĺíĉţš…········</translation>
+        </message>
+        <message numerus="yes">
+            <source>Remaining name conflicts: %n</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Ŕémáíńíńĝ ńámé ĉóńƒĺíĉţš: %n·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ŕémáíńíńĝ ńámé ĉóńƒĺíĉţš: %n·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ŕémáíńíńĝ ńámé ĉóńƒĺíĉţš: %n·········</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>Name conflicts if copied now: %n</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Ńámé ĉóńƒĺíĉţš íƒ ĉóṕíéđ ńóŵ: %n···········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ńámé ĉóńƒĺíĉţš íƒ ĉóṕíéđ ńóŵ: %n···········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ńámé ĉóńƒĺíĉţš íƒ ĉóṕíéđ ńóŵ: %n···········</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>Not processed: %n</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Ńóţ ṕŕóĉéššéđ: %n·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ńóţ ṕŕóĉéššéđ: %n·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ńóţ ṕŕóĉéššéđ: %n·····</numerusform>
+            </translation>
         </message>
     </context>
     <context>
@@ -404,9 +464,13 @@
             <source>Saving file capabilities is denied by the current permissions.</source>
             <translation>Ĥíĉš Fíĺéš: Šáṽíńĝ ƒíĺé ĉáṕáƀíĺíţíéš íš đéńíéđ ƀý ţĥé ĉúŕŕéńţ ṕéŕmíššíóńš.·····················</translation>
         </message>
-        <message>
-            <source>Tree steps completed: %1</source>
-            <translation>Ĥíĉš Fíĺéš: Ţŕéé šţéṕš ĉómṕĺéţéđ: %1········</translation>
+        <message numerus="yes">
+            <source>Tree steps completed: %Ln</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Ţŕéé šţéṕš ĉómṕĺéţéđ: %Ĺń········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ţŕéé šţéṕš ĉómṕĺéţéđ: %Ĺń········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ţŕéé šţéṕš ĉómṕĺéţéđ: %Ĺń········</numerusform>
+            </translation>
         </message>
         <message>
             <source>The first 25 steps are shown. The full list is in the saved JSON report.</source>
@@ -432,9 +496,13 @@
             <source>Copy finished.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóṕý ƒíńíšĥéđ.····</translation>
         </message>
-        <message>
-            <source>Copied: %1 · Errors: %2 · Warnings: %3 · Not processed: %4</source>
-            <translation>Ĥíĉš Fíĺéš: Ĉóṕíéđ: %1 · Éŕŕóŕš: %2 · Ŵáŕńíńĝš: %3 · Ńóţ ṕŕóĉéššéđ: %4····················</translation>
+        <message numerus="yes">
+            <source>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕíéđ: %Ĺń · Éŕŕóŕš: %1 · Ŵáŕńíńĝš: %2 · Ńóţ ṕŕóĉéššéđ: %3····················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕíéđ: %Ĺń · Éŕŕóŕš: %1 · Ŵáŕńíńĝš: %2 · Ńóţ ṕŕóĉéššéđ: %3····················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕíéđ: %Ĺń · Éŕŕóŕš: %1 · Ŵáŕńíńĝš: %2 · Ńóţ ṕŕóĉéššéđ: %3····················</numerusform>
+            </translation>
         </message>
         <message>
             <source>The last available report. It stays available after the dialog closes until the next job finishes. A saved report can be loaded from the operation journal after a restart.</source>
@@ -488,9 +556,13 @@
             <source>Search…</source>
             <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ…··</translation>
         </message>
-        <message>
-            <source>Page %1 of %2 · Total: %3</source>
-            <translation>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %2 · Ţóţáĺ: %3········</translation>
+        <message numerus="yes">
+            <source>Page %1 of %2 · Total: %Ln</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %2 · Ţóţáĺ: %Ĺń·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %2 · Ţóţáĺ: %Ĺń·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %2 · Ţóţáĺ: %Ĺń·········</numerusform>
+            </translation>
         </message>
         <message>
             <source>Next</source>
@@ -524,6 +596,10 @@
     <context>
         <name>FileDelegate</name>
         <message>
+            <source>On disk: %1</source>
+            <translation>Ĥíĉš Fíĺéš: Óń đíšķ: %1···</translation>
+        </message>
+        <message>
             <source>modified %1</source>
             <translation>Ĥíĉš Fíĺéš: móđíƒíéđ %1···</translation>
         </message>
@@ -543,9 +619,13 @@
             <source>%1 (%2 bytes)</source>
             <translation>Ĥíĉš Fíĺéš: %1 (%2 ƀýţéš)····</translation>
         </message>
-        <message>
-            <source>%1 · %2 links</source>
-            <translation>Ĥíĉš Fíĺéš: %1 · %2 ĺíńķš····</translation>
+        <message numerus="yes">
+            <source>%1 · %Ln links</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: %1 · %Ĺń ĺíńķš····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %1 · %Ĺń ĺíńķš····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %1 · %Ĺń ĺíńķš····</numerusform>
+            </translation>
         </message>
         <message>
             <source>File</source>
@@ -582,6 +662,10 @@
     </context>
     <context>
         <name>FileView</name>
+        <message>
+            <source>on disk</source>
+            <translation>Ĥíĉš Fíĺéš: óń đíšķ··</translation>
+        </message>
         <message>
             <source>size</source>
             <translation>Ĥíĉš Fíĺéš: šížé·</translation>
@@ -745,6 +829,11 @@
     </context>
     <context>
         <name>FilterBar</name>
+        <message>
+            <source>%1 of %2</source>
+            <extracomment>Number of visible entries followed by the total in the folder.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 óƒ %2··</translation>
+        </message>
         <message>
             <source>Filter by name…</source>
             <translation>Ĥíĉš Fíĺéš: Ƒíĺţéŕ ƀý ńámé…·····</translation>
@@ -915,9 +1004,13 @@
             <source>Properties</source>
             <translation>Ĥíĉš Fíĺéš: Ṕŕóṕéŕţíéš···</translation>
         </message>
-        <message>
-            <source>%1 of %2</source>
-            <translation>Ĥíĉš Fíĺéš: %1 óƒ %2··</translation>
+        <message numerus="yes">
+            <source>%1 of %Ln</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: %1 óƒ %Ĺń···</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %1 óƒ %Ĺń···</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %1 óƒ %Ĺń···</numerusform>
+            </translation>
         </message>
         <message>
             <source>Retry thumbnail</source>
@@ -942,6 +1035,78 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Select by pattern…</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ ƀý ṕáţţéŕń…······</translation>
+        </message>
+        <message>
+            <source>Select by pattern</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ ƀý ṕáţţéŕń·····</translation>
+        </message>
+        <message>
+            <source>File name pattern</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ńámé ṕáţţéŕń·····</translation>
+        </message>
+        <message>
+            <source>Check the pattern. The selection has not changed.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé ṕáţţéŕń. Ţĥé šéĺéĉţíóń ĥáš ńóţ ĉĥáńĝéđ.·················</translation>
+        </message>
+        <message>
+            <source>The file list changed. Try again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ƒíĺé ĺíšţ ĉĥáńĝéđ. Ţŕý áĝáíń.···········</translation>
+        </message>
+        <message>
+            <source>Examples: *.txt, photo-?.{jpg,png}, [a-z]*</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋámṕĺéš: *.ţẋţ, ṕĥóţó-?.{ĵṕĝ,ṕńĝ}, [á-ž]*··············</translation>
+        </message>
+        <message>
+            <source>Replace selection</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕĺáĉé šéĺéĉţíóń·····</translation>
+        </message>
+        <message>
+            <source>Add</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđ·</translation>
+        </message>
+        <message>
+            <source>Subtract</source>
+            <translation>Ĥíĉš Fíĺéš: Šúƀţŕáĉţ··</translation>
+        </message>
+        <message>
+            <source>Select</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ··</translation>
+        </message>
+        <message>
+            <source>Original name is in use</source>
+            <translation>Ĥíĉš Fíĺéš: Óŕíĝíńáĺ ńámé íš íń úšé········</translation>
+        </message>
+        <message>
+            <source>Both items were kept. Free the original name and try undo again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓóţĥ íţémš ŵéŕé ķéṕţ. Ƒŕéé ţĥé óŕíĝíńáĺ ńámé áńđ ţŕý úńđó áĝáíń.······················</translation>
+        </message>
+        <message>
+            <source>Try again</source>
+            <translation>Ĥíĉš Fíĺéš: Ţŕý áĝáíń···</translation>
+        </message>
+        <message>
+            <source>Details table</source>
+            <translation>Ĥíĉš Fíĺéš: Đéţáíĺš ţáƀĺé····</translation>
+        </message>
+        <message>
+            <source>on disk</source>
+            <translation>Ĥíĉš Fíĺéš: óń đíšķ··</translation>
+        </message>
+        <message>
+            <source>On disk</source>
+            <translation>Ĥíĉš Fíĺéš: Óń đíšķ··</translation>
+        </message>
+        <message>
+            <source>Remember view for this folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕémémƀéŕ ṽíéŵ ƒóŕ ţĥíš ƒóĺđéŕ··········</translation>
+        </message>
+        <message>
+            <source>Use this view by default</source>
+            <translation>Ĥíĉš Fíĺéš: Úšé ţĥíš ṽíéŵ ƀý đéƒáúĺţ········</translation>
+        </message>
         <message>
             <source>Select only the name when renaming files</source>
             <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ óńĺý ţĥé ńámé ŵĥéń ŕéńámíńĝ ƒíĺéš··············</translation>
@@ -1166,9 +1331,13 @@
             <source>Reading clipboard…</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéáđíńĝ ĉĺíṕƀóáŕđ…······</translation>
         </message>
-        <message>
-            <source>Paste: %1 of %2</source>
-            <translation>Ĥíĉš Fíĺéš: Ṕášţé: %1 óƒ %2·····</translation>
+        <message numerus="yes">
+            <source>Paste: %1 of %Ln</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕášţé: %1 óƒ %Ĺń·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕášţé: %1 óƒ %Ĺń·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕášţé: %1 óƒ %Ĺń·····</numerusform>
+            </translation>
         </message>
         <message>
             <source>Cancel</source>
@@ -1194,13 +1363,21 @@
             <source>Refreshing folder…</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéƒŕéšĥíńĝ ƒóĺđéŕ…······</translation>
         </message>
-        <message>
-            <source>Selected: %1 of %2 · auto-refresh by polling</source>
-            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %2 · áúţó-ŕéƒŕéšĥ ƀý ṕóĺĺíńĝ···············</translation>
+        <message numerus="yes">
+            <source>Selected: %1 of %Ln · auto-refresh by polling</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ĺń · áúţó-ŕéƒŕéšĥ ƀý ṕóĺĺíńĝ···············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ĺń · áúţó-ŕéƒŕéšĥ ƀý ṕóĺĺíńĝ···············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ĺń · áúţó-ŕéƒŕéšĥ ƀý ṕóĺĺíńĝ···············</numerusform>
+            </translation>
         </message>
-        <message>
-            <source>Selected: %1 of %2</source>
-            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %2······</translation>
+        <message numerus="yes">
+            <source>Selected: %1 of %Ln</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ĺń······</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ĺń······</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ĺń······</numerusform>
+            </translation>
         </message>
         <message>
             <source>modified %1</source>
@@ -1354,9 +1531,13 @@
             <source>View settings error details</source>
             <translation>Ĥíĉš Fíĺéš: Ṽíéŵ šéţţíńĝš éŕŕóŕ đéţáíĺš·········</translation>
         </message>
-        <message>
-            <source>Selected outside this view: %1. Actions affect visible selected items only.</source>
-            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţéđ óúţšíđé ţĥíš ṽíéŵ: %1. Áĉţíóńš áƒƒéĉţ ṽíšíƀĺé šéĺéĉţéđ íţémš óńĺý.··························</translation>
+        <message numerus="yes">
+            <source>Selected outside this view: %Ln. Actions affect visible selected items only.</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ óúţšíđé ţĥíš ṽíéŵ: %Ĺń. Áĉţíóńš áƒƒéĉţ ṽíšíƀĺé šéĺéĉţéđ íţémš óńĺý.··························</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ óúţšíđé ţĥíš ṽíéŵ: %Ĺń. Áĉţíóńš áƒƒéĉţ ṽíšíƀĺé šéĺéĉţéđ íţémš óńĺý.··························</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ óúţšíđé ţĥíš ṽíéŵ: %Ĺń. Áĉţíóńš áƒƒéĉţ ṽíšíƀĺé šéĺéĉţéđ íţémš óńĺý.··························</numerusform>
+            </translation>
         </message>
         <message>
             <source>Clear all selection</source>
@@ -1394,17 +1575,49 @@
             <source>Close other panel: %1</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺóšé óţĥéŕ ṕáńéĺ: %1·······</translation>
         </message>
-        <message>
-            <source>Copying %1 of %2 · Show details</source>
-            <translation>Ĥíĉš Fíĺéš: Ĉóṕýíńĝ %1 óƒ %2 · Šĥóŵ đéţáíĺš··········</translation>
+        <message numerus="yes">
+            <source>Copying %1 of %Ln · Show details</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕýíńĝ %1 óƒ %Ĺń · Šĥóŵ đéţáíĺš···········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕýíńĝ %1 óƒ %Ĺń · Šĥóŵ đéţáíĺš···········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕýíńĝ %1 óƒ %Ĺń · Šĥóŵ đéţáíĺš···········</numerusform>
+            </translation>
         </message>
         <message>
             <source>Copy report · Show details</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóṕý ŕéṕóŕţ · Šĥóŵ đéţáíĺš·········</translation>
         </message>
+        <message>
+            <source>Owner column</source>
+            <translation>Ĥíĉš Fíĺéš: Óŵńéŕ ĉóĺúmń····</translation>
+        </message>
+        <message>
+            <source>Link target column</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺíńķ ţáŕĝéţ ĉóĺúmń······</translation>
+        </message>
+        <message numerus="yes">
+            <source>Processed: %Ln · Not processed: %1 · Failed: %2</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ: %Ĺń · Ńóţ ṕŕóĉéššéđ: %1 · Ƒáíĺéđ: %2················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ: %Ĺń · Ńóţ ṕŕóĉéššéđ: %1 · Ƒáíĺéđ: %2················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ: %Ĺń · Ńóţ ṕŕóĉéššéđ: %1 · Ƒáíĺéđ: %2················</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>Processing %n items</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššíńĝ %n íţémš······</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššíńĝ %n íţémš······</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššíńĝ %n íţémš······</numerusform>
+            </translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
+        <message>
+            <source>On disk</source>
+            <translation>Ĥíĉš Fíĺéš: Óń đíšķ··</translation>
+        </message>
         <message>
             <source>Name</source>
             <translation>Ĥíĉš Fíĺéš: Ńámé·</translation>
@@ -1420,6 +1633,14 @@
         <message>
             <source>Type</source>
             <translation>Ĥíĉš Fíĺéš: Ţýṕé·</translation>
+        </message>
+        <message>
+            <source>Owner</source>
+            <translation>Ĥíĉš Fíĺéš: Óŵńéŕ·</translation>
+        </message>
+        <message>
+            <source>Link target</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺíńķ ţáŕĝéţ···</translation>
         </message>
     </context>
     <context>
@@ -1566,9 +1787,13 @@
     </context>
     <context>
         <name>PermanentDeleteDialog</name>
-        <message>
-            <source>%1 and %2 more</source>
-            <translation>Ĥíĉš Fíĺéš: %1 áńđ %2 móŕé····</translation>
+        <message numerus="yes">
+            <source>%1 and %Ln more</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: %1 áńđ %Ĺń móŕé·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %1 áńđ %Ĺń móŕé·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %1 áńđ %Ĺń móŕé·····</numerusform>
+            </translation>
         </message>
         <message>
             <source>Delete permanently?</source>
@@ -1964,9 +2189,13 @@
             <source>Previous</source>
             <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš··</translation>
         </message>
-        <message>
-            <source>Shown: %1 of %2</source>
-            <translation>Ĥíĉš Fíĺéš: Šĥóŵń: %1 óƒ %2·····</translation>
+        <message numerus="yes">
+            <source>Shown: %1 of %Ln</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Šĥóŵń: %1 óƒ %Ĺń·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šĥóŵń: %1 óƒ %Ĺń·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šĥóŵń: %1 óƒ %Ĺń·····</numerusform>
+            </translation>
         </message>
         <message>
             <source>Next</source>
@@ -2012,9 +2241,13 @@
             <source>Rename</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéńámé··</translation>
         </message>
-        <message>
-            <source>Steps written: %1. Outcome not confirmed.</source>
-            <translation>Ĥíĉš Fíĺéš: Šţéṕš ŵŕíţţéń: %1. Óúţĉómé ńóţ ĉóńƒíŕméđ.··············</translation>
+        <message numerus="yes">
+            <source>Steps written: %Ln. Outcome not confirmed.</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Šţéṕš ŵŕíţţéń: %Ĺń. Óúţĉómé ńóţ ĉóńƒíŕméđ.··············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šţéṕš ŵŕíţţéń: %Ĺń. Óúţĉómé ńóţ ĉóńƒíŕméđ.··············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šţéṕš ŵŕíţţéń: %Ĺń. Óúţĉómé ńóţ ĉóńƒíŕméđ.··············</numerusform>
+            </translation>
         </message>
         <message>
             <source>Recovery claim recorded before restore: %1</source>
@@ -2291,6 +2524,12 @@ Retained location: %3
 %4···················································</translation>
         </message>
         <message>
+            <source>Move stopped. Hard link preservation could not be confirmed. The source was kept at %1. Check the partial copy at %2.
+%3</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé šţóṕṕéđ. Ĥáŕđ ĺíńķ ṕŕéšéŕṽáţíóń ĉóúĺđ ńóţ ƀé ĉóńƒíŕméđ. Ţĥé šóúŕĉé ŵáš ķéṕţ áţ %1. Ĉĥéĉķ ţĥé ṕáŕţíáĺ ĉóṕý áţ %2.
+%3··········································</translation>
+        </message>
+        <message>
             <source>The move was not completed. Check the source and destination before retrying.
 %1</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥé móṽé ŵáš ńóţ ĉómṕĺéţéđ. Ĉĥéĉķ ţĥé šóúŕĉé áńđ đéšţíńáţíóń ƀéƒóŕé ŕéţŕýíńĝ.
@@ -2327,8 +2566,8 @@ Last observed location: %2
 %3·······················································</translation>
         </message>
         <message>
-            <source>Regular expressions are not available in this build.</source>
-            <translation>Ĥíĉš Fíĺéš: Ŕéĝúĺáŕ éẋṕŕéššíóńš áŕé ńóţ áṽáíĺáƀĺé íń ţĥíš ƀúíĺđ.··················</translation>
+            <source>Invalid or overly complex regular expression.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ óŕ óṽéŕĺý ĉómṕĺéẋ ŕéĝúĺáŕ éẋṕŕéššíóń.···············</translation>
         </message>
         <message>
             <source>The glob pattern is not valid.</source>
@@ -2466,6 +2705,10 @@ Last observed location: %2
             <translation>Ĥíĉš Fíĺéš: Ţĥé ƒíĺéšýšţém íš ŕéáđ-óńĺý.·········</translation>
         </message>
         <message>
+            <source>The immutable flag prevents removing this object.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ímmúţáƀĺé ƒĺáĝ ṕŕéṽéńţš ŕémóṽíńĝ ţĥíš óƀĵéĉţ.·················</translation>
+        </message>
+        <message>
             <source>Another process is using this object.</source>
             <translation>Ĥíĉš Fíĺéš: Áńóţĥéŕ ṕŕóĉéšš íš úšíńĝ ţĥíš óƀĵéĉţ.············</translation>
         </message>
@@ -2572,8 +2815,8 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Á ńámé ĉáńńóţ ƀé émṕţý, ƀé “.” óŕ “..”, óŕ ĉóńţáíń / óŕ ŃÚĹ.·····················</translation>
         </message>
         <message>
-            <source>The name exceeds 255 bytes: %1 bytes, %2 characters.</source>
-            <translation>Ĥíĉš Fíĺéš: Ţĥé ńámé éẋĉééđš 255 ƀýţéš: %1 ƀýţéš, %2 ĉĥáŕáĉţéŕš.··················</translation>
+            <source>The name is too long for this folder (%1 bytes, %2 characters).</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ńámé íš ţóó ĺóńĝ ƒóŕ ţĥíš ƒóĺđéŕ (%1 ƀýţéš, %2 ĉĥáŕáĉţéŕš).······················</translation>
         </message>
         <message>
             <source>You do not have permission to rename items in this folder.</source>
@@ -2734,6 +2977,14 @@ Details: %2</source>
             <source>Move %1 to %2</source>
             <translation>Ĥíĉš Fíĺéš: Móṽé %1 ţó %2····</translation>
         </message>
+        <message>
+            <source>%1, unavailable</source>
+            <translation>Ĥíĉš Fíĺéš: %1, úńáṽáíĺáƀĺé·····</translation>
+        </message>
+        <message>
+            <source>%1 — unavailable</source>
+            <translation>Ĥíĉš Fíĺéš: %1 — úńáṽáíĺáƀĺé·····</translation>
+        </message>
     </context>
     <context>
         <name>BookmarkEditor</name>
@@ -2781,8 +3032,24 @@ Details: %2</source>
     <context>
         <name>BatchRenameDialog</name>
         <message>
-            <source>The resulting name exceeds 255 bytes.</source>
-            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéšúĺţíńĝ ńámé éẋĉééđš 255 ƀýţéš.············</translation>
+            <source>Undo move</source>
+            <translation>Ĥíĉš Fíĺéš: Úńđó móṽé···</translation>
+        </message>
+        <message>
+            <source>Restoring names after interruption…</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕíńĝ ńáméš áƒţéŕ íńţéŕŕúṕţíóń…············</translation>
+        </message>
+        <message>
+            <source>Verifying changes…</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽéŕíƒýíńĝ ĉĥáńĝéš…······</translation>
+        </message>
+        <message>
+            <source>Undoing changes — %1%</source>
+            <translation>Ĥíĉš Fíĺéš: Úńđóíńĝ ĉĥáńĝéš — %1%·······</translation>
+        </message>
+        <message>
+            <source>The resulting name exceeds the folder’s byte limit.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéšúĺţíńĝ ńámé éẋĉééđš ţĥé ƒóĺđéŕ’š ƀýţé ĺímíţ.·················</translation>
         </message>
         <message>
             <source>Remove bidirectional controls from the name.</source>
@@ -2932,9 +3199,13 @@ Details: %2</source>
             <source>Exclude conflicting items</source>
             <translation>Ĥíĉš Fíĺéš: Éẋĉĺúđé ĉóńƒĺíĉţíńĝ íţémš········</translation>
         </message>
-        <message>
-            <source>%1 items · %2 unchanged · %3 conflicts</source>
-            <translation>Ĥíĉš Fíĺéš: %1 íţémš · %2 úńĉĥáńĝéđ · %3 ĉóńƒĺíĉţš·············</translation>
+        <message numerus="yes">
+            <source>%Ln items · %1 unchanged · %2 conflicts</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: %Ĺń íţémš · %1 úńĉĥáńĝéđ · %2 ĉóńƒĺíĉţš·············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %Ĺń íţémš · %1 úńĉĥáńĝéđ · %2 ĉóńƒĺíĉţš·············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %Ĺń íţémš · %1 úńĉĥáńĝéđ · %2 ĉóńƒĺíĉţš·············</numerusform>
+            </translation>
         </message>
         <message>
             <source>All renames were undone.</source>
@@ -2956,9 +3227,13 @@ Details: %2</source>
             <source>Previous</source>
             <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš··</translation>
         </message>
-        <message>
-            <source>Page %1 of %2</source>
-            <translation>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %2····</translation>
+        <message numerus="yes">
+            <source>Page %1 of %Ln</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %Ĺń····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %Ĺń····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %Ĺń····</numerusform>
+            </translation>
         </message>
         <message>
             <source>Next</source>
@@ -2984,9 +3259,41 @@ Details: %2</source>
             <source>Cancel operation</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ óṕéŕáţíóń·····</translation>
         </message>
+        <message>
+            <source>Letter case (%1)</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺéţţéŕ ĉášé (%1)·····</translation>
+        </message>
     </context>
     <context>
         <name>BatchUndoBar</name>
+        <message>
+            <source>Undo move</source>
+            <translation>Ĥíĉš Fíĺéš: Úńđó móṽé···</translation>
+        </message>
+        <message>
+            <source>Item moved.</source>
+            <translation>Ĥíĉš Fíĺéš: Íţém móṽéđ.···</translation>
+        </message>
+        <message>
+            <source>Restoring names after interruption…</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕíńĝ ńáméš áƒţéŕ íńţéŕŕúṕţíóń…············</translation>
+        </message>
+        <message>
+            <source>Verifying changes…</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽéŕíƒýíńĝ ĉĥáńĝéš…······</translation>
+        </message>
+        <message>
+            <source>Undoing changes — %1%</source>
+            <translation>Ĥíĉš Fíĺéš: Úńđóíńĝ ĉĥáńĝéš — %1%·······</translation>
+        </message>
+        <message>
+            <source>Stopping undo…</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóṕṕíńĝ úńđó…····</translation>
+        </message>
+        <message>
+            <source>Stop undo</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóṕ úńđó···</translation>
+        </message>
         <message>
             <source>Dismiss</source>
             <translation>Ĥíĉš Fíĺéš: Đíšmíšš··</translation>
@@ -3070,8 +3377,16 @@ Details: %2</source>
     <context>
         <name>SearchDialog</name>
         <message>
-            <source>Search incomplete. Access denied for %1 items.</source>
-            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Áĉĉéšš đéńíéđ ƒóŕ %1 íţémš.················</translation>
+            <source>Searching by name without the index. Results may be incomplete.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥíńĝ ƀý ńámé ŵíţĥóúţ ţĥé íńđéẋ. Ŕéšúĺţš máý ƀé íńĉómṕĺéţé.······················</translation>
+        </message>
+        <message numerus="yes">
+            <source>Search incomplete. Access denied for %Ln items.</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Áĉĉéšš đéńíéđ ƒóŕ %Ĺń íţémš.················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Áĉĉéšš đéńíéđ ƒóŕ %Ĺń íţémš.················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Áĉĉéšš đéńíéđ ƒóŕ %Ĺń íţémš.················</numerusform>
+            </translation>
         </message>
         <message>
             <source>Recent files</source>
@@ -3108,6 +3423,22 @@ Details: %2</source>
         <message>
             <source>No matching files.</source>
             <translation>Ĥíĉš Fíĺéš: Ńó máţĉĥíńĝ ƒíĺéš.······</translation>
+        </message>
+        <message>
+            <source>Index unavailable. Showing results from a folder scan.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńđéẋ úńáṽáíĺáƀĺé. Šĥóŵíńĝ ŕéšúĺţš ƒŕóm á ƒóĺđéŕ šĉáń.··················</translation>
+        </message>
+        <message>
+            <source>Index</source>
+            <translation>Ĥíĉš Fíĺéš: Íńđéẋ·</translation>
+        </message>
+        <message>
+            <source>Folder scan</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ šĉáń···</translation>
+        </message>
+        <message>
+            <source>Indexing is off. The old index could not be deleted.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńđéẋíńĝ íš óƒƒ. Ţĥé óĺđ íńđéẋ ĉóúĺđ ńóţ ƀé đéĺéţéđ.··················</translation>
         </message>
         <message>
             <source>Search is unavailable.</source>
@@ -3153,13 +3484,21 @@ Details: %2</source>
             <source>This folder is excluded from search.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥíš ƒóĺđéŕ íš éẋĉĺúđéđ ƒŕóm šéáŕĉĥ.············</translation>
         </message>
-        <message>
-            <source>Search limit reached. Checked %1 entries, found %2, errors: %3.</source>
-            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ ĺímíţ ŕéáĉĥéđ. Ĉĥéĉķéđ %1 éńţŕíéš, ƒóúńđ %2, éŕŕóŕš: %3.······················</translation>
+        <message numerus="yes">
+            <source>Search limit reached. Checked %Ln entries, found %1, errors: %2.</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ ĺímíţ ŕéáĉĥéđ. Ĉĥéĉķéđ %Ĺń éńţŕíéš, ƒóúńđ %1, éŕŕóŕš: %2.······················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ ĺímíţ ŕéáĉĥéđ. Ĉĥéĉķéđ %Ĺń éńţŕíéš, ƒóúńđ %1, éŕŕóŕš: %2.······················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ ĺímíţ ŕéáĉĥéđ. Ĉĥéĉķéđ %Ĺń éńţŕíéš, ƒóúńđ %1, éŕŕóŕš: %2.······················</numerusform>
+            </translation>
         </message>
-        <message>
-            <source>Search incomplete. Checked %1 entries, errors: %2.</source>
-            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Ĉĥéĉķéđ %1 éńţŕíéš, éŕŕóŕš: %2.·················</translation>
+        <message numerus="yes">
+            <source>Search incomplete. Checked %Ln entries, errors: %1.</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Ĉĥéĉķéđ %Ĺń éńţŕíéš, éŕŕóŕš: %1.·················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Ĉĥéĉķéđ %Ĺń éńţŕíéš, éŕŕóŕš: %1.·················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Ĉĥéĉķéđ %Ĺń éńţŕíéš, éŕŕóŕš: %1.·················</numerusform>
+            </translation>
         </message>
         <message>
             <source>Delete index</source>
@@ -3204,17 +3543,25 @@ Details: %2</source>
             <source>Sent to device: %1 of %2</source>
             <translation>Ĥíĉš Fíĺéš: Šéńţ ţó đéṽíĉé: %1 óƒ %2········</translation>
         </message>
-        <message>
-            <source>Files sent: %1 · Folder: %2</source>
-            <translation>Ĥíĉš Fíĺéš: Ƒíĺéš šéńţ: %1 · Ƒóĺđéŕ: %2·········</translation>
+        <message numerus="yes">
+            <source>Files sent: %Ln · Folder: %1</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Ƒíĺéš šéńţ: %Ĺń · Ƒóĺđéŕ: %1·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ƒíĺéš šéńţ: %Ĺń · Ƒóĺđéŕ: %1·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ƒíĺéš šéńţ: %Ĺń · Ƒóĺđéŕ: %1·········</numerusform>
+            </translation>
         </message>
         <message>
             <source>Transfer not confirmed. Check the HICS folder on the device before retrying.</source>
             <translation>Ĥíĉš Fíĺéš: Ţŕáńšƒéŕ ńóţ ĉóńƒíŕméđ. Ĉĥéĉķ ţĥé ĤÍĈŠ ƒóĺđéŕ óń ţĥé đéṽíĉé ƀéƒóŕé ŕéţŕýíńĝ.··························</translation>
         </message>
-        <message>
-            <source>Send files (%1)</source>
-            <translation>Ĥíĉš Fíĺéš: Šéńđ ƒíĺéš (%1)·····</translation>
+        <message numerus="yes">
+            <source>Send files (%Ln)</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Šéńđ ƒíĺéš (%Ĺń)·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéńđ ƒíĺéš (%Ĺń)·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéńđ ƒíĺéš (%Ĺń)·····</numerusform>
+            </translation>
         </message>
         <message>
             <source>This device does not support moving files.</source>
@@ -3232,9 +3579,13 @@ Details: %2</source>
             <source>Read-only MTP import. Moving and renaming objects on the device are unavailable.</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéáđ-óńĺý MŢṔ ímṕóŕţ. Móṽíńĝ áńđ ŕéńámíńĝ óƀĵéĉţš óń ţĥé đéṽíĉé áŕé úńáṽáíĺáƀĺé.····························</translation>
         </message>
-        <message>
-            <source>JPEG files saved: %1 of %2</source>
-            <translation>Ĥíĉš Fíĺéš: ĴṔÉĜ ƒíĺéš šáṽéđ: %1 óƒ %2·········</translation>
+        <message numerus="yes">
+            <source>JPEG files saved: %1 of %Ln</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: ĴṔÉĜ ƒíĺéš šáṽéđ: %1 óƒ %Ĺń·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: ĴṔÉĜ ƒíĺéš šáṽéđ: %1 óƒ %Ĺń·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: ĴṔÉĜ ƒíĺéš šáṽéđ: %1 óƒ %Ĺń·········</numerusform>
+            </translation>
         </message>
         <message>
             <source>Import all JPEG files</source>
@@ -3336,9 +3687,13 @@ Details: %2</source>
             <source>Importing file 1 of 1 · %1 of %2</source>
             <translation>Ĥíĉš Fíĺéš: Ímṕóŕţíńĝ ƒíĺé 1 óƒ 1 · %1 óƒ %2···········</translation>
         </message>
-        <message>
-            <source>MTP · Read-only import · %1 files</source>
-            <translation>Ĥíĉš Fíĺéš: MŢṔ · Ŕéáđ-óńĺý ímṕóŕţ · %1 ƒíĺéš···········</translation>
+        <message numerus="yes">
+            <source>MTP · Read-only import · %Ln files</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: MŢṔ · Ŕéáđ-óńĺý ímṕóŕţ · %Ĺń ƒíĺéš···········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: MŢṔ · Ŕéáđ-óńĺý ímṕóŕţ · %Ĺń ƒíĺéš···········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: MŢṔ · Ŕéáđ-óńĺý ímṕóŕţ · %Ĺń ƒíĺéš···········</numerusform>
+            </translation>
         </message>
         <message>
             <source>Camera import is unavailable. Use Open to connect through GVfs.</source>
@@ -3780,9 +4135,13 @@ Details: %2</source>
             <source>Signed SMB connection</source>
             <translation>Ĥíĉš Fíĺéš: Šíĝńéđ ŠMƁ ĉóńńéĉţíóń·······</translation>
         </message>
-        <message>
-            <source>Unrecognized entries: %1</source>
-            <translation>Ĥíĉš Fíĺéš: Úńŕéĉóĝńížéđ éńţŕíéš: %1········</translation>
+        <message numerus="yes">
+            <source>Unrecognized entries: %Ln</source>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Úńŕéĉóĝńížéđ éńţŕíéš: %Ĺń········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Úńŕéĉóĝńížéđ éńţŕíéš: %Ĺń········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Úńŕéĉóĝńížéđ éńţŕíéš: %Ĺń········</numerusform>
+            </translation>
         </message>
         <message>
             <source>Access to the shared file was denied.</source>
@@ -3875,6 +4234,168 @@ Details: %2</source>
         <message>
             <source>Check the destination before retrying. The transfer could not be confirmed.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé đéšţíńáţíóń ƀéƒóŕé ŕéţŕýíńĝ. Ţĥé ţŕáńšƒéŕ ĉóúĺđ ńóţ ƀé ĉóńƒíŕméđ.··························</translation>
+        </message>
+        <message>
+            <source>Connected · Remote folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńńéĉţéđ · Ŕémóţé ƒóĺđéŕ········</translation>
+        </message>
+        <message>
+            <source>Offline · %1</source>
+            <translation>Ĥíĉš Fíĺéš: Óƒƒĺíńé · %1····</translation>
+        </message>
+        <message>
+            <source>%1 · %2</source>
+            <translation>Ĥíĉš Fíĺéš: %1 · %2··</translation>
+        </message>
+    </context>
+    <context>
+        <name>ArchiveActions</name>
+        <message>
+            <source>Extract</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţ··</translation>
+        </message>
+    </context>
+    <context>
+        <name>FormatHelper</name>
+        <message>
+            <source>B</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓ</translation>
+        </message>
+        <message>
+            <source>%1/s</source>
+            <translation>Ĥíĉš Fíĺéš: %1/š·</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::ClipboardPipeReader</name>
+        <message>
+            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
+            <translation>Ĥíĉš Fíĺéš: Чтение буфера обмена отменено: данные или цель изменились.····················</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::FolderModelShim</name>
+        <message>
+            <source>Выделение слишком велико для копирования текста (лимит 4 МиБ).</source>
+            <translation>Ĥíĉš Fíĺéš: Выделение слишком велико для копирования текста (лимит 4 МиБ).·····················</translation>
+        </message>
+        <message>
+            <source>Выделение слишком велико для файлового буфера (лимит 4 МиБ).</source>
+            <translation>Ĥíĉš Fíĺéš: Выделение слишком велико для файлового буфера (лимит 4 МиБ).·····················</translation>
+        </message>
+        <message>
+            <source>Не удалось подготовить файловый буфер: %1</source>
+            <translation>Ĥíĉš Fíĺéš: Не удалось подготовить файловый буфер: %1··············</translation>
+        </message>
+        <message>
+            <source>Подготовка отменена: буфер изменился или начато другое копирование.</source>
+            <translation>Ĥíĉš Fíĺéš: Подготовка отменена: буфер изменился или начато другое копирование.·······················</translation>
+        </message>
+        <message>
+            <source>Счётчик буфера обмена исчерпан. Перезапустите приложение.</source>
+            <translation>Ĥíĉš Fíĺéš: Счётчик буфера обмена исчерпан. Перезапустите приложение.···················</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::PortalClient</name>
+        <message>
+            <source>Время ожидания открытия файла истекло</source>
+            <translation>Ĥíĉš Fíĺéš: Время ожидания открытия файла истекло············</translation>
+        </message>
+        <message>
+            <source>Исчерпан счётчик запросов</source>
+            <translation>Ĥíĉš Fíĺéš: Исчерпан счётчик запросов········</translation>
+        </message>
+        <message>
+            <source>Не удалось открыть файл в приложении</source>
+            <translation>Ĥíĉš Fíĺéš: Не удалось открыть файл в приложении············</translation>
+        </message>
+        <message>
+            <source>Не удалось передать дескриптор файла</source>
+            <translation>Ĥíĉš Fíĺéš: Не удалось передать дескриптор файла············</translation>
+        </message>
+        <message>
+            <source>Не удалось подписаться на ответ службы открытия</source>
+            <translation>Ĥíĉš Fíĺéš: Не удалось подписаться на ответ службы открытия················</translation>
+        </message>
+        <message>
+            <source>Не удалось проверить поддержку выбора приложения</source>
+            <translation>Ĥíĉš Fíĺéš: Не удалось проверить поддержку выбора приложения················</translation>
+        </message>
+        <message>
+            <source>Служба не поддерживает выбор приложения</source>
+            <translation>Ĥíĉš Fíĺéš: Служба не поддерживает выбор приложения·············</translation>
+        </message>
+        <message>
+            <source>Служба открытия вернула неверный идентификатор запроса</source>
+            <translation>Ĥíĉš Fíĺéš: Служба открытия вернула неверный идентификатор запроса··················</translation>
+        </message>
+        <message>
+            <source>Служба открытия файлов была остановлена</source>
+            <translation>Ĥíĉš Fíĺéš: Служба открытия файлов была остановлена·············</translation>
+        </message>
+        <message>
+            <source>Служба открытия файлов недоступна</source>
+            <translation>Ĥíĉš Fíĺéš: Служба открытия файлов недоступна···········</translation>
+        </message>
+        <message>
+            <source>Служба открытия файлов: %1</source>
+            <translation>Ĥíĉš Fíĺéš: Служба открытия файлов: %1·········</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::WaylandClipboardReader</name>
+        <message>
+            <source>External file paste requires a runtime with native clipboard support.</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţéŕńáĺ ƒíĺé ṕášţé ŕéqúíŕéš á ŕúńţímé ŵíţĥ ńáţíṽé ĉĺíṕƀóáŕđ šúṕṕóŕţ.························</translation>
+        </message>
+        <message>
+            <source>Буфер обмена пуст или изменился.</source>
+            <translation>Ĥíĉš Fíĺéš: Буфер обмена пуст или изменился.···········</translation>
+        </message>
+        <message>
+            <source>Дайте окну фокус и повторите вставку.</source>
+            <translation>Ĥíĉš Fíĺéš: Дайте окну фокус и повторите вставку.············</translation>
+        </message>
+        <message>
+            <source>Источник буфера обмена не ответил вовремя.</source>
+            <translation>Ĥíĉš Fíĺéš: Источник буфера обмена не ответил вовремя.··············</translation>
+        </message>
+        <message>
+            <source>Не удалось запросить актуальный буфер обмена.</source>
+            <translation>Ĥíĉš Fíĺéš: Не удалось запросить актуальный буфер обмена.···············</translation>
+        </message>
+        <message>
+            <source>Не удалось начать чтение буфера обмена.</source>
+            <translation>Ĥíĉš Fíĺéš: Не удалось начать чтение буфера обмена.·············</translation>
+        </message>
+        <message>
+            <source>Не удалось создать канал буфера обмена.</source>
+            <translation>Ĥíĉš Fíĺéš: Не удалось создать канал буфера обмена.·············</translation>
+        </message>
+        <message>
+            <source>Ожидание буфера обмена отменено или источник не ответил.</source>
+            <translation>Ĥíĉš Fíĺéš: Ожидание буфера обмена отменено или источник не ответил.···················</translation>
+        </message>
+        <message>
+            <source>Ожидание буфера обмена отменено.</source>
+            <translation>Ĥíĉš Fíĺéš: Ожидание буфера обмена отменено.···········</translation>
+        </message>
+        <message>
+            <source>Ожидание копирования отменено.</source>
+            <translation>Ĥíĉš Fíĺéš: Ожидание копирования отменено.··········</translation>
+        </message>
+        <message>
+            <source>Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку.</source>
+            <translation>Ĥíĉš Fíĺéš: Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку.························</translation>
+        </message>
+        <message>
+            <source>Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку.</source>
+            <translation>Ĥíĉš Fíĺéš: Файловый буфер Ŵáýĺáńđ недоступен. Дайте окну фокус и повторите вставку.·························</translation>
+        </message>
+        <message>
+            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
+            <translation>Ĥíĉš Fíĺéš: Чтение буфера обмена отменено: данные или цель изменились.····················</translation>
         </message>
     </context>
 </TS>

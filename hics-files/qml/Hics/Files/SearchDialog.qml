@@ -174,9 +174,10 @@ Dialog {
         Label {
             objectName: "searchFallback"
             Layout.fillWidth: true
-            visible: !!dialog.report.indexUnavailable || !!dialog.report.cleanupFailed
+            visible: !dialog.recentMode && (dialog.report.indexed === false || !!dialog.report.cleanupFailed)
             text: dialog.report.cleanupFailed ? qsTr("Indexing is off. The old index could not be deleted.")
-                : qsTr("Index unavailable. Showing results from a folder scan.")
+                : dialog.report.indexUnavailable ? qsTr("Index unavailable. Showing results from a folder scan.")
+                : qsTr("Searching by name without the index. Results may be incomplete.")
             font.family: Theme.fontFamily
             color: Theme.onSurfaceVariant
             wrapMode: Text.Wrap
@@ -185,7 +186,7 @@ Dialog {
         Label { id: progress; objectName: "searchActivity"; visible: false; text: dialog.recentMode ? qsTr("Loading…") : dialog.walk ? qsTr("Searching folders…") : qsTr("Searching the index…"); color: Theme.onSurfaceVariant }
         Label {
             Layout.fillWidth: true
-            visible: !!dialog.report.partial
+            visible: !!dialog.report.scanIncomplete
             objectName: "searchIncomplete"
             text: dialog.report.excluded ? qsTr("This folder is excluded from search.")
                 : dialog.report.denied > 0 && !dialog.report.limited && dialog.report.errors === dialog.report.denied
@@ -287,7 +288,7 @@ Dialog {
             EmptyState {
                 objectName: "searchEmptyState"
                 anchors.fill: parent
-                visible: !!dialog.report.rows && !dialog.report.partial && !results.count && !search.busy
+                visible: !!dialog.report.rows && !dialog.report.scanIncomplete && !results.count && !search.busy
                 reason: dialog.recentMode ? (input.text.trim() ? qsTr("No matching files.") : qsTr("No recent files.")) : dialog.report.needsIndex ? qsTr("Enable indexing in settings to search file contents.") : dialog.report.failed ? qsTr("Search is unavailable.") : (dialog.walk || dialog.report.indexed === false) ? qsTr("No matching files.") : qsTr("No matches in the index.")
                 primaryText: dialog.recentMode ? qsTr("Try again") : dialog.fullText ? qsTr("Search by name") : dialog.walk ? qsTr("Try again") : qsTr("Search without the index")
                 primarySymbol: "search"

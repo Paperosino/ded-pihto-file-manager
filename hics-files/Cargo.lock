@@ -1667,6 +1667,7 @@ dependencies = [
  "libc",
  "nix 0.31.1",
  "pkg-config",
+ "regex-syntax",
  "rustix 1.1.2",
  "serde",
  "serde_json",

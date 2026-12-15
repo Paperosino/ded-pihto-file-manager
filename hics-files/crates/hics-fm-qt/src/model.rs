@@ -127,6 +127,8 @@ pub(crate) mod qobject {
         /// "N of M" wording, and `M` must be the folder, not the projection, or a hidden
         /// row would silently stop counting as "not selected".
         #[qproperty(i32, total_count, cxx_name = "totalCount")]
+        /// Filter denominator after applying the hidden-entry policy.
+        #[qproperty(i32, filter_candidate_count, cxx_name = "filterCandidateCount")]
         #[qproperty(bool, can_back, cxx_name = "canBack")]
         #[qproperty(bool, can_forward, cxx_name = "canForward")]
         #[qproperty(bool, trashing, cxx_name = "trashing")]
@@ -436,6 +438,12 @@ pub(crate) mod qobject {
         #[cxx_name = "moveSelectionCursor"]
         fn move_selection_cursor(self: Pin<&mut FolderModel>, row: i32);
         #[qinvokable]
+        #[cxx_name = "selectPattern"]
+        fn select_pattern(self: Pin<&mut FolderModel>, pattern: &QString, action: i32, tree: bool);
+        #[qinvokable]
+        #[cxx_name = "cancelPattern"]
+        fn cancel_pattern(self: Pin<&mut FolderModel>);
+        #[qinvokable]
         #[cxx_name = "invertSelection"]
         fn invert_selection(self: Pin<&mut FolderModel>);
         #[qinvokable]
@@ -493,6 +501,9 @@ pub(crate) mod qobject {
         #[qsignal]
         #[cxx_name = "filterAboutToApply"]
         fn filter_about_to_apply(self: Pin<&mut FolderModel>);
+        #[qsignal]
+        #[cxx_name = "patternFinished"]
+        fn pattern_finished(self: Pin<&mut FolderModel>, status: i32);
         #[qsignal]
         #[cxx_name = "filterStateChanged"]
         fn filter_state_changed(self: Pin<&mut FolderModel>);
@@ -781,11 +792,13 @@ pub struct FolderModelRust {
     visible: Vec<usize>,
     selected_count: i32,
     total_count: i32,
+    filter_candidate_count: i32,
     /// Derived local EntryId projection only; all commands mutate selection_context.
     selection: Selection,
     selection_context:
         Arc<std::sync::Mutex<hics_fm_core::SelectionContext<hics_fm_vfs::LocalIdentity>>>,
     selection_revision: QString,
+    pattern_cancel: CancellationToken,
     retained_selection_count: i32,
     selection_lead_uri: QString,
     selection_seen_revision: Option<u64>,
@@ -814,6 +827,7 @@ impl Drop for FolderModelRust {
             .get_mut()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .cancel();
+        self.pattern_cancel.cancel();
         self.watch_cancellation.cancel();
         self.refresh_cancellation.cancel();
         self.cancellation.cancel();
