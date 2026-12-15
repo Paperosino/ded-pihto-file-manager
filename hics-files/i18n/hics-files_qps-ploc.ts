@@ -140,9 +140,9 @@
         <message numerus="yes">
             <source>Selected: %Ln</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %Ĺń····</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %Ĺń····</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %Ĺń····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %Ln····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %Ln····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %Ln····</numerusform>
             </translation>
         </message>
         <message>
@@ -248,9 +248,9 @@
         <message numerus="yes">
             <source>Sources checked: %1 of %Ln</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Šóúŕĉéš ĉĥéĉķéđ: %1 óƒ %Ĺń·········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šóúŕĉéš ĉĥéĉķéđ: %1 óƒ %Ĺń·········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šóúŕĉéš ĉĥéĉķéđ: %1 óƒ %Ĺń·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šóúŕĉéš ĉĥéĉķéđ: %1 óƒ %Ln·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šóúŕĉéš ĉĥéĉķéđ: %1 óƒ %Ln·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šóúŕĉéš ĉĥéĉķéđ: %1 óƒ %Ln·········</numerusform>
             </translation>
         </message>
         <message>
@@ -268,9 +268,9 @@
         <message numerus="yes">
             <source>Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ %1 óƒ %Ĺń · Ĉóṕíéđ %2 · Éŕŕóŕš %3 · Ŵáŕńíńĝš %4 · %5·····················</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ %1 óƒ %Ĺń · Ĉóṕíéđ %2 · Éŕŕóŕš %3 · Ŵáŕńíńĝš %4 · %5·····················</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ %1 óƒ %Ĺń · Ĉóṕíéđ %2 · Éŕŕóŕš %3 · Ŵáŕńíńĝš %4 · %5·····················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ %1 óƒ %Ln · Ĉóṕíéđ %2 · Éŕŕóŕš %3 · Ŵáŕńíńĝš %4 · %5·····················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ %1 óƒ %Ln · Ĉóṕíéđ %2 · Éŕŕóŕš %3 · Ŵáŕńíńĝš %4 · %5·····················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ %1 óƒ %Ln · Ĉóṕíéđ %2 · Éŕŕóŕš %3 · Ŵáŕńíńĝš %4 · %5·····················</numerusform>
             </translation>
         </message>
         <message>
@@ -467,9 +467,9 @@
         <message numerus="yes">
             <source>Tree steps completed: %Ln</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Ţŕéé šţéṕš ĉómṕĺéţéđ: %Ĺń········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ţŕéé šţéṕš ĉómṕĺéţéđ: %Ĺń········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ţŕéé šţéṕš ĉómṕĺéţéđ: %Ĺń········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ţŕéé šţéṕš ĉómṕĺéţéđ: %Ln········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ţŕéé šţéṕš ĉómṕĺéţéđ: %Ln········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ţŕéé šţéṕš ĉómṕĺéţéđ: %Ln········</numerusform>
             </translation>
         </message>
         <message>
@@ -499,9 +499,9 @@
         <message numerus="yes">
             <source>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕíéđ: %Ĺń · Éŕŕóŕš: %1 · Ŵáŕńíńĝš: %2 · Ńóţ ṕŕóĉéššéđ: %3····················</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕíéđ: %Ĺń · Éŕŕóŕš: %1 · Ŵáŕńíńĝš: %2 · Ńóţ ṕŕóĉéššéđ: %3····················</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕíéđ: %Ĺń · Éŕŕóŕš: %1 · Ŵáŕńíńĝš: %2 · Ńóţ ṕŕóĉéššéđ: %3····················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕíéđ: %Ln · Éŕŕóŕš: %1 · Ŵáŕńíńĝš: %2 · Ńóţ ṕŕóĉéššéđ: %3····················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕíéđ: %Ln · Éŕŕóŕš: %1 · Ŵáŕńíńĝš: %2 · Ńóţ ṕŕóĉéššéđ: %3····················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕíéđ: %Ln · Éŕŕóŕš: %1 · Ŵáŕńíńĝš: %2 · Ńóţ ṕŕóĉéššéđ: %3····················</numerusform>
             </translation>
         </message>
         <message>
@@ -559,9 +559,9 @@
         <message numerus="yes">
             <source>Page %1 of %2 · Total: %Ln</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %2 · Ţóţáĺ: %Ĺń·········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %2 · Ţóţáĺ: %Ĺń·········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %2 · Ţóţáĺ: %Ĺń·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %2 · Ţóţáĺ: %Ln·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %2 · Ţóţáĺ: %Ln·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %2 · Ţóţáĺ: %Ln·········</numerusform>
             </translation>
         </message>
         <message>
@@ -622,9 +622,9 @@
         <message numerus="yes">
             <source>%1 · %Ln links</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: %1 · %Ĺń ĺíńķš····</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: %1 · %Ĺń ĺíńķš····</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: %1 · %Ĺń ĺíńķš····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %1 · %Ln ĺíńķš····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %1 · %Ln ĺíńķš····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %1 · %Ln ĺíńķš····</numerusform>
             </translation>
         </message>
         <message>
@@ -1007,9 +1007,9 @@
         <message numerus="yes">
             <source>%1 of %Ln</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: %1 óƒ %Ĺń···</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: %1 óƒ %Ĺń···</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: %1 óƒ %Ĺń···</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %1 óƒ %Ln···</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %1 óƒ %Ln···</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %1 óƒ %Ln···</numerusform>
             </translation>
         </message>
         <message>
@@ -1334,9 +1334,9 @@
         <message numerus="yes">
             <source>Paste: %1 of %Ln</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Ṕášţé: %1 óƒ %Ĺń·····</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ṕášţé: %1 óƒ %Ĺń·····</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ṕášţé: %1 óƒ %Ĺń·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕášţé: %1 óƒ %Ln·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕášţé: %1 óƒ %Ln·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕášţé: %1 óƒ %Ln·····</numerusform>
             </translation>
         </message>
         <message>
@@ -1366,17 +1366,17 @@
         <message numerus="yes">
             <source>Selected: %1 of %Ln · auto-refresh by polling</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ĺń · áúţó-ŕéƒŕéšĥ ƀý ṕóĺĺíńĝ···············</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ĺń · áúţó-ŕéƒŕéšĥ ƀý ṕóĺĺíńĝ···············</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ĺń · áúţó-ŕéƒŕéšĥ ƀý ṕóĺĺíńĝ···············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ln · áúţó-ŕéƒŕéšĥ ƀý ṕóĺĺíńĝ···············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ln · áúţó-ŕéƒŕéšĥ ƀý ṕóĺĺíńĝ···············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ln · áúţó-ŕéƒŕéšĥ ƀý ṕóĺĺíńĝ···············</numerusform>
             </translation>
         </message>
         <message numerus="yes">
             <source>Selected: %1 of %Ln</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ĺń······</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ĺń······</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ĺń······</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ln······</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ln······</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 óƒ %Ln······</numerusform>
             </translation>
         </message>
         <message>
@@ -1534,9 +1534,9 @@
         <message numerus="yes">
             <source>Selected outside this view: %Ln. Actions affect visible selected items only.</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ óúţšíđé ţĥíš ṽíéŵ: %Ĺń. Áĉţíóńš áƒƒéĉţ ṽíšíƀĺé šéĺéĉţéđ íţémš óńĺý.··························</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ óúţšíđé ţĥíš ṽíéŵ: %Ĺń. Áĉţíóńš áƒƒéĉţ ṽíšíƀĺé šéĺéĉţéđ íţémš óńĺý.··························</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ óúţšíđé ţĥíš ṽíéŵ: %Ĺń. Áĉţíóńš áƒƒéĉţ ṽíšíƀĺé šéĺéĉţéđ íţémš óńĺý.··························</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ óúţšíđé ţĥíš ṽíéŵ: %Ln. Áĉţíóńš áƒƒéĉţ ṽíšíƀĺé šéĺéĉţéđ íţémš óńĺý.··························</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ óúţšíđé ţĥíš ṽíéŵ: %Ln. Áĉţíóńš áƒƒéĉţ ṽíšíƀĺé šéĺéĉţéđ íţémš óńĺý.··························</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéĺéĉţéđ óúţšíđé ţĥíš ṽíéŵ: %Ln. Áĉţíóńš áƒƒéĉţ ṽíšíƀĺé šéĺéĉţéđ íţémš óńĺý.··························</numerusform>
             </translation>
         </message>
         <message>
@@ -1578,9 +1578,9 @@
         <message numerus="yes">
             <source>Copying %1 of %Ln · Show details</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕýíńĝ %1 óƒ %Ĺń · Šĥóŵ đéţáíĺš···········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕýíńĝ %1 óƒ %Ĺń · Šĥóŵ đéţáíĺš···········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕýíńĝ %1 óƒ %Ĺń · Šĥóŵ đéţáíĺš···········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕýíńĝ %1 óƒ %Ln · Šĥóŵ đéţáíĺš···········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕýíńĝ %1 óƒ %Ln · Šĥóŵ đéţáíĺš···········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕýíńĝ %1 óƒ %Ln · Šĥóŵ đéţáíĺš···········</numerusform>
             </translation>
         </message>
         <message>
@@ -1598,9 +1598,9 @@
         <message numerus="yes">
             <source>Processed: %Ln · Not processed: %1 · Failed: %2</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ: %Ĺń · Ńóţ ṕŕóĉéššéđ: %1 · Ƒáíĺéđ: %2················</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ: %Ĺń · Ńóţ ṕŕóĉéššéđ: %1 · Ƒáíĺéđ: %2················</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ: %Ĺń · Ńóţ ṕŕóĉéššéđ: %1 · Ƒáíĺéđ: %2················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ: %Ln · Ńóţ ṕŕóĉéššéđ: %1 · Ƒáíĺéđ: %2················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ: %Ln · Ńóţ ṕŕóĉéššéđ: %1 · Ƒáíĺéđ: %2················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ: %Ln · Ńóţ ṕŕóĉéššéđ: %1 · Ƒáíĺéđ: %2················</numerusform>
             </translation>
         </message>
         <message numerus="yes">
@@ -1790,9 +1790,9 @@
         <message numerus="yes">
             <source>%1 and %Ln more</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: %1 áńđ %Ĺń móŕé·····</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: %1 áńđ %Ĺń móŕé·····</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: %1 áńđ %Ĺń móŕé·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %1 áńđ %Ln móŕé·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %1 áńđ %Ln móŕé·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %1 áńđ %Ln móŕé·····</numerusform>
             </translation>
         </message>
         <message>
@@ -2192,9 +2192,9 @@
         <message numerus="yes">
             <source>Shown: %1 of %Ln</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Šĥóŵń: %1 óƒ %Ĺń·····</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šĥóŵń: %1 óƒ %Ĺń·····</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šĥóŵń: %1 óƒ %Ĺń·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šĥóŵń: %1 óƒ %Ln·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šĥóŵń: %1 óƒ %Ln·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šĥóŵń: %1 óƒ %Ln·····</numerusform>
             </translation>
         </message>
         <message>
@@ -2244,9 +2244,9 @@
         <message numerus="yes">
             <source>Steps written: %Ln. Outcome not confirmed.</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Šţéṕš ŵŕíţţéń: %Ĺń. Óúţĉómé ńóţ ĉóńƒíŕméđ.··············</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šţéṕš ŵŕíţţéń: %Ĺń. Óúţĉómé ńóţ ĉóńƒíŕméđ.··············</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šţéṕš ŵŕíţţéń: %Ĺń. Óúţĉómé ńóţ ĉóńƒíŕméđ.··············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šţéṕš ŵŕíţţéń: %Ln. Óúţĉómé ńóţ ĉóńƒíŕméđ.··············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šţéṕš ŵŕíţţéń: %Ln. Óúţĉómé ńóţ ĉóńƒíŕméđ.··············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šţéṕš ŵŕíţţéń: %Ln. Óúţĉómé ńóţ ĉóńƒíŕméđ.··············</numerusform>
             </translation>
         </message>
         <message>
@@ -2616,6 +2616,26 @@ Last observed location: %2
         <message>
             <source>Remove bidirectional control characters from the new name. Ordinary Arabic and Hebrew letters are allowed.</source>
             <translation>Ĥíĉš Fíĺéš: Ŕémóṽé ƀíđíŕéĉţíóńáĺ ĉóńţŕóĺ ĉĥáŕáĉţéŕš ƒŕóm ţĥé ńéŵ ńámé. Óŕđíńáŕý Áŕáƀíĉ áńđ Ĥéƀŕéŵ ĺéţţéŕš áŕé áĺĺóŵéđ.·····································</translation>
+        </message>
+        <message>
+            <source>Cannot show properties for this address.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ šĥóŵ ṕŕóṕéŕţíéš ƒóŕ ţĥíš áđđŕéšš.··············</translation>
+        </message>
+        <message>
+            <source>The item no longer exists. Refresh the folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé íţém ńó ĺóńĝéŕ éẋíšţš. Ŕéƒŕéšĥ ţĥé ƒóĺđéŕ.················</translation>
+        </message>
+        <message>
+            <source>You do not have permission to read these properties.</source>
+            <translation>Ĥíĉš Fíĺéš: Ýóú đó ńóţ ĥáṽé ṕéŕmíššíóń ţó ŕéáđ ţĥéšé ṕŕóṕéŕţíéš.··················</translation>
+        </message>
+        <message>
+            <source>Reading properties took too long. Try again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđíńĝ ṕŕóṕéŕţíéš ţóóķ ţóó ĺóńĝ. Ţŕý áĝáíń.···············</translation>
+        </message>
+        <message>
+            <source>Could not read the properties of this item.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ŕéáđ ţĥé ṕŕóṕéŕţíéš óƒ ţĥíš íţém.···············</translation>
         </message>
         <message>
             <source>The file service is not running. Restart the application.</source>
@@ -3202,9 +3222,9 @@ Details: %2</source>
         <message numerus="yes">
             <source>%Ln items · %1 unchanged · %2 conflicts</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: %Ĺń íţémš · %1 úńĉĥáńĝéđ · %2 ĉóńƒĺíĉţš·············</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: %Ĺń íţémš · %1 úńĉĥáńĝéđ · %2 ĉóńƒĺíĉţš·············</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: %Ĺń íţémš · %1 úńĉĥáńĝéđ · %2 ĉóńƒĺíĉţš·············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %Ln íţémš · %1 úńĉĥáńĝéđ · %2 ĉóńƒĺíĉţš·············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %Ln íţémš · %1 úńĉĥáńĝéđ · %2 ĉóńƒĺíĉţš·············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: %Ln íţémš · %1 úńĉĥáńĝéđ · %2 ĉóńƒĺíĉţš·············</numerusform>
             </translation>
         </message>
         <message>
@@ -3230,9 +3250,9 @@ Details: %2</source>
         <message numerus="yes">
             <source>Page %1 of %Ln</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %Ĺń····</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %Ĺń····</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %Ĺń····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %Ln····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %Ln····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ṕáĝé %1 óƒ %Ln····</numerusform>
             </translation>
         </message>
         <message>
@@ -3383,9 +3403,9 @@ Details: %2</source>
         <message numerus="yes">
             <source>Search incomplete. Access denied for %Ln items.</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Áĉĉéšš đéńíéđ ƒóŕ %Ĺń íţémš.················</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Áĉĉéšš đéńíéđ ƒóŕ %Ĺń íţémš.················</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Áĉĉéšš đéńíéđ ƒóŕ %Ĺń íţémš.················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Áĉĉéšš đéńíéđ ƒóŕ %Ln íţémš.················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Áĉĉéšš đéńíéđ ƒóŕ %Ln íţémš.················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Áĉĉéšš đéńíéđ ƒóŕ %Ln íţémš.················</numerusform>
             </translation>
         </message>
         <message>
@@ -3487,17 +3507,17 @@ Details: %2</source>
         <message numerus="yes">
             <source>Search limit reached. Checked %Ln entries, found %1, errors: %2.</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ ĺímíţ ŕéáĉĥéđ. Ĉĥéĉķéđ %Ĺń éńţŕíéš, ƒóúńđ %1, éŕŕóŕš: %2.······················</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ ĺímíţ ŕéáĉĥéđ. Ĉĥéĉķéđ %Ĺń éńţŕíéš, ƒóúńđ %1, éŕŕóŕš: %2.······················</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ ĺímíţ ŕéáĉĥéđ. Ĉĥéĉķéđ %Ĺń éńţŕíéš, ƒóúńđ %1, éŕŕóŕš: %2.······················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ ĺímíţ ŕéáĉĥéđ. Ĉĥéĉķéđ %Ln éńţŕíéš, ƒóúńđ %1, éŕŕóŕš: %2.······················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ ĺímíţ ŕéáĉĥéđ. Ĉĥéĉķéđ %Ln éńţŕíéš, ƒóúńđ %1, éŕŕóŕš: %2.······················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ ĺímíţ ŕéáĉĥéđ. Ĉĥéĉķéđ %Ln éńţŕíéš, ƒóúńđ %1, éŕŕóŕš: %2.······················</numerusform>
             </translation>
         </message>
         <message numerus="yes">
             <source>Search incomplete. Checked %Ln entries, errors: %1.</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Ĉĥéĉķéđ %Ĺń éńţŕíéš, éŕŕóŕš: %1.·················</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Ĉĥéĉķéđ %Ĺń éńţŕíéš, éŕŕóŕš: %1.·················</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Ĉĥéĉķéđ %Ĺń éńţŕíéš, éŕŕóŕš: %1.·················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Ĉĥéĉķéđ %Ln éńţŕíéš, éŕŕóŕš: %1.·················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Ĉĥéĉķéđ %Ln éńţŕíéš, éŕŕóŕš: %1.·················</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéáŕĉĥ íńĉómṕĺéţé. Ĉĥéĉķéđ %Ln éńţŕíéš, éŕŕóŕš: %1.·················</numerusform>
             </translation>
         </message>
         <message>
@@ -3546,9 +3566,9 @@ Details: %2</source>
         <message numerus="yes">
             <source>Files sent: %Ln · Folder: %1</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Ƒíĺéš šéńţ: %Ĺń · Ƒóĺđéŕ: %1·········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ƒíĺéš šéńţ: %Ĺń · Ƒóĺđéŕ: %1·········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Ƒíĺéš šéńţ: %Ĺń · Ƒóĺđéŕ: %1·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ƒíĺéš šéńţ: %Ln · Ƒóĺđéŕ: %1·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ƒíĺéš šéńţ: %Ln · Ƒóĺđéŕ: %1·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ƒíĺéš šéńţ: %Ln · Ƒóĺđéŕ: %1·········</numerusform>
             </translation>
         </message>
         <message>
@@ -3558,9 +3578,9 @@ Details: %2</source>
         <message numerus="yes">
             <source>Send files (%Ln)</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Šéńđ ƒíĺéš (%Ĺń)·····</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéńđ ƒíĺéš (%Ĺń)·····</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Šéńđ ƒíĺéš (%Ĺń)·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéńđ ƒíĺéš (%Ln)·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéńđ ƒíĺéš (%Ln)·····</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Šéńđ ƒíĺéš (%Ln)·····</numerusform>
             </translation>
         </message>
         <message>
@@ -3582,9 +3602,9 @@ Details: %2</source>
         <message numerus="yes">
             <source>JPEG files saved: %1 of %Ln</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: ĴṔÉĜ ƒíĺéš šáṽéđ: %1 óƒ %Ĺń·········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: ĴṔÉĜ ƒíĺéš šáṽéđ: %1 óƒ %Ĺń·········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: ĴṔÉĜ ƒíĺéš šáṽéđ: %1 óƒ %Ĺń·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: ĴṔÉĜ ƒíĺéš šáṽéđ: %1 óƒ %Ln·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: ĴṔÉĜ ƒíĺéš šáṽéđ: %1 óƒ %Ln·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: ĴṔÉĜ ƒíĺéš šáṽéđ: %1 óƒ %Ln·········</numerusform>
             </translation>
         </message>
         <message>
@@ -3690,9 +3710,9 @@ Details: %2</source>
         <message numerus="yes">
             <source>MTP · Read-only import · %Ln files</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: MŢṔ · Ŕéáđ-óńĺý ímṕóŕţ · %Ĺń ƒíĺéš···········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: MŢṔ · Ŕéáđ-óńĺý ímṕóŕţ · %Ĺń ƒíĺéš···········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: MŢṔ · Ŕéáđ-óńĺý ímṕóŕţ · %Ĺń ƒíĺéš···········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: MŢṔ · Ŕéáđ-óńĺý ímṕóŕţ · %Ln ƒíĺéš···········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: MŢṔ · Ŕéáđ-óńĺý ímṕóŕţ · %Ln ƒíĺéš···········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: MŢṔ · Ŕéáđ-óńĺý ímṕóŕţ · %Ln ƒíĺéš···········</numerusform>
             </translation>
         </message>
         <message>
@@ -4138,9 +4158,9 @@ Details: %2</source>
         <message numerus="yes">
             <source>Unrecognized entries: %Ln</source>
             <translation>
-                <numerusform>Ĥíĉš Fíĺéš: Úńŕéĉóĝńížéđ éńţŕíéš: %Ĺń········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Úńŕéĉóĝńížéđ éńţŕíéš: %Ĺń········</numerusform>
-                <numerusform>Ĥíĉš Fíĺéš: Úńŕéĉóĝńížéđ éńţŕíéš: %Ĺń········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Úńŕéĉóĝńížéđ éńţŕíéš: %Ln········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Úńŕéĉóĝńížéđ éńţŕíéš: %Ln········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Úńŕéĉóĝńížéđ éńţŕíéš: %Ln········</numerusform>
             </translation>
         </message>
         <message>

@@ -13,6 +13,7 @@ Exit: 0 ok, 1 nothing to do, 2 bad arguments.
 """
 from __future__ import annotations
 
+import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -42,29 +43,11 @@ def pseudo(text: str) -> str:
     """
     if not text.strip():
         return text
-    # Split on placeholders so they survive untouched.
-    parts: list[tuple[bool, str]] = []
-    buffer = ""
-    index = 0
-    while index < len(text):
-        char = text[index]
-        if char == "%":
-            marker = text[index:index + 2]
-            if len(marker) == 2 and (marker[1].isdigit() or marker[1] == "n" or marker[1] == "%"):
-                if buffer:
-                    parts.append((True, buffer))
-                    buffer = ""
-                parts.append((False, marker))
-                index += 2
-                continue
-        buffer += char
-        index += 1
-    if buffer:
-        parts.append((True, buffer))
-
+    # Qt uses both localized counts (%Ln) and numbered arguments (%L1..%L99).
+    parts = re.split(r"(%L?(?:[1-9][0-9]?|n))", text)
     accented = "".join(
-        "".join(ACCENTS.get(letter, letter) for letter in chunk) if translatable else chunk
-        for translatable, chunk in parts
+        chunk if index % 2 else "".join(ACCENTS.get(c, c) for c in chunk)
+        for index, chunk in enumerate(parts)
     )
     # Pad with a repeated accent so the string is visibly longer than the source.
     wanted = int(len(text) * TARGET_RATIO)

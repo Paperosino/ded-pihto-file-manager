@@ -2585,6 +2585,26 @@ Last observed location: %2
             <translation>Remove bidirectional control characters from the new name. Ordinary Arabic and Hebrew letters are allowed.</translation>
         </message>
         <message>
+            <source>Cannot show properties for this address.</source>
+            <translation>Cannot show properties for this address.</translation>
+        </message>
+        <message>
+            <source>The item no longer exists. Refresh the folder.</source>
+            <translation>The item no longer exists. Refresh the folder.</translation>
+        </message>
+        <message>
+            <source>You do not have permission to read these properties.</source>
+            <translation>You do not have permission to read these properties.</translation>
+        </message>
+        <message>
+            <source>Reading properties took too long. Try again.</source>
+            <translation>Reading properties took too long. Try again.</translation>
+        </message>
+        <message>
+            <source>Could not read the properties of this item.</source>
+            <translation>Could not read the properties of this item.</translation>
+        </message>
+        <message>
             <source>The file service is not running. Restart the application.</source>
             <translation>The file service is not running. Restart the application.</translation>
         </message>

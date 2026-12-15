@@ -92,7 +92,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
                 qputenv("TZ", zone); tzset();
                 for (const auto& locale : locales) {
                     QLocale::setDefault(locale);
-                    for (const qint64 stamp : {qint64(-1), qint64(0), qint64(1), instant("2026-11-12T12:00:00Z")}) {
+                    for (const qint64 stamp : {qint64(1), qint64(4133980799), instant("2026-11-12T12:00:00Z")}) {
                         const auto local = QDateTime::fromSecsSinceEpoch(stamp).toLocalTime();
                         const auto exactTime = format.exactTimeText(QString::number(stamp), 123456789);
                         timesCorrect = timesCorrect && exactTime.contains(locale.toString(local.date(), QLocale::LongFormat))
@@ -100,6 +100,15 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
                             && !format.relativeTimeText(QString::number(stamp)).isEmpty();
                     }
                     const auto reference = instant("2026-11-28T12:00:00Z");
+                    for (const auto* invalid : {"-1","0","4133980800","9223372036854775807"})
+                        timesCorrect &= format.exactTimeText(invalid) == "—" && format.relativeTimeText(invalid) == "—";
+                    for (int delta : {-604800, -518400, -60, -59, 1, 59, 60, 86400}) {
+                        const auto t = reference + delta;
+                        const auto expected = delta > 0 || delta <= -604800
+                            ? locale.toString(QDateTime::fromSecsSinceEpoch(t).toLocalTime().date(), QLocale::ShortFormat)
+                            : format.relativeTime(t, reference);
+                        timesCorrect &= format.relativeTimeText(QString::number(t), reference) == expected;
+                    }
                     const auto monthDay = format.relativeTime(instant("2026-11-12T12:00:00Z"), reference);
                     timesCorrect = timesCorrect && !monthDay.contains(QStringLiteral("2026"))
                         && monthDay.contains(locale.monthName(11, QLocale::LongFormat), Qt::CaseInsensitive);
@@ -116,6 +125,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
             }
             qputenv("TZ", "Europe/Berlin"); tzset();
             const auto dstNow = instant("2026-03-29T22:15:00Z"); // 00:15 CEST, March 30
+            timesCorrect &= format.exactTime(instant("2026-01-15T12:00:00Z")).contains("UTC+01:00")
+                         && format.exactTime(instant("2026-07-15T12:00:00Z")).contains("UTC+02:00");
             const auto dstThen = instant("2026-03-29T00:30:00Z"); // 01:30 CET, March 29
             const auto expectedYesterday = QCoreApplication::translate("hics", "yesterday, %1")
                 .arg(QLocale().toString(QDateTime::fromSecsSinceEpoch(dstThen).toLocalTime().time(), QLocale::ShortFormat));

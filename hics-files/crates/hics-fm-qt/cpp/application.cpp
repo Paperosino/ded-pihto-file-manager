@@ -1,3 +1,5 @@
+#include <QFontDatabase>
+#include <QRegularExpression>
 #include <algorithm>
 #include <QImage>
 #include <QFont>
@@ -272,7 +274,7 @@ namespace {
 /// translator: Qt shows the source text when no catalog matches. `ru` is loaded from the
 /// embedded `.qm`; a missing or unreadable catalog leaves the English source in place
 /// rather than a half-translated UI.
-void install_translations(QQmlApplicationEngine& engine) {
+QLocale install_translations() {
     static QTranslator translator;
     // Pseudolocale (REQ-I18N-042/043): only an explicit probe opt-in loads it, and it is
     // never embedded in the binary — the file is read from disk, so a release build has
@@ -281,22 +283,24 @@ void install_translations(QQmlApplicationEngine& engine) {
     if (!probeCatalog.isEmpty()) {
         if (translator.load(probeCatalog)) {
             QCoreApplication::installTranslator(&translator);
-            return;
+            return QLocale();
         }
         qWarning() << "pseudolocale catalog could not be loaded:" << probeCatalog;
     }
-    const auto locale = QLocale::system();
-    const auto candidates = { QStringLiteral("ru"), QStringLiteral("en") };
-    for (const auto& language : candidates) {
-        if (locale.language() != QLocale(language).language())
+    // LANGUAGE selects messages only. Keep numeric, date and collation categories intact.
+    auto preferences = qEnvironmentVariable("LANGUAGE").split(':', Qt::SkipEmptyParts);
+    preferences.append(QLocale::system().uiLanguages());
+    for (const auto& preference : preferences) {
+        const auto language = preference.trimmed().section(QRegularExpression(QStringLiteral("[-_.@]")), 0, 0).toLower();
+        if (language != QStringLiteral("ru") && language != QStringLiteral("en"))
             continue;
         const auto resource = QStringLiteral(":/hics/files/i18n/hics-files_%1.qm").arg(language);
         if (!translator.load(resource))
-            break;
+            continue;
         QCoreApplication::installTranslator(&translator);
-        return;
+        return QLocale(language);
     }
-    Q_UNUSED(engine);
+    return QLocale(QLocale::English);
 }
 } // namespace
 
@@ -324,7 +328,7 @@ void load_ui(QQmlApplicationEngine& engine) {
     qmlRegisterRevision<QQuickTapHandler, QT_VERSION_MINOR>("Hics.Native", QT_VERSION_MAJOR, 0);
     qmlRegisterType<hics::PassiveTapObserver>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "PassiveTapObserver");
     qmlRegisterType<hics::FilenamePastePolicy>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "FilenamePastePolicy");
-    install_translations(engine);
+    const auto dateLocale = install_translations();
     engine.rootContext()->setContextProperty("cutLifecycle", &ClipboardIntentTracker::instance());
     engine.rootContext()->setContextProperty("fileClipboardReader", new WaylandClipboardReader(&engine));
     engine.rootContext()->setContextProperty("hicsPalette", new HicsPalette(&engine));
@@ -333,7 +337,9 @@ void load_ui(QQmlApplicationEngine& engine) {
     // the text stays in QML (spec 21 §3.6, REQ-A11Y-025/026). Registered before `load()`.
     engine.rootContext()->setContextProperty("extension", new AnnounceBridge(&engine));
     // Locale-aware numbers and sizes for QML (REQ-I18N-011/012/013).
-    engine.rootContext()->setContextProperty("Format", new FormatHelper(&engine));
+    auto* formatter = new FormatHelper(&engine);
+    formatter->setDateLocale(dateLocale);
+    engine.rootContext()->setContextProperty("Format", formatter);
     engine.rootContext()->setContextProperty("hicsReducedMotion", qEnvironmentVariableIntValue("HICS_FM_REDUCED_MOTION") == 1);
     // Spec 13 §3.2: the double-click interval is the DE's, never one of ours.
     engine.rootContext()->setContextProperty("hicsStyleHints", new StyleHints(&engine));
@@ -771,10 +777,59 @@ void SmokeProbe::check() {
         qWarning() << "smoke: folder error" << model->property("error").toString();
         QCoreApplication::exit(3); return;
     }
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLLATION")) {
+        static bool requested = false;
+        if (!requested) {
+            requested = true;
+            if (!QMetaObject::invokeMethod(model, "sortBy", Q_ARG(int, 0), Q_ARG(bool, false))) {
+                QCoreApplication::exit(69); return;
+            }
+        }
+        if (model->property("sorting").toBool() || model->property("sortField").toInt() != 0) {
+            QTimer::singleShot(30, this, &SmokeProbe::check); return;
+        }
+        auto* projection = qobject_cast<QAbstractItemModel*>(model);
+        if (!projection || projection->rowCount() != 3) { QCoreApplication::exit(69); return; }
+        const auto role = projection->roleNames().key("name", -1);
+        const auto policy = qEnvironmentVariable("HICS_FM_SMOKE_COLLATION");
+        const bool bytes = policy == "bytes";
+        const bool ties = policy == "ties";
+        auto plain = [&](int row) {
+            auto text = projection->index(row,0).data(role).toString();
+            return text.remove(QChar(0x2068)).remove(QChar(0x2069));
+        };
+        const auto first = plain(1);
+        const auto second = plain(2);
+        if (first != (ties ? QStringLiteral("e\u0301.txt") : QString::fromLatin1(bytes ? "file10.txt" : "file2.txt")) ||
+            second != (ties ? QStringLiteral("é.txt") : QString::fromLatin1(bytes ? "file2.txt" : "file10.txt"))) {
+            qWarning() << "Unexpected collation" << first << second
+                       << model->property("sortField") << model->property("sortDescending")
+                       << qgetenv("LC_ALL") << qgetenv("LC_COLLATE");
+            QCoreApplication::exit(69);
+            return;
+        }
+        qInfo() << "PASS collation" << first << second;
+    }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILE_TYPES") == 1) {
         static bool typesChecked = false;
         if (!typesChecked) {
             if (!localized_file_types_contract()) { QCoreApplication::exit(66); return; }
+            // Simulate an empty provider comment on the actual regular-file delegate.
+            auto* viewport = root->findChild<QQuickItem*>("listViewport");
+            QQuickItem* item = nullptr;
+            if (viewport) QMetaObject::invokeMethod(viewport, "itemAtIndex",
+                Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, 1));
+            auto* type = item ? item->findChild<QQuickItem*>("fileType") : nullptr;
+            if (!type) { QTimer::singleShot(30, this, &SmokeProbe::check); return; }
+            const auto prior = item->property("typeDescription");
+            const auto label = QCoreApplication::translate("FileDelegate", "File");
+            if (prior.toString().isEmpty() || !item->setProperty("typeDescription", QString())
+                || label.isEmpty() || type->property("text").toString() != label) {
+                qWarning() << "Missing translated file type fallback" << prior << label << type->property("text");
+                QCoreApplication::exit(66); return;
+            }
+            item->setProperty("typeDescription", prior);
+            qInfo() << "PASS missing type comment" << label;
             typesChecked = true;
         }
     }
@@ -2699,6 +2754,18 @@ void SmokeProbe::check() {
         const auto isolated = QStringLiteral("\u2068") + cluster.repeated(6) + QStringLiteral(".png\u2069");
         const auto available = metrics.horizontalAdvance(cluster + "….png") + 0.25;
         const auto cut = format.elideName(isolated, font, available);
+        for (const auto& face : {font, QFontDatabase::systemFont(QFontDatabase::FixedFont)}) {
+            const QFontMetricsF measurement(face);
+            const auto stem = cluster + QString(251 - cluster.toUtf8().size(), 'W');
+            const auto filename = stem + ".png";
+            const auto budget = measurement.horizontalAdvance(cluster + "WW….png") + 0.1;
+            const auto result = format.elideName(filename, face, budget);
+            if (filename.toUtf8().size() != 255 || !result.startsWith(cluster)
+                || !result.endsWith("….png") || measurement.horizontalAdvance(result) > budget) {
+                qWarning() << "255-byte caption" << face << result << budget;
+                QCoreApplication::exit(69); return;
+            }
+        }
         if (cut != QStringLiteral("\u2068") + cluster + QStringLiteral("….png\u2069")
             || metrics.horizontalAdvance(cut) > available) {
             qWarning()<<"bad grapheme caption"<<cut; QCoreApplication::exit(574); return;
@@ -3154,6 +3221,21 @@ void SmokeProbe::check() {
         std::fprintf(stderr, "PASS: error catalog in %s: %s | %s\n", qPrintable(expected),
             qPrintable(trashText), qPrintable(internalText));
         if (expected == QLatin1String("ru") || expected == QLatin1String("en")) {
+            auto* dates = qobject_cast<FormatHelper*>(m_engine.rootContext()->contextProperty("Format").value<QObject*>());
+            const auto example = QDateTime::fromSecsSinceEpoch(1700000000).toLocalTime().date();
+            if (!dates || !dates->exactTimeText("1700000000").contains(QLocale(expected).toString(example, QLocale::LongFormat))) {
+                qWarning() << "File date language differs from catalog" << expected;
+                QCoreApplication::exit(521); return;
+            }
+            auto* properties = root->findChild<QObject*>("propertiesModel");
+            const auto invalid = hics::hics_message(QStringLiteral("properties_invalid_uri"), QString());
+            if (!properties || !QMetaObject::invokeMethod(properties, "inspect",
+                    Q_ARG(QString, QStringLiteral("file:///bad%00")), Q_ARG(QString, QStringLiteral("bad")))
+                || properties->property("busy").toBool() || properties->property("error").toString() != invalid
+                || !invalid.contains(russian ? QStringLiteral("свойства") : QStringLiteral("properties"))) {
+                qWarning() << "Properties invalid URI diagnostic" << invalid;
+                QCoreApplication::exit(522); return;
+            }
             FormatHelper localized;
             const auto eject = QCoreApplication::translate("StorageDialog", "Eject");
             const auto extract = QCoreApplication::translate("ArchiveActions", "Extract");

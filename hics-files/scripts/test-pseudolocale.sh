@@ -16,3 +16,4 @@ HICS_FM_PSEUDOLOCALE="$work/probe.qm" HICS_FM_SMOKE_LANGUAGE=qps-ploc \
     python3 -B scripts/gui-smoke.py --binary "${CARGO_TARGET_DIR:-target}/debug/hics-fm-app" \
     --output "${1:-$work/status.png}" | tee "$work/probe.log"
 grep -q 'PASS: pseudolocale rendered:' "$work/probe.log"
+grep -Eq 'PASS: pseudolocale rendered: .*0 .*3' "$work/probe.log"

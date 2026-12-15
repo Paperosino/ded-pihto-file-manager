@@ -180,13 +180,8 @@ pub(crate) fn collect_mimes(
 }
 
 /// A child URI from a parent and an entry name.
-fn child_uri(uri: &Uri, name: &EntryName) -> Result<Uri, hics_fm_core::UriError> {
-    let mut path = uri.local_bytes().to_vec();
-    if !path.ends_with(b"/") {
-        path.push(b'/');
-    }
-    path.extend_from_slice(name.as_bytes());
-    Uri::from_absolute_bytes(&path)
+pub(crate) fn child_uri(uri: &Uri, name: &EntryName) -> Result<Uri, hics_fm_core::UriError> {
+    uri.join(name.as_bytes())
 }
 
 pub(crate) fn make_row(
@@ -269,6 +264,18 @@ pub(crate) fn decode_sort_field(field: i32) -> Option<SortField> {
         _ => None,
     }
 }
+/// Capture the process collation policy before Qt initializes its locale.
+pub fn byte_order() -> bool {
+    // A single startup policy for the whole order, including invalid UTF-8.
+    static BYTE_ORDER: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *BYTE_ORDER.get_or_init(|| {
+        ["LC_ALL", "LC_COLLATE", "LANG"]
+            .into_iter()
+            .filter_map(std::env::var_os)
+            .find(|v| !v.is_empty())
+            .is_some_and(|v| v == "C" || v == "POSIX")
+    })
+}
 pub(crate) fn compare_entries(
     sort: EntrySort,
     left: &DirEntry,
@@ -284,18 +291,24 @@ pub(crate) fn compare_entries(
             id: entry.id,
         }
     }
-    sort.compare_with(key(left), key(right), |a, b| {
-        // Keep invalid UTF-8 in its own ordered partition. Mixing byte comparisons
-        // with collation for a single invalid operand would violate transitivity.
-        match (std::str::from_utf8(a), std::str::from_utf8(b)) {
-            (Ok(x), Ok(y)) => qobject::compare_local_names(x, y)
-                .cmp(&0)
-                .then_with(|| hics_fm_core::natural_compare(a, b)),
-            (Ok(_), Err(_)) => std::cmp::Ordering::Less,
-            (Err(_), Ok(_)) => std::cmp::Ordering::Greater,
-            (Err(_), Err(_)) => hics_fm_core::natural_compare(a, b),
-        }
-    })
+    sort.compare_with(key(left), key(right), compare_names)
+}
+
+pub(crate) fn compare_names(a: &[u8], b: &[u8]) -> std::cmp::Ordering {
+    if byte_order() {
+        return a.cmp(b);
+    }
+
+    // Keep invalid UTF-8 in its own ordered partition. Mixing byte comparisons
+    // with collation for a single invalid operand would violate transitivity.
+    match (std::str::from_utf8(a), std::str::from_utf8(b)) {
+        (Ok(x), Ok(y)) => qobject::compare_local_names(x, y)
+            .cmp(&0)
+            .then_with(|| hics_fm_core::natural_compare(a, b)),
+        (Ok(_), Err(_)) => std::cmp::Ordering::Less,
+        (Err(_), Ok(_)) => std::cmp::Ordering::Greater,
+        (Err(_), Err(_)) => hics_fm_core::natural_compare(a, b),
+    }
 }
 pub(crate) fn sort_indices(entries: &[DirEntry], visible: &mut [usize], sort: EntrySort) {
     visible.sort_by(|a, b| compare_entries(sort, &entries[*a], &entries[*b]));
@@ -326,13 +339,8 @@ pub(crate) async fn enrich_sort_metadata(
             {
                 continue;
             }
-            let mut bytes = uri.local_bytes().to_vec();
-            if !bytes.ends_with(b"/") {
-                bytes.push(b'/');
-            }
-            bytes.extend(entry.name.as_bytes());
             targets.push(
-                Uri::from_absolute_bytes(&bytes)
+                child_uri(&uri, &entry.name)
                     .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
             );
             indices.push(index);

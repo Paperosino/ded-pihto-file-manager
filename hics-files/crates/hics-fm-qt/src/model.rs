@@ -1169,14 +1169,7 @@ fn error_message(error: &VfsError) -> &str {
     }
 }
 
-fn child_uri(uri: &Uri, name: &EntryName) -> Result<Uri, hics_fm_core::UriError> {
-    let mut path = uri.local_bytes().to_vec();
-    if !path.ends_with(b"/") {
-        path.push(b'/');
-    }
-    path.extend_from_slice(name.as_bytes());
-    Uri::from_absolute_bytes(&path)
-}
+use crate::row::child_uri;
 
 fn entry_source_snapshot(parent: &Uri, entry: &DirEntry) -> Option<String> {
     let expected = entry.local_identity?;

@@ -165,14 +165,7 @@ impl qobject::FolderModel {
         let uri = self
             .entry_at_row(row)
             .filter(|entry| entry.kind == EntryKind::Directory)
-            .and_then(|entry| {
-                let mut bytes = self.rust().uri.as_ref()?.local_bytes().to_vec();
-                if !bytes.ends_with(b"/") {
-                    bytes.push(b'/');
-                }
-                bytes.extend(entry.name.as_bytes());
-                Uri::from_absolute_bytes(&bytes).ok()
-            });
+            .and_then(|entry| self.rust().uri.as_ref()?.join(entry.name.as_bytes()).ok());
         if let Some(uri) = uri {
             self.start_listing(uri);
         }

@@ -2618,6 +2618,26 @@ Last observed location: %2
             <translation>Удалите управляющие символы направления письма из нового имени. Обычные арабские и еврейские буквы разрешены.</translation>
         </message>
         <message>
+            <source>Cannot show properties for this address.</source>
+            <translation>Не удалось показать свойства для этого адреса.</translation>
+        </message>
+        <message>
+            <source>The item no longer exists. Refresh the folder.</source>
+            <translation>Объект больше не существует. Обновите папку.</translation>
+        </message>
+        <message>
+            <source>You do not have permission to read these properties.</source>
+            <translation>Недостаточно прав для чтения свойств объекта.</translation>
+        </message>
+        <message>
+            <source>Reading properties took too long. Try again.</source>
+            <translation>Время ожидания свойств истекло. Повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Could not read the properties of this item.</source>
+            <translation>Не удалось прочитать свойства объекта.</translation>
+        </message>
+        <message>
             <source>The file service is not running. Restart the application.</source>
             <translation>Служба файлов не запущена. Перезапустите приложение.</translation>
         </message>

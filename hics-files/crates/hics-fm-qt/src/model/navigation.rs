@@ -155,14 +155,9 @@ impl qobject::FolderModel {
     }
 
     pub fn row_uri(&self, row: i32) -> QString {
-        let uri = self.entry_at_row(row).and_then(|entry| {
-            let mut bytes = self.rust().uri.as_ref()?.local_bytes().to_vec();
-            if !bytes.ends_with(b"/") {
-                bytes.push(b'/');
-            }
-            bytes.extend(entry.name.as_bytes());
-            Uri::from_absolute_bytes(&bytes).ok()
-        });
+        let uri = self
+            .entry_at_row(row)
+            .and_then(|entry| self.rust().uri.as_ref()?.join(entry.name.as_bytes()).ok());
         QString::from(&uri.map(|uri| uri.to_string()).unwrap_or_default())
     }
     pub fn selected_uris_json(&self) -> QString {

@@ -446,12 +446,7 @@ pub(super) async fn run_batch(
                 continue;
             },
         };
-        let mut bytes = target.local_bytes().to_vec();
-        if !bytes.ends_with(b"/") {
-            bytes.push(b'/');
-        }
-        bytes.extend_from_slice(name.as_bytes());
-        let destination = match Uri::from_absolute_bytes(&bytes) {
+        let destination = match target.join(name.as_bytes()) {
             Ok(uri) => uri,
             Err(error) => {
                 report.failed += 1;

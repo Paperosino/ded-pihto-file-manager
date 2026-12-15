@@ -238,7 +238,7 @@ QString FormatHelper::relativeTime(qint64 timestamp, qint64 now) const
     const auto moment = QDateTime::fromSecsSinceEpoch(timestamp).toLocalTime();
     const auto current = now == 0 ? QDateTime::currentDateTime() : QDateTime::fromSecsSinceEpoch(now).toLocalTime();
     if (!moment.isValid() || !current.isValid()) return {};
-    const QLocale locale;
+    const auto locale = m_dateLocale.value_or(QLocale());
     return hics_relative_time(timestamp, current.toSecsSinceEpoch(),
         moment.offsetFromUtc(), current.offsetFromUtc(),
         locale.toString(moment.time(), QLocale::ShortFormat),
@@ -251,7 +251,7 @@ QString FormatHelper::exactTime(qint64 timestamp, quint32 nanoseconds) const
 {
     const auto moment = QDateTime::fromSecsSinceEpoch(timestamp).toLocalTime();
     if (!moment.isValid() || nanoseconds >= 1000000000) return {};
-    const QLocale locale;
+    const auto locale = m_dateLocale.value_or(QLocale());
     // LongFormat supplies seconds; fractional digits remain exact, not milliseconds.
     QString fraction;
     if (nanoseconds) {
@@ -296,12 +296,21 @@ bool parseSeconds(const QString& text, qint64& seconds)
 QString FormatHelper::exactTimeText(const QString& text, quint32 nanoseconds) const
 {
     qint64 seconds;
-    return parseSeconds(text, seconds) ? exactTime(seconds, nanoseconds) : QString();
+    if (!parseSeconds(text, seconds) || nanoseconds >= 1000000000) return {};
+    if (seconds <= 0 || seconds >= 4133980800LL) return QStringLiteral("—");
+    return exactTime(seconds, nanoseconds);
 }
 QString FormatHelper::relativeTimeText(const QString& text, qint64 now) const
 {
     qint64 seconds;
-    return parseSeconds(text, seconds) ? relativeTime(seconds, now) : QString();
+    if (!parseSeconds(text, seconds)) return {};
+    if (seconds <= 0 || seconds >= 4133980800LL) return QStringLiteral("—");
+    const auto reference = now == 0 ? QDateTime::currentSecsSinceEpoch() : now;
+    // File metadata uses absolute dates for clock skew and old files.
+    if (seconds > reference || reference - seconds >= 7 * 86400)
+        return m_dateLocale.value_or(QLocale()).toString(
+            QDateTime::fromSecsSinceEpoch(seconds).toLocalTime().date(), QLocale::ShortFormat);
+    return relativeTime(seconds, reference);
 }
 
 // Keep directional formatting out of editable values and filesystem operations.

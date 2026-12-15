@@ -24,6 +24,7 @@ mod relative_time;
 mod report_pages;
 mod report_store;
 mod row;
+pub use row::byte_order;
 pub mod search_text;
 mod storage;
 mod transfer_estimate;

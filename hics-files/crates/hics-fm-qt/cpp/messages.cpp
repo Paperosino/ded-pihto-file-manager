@@ -101,6 +101,11 @@ QString hics_message(const QString& code, const QString& arguments)
         return tr("Remove bidirectional control characters from the new name. "
                   "Ordinary Arabic and Hebrew letters are allowed.");
     }
+    if (key == QLatin1String("properties_invalid_uri")) return tr("Cannot show properties for this address.");
+    if (key == QLatin1String("properties_gone")) return tr("The item no longer exists. Refresh the folder.");
+    if (key == QLatin1String("properties_denied")) return tr("You do not have permission to read these properties.");
+    if (key == QLatin1String("properties_timeout")) return tr("Reading properties took too long. Try again.");
+    if (key == QLatin1String("properties_unavailable")) return tr("Could not read the properties of this item.");
     if (key == QLatin1String("runtime_unavailable")) {
         return tr("The file service is not running. Restart the application.");
     }

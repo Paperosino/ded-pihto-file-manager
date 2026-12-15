@@ -26,7 +26,15 @@ int32_t compare_local_names(::rust::Str left, ::rust::Str right) {
     // The GUI language/locale is installed once at startup. A collator is reentrant,
     // so each sorting worker keeps its own instance.
     thread_local const auto collator = [] {
-        QCollator value{QLocale()};
+        // LANGUAGE is a list of message catalogs. A missing first catalog
+        // must not force C collation for an independently selected LC_COLLATE.
+        auto category = qEnvironmentVariable("LC_ALL");
+        if (category.isEmpty()) category = qEnvironmentVariable("LC_COLLATE");
+        if (category.isEmpty()) category = qEnvironmentVariable("LANG");
+        const auto locale = category.isEmpty() ? QLocale() : QLocale(category);
+        // Literal C/POSIX uses the Rust byte comparator. C.UTF-8 and
+        // unknown categories still need numeric ordering for the name view.
+        QCollator value{locale.language() == QLocale::C ? QLocale(QLocale::English) : locale};
         value.setNumericMode(true);
         return value;
     }();

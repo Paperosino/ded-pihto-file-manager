@@ -715,6 +715,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "native app did not save PNG"
         result = subprocess.CompletedProcess([], 0, "", native_log)
     else:
+        if environment.get("HICS_FM_SMOKE_COLLATION") == "ties":
+            order = ["é.txt", "e\u0301.txt"]
+            if environment.get("HICS_FM_REVERSE_FIXTURE") == "1":
+                order.reverse()
+            for old, new in zip(("file2.txt", "file10.txt"), order):
+                (home / old).rename(home / new)
         command = [str(args.binary.resolve()), "--smoke-test"]
         readonly_thumbnails = os.environ.get("HICS_FM_TEST_THUMB_READONLY") == "1"
         if readonly_thumbnails:
@@ -745,6 +751,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert "PASS: narrow split640 retains live filenames; real horizontal scrollbar mouse drag" in result.stderr, result.stderr
         assert "PASS: narrow scrolled split header corner plates" in result.stderr, result.stderr
         assert Path(str(output) + ".horizontal.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    if environment.get("HICS_FM_SMOKE_COLLATION"):
+        assert "PASS collation" in result.stderr, result.stderr[-1600:]
     if environment.get("HICS_FM_SMOKE_SPARSE") == "1":
         info = (home / "sparse.img").stat()
         assert info.st_blocks and f"logical={info.st_size} allocated={info.st_blocks * 512}" in result.stderr

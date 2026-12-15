@@ -86,6 +86,7 @@ fn run_gui() -> Result<i32, Box<dyn Error>> {
     // The SDF blob membrane is a custom scene-graph shader; its smoke probe needs the
     // desktop OpenGL profile before the first window creates a context.
     hics_fm_qt::prepare_blob_probe_graphics();
+    let _ = hics_fm_qt::byte_order();
     let mut app = QGuiApplication::new();
     let mut engine = QQmlApplicationEngine::new();
     let status;

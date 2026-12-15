@@ -23,6 +23,17 @@ def forms(count, text="%n files"):
 
 
 class CatalogGateTests(unittest.TestCase):
+    def test_pseudo_preserves_all_qt_placeholders(self):
+        spec = importlib.util.spec_from_file_location("make_pseudo", Path(__file__).with_name("make-pseudolocale.py"))
+        generator = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(generator)
+        samples = ["Selected: %1 of %Ln", "%L99 %L1 %n %% %10 %2 %Ln"]
+        root = Path(__file__).resolve().parents[1]
+        catalog = ET.parse(root / "i18n/hics-files_ru.ts")
+        samples.extend(node.text or "" for node in catalog.iterfind(".//source"))
+        for text in samples:
+            self.assertEqual(gate.placeholders(generator.pseudo(text)), gate.placeholders(text), text)
+
     def check(self, messages, language="en_US", other_context=""):
         # Keep fixture files on the repository's required disk scratch location.
         with tempfile.TemporaryDirectory(dir="/var/tmp/dpfm", prefix="catalog-test-") as directory:

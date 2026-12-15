@@ -18,24 +18,62 @@ pub(super) async fn list_tree_children(
             context.copy_step().await?;
             let batch = batch?;
             for entry in batch.entries {
-                let child = child_uri(uri, &entry.name).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+                let child = child_uri(uri, &entry.name)
+                    .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
                 bytes_used += child.as_str().len();
-                if rows.len() >= 100_000 || bytes_used > 16*1024*1024 {
+                if rows.len() >= 100_000 || bytes_used > 16 * 1024 * 1024 {
                     return Err(VfsError::InvalidInput("tree listing budget exceeded".into()));
                 }
                 let kind = if entry.kind == EntryKind::Unknown {
-                    LocalBackend.stat(&child, hics_fm_vfs::Follow::NoFollow, StatSync::Refresh, context.child()).await?.kind
-                } else { entry.kind };
+                    LocalBackend
+                        .stat(
+                            &child,
+                            hics_fm_vfs::Follow::NoFollow,
+                            StatSync::Refresh,
+                            context.child(),
+                        )
+                        .await?
+                        .kind
+                } else {
+                    entry.kind
+                };
                 let snapshot = entry_source_snapshot(uri, &entry).unwrap_or_default();
                 bytes_used += snapshot.len();
-                if bytes_used > 16*1024*1024 { return Err(VfsError::InvalidInput("tree snapshot budget exceeded".into())); }
-                rows.push(serde_json::json!({"id":entry.id.0.to_string(),"uri":child.as_str(),"directory":kind == EntryKind::Directory,"sourceSnapshot":snapshot}));
+                if bytes_used > 16 * 1024 * 1024 {
+                    return Err(VfsError::InvalidInput("tree snapshot budget exceeded".into()));
+                }
+                let directory = kind == EntryKind::Directory;
+                let data = serde_json::json!({
+                    "id": entry.id.0.to_string(),
+                    "uri": child.as_str(),
+                    "directory": directory,
+                    "sourceSnapshot": snapshot,
+                });
+                rows.push((directory, entry.name, data));
             }
-            if batch.complete { complete = true; break; }
+            if batch.complete {
+                complete = true;
+                break;
+            }
         }
-        if !complete { return Err(VfsError::InvalidInput("tree listing ended before EOF".into())); }
-        serde_json::to_string(&rows).map_err(|e| VfsError::InvalidInput(e.to_string()))
-    }.await;
+        if !complete {
+            return Err(VfsError::InvalidInput("tree listing ended before EOF".into()));
+        }
+        // getdents order varies across filesystems and refreshes.
+        tokio::task::spawn_blocking(move || {
+            context.check()?;
+            rows.sort_unstable_by(|a, b| {
+                b.0.cmp(&a.0)
+                    .then_with(|| crate::row::compare_names(a.1.as_bytes(), b.1.as_bytes()))
+            });
+            context.check()?;
+            let rows: Vec<_> = rows.into_iter().map(|(_, _, row)| row).collect();
+            serde_json::to_string(&rows).map_err(|e| VfsError::InvalidInput(e.to_string()))
+        })
+        .await
+        .map_err(|e| VfsError::Worker(e.to_string()))?
+    }
+    .await;
     let closed = stream.close().await.map_err(|e| VfsError::Worker(e.to_string()));
     match result {
         Ok(rows) => {

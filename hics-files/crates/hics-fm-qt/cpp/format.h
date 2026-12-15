@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QObject>
+#include <QLocale>
+#include <optional>
 #include <QFont>
 #include <QString>
 #include <QVariantList>
@@ -18,6 +20,7 @@ class FormatHelper : public QObject
 
 public:
     explicit FormatHelper(QObject* parent = nullptr);
+    void setDateLocale(const QLocale& locale) { m_dateLocale = locale; }
 
     /// Human-readable size, e.g. `1,5 kB` in `ru` and `1.5 kB` in `en`.
     /// A missing or negative size yields an empty string, never `0 B`.
@@ -69,5 +72,6 @@ signals:
     void clockChanged();
 
 private:
+    std::optional<QLocale> m_dateLocale;
     mutable QTimer m_clock;
 };

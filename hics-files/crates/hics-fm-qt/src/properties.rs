@@ -217,8 +217,8 @@ impl qobject::PropertiesModel {
         self.as_mut().rust_mut().uri = None;
         let parsed = match Uri::parse(&uri.to_string()) {
             Ok(uri) => uri,
-            Err(error) => {
-                self.set_error(QString::from(&error.to_string()));
+            Err(_) => {
+                self.set_error(message("properties_invalid_uri", &[]));
                 return;
             },
         };
@@ -230,11 +230,11 @@ impl qobject::PropertiesModel {
             self.as_mut().set_display_name(QString::from(name.display_one_line().as_ref()));
         }
         let Some(runtime) = crate::RUNTIME.get() else {
-            self.set_error(QString::from("Runtime not initialized"));
+            self.set_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };
         let Some(generation) = self.rust().generation.checked_add(1) else {
-            self.set_error(QString::from("Metadata generation exhausted"));
+            self.set_error(crate::model::internal_state("metadata_generation"));
             return;
         };
         let mut context = OpContext::new(DirGeneration(generation));
@@ -404,7 +404,7 @@ impl qobject::PropertiesModel {
                             EntryKind::File | EntryKind::Directory
                         ));
                     },
-                    Err(error) => model.as_mut().set_error(QString::from(&error.to_string())),
+                    Err(error) => model.as_mut().set_error(describe_read_error(&error)),
                 }
                 model.set_busy(false);
             });
@@ -576,8 +576,25 @@ fn octal_mode_value(text: &str) -> Option<u32> {
     u32::from_str_radix(trimmed, 8).ok().filter(|value| *value <= 0o777)
 }
 
-/// The sentence for a failed change, chosen by code so Rust carries no display text
-/// (REQ-I18N-002, REQ-META-048).
+/// Never expose the backend diagnostic or its URI as a translated properties error.
+fn describe_read_error(error: &VfsError) -> QString {
+    let code = match error {
+        VfsError::NotFound { .. } => "properties_gone",
+        VfsError::PermissionDenied { .. } => "properties_denied",
+        VfsError::Timeout => "properties_timeout",
+        VfsError::Cancelled => codes::OPERATION_CANCELLED,
+        VfsError::SourceChanged { .. } => codes::SOURCE_CHANGED,
+        VfsError::Io { source, .. } => match source.kind() {
+            std::io::ErrorKind::NotFound => "properties_gone",
+            std::io::ErrorKind::PermissionDenied => "properties_denied",
+            std::io::ErrorKind::TimedOut => "properties_timeout",
+            _ => "properties_unavailable",
+        },
+        _ => "properties_unavailable",
+    };
+    message(code, &[])
+}
+
 fn describe_change_error(error: &VfsError) -> QString {
     match error {
         VfsError::PermissionDenied { .. } => message(codes::PERMISSIONS_NOT_OWNER, &[]),
