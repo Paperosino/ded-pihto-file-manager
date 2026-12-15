@@ -7499,9 +7499,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 125,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The local listing decodes STATX_INO only when returned. Descriptor identity additionally rejects missing inode data."
+   ],
+   "verification_evidence": [
+    "Listing mask tests, metadata_respects_returned_masks_not_requested_fields and hardlink grouping on disk. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-013",
@@ -8278,9 +8282,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 523,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The properties dialog passes its inspected identity to set_selected_mode. The backend checks it and the held file, applies fchmod and observes the applied bits."
+   ],
+   "verification_evidence": [
+    "Tests replace the selected file before admission and between stat and open. Both files keep their modes. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-047",
@@ -8305,9 +8313,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 525,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Only EPERM on a foreign file maps to permissions_not_owner. Read-only, replaced and policy-denied objects have distinct error handling."
+   ],
+   "verification_evidence": [
+    "Unprivileged guest chmod against a root-owned file, owner classification test and Qt message routing. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-049",
@@ -8359,9 +8371,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 619,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The properties model refreshes the ACL mask from the held descriptor after chmod and renders the plus marker for extended permissions."
+   ],
+   "verification_evidence": [
+    "Named user mask changes to write-only in selected_chmod_refreshes_extended_acl_mask_from_held_file. Properties probe with a real ACL. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-055",
@@ -8428,18 +8444,26 @@
    "source": "docs/spec/08-metadata.md",
    "line": 725,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Bounded xattr probes limit retries to eight and each value to 64 KiB. Missing values are distinct from present empty attributes."
+   ],
+   "verification_evidence": [
+    "Real missing and empty attributes plus simulated disappearance and persistent ERANGE in label_policy_and_disappearing_values. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-062",
    "source": "docs/spec/08-metadata.md",
    "line": 726,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Bounded xattr probes limit retries to eight and each value to 64 KiB. Missing values are distinct from present empty attributes."
+   ],
+   "verification_evidence": [
+    "Real missing and empty attributes plus simulated disappearance and persistent ERANGE in label_policy_and_disappearing_values. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-063",
@@ -8545,9 +8569,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1017,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Regular files are created privately. Final mode follows data, ACL and xattrs. Timestamps follow the mode."
+   ],
+   "verification_evidence": [
+    "Copy metadata tests verify private mode, access mask, xattrs and nanosecond mtime. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-075",
@@ -8563,9 +8591,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1019,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Regular files are created privately. Final mode follows data, ACL and xattrs. Timestamps follow the mode."
+   ],
+   "verification_evidence": [
+    "Copy metadata tests verify private mode, access mask, xattrs and nanosecond mtime. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-077",
@@ -8581,9 +8613,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1021,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The raw attribute filter excludes security.selinux so the destination policy assigns the label."
+   ],
+   "verification_evidence": [
+    "Label filter regression also accepts the similarly named user attribute. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-079",
@@ -8608,9 +8644,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1053,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Local move uses no-replace rename on the same filesystem."
+   ],
+   "verification_evidence": [
+    "move_inside_one_filesystem_is_one_rename checks the receipt and unchanged inode. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-082",
@@ -8626,27 +8666,39 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1177,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The non-cloning sparse path copies data ranges only and sets logical length after the last extent."
+   ],
+   "verification_evidence": [
+    "Sparse and all-hole 10 GiB fixture checks allocated blocks, logical length, interior zeros and boundary data. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-084",
    "source": "docs/spec/08-metadata.md",
    "line": 1178,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Extent traversal requires forward progress. After a million data extents the remaining suffix uses a bounded zero-page skipping stream."
+   ],
+   "verification_evidence": [
+    "Sparse tail test verifies preserved prefix, unaligned tail, allocation and early EOF. Threshold checked in code. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-085",
    "source": "docs/spec/08-metadata.md",
    "line": 1179,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The non-cloning sparse path copies data ranges only and sets logical length after the last extent."
+   ],
+   "verification_evidence": [
+    "Sparse and all-hole 10 GiB fixture checks allocated blocks, logical length, interior zeros and boundary data. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-086",
@@ -8689,9 +8741,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1288,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Reflink is attempted at most once. Capability errors fall through to range, sendfile and positioned IO."
+   ],
+   "verification_evidence": [
+    "Clone probe, capability errno matrix and NFS round trip. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-091",
@@ -8775,9 +8831,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1407,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Hardlink grouping and created destination references are scoped to a tree plan and its execution."
+   ],
+   "verification_evidence": [
+    "Tree plan, nested copy, hardlink journal and cancellation tests. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-099",
@@ -8997,9 +9057,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1656,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Symbolic permissions distinguish executable and non-executable special bits for all three classes."
+   ],
+   "verification_evidence": [
+    "Core tests special_bits_are_visible, a_special_bit_without_execute_is_upper_case and ACL marker checks. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-118",
@@ -9136,9 +9200,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1772,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Tree planning propagates a failed listing page without retrying the device or returning partial plans."
+   ],
+   "verification_evidence": [
+    "device_loss_aborts_tree_plan_on_first_failed_page injects EIO and ENODEV, checking the errno and exact list call count. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-131",
@@ -11264,11 +11332,12 @@
     "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open."
    ],
    "verification_evidence": [
+    "Copy commits persist the last transfer method. Btrfs and guest ext4 journal checks, NFS sendfile in both directions and bounded sparse streaming are covered in COPY_MODE_ACCEPTANCE.md.",
     "87 workspace tests PASS; real-file copy integrations and deterministic cancellation/source-target-parent substitution tests; explicit sendfile/buffer tests. No hardware cancellation/performance/power-loss acceptance.",
     "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
     "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance."
    ],
-   "remaining": "Only mkdir/rename and single regular-file copy are journaled. Explicit limited xattr/SELinux-capability warning policy and durable CLI/GUI warning history now work; full user metadata default/security semantics, ACL degradation, owner/special bits/hardlinks, directory ACLs, copy/paste UI/clipboard, recursion, named-temp fallback, batch/priority/byte credits, live progress/conflicts/resume/Undo, rotation/retention, automatic recovery, large-history UI and native FS/power-loss/performance acceptance remain incomplete."
+   "remaining": "The full strategy matrix still requires archive VFS streaming and batch acceptance under section 5.4."
   },
   {
    "id": "REQ-OPS-021",
@@ -11280,8 +11349,10 @@
     "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open."
    ],
    "verification_evidence": [
+    "copy_batch.rs groups regular files and shares a filesystem-checked destination descriptor. The shared directory replacement test checks the live parent again before publication.",
     "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance."
-   ]
+   ],
+   "remaining": "Descriptor sharing alone does not establish batched submission, group progress, fallback and one Undo record for the batch."
   },
   {
    "id": "REQ-OPS-022",
@@ -12099,18 +12170,26 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1072,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Local file copy preserves holes with SEEK_DATA and SEEK_HOLE or clone. Zero pages stay unallocated in the bounded fallback."
+   ],
+   "verification_evidence": [
+    "10 GiB sparse and all-hole copies, forced non-clone path, data probes and block counts. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-OPS-139",
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1073,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Local transfer attempts reflink, range, sendfile and positioned IO in order. Copy commits store the actual last-extent method from the receipt."
+   ],
+   "verification_evidence": [
+    "Btrfs and ext4 commit round trips, old commit decode, invalid method refusal, NFS upload and download receipt traces. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-OPS-140",
@@ -12205,54 +12284,78 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1082,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "GNOME and KDE clipboard payloads preserve the original URI bytes and cut marker. The private Wayland runtime now also builds against host Qt 6.12.1."
+   ],
+   "verification_evidence": [
+    "Independent stock Qt peer and four GUI paste runs on private Weston with Nautilus and Dolphin format profiles. Desktop applications themselves were not launched. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-OPS-231",
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 984,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Local transfer attempts reflink, range, sendfile and positioned IO in order. Copy commits store the actual last-extent method from the receipt."
+   ],
+   "verification_evidence": [
+    "Btrfs and ext4 commit round trips, old commit decode, invalid method refusal, NFS upload and download receipt traces. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-OPS-232",
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 985,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Local file copy preserves holes with SEEK_DATA and SEEK_HOLE or clone. Zero pages stay unallocated in the bounded fallback."
+   ],
+   "verification_evidence": [
+    "10 GiB sparse and all-hole copies, forced non-clone path, data probes and block counts. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-OPS-233",
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 986,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Capability failures select the next transfer strategy without retrying a failed clone."
+   ],
+   "verification_evidence": [
+    "EXDEV, EOPNOTSUPP and ENOSYS injection, actual cross-device transfer and explicit storage-error controls. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-OPS-234",
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 987,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "write_chunk retries interrupted writes without advancing, advances only by the actual count and rejects zero progress."
+   ],
+   "verification_evidence": [
+    "Injected short writes with offsets 19,22,22,25 and exact output, WriteZero and premature EOF. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-OPS-235",
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 988,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Safe local staging uses O_TMPFILE and exclusive link publication. Rename uses RENAME_NOREPLACE. NFS has private named staging."
+   ],
+   "verification_evidence": [
+    "Concurrent winner, existing symlink, cancellation before publication and conflicting rename tests. Low-space direct publication remains a separate policy. See docs/implementation/COPY_MODE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-OPS-940",
@@ -17604,6 +17707,7 @@
     "scripts/test_level.py times the isolated T0 after prebuild with a 20 second gate, separate from the workspace budget."
    ],
    "verification_evidence": [
+    "Local AMD Ryzen 5 5600, taskset with eight logical CPUs, scripts/test_level.py T0 325 passed in 0.738 seconds after prebuild.",
     "Local check-test-suite.py exercises both budgets. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md.",
     "/tmp/hics-next-confirm-tests.log per-binary durations are not an end-to-end reference-hardware T0 measurement"
    ],
@@ -17626,7 +17730,7 @@
      "Separate T0 wall time on documented 8-core reference runner, asserted <=20s"
     ]
    },
-   "remaining": "Reference CI hardware timing is still outstanding."
+   "remaining": "The isolated local run does not verify the specified eight-core CI machine."
   },
   {
    "id": "REQ-TEST-003",
@@ -20682,8 +20786,10 @@
     "docs/implementation/NATIVE_CLIPBOARD.md: Wayland backend implemented, universal compositor compatibility NOT achieved; second read-only data_device fails to receive on stock Weston 15.0.1."
    ],
    "verification_evidence": [
+    "Private Weston on Qt 6.12.1 now passes native peer ownership and four foreign file paste runs with matching runtime v2. Earlier EOF results are historical. See COPY_MODE_ACCEPTANCE.md.",
     "scripts/native-clipboard-smoke.py: real Qt Wayland pending Copy/read gate FAIL on isolated Weston 15.0.1 (EOF streams); offscreen GUI acceptance is insufficient for this requirement."
-   ]
+   ],
+   "remaining": "Stock Qt still refuses foreign receive without the private extension. General Wayland, primary selection and Hyprland parity remain unverified on this version."
   },
   {
    "id": "REQ-UX-024",
