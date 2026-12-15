@@ -63,10 +63,23 @@ impl Record {
     }
 }
 
-pub(super) fn exclusive(base: &Path) -> Result<fs::File> {
+pub(super) struct IndexLock(fs::File);
+
+impl Drop for IndexLock {
+    fn drop(&mut self) {
+        // Closing one fd does not release flock while a forked child still
+        // holds the open description. Release it at the transaction boundary.
+        // Only a successful acquisition constructs this guard.
+        if let Err(error) = flock(&self.0, FlockOperation::Unlock) {
+            eprintln!("hics-fm: index unlock failed: {error}");
+        }
+    }
+}
+
+pub(super) fn exclusive(base: &Path) -> Result<IndexLock> {
     let guard = fs::File::open(base)?;
     flock(&guard, FlockOperation::NonBlockingLockExclusive)?;
-    Ok(guard)
+    Ok(IndexLock(guard))
 }
 
 fn schema() -> Schema {
@@ -624,4 +637,22 @@ pub(super) fn previous_root(base: &Path, full: bool) -> Result<PathBuf> {
         return Err("unavailable root".into());
     }
     Ok(root)
+}
+
+#[test]
+fn inherited_descriptor_does_not_extend_completed_index_transaction() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let guard = exclusive(dir.path())?;
+    // A concurrent process launch can inherit the open description until exec.
+    let inherited = guard.0.try_clone()?;
+    assert!(exclusive(dir.path()).is_err(), "an active transaction must exclude a second writer");
+    drop(guard);
+    let next = exclusive(dir.path())?;
+    drop(inherited);
+    assert!(
+        exclusive(dir.path()).is_err(),
+        "closing an old descriptor must not unlock a new transaction"
+    );
+    drop(next);
+    Ok(())
 }

@@ -490,3 +490,34 @@ fn binary_exif_is_not_full_text() -> Result<()> {
     assert_eq!(results["rows"][0]["name"], "control.txt", "no EXIF data in text results");
     Ok(())
 }
+
+#[test]
+fn busy_index_walk_is_marked_partial_and_recovers() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let cache = tempfile::tempdir()?;
+    fs::write(dir.path().join("needle.txt"), b"needle")?;
+    let search = || -> Result<Json> {
+        Ok(serde_json::from_str(&with_fallback(
+            dir.path(),
+            "needle",
+            Ok(cache.path().into()),
+            true,
+            || false,
+        )?)?)
+    };
+    let guard = durable::exclusive(cache.path())?;
+    let busy = search()?;
+    assert_eq!(busy["indexUnavailable"], true, "guarded index must not admit another writer");
+    let disabled = query(dir.path(), None, "needle")?;
+    for report in [&busy, &disabled] {
+        assert_eq!(report["partial"], true, "name-only walk must disclose its limited coverage");
+        assert_eq!(report["scanIncomplete"], false, "a complete traversal has no scan error");
+        assert_eq!(report["indexed"], false, "fallback must not claim indexed results");
+        assert_eq!(report["rows"][0]["name"], "needle.txt", "live match must be available");
+    }
+    drop(guard);
+    let restored = search()?;
+    assert_eq!(restored["indexed"], true, "new query after writer exits must regain index");
+    assert_eq!(restored["partial"], false, "fresh complete index clears fallback state");
+    Ok(())
+}

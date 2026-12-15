@@ -40,7 +40,7 @@ struct Snapshot {
     reused: bool,
     resumed: usize,
     refreshed: usize,
-    _guard: fs::File,
+    _guard: durable::IndexLock,
 }
 fn stamp(m: &fs::Metadata) -> (u64, i64, i64) {
     (m.ino(), m.ctime(), m.ctime_nsec())
@@ -597,7 +597,7 @@ fn run(
         rows.sort_by(|(a, _), (b, _)| result_key(a).cmp(&result_key(b)));
     }
     let rows: Vec<_> = rows.into_iter().map(|(_, row)| row).collect();
-    Ok(json!({"rows":rows,"partial":scan.incomplete(),"errors":scan.errors,"skipped":scan.skipped,"denied":scan.denied,"visited":scan.entries,"limited":scan.limited,"excluded":scan.excluded,"indexed":base.is_some(),"reused":reused,"refreshed":refreshed,"resumed":resumed,"content":full}).to_string())
+    Ok(json!({"rows":rows,"partial":base.is_none() || scan.incomplete(),"scanIncomplete":scan.incomplete(),"errors":scan.errors,"skipped":scan.skipped,"denied":scan.denied,"visited":scan.entries,"limited":scan.limited,"excluded":scan.excluded,"indexed":base.is_some(),"reused":reused,"refreshed":refreshed,"resumed":resumed,"content":full}).to_string())
 }
 /// Publish an initial result and refresh the active catalog off the UI thread.
 /// Closing the owner or replacing its request cancels the subscription.
