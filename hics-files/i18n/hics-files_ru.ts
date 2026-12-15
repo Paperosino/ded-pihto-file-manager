@@ -2521,8 +2521,8 @@ Last observed location: %2
 %3</translation>
         </message>
         <message>
-            <source>Regular expressions are not available in this build.</source>
-            <translation>Регулярные выражения недоступны в этой сборке.</translation>
+            <source>Invalid or overly complex regular expression.</source>
+            <translation>Ошибка в регулярном выражении или превышен лимит сложности.</translation>
         </message>
         <message>
             <source>The glob pattern is not valid.</source>
@@ -3374,6 +3374,22 @@ Details: %2</source>
         <message>
             <source>No matching files.</source>
             <translation>Подходящих файлов нет.</translation>
+        </message>
+        <message>
+            <source>Index unavailable. Showing results from a folder scan.</source>
+            <translation>Индекс недоступен. Показаны результаты обхода папок.</translation>
+        </message>
+        <message>
+            <source>Index</source>
+            <translation>Индекс</translation>
+        </message>
+        <message>
+            <source>Folder scan</source>
+            <translation>Обход</translation>
+        </message>
+        <message>
+            <source>Indexing is off. The old index could not be deleted.</source>
+            <translation>Индексация отключена. Не удалось удалить старый индекс.</translation>
         </message>
         <message>
             <source>Search is unavailable.</source>

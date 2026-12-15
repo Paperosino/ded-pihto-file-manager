@@ -50,7 +50,7 @@ QString hics_message(const QString& code, const QString& arguments)
         {"paste_source_unavailable", QT_TRANSLATE_NOOP("hics", "The source is unavailable or its identity could not be confirmed. This item was skipped.")},
         {"paste_moved", QT_TRANSLATE_NOOP("hics", "Moved.")},
         {"move_retained_unknown", QT_TRANSLATE_NOOP("hics", "Not confirmed; inspect the operation journal.")},
-        {"filter_regex_unavailable", QT_TRANSLATE_NOOP("hics", "Regular expressions are not available in this build.")},
+        {"filter_invalid_regex", QT_TRANSLATE_NOOP("hics", "Invalid or overly complex regular expression.")},
         {"filter_invalid_glob", QT_TRANSLATE_NOOP("hics", "The glob pattern is not valid.")},
         {"filter_normalization_failed", QT_TRANSLATE_NOOP("hics", "Unicode filter text could not be normalized.")},
         {"filter_query_unclosed_quote", QT_TRANSLATE_NOOP("hics", "A quoted search term is not closed.")},

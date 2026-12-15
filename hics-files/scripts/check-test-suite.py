@@ -127,29 +127,41 @@ def check_skip_reporting() -> list[str]:
     return problems
 
 
-def check_assertion_messages() -> list[str]:
-    """REQ-TEST-006: a failing assertion must say what it was checking.
+def bare_assertions(text: str):
+    """Report assert! calls without context, including multiline and nested predicates."""
+    def mask(match):
+        value = match[0]
+        # Keep a token for string arguments, including a message on the next line.
+        return (" " if value.startswith("/") else "S") + "\n" * value.count("\n")
 
-    `assert!(x)` prints only "assertion failed", which tells a reader nothing about the
-    invariant, the input or the expected value. This check reports the bare assertions that
-    remain; the threshold keeps the existing debt visible without pretending it is zero.
-    """
+    code = _RUST_LITERAL.sub(mask, text)
+    for call in re.finditer(r"\bassert\s*!\s*[(\[{]", code):
+        depth = 1
+        for token in re.compile(r"[(){}\[\],]").finditer(code, call.end()):
+            char = token[0]
+            if char in "([{":
+                depth += 1
+            elif char in ")]}":
+                depth -= 1
+                if not depth:
+                    yield code.count("\n", 0, call.start()) + 1
+                    break
+            elif depth == 1 and re.compile(r"\s*S\b").match(code, token.end()):
+                break
+
+
+def check_assertion_messages() -> list[str]:
+    """REQ-TEST-006: lexical debt inventory, not a proof of diagnostic quality."""
     problems: list[str] = []
     count = 0
     for path in rust_files():
         text = path.read_text(encoding="utf-8", errors="replace")
-        if "mod tests" not in text and "tests/" not in str(path):
+        if not is_test_code(path, text):
             continue
-        for number, line in enumerate(text.splitlines(), 1):
-            stripped = line.strip()
-            if not stripped.startswith("assert!("):
-                continue
-            if "," in stripped.rstrip(";").rstrip(")"):
-                continue
+        for number in bare_assertions(text):
             count += 1
             if count <= 5:
                 problems.append(f"{path.relative_to(ROOT)}:{number}")
-    # A report line rather than a failure while the debt is large; the number is the point.
     if count:
         problems.append(f"{count} bare assertions in total")
     return problems

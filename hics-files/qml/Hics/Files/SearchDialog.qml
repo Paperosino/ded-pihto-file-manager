@@ -86,8 +86,8 @@ Dialog {
             dialog.reveal(view, JSON.parse(result))
         }
     }
-    Timer { id: debounce; interval: 300; onTriggered: dialog.submit() }
-    Timer { id: spinnerDelay; interval: 200; running: search.busy; onTriggered: if (search.busy) progress.visible = true }
+    Timer { id: debounce; objectName: "searchDebounce"; interval: 300; onTriggered: dialog.submit() }
+    Timer { id: spinnerDelay; objectName: "searchDelay"; interval: 200; running: search.busy; onTriggered: if (search.busy) progress.visible = true }
     Connections { target: search; function onBusyChanged() { if (!search.busy) progress.visible = false } }
     background: Rectangle { radius: Theme.radiusLarge; color: Theme.surfaceContainerHigh; border.color: Theme.outlineVariant }
     contentItem: ColumnLayout {
@@ -171,7 +171,18 @@ Dialog {
             font.family: Theme.fontFamily
             wrapMode: Text.Wrap
         }
-        Label { id: progress; visible: false; text: dialog.recentMode ? qsTr("Loading…") : dialog.walk ? qsTr("Searching folders…") : qsTr("Searching the index…"); color: Theme.onSurfaceVariant }
+        Label {
+            objectName: "searchFallback"
+            Layout.fillWidth: true
+            visible: !!dialog.report.indexUnavailable || !!dialog.report.cleanupFailed
+            text: dialog.report.cleanupFailed ? qsTr("Indexing is off. The old index could not be deleted.")
+                : qsTr("Index unavailable. Showing results from a folder scan.")
+            font.family: Theme.fontFamily
+            color: Theme.onSurfaceVariant
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.AlertMessage
+        }
+        Label { id: progress; objectName: "searchActivity"; visible: false; text: dialog.recentMode ? qsTr("Loading…") : dialog.walk ? qsTr("Searching folders…") : qsTr("Searching the index…"); color: Theme.onSurfaceVariant }
         Label {
             Layout.fillWidth: true
             visible: !!dialog.report.partial
@@ -211,7 +222,9 @@ Dialog {
                     width: ListView.view.width
                     padding: Theme.padM
                     Accessible.name: modelData.name + " — " + modelData.folder
-                    Accessible.description: qsTr("Show in folder")
+                    readonly property string origin: dialog.recentMode ? qsTr("Recent files")
+                        : dialog.report.indexed ? qsTr("Index") : qsTr("Folder scan")
+                    Accessible.description: origin + " · " + qsTr("Show in folder")
                     onClicked: dialog.pick(modelData)
                     background: Rectangle {
                         radius: hit.down ? Theme.radiusSmall : Theme.radiusMedium
@@ -254,6 +267,19 @@ Dialog {
                             HoverHandler { id: parentHover }
                         }
                         Label { visible: dialog.width > 520 && !hit.modelData.directory; text: dialog.recentMode ? (hit.modelData.modified == null ? "" : Qt.formatDate(new Date(hit.modelData.modified), Qt.DefaultLocaleShortDate)) : Format.dataSizeText(hit.modelData.size); color: Theme.onSurfaceVariant }
+                        Label {
+                            objectName: "searchOrigin"
+                            text: hit.origin
+                            visible: !dialog.recentMode
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSmall
+                            leftPadding: Theme.padM
+                            rightPadding: Theme.padM
+                            topPadding: Theme.spaceXS
+                            bottomPadding: Theme.spaceXS
+                            color: Theme.onSurfaceVariant
+                            background: Rectangle { radius: height / 2; color: Theme.surfaceContainerHigh }
+                        }
                         MaterialIcon { symbol: "chevron_right"; color: Theme.onSurfaceVariant }
                     }
                 }
@@ -262,7 +288,7 @@ Dialog {
                 objectName: "searchEmptyState"
                 anchors.fill: parent
                 visible: !!dialog.report.rows && !dialog.report.partial && !results.count && !search.busy
-                reason: dialog.recentMode ? (input.text.trim() ? qsTr("No matching files.") : qsTr("No recent files.")) : dialog.report.needsIndex ? qsTr("Enable indexing in settings to search file contents.") : dialog.report.failed ? qsTr("Search is unavailable.") : dialog.walk ? qsTr("No matching files.") : qsTr("No matches in the index.")
+                reason: dialog.recentMode ? (input.text.trim() ? qsTr("No matching files.") : qsTr("No recent files.")) : dialog.report.needsIndex ? qsTr("Enable indexing in settings to search file contents.") : dialog.report.failed ? qsTr("Search is unavailable.") : (dialog.walk || dialog.report.indexed === false) ? qsTr("No matching files.") : qsTr("No matches in the index.")
                 primaryText: dialog.recentMode ? qsTr("Try again") : dialog.fullText ? qsTr("Search by name") : dialog.walk ? qsTr("Try again") : qsTr("Search without the index")
                 primarySymbol: "search"
                 onPrimaryRequested: {

@@ -2488,8 +2488,8 @@ Last observed location: %2
 %3</translation>
         </message>
         <message>
-            <source>Regular expressions are not available in this build.</source>
-            <translation>Regular expressions are not available in this build.</translation>
+            <source>Invalid or overly complex regular expression.</source>
+            <translation>Invalid or overly complex regular expression.</translation>
         </message>
         <message>
             <source>The glob pattern is not valid.</source>
@@ -3336,6 +3336,22 @@ Details: %2</translation>
         <message>
             <source>No matching files.</source>
             <translation>No matching files.</translation>
+        </message>
+        <message>
+            <source>Index unavailable. Showing results from a folder scan.</source>
+            <translation>Index unavailable. Showing results from a folder scan.</translation>
+        </message>
+        <message>
+            <source>Index</source>
+            <translation>Index</translation>
+        </message>
+        <message>
+            <source>Folder scan</source>
+            <translation>Folder scan</translation>
+        </message>
+        <message>
+            <source>Indexing is off. The old index could not be deleted.</source>
+            <translation>Indexing is off. The old index could not be deleted.</translation>
         </message>
         <message>
             <source>Search is unavailable.</source>

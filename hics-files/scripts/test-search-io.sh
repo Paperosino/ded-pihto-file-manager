@@ -26,15 +26,17 @@ trace tests::warm_name_index_5000
 awk '
     /start-query-marker/ && /O_CREAT/ { start++; active=1 }
     /end-query-marker/ && /O_CREAT/ && active { stop++; active=0 }
+    active && /probe-target-/ && /openat2\(/ && /O_PATH/ && /RESOLVE_NO_XDEV/ { pins++; next }
+    active && /faccessat2\(/ && /\/proc\/self\/fd\// { checks++ }
     /probe-target-/ { if (active) hits++; else fixture++ }
     END {
-        if (start != 1 || stop != 1 || fixture < 5000 || hits) {
-            print "invalid markers, missing fixture or target calls:", start, stop, fixture, hits+0
+        if (start != 1 || stop != 1 || fixture < 5000 || hits || pins != 5000 || checks != 5000) {
+            print "invalid markers, missing fixture or target calls:", start, stop, fixture, hits+0, pins+0, checks+0
             exit 1
         }
     }
 ' "$work/trace"
-echo 'PASS warm name index, 5000 matches, zero target path calls'
+echo 'PASS warm name index, 5000 access checks, no per-result stat or data open'
 trace recent::tests::five_thousand_unobserved_targets
 awk '/hics-unobserved-targets/ { exit 1 } END { if (!NR) exit 1 }' "$work/trace"
 echo 'PASS recent files, 5000 entries, zero target path calls'
@@ -56,16 +58,17 @@ trace tests::resume_after_process_death
 awk '
     /resume-start-marker/ && /O_CREAT/ { start++; active=1 }
     /resume-end-marker/ && /O_CREAT/ && active { stop++; active=0 }
+    active && /openat2\(/ && /O_PATH/ && /level\/[abc]\/resume-/ { pins++; next }
     /level\/[ab]\/resume-/ { if (active) repeated++; else completed++ }
     active && /level\/c\/resume-/ { remaining++ }
     END {
-        if (start != 1 || stop != 1 || completed < 1000 || repeated || !remaining) {
+        if (start != 1 || stop != 1 || completed < 1000 || pins != 1500 || repeated || !remaining) {
             print "bad checkpoint trace:", start, stop, completed, repeated+0, remaining+0
             exit 1
         }
     }
 ' "$work/trace"
-echo 'PASS resumed scan processes remaining files without revisiting 1000 completed children'
+echo 'PASS resumed scan processes remaining files without rescanning 1000 completed children, all 1500 permissions checked'
 
 # A bind mount shares st_dev with its parent. Only a mount-id boundary
 # prevents walking into it. The mount dies with the isolated test process.
@@ -77,3 +80,18 @@ HICS_TEST_SEARCH_PRIVATE_MOUNT="$work/root" unshare --user --map-root-user --mou
     bash -ec 'mount --bind "$1/outside" "$1/root/nested"; exec "$2" --exact acceptance::nested_mount_and_symlink_are_excluded' \
     bash "$work" "$bin" | tee "$work/mount.log"
 grep -F 'test result: ok. 1 passed' "$work/mount.log"
+
+# The negative EXIF fixture also includes an ordinary document. Both the
+# name catalog and the content catalog have to return a positive result.
+strace -f -qq -e trace=network -o "$work/network" "$bin" --exact \
+    acceptance::binary_exif_is_not_full_text --nocapture >"$work/privacy" 2>&1
+grep -F 'test result: ok. 1 passed' "$work/privacy"
+if grep -Eq '(socket|connect|sendto|sendmsg|sendmmsg)\(' "$work/network"; then
+    echo 'Unexpected network syscall in local index search' >&2
+    exit 1
+fi
+if grep -F -e "$HOME/" -e "$TMPDIR/" -e 'photo.jpg' -e 'GPSsecretmarker' "$work/privacy" >/dev/null; then
+    echo 'Search output disclosed a path or the fixture marker' >&2
+    exit 1
+fi
+echo 'PASS isolated name and content queries, no provider connection, no fixture path in logs'

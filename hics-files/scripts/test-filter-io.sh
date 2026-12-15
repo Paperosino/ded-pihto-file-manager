@@ -3,6 +3,9 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
+# Pin the fixture timezone. With TZ unset libc can recheck the system
+# timezone on every date label refresh. Keep the syscall gate unfiltered.
+export TZ=${TZ-Europe/Moscow}
 export FILTER_BINARY=${CARGO_TARGET_DIR:?}/debug/hics-fm-app
 work=$(mktemp -d "${TMPDIR:?}/filter-io.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT

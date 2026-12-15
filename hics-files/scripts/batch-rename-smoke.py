@@ -321,6 +321,15 @@ try:
         assert b'hics-fm-qml:' not in transcript and inventory(home) == before, transcript[-1600:]
         result['status'] = 'passed'
         print('PASS: nine results and one access notice')
+        broken = case / "blocked-cache"
+        broken.mkdir()
+        (broken / "hics-fm").write_bytes(b"foreign")
+        probe = dict(env, XDG_CACHE_HOME=str(broken), HICS_SEARCH_BROKEN_CACHE="1",
+                     HICS_FM_SMOKE_OUTPUT=str(case / "blocked"))
+        fallback = subprocess.run([binary, "--smoke-test"], env=probe, capture_output=True, timeout=35)
+        assert fallback.returncode == 0 and b"PASS: visible search fallback" in fallback.stderr, fallback.stderr[-1600:]
+        assert (broken / "hics-fm").read_bytes() == b"foreign" and inventory(home) == before
+        print("PASS: unreadable index, live walk and warning")
     elif a.flow == 'search':
         (home / "Docs").mkdir()
         (home / "Docs/Квартальный.txt").write_bytes(b"preserve")

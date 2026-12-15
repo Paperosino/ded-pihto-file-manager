@@ -1058,14 +1058,36 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 input("keep.txt"); key(Qt::Key_Return); ++p.stage; return;
             }
             if (!result.contains("rows") || search->property("busy").toBool()) return;
+            if (qEnvironmentVariableIntValue("HICS_SEARCH_BROKEN_CACHE") == 1) {
+                auto* fallback = root->findChild<QQuickItem*>("searchFallback");
+                if (!result["indexUnavailable"].toBool() || result["indexed"].toBool()
+                    || result["rows"].toArray().size()!=10 || !fallback || !fallback->isVisible()) {
+                    fail("missing scan fallback"); return;
+                }
+                if (!window->grabWindow().save(m_output + ".fallback.png")) {fail("fallback frame");return;}
+                p.stage=-1; std::fprintf(stderr,"PASS: visible search fallback\n");
+                QCoreApplication::exit(0); return;
+            }
             auto* notice = root->findChild<QQuickItem*>("searchIncomplete");
             if (scenario == "limit") {
                 auto* empty = root->findChild<QQuickItem*>("searchEmptyState");
+                if (p.stage == 3) {
+                    if (!result["needsIndex"].toBool()) return;
+                    if (!empty || !empty->isVisible() || empty->property("reason").toString().isEmpty()) {
+                        fail("content search must explain disabled index"); return;
+                    }
+                    if (!window->grabWindow().save(m_output + ".disabled.png")) {fail("disabled frame");return;}
+                    p.stage=-1; std::fprintf(stderr,"PASS: search limit and disabled content prompt\n");
+                    QCoreApplication::exit(0); return;
+                }
+                auto feedback = notice ? notice->property("text").toString() : QString();
+                feedback.remove(QChar(0x00a0)).remove(QChar(0x202f)).remove(' ').remove(',');
                 if (!result["limited"].toBool() || result["rows"].toArray().size()!=10000 ||
-                    !notice || !notice->isVisible() || !notice->property("text").toString().contains("10000") ||
+                    !notice || !notice->isVisible() || !feedback.contains("10000") ||
                     !empty || empty->isVisible()) { fail("limit feedback"); return; }
                 if (!window->grabWindow().save(m_output + ".limit.png")) { fail("limit frame"); return; }
-                p.stage=-1; std::fprintf(stderr,"PASS: search limit\n"); QCoreApplication::exit(0); return;
+                p.stage=3;
+                input("content:keep"); key(Qt::Key_Return); return;
             }
             if (!result["indexed"].toBool() || result["rows"].toArray().size()!=9 ||
                 result["skipped"].toInt()!=1 || result["denied"].toInt()!=1 ||
@@ -1084,7 +1106,18 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         case 1:
             if (!popup->property("opened").toBool() || !query->hasActiveFocus()) return;
             if (qEnvironmentVariableIntValue("HICS_SEARCH_REOPEN")==1) window->setWidth(660);
-            input("never-present"); ++p.stage; return;
+            input("never-present");
+            {
+                auto* debounce = root->findChild<QObject*>("searchDebounce");
+                auto* delay = root->findChild<QObject*>("searchDelay");
+                auto* indicator = root->findChild<QQuickItem*>("searchActivity");
+                if (!debounce || !debounce->property("running").toBool()
+                    || debounce->property("interval").toInt()!=300 || !delay
+                    || delay->property("interval").toInt()!=200 || !indicator || indicator->isVisible()) {
+                    fail("invalid live search timers"); return;
+                }
+            }
+            ++p.stage; return;
         case 2:
             if (!result.contains("rows")) return;
             if (!result["rows"].toArray().isEmpty() || !result["indexed"].toBool()) { fail("empty index"); return; }
@@ -1103,17 +1136,29 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 !result["rows"].toArray().first().toObject()["name"].toString().contains("Straße")) {
                 fail("Unicode normalization and case folding"); return;
             }
+            input("-txt -Docs -private"); p.stage=22; return;
+        case 22:
+            if (!result.contains("rows")) return;
+            for (const auto& value : result["rows"].toArray()) {
+                const auto name=value.toObject()["name"].toString();
+                if (name.endsWith(".txt") || name=="Docs" || name=="private") {
+                    fail("negative-only query leaked an excluded name"); return;
+                }
+            }
             input("АРТАЛ"); p.stage=3; return;
         case 3:
             if (!result.contains("rows")) return;
             if (!result["reused"].toBool() || result["rows"].toArray().size()!=1 ||
                 result["rows"].toArray().first().toObject()["uri"].toString()!=target) {
-                qWarning() << result; fail("indexed substring"); return;
+                fail("indexed substring"); return;
             }
             {
                 auto* results = root->findChild<QQuickItem*>("searchResults");
                 auto* row = results ? results->property("currentItem").value<QQuickItem*>() : nullptr;
                 if (!row) return;
+                auto* origin = row->findChild<QQuickItem*>("searchOrigin");
+                if (!origin || !origin->isVisible() || origin->property("text").toString().isEmpty()
+                    || origin->property("text") != row->property("origin")) {fail("result origin");return;}
                 const bool wide = popup->property("width").toDouble() >= 700;
                 if (wide == (qEnvironmentVariableIntValue("HICS_SEARCH_REOPEN")==1)) {fail("responsive search width");return;}
                 auto* path = row->findChild<QQuickItem*>(wide ? "parentColumn" : "stackedParent");

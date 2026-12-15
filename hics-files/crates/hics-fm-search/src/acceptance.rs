@@ -305,3 +305,194 @@ fn nested_mount_and_symlink_are_excluded() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn revoked_read_access_is_not_a_cached_grant() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let cache = tempfile::tempdir()?;
+    let path = root.path().join("restricted.txt");
+    fs::write(&path, "specificphrase")?;
+    let r = root.path();
+    let c = Some(cache.path());
+    for term in ["restricted", "content:specificphrase"] {
+        assert_eq!(
+            query(r, c, term)?["rows"].as_array().map(Vec::len),
+            Some(1),
+            "readable fixture for {term}"
+        );
+    }
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o000))?;
+    if fs::File::open(&path).is_ok() {
+        return Err("permission test requires an unprivileged user".into());
+    }
+    let file = fs::File::open(r)?;
+    let metadata = path.metadata()?;
+    assert!(
+        content::open(&file, Path::new("restricted.txt"), &metadata).is_none(),
+        "deny extraction after chmod"
+    );
+    for (base, term) in [(None, "restricted"), (c, "restricted"), (c, "content:specificphrase")] {
+        let answer = query(r, base, term)?;
+        assert_eq!(answer["rows"], json!([]), "do not disclose {term} after chmod: {answer}");
+    }
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
+    assert_eq!(
+        query(r, c, "restricted")?["rows"].as_array().map(Vec::len),
+        Some(1),
+        "restored permissions"
+    );
+    Ok(())
+}
+
+#[test]
+fn only_negative_terms_and_quoted_leading_minus() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let cache = tempfile::tempdir()?;
+    for name in ["temp.log", "image.JPG", "keep.txt", "-temp"] {
+        fs::write(root.path().join(name), [])?;
+    }
+    for base in [None, Some(cache.path())] {
+        let answer = query(root.path(), base, "-temp -name:jpg")?;
+        assert_eq!(
+            answer["rows"].as_array().map(Vec::len),
+            Some(1),
+            "negative-only query: {answer}"
+        );
+        assert_eq!(answer["rows"][0]["name"], "keep.txt", "both exclusions apply");
+        let literal = query(root.path(), base, "\"-temp\"")?;
+        assert_eq!(literal["rows"][0]["name"], "-temp", "quoted literal");
+    }
+    Ok(())
+}
+
+#[test]
+fn unavailable_index_falls_back_only_for_names_and_respects_cancellation() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    fs::write(root.path().join("needle"), "needle")?;
+    let lookup = |q: &str, cancel: bool| {
+        with_fallback(root.path(), q, Err("broken cache".into()), true, || cancel)
+    };
+    let response: Json = serde_json::from_str(&lookup("needle", false)?)?;
+    assert_eq!(response["indexUnavailable"], true, "warn about failure");
+    assert_eq!(response["indexed"], false, "walk source");
+    assert_eq!(response["rows"][0]["name"], "needle", "walk after failure");
+    assert!(lookup("content:needle", false).is_err(), "no silent downgrade to name matching");
+    assert!(lookup("needle", true).is_err(), "cancelled query cannot fall back");
+    assert_eq!(
+        query(root.path(), None, "content:needle")?["needsIndex"],
+        true,
+        "disabled index prompt"
+    );
+    Ok(())
+}
+
+#[test]
+fn marker_cycles_and_cancelled_traversal() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let cache = tempfile::tempdir()?;
+    let r = root.path();
+    fs::create_dir(r.join("skip"))?;
+    fs::write(r.join("skip/.hics-noindex"), [])?;
+    fs::write(r.join("skip/match"), [])?;
+    fs::write(r.join("match"), [])?;
+    std::os::unix::fs::symlink(r, r.join("loop"))?;
+    for base in [None, Some(cache.path())] {
+        let hits = query(r, base, "match")?;
+        assert_eq!(
+            hits["rows"].as_array().map(Vec::len),
+            Some(1),
+            "excluded subtree or cycle: {hits}"
+        );
+    }
+    let stop = std::cell::Cell::new(false);
+    let start = Instant::now();
+    let outcome = walk(r, true, &|| stop.get(), None, 32, |_, _, _| {
+        stop.set(true);
+        Ok(true)
+    });
+    assert_eq!(
+        outcome.err().map(|e| e.to_string()).as_deref(),
+        Some("cancelled"),
+        "next entry observes cancellation"
+    );
+    assert!(
+        start.elapsed() < Duration::from_millis(100),
+        "local cancellation took {:?}",
+        start.elapsed()
+    );
+    Ok(())
+}
+
+#[test]
+fn cancel_disk_walk() -> Result<()> {
+    // Regular CI uses a compact fixture; scripts/test-search-cancel.py supplies 500k.
+    let small = tempfile::tempdir()?;
+    let (root, threshold) = if let Some(root) = env::var_os("HICS_SEARCH_CANCEL_ROOT") {
+        (PathBuf::from(root), 5000)
+    } else {
+        for i in 0..50 {
+            fs::write(small.path().join(i.to_string()), [])?;
+        }
+        (small.path().to_owned(), 10)
+    };
+    let mut measurements = Vec::new();
+    for _ in 0..5 {
+        let signal = std::sync::OnceLock::new();
+        let outcome = std::thread::scope(|scope| {
+            let (send, recv) = std::sync::mpsc::sync_channel(0);
+            let (ack, ready) = std::sync::mpsc::sync_channel(0);
+            let stop = &signal;
+            scope.spawn(move || {
+                if recv.recv().is_ok() {
+                    stop.get_or_init(Instant::now);
+                    let _ = ack.send(());
+                }
+            });
+            let mut seen = 0;
+            walk(&root, true, &|| signal.get().is_some(), None, 32, |_, _, _| {
+                seen += 1;
+                if seen == threshold {
+                    send.send(())?;
+                    ready.recv()?;
+                }
+                Ok(true)
+            })
+        });
+        let elapsed = signal.get().ok_or("cancellation threshold not reached")?.elapsed();
+        assert_eq!(
+            outcome.err().map(|e| e.to_string()).as_deref(),
+            Some("cancelled"),
+            "traversal must stop after {threshold} visits"
+        );
+        measurements.push(elapsed);
+        assert!(elapsed < Duration::from_millis(100), "stop after {threshold} visits: {elapsed:?}");
+    }
+    eprintln!("walk cancellation after {threshold} entries: {measurements:?}");
+    Ok(())
+}
+
+#[test]
+fn refuse_remote_and_unknown_filesystem_types() {
+    for kind in [0x6969, 0xff53_4d42, 0xfe53_4d42, 0x6573_5546, 0x0102_1997, 0] {
+        assert!(!local_filesystem(kind), "network, FUSE or unknown fs type {kind:#x}");
+    }
+    assert!(local_filesystem(0xef53) && local_filesystem(0x9123_683e), "ext4 and btrfs eligible");
+}
+
+#[test]
+fn binary_exif_is_not_full_text() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let cache = tempfile::tempdir()?;
+    // APP1 header with a synthetic GPS sentinel. No private camera data.
+    fs::write(
+        root.path().join("photo.jpg"),
+        b"\xff\xd8\xff\xe1\x00\x1cExif\0\0II*\0GPSsecretmarker\xff\xd9",
+    )?;
+    fs::write(root.path().join("control.txt"), "GPSsecretmarker")?;
+    let name = query(root.path(), Some(cache.path()), "photo")?;
+    assert_eq!(name["rows"][0]["name"], "photo.jpg", "binary still searchable by name");
+    let results = query(root.path(), Some(cache.path()), "content:gpssecretmarker")?;
+    assert_eq!(results["rows"].as_array().map(Vec::len), Some(1), "only plain text is extracted");
+    assert_eq!(results["rows"][0]["name"], "control.txt", "no EXIF data in text results");
+    Ok(())
+}

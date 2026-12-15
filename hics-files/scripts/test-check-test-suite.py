@@ -18,6 +18,21 @@ def result(passed=2, failed=0, ignored=0):
 
 
 class AuditTests(unittest.TestCase):
+    def test_assertions_distinguish_nested_commas_and_multiline_messages(self):
+        fixture = r'''assert!(ok(1, "x,y"));
+assert!(matches!(value, Some((a,b))),);
+assert!(
+    values.contains(&[1, 2]),
+    // invariant
+    "expected tuple at {path}"
+);
+let demo = r#"assert!(example)"#;
+/* assert!(disabled) */
+assert!(foo::<A, B>());
+assert!(false, r#"message with a comma, and brackets )"#);
+'''
+        self.assertEqual(list(audit.bare_assertions(fixture)), [1, 2, 10])
+
     def test_mixed_bridge_and_test_items_do_not_hide_production_unsafe(self):
         source = r"""
         #[cxx_qt::bridge(namespace = "a")]

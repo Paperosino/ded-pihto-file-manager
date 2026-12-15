@@ -1777,6 +1777,11 @@ void SmokeProbe::check() {
                     QCoreApplication::exit(543); return;
                 }
             }
+            QMetaObject::invokeMethod(folder, "setFilter",
+                Q_ARG(QString, QStringLiteral("^file(2|10)[.]txt$")), Q_ARG(int, 2), Q_ARG(bool, false));
+            if (folder->property("count").toInt()!=2 || errorLabel->isVisible()) {
+                qWarning() << "regex filter failed to recover"; QCoreApplication::exit(543); return;
+            }
             std::fprintf(stderr, "FILTER_IO_END\n");
             QMetaObject::invokeMethod(folder, "clearFilter");
             // Compare with the count taken before filtering: the model publishes rows
@@ -1864,9 +1869,17 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "filter probe: the range shifted on a non-ASCII needle\n");
                 QCoreApplication::exit(903); return;
             }
-            // A failure about the whole pattern, not a range inside it, marks nothing.
+            // A valid match-all regex clears the stale parse range.
             QMetaObject::invokeMethod(folder, "setFilter",
                 Q_ARG(QString, QStringLiteral(".*")), Q_ARG(int, 2), Q_ARG(bool, false));
+            if (!folder->property("filterError").toString().isEmpty()
+                || folder->property("count").toInt() != m_filterBaseline) {
+                std::fprintf(stderr, "filter probe: match-all regex did not restore the listing\n");
+                QCoreApplication::exit(904); return;
+            }
+            // An unclosed regex group is a whole-pattern failure without a query span.
+            QMetaObject::invokeMethod(folder, "setFilter",
+                Q_ARG(QString, QStringLiteral("(.*")), Q_ARG(int, 2), Q_ARG(bool, false));
             if (folder->property("filterError").toString().isEmpty()
                 || folder->property("filterErrorStart").toInt() != -1) {
                 std::fprintf(stderr, "filter probe: a range-less failure reported a range\n");

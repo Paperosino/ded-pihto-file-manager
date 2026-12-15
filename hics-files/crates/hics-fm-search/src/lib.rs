@@ -156,9 +156,13 @@ fn allowed_root(path: &Path) -> bool {
     if unsafe { libc::statfs(cpath.as_ptr(), stat.as_mut_ptr()) } != 0 {
         return false;
     }
-    // SAFETY: statfs succeeded. Only known local filesystems are eligible.
+    // SAFETY: statfs returned success.
+    local_filesystem(unsafe { stat.assume_init() }.f_type)
+}
+
+fn local_filesystem(kind: libc::c_long) -> bool {
     matches!(
-        unsafe { stat.assume_init() }.f_type,
+        kind,
         0xef53
             | 0x9123683e
             | 0x58465342
@@ -392,6 +396,49 @@ fn result_key(path: &Path) -> (&[u8], &[u8]) {
     (path.file_name().unwrap_or_default().as_bytes(), path.as_os_str().as_bytes())
 }
 
+// A catalog entry is a candidate, never an access grant. Pin a metadata-only
+// descriptor so a FIFO cannot block the worker and device nodes are not opened.
+fn visible(root: &fs::File, relative: &Path, listing: &Listing) -> bool {
+    use rustix::fs::{Access, AtFlags, Mode, OFlags, ResolveFlags, accessat, openat2};
+    let Ok(fd) = openat2(
+        root,
+        relative,
+        OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+        ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
+    ) else {
+        return false;
+    };
+    // rustix 1.1 rejects AT_EMPTY_PATH on accessat. procfs resolves the live
+    // descriptor without another lookup of the user's path or a per-hit stat.
+    // The selection model separately verifies device/inode at reveal time.
+    use std::os::fd::AsRawFd;
+    let pinned = format!("/proc/self/fd/{}", fd.as_raw_fd());
+    let access =
+        if listing.directory { Access::READ_OK | Access::EXEC_OK } else { Access::READ_OK };
+    accessat(rustix::fs::CWD, pinned, access, AtFlags::EACCESS).is_ok()
+}
+
+// With no positive posting list, evaluate exclusions on the bounded walker.
+// A quoted leading dash remains available for literal filenames.
+fn excluded_names(text: &str) -> Result<Vec<String>> {
+    if !text.starts_with('-') || text == "-" {
+        return Ok(Vec::new());
+    }
+    let parsed = hics_fm_core::parse_query(text, hics_fm_core::MatchMode::Plain)?;
+    if !parsed.terms.is_empty()
+        || !parsed.size.is_empty()
+        || !parsed.mtime.is_empty()
+        || parsed
+            .negated
+            .iter()
+            .any(|term| !matches!(term.field, None | Some(hics_fm_core::Field::Name)))
+    {
+        return Ok(Vec::new());
+    }
+    parsed.negated.iter().map(|term| folded(&term.text)).collect()
+}
+
 fn run(
     root: &Path,
     text: &str,
@@ -404,12 +451,26 @@ fn run(
     if full && base.is_none() {
         return Ok(json!({"needsIndex":true,"rows":[]}).to_string());
     }
+    if text.len() > 4096 || text.is_empty() {
+        return Err("invalid query".into());
+    }
+    let negative = if full { Vec::new() } else { excluded_names(text)? };
+    let base = base.filter(|_| negative.is_empty());
+    let text = if !full && text.starts_with("\"-") {
+        text.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(text)
+    } else {
+        text
+    };
     let bytes = if full { None } else { byte_pattern(text) };
     let needle = if let Some(raw) = &bytes { hex(raw) } else { folded(text.trim())? };
     if needle.is_empty() || needle.len() > 4096 {
         return Err("invalid query".into());
     }
     let matches = |p: &Path| -> Result<bool> {
+        if !negative.is_empty() {
+            let name = name_key(p)?;
+            return Ok(!negative.iter().any(|term| name.contains(term)));
+        }
         if let Some(raw) = &bytes {
             return Ok(filename(p)?.windows(raw.len()).any(|part| part == raw));
         }
@@ -489,7 +550,11 @@ fn run(
                 let stored =
                     doc.get_first(identity).and_then(|v| v.as_bytes()).ok_or("missing listing")?;
                 let listing: Listing = serde_json::from_slice(stored)?;
-                rows.push((p.to_owned(), listing_hit(p, &listing)?));
+                if visible(&root_fd, p.strip_prefix(root)?, &listing) {
+                    rows.push((p.to_owned(), listing_hit(p, &listing)?));
+                } else {
+                    scan.errors += 1;
+                }
                 continue;
             }
             let stamp_bytes =
@@ -528,15 +593,22 @@ fn run(
             }
         }
     } else {
+        let root_fd = fs::File::open(root)?;
+        let mut hidden = 0;
         scan = walk(root, respect, &cancel, None, 32, |p, m, _| {
             if p != root && matches(p)? {
                 if rows.len() == MAX_ROWS {
                     return Ok(false);
                 }
-                rows.push((p.to_owned(), hit(p, m)?));
+                if visible(&root_fd, p.strip_prefix(root)?, &Listing::from(m)) {
+                    rows.push((p.to_owned(), hit(p, m)?));
+                } else {
+                    hidden += 1;
+                }
             }
             Ok(true)
         })?;
+        scan.errors += hidden;
     }
     if !full {
         rows.sort_by(|(a, _), (b, _)| result_key(a).cmp(&result_key(b)));
@@ -619,11 +691,35 @@ pub fn search(uri: &str, text: &str, walk_only: bool, cancel: impl Fn() -> bool)
         return Err("unsupported search root".into());
     }
     let (enabled, respect) = settings()?;
-    if !enabled {
-        clear_index()?;
+    if !enabled && clear_index().is_err() {
+        // Keep the opt-out effective even when the cache cannot be modified.
+        let mut result: Json = serde_json::from_str(&run(&root, text, None, respect, cancel)?)?;
+        result["cleanupFailed"] = Json::Bool(true);
+        return Ok(result.to_string());
     }
-    let cache = if enabled && !walk_only { Some(private_cache()?) } else { None };
-    run(&root, text, cache.as_deref(), respect, cancel)
+    if !enabled || walk_only {
+        return run(&root, text, None, respect, cancel);
+    }
+    with_fallback(&root, text, private_cache(), respect, cancel)
+}
+
+fn with_fallback(
+    root: &Path,
+    text: &str,
+    cache: Result<PathBuf>,
+    respect: bool,
+    cancel: impl Fn() -> bool,
+) -> Result<String> {
+    let result = cache.and_then(|base| run(root, text, Some(&base), respect, &cancel));
+    match result {
+        Err(_) if cancel() => Err("cancelled".into()),
+        Err(_) if !text.trim().starts_with("content:") => {
+            let mut answer: Json = serde_json::from_str(&run(root, text, None, respect, cancel)?)?;
+            answer["indexUnavailable"] = Json::Bool(true);
+            Ok(answer.to_string())
+        },
+        other => other,
+    }
 }
 
 #[cfg(test)]

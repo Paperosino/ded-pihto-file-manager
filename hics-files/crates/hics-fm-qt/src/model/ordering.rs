@@ -403,9 +403,7 @@ impl qobject::FolderModel {
                     (hics_fm_core::FilterError::QueryParse { code, .. }, Some((_, span))) => {
                         (query_error_code(*code), Some(span))
                     },
-                    (hics_fm_core::FilterError::RegexUnavailable, _) => {
-                        ("filter_regex_unavailable", None)
-                    },
+                    (hics_fm_core::FilterError::InvalidRegex, _) => ("filter_invalid_regex", None),
                     (hics_fm_core::FilterError::InvalidGlob, _) => ("filter_invalid_glob", None),
                     _ => ("filter_normalization_failed", None),
                 };

@@ -12,10 +12,8 @@
 //! * case-insensitivity uses full Unicode folding (REQ-SEARCH-012), not ASCII lowering, so
 //!   `ёж` finds `ЁЖ` and `Straße` finds `STRASSE`.
 //!
-//! Regex is a documented gap: the workspace has no `regex` crate available offline, and a
-//! hand-written engine that claims to be regex would be worse than an honest refusal. The
-//! mode exists in the enum and reports [`FilterError::RegexUnavailable`] rather than
-//! silently matching nothing.
+//! Regex patterns use the workspace engine with bounded compilation and cache sizes.
+//! Preserve the case of escape sequences and property names in the expression.
 use crate::{EntryId, ParseErrorCode, Span};
 
 /// How the needle is matched against a name.
@@ -26,7 +24,7 @@ pub enum MatchMode {
     Plain,
     /// Whole-name glob with `*`, `?` and bracket classes; `*` never crosses a separator.
     Glob,
-    /// Regular expression; unavailable in this build.
+    /// Bounded Unicode regular expression.
     Regex,
     /// Subsequence match, used by type-ahead.
     Fuzzy,
@@ -35,8 +33,8 @@ pub enum MatchMode {
 /// Why a pattern could not be applied.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum FilterError {
-    /// The regex mode is not built into this binary.
-    RegexUnavailable,
+    /// Malformed or over-budget regular expression.
+    InvalidRegex,
     /// ICU rejected or could not normalize a bounded Unicode search key.
     NormalizationFailed,
     /// An empty, reversed or unterminated glob character class.
@@ -60,7 +58,7 @@ impl FilterError {
     pub fn span(&self) -> Option<(ParseErrorCode, Span)> {
         match self {
             Self::QueryParse { code, span } => Some((*code, span.clone())),
-            Self::RegexUnavailable | Self::NormalizationFailed | Self::InvalidGlob => None,
+            Self::InvalidRegex | Self::NormalizationFailed | Self::InvalidGlob => None,
         }
     }
 }
@@ -235,8 +233,8 @@ impl DirFilter {
             crate::parse_query(&self.needle, self.mode)
                 .map_err(|error| FilterError::QueryParse { code: error.code, span: error.span })?
         } else {
-            // A pattern needle is never rejected for query syntax: `size:` there is text.
-            crate::parse_query(&self.needle, self.mode).unwrap_or_default()
+            // Pattern syntax cannot also impose size, path or time constraints.
+            crate::Query::default()
         };
         let original_query = query.clone(); // Preserve raw spelling for UI/diagnostics.
         for term in query.terms.iter_mut().chain(query.negated.iter_mut()) {
@@ -252,7 +250,10 @@ impl DirFilter {
                 .extend((0..entries.len()).map(|index| u32::try_from(index).unwrap_or(u32::MAX)));
         } else {
             for (position, source) in entries.iter().enumerate() {
-                let name = matching_text(source.name, self.case_sensitive)?;
+                let name = matching_text(
+                    source.name,
+                    self.case_sensitive || self.mode == MatchMode::Regex,
+                )?;
                 let path = if needs_path {
                     source.path.map(|path| matching_text(path, self.case_sensitive)).transpose()?
                 } else {
@@ -286,7 +287,7 @@ impl DirFilter {
     /// a refinement costs a fraction of a full pass. Returns `None` when the previous
     /// result cannot be reused (no prior pass, or the mode changed).
     pub fn refine(&mut self, entries: &[FilterEntry<'_>]) -> Option<Result<&[u32], FilterError>> {
-        if !self.refinement_valid || self.visible.is_empty() {
+        if self.mode == MatchMode::Regex || !self.refinement_valid || self.visible.is_empty() {
             return None;
         }
         self.refinement_valid = false;
@@ -449,6 +450,7 @@ enum Matcher {
     All,
     /// Case-folded substring.
     Substring(String),
+    Regex(regex::Regex),
     /// Glob segments.
     Glob(Vec<GlobToken>),
     /// Case-folded subsequence.
@@ -474,11 +476,20 @@ impl Matcher {
         if needle.is_empty() {
             return Ok(Self::All);
         }
-        let prepared = matching_text(needle, case_sensitive)?;
+        if mode == MatchMode::Regex && needle.len() > 4096 {
+            return Err(FilterError::InvalidRegex);
+        }
+        let prepared = matching_text(needle, case_sensitive || mode == MatchMode::Regex)?;
         match mode {
             MatchMode::Plain => Ok(Self::Substring(prepared)),
             MatchMode::Fuzzy => Ok(Self::Subsequence(prepared)),
-            MatchMode::Regex => Err(FilterError::RegexUnavailable),
+            MatchMode::Regex => regex::RegexBuilder::new(&prepared)
+                .case_insensitive(!case_sensitive)
+                .size_limit(1_000_000)
+                .dfa_size_limit(1_000_000)
+                .build()
+                .map(Self::Regex)
+                .map_err(|_| FilterError::InvalidRegex),
             MatchMode::Glob => {
                 let mut tokens = Vec::new();
                 let mut chars = prepared.chars().peekable();
@@ -520,6 +531,7 @@ impl Matcher {
     fn matches(&self, name: &str) -> bool {
         match self {
             Self::All => true,
+            Self::Regex(pattern) => pattern.is_match(name),
             Self::Substring(needle) => {
                 // Folding both sides keeps composites and case mappings symmetric.
                 name.contains(needle.as_str())
@@ -712,12 +724,42 @@ mod tests {
 
     /// REQ-SEARCH-011: an unusable pattern does not apply and does not panic.
     #[test]
-    fn a_regex_request_reports_unavailable_instead_of_matching_nothing() {
-        let list = entries(&["a.txt"]);
+    fn bounded_regex_preserves_escapes_case_and_last_valid_projection() -> Result<(), FilterError> {
+        let list = entries(&["a.txt", "1.TXT", "Ёж.txt", "size:123"]);
         let mut filter = DirFilter::new();
         filter.set_mode(MatchMode::Regex);
-        filter.set_needle("^a.*$");
-        assert_eq!(filter.apply(&list).err(), Some(FilterError::RegexUnavailable));
+        filter.set_needle(r"^\D+\.TXT$");
+        assert_eq!(filter.apply(&list)?, &[0, 2], "uppercase escape is not a digit matcher");
+        filter.set_case_sensitive(true);
+        filter.set_needle(r"^Е\x{308}ж\.txt$");
+        assert!(
+            filter.apply(&list)?.is_empty(),
+            "escaped combining mark stays literal in the regex"
+        );
+        filter.set_needle("^Е\u{308}ж[.]txt$");
+        assert_eq!(filter.apply(&list)?, &[2], "NFC spelling");
+        for bad in [
+            "[".to_owned(),
+            "x".repeat(4097),
+            "я".repeat(2049),
+            "a".repeat(1 << 20),
+            r"\w{100000}".to_owned(),
+        ] {
+            filter.set_needle(&bad);
+            assert_eq!(
+                filter.apply(&list).err(),
+                Some(FilterError::InvalidRegex),
+                "reject pattern of {} bytes",
+                bad.len()
+            );
+            assert_eq!(filter.visible, &[2], "keep last complete projection");
+        }
+        filter.set_needle(r"^size:\d+$");
+        assert_eq!(filter.apply(&list)?, &[3], "pattern syntax has no size predicate");
+        filter.set_needle(r"^size:\d+$|^a");
+        assert!(filter.refine(&list).is_none(), "alternation may broaden results");
+        assert_eq!(filter.apply(&list)?, &[0, 3], "full pass restores newly matching rows");
+        Ok(())
     }
 
     /// REQ-SEARCH-003: no pattern may panic, including a long run of wildcards.

@@ -5984,9 +5984,13 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 120,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The focused type-ahead input retains composition. Selection, activation and movement shortcuts are gated during IME preedit."
+   ],
+   "verification_evidence": [
+    "TYPEAHEAD sends preedit and commit to the actual Qt window and checks the cursor, selection, activation and worker state. Synthetic Qt input, not a physical IME. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-013",
@@ -6753,18 +6757,26 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 589,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Backspace edits the prefix, Escape clears it without clearing selection."
+   ],
+   "verification_evidence": [
+    "TYPEAHEAD stages 3 and 5-7 verify Escape on file10 and Backspace from file2 to file. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-065",
    "source": "docs/spec/14-keyboard.md",
    "line": 590,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Backspace edits the prefix, Escape clears it without clearing selection."
+   ],
+   "verification_evidence": [
+    "TYPEAHEAD stages 3 and 5-7 verify Escape on file10 and Backspace from file2 to file. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-066",
@@ -13028,7 +13040,7 @@
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
-    "Glob classes validate their range and closing bracket. Invalid glob and unsupported regex drafts preserve the last projection while FilterBar shows Theme.error.",
+    "Glob classes validate their range and closing bracket. Invalid glob and invalid or over-budget regex drafts preserve the last projection while FilterBar shows Theme.error.",
     "[Historical] [63f778d] Regex mode returns FilterError::RegexUnavailable instead of applying a wrong filter."
    ],
    "verification_evidence": [
@@ -13127,45 +13139,65 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 449,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView owns a 1000 ms prefix timer. The status label includes the typed prefix and match, retains an unmatched prefix, and Escape clears the draft only."
+   ],
+   "verification_evidence": [
+    "TYPEAHEAD stages 3-7 exercise file10, file2zzz, file2, file and the actual expiry. Screenshot of the status bar. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-017",
    "source": "docs/spec/09-search-and-index.md",
    "line": 450,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView owns a 1000 ms prefix timer. The status label includes the typed prefix and match, retains an unmatched prefix, and Escape clears the draft only."
+   ],
+   "verification_evidence": [
+    "TYPEAHEAD stages 3-7 exercise file10, file2zzz, file2, file and the actual expiry. Screenshot of the status bar. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-018",
    "source": "docs/spec/09-search-and-index.md",
    "line": 451,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView owns a 1000 ms prefix timer. The status label includes the typed prefix and match, retains an unmatched prefix, and Escape clears the draft only."
+   ],
+   "verification_evidence": [
+    "TYPEAHEAD stages 3-7 exercise file10, file2zzz, file2, file and the actual expiry. Screenshot of the status bar. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-019",
    "source": "docs/spec/09-search-and-index.md",
    "line": 452,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView owns a 1000 ms prefix timer. The status label includes the typed prefix and match, retains an unmatched prefix, and Escape clears the draft only."
+   ],
+   "verification_evidence": [
+    "TYPEAHEAD stages 3-7 exercise file10, file2zzz, file2, file and the actual expiry. Screenshot of the status bar. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-020",
    "source": "docs/spec/09-search-and-index.md",
    "line": 584,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The bounded directory walker checks cancellation before processing the next entry."
+   ],
+   "verification_evidence": [
+    "test-search-cancel.py creates 500000 disk files. cancel_disk_walk signals from another thread at 5000 entries, five runs. This measures a responsive local volume. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-021",
@@ -13226,9 +13258,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 589,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The walker does not follow directory links, excludes nested mounts and checks .hics-noindex at the root and on descent."
+   ],
+   "verification_evidence": [
+    "marker_cycles_and_cancelled_traversal in both modes, nested_mount_and_symlink_are_excluded on a real bind mount, gallery-independent search fixture with excluded duplicate. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-026",
@@ -13485,36 +13521,52 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1014,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Only known local statfs types can be enrolled. Reopening durable roots checks the filesystem and mount identifier again."
+   ],
+   "verification_evidence": [
+    "refuse_remote_and_unknown_filesystem_types exercises NFS, SMB, FUSE, 9P and local magic values. test-search-io.sh checks real nested mount exclusion. No live NFS mount in this run. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-047",
    "source": "docs/spec/09-search-and-index.md",
    "line": 1015,
    "level": "MAY",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The walker does not follow directory links, excludes nested mounts and checks .hics-noindex at the root and on descent."
+   ],
+   "verification_evidence": [
+    "marker_cycles_and_cancelled_traversal in both modes, nested_mount_and_symlink_are_excluded on a real bind mount, gallery-independent search fixture with excluded duplicate. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-048",
    "source": "docs/spec/09-search-and-index.md",
    "line": 1033,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Indexed and walked name results require effective read access on a pinned descriptor. Content extraction and result snippets require successful read-only open beneath the pinned root."
+   ],
+   "verification_evidence": [
+    "revoked_read_access_is_not_a_cached_grant builds both catalogs, chmods the file to 000, verifies no name or text result and restores permissions. The denied GUI probe retains unrelated hits. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-049",
    "source": "docs/spec/09-search-and-index.md",
    "line": 1034,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Indexed and walked name results require effective read access on a pinned descriptor. Content extraction and result snippets require successful read-only open beneath the pinned root."
+   ],
+   "verification_evidence": [
+    "revoked_read_access_is_not_a_cached_grant builds both catalogs, chmods the file to 000, verifies no name or text result and restores permissions. The denied GUI probe retains unrelated hits. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-050",
@@ -13588,9 +13640,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1093,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The extractor ignores binary raster payloads, with no EXIF reader or automatic camera metadata inclusion."
+   ],
+   "verification_evidence": [
+    "binary_exif_is_not_full_text keeps the photo in the name index while only the plain-text control matches the GPS marker. Synthetic APP1 payload. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-056",
@@ -13645,27 +13701,39 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1234,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Ctrl+F filters loaded entries. Ctrl+Shift+F opens recursive search from the active folder."
+   ],
+   "verification_evidence": [
+    "test-filter-io.sh exercises the projection, search smoke opens from the toolbar and via Ctrl+Shift+F and reveals a nested result. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-061",
    "source": "docs/spec/09-search-and-index.md",
    "line": 1235,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "SearchDialog restarts the 300 ms debounce and cancels the previous worker. Late callbacks check cancellation. Activity feedback uses a 200 ms delay."
+   ],
+   "verification_evidence": [
+    "The search GUI fixture checks live QML timers and initial visibility, then switches queries and modes. The worker tests cover cooperative cancellation. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-062",
    "source": "docs/spec/09-search-and-index.md",
    "line": 1236,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "SearchDialog restarts the 300 ms debounce and cancels the previous worker. Late callbacks check cancellation. Activity feedback uses a 200 ms delay."
+   ],
+   "verification_evidence": [
+    "The search GUI fixture checks live QML timers and initial visibility, then switches queries and modes. The worker tests cover cooperative cancellation. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-063",
@@ -13738,9 +13806,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1391,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The default catalogs and queries are local. Neither Tracker nor Baloo is contacted for results. No telemetry client participates."
+   ],
+   "verification_evidence": [
+    "test-search-io.sh records network syscalls for name and content catalogs in a fresh fixture. No sockets or provider connections. The desktop power policy is separate. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-070",
@@ -13765,9 +13837,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1394,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Search rows expose their origin in a localized pill and accessible description. Origin reflects actual indexed or walked output, including fallback."
+   ],
+   "verification_evidence": [
+    "Search smoke inspects the visible source label at wide and compact widths. Broken-cache smoke verifies walked output and warning. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-073",
@@ -13827,18 +13903,26 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1460,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The default catalogs and queries are local. Neither Tracker nor Baloo is contacted for results. No telemetry client participates."
+   ],
+   "verification_evidence": [
+    "test-search-io.sh records network syscalls for name and content catalogs in a fresh fixture. No sockets or provider connections. The desktop power policy is separate. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-079",
    "source": "docs/spec/09-search-and-index.md",
    "line": 1461,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Search worker diagnostics omit user paths. Removed the raw result dump from the failed substring probe."
+   ],
+   "verification_evidence": [
+    "test-search-io.sh checks the query logs for the fixture name, marker, home and temporary path. Scoped to local search diagnostics. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-080",
@@ -13931,18 +14015,26 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1496,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "A content request without an enabled catalog returns needsIndex. SearchDialog shows the enable-indexing hint and an action to switch back to names."
+   ],
+   "verification_evidence": [
+    "limit flow enters content:keep with indexing off, verifies the visible empty state and captures the translated explanation. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-089",
    "source": "docs/spec/09-search-and-index.md",
    "line": 1497,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Directory regex mode compiles the expression once with a 4096-byte input limit and 1000000-byte regex and DFA cache limits. Invalid drafts preserve the projection."
+   ],
+   "verification_evidence": [
+    "bounded_regex_preserves_escapes_case_and_last_valid_projection covers a 1 MiB pattern, multibyte overflow, huge repetition, case and normalization. Filter GUI covers matching and invalid drafts. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-090",
@@ -13971,18 +14063,26 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1500,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Negative-only name terms are parsed by the core parser and evaluated by a bounded walk. Quoting preserves a literal leading dash."
+   ],
+   "verification_evidence": [
+    "only_negative_terms_and_quoted_leading_minus covers two exclusions, literal names, and both requested modes. GUI submits three exclusions. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-093",
    "source": "docs/spec/09-search-and-index.md",
    "line": 1501,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "When opening or querying the index fails, name search falls back to traversal with a visible notice. Content requests and cancelled work never silently become name searches."
+   ],
+   "verification_evidence": [
+    "Broken-cache GUI probe preserves a foreign file at the cache directory path and verifies ten walked matches. unavailable_index_falls_back_only_for_names_and_respects_cancellation covers cancellation and content requests. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-111",
@@ -17501,11 +17601,14 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
+    "scripts/check-test-suite.py now scans assert! across line breaks, distinguishes message arguments from nested commas and includes standalone test modules.",
     "[3f3fec8] ['Assertions carry their invariant where it was touched: the eleven \"nothing may be published\" checks in copy.rs now name the invariant.']"
    ],
    "verification_evidence": [
+    "test_assertions_distinguish_nested_commas_and_multiline_messages. The expanded lexical scan reports 1181 assert! calls without explicit context. This is a different measurement from the former line heuristic.",
     "[3f3fec8] ['check-test-suite.py reports 607 bare assertions remaining — measured, not assumed, and reported rather than enforced.']"
-   ]
+   ],
+   "remaining": "Add case-specific failure messages, including inputs and expected/observed values. The lexical scan does not assess assert_eq! message quality or cover all test frameworks."
   },
   {
    "id": "REQ-TEST-007",
@@ -21443,11 +21546,11 @@
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
-    "Warm name search and recent listings project stored metadata without stat of each target. Content retrieval separately verifies access before exposing text.",
+    "Warm name search and recent listings project stored metadata without stat of each target. Name results also pin each candidate with O_PATH and check effective read access through its descriptor. Content retrieval separately verifies access before exposing text.",
     "[Historical] Recent list reads only XBEL. Name search uses the stored device, inode, size and type from schema 6. The live directory model checks the selected identity."
    ],
    "verification_evidence": [
-    "test-search-io.sh traces 5000 name results and 5000 recent entries with zero target path calls, plus a separate 25-hit full text verification. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
+    "test-search-io.sh checks exactly 5000 metadata-only pins and 5000 permission checks without per-hit stat for 5000 name results, zero path lookups for recent entries and 25 verified content opens. See docs/implementation/FILTER_MENU_ACCEPTANCE.md.",
     "[Historical] scripts/test-search-io.sh checks zero target path accesses on 5000 rows each for recent and warm indexed name lookup. Full text checks 25 opens for 25 hits including 20 snippets, with no per-hit mount query. See docs/implementation/RECENT.md and docs/implementation/search-storage-acceptance.md."
    ]
   },
