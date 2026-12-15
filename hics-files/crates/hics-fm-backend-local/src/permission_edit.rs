@@ -22,7 +22,7 @@
 use crate::metadata::EntryPath;
 use hics_fm_core::Uri;
 use hics_fm_vfs::{Follow, OpContext, PermissionChange, StatSync, VfsError};
-use std::{fs::File, future::Future, io, os::unix::fs::MetadataExt, pin::Pin};
+use std::{future::Future, io, os::unix::fs::MetadataExt, pin::Pin};
 
 /// The permission bits a person can set from the dialog: the nine `rwx` bits.
 pub(crate) const NORMAL_BITS: u32 = 0o777;
@@ -72,14 +72,18 @@ impl PermissionFailure {
     /// The backend error the interface maps to a sentence.
     fn into_vfs_error(self, uri: &Uri) -> VfsError {
         match self {
-            Self::Symlink
-            | Self::Unsupported
-            | Self::NotOwner
-            | Self::Refused
-            | Self::NoAccess
-            | Self::ReadOnly
-            | Self::Changed => VfsError::PermissionDenied { uri: uri.clone() },
-            Self::Other(errno) => {
+            Self::NotOwner => VfsError::PermissionDenied { uri: uri.clone() },
+            Self::Changed => VfsError::SourceChanged { uri: uri.clone() },
+            Self::Symlink | Self::Unsupported => {
+                VfsError::Unsupported { op: "chmod", scheme: "file" }
+            },
+            other => {
+                let errno = match other {
+                    Self::ReadOnly => libc::EROFS,
+                    Self::NoAccess => libc::EACCES,
+                    Self::Other(code) => code,
+                    _ => libc::EPERM,
+                };
                 VfsError::Io { source: io::Error::from_raw_os_error(errno), uri: Some(uri.clone()) }
             },
         }
@@ -93,11 +97,45 @@ pub(crate) fn set_mode(
     keep_special_bits: bool,
     context: OpContext,
 ) -> Pin<Box<dyn Future<Output = Result<PermissionChange, VfsError>> + Send>> {
-    crate::blocking::run(context, move || change(&uri, mode, keep_special_bits))
+    crate::blocking::run_mutation(context, move |ctx| change(&uri, mode, keep_special_bits, ctx))
 }
 
-/// The synchronous body, run on the blocking pool.
-fn change(uri: &Uri, mode: u32, keep_special_bits: bool) -> Result<PermissionChange, VfsError> {
+/// Apply a change only to the selection inspected by the properties dialog.
+/// Refresh the access mask from the same descriptor even if its name was replaced.
+pub async fn set_selected_mode(
+    uri: Uri,
+    expected: hics_fm_vfs::LocalIdentity,
+    mode: u32,
+    keep_special_bits: bool,
+    context: OpContext,
+) -> Result<(PermissionChange, Option<hics_fm_vfs::AclSnapshot>), VfsError> {
+    crate::blocking::run_mutation(context, move |ctx| {
+        let (change, file) =
+            change_checked(&uri, mode, keep_special_bits, Some(expected), || Ok(()), ctx)?;
+        // A failed supplementary ACL lookup cannot undo a completed chmod.
+        let acl = crate::acl::access_acl(&file, ctx).ok().flatten().filter(|acl| acl.extended);
+        Ok((change, acl))
+    })
+    .await
+}
+
+fn change(
+    uri: &Uri,
+    mode: u32,
+    keep_special_bits: bool,
+    ctx: &OpContext,
+) -> Result<PermissionChange, VfsError> {
+    change_checked(uri, mode, keep_special_bits, None, || Ok(()), ctx).map(|(change, _)| change)
+}
+
+fn change_checked(
+    uri: &Uri,
+    mode: u32,
+    keep_special_bits: bool,
+    selected: Option<hics_fm_vfs::LocalIdentity>,
+    before_open: impl FnOnce() -> io::Result<()>,
+    ctx: &OpContext,
+) -> Result<(PermissionChange, std::fs::File), VfsError> {
     let failure = |failure: PermissionFailure| failure.into_vfs_error(uri);
     let path = EntryPath::new(uri.local_bytes())
         .map_err(|error| failure(PermissionFailure::from_io(error, true)))?;
@@ -112,19 +150,29 @@ fn change(uri: &Uri, mode: u32, keep_special_bits: bool) -> Result<PermissionCha
     if !matches!(observed.kind, hics_fm_vfs::EntryKind::File | hics_fm_vfs::EntryKind::Directory) {
         return Err(failure(PermissionFailure::Unsupported));
     }
-    let current = observed.mode.unwrap_or_default();
+    if let Some(selected) = selected {
+        if !observed.local_identity.is_some_and(|id| selected.matches_observation(id)) {
+            return Err(failure(PermissionFailure::Changed));
+        }
+    }
+    let current = observed.mode.ok_or_else(|| failure(PermissionFailure::Changed))?;
     // `fchown`-like privilege rules are the kernel's; this is only used to pick the right
     // `EPERM` sentence after the call fails.
     let owner = observed.uid.is_some_and(caller_owns);
     let target = (mode & NORMAL_BITS) | if keep_special_bits { current & SPECIAL_BITS } else { 0 };
     // The descriptor is opened without following a final link and without blocking on a
     // FIFO that has no writer (`O_NONBLOCK`); `fchmod` needs only that much.
+    before_open().map_err(|error| failure(PermissionFailure::from_io(error, true)))?;
     let file =
         path.open_held().map_err(|error| failure(PermissionFailure::from_io(error, true)))?;
     // The descriptor was opened after the observation; a rename in between would make the
     // two describe different objects, and the change would land on the new one.
-    let held = identity(&file).map_err(|error| failure(PermissionFailure::from_io(error, true)))?;
-    if observed.ino.is_some_and(|ino| ino != held) {
+    let held = crate::linux::observed_identity(&file);
+    if !observed
+        .local_identity
+        .zip(held)
+        .is_some_and(|(expected, actual)| expected.matches_observation(actual))
+    {
         return Err(failure(PermissionFailure::Changed));
     }
     // REQ-META-046: `fchmod` on the held descriptor, never `chmod(path)`. The descriptor
@@ -132,6 +180,7 @@ fn change(uri: &Uri, mode: u32, keep_special_bits: bool) -> Result<PermissionCha
     // kernel would silently change instead.
     let bits = mode_t(target).ok_or_else(|| failure(PermissionFailure::Other(libc::EINVAL)))?;
     // SAFETY: live descriptor owned by `file`; `bits` is the raw permission word.
+    ctx.check()?;
     if crate::linux::chmod(&file, bits) != 0 {
         return Err(failure(PermissionFailure::from_io(io::Error::last_os_error(), owner)));
     }
@@ -141,25 +190,19 @@ fn change(uri: &Uri, mode: u32, keep_special_bits: bool) -> Result<PermissionCha
     let after =
         file.metadata().map_err(|error| failure(PermissionFailure::from_io(error, owner)))?;
     let applied = after.mode() & 0o7777;
-    Ok(PermissionChange {
-        requested: target & 0o7777,
-        applied,
-        special_bits_cleared: (target & SPECIAL_BITS) & !applied != 0,
-    })
+    Ok((
+        PermissionChange {
+            requested: target & 0o7777,
+            applied,
+            special_bits_cleared: (target & SPECIAL_BITS) & !applied != 0,
+        },
+        file,
+    ))
 }
 
 /// `mode_t` from the permission word, refusing a value the type cannot hold.
 fn mode_t(mode: u32) -> Option<libc::mode_t> {
     libc::mode_t::try_from(mode).ok()
-}
-
-/// The inode number behind the held descriptor, read with `fstat`.
-///
-/// `fstat` is deliberately used rather than `statx` on an empty name: `statx` on an
-/// `O_PATH` descriptor needs `AT_EMPTY_PATH`, and the empty-name form on a *real* directory
-/// descriptor means the directory itself. `fstat` has neither ambiguity.
-fn identity(file: &File) -> io::Result<u64> {
-    Ok(file.metadata()?.ino())
 }
 
 /// Whether the caller owns a file with `owner` as its uid. Root holds `CAP_FOWNER`, so it
@@ -174,7 +217,7 @@ fn caller_owns(owner: u32) -> bool {
 mod tests {
     use super::*;
 
-    use std::os::unix::fs::PermissionsExt;
+    use std::{fs::File, os::unix::fs::PermissionsExt};
 
     fn uri_of(path: &std::path::Path) -> Result<Uri, Box<dyn std::error::Error>> {
         Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes()).map_err(Into::into)
@@ -185,7 +228,67 @@ mod tests {
         mode: u32,
         keep: bool,
     ) -> Result<PermissionChange, Box<dyn std::error::Error>> {
-        Ok(change(&uri_of(path)?, mode, keep)?)
+        Ok(change(&uri_of(path)?, mode, keep, &OpContext::new(hics_fm_core::DirGeneration(1)))?)
+    }
+
+    #[tokio::test]
+    async fn stale_properties_selection_refuses_replacement()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("item");
+        let original = File::create(&path)?;
+        let selected = crate::linux::observed_identity(&original).ok_or("identity")?;
+        std::fs::rename(&path, root.path().join("old"))?;
+        let replacement = File::create(&path)?;
+        replacement.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        let result = set_selected_mode(
+            uri_of(&path)?,
+            selected,
+            0o644,
+            false,
+            OpContext::new(hics_fm_core::DirGeneration(1)),
+        )
+        .await;
+        assert!(
+            matches!(result, Err(VfsError::SourceChanged { .. })),
+            "stale selection accepted: {result:?}"
+        );
+        assert_eq!(
+            replacement.metadata()?.mode() & 0o777,
+            0o600,
+            "replacement must remain private"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn replacement_before_open_keeps_both_modes() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("selected");
+        let saved = root.path().join("saved");
+        let other = root.path().join("replacement");
+        for file in [&path, &other] {
+            File::create(file)?.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        }
+        let result = change_checked(
+            &uri_of(&path)?,
+            0o644,
+            false,
+            None,
+            || {
+                std::fs::rename(&path, &saved)?;
+                std::fs::rename(&other, &path)
+            },
+            &OpContext::new(hics_fm_core::DirGeneration(1)),
+        );
+        assert!(
+            matches!(result, Err(VfsError::SourceChanged { .. })),
+            "changed selection must reject chmod: {result:?}"
+        );
+        for file in [path, saved] {
+            assert_eq!(file.metadata()?.mode() & 0o777, 0o600, "unexpected chmod on {file:?}");
+        }
+        Ok(())
     }
 
     /// The ordinary path: a regular file's nine bits change on disk.
@@ -258,7 +361,7 @@ mod tests {
         std::os::unix::fs::symlink(&target, &link)?;
         let refused = change_for(&link, 0o600, false);
         assert!(
-            matches!(refused, Err(error) if matches!(error.downcast_ref::<VfsError>(), Some(VfsError::PermissionDenied { .. })))
+            matches!(refused, Err(error) if matches!(error.downcast_ref::<VfsError>(), Some(VfsError::Unsupported { .. })))
         );
         assert_eq!(std::fs::metadata(&target)?.permissions().mode() & 0o7777, 0o644);
         Ok(())
@@ -278,7 +381,7 @@ mod tests {
         .map_err(io::Error::from)?;
         let refused = change_for(&fifo, 0o600, false);
         assert!(
-            matches!(refused, Err(error) if matches!(error.downcast_ref::<VfsError>(), Some(VfsError::PermissionDenied { .. })))
+            matches!(refused, Err(error) if matches!(error.downcast_ref::<VfsError>(), Some(VfsError::Unsupported { .. })))
         );
         let mode = std::fs::metadata(&fifo)?.permissions().mode() & 0o7777;
         assert_eq!(mode, 0o644, "the refused FIFO must be unchanged");

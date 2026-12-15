@@ -17,6 +17,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !Path::new("/removal-guest").is_file() {
         return Err("guest only".into());
     }
+    if case == "chmod" {
+        use std::os::unix::fs::MetadataExt;
+        let path = "/mnt/foreign-mode";
+        let initial = fs::metadata(path)?;
+        assert_eq!(initial.uid(), 0, "fixture must belong to root");
+        let ctx = OpContext::new(DirGeneration(1));
+        let uri = Uri::from_absolute_bytes(path.as_bytes())?;
+        let result = LocalBackend.set_mode(&uri, 0o600, false, ctx).await;
+        assert!(
+            matches!(result, Err(VfsError::PermissionDenied { .. })),
+            "foreign chmod must report non-owner: {result:?}"
+        );
+        assert_eq!(fs::metadata(path)?.mode(), initial.mode(), "foreign file mode changed");
+        println!("PASS guest chmod foreign owner");
+        return Ok(());
+    }
     let root = tempfile::tempdir_in("/mnt")?;
     std::env::set_current_dir(root.path())?;
     let source = root.path().join("source");

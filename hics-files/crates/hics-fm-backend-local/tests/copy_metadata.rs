@@ -133,3 +133,24 @@ async fn acl_and_xattr_preservation_are_independent_options() -> TestResult {
     assert_eq!(compare(&source_acl, &target_acl), 1);
     Ok(())
 }
+
+#[tokio::test]
+async fn selected_chmod_refreshes_extended_acl_mask_from_held_file() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("named-acl");
+    let file = File::create(&path)?;
+    set_acl(&file, c"u::rw-,u:42042:rwx,g::rwx,m::r--,o::---")?;
+    let selected = hics_fm_backend_local::linux::observed_identity(&file).ok_or("identity")?;
+    let (change, acl) =
+        hics_fm_backend_local::set_selected_mode(uri(&path)?, selected, 0o620, false, context())
+            .await?;
+    let snapshot = acl.ok_or("lost extended ACL after chmod")?;
+    assert_eq!(snapshot.group, Some(2), "effective group must reflect the new write-only mask");
+    assert_eq!(
+        hics_fm_core::symbolic_mode_with_acl(change.applied, snapshot.extended),
+        "rw--w----+",
+        "ACL marker after saving mode 0620"
+    );
+    assert_eq!(file.metadata()?.mode() & 0o777, 0o620, "returned mode must match disk");
+    Ok(())
+}

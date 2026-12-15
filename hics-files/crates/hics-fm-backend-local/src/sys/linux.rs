@@ -200,6 +200,9 @@ pub fn observed_identity(file: &std::fs::File) -> Option<hics_fm_vfs::LocalIdent
     }
     // SAFETY: statx initialized output on success.
     let raw = unsafe { raw.assume_init() };
+    if raw.stx_mask & libc::STATX_INO == 0 {
+        return None;
+    }
     Some(hics_fm_vfs::LocalIdentity {
         device_major: raw.stx_dev_major,
         device_minor: raw.stx_dev_minor,

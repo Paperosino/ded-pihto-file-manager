@@ -23,6 +23,7 @@ assert len(paths)==1,paths
 print(paths[0])')
     strip -o "$work/root/usr/bin/$target" "$binary"
 }
+install_guest_test copylog -p hics-fm-ops --test copy
 install_guest_test metadata -p hics-fm-backend-local --test metadata
 install_guest_test trash -p hics-fm-backend-local --test trash
 install_guest_test space -p hics-fm-backend-local --test copy_space
@@ -35,7 +36,7 @@ chmod 755 "$work/root"/{data,data/Trash}
 cd "$work"
 cp "$binary" root/usr/bin/check
 strip root/usr/bin/check
-for i in bash mkdir mount chmod setpriv chattr dd ln truncate stat sync; do cp -L "/usr/bin/$i" root/usr/bin/; done
+for i in bash mkdir mount chmod touch setpriv chattr dd ln truncate stat sync; do cp -L "/usr/bin/$i" root/usr/bin/; done
 for i in bin lib lib64; do ln -s "usr/${i%64}" "root/$i"; done
 for i in root/usr/bin/*; do ldd "$i"; done | awk '/=> \//{print $3}' | sort -u | xargs -r cp -L -t root/usr/lib/
 cp -L /lib64/ld-linux-x86-64.so.2 root/usr/lib/
@@ -48,6 +49,7 @@ trap 'echo b >/proc/sysrq-trigger' EXIT
 set -ex
 mount -o nodelalloc -t ext4 /dev/vdb /mnt
 chmod 1777 /tmp
+setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/copylog --exact actual_copy_records_policy_distinct_inodes_bytes_and_conflict_abort --nocapture
 export TMPDIR=/tmp
 mkdir -p /mnt/src/nested
 printf 'alpha\n' >/mnt/src/a.txt
@@ -57,6 +59,9 @@ chmod 0755 /mnt
 HICS_FM_TEST_TRASHLESS_MOUNT=/mnt setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/trash a_tree_from_a_trashless_mount --nocapture
 TMPDIR=/mnt /usr/bin/metadata an_absent_btime --nocapture
 chmod 1777 /mnt
+touch /mnt/foreign-mode
+chmod 0644 /mnt/foreign-mode
+setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/check chmod
 export XDG_DATA_HOME=/data
 mkdir /mnt/.Trash
 chmod 1777 /mnt/.Trash
@@ -89,7 +94,7 @@ mkfs.ext4 -q -I 128 -b 4096 -m 0 -F cache.img 24M
 timeout 35 qemu-system-x86_64 -accel kvm -cpu host -m 384 -smp 2 -kernel "/lib/modules/$(uname -r)/vmlinuz" \
     -drive file=root.img,if=virtio,format=raw -drive file=cache.img,if=virtio,format=raw \
     -net none -display none -serial stdio -no-reboot -append 'root=/dev/vda rw init=/init console=ttyS0 quiet panic=1' >boot.log 2>&1
-if ! grep -q 'observed ENOSPC after publishing' boot.log || grep -q SKIPPED boot.log || [[ $(grep -c 'test result: ok. 1 passed' boot.log) != 5 ]] ||
+if ! grep -q '^PASS guest chmod foreign owner' boot.log || ! grep -q 'observed ENOSPC after publishing' boot.log || grep -q SKIPPED boot.log || [[ $(grep -c 'test result: ok. 1 passed' boot.log) != 6 ]] ||
    ! grep -q '^PASS guest protected foreign payload' boot.log; then
     tail -50 boot.log
     exit 1

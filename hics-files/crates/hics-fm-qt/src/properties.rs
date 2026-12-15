@@ -128,6 +128,7 @@ pub struct PropertiesModelRust {
     /// The URI the dialog describes. A change is addressed by this and never by the name
     /// shown, so a row whose display name was lossy still edits the right entry.
     uri: Option<Uri>,
+    inspected_identity: Option<hics_fm_vfs::LocalIdentity>,
     generation: u64,
     cancellation: CancellationToken,
 }
@@ -185,6 +186,7 @@ impl qobject::PropertiesModel {
 
     pub fn inspect(mut self: Pin<&mut Self>, uri: &QString, name: &QString) {
         self.as_mut().cancel();
+        self.as_mut().rust_mut().inspected_identity = None;
         self.as_mut().set_display_name(name.clone());
         self.as_mut().set_requested_uri(uri.clone());
         self.as_mut().set_name_bytes(QString::default());
@@ -394,9 +396,10 @@ impl qobject::PropertiesModel {
                         // the field is disabled for both rather than offering an action the
                         // kernel would refuse or, worse, apply to another object.
                         let mode = meta.mode.unwrap_or_default() & 0o7777;
+                        model.as_mut().rust_mut().inspected_identity = meta.local_identity;
                         model.as_mut().set_mode(mode);
                         model.as_mut().set_special_bits(mode & 0o7000 != 0);
-                        model.as_mut().set_mode_editable(meta.mode.is_some() && matches!(
+                        model.as_mut().set_mode_editable(meta.local_identity.is_some() && meta.mode.is_some() && matches!(
                             meta.kind,
                             EntryKind::File | EntryKind::Directory
                         ));
@@ -476,6 +479,7 @@ impl qobject::PropertiesModel {
         if *self.busy() || *self.saving() || !*self.mode_editable() {
             return;
         }
+        let Some(expected) = self.rust().inspected_identity else { return };
         let current = *self.mode();
         let clears = special_clears(current, requested, intent);
         // A click on a bit that is already in the requested state changes nothing; firing a
@@ -502,7 +506,22 @@ impl qobject::PropertiesModel {
         self.as_mut().set_saving(true);
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result = LocalBackend.set_mode(&uri, requested, keep_special, context).await;
+            let result = hics_fm_backend_local::set_selected_mode(
+                uri,
+                expected,
+                requested,
+                keep_special,
+                context,
+            )
+            .await;
+            let result = match result {
+                Ok((change, acl)) => {
+                    let extended = acl.is_some();
+                    let (_, display) = resolve_principals(None, acl).await;
+                    Ok((change, extended, display))
+                },
+                Err(error) => Err(error),
+            };
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
@@ -510,14 +529,15 @@ impl qobject::PropertiesModel {
                 }
                 model.as_mut().set_saving(false);
                 match result {
-                    Ok(change) => {
+                    Ok((change, extended, display)) => {
+                        model.as_mut().set_acl(QString::from(&display));
                         // Show what the kernel reports, not what was asked for: a set-gid
                         // the caller cannot hold is cleared by the kernel itself.
                         model.as_mut().set_mode(change.applied);
                         model.as_mut().set_special_bits(change.applied & 0o7000 != 0);
                         model.as_mut().set_permissions(QString::from(&format!(
                             "{} ({})",
-                            hics_fm_core::symbolic_mode(change.applied),
+                            hics_fm_core::symbolic_mode_with_acl(change.applied, extended),
                             hics_fm_core::octal_mode(change.applied)
                         )));
                         model.as_mut().set_mode_error(if change.special_bits_cleared {
@@ -566,7 +586,9 @@ fn describe_change_error(error: &VfsError) -> QString {
             Some(libc::ENXIO) => message(codes::PERMISSIONS_REFUSED, &[]),
             _ => message(codes::PERMISSIONS_REFUSED, &[]),
         },
-        VfsError::NotFound { .. } => message(codes::PERMISSIONS_CHANGED, &[]),
+        VfsError::SourceChanged { .. } | VfsError::NotFound { .. } => {
+            message(codes::PERMISSIONS_CHANGED, &[])
+        },
         VfsError::Cancelled | VfsError::Timeout => message(codes::OPERATION_CANCELLED, &[]),
         _ => message(codes::PERMISSIONS_REFUSED, &[]),
     }

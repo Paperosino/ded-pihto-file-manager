@@ -16,6 +16,7 @@ mod move_entry;
 pub use move_entry::{MoveKind, MoveReceipt};
 mod namespace;
 mod permission_edit;
+pub use permission_edit::set_selected_mode;
 mod poll;
 mod prepare;
 mod rename;
