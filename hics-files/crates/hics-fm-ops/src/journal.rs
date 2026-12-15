@@ -6,7 +6,7 @@ use std::{
     fs::{File, OpenOptions},
     io::{Read, Seek, SeekFrom, Write},
     os::{
-        fd::{AsRawFd, FromRawFd},
+        fd::AsRawFd,
         unix::{
             ffi::OsStrExt,
             fs::{MetadataExt, OpenOptionsExt},
@@ -421,56 +421,37 @@ impl Journal {
             .custom_flags(libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NOFOLLOW)
             .open(parent)?;
         // SAFETY: geteuid is a side-effect-free process identity query.
-        let owner = unsafe { libc::geteuid() };
+        let owner = rustix::process::geteuid().as_raw();
         let directory_meta = directory.metadata()?;
         if directory_meta.uid() != owner || directory_meta.mode() & 0o022 != 0 {
             return Err(JournalError::UnsafeFile);
         }
-        let flags = libc::O_NOCTTY
-            | libc::O_CLOEXEC
-            | libc::O_NOFOLLOW
-            | libc::O_NONBLOCK
-            | if write_access { libc::O_RDWR | libc::O_APPEND } else { libc::O_RDONLY };
-        // SAFETY: directory is live; name is NUL-terminated. Successful descriptor
-        // ownership is transferred exactly once to File below.
-        let mut fd = if create {
-            // SAFETY: live parent/name; O_EXCL prevents opening an existing target here.
-            unsafe {
-                libc::openat(
-                    directory.as_raw_fd(),
-                    name.as_ptr(),
-                    flags | libc::O_CREAT | libc::O_EXCL,
-                    0o600,
-                )
+        use rustix::fs::{FlockOperation, Mode, OFlags, flock, openat};
+        let open = |exclusive| -> std::io::Result<File> {
+            let mut flags = OFlags::NOCTTY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK;
+            flags |= if write_access { OFlags::RDWR | OFlags::APPEND } else { OFlags::RDONLY };
+            if exclusive {
+                flags |= OFlags::CREATE | OFlags::EXCL;
             }
-        } else {
-            // SAFETY: live parent/name; no O_CREAT and no symlink following.
-            unsafe { libc::openat(directory.as_raw_fd(), name.as_ptr(), flags) }
+            Ok(File::from(openat(&directory, name.as_c_str(), flags, Mode::RUSR | Mode::WUSR)?))
         };
-        if create && fd < 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::EEXIST)
-        {
-            // SAFETY: same live directory/name; no creation and no symlink following.
-            fd = unsafe { libc::openat(directory.as_raw_fd(), name.as_ptr(), flags) };
-        }
-        if fd < 0 {
-            return Err(std::io::Error::last_os_error().into());
-        }
-        // SAFETY: fd was successfully opened above and has no other Rust owner.
-        let mut file = unsafe { File::from_raw_fd(fd) };
+        let mut file = match open(create) {
+            Err(e) if create && e.kind() == std::io::ErrorKind::AlreadyExists => open(false)?,
+            other => other?,
+        };
         let meta = file.metadata()?;
         if !meta.is_file() || meta.nlink() != 1 || meta.uid() != owner || meta.mode() & 0o077 != 0 {
             return Err(JournalError::UnsafeFile);
         }
-        // SAFETY: file owns a live descriptor. Nonblocking lock does not wait on another process.
-        if unsafe {
-            libc::flock(
-                file.as_raw_fd(),
-                (if write_access { libc::LOCK_EX } else { libc::LOCK_SH }) | libc::LOCK_NB,
-            )
-        } != 0
-        {
-            return Err(std::io::Error::last_os_error().into());
-        }
+        flock(
+            &file,
+            if write_access {
+                FlockOperation::NonBlockingLockExclusive
+            } else {
+                FlockOperation::NonBlockingLockShared
+            },
+        )
+        .map_err(std::io::Error::from)?;
         // A competing open may have obtained the old inode just before rotation.
         // After flock the name must still identify the descriptor we locked.
         let pinned = PathBuf::from(format!("/proc/self/fd/{}", directory.as_raw_fd()))
@@ -710,10 +691,11 @@ impl Journal {
         }
         let mut replacement =
             tempfile::NamedTempFile::new_in(self.path.parent().ok_or(JournalError::UnsafeFile)?)?;
-        // SAFETY: the temporary descriptor stays live and locked through publication.
-        if unsafe { libc::flock(replacement.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-            return Err(std::io::Error::last_os_error().into());
-        }
+        rustix::fs::flock(
+            replacement.as_file(),
+            rustix::fs::FlockOperation::NonBlockingLockExclusive,
+        )
+        .map_err(std::io::Error::from)?;
         replacement.write_all(&kept)?;
         replacement.as_file().sync_all()?;
         check_named_file(replacement.as_file(), replacement.path())?;
@@ -1282,25 +1264,19 @@ fn timestamp() -> Result<String, JournalError> {
 }
 fn format_timestamp(now: std::time::Duration) -> Result<String, JournalError> {
     let seconds = libc::time_t::try_from(now.as_secs()).map_err(|_| JournalError::Clock)?;
-    let mut result = std::mem::MaybeUninit::<libc::tm>::uninit();
-    // SAFETY: pointers reference valid input time and writable tm storage; gmtime_r
-    // is reentrant and initializes tm only on non-null return.
-    if unsafe { libc::gmtime_r(&seconds, result.as_mut_ptr()) }.is_null() {
-        return Err(JournalError::Clock);
-    }
-    // SAFETY: successful gmtime_r initialized result above.
-    let result = unsafe { result.assume_init() };
-    let year = result.tm_year.checked_add(1900).ok_or(JournalError::Clock)?;
+    let result =
+        time::OffsetDateTime::from_unix_timestamp(seconds).map_err(|_| JournalError::Clock)?;
+    let year = result.year();
     if !(1970..=9999).contains(&year) {
         return Err(JournalError::Clock);
     }
     Ok(format!(
         "{year:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
-        result.tm_mon + 1,
-        result.tm_mday,
-        result.tm_hour,
-        result.tm_min,
-        result.tm_sec,
+        u8::from(result.month()),
+        result.day(),
+        result.hour(),
+        result.minute(),
+        result.second(),
         now.subsec_millis()
     ))
 }
@@ -1347,16 +1323,10 @@ mod sync_failure_tests {
         let root = tempfile::tempdir()?;
         let path = root.path().join("undo.jsonl");
         let mut journal = Journal::open(&path, Limits::default())?;
-        let mut descriptors = [-1; 2];
-        // SAFETY: two writable integers receive newly owned pipe descriptors.
-        if unsafe { libc::pipe2(descriptors.as_mut_ptr(), libc::O_CLOEXEC | libc::O_NONBLOCK) } != 0
-        {
-            return Err(std::io::Error::last_os_error().into());
-        }
-        // SAFETY: pipe2 succeeded, and each descriptor is transferred once to File.
-        let mut reader = unsafe { File::from_raw_fd(descriptors[0]) };
-        // SAFETY: the write descriptor is distinct and has no other Rust owner.
-        journal.file = unsafe { File::from_raw_fd(descriptors[1]) };
+        use rustix::pipe::{PipeFlags, pipe_with};
+        let (input, output) = pipe_with(PipeFlags::CLOEXEC | PipeFlags::NONBLOCK)?;
+        let mut reader = File::from(input);
+        journal.file = File::from(output);
         let event = Event::new(
             OpId::new()?,
             EventKind::Begin {

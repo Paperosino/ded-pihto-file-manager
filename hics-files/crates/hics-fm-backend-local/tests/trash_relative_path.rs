@@ -2,10 +2,9 @@
 use hics_fm_backend_local::trash::{self, TrashLocation};
 use std::{error::Error, ffi::OsString, fs, os::unix::ffi::OsStringExt, path::Path};
 
+#[path = "support/trash_home.rs"]
+mod trash_home;
 type TestResult = Result<(), Box<dyn Error>>;
-
-// All tests hold this lock: tempfile and trash discovery may read the environment.
-static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn body(path: &str) -> String {
     format!("[Trash Info]\nPath={path}\nDeletionDate=2026-11-29T12:00:00\n")
@@ -13,7 +12,6 @@ fn body(path: &str) -> String {
 
 #[test]
 fn contextual_parser_keeps_raw_bytes_and_rejects_unsafe_paths() -> TestResult {
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let fixture = tempfile::tempdir()?;
     let topdir = fixture.path();
     // Lexical resolution with an explicit verified base; this does not exercise
@@ -33,29 +31,16 @@ fn contextual_parser_keeps_raw_bytes_and_rejects_unsafe_paths() -> TestResult {
 
 #[test]
 fn private_home_relative_entry_lists_rereads_and_restores() -> TestResult {
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let fixture = tempfile::tempdir()?;
-    let data = fixture.path().join("data");
+    let Some(fixture_root) =
+        trash_home::isolated("private_home_relative_entry_lists_rereads_and_restores")?
+    else {
+        return Ok(());
+    };
+    let data = fixture_root.join("data");
     let root = data.join("Trash");
     for dir in [root.join("files"), root.join("info"), data.join("folder")] {
         fs::create_dir_all(dir)?;
     }
-    let previous = std::env::var_os("XDG_DATA_HOME");
-    struct RestoreEnv(Option<OsString>);
-    impl Drop for RestoreEnv {
-        fn drop(&mut self) {
-            // SAFETY: ENV_LOCK excludes environment readers in every test in this binary.
-            unsafe {
-                match &self.0 {
-                    Some(value) => std::env::set_var("XDG_DATA_HOME", value),
-                    None => std::env::remove_var("XDG_DATA_HOME"),
-                }
-            }
-        }
-    }
-    let _restore = RestoreEnv(previous);
-    // SAFETY: every test in this binary holds ENV_LOCK, including environment readers.
-    unsafe { std::env::set_var("XDG_DATA_HOME", &data) };
     let name = OsString::from_vec(b"entry\xff".to_vec());
     let mut info_name = name.clone();
     info_name.push(".trashinfo");
@@ -80,7 +65,6 @@ fn private_home_relative_entry_lists_rereads_and_restores() -> TestResult {
 
 #[test]
 fn unknown_and_foreign_mount_layouts_do_not_guess_relative_bases() -> TestResult {
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let fixture = tempfile::tempdir()?;
     let uid = trash::current_uid();
     for root in [

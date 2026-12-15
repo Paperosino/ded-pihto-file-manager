@@ -1,89 +1,34 @@
 //! Real xattrs/access ACLs are copied before atomic publication, without CLI helpers.
+#[path = "../src/sys/fixture_acl.rs"]
+pub mod fixture_acl;
+use fixture_acl::{acl, compare, set_acl, set_default};
 use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_vfs::{CopyFileOptions, OpContext, VfsBackend};
 use std::{
-    ffi::{CStr, CString, c_void},
+    ffi::{CStr, CString},
     fs::{File, Permissions},
     io,
-    os::{
-        fd::AsRawFd,
-        unix::{
-            ffi::OsStrExt,
-            fs::{MetadataExt, PermissionsExt},
-        },
+    os::unix::{
+        ffi::OsStrExt,
+        fs::{MetadataExt, PermissionsExt},
     },
     path::Path,
-    ptr::NonNull,
 };
 type TestResult = Result<(), Box<dyn std::error::Error>>;
-#[link(name = "acl")]
-unsafe extern "C" {
-    fn acl_from_text(text: *const libc::c_char) -> *mut c_void;
-    fn acl_get_fd(fd: libc::c_int) -> *mut c_void;
-    fn acl_set_fd(fd: libc::c_int, acl: *mut c_void) -> libc::c_int;
-    fn acl_set_file(path: *const libc::c_char, kind: libc::c_uint, acl: *mut c_void)
-    -> libc::c_int;
-    fn acl_cmp(first: *mut c_void, second: *mut c_void) -> libc::c_int;
-    fn acl_free(acl: *mut c_void) -> libc::c_int;
-}
-struct Acl(NonNull<c_void>);
-impl Drop for Acl {
-    fn drop(&mut self) {
-        unsafe {
-            acl_free(self.0.as_ptr());
-        }
-    }
-}
-fn acl(file: &File) -> io::Result<Acl> {
-    NonNull::new(unsafe { acl_get_fd(file.as_raw_fd()) })
-        .map(Acl)
-        .ok_or_else(io::Error::last_os_error)
-}
-fn text_acl(text: &CStr) -> io::Result<Acl> {
-    NonNull::new(unsafe { acl_from_text(text.as_ptr()) })
-        .map(Acl)
-        .ok_or_else(io::Error::last_os_error)
-}
-fn set_acl(file: &File, text: &CStr) -> io::Result<()> {
-    let value = text_acl(text)?;
-    if unsafe { acl_set_fd(file.as_raw_fd(), value.0.as_ptr()) } != 0 {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(())
-}
-fn set_default(path: &Path, text: &CStr) -> io::Result<()> {
-    let value = text_acl(text)?;
-    let path = CString::new(path.as_os_str().as_bytes())?;
-    // Linux ACL_TYPE_DEFAULT from sys/acl.h. This path API only prepares the fixture directory.
-    if unsafe { acl_set_file(path.as_ptr(), 0x4000, value.0.as_ptr()) } != 0 {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(())
-}
 fn same_acl(first: &File, second: &File) -> TestResult {
     let (first, second) = (acl(first)?, acl(second)?);
-    assert_eq!(unsafe { acl_cmp(first.0.as_ptr(), second.0.as_ptr()) }, 0);
+    assert_eq!(compare(&first, &second), 0);
     Ok(())
 }
 fn attr(file: &File, name: &CStr, value: &[u8]) -> io::Result<()> {
-    if unsafe {
-        libc::fsetxattr(file.as_raw_fd(), name.as_ptr(), value.as_ptr().cast(), value.len(), 0)
-    } != 0
-    {
-        return Err(io::Error::last_os_error());
-    }
+    rustix::fs::fsetxattr(file, name, value, rustix::fs::XattrFlags::empty())?;
     Ok(())
 }
 fn value(file: &File, name: &CStr) -> io::Result<Vec<u8>> {
     let mut buffer = vec![0; 64 * 1024];
-    let n = unsafe {
-        libc::fgetxattr(file.as_raw_fd(), name.as_ptr(), buffer.as_mut_ptr().cast(), buffer.len())
-    };
-    if n < 0 {
-        return Err(io::Error::last_os_error());
-    }
-    buffer.truncate(usize::try_from(n).map_err(io::Error::other)?);
+    let n = rustix::fs::fgetxattr(file, name, buffer.as_mut_slice())?;
+    buffer.truncate(n);
     Ok(buffer)
 }
 fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
@@ -185,6 +130,6 @@ async fn acl_and_xattr_preservation_are_independent_options() -> TestResult {
     assert_eq!(value(&output, c"user.mark")?, b"metadata");
     assert_eq!(output.metadata()?.mode() & 0o777, 0o600);
     let (source_acl, target_acl) = (acl(&file)?, acl(&output)?);
-    assert_eq!(unsafe { acl_cmp(source_acl.0.as_ptr(), target_acl.0.as_ptr()) }, 1);
+    assert_eq!(compare(&source_acl, &target_acl), 1);
     Ok(())
 }

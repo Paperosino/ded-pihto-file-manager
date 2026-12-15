@@ -249,16 +249,13 @@ async fn captured_destination_rejects_replacement_directory_and_symlink() -> Tes
 
 #[tokio::test]
 async fn clone_policy_tracks_real_filesystem_support_and_byte_fallback() -> TestResult {
-    use std::os::fd::AsRawFd;
     let root = tempfile::tempdir()?;
     let source = root.path().join("original");
     let payload = vec![0x38; 131_073];
     std::fs::write(&source, &payload)?;
     let input = File::open(&source)?;
     let probe = tempfile::tempfile_in(root.path())?;
-    // SAFETY: both live descriptors refer to regular files in this fixture.
-    let supported =
-        unsafe { libc::ioctl(probe.as_raw_fd(), libc::FICLONE, input.as_raw_fd()) } == 0;
+    let supported = rustix::fs::ioctl_ficlone(&probe, &input).is_ok();
     for enabled in [true, false] {
         let target = root.path().join(format!("copy-{enabled}"));
         let mut options = CopyFileOptions::private_data();

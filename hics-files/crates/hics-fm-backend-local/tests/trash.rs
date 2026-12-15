@@ -17,51 +17,21 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[path = "support/trash_home.rs"]
+mod trash_home;
 type TestResult = Result<(), Box<dyn Error>>;
 
-/// Serialise every test: they share the XDG_DATA_HOME environment variable.
-static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-/// A sandbox whose home trash is in its private `$XDG_DATA_HOME` and whose
-/// objects live beside it in the same owned temporary directory.
 struct Sandbox {
-    _directory: tempfile::TempDir,
-    previous_data_home: Option<std::ffi::OsString>,
     data: PathBuf,
     work: PathBuf,
-    _guard: std::sync::MutexGuard<'static, ()>,
 }
-
-impl Drop for Sandbox {
-    fn drop(&mut self) {
-        // SAFETY: the environment guard remains held throughout Drop.
-        unsafe {
-            match &self.previous_data_home {
-                Some(previous) => std::env::set_var("XDG_DATA_HOME", previous),
-                None => std::env::remove_var("XDG_DATA_HOME"),
-            }
-        }
-    }
-}
-
 impl Sandbox {
-    fn new() -> Result<Self, Box<dyn Error>> {
-        // Poisoning is tolerated: one failing test must not turn the rest into
-        // "lock poisoned".
-        let guard = ENV_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let directory = tempfile::Builder::new().prefix("hics-trash-test-").tempdir()?;
-        let data = directory.path().join("data");
-        fs::create_dir(&data)?;
-        let work = directory.path().join("work");
+    fn new(root: PathBuf) -> Result<Self, Box<dyn Error>> {
+        let data = root.join("data");
+        let work = root.join("work");
         fs::create_dir(&work)?;
-        let previous_data_home = std::env::var_os("XDG_DATA_HOME");
-        // SAFETY: the mutex serialises access; no other test mutates the environment.
-        unsafe {
-            std::env::set_var("XDG_DATA_HOME", &data);
-        }
-        Ok(Self { _guard: guard, _directory: directory, previous_data_home, data, work })
+        Ok(Self { data, work })
     }
-
     fn data(&self) -> &Path {
         &self.data
     }
@@ -130,7 +100,11 @@ fn field<'a>(body: &'a str, key: &str) -> Option<&'a str> {
 
 #[test]
 fn trash_moves_object_and_writes_spec_info() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) = trash_home::isolated("trash_moves_object_and_writes_spec_info")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox::new(fixture_root)?;
     let file = sandbox.work().join("report.txt");
     write(&file, b"report body")?;
 
@@ -162,7 +136,12 @@ fn trash_moves_object_and_writes_spec_info() -> TestResult {
 
 #[test]
 fn trash_percent_encodes_unusual_names_and_round_trips() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) =
+        trash_home::isolated("trash_percent_encodes_unusual_names_and_round_trips")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox::new(fixture_root)?;
     let file = sandbox.work().join("странное имя #1 & 100%.txt");
     write(&file, b"x")?;
     let trashed = trash::trash(&file)?;
@@ -179,7 +158,11 @@ fn trash_percent_encodes_unusual_names_and_round_trips() -> TestResult {
 
 #[test]
 fn second_trash_of_same_name_gets_a_unique_entry() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) = trash_home::isolated("second_trash_of_same_name_gets_a_unique_entry")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox::new(fixture_root)?;
     let first = sandbox.work().join("alpha.txt");
     write(&first, b"one")?;
     let nested = sandbox.work().join("nested");
@@ -236,7 +219,12 @@ fn malformed_or_traversing_info_is_reported_not_guessed() -> TestResult {
 
 #[test]
 fn list_reports_unreadable_info_instead_of_skipping() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) =
+        trash_home::isolated("list_reports_unreadable_info_instead_of_skipping")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox::new(fixture_root)?;
     let root = sandbox.location().root;
     fs::create_dir_all(root.join("files"))?;
     fs::create_dir_all(root.join("info"))?;
@@ -255,7 +243,12 @@ fn list_reports_unreadable_info_instead_of_skipping() -> TestResult {
 
 #[test]
 fn trashing_missing_path_fails_without_creating_anything() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) =
+        trash_home::isolated("trashing_missing_path_fails_without_creating_anything")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox::new(fixture_root)?;
     let missing = sandbox.work().join("absent.txt");
     let error = trash::trash(&missing).err().ok_or("trash must fail for a missing path")?;
     assert!(error.to_string().contains("not found"), "unexpected error: {error}");
@@ -266,7 +259,12 @@ fn trashing_missing_path_fails_without_creating_anything() -> TestResult {
 
 #[test]
 fn trashing_an_object_inside_the_trash_is_refused() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) =
+        trash_home::isolated("trashing_an_object_inside_the_trash_is_refused")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox::new(fixture_root)?;
     let file = sandbox.work().join("loop.txt");
     write(&file, b"x")?;
     let trashed = trash::trash(&file)?;
@@ -277,7 +275,12 @@ fn trashing_an_object_inside_the_trash_is_refused() -> TestResult {
 
 #[test]
 fn restore_returns_the_original_path_and_clears_the_entry() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) =
+        trash_home::isolated("restore_returns_the_original_path_and_clears_the_entry")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox::new(fixture_root)?;
     let file = sandbox.work().join("restore-me.txt");
     write(&file, b"payload")?;
     trash::trash(&file)?;
@@ -294,7 +297,12 @@ fn restore_returns_the_original_path_and_clears_the_entry() -> TestResult {
 
 #[test]
 fn restore_refuses_an_occupied_original_path_instead_of_renaming() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) =
+        trash_home::isolated("restore_refuses_an_occupied_original_path_instead_of_renaming")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox::new(fixture_root)?;
     let file = sandbox.work().join("busy.txt");
     write(&file, b"trashed")?;
     let trashed = trash::trash(&file)?;
@@ -316,7 +324,11 @@ fn restore_refuses_an_occupied_original_path_instead_of_renaming() -> TestResult
 
 #[test]
 fn purge_removes_directory_contents_and_info() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) = trash_home::isolated("purge_removes_directory_contents_and_info")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox::new(fixture_root)?;
     let dir = sandbox.work().join("folder");
     fs::create_dir(&dir)?;
     write(&dir.join("inner.txt"), b"inner")?;
@@ -345,11 +357,16 @@ fn raw_name(bytes: &[u8]) -> std::ffi::OsString {
 
 #[test]
 fn non_utf8_object_name_survives_trash_list_restore_and_purge() -> TestResult {
+    let Some(fixture_root) =
+        trash_home::isolated("non_utf8_object_name_survives_trash_list_restore_and_purge")?
+    else {
+        return Ok(());
+    };
     // Spec §6: “it SHOULD store the file name as the sequence of bytes produced by the
     // file system, with characters escaped as in URLs”. A name that is not valid UTF-8 is
     // one such byte sequence: it must be trashed, listed with its exact bytes, restored
     // to its exact name and purged by that same identity.
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     let original = sandbox.work().join(raw_name(b"bad-\xff\xfe.txt"));
     write(&original, b"payload")?;
 
@@ -383,10 +400,15 @@ fn non_utf8_object_name_survives_trash_list_restore_and_purge() -> TestResult {
 
 #[test]
 fn lossy_utf8_names_are_listed_separately_and_resolved_by_bytes() -> TestResult {
+    let Some(fixture_root) =
+        trash_home::isolated("lossy_utf8_names_are_listed_separately_and_resolved_by_bytes")?
+    else {
+        return Ok(());
+    };
     // Two names that a lossy `to_string_lossy` renders identically (`\xfe` and `\xff`
     // both become U+FFFD) must stay two distinct entries. A display-string lookup can
     // only ever find one of them, so the identity of an entry is its raw name.
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     let first = sandbox.work().join(raw_name(b"same-\xfe"));
     let second = sandbox.work().join(raw_name(b"same-\xff"));
     write(&first, b"one")?;
@@ -430,6 +452,11 @@ fn lossy_utf8_names_are_listed_separately_and_resolved_by_bytes() -> TestResult 
 
 #[test]
 fn recorded_path_with_parent_component_or_relative_form_is_rejected() -> TestResult {
+    let Some(fixture_root) =
+        trash_home::isolated("recorded_path_with_parent_component_or_relative_form_is_rejected")?
+    else {
+        return Ok(());
+    };
     // Spec §6: “A relative pathname is to be from the directory in which the trash
     // directory resides … it MUST not include a “..” directory, and for files not
     // “under” that directory, absolute pathnames must be used.” A `Path=` that would
@@ -454,7 +481,7 @@ fn recorded_path_with_parent_component_or_relative_form_is_rejected() -> TestRes
     // A path containing `..` must be resolved before anything is recorded, so the
     // `Path=` this module writes never contains `..` and a later restore cannot be
     // redirected. The object here really is the file the resolved path names.
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     let nested = sandbox.work().join("nested");
     fs::create_dir_all(&nested)?;
     let file = sandbox.work().join("file.txt");
@@ -471,11 +498,16 @@ fn recorded_path_with_parent_component_or_relative_form_is_rejected() -> TestRes
 
 #[test]
 fn info_without_the_first_line_is_reported_and_not_restorable() -> TestResult {
+    let Some(fixture_root) =
+        trash_home::isolated("info_without_the_first_line_is_reported_and_not_restorable")?
+    else {
+        return Ok(());
+    };
     // Spec §6: “Its first line must be [Trash Info].” A body without it is malformed: keys
     // are only read inside the group, so the recorded path is unknown. The entry is
     // therefore reported as a problem and deliberately NOT listed — listing it with an
     // empty or guessed original path would offer a restore that cannot work.
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     let root = sandbox.location().root;
     let file = sandbox.work().join("late.txt");
     write(&file, b"x")?;
@@ -607,11 +639,16 @@ fn without_a_shared_trash_the_private_one_is_created() -> TestResult {
 
 #[test]
 fn mount_discovery_ignores_devices_shared_by_other_mounts() -> TestResult {
+    let Some(fixture_root) =
+        trash_home::isolated("mount_discovery_ignores_devices_shared_by_other_mounts")?
+    else {
+        return Ok(());
+    };
     // Spec §5, footnote 4: a top-directory trash is for “a partition/device different
     // from the one on which $XDG_DATA_HOME resides”. `st_dev` alone does not identify a
     // filesystem (btrfs subvolumes share it), so `$TMPDIR` is only the top directory here
     // because its statx mount id differs from the home filesystem's.
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     let object = sandbox.work().join("obj.txt");
     write(&object, b"x")?;
     let topdir =
@@ -649,8 +686,13 @@ fn mount_discovery_ignores_devices_shared_by_other_mounts() -> TestResult {
 
 #[test]
 fn an_object_from_another_filesystem_retains_source_in_home_fallback() -> TestResult {
+    let Some(fixture_root) =
+        trash_home::isolated("an_object_from_another_filesystem_retains_source_in_home_fallback")?
+    else {
+        return Ok(());
+    };
     const TEST: &str = "an_object_from_another_filesystem_retains_source_in_home_fallback";
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     let elsewhere = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     if !mount_trash_is_blocked(&elsewhere, TEST) {
         return Ok(());
@@ -686,9 +728,12 @@ fn assert_retained_file_fallback(sandbox: &Sandbox, outside: &Path, test: &str) 
 
 #[test]
 fn discovery_lists_the_home_trash() -> TestResult {
+    let Some(fixture_root) = trash_home::isolated("discovery_lists_the_home_trash")? else {
+        return Ok(());
+    };
     // Spec §5: “For showing trashed files, implementations SHOULD support (1) and (2) at
     // the same time.” The home trash is always one of them.
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     let file = sandbox.work().join("discover-me.txt");
     write(&file, b"x")?;
     let trashed = trash::trash(&file)?;
@@ -758,7 +803,12 @@ fn a_trash_is_only_usable_when_it_is_a_real_directory_owned_by_this_user() -> Te
 
 #[test]
 fn discovery_does_not_create_missing_trash_directories() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) =
+        trash_home::isolated("discovery_does_not_create_missing_trash_directories")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox::new(fixture_root)?;
     let root = sandbox.location().root.clone();
     // Nothing has been trashed yet, so the sandbox trash does not exist.
     let before = root.exists();
@@ -772,8 +822,13 @@ fn discovery_does_not_create_missing_trash_directories() -> TestResult {
 /// Directory fallback must retain both trees and publish discoverable metadata.
 #[test]
 fn a_directory_uses_retained_fallback_on_a_trashless_mount() -> TestResult {
+    let Some(fixture_root) =
+        trash_home::isolated("a_directory_uses_retained_fallback_on_a_trashless_mount")?
+    else {
+        return Ok(());
+    };
     const TEST: &str = "a_directory_uses_retained_fallback_on_a_trashless_mount";
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     let elsewhere = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     if !mount_trash_is_blocked(&elsewhere, TEST) {
         return Ok(());
@@ -810,6 +865,11 @@ fn a_directory_uses_retained_fallback_on_a_trashless_mount() -> TestResult {
 /// with both mount-trash candidates provably blocked; this test never creates blockers.
 #[test]
 fn a_tree_from_a_trashless_mount_is_copied_but_source_retained() -> TestResult {
+    let Some(fixture_root) =
+        trash_home::isolated("a_tree_from_a_trashless_mount_is_copied_but_source_retained")?
+    else {
+        return Ok(());
+    };
     const TEST: &str = "a_tree_from_a_trashless_mount_is_copied_but_source_retained";
     let Ok(mount) = std::env::var("HICS_FM_TEST_TRASHLESS_MOUNT") else {
         test_support::skipped(TEST, "HICS_FM_TEST_TRASHLESS_MOUNT is unset");
@@ -823,7 +883,7 @@ fn a_tree_from_a_trashless_mount_is_copied_but_source_retained() -> TestResult {
     if !mount_trash_is_blocked(&mount, TEST) {
         return Ok(());
     }
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     let home_facts = trash::mount_facts(sandbox.data()).ok_or("home mount facts")?;
     let tree = mount.join("src");
     assert!(fs::symlink_metadata(&tree)?.file_type().is_dir(), "fixture must be a real directory");

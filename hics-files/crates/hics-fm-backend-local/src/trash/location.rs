@@ -1,4 +1,5 @@
 use super::*;
+use crate::linux::mount_id_of;
 /// `$XDG_DATA_HOME` (or `~/.local/share`), as trash-spec 1.0 defines it.
 #[must_use]
 pub fn data_home() -> Option<PathBuf> {
@@ -103,34 +104,7 @@ fn mount_points() -> Vec<PathBuf> {
 #[must_use]
 pub fn current_uid() -> u32 {
     // SAFETY: `getuid` has no preconditions and cannot fail.
-    unsafe { libc::getuid() }
-}
-
-/// `statx(2)` mount id of `path`, when the kernel reports one.
-///
-/// The mount id identifies a *mount*, so it separates two mounts that share `st_dev`
-/// (two btrfs subvolumes, or a bind mount of the same tree) and unites one mount reached
-/// through different paths.
-fn mount_id_of(path: &Path) -> Option<u64> {
-    let Ok(name) = CString::new(path.as_os_str().as_bytes()) else { return None };
-    let mut raw = std::mem::MaybeUninit::<libc::statx>::uninit();
-    // SAFETY: `name` is NUL-terminated; statx fills the struct on success, the only case
-    // it is read.
-    let status = unsafe {
-        libc::statx(
-            libc::AT_FDCWD,
-            name.as_ptr(),
-            libc::AT_SYMLINK_NOFOLLOW | libc::AT_NO_AUTOMOUNT | libc::AT_STATX_FORCE_SYNC,
-            libc::STATX_BASIC_STATS | libc::STATX_MNT_ID,
-            raw.as_mut_ptr(),
-        )
-    };
-    if status != 0 {
-        return None;
-    }
-    // SAFETY: the successful call above initialised the struct.
-    let filled = unsafe { raw.assume_init() };
-    (filled.stx_mask & libc::STATX_MNT_ID != 0).then_some(filled.stx_mnt_id)
+    crate::linux::real_uid()
 }
 
 /// A filesystem as seen from one path.
@@ -591,13 +565,7 @@ fn space_facts(root: &Path) -> Result<(u128, bool), VfsError> {
     let parent = root.parent().unwrap_or(root);
     let name = CString::new(parent.as_os_str().as_bytes())
         .map_err(|_| invalid("invalid path for a space query"))?;
-    // SAFETY: `name` is a valid NUL-terminated path and `native` is writable storage.
-    let mut native = std::mem::MaybeUninit::<libc::statvfs>::uninit();
-    if unsafe { libc::statvfs(name.as_ptr(), native.as_mut_ptr()) } != 0 {
-        return Err(io_error(std::io::Error::last_os_error(), parent));
-    }
-    // SAFETY: statvfs initialized the structure on success.
-    let native = unsafe { native.assume_init() };
+    let native = crate::linux::space(&name).map_err(|e| io_error(e, parent))?;
     let read_only = native.f_flag & libc::ST_RDONLY != 0;
     Ok((u128::from(native.f_bavail) * u128::from(native.f_frsize), read_only))
 }

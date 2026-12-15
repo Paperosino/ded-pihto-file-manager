@@ -1,0 +1,101 @@
+//! libacl ownership and descriptor-only extended attribute calls.
+use std::{
+    ffi::{CString, c_void},
+    fs::File,
+    io,
+    os::fd::AsRawFd,
+    ptr::NonNull,
+};
+#[link(name = "acl")]
+unsafe extern "C" {
+    fn acl_get_fd(fd: libc::c_int) -> *mut c_void;
+    fn acl_get_file(path: *const libc::c_char, kind: libc::c_uint) -> *mut c_void;
+    fn acl_set_file(path: *const libc::c_char, kind: libc::c_uint, acl: *mut c_void)
+    -> libc::c_int;
+    fn acl_get_entry(acl: *mut c_void, entry: libc::c_int, result: *mut *mut c_void)
+    -> libc::c_int;
+    fn acl_set_fd(fd: libc::c_int, acl: *mut c_void) -> libc::c_int;
+    fn acl_valid(acl: *mut c_void) -> libc::c_int;
+    fn acl_free(acl: *mut c_void) -> libc::c_int;
+}
+pub(crate) struct Acl(NonNull<c_void>);
+impl Acl {
+    pub(crate) fn read(file: &File) -> io::Result<Self> {
+        // SAFETY: owned source FD; libacl allocates an opaque working ACL.
+        let ptr = unsafe { acl_get_fd(file.as_raw_fd()) };
+        let acl = Self(NonNull::new(ptr).ok_or_else(io::Error::last_os_error)?);
+        // SAFETY: valid libacl allocation exclusively owned by this value.
+        if unsafe { acl_valid(acl.0.as_ptr()) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(acl)
+    }
+    pub(crate) fn read_default(file: &File) -> io::Result<Self> {
+        let path = CString::new(format!("/proc/self/fd/{}", file.as_raw_fd()))
+            .map_err(io::Error::other)?;
+        // SAFETY: live descriptor path; ACL_TYPE_DEFAULT from installed sys/acl.h.
+        let ptr = unsafe { acl_get_file(path.as_ptr(), 0x4000) };
+        let acl = Self(NonNull::new(ptr).ok_or_else(io::Error::last_os_error)?);
+        let mut entry = std::ptr::null_mut();
+        // An empty default ACL is valid and means remove an inherited target default ACL.
+        // SAFETY: live owned ACL and writable entry pointer; ACL_FIRST_ENTRY is zero.
+        let count = unsafe { acl_get_entry(acl.0.as_ptr(), 0, &mut entry) };
+        if count < 0 || (count > 0 && unsafe { acl_valid(acl.0.as_ptr()) } != 0) {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(acl)
+    }
+    pub(crate) fn apply_default(&self, file: &File) -> io::Result<()> {
+        let path = CString::new(format!("/proc/self/fd/{}", file.as_raw_fd()))
+            .map_err(io::Error::other)?;
+        // SAFETY: owned target fd via trusted procfs; validated or empty default ACL.
+        if unsafe { acl_set_file(path.as_ptr(), 0x4000, self.0.as_ptr()) } != 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(())
+        }
+    }
+    pub(crate) fn apply(&self, file: &File) -> io::Result<()> {
+        // SAFETY: live owned target FD and validated immutable libacl allocation.
+        if unsafe { acl_set_fd(file.as_raw_fd(), self.0.as_ptr()) } != 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(())
+        }
+    }
+}
+impl Drop for Acl {
+    fn drop(&mut self) {
+        // SAFETY: allocation came from libacl, has exactly one Rust owner, and is no longer used.
+        unsafe {
+            acl_free(self.0.as_ptr());
+        }
+    }
+}
+fn count(result: libc::ssize_t) -> io::Result<usize> {
+    if result < 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        usize::try_from(result).map_err(io::Error::other)
+    }
+}
+pub(crate) fn set_attribute(target: &File, name: &CString, value: &[u8]) -> io::Result<()> {
+    // SAFETY: owned descriptor, terminated name and readable bytes of the supplied length.
+    if unsafe {
+        libc::fsetxattr(target.as_raw_fd(), name.as_ptr(), value.as_ptr().cast(), value.len(), 0)
+    } != 0
+    {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
+pub(crate) fn list(file: &File, names: &mut [u8]) -> io::Result<usize> {
+    // SAFETY: the live file and writable slice cover the entire call.
+    count(unsafe { libc::flistxattr(file.as_raw_fd(), names.as_mut_ptr().cast(), names.len()) })
+}
+pub(crate) fn value(file: &File, name: &std::ffi::CStr, buffer: &mut [u8]) -> io::Result<usize> {
+    let out = if buffer.is_empty() { std::ptr::null_mut() } else { buffer.as_mut_ptr().cast() };
+    // SAFETY: terminated name, live descriptor, either a size query or the actual writable extent.
+    count(unsafe { libc::fgetxattr(file.as_raw_fd(), name.as_ptr(), out, buffer.len()) })
+}

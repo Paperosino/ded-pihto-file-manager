@@ -135,13 +135,7 @@ fn effective_index_worker_priority() -> Result<()> {
         let mut measured = false;
         let scan = walk(root.path(), true, &|| false, None, 32, |_, _, _| {
             if !measured {
-                // SAFETY: both queries address the calling Linux thread and take no pointers.
-                let (nice, prio) = unsafe {
-                    (
-                        libc::getpriority(libc::PRIO_PROCESS, 0),
-                        libc::syscall(libc::SYS_ioprio_get, 1, 0),
-                    )
-                };
+                let (nice, prio) = hics_fm_backend_local::linux::worker_priority();
                 assert!(nice >= 10);
                 assert_eq!(prio >> 13, 3);
                 eprintln!("index worker nice={nice}, ioprio class={}", prio >> 13);

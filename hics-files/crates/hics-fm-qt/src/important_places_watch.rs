@@ -1,4 +1,5 @@
 //! One application-owned, event-driven XDG policy observer; never refreshes a page.
+use hics_fm_backend_local::inotify as sys;
 use std::os::unix::ffi::OsStrExt;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -8,8 +9,6 @@ use std::{
 };
 use tokio::io::unix::AsyncFd;
 use tokio_util::sync::CancellationToken;
-#[path = "sys/important_places_watch.rs"]
-mod sys;
 
 #[derive(Clone)]
 pub(super) struct Source {

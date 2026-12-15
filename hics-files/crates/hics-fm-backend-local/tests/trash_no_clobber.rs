@@ -16,48 +16,24 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[path = "support/trash_home.rs"]
+mod trash_home;
 type TestResult = Result<(), Box<dyn Error>>;
 
-/// Serialise every test: they share the `XDG_DATA_HOME` environment variable.
-static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 struct Sandbox {
-    /// Held for the whole test: it also pins the environment the roots below were read from.
-    _guard: std::sync::MutexGuard<'static, ()>,
-    /// Parent of everything this sandbox creates; removed when the test ends.
-    _top: tempfile::TempDir,
-    data: tempfile::TempDir,
-    _work: tempfile::TempDir,
-    /// The root `trash()` chose. `trash()` only hands out paths inside its own root, and
-    /// the process-wide environment is re-pointed by whichever test holds the lock, so
-    /// the choice is captured from the first result instead of being predicted.
+    data: PathBuf,
+    work: PathBuf,
     root: std::cell::OnceCell<PathBuf>,
 }
-
 impl Sandbox {
-    fn new() -> Result<Self, Box<dyn Error>> {
-        // A test that fails while holding the lock poisons it; the environment itself is
-        // fine (every sandbox re-sets it), so recover instead of cascading failures.
-        let guard = ENV_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        // Everything this sandbox touches lives under one private temporary tree:
-        // `$XDG_DATA_HOME` and `$HOME` point at a directory inside it (so the home trash
-        // is there), and the work directory is inside it too. `trash()` may still prefer a
-        // per-mount trash on the temporary directory's real mount point; the tests that
-        // would use it assert where it landed instead of assuming (see
-        // `Sandbox::trash`), and they purge what they created.
-        let top = tempfile::tempdir()?;
-        let data = tempfile::tempdir_in(top.path())?;
-        let work = tempfile::tempdir_in(data.path())?;
-        // SAFETY: serialised by ENV_LOCK; no other test mutates these variables.
-        unsafe {
-            std::env::set_var("XDG_DATA_HOME", data.path());
-            std::env::set_var("HOME", data.path());
-        }
-        Ok(Self { _guard: guard, _top: top, data, _work: work, root: std::cell::OnceCell::new() })
+    fn new(root: PathBuf) -> Result<Self, Box<dyn Error>> {
+        let data = root.join("data");
+        let work = data.join("work");
+        fs::create_dir(&work)?;
+        Ok(Self { data, work, root: std::cell::OnceCell::new() })
     }
-
     fn work(&self) -> &Path {
-        self._work.path()
+        self.work.as_path()
     }
 
     /// Trash one object and remember which root the backend picked for it.
@@ -72,8 +48,8 @@ impl Sandbox {
             .parent()
             .and_then(Path::parent)
             .ok_or("a trashed object must live in <root>/files")?;
-        if root.starts_with(self.data.path()) {
-            let expected = self.data.path().join("Trash");
+        if root.starts_with(self.data.as_path()) {
+            let expected = self.data.as_path().join("Trash");
             if root != expected {
                 return Err(format!("unexpected root {} inside the sandbox", root.display()).into());
             }
@@ -99,9 +75,10 @@ impl Sandbox {
         }
         // Every test asserts this: whichever root the backend chose, a test may only
         // write inside its own temporary tree, per "temp dirs only".
-        let inside = root.starts_with(self._top.path()) || root.starts_with(std::env::temp_dir());
+        let inside =
+            root.starts_with(self.data.as_path()) || root.starts_with(std::env::temp_dir());
         assert!(inside, "trash() wrote outside the temporary directory: {}", root.display());
-        if !root.starts_with(self.data.path()) {
+        if !root.starts_with(self.data.as_path()) {
             // A per-mount trash shared with every other test of this mount: drop the
             // directories again when they are empty, so no empty root is left behind.
             let _ = fs::remove_dir(root.join("files"));
@@ -156,10 +133,16 @@ fn write(path: &Path, body: &[u8]) -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn restore_never_overwrites_an_object_created_after_the_occupied_check() -> TestResult {
+    let Some(fixture_root) = trash_home::isolated(
+        "restore_never_overwrites_an_object_created_after_the_occupied_check",
+    )?
+    else {
+        return Ok(());
+    };
     // Deterministic race simulation (the newcomer exists before `restore` runs): the
     // occupied-path check must not be the only thing standing between the newcomer and
     // its data. A plain `rename` overwrites it — silent data loss.
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     let file = sandbox.work().join("race.txt");
     write(&file, b"trashed payload")?;
     let trashed = sandbox.trash(&file)?;
@@ -178,7 +161,11 @@ fn restore_never_overwrites_an_object_created_after_the_occupied_check() -> Test
 
 #[test]
 fn restore_reports_a_missing_destination_parent() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) = trash_home::isolated("restore_reports_a_missing_destination_parent")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox::new(fixture_root)?;
     let file = sandbox.work().join("orphan-parent.txt");
     write(&file, b"payload")?;
     let trashed = sandbox.trash(&file)?;
@@ -194,11 +181,16 @@ fn restore_reports_a_missing_destination_parent() -> TestResult {
 
 #[test]
 fn restore_removes_only_its_own_trashinfo_after_a_swap() -> TestResult {
+    let Some(fixture_root) =
+        trash_home::isolated("restore_removes_only_its_own_trashinfo_after_a_swap")?
+    else {
+        return Ok(());
+    };
     // Deterministic race simulation: another instance re-trashed a fresh object under the
     // same name, so `files/<name>` and `info/<name>.trashinfo` no longer belong together.
     // Unlinking the info by pathname would delete the *new* entry's description and make
     // its object unrecoverable; only the info this entry was read from may be removed.
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     let file = sandbox.work().join("swap.txt");
     write(&file, b"first generation")?;
     let trashed = sandbox.trash(&file)?;
@@ -236,11 +228,16 @@ fn restore_removes_only_its_own_trashinfo_after_a_swap() -> TestResult {
 
 #[test]
 fn list_reports_an_info_without_an_object_instead_of_dropping_it() -> TestResult {
+    let Some(fixture_root) =
+        trash_home::isolated("list_reports_an_info_without_an_object_instead_of_dropping_it")?
+    else {
+        return Ok(());
+    };
     // Crash point C2: the object is gone while its info remains (a restored object whose
     // info removal was interrupted, or an interrupted trash). It must be reported so the
     // user learns the entry is broken, and it must be kept: `list` never deletes an info
     // and never guesses.
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     let file = sandbox.work().join("crashed.txt");
     write(&file, b"payload")?;
     let trashed = sandbox.trash(&file)?;
@@ -269,10 +266,15 @@ fn list_reports_an_info_without_an_object_instead_of_dropping_it() -> TestResult
 
 #[test]
 fn list_reports_an_object_without_info_and_never_guesses_its_origin() -> TestResult {
+    let Some(fixture_root) =
+        trash_home::isolated("list_reports_an_object_without_info_and_never_guesses_its_origin")?
+    else {
+        return Ok(());
+    };
     // Crash point C3 (the object moved before its info existed — the order the spec
     // forbids): the object exists but its original path is unknown. It must be reported
     // and kept — never silently ignored, never attributed a guessed path.
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     // A trash layout is created by trashing one object, then a second object is placed in
     // files/ by hand, which is exactly the state a crash between the two steps leaves.
     let anchor = sandbox.work().join("anchor.bin");
@@ -294,10 +296,15 @@ fn list_reports_an_object_without_info_and_never_guesses_its_origin() -> TestRes
 
 #[test]
 fn a_stale_orphan_info_is_never_adopted_by_a_new_object() -> TestResult {
+    let Some(fixture_root) =
+        trash_home::isolated("a_stale_orphan_info_is_never_adopted_by_a_new_object")?
+    else {
+        return Ok(());
+    };
     // A crash leaves `info/note-fresh.txt.trashinfo` behind with no object. Trashing a new
     // `note-fresh.txt` must not reuse that name: the stale info describes a different
     // object, so one of the two entries would restore the wrong file to a path.
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     let anchor = sandbox.work().join("anchor-stale.txt");
     write(&anchor, b"a")?;
     let trashed_anchor = sandbox.trash(&anchor)?;
@@ -321,7 +328,12 @@ fn a_stale_orphan_info_is_never_adopted_by_a_new_object() -> TestResult {
 
 #[test]
 fn restore_moves_a_symlink_object_as_the_link_itself() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) =
+        trash_home::isolated("restore_moves_a_symlink_object_as_the_link_itself")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox::new(fixture_root)?;
     let target = sandbox.work().join("outside-symlink.txt");
     write(&target, b"outside")?;
     let link = sandbox.work().join("link");
@@ -339,8 +351,13 @@ fn restore_moves_a_symlink_object_as_the_link_itself() -> TestResult {
 
 #[test]
 fn purge_of_a_symlinked_object_removes_only_the_link() -> TestResult {
+    let Some(fixture_root) =
+        trash_home::isolated("purge_of_a_symlinked_object_removes_only_the_link")?
+    else {
+        return Ok(());
+    };
     // `purge` must never treat a symlink as a directory tree: the link is the object.
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     let outside = sandbox.work().join("outside");
     fs::create_dir(&outside)?;
     write(&outside.join("precious.txt"), b"precious")?;
@@ -359,9 +376,15 @@ fn purge_of_a_symlinked_object_removes_only_the_link() -> TestResult {
 
 #[test]
 fn trashing_never_overwrites_an_object_that_appeared_under_the_same_name() -> TestResult {
+    let Some(fixture_root) = trash_home::isolated(
+        "trashing_never_overwrites_an_object_that_appeared_under_the_same_name",
+    )?
+    else {
+        return Ok(());
+    };
     // A foreign object already sits at the name the newcomer would take: the newcomer must
     // land under a different name and the existing object must survive byte-for-byte.
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox::new(fixture_root)?;
     let name = "collide.txt";
     let first_dir = sandbox.work().join("first");
     fs::create_dir_all(&first_dir)?;

@@ -5,7 +5,8 @@ use std::{
     os::fd::{AsRawFd, FromRawFd, OwnedFd},
 };
 
-pub(super) fn sealed_input(bytes: &[u8]) -> io::Result<File> {
+/// Return an immutable anonymous descriptor positioned at the start.
+pub fn sealed_input(bytes: &[u8]) -> io::Result<File> {
     // SAFETY: a static NUL-terminated name; no borrowed memory is retained by the kernel.
     let descriptor = unsafe {
         libc::memfd_create(c"hics-thumbnail".as_ptr(), libc::MFD_CLOEXEC | libc::MFD_ALLOW_SEALING)

@@ -40,7 +40,7 @@ pub enum ParseErrorCode {
     BadDate,
     /// A range whose lower bound is above its upper bound.
     BadRange,
-    /// Nesting deeper than [`MAX_DEPTH`].
+    /// Nesting deeper than the supported 32 levels.
     TooDeep,
 }
 

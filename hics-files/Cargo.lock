@@ -1598,6 +1598,7 @@ dependencies = [
  "hics-fm-vfs",
  "libc",
  "pkg-config",
+ "rustix 1.1.2",
  "tempfile",
  "tokio",
 ]
@@ -1637,10 +1638,12 @@ dependencies = [
  "hics-fm-core",
  "hics-fm-vfs",
  "libc",
+ "rustix 1.1.2",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.18",
+ "time",
  "tokio",
  "ulid",
 ]
@@ -1664,6 +1667,7 @@ dependencies = [
  "libc",
  "nix 0.31.1",
  "pkg-config",
+ "rustix 1.1.2",
  "serde",
  "serde_json",
  "tempfile",
@@ -1678,6 +1682,7 @@ name = "hics-fm-search"
 version = "0.1.0"
 dependencies = [
  "gio",
+ "hics-fm-backend-local",
  "hics-fm-core",
  "hics-fm-unicode",
  "ignore",

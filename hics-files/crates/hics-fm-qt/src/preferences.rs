@@ -794,10 +794,12 @@ mod tests {
         let root = tempfile::tempdir()?;
         let fifo = root.path().join("fifo.toml");
         let name = CString::new(fifo.as_os_str().as_bytes())?;
-        // SAFETY: name is a live NUL-terminated pathname in this test's private directory.
-        if unsafe { libc::mkfifo(name.as_ptr(), 0o600) } != 0 {
-            return Err(io::Error::last_os_error().into());
-        }
+        rustix::fs::mkfifoat(
+            rustix::fs::CWD,
+            name.as_c_str(),
+            rustix::fs::Mode::from_bits_retain(0o600),
+        )
+        .map_err(io::Error::from)?;
         let failure = load(&fifo).err().ok_or("FIFO config was accepted")?;
         assert_eq!(failure.code, "read");
         let failure = load(root.path()).err().ok_or("directory config was accepted")?;

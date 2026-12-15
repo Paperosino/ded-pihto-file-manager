@@ -47,7 +47,11 @@ async fn exclusive_empty_file_raw_bytes_permissions_conflicts_and_preconditions(
     let fifo = parent.join("fifo");
     let fifo_name = std::ffi::CString::new(fifo.as_os_str().as_bytes())?;
     // SAFETY: valid NUL-terminated fixture path, no shared process state.
-    assert_eq!(unsafe { libc::mkfifo(fifo_name.as_ptr(), 0o600) }, 0);
+    rustix::fs::mkfifoat(
+        rustix::fs::CWD,
+        fifo_name.as_c_str(),
+        rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
+    )?;
     for existing in [&target, &directory, &link, &fifo] {
         let before = identity(existing).await?;
         assert!(

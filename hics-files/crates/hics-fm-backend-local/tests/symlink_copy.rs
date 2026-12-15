@@ -56,22 +56,16 @@ async fn preserves_literal_raw_broken_absolute_and_cyclic_link_text_times_withou
             .join(std::ffi::OsStr::from_bytes(format!("copied-{index}-").as_bytes()))
             .with_extension(std::ffi::OsStr::from_bytes(b"raw-\xff\n"));
         symlink(std::ffi::OsStr::from_bytes(&text), &source)?;
-        let times = [
-            libc::timespec { tv_sec: 1000, tv_nsec: 123456789 },
-            libc::timespec { tv_sec: 2000, tv_nsec: 987654321 },
-        ];
-        let source_path = std::ffi::CString::new(source.as_os_str().as_bytes())?;
-        if unsafe {
-            libc::utimensat(
-                libc::AT_FDCWD,
-                source_path.as_ptr(),
-                times.as_ptr(),
-                libc::AT_SYMLINK_NOFOLLOW,
-            )
-        } != 0
-        {
-            return Err(std::io::Error::last_os_error().into());
-        }
+        let times = rustix::fs::Timestamps {
+            last_access: rustix::fs::Timespec { tv_sec: 1000, tv_nsec: 123456789 },
+            last_modification: rustix::fs::Timespec { tv_sec: 2000, tv_nsec: 987654321 },
+        };
+        rustix::fs::utimensat(
+            rustix::fs::CWD,
+            &source,
+            &times,
+            rustix::fs::AtFlags::SYMLINK_NOFOLLOW,
+        )?;
         let captured = stat(&source).await?;
         let parent = stat(root.path()).await?.local_identity.ok_or("parent")?;
         let options = SymlinkCopyOptions::from_source(&captured, parent, policy())?;

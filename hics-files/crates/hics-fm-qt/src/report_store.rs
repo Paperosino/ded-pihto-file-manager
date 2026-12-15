@@ -3,10 +3,7 @@ use serde_json::Value;
 use std::{
     fs::{self, DirBuilder, File},
     io::{self, BufWriter, Read, Write},
-    os::{
-        fd::{AsRawFd, FromRawFd},
-        unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
-    },
+    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
 };
 const MAX_BYTES: usize = 64 * 1024 * 1024;
@@ -89,27 +86,18 @@ pub(crate) fn load(directory: &Path) -> io::Result<Option<Loaded>> {
         Err(error) => return Err(error),
     };
     // SAFETY: geteuid has no arguments or ownership requirements.
-    let uid = unsafe { libc::geteuid() };
+    let uid = hics_fm_backend_local::linux::effective_uid();
     let metadata = dir.metadata()?;
     if metadata.uid() != uid || metadata.permissions().mode() & 0o077 != 0 {
         return Err(invalid(
             "Папка сохранённого отчёта должна принадлежать пользователю и быть приватной.",
         ));
     }
-    // SAFETY: dir owns a live directory fd; the fixed NUL-terminated name is not user input.
-    let fd = unsafe {
-        libc::openat(
-            dir.as_raw_fd(),
-            c"last-copy-report.json".as_ptr(),
-            libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC,
-        )
+    let file = match hics_fm_backend_local::linux::open_report(&dir, c"last-copy-report.json") {
+        Ok(file) => file,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
     };
-    if fd < 0 {
-        let error = io::Error::last_os_error();
-        return if error.kind() == io::ErrorKind::NotFound { Ok(None) } else { Err(error) };
-    }
-    // SAFETY: successful openat returned a new owned fd, transferred exactly once.
-    let file = unsafe { File::from_raw_fd(fd) };
     let metadata = file.metadata()?;
     if !metadata.is_file() || metadata.uid() != uid || metadata.permissions().mode() & 0o077 != 0 {
         return Err(invalid(
@@ -362,10 +350,12 @@ mod tests {
         fs::remove_file(&saved.path)?;
         use std::os::unix::ffi::OsStrExt;
         let path = std::ffi::CString::new(saved.path.as_os_str().as_bytes())?;
-        // SAFETY: NUL-terminated path is valid for the duration of mkfifo.
-        if unsafe { libc::mkfifo(path.as_ptr(), 0o600) } != 0 {
-            return Err(io::Error::last_os_error().into());
-        }
+        rustix::fs::mkfifoat(
+            rustix::fs::CWD,
+            path.as_c_str(),
+            rustix::fs::Mode::from_bits_retain(0o600),
+        )
+        .map_err(io::Error::from)?;
         assert!(load(&directory).is_err());
         fs::remove_file(&saved.path)?;
         let oversized = File::create(&saved.path)?;

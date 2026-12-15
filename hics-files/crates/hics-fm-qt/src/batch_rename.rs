@@ -511,14 +511,8 @@ async fn prepare(
 }
 fn iso_date(seconds: i64) -> Option<String> {
     let seconds: libc::time_t = seconds;
-    let mut date = std::mem::MaybeUninit::<libc::tm>::uninit();
-    // SAFETY: both pointers are valid for the duration of localtime_r; result checked before reading.
-    if unsafe { libc::localtime_r(&seconds, date.as_mut_ptr()) }.is_null() {
-        return None;
-    }
-    // SAFETY: localtime_r initialized the complete tm on success.
-    let date = unsafe { date.assume_init() };
-    Some(format!("{:04}-{:02}-{:02}", date.tm_year + 1900, date.tm_mon + 1, date.tm_mday))
+    let date = hics_fm_backend_local::linux::local_calendar(seconds)?;
+    Some(format!("{:04}-{:02}-{:02}", date.year, date.month, date.day))
 }
 fn plan(
     frozen: &[Frozen],

@@ -26,6 +26,17 @@ pub fn skipped(test: &str, reason: &str) {
     eprintln!("SKIPPED {test}: {reason}");
 }
 
+/// Import structured skip lines from an isolated child without duplicating
+/// its libtest totals in the parent harness.
+pub fn record_child_skips(stderr: &str) {
+    for line in stderr.lines() {
+        if let Some((name, reason)) = line.strip_prefix("SKIPPED ").and_then(|s| s.split_once(": "))
+        {
+            skipped(name, reason);
+        }
+    }
+}
+
 /// Resolve an explicitly configured, distinct disk filesystem without creating files.
 /// Missing optional coverage is recorded; invalid explicit configuration is an error.
 pub fn verified_second_filesystem(

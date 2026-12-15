@@ -131,7 +131,7 @@ pub(crate) fn load(path: &Path) -> io::Result<Vec<Bookmark>> {
 /// Read the latest document under the application lock, mutate only owned fields,
 /// then atomically publish. Invalid/unknown versions are never repaired implicitly.
 pub(crate) fn change(path: &Path, change: Change) -> io::Result<()> {
-    use std::os::{fd::AsRawFd, unix::fs::OpenOptionsExt};
+    use std::os::unix::fs::OpenOptionsExt;
     let parent = path.parent().ok_or_else(|| invalid("missing bookmark parent"))?;
     fs::create_dir_all(parent)?;
     let lock = fs::OpenOptions::new()
@@ -145,10 +145,7 @@ pub(crate) fn change(path: &Path, change: Change) -> io::Result<()> {
     if !lock.metadata()?.is_file() {
         return Err(invalid("invalid bookmark lock"));
     }
-    // SAFETY: borrowed live descriptor, nonblocking advisory lock; closing releases it.
-    if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
-        return Err(io::Error::last_os_error());
-    }
+    hics_fm_backend_local::linux::try_exclusive_lock(&lock)?;
     let mut document = load_document(path)?;
     let rows = entries(&document)?;
     let mut tables =
@@ -264,7 +261,6 @@ mod tests {
     #[test]
     fn cooperating_lock_rejects_mutations_without_changing_bytes()
     -> Result<(), Box<dyn std::error::Error>> {
-        use std::os::fd::AsRawFd;
         let root = tempfile::tempdir()?;
         let path = root.path().join("bookmarks.toml");
         let bytes =
@@ -272,7 +268,7 @@ mod tests {
         fs::write(&path, bytes)?;
         let lock = fs::File::create(root.path().join("bookmarks.lock"))?;
         // SAFETY: live owned descriptor; the separate open in change must contend.
-        assert_eq!(unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) }, 0);
+        hics_fm_backend_local::linux::try_exclusive_lock(&lock)?;
         for mutation in [
             Change::Add { uri: "/new".into(), label: "New".into() },
             Change::Rename { id: "old".into(), label: "Changed".into() },

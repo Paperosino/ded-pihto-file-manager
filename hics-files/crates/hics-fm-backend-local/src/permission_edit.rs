@@ -22,13 +22,7 @@
 use crate::metadata::EntryPath;
 use hics_fm_core::Uri;
 use hics_fm_vfs::{Follow, OpContext, PermissionChange, StatSync, VfsError};
-use std::{
-    fs::File,
-    future::Future,
-    io,
-    os::{fd::AsRawFd, unix::fs::MetadataExt},
-    pin::Pin,
-};
+use std::{fs::File, future::Future, io, os::unix::fs::MetadataExt, pin::Pin};
 
 /// The permission bits a person can set from the dialog: the nine `rwx` bits.
 pub(crate) const NORMAL_BITS: u32 = 0o777;
@@ -138,7 +132,7 @@ fn change(uri: &Uri, mode: u32, keep_special_bits: bool) -> Result<PermissionCha
     // kernel would silently change instead.
     let bits = mode_t(target).ok_or_else(|| failure(PermissionFailure::Other(libc::EINVAL)))?;
     // SAFETY: live descriptor owned by `file`; `bits` is the raw permission word.
-    if unsafe { libc::fchmod(file.as_raw_fd(), bits) } != 0 {
+    if crate::linux::chmod(&file, bits) != 0 {
         return Err(failure(PermissionFailure::from_io(io::Error::last_os_error(), owner)));
     }
     // Read back from the same descriptor: the kernel may have dropped a bit (a set-gid on a
@@ -172,14 +166,15 @@ fn identity(file: &File) -> io::Result<u64> {
 /// may change permissions on anything; that is a fact about the caller, not about the file.
 fn caller_owns(owner: u32) -> bool {
     // SAFETY: `geteuid` takes no arguments and cannot fail.
-    let euid = unsafe { libc::geteuid() };
+    let euid = crate::linux::effective_uid();
     euid == 0 || euid == owner
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::{fd::FromRawFd, unix::fs::PermissionsExt};
+
+    use std::os::unix::fs::PermissionsExt;
 
     fn uri_of(path: &std::path::Path) -> Result<Uri, Box<dyn std::error::Error>> {
         Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes()).map_err(Into::into)
@@ -275,10 +270,12 @@ mod tests {
         let root = tempfile::tempdir()?;
         let fifo = root.path().join("pipe");
         let name = std::ffi::CString::new(fifo.as_os_str().as_encoded_bytes())?;
-        // SAFETY: a terminated path and a valid mode.
-        if unsafe { libc::mkfifo(name.as_ptr(), 0o644) } != 0 {
-            return Err(io::Error::last_os_error().into());
-        }
+        rustix::fs::mkfifoat(
+            rustix::fs::CWD,
+            name.as_c_str(),
+            rustix::fs::Mode::from_bits_retain(0o644),
+        )
+        .map_err(io::Error::from)?;
         let refused = change_for(&fifo, 0o600, false);
         assert!(
             matches!(refused, Err(error) if matches!(error.downcast_ref::<VfsError>(), Some(VfsError::PermissionDenied { .. })))
@@ -301,15 +298,8 @@ mod tests {
         std::fs::write(&file, b"x")?;
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644))?;
         let name = std::ffi::CString::new(file.as_os_str().as_encoded_bytes())?;
-        // SAFETY: a terminated path and kernel flags.
-        let fd = unsafe { libc::open(name.as_ptr(), libc::O_PATH | libc::O_CLOEXEC) };
-        if fd < 0 {
-            return Err(io::Error::last_os_error().into());
-        }
-        // SAFETY: `fd` came from `open` above and is owned by this value.
-        let path_only = unsafe { File::from_raw_fd(fd) };
-        // SAFETY: live descriptor.
-        let status = unsafe { libc::fchmod(path_only.as_raw_fd(), 0o600) };
+        let path_only = File::from(crate::sys::open_at(libc::AT_FDCWD, &name, libc::O_PATH, 0)?);
+        let status = crate::linux::chmod(&path_only, 0o600);
         let errno = io::Error::last_os_error().raw_os_error();
         assert_eq!(status, -1);
         assert_eq!(errno, Some(libc::EBADF));

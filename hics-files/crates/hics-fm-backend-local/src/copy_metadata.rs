@@ -1,83 +1,12 @@
 //! Bounded descriptor-only xattr snapshots and mature libacl access-ACL handling.
+use crate::sys::access::{Acl, set_attribute};
 use hics_fm_core::Uri;
 use hics_fm_vfs::{CopyFileOptions, CopyWarnings, OpContext, VfsError};
-use std::{
-    ffi::{CString, c_void},
-    fs::File,
-    io,
-    os::fd::AsRawFd,
-    ptr::NonNull,
-};
+use std::{ffi::CString, fs::File, io};
 const MAX_LIST: usize = 64 * 1024;
 const MAX_VALUE: usize = 64 * 1024;
 const MAX_TOTAL: usize = 4 * 1024 * 1024;
 const MAX_ENTRIES: usize = 2048;
-#[link(name = "acl")]
-unsafe extern "C" {
-    fn acl_get_fd(fd: libc::c_int) -> *mut c_void;
-    fn acl_get_file(path: *const libc::c_char, kind: libc::c_uint) -> *mut c_void;
-    fn acl_set_file(path: *const libc::c_char, kind: libc::c_uint, acl: *mut c_void)
-    -> libc::c_int;
-    fn acl_get_entry(acl: *mut c_void, entry: libc::c_int, result: *mut *mut c_void)
-    -> libc::c_int;
-    fn acl_set_fd(fd: libc::c_int, acl: *mut c_void) -> libc::c_int;
-    fn acl_valid(acl: *mut c_void) -> libc::c_int;
-    fn acl_free(acl: *mut c_void) -> libc::c_int;
-}
-struct Acl(NonNull<c_void>);
-impl Acl {
-    fn read(file: &File) -> io::Result<Self> {
-        // SAFETY: owned source FD; libacl allocates an opaque working ACL.
-        let ptr = unsafe { acl_get_fd(file.as_raw_fd()) };
-        let acl = Self(NonNull::new(ptr).ok_or_else(io::Error::last_os_error)?);
-        // SAFETY: valid libacl allocation exclusively owned by this value.
-        if unsafe { acl_valid(acl.0.as_ptr()) } != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(acl)
-    }
-    fn read_default(file: &File) -> io::Result<Self> {
-        let path = CString::new(format!("/proc/self/fd/{}", file.as_raw_fd()))
-            .map_err(io::Error::other)?;
-        // SAFETY: live descriptor path; ACL_TYPE_DEFAULT from installed sys/acl.h.
-        let ptr = unsafe { acl_get_file(path.as_ptr(), 0x4000) };
-        let acl = Self(NonNull::new(ptr).ok_or_else(io::Error::last_os_error)?);
-        let mut entry = std::ptr::null_mut();
-        // An empty default ACL is valid and means remove an inherited target default ACL.
-        // SAFETY: live owned ACL and writable entry pointer; ACL_FIRST_ENTRY is zero.
-        let count = unsafe { acl_get_entry(acl.0.as_ptr(), 0, &mut entry) };
-        if count < 0 || (count > 0 && unsafe { acl_valid(acl.0.as_ptr()) } != 0) {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(acl)
-    }
-    fn apply_default(&self, file: &File) -> io::Result<()> {
-        let path = CString::new(format!("/proc/self/fd/{}", file.as_raw_fd()))
-            .map_err(io::Error::other)?;
-        // SAFETY: owned target fd via trusted procfs; validated or empty default ACL.
-        if unsafe { acl_set_file(path.as_ptr(), 0x4000, self.0.as_ptr()) } != 0 {
-            Err(io::Error::last_os_error())
-        } else {
-            Ok(())
-        }
-    }
-    fn apply(&self, file: &File) -> io::Result<()> {
-        // SAFETY: live owned target FD and validated immutable libacl allocation.
-        if unsafe { acl_set_fd(file.as_raw_fd(), self.0.as_ptr()) } != 0 {
-            Err(io::Error::last_os_error())
-        } else {
-            Ok(())
-        }
-    }
-}
-impl Drop for Acl {
-    fn drop(&mut self) {
-        // SAFETY: allocation came from libacl, has exactly one Rust owner, and is no longer used.
-        unsafe {
-            acl_free(self.0.as_ptr());
-        }
-    }
-}
 struct Attribute {
     name: CString,
     value: Vec<u8>,
@@ -97,13 +26,6 @@ fn metadata_error(error: io::Error, uri: &Uri) -> VfsError {
         VfsError::Unsupported { op: "copy extended metadata preservation", scheme: "file" }
     } else {
         VfsError::from_io(error, uri)
-    }
-}
-fn count(result: libc::ssize_t) -> io::Result<usize> {
-    if result < 0 {
-        Err(io::Error::last_os_error())
-    } else {
-        usize::try_from(result).map_err(io::Error::other)
     }
 }
 impl Snapshot {
@@ -155,9 +77,7 @@ impl Snapshot {
             crate::xattr_fd::list(file, &mut names)
         } else {
             // SAFETY: retained descriptor and writable bounded list buffer.
-            count(unsafe {
-                libc::flistxattr(file.as_raw_fd(), names.as_mut_ptr().cast(), names.len())
-            })
+            crate::sys::access::list(file, &mut names)
         };
         let n = match listed {
             Ok(n) => n,
@@ -294,17 +214,7 @@ impl Snapshot {
         Ok(warnings)
     }
 }
-fn set_attribute(target: &File, name: &CString, value: &[u8]) -> io::Result<()> {
-    // SAFETY: owned descriptor, terminated name and readable bytes of the supplied length.
-    if unsafe {
-        libc::fsetxattr(target.as_raw_fd(), name.as_ptr(), value.as_ptr().cast(), value.len(), 0)
-    } != 0
-    {
-        Err(io::Error::last_os_error())
-    } else {
-        Ok(())
-    }
-}
+
 fn degrade(error: &VfsError, name: &CString, allowed: bool, warnings: &mut CopyWarnings) -> bool {
     if !allowed {
         return false;
@@ -344,9 +254,7 @@ fn read_value(
             crate::xattr_fd::get(file, name, &mut [])
         } else {
             // SAFETY: live fd and terminated name; null/zero queries the value length.
-            count(unsafe {
-                libc::fgetxattr(file.as_raw_fd(), name.as_ptr(), std::ptr::null_mut(), 0)
-            })
+            crate::sys::access::value(file, name, &mut [])
         }
         .map_err(fail)?;
         if size > MAX_VALUE || size > budget {
@@ -358,14 +266,7 @@ fn read_value(
             crate::xattr_fd::get(file, name, &mut value)
         } else {
             // SAFETY: retained descriptor/name and an allocated writable value buffer.
-            count(unsafe {
-                libc::fgetxattr(
-                    file.as_raw_fd(),
-                    name.as_ptr(),
-                    value.as_mut_ptr().cast(),
-                    value.len(),
-                )
-            })
+            crate::sys::access::value(file, name, &mut value)
         };
         match read {
             Ok(n) if n <= value.len() && n <= budget => {
@@ -383,18 +284,14 @@ fn read_value(
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn value_budget_and_cancellation_are_checked_before_allocation()
     -> Result<(), Box<dyn std::error::Error>> {
         let file = tempfile::tempfile()?;
         let name = CString::new("user.budget")?;
         // SAFETY: owned fixture FD, terminated name, two readable value bytes.
-        assert_eq!(
-            unsafe {
-                libc::fsetxattr(file.as_raw_fd(), name.as_ptr(), b"ab".as_ptr().cast(), 2, 0)
-            },
-            0
-        );
+        set_attribute(&file, &name, b"ab")?;
         let context = OpContext::new(hics_fm_core::DirGeneration(1));
         let uri = Uri::from_absolute_bytes(b"/fixture")?;
         assert!(matches!(

@@ -1,11 +1,10 @@
 //! Disk bytes are never UI image sources: every hit goes through the same sandbox decoder.
 use super::*;
+use hics_fm_backend_local::sealed as sys;
 use hics_fm_core::{
     SizeClass, ThumbnailCache, ThumbnailMeta, annotate_thumbnail, runtime_metadata,
 };
 use std::sync::atomic::{AtomicU64, Ordering};
-#[path = "sys/thumbnail_runtime.rs"]
-mod sys;
 use sys::sealed_input;
 
 fn cache_result<T>(

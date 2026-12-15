@@ -28,6 +28,9 @@ tempfile.workspace = true
 libc.workspace = true
 nix = { version = "=0.31.1", features = ["user"] }
 zeroize = "=1.8.2"
+[dev-dependencies]
+rustix = { version = "=1.1.2", features = ["fs", "process"] }
+
 [build-dependencies]
 pkg-config = "=0.3.32"
 cxx-qt-build.workspace = true

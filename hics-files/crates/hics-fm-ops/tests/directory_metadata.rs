@@ -12,10 +12,7 @@ use hics_fm_vfs::{
 use std::{
     fs::File,
     future::Future,
-    os::{
-        fd::AsRawFd,
-        unix::{ffi::OsStrExt, fs::PermissionsExt},
-    },
+    os::unix::{ffi::OsStrExt, fs::PermissionsExt},
     path::{Path, PathBuf},
     pin::Pin,
     sync::Arc,
@@ -59,13 +56,11 @@ async fn mkdir_population_then_metadata_restores_initial_directory_times_and_log
     std::fs::write(source.join("file"), b"payload")?;
     std::fs::set_permissions(&source, std::fs::Permissions::from_mode(0o750))?;
     let file = File::open(&source)?;
-    let times = [
-        libc::timespec { tv_sec: 1000, tv_nsec: 123 },
-        libc::timespec { tv_sec: 2000, tv_nsec: 456 },
-    ];
-    if unsafe { libc::futimens(file.as_raw_fd(), times.as_ptr()) } != 0 {
-        return Err(std::io::Error::last_os_error().into());
-    }
+    let times = rustix::fs::Timestamps {
+        last_access: rustix::fs::Timespec { tv_sec: 1000, tv_nsec: 123 },
+        last_modification: rustix::fs::Timespec { tv_sec: 2000, tv_nsec: 456 },
+    };
+    rustix::fs::futimens(&file, &times)?;
     let captured = stat(&source).await?;
     let parent = stat(root.path()).await?.local_identity.ok_or("parent")?;
     let journal = root.path().join("state/undo.jsonl");

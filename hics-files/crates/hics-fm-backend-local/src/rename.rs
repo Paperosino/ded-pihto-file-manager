@@ -78,15 +78,13 @@ pub(crate) fn rename(
         context.check()?;
         // SAFETY: both FDs are owned live directories; both names are validated
         // NUL-terminated single components. Kernel checks destination atomically.
-        let result = unsafe {
-            libc::renameat2(
-                source.as_raw_fd(),
-                source_name.as_ptr(),
-                target_fd,
-                target_name.as_ptr(),
-                native_flags,
-            )
-        };
+        let result = crate::linux::rename(
+            source.as_raw_fd(),
+            &source_name,
+            target_fd,
+            &target_name,
+            native_flags,
+        );
         if result == 0 {
             return Ok(());
         }

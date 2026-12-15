@@ -157,15 +157,13 @@ fn rename_noreplace(from_dir: &File, from: &OsStr, to_dir: &File, to: &OsStr) ->
     let to = CString::new(to.as_bytes()).map_err(|_| io::Error::from_raw_os_error(libc::EINVAL))?;
     // SAFETY: both FDs are owned live directories and both names are NUL-terminated single
     // components. The kernel performs the existence test and the move as one step.
-    let status = unsafe {
-        libc::renameat2(
-            from_dir.as_raw_fd(),
-            from.as_ptr(),
-            to_dir.as_raw_fd(),
-            to.as_ptr(),
-            libc::RENAME_NOREPLACE,
-        )
-    };
+    let status = crate::linux::rename(
+        from_dir.as_raw_fd(),
+        &from,
+        to_dir.as_raw_fd(),
+        &to,
+        libc::RENAME_NOREPLACE,
+    );
     if status == 0 {
         return Ok(());
     }
@@ -314,24 +312,17 @@ pub(crate) fn percent_decode(value: &str) -> Result<Vec<u8>, VfsError> {
 /// trashed. The date and time are to be in the YYYY-MM-DDThh:mm:ss format (see RFC 3339).
 /// The time zone should be the user's (or filesystem's) local time.”
 fn deletion_date() -> String {
-    // SAFETY: `time` and `localtime_r` write only into the variables provided here.
-    unsafe {
-        let mut now: libc::time_t = 0;
-        libc::time(&mut now);
-        let mut tm: libc::tm = std::mem::zeroed();
-        if libc::localtime_r(&now, &mut tm).is_null() {
-            return String::from("1970-01-01T00:00:00");
-        }
-        format!(
-            "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
-            tm.tm_year + 1900,
-            tm.tm_mon + 1,
-            tm.tm_mday,
-            tm.tm_hour,
-            tm.tm_min,
-            tm.tm_sec
-        )
-    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .and_then(|d| libc::time_t::try_from(d.as_secs()).ok());
+    let Some(t) = now.and_then(crate::linux::local_calendar) else {
+        return "1970-01-01T00:00:00".into();
+    };
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
+        t.year, t.month, t.day, t.hour, t.minute, t.second
+    )
 }
 
 /// Parse a `.trashinfo` body.
@@ -893,9 +884,7 @@ fn rollback_claim(info_dir: &Path, info_path: &Path) {
     let Ok(name) = CString::new(bytes.to_vec()) else { return };
     let Ok(dir) = open_directory(info_dir) else { return };
     // SAFETY: live directory descriptor and a NUL-terminated single-component name.
-    unsafe {
-        libc::unlinkat(dir.as_raw_fd(), name.as_ptr(), 0);
-    }
+    crate::linux::unlink(dir.as_raw_fd(), &name);
 }
 
 /// The path an operation really touches once `..` and symlinked parents are resolved, so
@@ -943,7 +932,7 @@ pub fn remove_info(entry: &TrashEntry) -> Result<(), VfsError> {
     }
     let name = CString::new(info_name.as_bytes()).map_err(|_| invalid("invalid trashinfo name"))?;
     // SAFETY: live directory FD and a NUL-terminated single-component name.
-    let status = unsafe { libc::unlinkat(info_dir.as_raw_fd(), name.as_ptr(), 0) };
+    let status = crate::linux::unlink(info_dir.as_raw_fd(), &name);
     if status != 0 {
         return Err(error(io::Error::last_os_error()));
     }
@@ -1076,7 +1065,7 @@ fn check_object_name(name: &OsStr, bytes: &[u8]) -> Result<(), VfsError> {
 /// `unlinkat(dirfd, name, 0)` — removes the entry itself, never a symlink target.
 fn unlink_at(dir: &File, name: &CStr, uri_hint: &Path) -> Result<(), VfsError> {
     // SAFETY: live directory descriptor and a NUL-terminated single-component name.
-    let status = unsafe { libc::unlinkat(dir.as_raw_fd(), name.as_ptr(), 0) };
+    let status = crate::linux::unlink(dir.as_raw_fd(), name);
     if status != 0 {
         return Err(io_error(io::Error::last_os_error(), uri_hint));
     }

@@ -40,9 +40,7 @@ fn read_link_limited(
     loop {
         context.check()?;
         // SAFETY: retained symlink fd and a writable bounded buffer; empty path uses this inode.
-        let size = unsafe {
-            libc::readlinkat(file.as_raw_fd(), c"".as_ptr(), bytes.as_mut_ptr().cast(), bytes.len())
-        };
+        let size = crate::sys::copy_io::read_link(file, &mut bytes);
         if size < 0 {
             let error = io::Error::last_os_error();
             if error.kind() == io::ErrorKind::Interrupted {
@@ -121,7 +119,7 @@ fn copy_inner(
     check_source(&current, options, &from)?;
     before_create()?;
     // SAFETY: raw target bytes are NUL-free; destination is one validated component under held fd.
-    if unsafe { libc::symlinkat(text.as_ptr(), target.as_raw_fd(), target_name.as_ptr()) } != 0 {
+    if crate::sys::copy_io::symlink(&text, target.as_raw_fd(), &target_name) != 0 {
         return Err(VfsError::from_io(io::Error::last_os_error(), &to));
     }
     // No rollback/delete or false cancellation after this boundary.
@@ -149,15 +147,7 @@ fn copy_inner(
             };
             let times = [stamp(options.atime), stamp(options.mtime)];
             // SAFETY: pinned symlink inode, empty path, explicit NOFOLLOW and two initialized times.
-            if unsafe {
-                libc::utimensat(
-                    created.as_raw_fd(),
-                    c"".as_ptr(),
-                    times.as_ptr(),
-                    libc::AT_EMPTY_PATH | libc::AT_SYMLINK_NOFOLLOW,
-                )
-            } != 0
-            {
+            if crate::sys::copy_io::link_times(created.as_raw_fd(), &times) != 0 {
                 return Err(VfsError::from_io(io::Error::last_os_error(), &to));
             }
         }

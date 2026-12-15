@@ -139,7 +139,10 @@ fn private_cache() -> Result<PathBuf> {
         fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
         let meta = fs::symlink_metadata(&dir)?;
         // SAFETY: geteuid reads only the effective id of this process.
-        if !meta.is_dir() || meta.uid() != unsafe { libc::geteuid() } || meta.mode() & 0o022 != 0 {
+        if !meta.is_dir()
+            || meta.uid() != hics_fm_backend_local::linux::effective_uid()
+            || meta.mode() & 0o022 != 0
+        {
             return Err("unsafe cache directory".into());
         }
     }
@@ -150,14 +153,7 @@ fn allowed_root(path: &Path) -> bool {
     if path == Path::new("/") || ["/proc", "/sys", "/dev"].iter().any(|p| path.starts_with(p)) {
         return false;
     }
-    let Ok(cpath) = std::ffi::CString::new(path.as_os_str().as_bytes()) else { return false };
-    let mut stat = std::mem::MaybeUninit::<libc::statfs>::uninit();
-    // SAFETY: cpath is NUL terminated and statfs initializes stat on success.
-    if unsafe { libc::statfs(cpath.as_ptr(), stat.as_mut_ptr()) } != 0 {
-        return false;
-    }
-    // SAFETY: statfs returned success.
-    local_filesystem(unsafe { stat.assume_init() }.f_type)
+    rustix::fs::statfs(path).is_ok_and(|stats| local_filesystem(stats.f_type))
 }
 
 fn local_filesystem(kind: libc::c_long) -> bool {
@@ -213,24 +209,11 @@ impl Scan {
 }
 
 fn mount_id(path: &Path) -> Option<u64> {
-    let path = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
-    let mut stat = std::mem::MaybeUninit::<libc::statx>::zeroed();
-    // SAFETY: NUL-terminated pathname and writable statx buffer live through the call.
-    if unsafe {
-        libc::statx(
-            libc::AT_FDCWD,
-            path.as_ptr(),
-            libc::AT_SYMLINK_NOFOLLOW | libc::AT_NO_AUTOMOUNT,
-            libc::STATX_MNT_ID,
-            stat.as_mut_ptr(),
-        )
-    } != 0
-    {
-        return None;
-    }
-    // SAFETY: statx succeeded and the buffer was zeroed before the call.
-    let stat = unsafe { stat.assume_init() };
-    (stat.stx_mask & libc::STATX_MNT_ID != 0).then_some(stat.stx_mnt_id)
+    use rustix::fs::{AtFlags, CWD, StatxFlags, statx};
+    let stat =
+        statx(CWD, path, AtFlags::SYMLINK_NOFOLLOW | AtFlags::NO_AUTOMOUNT, StatxFlags::MNT_ID)
+            .ok()?;
+    (stat.stx_mask & StatxFlags::MNT_ID.bits() != 0).then_some(stat.stx_mnt_id)
 }
 
 // A resumed DFS must use the same ordering for siblings and cursor pruning.
@@ -664,22 +647,12 @@ pub fn clear_index() -> Result<()> {
     durable::purge(&cache)
 }
 fn lower_priority() {
-    // SAFETY: zero selects only this dedicated Linux thread.
-    unsafe {
-        if libc::getpriority(libc::PRIO_PROCESS, 0) < 10
-            && libc::setpriority(libc::PRIO_PROCESS, 0, 10) != 0
-        {
-            eprintln!(
-                "hics-fm: failed to lower search CPU priority: {}",
-                std::io::Error::last_os_error()
-            );
-        }
-        if libc::syscall(libc::SYS_ioprio_set, 1, 0, 3 << 13) != 0 {
-            eprintln!(
-                "hics-fm: failed to set idle search I/O: {}",
-                std::io::Error::last_os_error()
-            );
-        }
+    let (cpu, io) = hics_fm_backend_local::linux::lower_worker_priority();
+    if let Err(error) = cpu {
+        eprintln!("hics-fm: failed to lower search CPU priority: {error}");
+    }
+    if let Err(error) = io {
+        eprintln!("hics-fm: failed to set idle search I/O: {error}");
     }
 }
 /// Run on a dedicated worker. Use a fresh traversal when explicitly requested.

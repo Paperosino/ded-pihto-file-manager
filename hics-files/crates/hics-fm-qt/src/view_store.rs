@@ -1266,10 +1266,12 @@ mod document_integrity_tests {
         let root = tempfile::tempdir()?;
         let path = root.path().join("fifo");
         let cpath = std::ffi::CString::new(path.as_os_str().as_bytes()).map_err(invalid)?;
-        // SAFETY: cpath is a valid NUL-terminated path owned for the call.
-        if unsafe { libc::mkfifo(cpath.as_ptr(), 0o600) } != 0 {
-            return Err(io::Error::last_os_error());
-        }
+        rustix::fs::mkfifoat(
+            rustix::fs::CWD,
+            cpath.as_c_str(),
+            rustix::fs::Mode::from_bits_retain(0o600),
+        )
+        .map_err(io::Error::from)?;
         assert!(read_bounded(&path, VIEWS_BUDGET).is_err());
         assert!(read_bounded(root.path(), VIEWS_BUDGET).is_err());
         Ok(())

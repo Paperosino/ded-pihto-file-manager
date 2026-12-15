@@ -5,7 +5,7 @@
 //! lives apart from the folder model because none of it touches the model's state, and
 //! because the model source had grown past the size the engineering guidelines call a
 //! review defect.
-use hics_fm_backend_local::LocalBackend;
+use hics_fm_backend_local::{LocalBackend, linux::observed_identity};
 use hics_fm_core::{EntryName, EntrySort, SortEntry, SortField, Uri};
 use hics_fm_vfs::{DirEntry, EntryKind, Follow, OpContext, StatSync, VfsError, statx_batch};
 use std::sync::Arc;
@@ -28,33 +28,6 @@ fn mime_fingerprint(entry: &DirEntry) -> String {
     format!("{:?}", (entry.kind, entry.local_identity, entry.size, entry.modified))
 }
 
-fn observed_identity(file: &std::fs::File) -> Option<hics_fm_vfs::LocalIdentity> {
-    use std::os::fd::AsRawFd;
-    let mut raw = std::mem::MaybeUninit::<libc::statx>::zeroed();
-    // SAFETY: live owned descriptor, static empty C string, valid output storage.
-    let result = unsafe {
-        libc::statx(
-            file.as_raw_fd(),
-            c"".as_ptr(),
-            libc::AT_EMPTY_PATH | libc::AT_SYMLINK_NOFOLLOW,
-            libc::STATX_BASIC_STATS | libc::STATX_BTIME | libc::STATX_MNT_ID,
-            raw.as_mut_ptr(),
-        )
-    };
-    if result != 0 {
-        return None;
-    }
-    // SAFETY: statx initialized output on success.
-    let raw = unsafe { raw.assume_init() };
-    Some(hics_fm_vfs::LocalIdentity {
-        device_major: raw.stx_dev_major,
-        device_minor: raw.stx_dev_minor,
-        inode: raw.stx_ino,
-        mount_id: (raw.stx_mask & libc::STATX_MNT_ID != 0).then_some(raw.stx_mnt_id),
-        birth: (raw.stx_mask & libc::STATX_BTIME != 0)
-            .then_some((raw.stx_btime.tv_sec, raw.stx_btime.tv_nsec)),
-    })
-}
 fn sniff_entry(uri: &Uri, entry: &DirEntry, context: &OpContext) -> Result<String, VfsError> {
     use std::{
         io::Read,
@@ -499,25 +472,15 @@ mod mime_worker_tests {
             // Wait for child readiness, not a polling sleep. A deliberately regressed
             // blocking FIFO open must fail this parent without hanging the suite.
             let (completed, status) = std::sync::mpsc::sync_channel(1);
-            use std::os::fd::{AsRawFd, FromRawFd};
-            // SAFETY: pidfd_open takes a live child PID and zero flags.
-            let descriptor = unsafe { libc::syscall(libc::SYS_pidfd_open, child.id(), 0) };
-            if descriptor < 0 {
-                let error = std::io::Error::last_os_error();
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(error.into());
-            }
-            let descriptor = match i32::try_from(descriptor) {
-                Ok(descriptor) => descriptor,
+            use rustix::process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
+            let pidfd = match pidfd_open(Pid::from_child(&child), PidfdFlags::empty()) {
+                Ok(fd) => fd,
                 Err(error) => {
                     let _ = child.kill();
                     let _ = child.wait();
                     return Err(error.into());
                 },
             };
-            // SAFETY: successful syscall returned a new owned descriptor.
-            let pidfd = unsafe { std::os::fd::OwnedFd::from_raw_fd(descriptor) };
             let waiter = std::thread::spawn(move || {
                 let _ = completed.send(child.wait_with_output());
             });
@@ -532,16 +495,11 @@ mod mime_worker_tests {
                     );
                 },
                 Err(error) => {
-                    // SAFETY: owned pidfd pins this child, avoiding PID reuse races;
-                    // null siginfo and zero flags are valid for pidfd_send_signal.
-                    unsafe {
-                        libc::syscall(
-                            libc::SYS_pidfd_send_signal,
-                            pidfd.as_raw_fd(),
-                            libc::SIGKILL,
-                            std::ptr::null::<libc::siginfo_t>(),
-                            0,
-                        );
+                    // A pidfd targets this child even after numeric PID reuse.
+                    if let Err(e) = pidfd_send_signal(&pidfd, Signal::KILL) {
+                        if e != rustix::io::Errno::SRCH {
+                            return Err(e.into());
+                        }
                     }
                     let _ = waiter.join();
                     return Err(format!("FIFO MIME child did not complete: {error}").into());
@@ -561,7 +519,11 @@ mod mime_worker_tests {
         std::fs::remove_file(&path)?;
         let raw = std::ffi::CString::new(path.as_os_str().as_bytes())?;
         // SAFETY: a valid NUL-terminated private fixture path; no writer ever opens it.
-        assert_eq!(unsafe { libc::mkfifo(raw.as_ptr(), 0o600) }, 0);
+        rustix::fs::mkfifoat(
+            rustix::fs::CWD,
+            raw.as_c_str(),
+            rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
+        )?;
         assert_eq!(
             make_row(&uri, &entry, &cache)?.mime,
             "text/plain",

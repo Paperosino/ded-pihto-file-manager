@@ -77,16 +77,7 @@ fn create_inner(
     before_link()?;
     // SAFETY: proc source refers to our live pinned fd; destination is one validated
     // component under a held directory fd. The kernel atomically refuses existing names.
-    if unsafe {
-        libc::linkat(
-            libc::AT_FDCWD,
-            descriptor.as_ptr(),
-            target.as_raw_fd(),
-            target_name.as_ptr(),
-            libc::AT_SYMLINK_FOLLOW,
-        )
-    } != 0
-    {
+    if crate::sys::copy_io::link(&descriptor, target.as_raw_fd(), &target_name) != 0 {
         return Err(VfsError::from_io(std::io::Error::last_os_error(), &to));
     }
     // No cancellation checks after publication: a committed new name is not a rollback.

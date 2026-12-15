@@ -38,13 +38,10 @@ mod thumbnail_runtime;
 use std::{
     fs::{File, OpenOptions},
     io::{self, Read},
-    os::{
-        fd::AsRawFd,
-        unix::{
-            ffi::OsStrExt,
-            fs::{MetadataExt, OpenOptionsExt},
-            process::CommandExt,
-        },
+    os::unix::{
+        ffi::OsStrExt,
+        fs::{MetadataExt, OpenOptionsExt},
+        process::CommandExt,
     },
     path::{Path, PathBuf},
     pin::Pin,
@@ -376,9 +373,10 @@ fn bwrap_available(
                 || error.contains("unshare user namespace");
             return if namespace_denied { Ok(false) } else { Err("sandbox_failed") };
         }
-        // SAFETY: no descriptor array; a bounded worker-thread wait, never the UI thread.
-        unsafe {
-            libc::poll(std::ptr::null_mut(), 0, 10);
+        if let Err(e) = hics_fm_backend_local::linux::wait_readable(None, 10) {
+            if e.kind() != io::ErrorKind::Interrupted {
+                return Err("sandbox_failed");
+            }
         }
     }
 }
@@ -389,13 +387,7 @@ struct ChildGuard {
 impl Drop for ChildGuard {
     fn drop(&mut self) {
         if !self.reaped {
-            if let Ok(pid) = i32::try_from(self.child.id()) {
-                // SAFETY: negative ID addresses the child's own process group, established
-                // by CommandExt::process_group(0); the parent never joins that group.
-                unsafe {
-                    libc::kill(-pid, libc::SIGKILL);
-                }
-            }
+            hics_fm_backend_local::linux::stop_child_group(&self.child);
             let _ = self.child.kill();
             let _ = self.child.wait();
         }
@@ -478,12 +470,7 @@ fn run_helper_observed(
     let mut guard = ChildGuard { child, reaped: false };
     spawned(guard.child.id());
     let mut stdout = guard.child.stdout.take().ok_or("helper_failed")?;
-    let fd = stdout.as_raw_fd();
-    // SAFETY: stdout owns a live descriptor; get/set flags preserve existing settings.
-    let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
-    if flags < 0 || unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
-        return Err("helper_failed");
-    }
+    hics_fm_backend_local::linux::nonblocking(&stdout).map_err(|_| "helper_failed")?;
     let mut output = Vec::new();
     let mut buffer = [0_u8; 16 * 1024];
     let mut eof = false;
@@ -538,17 +525,13 @@ fn run_helper_observed(
         }
         // Keep the child unreaped until its stdout reaches EOF; its PID cannot be reused
         // while the group still needs timeout/cancellation cleanup.
-        let mut poll = libc::pollfd {
-            fd: if eof { -1 } else { fd },
-            events: libc::POLLIN | libc::POLLHUP,
-            revents: 0,
-        };
-        let timeout = i32::try_from(remaining.as_millis().min(50)).unwrap_or(50).max(1);
-        // SAFETY: one valid pollfd with no borrowed pointers; the wait lives exclusively
-        // on the blocking worker and is bounded by the deadline/cancellation polling cap.
-        let result = unsafe { libc::poll(&mut poll, 1, timeout) };
-        if result < 0 && io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
-            return Err("helper_failed");
+        let timeout = u16::try_from(remaining.as_millis().min(50)).unwrap_or(50).max(1);
+        if let Err(e) =
+            hics_fm_backend_local::linux::wait_readable((!eof).then_some(&stdout), timeout)
+        {
+            if e.kind() != io::ErrorKind::Interrupted {
+                return Err("helper_failed");
+            }
         }
     }
 }
@@ -697,10 +680,12 @@ mod tests {
         let input = File::open(path)?;
         let fifo = root.path().join("blocked");
         let name = std::ffi::CString::new(fifo.as_os_str().as_bytes())?;
-        // SAFETY: private temporary path, validated terminated bytes, owner-only FIFO.
-        if unsafe { libc::mkfifo(name.as_ptr(), 0o600) } != 0 {
-            return Err(io::Error::last_os_error().into());
-        }
+        rustix::fs::mkfifoat(
+            rustix::fs::CWD,
+            name.as_c_str(),
+            rustix::fs::Mode::from_bits_retain(0o600),
+        )
+        .map_err(io::Error::from)?;
         let quote = |path: &Path| format!("'{}'", path.to_string_lossy().replace('\'', "'\\''"));
         let helper = script(root.path(), &format!("exec /bin/cat {}", quote(&fifo)))?;
         let mut pid = None;
@@ -718,8 +703,12 @@ mod tests {
         );
         let pid = i32::try_from(pid.ok_or("helper was not spawned")?)?;
         // SAFETY: signal 0 only queries the synthetic child PID after the guard reaped it.
-        assert_eq!(unsafe { libc::kill(pid, 0) }, -1);
-        assert_eq!(io::Error::last_os_error().raw_os_error(), Some(libc::ESRCH));
+        let pid = rustix::process::Pid::from_raw(pid).ok_or("invalid child pid")?;
+        assert_eq!(
+            rustix::process::test_kill_process(pid),
+            Err(rustix::io::Errno::SRCH),
+            "child must be reaped"
+        );
         Ok(())
     }
     #[test]

@@ -8,38 +8,22 @@ use std::{
     error::Error,
     fs,
     path::{Path, PathBuf},
-    sync::Mutex,
 };
 
+#[path = "support/trash_home.rs"]
+mod trash_home;
 type TestResult = Result<(), Box<dyn Error>>;
 
-static ENV_LOCK: Mutex<()> = Mutex::new(());
-
 struct Sandbox {
-    _guard: std::sync::MutexGuard<'static, ()>,
-    root: tempfile::TempDir,
+    root: PathBuf,
 }
-
 impl Sandbox {
-    /// Private XDG_DATA_HOME plus a work directory inside the same temp root.
-    fn new() -> Result<Self, Box<dyn Error>> {
-        let guard = ENV_LOCK.lock().map_err(|_| "environment lock poisoned")?;
-        let root = tempfile::tempdir()?;
-        let data = root.path().join("data");
-        fs::create_dir_all(&data)?;
-        // SAFETY: serialised by ENV_LOCK; no other test mutates the environment.
-        unsafe {
-            std::env::set_var("XDG_DATA_HOME", &data);
-        }
-        Ok(Self { _guard: guard, root })
-    }
-
     fn work(&self) -> PathBuf {
-        self.root.path().join("work")
+        self.root.join("work")
     }
 
     fn location(&self) -> trash::TrashLocation {
-        trash::TrashLocation { root: self.root.path().join("data/Trash"), mount_scoped: false }
+        trash::TrashLocation { root: self.root.join("data/Trash"), mount_scoped: false }
     }
 
     fn entries(&self) -> Result<Vec<trash::TrashEntry>, Box<dyn Error>> {
@@ -55,7 +39,10 @@ fn write(path: &Path, body: &[u8]) -> Result<(), Box<dyn Error>> {
 
 #[test]
 fn panel_lists_restores_and_empties() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) = trash_home::isolated("panel_lists_restores_and_empties")? else {
+        return Ok(());
+    };
+    let sandbox = Sandbox { root: fixture_root };
     let work = sandbox.work();
     fs::create_dir_all(&work)?;
     let first = work.join("file2.txt");
@@ -87,7 +74,12 @@ fn panel_lists_restores_and_empties() -> TestResult {
 
 #[test]
 fn panel_refuses_silent_rename_on_occupied_original() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) =
+        trash_home::isolated("panel_refuses_silent_rename_on_occupied_original")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox { root: fixture_root };
     let work = sandbox.work();
     fs::create_dir_all(&work)?;
     let file = work.join("busy.txt");
@@ -106,7 +98,11 @@ fn panel_refuses_silent_rename_on_occupied_original() -> TestResult {
 
 #[test]
 fn panel_purge_and_empty_remove_everything() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) = trash_home::isolated("panel_purge_and_empty_remove_everything")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox { root: fixture_root };
     let work = sandbox.work();
     fs::create_dir_all(&work)?;
     for name in ["a.txt", "b.txt", "c.txt"] {
@@ -123,7 +119,7 @@ fn panel_purge_and_empty_remove_everything() -> TestResult {
         trash::purge(&entry)?;
     }
     assert!(sandbox.entries()?.is_empty());
-    let files = sandbox.root.path().join("data/Trash/files");
+    let files = sandbox.root.join("data/Trash/files");
     let leftovers = fs::read_dir(files)?.count();
     assert_eq!(leftovers, 0, "purging must remove the objects from files/");
     Ok(())

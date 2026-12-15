@@ -4,31 +4,20 @@
 //! easy to break silently while the cache still looks valid.
 use hics_fm_backend_local::trash::{self, TrashLocation};
 use hics_fm_backend_local::trash_sizes;
-use std::{collections::BTreeMap, error::Error, ffi::OsString, fs, path::PathBuf, sync::Mutex};
+use std::{collections::BTreeMap, error::Error, ffi::OsString, fs, path::PathBuf};
 
+#[path = "support/trash_home.rs"]
+mod trash_home;
 type TestResult = Result<(), Box<dyn Error>>;
-static ENV_LOCK: Mutex<()> = Mutex::new(());
-
 struct Sandbox {
-    _guard: std::sync::MutexGuard<'static, ()>,
-    root: tempfile::TempDir,
+    root: PathBuf,
 }
-
 impl Sandbox {
-    fn new() -> Result<Self, Box<dyn Error>> {
-        let guard = ENV_LOCK.lock().map_err(|_| "lock poisoned")?;
-        let root = tempfile::tempdir()?;
-        let data = root.path().join("data");
-        fs::create_dir_all(&data)?;
-        // SAFETY: serialised by ENV_LOCK.
-        unsafe { std::env::set_var("XDG_DATA_HOME", &data) };
-        Ok(Self { _guard: guard, root })
-    }
     fn location(&self) -> TrashLocation {
-        TrashLocation { root: self.root.path().join("data/Trash"), mount_scoped: false }
+        TrashLocation { root: self.root.join("data/Trash"), mount_scoped: false }
     }
     fn work(&self) -> PathBuf {
-        self.root.path().join("work")
+        self.root.join("work")
     }
 }
 
@@ -79,9 +68,13 @@ fn a_malformed_line_does_not_hide_the_rest_of_the_cache() -> TestResult {
 
 #[test]
 fn the_cache_round_trips_through_an_atomic_write() -> TestResult {
+    let Some(fixture_root) = trash_home::isolated("the_cache_round_trips_through_an_atomic_write")?
+    else {
+        return Ok(());
+    };
     // “To update the directorysizes file, implementations MUST use a temporary file
     //  followed by an atomic rename() operation.”
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox { root: fixture_root };
     let location = sandbox.location();
     fs::create_dir_all(location.root.join("files"))?;
     fs::create_dir_all(location.root.join("info"))?;
@@ -101,9 +94,14 @@ fn the_cache_round_trips_through_an_atomic_write() -> TestResult {
 
 #[test]
 fn the_cache_is_keyed_by_the_trashinfo_mtime_not_the_directory_mtime() -> TestResult {
+    let Some(fixture_root) =
+        trash_home::isolated("the_cache_is_keyed_by_the_trashinfo_mtime_not_the_directory_mtime")?
+    else {
+        return Ok(());
+    };
     // “as well as the modification time of the corresponding trashinfo file (IMPORTANT:
     //  not the modification time of the directory itself)”
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox { root: fixture_root };
     let work = sandbox.work();
     fs::create_dir_all(&work)?;
     let dir = work.join("tree");
@@ -129,9 +127,12 @@ fn the_cache_is_keyed_by_the_trashinfo_mtime_not_the_directory_mtime() -> TestRe
 
 #[test]
 fn the_size_is_block_usage_like_du() -> TestResult {
+    let Some(fixture_root) = trash_home::isolated("the_size_is_block_usage_like_du")? else {
+        return Ok(());
+    };
     // “The size is calculated as the disk space used by the directory and its contents,
     //  that is, the size of the blocks, in bytes (in the same way as the du -B1 command).”
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox { root: fixture_root };
     let work = sandbox.work();
     fs::create_dir_all(&work)?;
     let path = work.join("file.bin");
@@ -145,7 +146,12 @@ fn the_size_is_block_usage_like_du() -> TestResult {
 
 #[test]
 fn a_symlink_inside_a_trashed_tree_is_counted_as_the_link() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) =
+        trash_home::isolated("a_symlink_inside_a_trashed_tree_is_counted_as_the_link")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox { root: fixture_root };
     let work = sandbox.work();
     fs::create_dir_all(&work)?;
     let outside = work.join("outside.bin");
@@ -163,9 +169,14 @@ fn a_symlink_inside_a_trashed_tree_is_counted_as_the_link() -> TestResult {
 
 #[test]
 fn trashing_writes_a_cache_entry_for_the_directory() -> TestResult {
+    let Some(fixture_root) =
+        trash_home::isolated("trashing_writes_a_cache_entry_for_the_directory")?
+    else {
+        return Ok(());
+    };
     // The cache must be produced by the real trash operation, not only by the test helpers:
     // this runs `trash::trash` and then reads the file from disk.
-    let sandbox = Sandbox::new()?;
+    let sandbox = Sandbox { root: fixture_root };
     let work = sandbox.work();
     fs::create_dir_all(&work)?;
     let tree = work.join("payload");
@@ -187,7 +198,12 @@ fn trashing_writes_a_cache_entry_for_the_directory() -> TestResult {
 
 #[test]
 fn the_cache_drops_entries_whose_object_left_the_trash() -> TestResult {
-    let sandbox = Sandbox::new()?;
+    let Some(fixture_root) =
+        trash_home::isolated("the_cache_drops_entries_whose_object_left_the_trash")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox { root: fixture_root };
     let work = sandbox.work();
     fs::create_dir_all(&work)?;
     let tree = work.join("gone");

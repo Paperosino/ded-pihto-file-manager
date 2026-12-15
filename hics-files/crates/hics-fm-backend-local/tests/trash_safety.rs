@@ -9,7 +9,7 @@
 //!
 //! Layout tests call `ensure_layout`/`verify_trash_root` with an explicit root, so they do
 //! not depend on where `trash()` chooses to put a temp-directory object's trash; only the
-//! single end-to-end case below touches `$XDG_DATA_HOME` and serialises on [`ENV_LOCK`].
+//! single end-to-end case runs in a child with its own XDG_DATA_HOME.
 use hics_fm_backend_local::trash::{self, TrashEntry, TrashLocation};
 use std::{
     error::Error,
@@ -21,14 +21,12 @@ use std::{
         fs::{MetadataExt, PermissionsExt, symlink},
     },
     path::{Component, Path, PathBuf},
-    sync::Mutex,
     time::Duration,
 };
 
+#[path = "support/trash_home.rs"]
+mod trash_home;
 type TestResult = Result<(), Box<dyn Error>>;
-
-/// Serialise the one test that mutates `XDG_DATA_HOME`.
-static ENV_LOCK: Mutex<()> = Mutex::new(());
 
 /// How long a FIFO probe may take before the test calls it a hang. The probe runs in a
 /// detached thread against a descriptor it owns, so a regression fails this test instead
@@ -372,28 +370,28 @@ fn fifo_trashinfo_is_opened_without_blocking() -> TestResult {
     let fifo = layout.info().join("pipe.trashinfo");
     let c_path = CString::new(fifo.as_os_str().as_bytes()).map_err(|_| "interior NUL in path")?;
     // SAFETY: `c_path` is a NUL-terminated owned CString; mkfifo does not retain it.
-    if unsafe { libc::mkfifo(c_path.as_ptr(), 0o600) } != 0 {
-        return Err(std::io::Error::last_os_error().into());
-    }
+    rustix::fs::mkfifoat(
+        rustix::fs::CWD,
+        c_path.as_c_str(),
+        rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
+    )?;
     assert_eq!(fi_mode(&fifo)?, S_IFIFO);
 
     let (sender, receiver) = std::sync::mpsc::channel();
     let probe_path = fifo.clone();
     std::thread::spawn(move || {
         // SAFETY: `c_path` is owned by this closure, NUL-terminated and unused locally.
-        let fd = unsafe {
-            libc::open(c_path.as_ptr(), libc::O_RDONLY | libc::O_NONBLOCK | libc::O_CLOEXEC)
-        };
+        let fd = rustix::fs::open(
+            c_path.as_c_str(),
+            rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NONBLOCK | rustix::fs::OFlags::CLOEXEC,
+            rustix::fs::Mode::empty(),
+        );
         let _ = sender.send(fd);
     });
     let fd = receiver.recv_timeout(FIFO_BUDGET).map_err(|_| {
         "opening a FIFO trashinfo blocked: a blocking open would hang every thread that lists the trash"
     })?;
-    if fd < 0 {
-        return Err(std::io::Error::last_os_error().into());
-    }
-    // SAFETY: `fd` was returned by open above, is non-zero and is closed exactly once here.
-    unsafe { libc::close(fd) };
+    drop(fd?);
 
     // Listing must never read a FIFO: it has no body, only a queue.
     // Listing happens on its own thread and reports back, so a regression fails fast.
@@ -436,9 +434,11 @@ fn read_info_never_reads_a_non_regular_body() -> TestResult {
     let fifo = layout.info().join("entry.trashinfo");
     let c_path = CString::new(fifo.as_os_str().as_bytes()).map_err(|_| "interior NUL in path")?;
     // SAFETY: `c_path` is a NUL-terminated owned CString; mkfifo does not retain it.
-    if unsafe { libc::mkfifo(c_path.as_ptr(), 0o600) } != 0 {
-        return Err(std::io::Error::last_os_error().into());
-    }
+    rustix::fs::mkfifoat(
+        rustix::fs::CWD,
+        c_path.as_c_str(),
+        rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
+    )?;
     let writer_path = fifo.clone();
     let (opened, writer_ready) = std::sync::mpsc::channel();
     let writer = std::thread::spawn(move || {
@@ -455,13 +455,12 @@ fn read_info_never_reads_a_non_regular_body() -> TestResult {
     let mut connected = false;
     for _ in 0..40 {
         // SAFETY: probe descriptor opened and closed here; it is never a reader of data.
-        let fd = unsafe {
-            libc::open(c_path.as_ptr(), libc::O_RDONLY | libc::O_NONBLOCK | libc::O_CLOEXEC)
-        };
-        if fd >= 0 {
-            // SAFETY: `fd` was returned by open and is closed exactly once.
-            unsafe { libc::close(fd) };
-        }
+        let fd = rustix::fs::open(
+            c_path.as_c_str(),
+            rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NONBLOCK | rustix::fs::OFlags::CLOEXEC,
+            rustix::fs::Mode::empty(),
+        );
+        drop(fd);
         if writer_ready.try_recv().is_ok() {
             connected = true;
             break;
@@ -551,18 +550,14 @@ fn listing_never_yields_a_non_utf8_object_as_empty() -> TestResult {
 /// cleans up whatever it created there.
 #[test]
 fn end_to_end_trash_is_private_and_inside_files() -> TestResult {
-    let _guard = ENV_LOCK.lock().map_err(|_| "environment lock poisoned")?;
-    let data = tempfile::tempdir()?;
-    let work = tempfile::tempdir()?;
-    // SAFETY: serialised by ENV_LOCK; no other test in this binary mutates the environment.
-    unsafe {
-        std::env::set_var("XDG_DATA_HOME", data.path());
-        std::env::set_var("HOME", data.path());
-    }
+    let Some(fixture_root) = trash_home::isolated("end_to_end_trash_is_private_and_inside_files")?
+    else {
+        return Ok(());
+    };
+    let work = tempfile::tempdir_in(&fixture_root)?;
     let file = work.path().join("note.txt");
     write(&file, b"note")?;
     let trashed = trash::trash(&file)?;
-    println!("trashed into {:?} (XDG_DATA_HOME is {})", trashed.trashed, data.path().display());
 
     let root = trashed
         .trashed

@@ -9,7 +9,7 @@ use std::{
     ffi::CString,
     future::Future,
     io,
-    os::fd::{AsRawFd, FromRawFd, OwnedFd},
+    os::fd::{AsRawFd, OwnedFd},
     pin::Pin,
     sync::{Arc, OnceLock},
     time::Duration,
@@ -245,18 +245,10 @@ impl WatchSubscription for AdaptiveSubscription {
     }
 }
 fn instance(target: &Uri) -> Result<OwnedFd, VfsError> {
-    // SAFETY: no pointers, returned owned descriptor checked before adoption.
-    let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
-    if fd < 0 {
-        return Err(VfsError::from_io(io::Error::last_os_error(), target));
-    }
-    // SAFETY: unique successful syscall result transfers ownership once.
-    Ok(unsafe { OwnedFd::from_raw_fd(fd) })
+    crate::inotify::open().map_err(|error| VfsError::from_io(error, target))
 }
 fn add(fd: &OwnedFd, path: &std::ffi::CStr, target: &Uri) -> Result<i32, VfsError> {
-    // SAFETY: live fd and NUL-terminated path; mask restricts to directories.
-    let wd = unsafe { libc::inotify_add_watch(fd.as_raw_fd(), path.as_ptr(), MASK) };
-    if wd < 0 { Err(VfsError::from_io(io::Error::last_os_error(), target)) } else { Ok(wd) }
+    crate::inotify::add_mask(fd, path, MASK).map_err(|error| VfsError::from_io(error, target))
 }
 fn fallback_error(error: &VfsError) -> bool {
     matches!(error, VfsError::Io { source, .. } if matches!(source.raw_os_error(), Some(libc::ENOSPC | libc::EMFILE | libc::ENFILE | libc::ENOMEM | libc::ENOSYS | libc::EOPNOTSUPP)))
@@ -351,11 +343,7 @@ impl WatchSubscription for Subscription {
                     ready=self.native.readable()=>{
                         let mut ready=ready.map_err(|source|VfsError::Io{source,uri:None})?;
                         let buffer=&mut *self.buffer;
-                        let result=ready.try_io(|native| {
-                            // SAFETY: live inotify fd, writable full buffer, no retained pointers.
-                            let size=unsafe{libc::read(native.as_raw_fd(),buffer.as_mut_ptr().cast(),buffer.len())};
-                            if size<0 {Err(io::Error::last_os_error())} else {usize::try_from(size).map_err(io::Error::other)}
-                        });
+                        let result=ready.try_io(|native|crate::inotify::read(&native.get_ref().fd,buffer));
                         let size=match result {Err(_)=>continue,Ok(Err(error)) if error.kind()==io::ErrorKind::Interrupted=>continue,Ok(Err(source))=>return Err(VfsError::Io{source,uri:None}),Ok(Ok(size))=>size};
                         if size==0 {return Err(VfsError::InvalidInput("unexpected inotify EOF".into()));}
                         let decoded=decode(&self.buffer[..size],self.native.get_ref().wd)?;

@@ -171,12 +171,8 @@ fn copy_inner(
     if !initial.is_file() {
         return Err(unsupported("copy_file requires a regular source without following symlinks"));
     }
-    let mut filesystem = std::mem::MaybeUninit::<libc::statfs>::uninit();
-    // SAFETY: valid pinned FD; statfs initializes the complete output on success.
-    if unsafe { libc::fstatfs(pinned.as_raw_fd(), filesystem.as_mut_ptr()) } != 0 {
-        return Err(VfsError::from_io(io::Error::last_os_error(), from));
-    }
-    let filesystem = unsafe { filesystem.assume_init() };
+    let filesystem =
+        crate::sys::copy_io::filesystem(&pinned).map_err(|e| VfsError::from_io(e, from))?;
     if matches!(
         filesystem.f_type,
         libc::PROC_SUPER_MAGIC
@@ -307,7 +303,7 @@ fn copy_inner(
         if options.reflink && initial.dev() == output.metadata().map_err(map_target)?.dev() {
             context.blocking_copy_step()?;
             // SAFETY: two live regular-file descriptors; FICLONE takes an integer source FD.
-            if unsafe { libc::ioctl(output.as_raw_fd(), libc::FICLONE, source.as_raw_fd()) } == 0 {
+            if crate::sys::copy_io::clone_data(output.as_raw_fd(), source.as_raw_fd()) == 0 {
                 cloned = true;
                 method = CopyMethod::Reflink;
             } else {
@@ -392,7 +388,7 @@ fn copy_inner(
                 libc::timespec { tv_sec: initial.mtime(), tv_nsec: initial.mtime_nsec() },
             ];
             // SAFETY: two initialized timespecs and a live regular output descriptor.
-            if unsafe { libc::futimens(output.as_raw_fd(), times.as_ptr()) } != 0 {
+            if crate::sys::copy_io::times(output.as_raw_fd(), &times) != 0 {
                 return Err(map_target(io::Error::last_os_error()));
             }
         }
@@ -461,16 +457,7 @@ fn copy_inner(
         // SAFETY: source is our own live stage FD via procfs. AT_SYMLINK_FOLLOW
         // follows only that trusted proc link, NOT the destination leaf. linkat atomically
         // refuses every existing target entry, including a dangling symlink.
-        if unsafe {
-            libc::linkat(
-                libc::AT_FDCWD,
-                descriptor.as_ptr(),
-                target.as_raw_fd(),
-                target_name.as_ptr(),
-                libc::AT_SYMLINK_FOLLOW,
-            )
-        } != 0
-        {
+        if crate::sys::copy_io::link(&descriptor, target.as_raw_fd(), &target_name) != 0 {
             return Err(map_target(io::Error::last_os_error()));
         }
     }
@@ -497,11 +484,8 @@ fn capability_error(error: &io::Error) -> bool {
         Some(libc::ENOSYS | libc::EOPNOTSUPP | libc::EXDEV | libc::EINVAL)
     )
 }
-fn seek(file: &File, offset: i64, whence: i32) -> io::Result<i64> {
-    // SAFETY: owned descriptor; scalar offset and valid whence, no borrowed pointers.
-    let result = unsafe { libc::lseek(file.as_raw_fd(), offset, whence) };
-    if result < 0 { Err(io::Error::last_os_error()) } else { Ok(result) }
-}
+
+use crate::sys::copy_io::seek;
 struct TransferPaths {
     cfr: bool,
     sendfile: bool,
@@ -523,19 +507,7 @@ impl TransferPaths {
             let count = usize::try_from((end - position).min(CHUNK as i64))
                 .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
             let n = if self.cfr {
-                let mut input = position;
-                let mut output = position;
-                // SAFETY: two owned regular FDs and distinct initialized offset pointers.
-                let n = unsafe {
-                    libc::copy_file_range(
-                        source.as_raw_fd(),
-                        &mut input,
-                        target.as_raw_fd(),
-                        &mut output,
-                        count,
-                        0,
-                    )
-                };
+                let n = crate::sys::copy_io::range(source, target, position, count);
                 if n < 0 {
                     let error = io::Error::last_os_error();
                     if error.kind() == io::ErrorKind::Interrupted {
@@ -555,11 +527,7 @@ impl TransferPaths {
                 n
             } else if self.sendfile {
                 seek(target, position, libc::SEEK_SET).map_err(fail)?;
-                let mut offset = position;
-                // SAFETY: owned FDs and initialized source offset pointer; target position set above.
-                let n = unsafe {
-                    libc::sendfile(target.as_raw_fd(), source.as_raw_fd(), &mut offset, count)
-                };
+                let n = crate::sys::copy_io::send(source, target, position, count);
                 if n < 0 {
                     let error = io::Error::last_os_error();
                     if error.kind() == io::ErrorKind::Interrupted {
@@ -1123,37 +1091,19 @@ mod tests {
         std::fs::write(&source, b"contents")?;
         let file = File::open(&source)?;
         // SAFETY: owned source FD and valid name/value buffers.
-        assert_eq!(
-            unsafe {
-                libc::fsetxattr(
-                    file.as_raw_fd(),
-                    c"user.state".as_ptr(),
-                    b"old".as_ptr().cast(),
-                    3,
-                    0,
-                )
-            },
-            0
-        );
+        let name = std::ffi::CString::new("user.state")?;
+        crate::sys::access::set_attribute(&file, &name, b"old")?;
         let mut options = options();
         options.preserve_xattrs = true;
-        let mut native_result = 0;
+        let mut native_result = None;
         let result =
             copy_inner(&uri(&source)?, &uri(&target)?, options, roomy(), &context(), |point| {
                 if matches!(point, Checkpoint::DataComplete) {
                     // SAFETY: same owned fixture descriptor and valid name/value buffers.
-                    native_result = unsafe {
-                        libc::fsetxattr(
-                            file.as_raw_fd(),
-                            c"user.state".as_ptr(),
-                            b"new".as_ptr().cast(),
-                            3,
-                            0,
-                        )
-                    };
+                    native_result = Some(crate::sys::access::set_attribute(&file, &name, b"new"));
                 }
             });
-        assert_eq!(native_result, 0);
+        native_result.ok_or("checkpoint not reached")??;
         assert!(
             matches!(result, Err(VfsError::SourceChanged { .. })),
             "a source replaced mid-transfer must report SourceChanged, got {result:?}"

@@ -7,7 +7,7 @@ use std::{
     future::Future,
     io,
     os::{
-        fd::{AsRawFd, FromRawFd},
+        fd::AsRawFd,
         unix::{ffi::OsStrExt, fs::OpenOptionsExt},
     },
     pin::Pin,
@@ -86,19 +86,13 @@ impl EntryPath {
     /// not an optimisation — an opened *target* would report the target's mode, size and
     /// xattrs under the link's name. `O_PATH` avoids needing read permission.
     fn open_entry(&self) -> io::Result<File> {
-        // SAFETY: live parent descriptor, terminated single component, kernel flags.
-        let fd = unsafe {
-            libc::openat(
-                self.parent.as_raw_fd(),
-                self.name.as_ptr(),
-                libc::O_PATH | libc::O_NOFOLLOW | libc::O_CLOEXEC,
-            )
-        };
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        // SAFETY: `fd` was just returned by openat and is owned by this value only.
-        Ok(unsafe { File::from_raw_fd(fd) })
+        crate::sys::open_at(
+            self.parent.as_raw_fd(),
+            &self.name,
+            libc::O_PATH | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            0,
+        )
+        .map(File::from)
     }
 
     /// Open the entry for an attribute read, which needs a real descriptor.
@@ -108,19 +102,13 @@ impl EntryPath {
     /// answers `ELOOP`), which is the right refusal: the ACL of a link is not the ACL of its
     /// target, and the caller reports "no ACL stored" for it rather than the target's.
     fn open_entry_readable(&self) -> io::Result<File> {
-        // SAFETY: live parent descriptor, terminated single component, kernel flags.
-        let fd = unsafe {
-            libc::openat(
-                self.parent.as_raw_fd(),
-                self.name.as_ptr(),
-                libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK,
-            )
-        };
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        // SAFETY: `fd` was just returned by openat and is owned by this value only.
-        Ok(unsafe { File::from_raw_fd(fd) })
+        crate::sys::open_at(
+            self.parent.as_raw_fd(),
+            &self.name,
+            libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK,
+            0,
+        )
+        .map(File::from)
     }
 
     /// A descriptor for a metadata change: not following, not blocking, not leaking.
@@ -136,19 +124,13 @@ impl EntryPath {
     /// * `O_NOFOLLOW` makes a symbolic link `ELOOP` here rather than opening its target,
     ///   which is what REQ-META-046/047 require.
     pub(crate) fn open_held(&self) -> io::Result<File> {
-        // SAFETY: live parent descriptor, terminated single component, kernel flags.
-        let fd = unsafe {
-            libc::openat(
-                self.parent.as_raw_fd(),
-                self.name.as_ptr(),
-                libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC,
-            )
-        };
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        // SAFETY: `fd` was just returned by openat and is owned by this value only.
-        Ok(unsafe { File::from_raw_fd(fd) })
+        crate::sys::open_at(
+            self.parent.as_raw_fd(),
+            &self.name,
+            libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC,
+            0,
+        )
+        .map(File::from)
     }
 
     /// The `statx` view of the entry the descriptor pin is about.

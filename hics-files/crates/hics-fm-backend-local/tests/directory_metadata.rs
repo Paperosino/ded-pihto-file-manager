@@ -1,4 +1,7 @@
 //! Real post-order directory mode/times/xattr/access/default ACL preservation.
+#[path = "../src/sys/fixture_acl.rs"]
+pub mod fixture_acl;
+use fixture_acl::{acl, acl_default, compare, delete_default, set_acl, set_default};
 use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_vfs::{
@@ -6,56 +9,14 @@ use hics_fm_vfs::{
     StatxLike, VfsBackend, VfsError,
 };
 use std::{
-    ffi::{CStr, CString, c_void},
     fs::File,
-    io,
-    os::{
-        fd::AsRawFd,
-        unix::{
-            ffi::OsStrExt,
-            fs::{PermissionsExt, symlink},
-        },
+    os::unix::{
+        ffi::OsStrExt,
+        fs::{PermissionsExt, symlink},
     },
     path::Path,
-    ptr::NonNull,
     sync::Arc,
 };
-#[link(name = "acl")]
-unsafe extern "C" {
-    fn acl_from_text(text: *const libc::c_char) -> *mut c_void;
-    fn acl_get_fd(fd: libc::c_int) -> *mut c_void;
-    fn acl_get_file(path: *const libc::c_char, kind: libc::c_uint) -> *mut c_void;
-    fn acl_set_file(path: *const libc::c_char, kind: libc::c_uint, acl: *mut c_void)
-    -> libc::c_int;
-    fn acl_set_fd(fd: libc::c_int, acl: *mut c_void) -> libc::c_int;
-    fn acl_cmp(first: *mut c_void, second: *mut c_void) -> libc::c_int;
-    fn acl_free(acl: *mut c_void) -> libc::c_int;
-    fn acl_delete_def_file(path: *const libc::c_char) -> libc::c_int;
-}
-struct Acl(NonNull<c_void>);
-impl Drop for Acl {
-    fn drop(&mut self) {
-        unsafe {
-            acl_free(self.0.as_ptr());
-        }
-    }
-}
-fn acl_ptr(ptr: *mut c_void) -> io::Result<Acl> {
-    NonNull::new(ptr).map(Acl).ok_or_else(io::Error::last_os_error)
-}
-fn cpath(path: &Path) -> Result<CString, std::ffi::NulError> {
-    CString::new(path.as_os_str().as_bytes())
-}
-fn acl_default(path: &Path) -> Result<Acl, Box<dyn std::error::Error>> {
-    Ok(acl_ptr(unsafe { acl_get_file(cpath(path)?.as_ptr(), 0x4000) })?)
-}
-fn set_default(path: &Path, text: &CStr) -> Result<(), Box<dyn std::error::Error>> {
-    let acl = acl_ptr(unsafe { acl_from_text(text.as_ptr()) })?;
-    if unsafe { acl_set_file(cpath(path)?.as_ptr(), 0x4000, acl.0.as_ptr()) } != 0 {
-        return Err(io::Error::last_os_error().into());
-    }
-    Ok(())
-}
 fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
     Uri::from_absolute_bytes(path.as_os_str().as_bytes())
 }
@@ -91,32 +52,20 @@ async fn directory_finalization_preserves_initial_times_attributes_and_both_acls
     std::fs::create_dir(&source)?;
     std::fs::create_dir(&target)?;
     let file = File::open(&source)?;
-    let acl =
-        acl_ptr(unsafe { acl_from_text(c"u::rwx,u:12345:r-x,g::r-x,m::r-x,o::---".as_ptr()) })?;
-    if unsafe { acl_set_fd(file.as_raw_fd(), acl.0.as_ptr()) } != 0 {
-        return Err(io::Error::last_os_error().into());
-    }
+    set_acl(&file, c"u::rwx,u:12345:r-x,g::r-x,m::r-x,o::---")?;
     set_default(&source, c"u::rwx,u:12345:r-x,g::r-x,m::r-x,o::---")?;
     set_default(&target, c"u::rwx,u:23456:rwx,g::---,m::rwx,o::---")?;
-    if unsafe {
-        libc::fsetxattr(
-            file.as_raw_fd(),
-            c"user.hics-directory".as_ptr(),
-            b"metadata".as_ptr().cast(),
-            8,
-            0,
-        )
-    } != 0
-    {
-        return Err(io::Error::last_os_error().into());
-    }
-    let times = [
-        libc::timespec { tv_sec: 1000, tv_nsec: 123456789 },
-        libc::timespec { tv_sec: 2000, tv_nsec: 987654321 },
-    ];
-    if unsafe { libc::futimens(file.as_raw_fd(), times.as_ptr()) } != 0 {
-        return Err(io::Error::last_os_error().into());
-    }
+    rustix::fs::fsetxattr(
+        &file,
+        c"user.hics-directory",
+        b"metadata",
+        rustix::fs::XattrFlags::empty(),
+    )?;
+    let times = rustix::fs::Timestamps {
+        last_access: rustix::fs::Timespec { tv_sec: 1000, tv_nsec: 123456789 },
+        last_modification: rustix::fs::Timespec { tv_sec: 2000, tv_nsec: 987654321 },
+    };
+    rustix::fs::futimens(&file, &times)?;
     let captured = stat(&source).await?;
     let expected_target = stat(&target).await?.local_identity.ok_or("target")?;
     let options = DirectoryMetadataOptions::from_source(&captured, expected_target, policy())?;
@@ -125,7 +74,7 @@ async fn directory_finalization_preserves_initial_times_attributes_and_both_acls
     assert_eq!(stat(&source).await?.ctime, captured.ctime);
     std::fs::write(target.join("populated"), b"data")?;
     let existing_child = File::open(target.join("populated"))?;
-    let child_acl_before = acl_ptr(unsafe { acl_get_fd(existing_child.as_raw_fd()) })?;
+    let child_acl_before = acl(&existing_child)?;
 
     let receipt = LocalBackend
         .set_directory_metadata(&uri(&source)?, &uri(&target)?, options, context())
@@ -135,39 +84,24 @@ async fn directory_finalization_preserves_initial_times_attributes_and_both_acls
     assert_eq!(actual.mode.map(|m| m & 0o7777), captured.mode.map(|m| m & 0o7777));
     assert_eq!(actual.atime, captured.atime);
     assert_eq!(actual.mtime, captured.mtime);
-    let child_acl_after = acl_ptr(unsafe { acl_get_fd(existing_child.as_raw_fd()) })?;
-    assert_eq!(unsafe { acl_cmp(child_acl_before.0.as_ptr(), child_acl_after.0.as_ptr()) }, 0);
+    let child_acl_after = acl(&existing_child)?;
+    assert_eq!(compare(&child_acl_before, &child_acl_after), 0);
     let target_file = File::open(&target)?;
-    let source_acl = acl_ptr(unsafe { acl_get_fd(file.as_raw_fd()) })?;
-    let target_acl = acl_ptr(unsafe { acl_get_fd(target_file.as_raw_fd()) })?;
-    assert_eq!(unsafe { acl_cmp(source_acl.0.as_ptr(), target_acl.0.as_ptr()) }, 0);
-    assert_eq!(
-        unsafe { acl_cmp(acl_default(&source)?.0.as_ptr(), acl_default(&target)?.0.as_ptr()) },
-        0
-    );
+    let source_acl = acl(&file)?;
+    let target_acl = acl(&target_file)?;
+    assert_eq!(compare(&source_acl, &target_acl), 0);
+    assert_eq!(compare(&acl_default(&source)?, &acl_default(&target)?), 0);
     let mut value = [0_u8; 32];
-    let count = unsafe {
-        libc::fgetxattr(
-            target_file.as_raw_fd(),
-            c"user.hics-directory".as_ptr(),
-            value.as_mut_ptr().cast(),
-            value.len(),
-        )
-    };
+    let count = rustix::fs::fgetxattr(&target_file, c"user.hics-directory", value.as_mut_slice())?;
     assert_eq!(count, 8);
     assert_eq!(&value[..8], b"metadata");
-    if unsafe { acl_delete_def_file(cpath(&source)?.as_ptr()) } != 0 {
-        return Err(io::Error::last_os_error().into());
-    }
+    delete_default(&source)?;
     let mut acl_only = policy();
     acl_only.preserve_xattrs = false;
     let options =
         DirectoryMetadataOptions::from_source(&stat(&source).await?, expected_target, acl_only)?;
     LocalBackend.set_directory_metadata(&uri(&source)?, &uri(&target)?, options, context()).await?;
-    assert_eq!(
-        unsafe { acl_cmp(acl_default(&source)?.0.as_ptr(), acl_default(&target)?.0.as_ptr()) },
-        0
-    );
+    assert_eq!(compare(&acl_default(&source)?, &acl_default(&target)?), 0);
     assert_eq!(std::fs::read(target.join("populated"))?, b"data");
     Ok(())
 }

@@ -105,7 +105,7 @@ fn apply_inner(
             };
             let times = [stamp(options.atime), stamp(options.mtime)];
             // SAFETY: owned directory fd and two initialized timespec values.
-            if unsafe { libc::futimens(target.as_raw_fd(), times.as_ptr()) } != 0 {
+            if crate::sys::copy_io::times(target.as_raw_fd(), &times) != 0 {
                 return Err(VfsError::from_io(std::io::Error::last_os_error(), &to));
             }
         }
