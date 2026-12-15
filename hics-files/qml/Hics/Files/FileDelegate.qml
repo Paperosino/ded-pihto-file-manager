@@ -188,6 +188,7 @@ Rectangle {
         }
         Loader {
             id: detailsLoader
+            asynchronous: true
             readonly property var viewport: row.ListView.view
             active: !row.controller.icons && (row.controller.showOwners || row.controller.showTargets)
                 && !!viewport && row.visible && row.y + row.height > viewport.contentY

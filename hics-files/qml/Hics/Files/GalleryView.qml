@@ -486,10 +486,11 @@ FocusScope {
                 Label { objectName: "cutVisualBadge"; z: 1; anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Theme.spaceS; visible: card.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurface; font.pixelSize: Theme.fontSmall; background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall } }
                 Loader {
                     objectName: "galleryRibbonThumbnail"
+                    asynchronous: true
                     opacity: gallery.renameActionsCoverEntry && gallery.renameEditingUri === card.entryUri ? 0 : 1
                     anchors.fill: parent
                     anchors.margins: Theme.spaceS
-                    // Give the main preview first admission to the shared two-worker pool.
+                    // Give the main preview first admission to the shared worker pool.
                     active: !gallery.publishing && card.thumbnailAdmitted && !preview.busy && !gallery.directoryModel.isDirectoryRow(card.index)
                     sourceComponent: Item {
                         id: thumbnail

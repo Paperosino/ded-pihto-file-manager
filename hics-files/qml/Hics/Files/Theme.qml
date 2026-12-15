@@ -123,6 +123,7 @@ QtObject {
     property alias outlineVariant: themeRoot.mOutlineVariant
     readonly property color mOutlineVariant: role("outlineVariant", "#514347")
     property alias shadow: themeRoot.mShadow
+    readonly property color blobShadow: Qt.alpha(themeRoot.mShadow, 0.35)
     readonly property color mShadow: role("shadow", "#000000")
     property alias scrim: themeRoot.mScrim
     readonly property color mScrim: role("scrim", "#000000")
