@@ -459,7 +459,21 @@ pub fn resolve_path(path: &std::path::Path) -> String {
     let cache = MimeCache::shared();
     let name =
         path.file_name().map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-    let by_name = cache.and_then(|cache| cache.lookup(&name));
+    if let Ok(meta) = path.symlink_metadata() {
+        if meta.is_dir() {
+            return "inode/directory".into();
+        }
+        if meta.is_symlink() {
+            return "inode/symlink".into();
+        }
+        if !meta.is_file() {
+            return "inode/special".into();
+        }
+        if meta.len() == 0 {
+            return "application/x-zerosize".into();
+        }
+    }
+    let by_name = lookup_name(cache, &name);
     if by_name.is_some() {
         // The name answered and no content is needed; this is the cheap path the
         // specification requires for the common case.
@@ -516,8 +530,38 @@ pub fn resolve_path(path: &std::path::Path) -> String {
 /// renders as the plain kind name.
 #[must_use]
 pub fn mime_by_name(name: &str) -> Option<String> {
-    let cache = MimeCache::shared()?;
-    cache.lookup(name)
+    lookup_name(MimeCache::shared(), name)
+}
+
+fn lookup_name(cache: Option<&MimeCache>, name: &str) -> Option<String> {
+    if let Some(db) = cache {
+        return db.lookup(name);
+    }
+    let (_, suffix) = name.rsplit_once('.')?;
+    let answer = match suffix.to_ascii_lowercase().as_str() {
+        "txt" | "log" => "text/plain",
+        "pdf" => "application/pdf",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "svg" => "image/svg+xml",
+        "json" => "application/json",
+        "xml" => "application/xml",
+        "html" | "htm" => "text/html",
+        "csv" => "text/csv",
+        "md" => "text/markdown",
+        "zip" => "application/zip",
+        "tar" => "application/x-tar",
+        "gz" => "application/gzip",
+        "mp3" => "audio/mpeg",
+        "mp4" => "video/mp4",
+        "ogg" => "audio/ogg",
+        "odt" => "application/vnd.oasis.opendocument.text",
+        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        _ => return None,
+    };
+    Some(answer.to_owned())
 }
 
 #[cfg(test)]
@@ -624,9 +668,15 @@ pub fn resolve(
         ObjectKind::Special => return "inode/special".to_owned(),
         ObjectKind::File => {},
     }
-    let by_name = cache.and_then(|cache| cache.lookup(name));
+    if content == Some(&[][..]) {
+        return "application/x-zerosize".into();
+    }
+    if let Some(elf) = content.and_then(elf::classify) {
+        return elf.into();
+    }
+    let by_name = lookup_name(cache, name);
     let by_content = content.and_then(|bytes| cache.and_then(|cache| cache.by_magic(bytes)));
-    match (by_name, by_content) {
+    let standard = match (by_name, by_content) {
         (Some(name_type), Some(content_type)) => {
             let narrower_content =
                 cache.is_some_and(|cache| cache.is_subclass(&content_type, &name_type));
@@ -645,6 +695,35 @@ pub fn resolve(
         (Some(name_type), None) => name_type,
         (None, Some(content_type)) => content_type,
         (None, None) => text_or_binary(content).to_owned(),
+    };
+    if standard == "text/plain" {
+        if let Some(script) = content.and_then(shebang_env) {
+            return script.into();
+        }
+    }
+    standard
+}
+
+mod elf;
+
+// HICS extension. Refine only plain text. Never evaluate shell syntax or
+// run an interpreter supplied in the file.
+fn shebang_env(content: &[u8]) -> Option<&'static str> {
+    let first = content.strip_prefix(b"#!")?.split(|b| *b == b'\n').next()?;
+    let mut words = std::str::from_utf8(first).ok()?.split_ascii_whitespace();
+    let mut interpreter = words.next()?.rsplit('/').next()?;
+    if interpreter == "env" {
+        interpreter = words.next()?;
+        if interpreter == "-S" {
+            interpreter = words.next()?;
+        }
+    }
+    match interpreter {
+        "sh" | "bash" | "dash" | "zsh" => Some("text/x-shellscript"),
+        "python" | "python3" => Some("text/x-python"),
+        "perl" => Some("application/x-perl"),
+        "ruby" => Some("application/x-ruby"),
+        _ => None,
     }
 }
 
@@ -658,9 +737,7 @@ pub fn resolve(
 pub fn text_or_binary(content: Option<&[u8]>) -> &'static str {
     let Some(bytes) = content else { return "application/octet-stream" };
     if bytes.is_empty() {
-        // An empty file is text: it has no byte that contradicts it, and calling every
-        // newly created file a binary blob would be wrong more often than right.
-        return "text/plain";
+        return "application/x-zerosize";
     }
     if std::str::from_utf8(bytes).is_err() {
         return "application/octet-stream";
@@ -736,8 +813,7 @@ mod resolve_tests {
         assert_eq!(text_or_binary(Some(&[0xff, 0xfe])), "application/octet-stream");
         // Nothing read at all.
         assert_eq!(text_or_binary(None), "application/octet-stream");
-        // An empty file is text.
-        assert_eq!(text_or_binary(Some(&[])), "text/plain");
+        assert_eq!(text_or_binary(Some(&[])), "application/x-zerosize");
     }
 
     /// Step 2 beats step 3 when the content says nothing.
@@ -821,5 +897,53 @@ mod path_tests {
         let mime = resolve_path(path);
         assert!(!mime.is_empty(), "an answer is still produced");
         assert_ne!(mime, "text/plain", "a file that cannot be read is not known to be text");
+    }
+}
+
+#[cfg(test)]
+mod resolution_guards {
+    use super::*;
+    #[test]
+    fn mismatched_major_uses_builtin_suffixes_and_fixed_object_kinds() {
+        let cache = MimeCache::parse(vec![0, 2, 0, 0]).ok();
+        assert!(cache.is_none(), "unsupported major must be rejected");
+        for (kind, name, expected) in [
+            (ObjectKind::Directory, "folder.png", "inode/directory"),
+            (ObjectKind::Symlink, "libfoo.so", "inode/symlink"),
+            (ObjectKind::File, "PICTURE.JPEG", "image/jpeg"),
+            (ObjectKind::File, "x.pdf", "application/pdf"),
+        ] {
+            assert_eq!(resolve(cache.as_ref(), kind, name, None), expected, "fallback {name}");
+        }
+    }
+    #[test]
+    fn shebang_extension_refines_only_plain_text() {
+        let script = Some(&b"#!/usr/bin/env -S python3 -u\nprint(1)"[..]);
+        assert_eq!(resolve(None, ObjectKind::File, "x", script), "text/x-python");
+        assert_eq!(resolve(None, ObjectKind::File, "x.pdf", script), "application/pdf");
+        let shell = &b"#!/bin/sh\nexit 0\n"[..];
+        let shared = MimeCache::shared();
+        let expected = shared
+            .and_then(|m| m.by_magic(shell))
+            .filter(|s| s != "text/plain")
+            .unwrap_or_else(|| "text/x-shellscript".into());
+        assert_eq!(
+            resolve(shared, ObjectKind::File, "no-suffix", Some(shell)),
+            expected,
+            "MIME magic must retain its authority"
+        );
+    }
+    #[test]
+    fn kind_and_zero_length_precede_suffix() -> std::io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let empty = root.path().join("zero.png");
+        std::fs::write(&empty, [])?;
+        let link = root.path().join("library.so");
+        std::os::unix::fs::symlink(&empty, &link)?;
+        assert_eq!(resolve_path(&empty), "application/x-zerosize");
+        assert_eq!(resolve_path(&link), "inode/symlink");
+        std::fs::remove_file(empty)?;
+        assert_eq!(resolve_path(&link), "inode/symlink", "dangling target");
+        Ok(())
     }
 }

@@ -137,9 +137,12 @@
             <source>unknown</source>
             <translation>unknown</translation>
         </message>
-        <message>
-            <source>Selected: %1</source>
-            <translation>Selected: %1</translation>
+        <message numerus="yes">
+            <source>Selected: %Ln</source>
+            <translation>
+                <numerusform>Selected: %Ln</numerusform>
+                <numerusform>Selected: %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run.</source>
@@ -241,9 +244,12 @@
             <source>Waiting for confirmation</source>
             <translation>Waiting for confirmation</translation>
         </message>
-        <message>
-            <source>Sources checked: %1 of %2</source>
-            <translation>Sources checked: %1 of %2</translation>
+        <message numerus="yes">
+            <source>Sources checked: %1 of %Ln</source>
+            <translation>
+                <numerusform>Sources checked: %1 of %Ln</numerusform>
+                <numerusform>Sources checked: %1 of %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Direct write interrupted. Confirmed data: %1. Check the destination for an incomplete file: %2</source>
@@ -256,9 +262,12 @@
                 <numerusform>%n files were written without a staging copy and may be incomplete if the copy was interrupted.</numerusform>
             </translation>
         </message>
-        <message>
-            <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</source>
-            <translation>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</translation>
+        <message numerus="yes">
+            <source>Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5</source>
+            <translation>
+                <numerusform>Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5</numerusform>
+                <numerusform>Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5</numerusform>
+            </translation>
         </message>
         <message>
             <source>Copying folder contents and preserving metadata… Detailed tree progress is not available yet.</source>
@@ -448,9 +457,12 @@
             <source>Saving file capabilities is denied by the current permissions.</source>
             <translation>Saving file capabilities is denied by the current permissions.</translation>
         </message>
-        <message>
-            <source>Tree steps completed: %1</source>
-            <translation>Tree steps completed: %1</translation>
+        <message numerus="yes">
+            <source>Tree steps completed: %Ln</source>
+            <translation>
+                <numerusform>Tree steps completed: %Ln</numerusform>
+                <numerusform>Tree steps completed: %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>The first 25 steps are shown. The full list is in the saved JSON report.</source>
@@ -476,9 +488,12 @@
             <source>Copy finished.</source>
             <translation>Copy finished.</translation>
         </message>
-        <message>
-            <source>Copied: %1 · Errors: %2 · Warnings: %3 · Not processed: %4</source>
-            <translation>Copied: %1 · Errors: %2 · Warnings: %3 · Not processed: %4</translation>
+        <message numerus="yes">
+            <source>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</source>
+            <translation>
+                <numerusform>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</numerusform>
+                <numerusform>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</numerusform>
+            </translation>
         </message>
         <message>
             <source>The last available report. It stays available after the dialog closes until the next job finishes. A saved report can be loaded from the operation journal after a restart.</source>
@@ -532,9 +547,12 @@
             <source>Search…</source>
             <translation>Search…</translation>
         </message>
-        <message>
-            <source>Page %1 of %2 · Total: %3</source>
-            <translation>Page %1 of %2 · Total: %3</translation>
+        <message numerus="yes">
+            <source>Page %1 of %2 · Total: %Ln</source>
+            <translation>
+                <numerusform>Page %1 of %2 · Total: %Ln</numerusform>
+                <numerusform>Page %1 of %2 · Total: %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Next</source>
@@ -591,9 +609,12 @@
             <source>%1 (%2 bytes)</source>
             <translation>%1 (%2 bytes)</translation>
         </message>
-        <message>
-            <source>%1 · %2 links</source>
-            <translation>%1 · %2 links</translation>
+        <message numerus="yes">
+            <source>%1 · %Ln links</source>
+            <translation>
+                <numerusform>%1 · %Ln link</numerusform>
+                <numerusform>%1 · %Ln links</numerusform>
+            </translation>
         </message>
         <message>
             <source>File</source>
@@ -966,9 +987,12 @@
             <source>Properties</source>
             <translation>Properties</translation>
         </message>
-        <message>
-            <source>%1 of %2</source>
-            <translation>%1 of %2</translation>
+        <message numerus="yes">
+            <source>%1 of %Ln</source>
+            <translation>
+                <numerusform>%1 of %Ln</numerusform>
+                <numerusform>%1 of %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Retry thumbnail</source>
@@ -993,6 +1017,18 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Original name is in use</source>
+            <translation>Original name is in use</translation>
+        </message>
+        <message>
+            <source>Both items were kept. Free the original name and try undo again.</source>
+            <translation>Both items were kept. Free the original name and try undo again.</translation>
+        </message>
+        <message>
+            <source>Try again</source>
+            <translation>Try again</translation>
+        </message>
         <message>
             <source>Details table</source>
             <translation>Details table</translation>
@@ -1237,9 +1273,12 @@
             <source>Reading clipboard…</source>
             <translation>Reading clipboard…</translation>
         </message>
-        <message>
-            <source>Paste: %1 of %2</source>
-            <translation>Paste: %1 of %2</translation>
+        <message numerus="yes">
+            <source>Paste: %1 of %Ln</source>
+            <translation>
+                <numerusform>Paste: %1 of %Ln</numerusform>
+                <numerusform>Paste: %1 of %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Cancel</source>
@@ -1265,13 +1304,19 @@
             <source>Refreshing folder…</source>
             <translation>Refreshing folder…</translation>
         </message>
-        <message>
-            <source>Selected: %1 of %2 · auto-refresh by polling</source>
-            <translation>Selected: %1 of %2 · auto-refresh by polling</translation>
+        <message numerus="yes">
+            <source>Selected: %1 of %Ln · auto-refresh by polling</source>
+            <translation>
+                <numerusform>Selected: %1 of %Ln · auto-refresh by polling</numerusform>
+                <numerusform>Selected: %1 of %Ln · auto-refresh by polling</numerusform>
+            </translation>
         </message>
-        <message>
-            <source>Selected: %1 of %2</source>
-            <translation>Selected: %1 of %2</translation>
+        <message numerus="yes">
+            <source>Selected: %1 of %Ln</source>
+            <translation>
+                <numerusform>Selected: %1 of %Ln</numerusform>
+                <numerusform>Selected: %1 of %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>modified %1</source>
@@ -1420,9 +1465,12 @@
             <source>View settings error details</source>
             <translation>View settings error details</translation>
         </message>
-        <message>
-            <source>Selected outside this view: %1. Actions affect visible selected items only.</source>
-            <translation>Selected outside this view: %1. Actions affect visible selected items only.</translation>
+        <message numerus="yes">
+            <source>Selected outside this view: %Ln. Actions affect visible selected items only.</source>
+            <translation>
+                <numerusform>Selected outside this view: %Ln. Actions affect visible selected items only.</numerusform>
+                <numerusform>Selected outside this view: %Ln. Actions affect visible selected items only.</numerusform>
+            </translation>
         </message>
         <message>
             <source>Clear all selection</source>
@@ -1460,9 +1508,12 @@
         <source>Close other panel: %1</source>
         <translation>Close other panel: %1</translation>
     </message>
-    <message>
-            <source>Copying %1 of %2 · Show details</source>
-            <translation>Copying %1 of %2 · Show details</translation>
+    <message numerus="yes">
+            <source>Copying %1 of %Ln · Show details</source>
+            <translation>
+                <numerusform>Copying %1 of %Ln · Show details</numerusform>
+                <numerusform>Copying %1 of %Ln · Show details</numerusform>
+            </translation>
         </message>
         <message>
             <source>Copy report · Show details</source>
@@ -1476,9 +1527,12 @@
             <source>Link target column</source>
             <translation>Link target column</translation>
         </message>
-        <message>
-            <source>Processed: %1 · Not processed: %2 · Failed: %3</source>
-            <translation>Processed: %1 · Not processed: %2 · Failed: %3</translation>
+        <message numerus="yes">
+            <source>Processed: %Ln · Not processed: %1 · Failed: %2</source>
+            <translation>
+                <numerusform>Processed: %Ln · Not processed: %1 · Failed: %2</numerusform>
+                <numerusform>Processed: %Ln · Not processed: %1 · Failed: %2</numerusform>
+            </translation>
         </message>
         <message numerus="yes">
             <source>Processing %n items</source>
@@ -1663,9 +1717,12 @@
 </context>
     <context>
         <name>PermanentDeleteDialog</name>
-        <message>
-            <source>%1 and %2 more</source>
-            <translation>%1 and %2 more</translation>
+        <message numerus="yes">
+            <source>%1 and %Ln more</source>
+            <translation>
+                <numerusform>%1 and %Ln more</numerusform>
+                <numerusform>%1 and %Ln more</numerusform>
+            </translation>
         </message>
         <message>
             <source>Delete permanently?</source>
@@ -2059,9 +2116,12 @@
             <source>Previous</source>
             <translation>Previous</translation>
         </message>
-        <message>
-            <source>Shown: %1 of %2</source>
-            <translation>Shown: %1 of %2</translation>
+        <message numerus="yes">
+            <source>Shown: %1 of %Ln</source>
+            <translation>
+                <numerusform>Shown: %1 of %Ln</numerusform>
+                <numerusform>Shown: %1 of %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Next</source>
@@ -2107,9 +2167,12 @@
             <source>Rename</source>
             <translation>Rename</translation>
         </message>
-        <message>
-            <source>Steps written: %1. Outcome not confirmed.</source>
-            <translation>Steps written: %1. Outcome not confirmed.</translation>
+        <message numerus="yes">
+            <source>Steps written: %Ln. Outcome not confirmed.</source>
+            <translation>
+                <numerusform>Steps written: %Ln. Outcome not confirmed.</numerusform>
+                <numerusform>Steps written: %Ln. Outcome not confirmed.</numerusform>
+            </translation>
         </message>
         <message>
             <source>Recovery claim recorded before restore: %1</source>
@@ -2672,8 +2735,8 @@ Details: %2</translation>
             <translation>A name cannot be empty, be “.” or “..”, or contain / or NUL.</translation>
         </message>
         <message>
-            <source>The name exceeds 255 bytes: %1 bytes, %2 characters.</source>
-            <translation>The name exceeds 255 bytes: %1 bytes, %2 characters.</translation>
+            <source>The name is too long for this folder (%1 bytes, %2 characters).</source>
+            <translation>The name is too long for this folder (%1 bytes, %2 characters).</translation>
         </message>
         <message>
             <source>You do not have permission to rename items in this folder.</source>
@@ -2889,8 +2952,24 @@ Details: %2</translation>
     <context>
         <name>BatchRenameDialog</name>
         <message>
-            <source>The resulting name exceeds 255 bytes.</source>
-            <translation>The resulting name exceeds 255 bytes.</translation>
+            <source>Undo move</source>
+            <translation>Undo move</translation>
+        </message>
+        <message>
+            <source>Restoring names after interruption…</source>
+            <translation>Restoring names after interruption…</translation>
+        </message>
+        <message>
+            <source>Verifying changes…</source>
+            <translation>Verifying changes…</translation>
+        </message>
+        <message>
+            <source>Undoing changes — %1%</source>
+            <translation>Undoing changes — %1%</translation>
+        </message>
+        <message>
+            <source>The resulting name exceeds the folder’s byte limit.</source>
+            <translation>The resulting name exceeds the folder’s byte limit.</translation>
         </message>
         <message>
             <source>Remove bidirectional controls from the name.</source>
@@ -3040,9 +3119,12 @@ Details: %2</translation>
             <source>Exclude conflicting items</source>
             <translation>Exclude conflicting items</translation>
         </message>
-        <message>
-            <source>%1 items · %2 unchanged · %3 conflicts</source>
-            <translation>%1 items · %2 unchanged · %3 conflicts</translation>
+        <message numerus="yes">
+            <source>%Ln items · %1 unchanged · %2 conflicts</source>
+            <translation>
+                <numerusform>%Ln item · %1 unchanged · Conflicts: %2</numerusform>
+                <numerusform>%Ln items · %1 unchanged · Conflicts: %2</numerusform>
+            </translation>
         </message>
         <message>
             <source>All renames were undone.</source>
@@ -3064,9 +3146,12 @@ Details: %2</translation>
             <source>Previous</source>
             <translation>Previous</translation>
         </message>
-        <message>
-            <source>Page %1 of %2</source>
-            <translation>Page %1 of %2</translation>
+        <message numerus="yes">
+            <source>Page %1 of %Ln</source>
+            <translation>
+                <numerusform>Page %1 of %Ln</numerusform>
+                <numerusform>Page %1 of %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Next</source>
@@ -3099,6 +3184,34 @@ Details: %2</translation>
     </context>
     <context>
         <name>BatchUndoBar</name>
+        <message>
+            <source>Undo move</source>
+            <translation>Undo move</translation>
+        </message>
+        <message>
+            <source>Item moved.</source>
+            <translation>Item moved.</translation>
+        </message>
+        <message>
+            <source>Restoring names after interruption…</source>
+            <translation>Restoring names after interruption…</translation>
+        </message>
+        <message>
+            <source>Verifying changes…</source>
+            <translation>Verifying changes…</translation>
+        </message>
+        <message>
+            <source>Undoing changes — %1%</source>
+            <translation>Undoing changes — %1%</translation>
+        </message>
+        <message>
+            <source>Stopping undo…</source>
+            <translation>Stopping undo…</translation>
+        </message>
+        <message>
+            <source>Stop undo</source>
+            <translation>Stop undo</translation>
+        </message>
         <message>
             <source>Dismiss</source>
             <translation>Dismiss</translation>
@@ -3181,9 +3294,12 @@ Details: %2</translation>
     </context>
     <context>
         <name>SearchDialog</name>
-        <message>
-            <source>Search incomplete. Access denied for %1 items.</source>
-            <translation>Search incomplete. Access denied for %1 items.</translation>
+        <message numerus="yes">
+            <source>Search incomplete. Access denied for %Ln items.</source>
+            <translation>
+                <numerusform>Search incomplete. Access denied for %Ln item.</numerusform>
+                <numerusform>Search incomplete. Access denied for %Ln items.</numerusform>
+            </translation>
         </message>
         <message>
             <source>Recent files</source>
@@ -3265,13 +3381,19 @@ Details: %2</translation>
             <source>This folder is excluded from search.</source>
             <translation>This folder is excluded from search.</translation>
         </message>
-        <message>
-            <source>Search limit reached. Checked %1 entries, found %2, errors: %3.</source>
-            <translation>Search limit reached. Checked %1 entries, found %2, errors: %3.</translation>
+        <message numerus="yes">
+            <source>Search limit reached. Checked %Ln entries, found %1, errors: %2.</source>
+            <translation>
+                <numerusform>Search limit reached. Checked %Ln entry, found %1, errors: %2.</numerusform>
+                <numerusform>Search limit reached. Checked %Ln entries, found %1, errors: %2.</numerusform>
+            </translation>
         </message>
-        <message>
-            <source>Search incomplete. Checked %1 entries, errors: %2.</source>
-            <translation>Search incomplete. Checked %1 entries, errors: %2.</translation>
+        <message numerus="yes">
+            <source>Search incomplete. Checked %Ln entries, errors: %1.</source>
+            <translation>
+                <numerusform>Search incomplete. Checked %Ln entry, errors: %1.</numerusform>
+                <numerusform>Search incomplete. Checked %Ln entries, errors: %1.</numerusform>
+            </translation>
         </message>
         <message>
             <source>Delete index</source>
@@ -3316,17 +3438,23 @@ Details: %2</translation>
             <source>Sent to device: %1 of %2</source>
             <translation>Sent to device: %1 of %2</translation>
         </message>
-        <message>
-            <source>Files sent: %1 · Folder: %2</source>
-            <translation>Files sent: %1 · Folder: %2</translation>
+        <message numerus="yes">
+            <source>Files sent: %Ln · Folder: %1</source>
+            <translation>
+                <numerusform>Files sent: %Ln · Folder: %1</numerusform>
+                <numerusform>Files sent: %Ln · Folder: %1</numerusform>
+            </translation>
         </message>
         <message>
             <source>Transfer not confirmed. Check the HICS folder on the device before retrying.</source>
             <translation>Transfer not confirmed. Check the HICS folder on the device before retrying.</translation>
         </message>
-        <message>
-            <source>Send files (%1)</source>
-            <translation>Send files (%1)</translation>
+        <message numerus="yes">
+            <source>Send files (%Ln)</source>
+            <translation>
+                <numerusform>Send files (%Ln)</numerusform>
+                <numerusform>Send files (%Ln)</numerusform>
+            </translation>
         </message>
         <message>
             <source>This device does not support moving files.</source>
@@ -3344,9 +3472,12 @@ Details: %2</translation>
             <source>Read-only MTP import. Moving and renaming objects on the device are unavailable.</source>
             <translation>Read-only MTP import. Moving and renaming objects on the device are unavailable.</translation>
         </message>
-        <message>
-            <source>JPEG files saved: %1 of %2</source>
-            <translation>JPEG files saved: %1 of %2</translation>
+        <message numerus="yes">
+            <source>JPEG files saved: %1 of %Ln</source>
+            <translation>
+                <numerusform>JPEG files saved: %1 of %Ln</numerusform>
+                <numerusform>JPEG files saved: %1 of %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Import all JPEG files</source>
@@ -3448,9 +3579,12 @@ Details: %2</translation>
             <source>Importing file 1 of 1 · %1 of %2</source>
             <translation>Importing file 1 of 1 · %1 of %2</translation>
         </message>
-        <message>
-            <source>MTP · Read-only import · %1 files</source>
-            <translation>MTP · Read-only import · %1 files</translation>
+        <message numerus="yes">
+            <source>MTP · Read-only import · %Ln files</source>
+            <translation>
+                <numerusform>MTP · Read-only import · %Ln file</numerusform>
+                <numerusform>MTP · Read-only import · %Ln files</numerusform>
+            </translation>
         </message>
         <message>
             <source>Camera import is unavailable. Use Open to connect through GVfs.</source>
@@ -3892,9 +4026,12 @@ Details: %2</translation>
             <source>Signed SMB connection</source>
             <translation>Signed SMB connection</translation>
         </message>
-        <message>
-            <source>Unrecognized entries: %1</source>
-            <translation>Unrecognized entries: %1</translation>
+        <message numerus="yes">
+            <source>Unrecognized entries: %Ln</source>
+            <translation>
+                <numerusform>Unrecognized entries: %Ln</numerusform>
+                <numerusform>Unrecognized entries: %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Access to the shared file was denied.</source>

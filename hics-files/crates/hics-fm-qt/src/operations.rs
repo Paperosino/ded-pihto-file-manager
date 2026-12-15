@@ -12,6 +12,10 @@ pub(crate) async fn engine() -> Result<&'static OperationEngine, OperationError>
         })
         .await
 }
+pub(crate) fn active_engine() -> Option<&'static OperationEngine> {
+    ENGINE.get()
+}
+
 async fn recovery_engine() -> Result<&'static OperationEngine, OperationError> {
     ENGINE
         .get_or_try_init(|| async {
@@ -186,17 +190,7 @@ async fn move_entry_with_engine(
     context: OpContext,
 ) -> Result<MoveResult, OperationError> {
     use hics_fm_vfs::{EntryKind, Follow, StatSync, VfsBackend as _, VfsError};
-    match engine
-        .execute(
-            Mutation::Rename {
-                source: source.clone(),
-                target: target.clone(),
-                expected_source: Some(expected),
-            },
-            context.child(),
-        )
-        .await
-    {
+    match engine.move_checked(source.clone(), target.clone(), expected, context.child()).await {
         Ok(_) => return Ok(MoveResult::Renamed),
         Err(OperationError::Backend(VfsError::Io { source: error, .. }))
             if error.raw_os_error() == Some(libc::EXDEV) => {},

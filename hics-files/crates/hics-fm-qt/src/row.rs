@@ -64,13 +64,19 @@ fn sniff_entry(uri: &Uri, entry: &DirEntry, context: &OpContext) -> Result<Strin
         },
     };
     context.check()?;
+    match entry.kind {
+        EntryKind::Directory => return Ok("inode/directory".into()),
+        EntryKind::Symlink => return Ok("inode/symlink".into()),
+        EntryKind::Special => return Ok("inode/special".into()),
+
+        EntryKind::File if entry.size == Some(0) => return Ok("application/x-zerosize".into()),
+        EntryKind::File => {},
+        _ => return Ok(String::new()),
+    }
     let cache = hics_fm_core::MimeCache::shared();
     let name = entry.name.display_one_line();
-    if let Some(mime) = cache.and_then(|cache| cache.lookup(&name)) {
+    if let Some(mime) = hics_fm_core::mime_by_name(&name) {
         return Ok(mime);
-    }
-    if entry.kind != EntryKind::File {
-        return Ok(String::new());
     }
     let generic = || hics_fm_core::resolve_mime(cache, hics_fm_core::ObjectKind::File, &name, None);
     let Some(expected) = entry.local_identity else { return Ok(generic()) };
@@ -389,6 +395,30 @@ pub(crate) async fn enrich_sort_metadata(
 mod mime_worker_tests {
     use super::*;
     use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
+
+    #[test]
+    fn fixed_kind_precedes_filename_even_without_a_readable_target()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let parent = Uri::from_absolute_bytes(b"/absent")?;
+        for (kind, mime) in [
+            (EntryKind::Directory, "inode/directory"),
+            (EntryKind::Symlink, "inode/symlink"),
+            (EntryKind::File, "application/x-zerosize"),
+        ] {
+            let mut entry = DirEntry::new(
+                hics_fm_core::EntryId(1),
+                EntryName::new(b"library.so".to_vec())?,
+                kind,
+            );
+            entry.size = Some(0);
+            assert_eq!(
+                sniff_entry(&parent, &entry, &OpContext::new(hics_fm_core::DirGeneration(1)))?,
+                mime,
+                "kind {kind:?}"
+            );
+        }
+        Ok(())
+    }
 
     fn snapshot(path: &std::path::Path) -> Result<DirEntry, Box<dyn std::error::Error>> {
         let file = std::fs::File::open(path)?;

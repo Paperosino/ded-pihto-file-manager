@@ -11,7 +11,7 @@ use std::{
     io,
     os::fd::{AsRawFd, FromRawFd, OwnedFd},
     pin::Pin,
-    sync::{Arc, LazyLock},
+    sync::{Arc, OnceLock},
     time::Duration,
 };
 use tokio::{
@@ -21,7 +21,44 @@ use tokio::{
 };
 
 // One instance per subscription; recursive descendants share that instance.
-static WATCH_SLOTS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(32)));
+struct Budget {
+    instances: Arc<Semaphore>,
+    marks: Arc<Semaphore>,
+}
+static BUDGET: OnceLock<Budget> = OnceLock::new();
+
+fn read_limits(mut read: impl FnMut(&str) -> Option<String>) -> Budget {
+    let mut value =
+        |key| read(key).and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or_default();
+    let marks = value("max_user_watches");
+    let instances = value("max_user_instances");
+    let queue = value("max_queued_events");
+    // Share user-wide resources with other applications. Missing or unusable
+    // limits select the existing polling fallback rather than guessing capacity.
+    let slots = if queue == 0 || marks < 2 { 0 } else { (instances / 2).min(32) };
+    Budget {
+        instances: Arc::new(Semaphore::new(slots)),
+        marks: Arc::new(Semaphore::new(recursive::limit(marks))),
+    }
+}
+
+/// Load all three kernel limits on a blocking worker before the first watch.
+pub fn initialize_watch_budget() {
+    BUDGET.get_or_init(|| {
+        read_limits(|key| {
+            std::fs::read_to_string(std::path::Path::new("/proc/sys/fs/inotify").join(key)).ok()
+        })
+    });
+}
+
+async fn budget() -> Result<&'static Budget, VfsError> {
+    if BUDGET.get().is_none() {
+        tokio::task::spawn_blocking(initialize_watch_budget)
+            .await
+            .map_err(|e| VfsError::Worker(e.to_string()))?;
+    }
+    BUDGET.get().ok_or_else(|| VfsError::Worker("missing watch budget".into()))
+}
 const MASK: u32 = libc::IN_CREATE
     | libc::IN_DELETE
     | libc::IN_MODIFY
@@ -61,9 +98,11 @@ impl Watcher for LocalBackend {
         mode: WatchMode,
         context: OpContext,
     ) -> hics_fm_vfs::WatchRegistration {
-        let registration = watch_with_budget(target.clone(), mode, context, WATCH_SLOTS.clone());
+        let target = target.clone();
         Box::pin(async move {
-            let stream = registration.await?;
+            context.check()?;
+            let slots = budget().await?.instances.clone();
+            let stream = watch_with_budget(target, mode, context, slots).await?;
             Ok(Box::new(hics_fm_vfs::RegisteredWatch::new(stream)?) as Box<dyn WatchSubscription>)
         })
     }
@@ -76,6 +115,7 @@ fn watch_with_budget(
 ) -> hics_fm_vfs::WatchRegistration {
     Box::pin(async move {
         context.check()?;
+        budget().await?;
         let network = hics_fm_vfs::mounts::listing_kind(&target).await.is_some();
         if let WatchMode::Recursive { depth, max_dirs } = mode {
             return recursive::open(target, context, slots, depth, max_dirs, network).await;
@@ -592,5 +632,32 @@ mod transition_tests {
         assert!(stream.pending_event.is_none(), "the held event was delivered exactly once");
         assert!(stream.inner.is_some(), "the inotify stream is restored after delivery");
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod limit_tests {
+    use super::*;
+    #[test]
+    fn mocked_proc_limits_bound_both_pools() {
+        for (raw, expected) in [
+            (["132", "8", "64"], (66, 4)),
+            (["1048576", "4096", "16384"], (65536, 32)),
+            (["bad", "4096", "16384"], (0, 0)),
+            (["132", "0", "64"], (66, 0)),
+            (["132", "8", "0"], (66, 0)),
+        ] {
+            let mut keys = Vec::new();
+            let pools = read_limits(|name| {
+                keys.push(name.to_owned());
+                Some(format!("{}\n", raw[keys.len() - 1]))
+            });
+            assert_eq!(keys, ["max_user_watches", "max_user_instances", "max_queued_events"]);
+            assert_eq!(
+                (pools.marks.available_permits(), pools.instances.available_permits()),
+                expected,
+                "proc limits {raw:?}"
+            );
+        }
     }
 }

@@ -83,7 +83,7 @@ ApplicationWindow {
     /// The folder the second panel opens on.
     property string secondaryLocation: ""
     /// Any modal anywhere in the window, for the panels' popup suppression.
-    readonly property bool otherModalOpen: properties.visible || riskDialog.visible
+    readonly property bool otherModalOpen: undoConflict.visible || properties.visible || riskDialog.visible
         || recoveryDialog.visible || copyDialog.visible || copyReport.visible || batchRenameDialog.visible || searchDialog.visible || storageDialog.visible
         || permanentDelete.visible || trashPanel.visible || moveDialog.visible
         || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen
@@ -190,7 +190,7 @@ ApplicationWindow {
     Connections {
         target: pasteJob
         function onSnapshotChanged() { window.publishProgress() }
-        function onBusyChanged() { window.publishProgress() }
+        function onBusyChanged() { window.publishProgress(); if (!pasteJob.busy) batchRenameModel.restoreUndo() }
     }
     /// An error is Assertive and is spoken even when the same text was already spoken as
     /// progress (REQ-A11Y-026): it interrupts instead of queueing behind it.
@@ -466,11 +466,11 @@ ApplicationWindow {
         syncWatchActivity()
     }
     function operationCounts(total, processed, failed) {
-        return qsTr("Processed: %1 · Not processed: %2 · Failed: %3")
-            .arg(Format.number(processed)).arg(Format.number(Math.max(0, total - processed))).arg(Format.number(failed))
+        return qsTr("Processed: %Ln · Not processed: %1 · Failed: %2", "", Number(processed) || 0).arg(Format.number(Math.max(0, total - processed))).arg(Format.number(failed))
     }
     function showMutationResult(source) {
         if (source.trashing || source.trashTotal < 1) return
+        if (source.trashDone > 0) batchRenameModel.restoreUndo()
         mutationSummary.text = operationCounts(source.trashTotal, source.trashProcessed,
             source.trashProcessed - source.trashDone)
         mutationLifetime.restart()
@@ -1428,7 +1428,7 @@ ApplicationWindow {
             enabled: !window.anyModalOpen
             symbol: copyDialog.reportJob.busy ? "content_copy" : copyDialog.report.failed ? "warning" : "history"
             text: copyDialog.reportJob.busy
-                ? qsTr("Copying %1 of %2 · Show details").arg(Format.number(copyDialog.report.processed)).arg(Format.number(copyDialog.report.total))
+                ? qsTr("Copying %1 of %Ln · Show details", "", Number(copyDialog.report.total) || 0).arg(Format.number(copyDialog.report.processed))
                 : qsTr("Copy report · Show details")
             contentColor: Theme.onPrimaryContainer
             background: Rectangle {
@@ -1449,7 +1449,7 @@ ApplicationWindow {
                 objectName: "pasteStatusLabel"
                 Layout.fillWidth: true
                 text: window.pasteView ? qsTr("Reading clipboard…") : pasteJob.busy
-                    ? qsTr("Paste: %1 of %2").arg(Format.number(window.pasteReport.processed || 0)).arg(Format.number(window.pasteReport.total || 0))
+                    ? qsTr("Paste: %1 of %Ln", "", Number(window.pasteReport.total || 0) || 0).arg(Format.number(window.pasteReport.processed || 0))
                     : window.operationCounts(window.pasteReport.total || 0, window.pasteReport.processed || 0, window.pasteReport.failed || 0)
                 color: Theme.mOnSurfaceVariant
                 wrapMode: Text.Wrap
@@ -1541,7 +1541,7 @@ ApplicationWindow {
             objectName: "retainedSelectionNotice"
             Layout.fillWidth: true
             visible: window.selectionStatusView.offProjectionSelectionCount > 0
-            text: qsTr("Selected outside this view: %1. Actions affect visible selected items only.").arg(Format.number(window.selectionStatusView.offProjectionSelectionCount))
+            text: qsTr("Selected outside this view: %Ln. Actions affect visible selected items only.", "", Number(window.selectionStatusView.offProjectionSelectionCount) || 0)
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             font.family: Theme.fontFamily
@@ -1566,8 +1566,8 @@ ApplicationWindow {
             // is false at the default width (REQ-I18N-042).
             readonly property bool truncated: contentWidth > width + 1
             Layout.fillWidth: true; textFormat: Text.PlainText; elide: Text.ElideRight; text: window.selectionStatusView.typeAheadStatus || (window.selectionStatusModel.busy ? qsTr("Reading folder…") : window.selectionStatusModel.clipboardBusy ? qsTr("Preparing clipboard…") : window.selectionStatusModel.sorting ? qsTr("Sorting…") : window.selectionStatusModel.refreshing ? qsTr("Refreshing folder…") : (window.selectionStatusModel.watchMechanism === "polling"
-            ? qsTr("Selected: %1 of %2 · auto-refresh by polling").arg(Format.number(window.selectionStatusView.selectionCount)).arg(Format.number(window.selectionStatusView.statusTotal))
-            : qsTr("Selected: %1 of %2").arg(Format.number(window.selectionStatusView.selectionCount)).arg(Format.number(window.selectionStatusView.statusTotal)))); color: Theme.mOnSurfaceVariant }
+            ? qsTr("Selected: %1 of %Ln · auto-refresh by polling", "", Number(window.selectionStatusView.statusTotal) || 0).arg(Format.number(window.selectionStatusView.selectionCount))
+            : qsTr("Selected: %1 of %Ln", "", Number(window.selectionStatusView.statusTotal) || 0).arg(Format.number(window.selectionStatusView.selectionCount)))); color: Theme.mOnSurfaceVariant }
     }
     TapHandler { enabled: !window.anyModalOpen; acceptedButtons: Qt.BackButton; onTapped: activeFileView.navigateBack() }
     TapHandler { enabled: !window.anyModalOpen; acceptedButtons: Qt.ForwardButton; onTapped: activeFileView.navigateForward() }
@@ -1607,10 +1607,66 @@ ApplicationWindow {
         id: batchRenameModel
         objectName: "batchRenameModel"
         Component.onCompleted: restoreUndo()
+        onMoveConflict: path => {
+            undoConflict.path = path
+            undoConflict.open()
+        }
         onDirectoryChanged: directory => {
             primaryFolder.refreshDirectory(directory)
             if (view.activeDirectoryModel !== primaryFolder) view.activeDirectoryModel.refreshDirectory(directory)
             if (secondaryLoader.item) secondaryLoader.item.fileView.activeDirectoryModel.refreshDirectory(directory)
+        }
+    }
+    Dialog {
+        id: undoConflict
+        objectName: "undoMoveConflict"
+        property string path: ""
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        width: Math.min(520, parent.width - Theme.space2XL)
+        padding: Theme.space2XL
+        onOpened: undoClose.forceActiveFocus()
+        onClosed: window.activeFileView.forceActiveFocus()
+        background: Rectangle {
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusLarge
+            border.color: Theme.outlineVariant
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceM
+            Label {
+                text: qsTr("Original name is in use")
+                color: Theme.mOnSurface
+                font.pixelSize: Theme.fontLarge
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
+            Label {
+                text: undoConflict.path
+                textFormat: Text.PlainText
+                color: Theme.mOnSurfaceVariant
+                wrapMode: Text.WrapAnywhere
+                maximumLineCount: 4
+                elide: Text.ElideMiddle
+                Layout.fillWidth: true
+            }
+            Label {
+                text: qsTr("Both items were kept. Free the original name and try undo again.")
+                color: Theme.mOnSurface
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                ToolbarButton { id: undoClose; text: qsTr("Close"); onClicked: undoConflict.close() }
+                ToolbarButton {
+                    objectName: "undoMoveRetry"
+                    text: qsTr("Try again")
+                    enabled: batchRenameModel.canUndo && batchRenameModel.moveUndo && !batchRenameModel.busy
+                    onClicked: { undoConflict.close(); Qt.callLater(batchUndoBar.undo) }
+                }
+            }
         }
     }
     BatchRenameDialog { id: batchRenameDialog; renameModel: batchRenameModel }

@@ -225,7 +225,7 @@ pub(super) async fn run_batch(
     report.bytes_total = estimate_bytes(sizes.iter().copied(), 1);
     // A full-data estimate is deliberately conservative for sparse files/reflinks.
     // It is neither a reservation nor a bound on metadata/quota usage.
-    let mut max_name_bytes = 255;
+    let mut max_name_bytes = usize::MAX;
     let space = preflight_step(
         &context,
         || mounts.preflight(&target, &context, |ctx| backend.filesystem_space(&target, ctx)),
@@ -248,7 +248,7 @@ pub(super) async fn run_batch(
                 .max_name_bytes
                 .and_then(|size| usize::try_from(size).ok())
                 .filter(|size| *size > 0)
-                .unwrap_or(255);
+                .unwrap_or(usize::MAX);
             if space.read_only {
                 report.phase = 5;
                 report.error = "Файловая система назначения доступна только для чтения.".into();

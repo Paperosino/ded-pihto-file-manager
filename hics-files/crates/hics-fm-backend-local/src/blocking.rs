@@ -165,3 +165,48 @@ mod mutation_tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod lifetime_tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[tokio::test]
+    async fn double_cancel_drops_late_value_after_worker_finishes_once()
+    -> Result<(), Box<dyn std::error::Error>> {
+        struct LateValue(tokio::sync::oneshot::Sender<()>);
+        let cx = OpContext::new(hics_fm_core::DirGeneration(1));
+        let cancel = cx.cancellation.clone();
+        let (started, entered) = tokio::sync::oneshot::channel();
+        let (release, wait) = std::sync::mpsc::channel();
+        let (tx, mut dropped) = tokio::sync::oneshot::channel::<()>();
+        let job = tokio::spawn(run(cx, move || {
+            let _ = started.send(());
+            wait.recv_timeout(Duration::from_secs(5))
+                .map_err(|e| VfsError::Worker(e.to_string()))?;
+            Ok(LateValue(tx))
+        }));
+        entered.await?;
+        cancel.cancel();
+        cancel.cancel();
+        let result = tokio::time::timeout(Duration::from_secs(1), job).await??;
+        if let Ok(LateValue(sender)) = result {
+            drop(sender);
+            return Err("cancelled request leaked a late result".into());
+        }
+        assert!(
+            matches!(result, Err(VfsError::Cancelled)),
+            "cancellation must win before worker resumes"
+        );
+        assert!(
+            matches!(dropped.try_recv(), Err(tokio::sync::oneshot::error::TryRecvError::Empty)),
+            "worker must retain the value while inside the blocking call"
+        );
+        release.send(())?;
+        assert!(
+            tokio::time::timeout(Duration::from_secs(2), dropped).await?.is_err(),
+            "worker result must drop its sender"
+        );
+        Ok(())
+    }
+}

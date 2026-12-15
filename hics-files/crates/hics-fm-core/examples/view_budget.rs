@@ -39,6 +39,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .take(1000)
         .map(|n| {
             EntryName::new(n.as_bytes().to_vec()).map(|name| BatchRenameItem {
+                max_name_bytes: 255,
                 name,
                 parent_key: b"/folder".to_vec(),
                 parent_name: b"folder".to_vec(),

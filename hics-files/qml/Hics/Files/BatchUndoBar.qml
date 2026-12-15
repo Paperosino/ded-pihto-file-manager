@@ -13,6 +13,17 @@ Rectangle {
     required property Item returnFocusItem
     property bool offered: false
     property bool awaitingUndo: false
+    property bool stopping: false
+    readonly property string progressText: renameModel.undoPercent === -2
+        ? qsTr("Restoring names after interruption…")
+        : renameModel.undoPercent === 100 ? qsTr("Verifying changes…")
+        : stopping ? qsTr("Stopping undo…")
+        : qsTr("Undoing changes — %1%").arg(Format.number(renameModel.undoPercent))
+    function stopUndo() {
+        if (!awaitingUndo || stopping || renameModel.undoPercent < 0 || renameModel.undoPercent === 100) return
+        stopping = true
+        renameModel.cancel()
+    }
     property string failure: ""
     readonly property bool hovered: hover.hovered
     readonly property bool actionFocused: action.activeFocus || dismiss.activeFocus
@@ -28,6 +39,7 @@ Rectangle {
     function undo() {
         if (blocked || renameModel.busy || !renameModel.canUndo) return
         dismissNotice()
+        stopping = false
         awaitingUndo = true
         renameModel.undo()
     }
@@ -45,8 +57,17 @@ Rectangle {
     }
     Connections {
         target: bar.renameModel
+        function onMoveUndoChanged() {
+            if (bar.renameModel.moveUndo && !bar.awaitingUndo) {
+                bar.failure = ""
+                bar.offered = true
+                lifetime.restart()
+                if (bar.paused) lifetime.pause()
+            }
+        }
         function onBusyChanged() {
             if (!bar.awaitingUndo || bar.renameModel.busy) return
+            if (stopButton.activeFocus) bar.returnFocusItem.forceActiveFocus()
             bar.awaitingUndo = false
             bar.failure = bar.renameModel.error
         }
@@ -63,7 +84,7 @@ Rectangle {
         else lifetime.resume()
     }
 
-    visible: !blocked && (offered || failure.length > 0)
+    visible: !blocked && (awaitingUndo || offered || failure.length > 0)
     onVisibleChanged: if (visible) message.Accessible.announce(message.text)
     implicitHeight: row.implicitHeight + 2 * Theme.padM
     radius: Theme.radiusLarge
@@ -86,7 +107,7 @@ Rectangle {
                 id: message
                 objectName: "batchUndoMessage"
                 width: scroller.availableWidth
-                text: bar.failure || qsTr("Items renamed.")
+                text: bar.awaitingUndo ? bar.progressText : bar.failure || (bar.renameModel.moveUndo ? qsTr("Item moved.") : qsTr("Items renamed."))
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: bar.failure.length ? Theme.onErrorContainer : Theme.inverseOnSurface
@@ -94,9 +115,28 @@ Rectangle {
             }
         }
         ToolbarButton {
+            id: stopButton
+            objectName: "batchUndoStop"
+            visible: bar.awaitingUndo
+            enabled: !bar.stopping && bar.renameModel.undoPercent >= 0 && bar.renameModel.undoPercent < 100
+            text: qsTr("Stop undo")
+            symbol: "close"
+            contentColor: Theme.inversePrimary
+            focusPolicy: Qt.TabFocus
+            Layout.maximumWidth: bar.width * 0.45
+            wrapText: true
+            onClicked: bar.stopUndo()
+        }
+        Shortcut {
+            sequence: "Escape"
+            enabled: bar.visible && bar.awaitingUndo && stopButton.enabled
+            onActivated: bar.stopUndo()
+        }
+        ToolbarButton {
             id: action
+            visible: !bar.awaitingUndo
             objectName: "batchUndoAction"
-            text: qsTr("Undo all renames")
+            text: bar.renameModel.moveUndo ? qsTr("Undo move") : qsTr("Undo all renames")
             symbol: "undo"
             contentColor: bar.failure.length ? Theme.onErrorContainer : Theme.inversePrimary
             Layout.maximumWidth: bar.width * 0.45
@@ -107,6 +147,7 @@ Rectangle {
         }
         ToolbarButton {
             id: dismiss
+            visible: !bar.awaitingUndo
             objectName: "batchUndoDismiss"
             text: qsTr("Dismiss")
             symbol: "close"

@@ -31,6 +31,7 @@ mod symlink_copy;
 pub mod trash;
 pub mod trash_sizes;
 mod watch;
+pub use watch::initialize_watch_budget;
 mod xattr_fd;
 pub use prepare::{PreparedFile, PreparedOpen};
 mod sys;

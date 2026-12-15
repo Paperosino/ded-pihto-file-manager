@@ -39,7 +39,7 @@ Dialog {
             if (row.metadataWarnings.capabilitiesDenied) lines.push(qsTr("Saving file capabilities is denied by the current permissions."))
         }
         if (row.completedSteps) {
-            lines.push("", qsTr("Tree steps completed: %1").arg(Format.number(row.completedStepCount || row.completedSteps.length)))
+            lines.push("", qsTr("Tree steps completed: %Ln", "", Number(row.completedStepCount || row.completedSteps.length) || 0))
             for (const step of row.completedSteps) lines.push(step.operationId + " → " + Format.displayPath(step.targetUri))
             if (row.completedStepCount > row.completedSteps.length) lines.push(qsTr("The first 25 steps are shown. The full list is in the saved JSON report."))
         }
@@ -65,7 +65,7 @@ Dialog {
     contentItem: ColumnLayout {
         spacing: Theme.spaceS
         Label { visible: !dialog.showResults; Layout.fillWidth: true; text: dialog.summary.phase === 4 ? qsTr("Job cancelled. Completed copies are kept.") : dialog.summary.phase === 5 ? qsTr("Operations stopped. The reason is listed below.") : dialog.summary.failed > 0 ? qsTr("Finished with errors.") : qsTr("Copy finished."); color: dialog.summary.failed > 0 || dialog.summary.phase === 5 ? Theme.error : Theme.mOnSurface; wrapMode: Text.Wrap }
-        Label { objectName: "copyReportSummary"; Layout.fillWidth: true; text: qsTr("Copied: %1 · Errors: %2 · Warnings: %3 · Not processed: %4").arg(Format.number(dialog.summary.copied)).arg(Format.number(dialog.summary.failed)).arg(Format.number(dialog.summary.warnings)).arg(Format.number(Math.max(0, dialog.summary.total - dialog.summary.processed))); color: Theme.mOnSurface; wrapMode: Text.Wrap }
+        Label { objectName: "copyReportSummary"; Layout.fillWidth: true; text: qsTr("Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3", "", Number(dialog.summary.copied) || 0).arg(Format.number(dialog.summary.failed)).arg(Format.number(dialog.summary.warnings)).arg(Format.number(Math.max(0, dialog.summary.total - dialog.summary.processed))); color: Theme.mOnSurface; wrapMode: Text.Wrap }
 
         ScrollView {
             id: reportScroll
@@ -189,7 +189,7 @@ Dialog {
             Layout.fillWidth: true
             visible: dialog.showResults
             ToolbarButton { objectName: "copyReportPrevious"; text: qsTr("Back"); enabled: !dialog.searchPending && dialog.pageIndex > 0; onClicked: dialog.loadPage(dialog.pageIndex - 1) }
-            Label { objectName: "copyReportPagination"; Layout.fillWidth: true; text: dialog.searchPending ? qsTr("Search…") : qsTr("Page %1 of %2 · Total: %3").arg(Format.number(dialog.pageData.page + 1)).arg(Format.number(dialog.pageData.pages)).arg(Format.number(dialog.pageData.count)); color: Theme.mOnSurfaceVariant; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
+            Label { objectName: "copyReportPagination"; Layout.fillWidth: true; text: dialog.searchPending ? qsTr("Search…") : qsTr("Page %1 of %2 · Total: %Ln", "", Number(dialog.pageData.count) || 0).arg(Format.number(dialog.pageData.page + 1)).arg(Format.number(dialog.pageData.pages)); color: Theme.mOnSurfaceVariant; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
             ToolbarButton { objectName: "copyReportNext"; text: qsTr("Next"); enabled: !dialog.searchPending && dialog.pageIndex + 1 < dialog.pageData.pages; onClicked: dialog.loadPage(dialog.pageIndex + 1) }
         }
         ToolbarButton { objectName: "saveCopyReport"; visible: !dialog.showResults; text: dialog.copyJob.savingReport ? qsTr("Saving…") : qsTr("Save the full report"); enabled: dialog.copyJob.hasReport && !dialog.copyJob.savingReport; onClicked: dialog.copyJob.saveReport() }

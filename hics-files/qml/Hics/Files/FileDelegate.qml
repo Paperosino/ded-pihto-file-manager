@@ -169,7 +169,7 @@ Rectangle {
             // REQ-META-119: a regular file shows its localized type description, more than
             // "File"; kinds that are not regular files keep their own names.
             text: row.linkBadge.length
-                ? qsTr("%1 · %2 links").arg(row.typeDescription.length ? row.typeDescription : qsTr("File")).arg(row.linkBadge)
+                ? qsTr("%1 · %Ln links", "", Number(row.linkBadge) || 0).arg(row.typeDescription.length ? row.typeDescription : qsTr("File"))
                 : row.kindId === "directory" ? qsTr("Folder")
                 : row.kindId === "symlink" ? qsTr("Link")
                 : row.kindId === "special" ? qsTr("Special file")

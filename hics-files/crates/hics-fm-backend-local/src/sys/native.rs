@@ -276,7 +276,14 @@ pub(crate) fn open_at(
     Ok(unsafe { <std::os::fd::OwnedFd as std::os::fd::FromRawFd>::from_raw_fd(fd) })
 }
 
-/// `fstatvfs`, as the filesystem's allocation facts.
+/// POSIX permits an indeterminate result. Never reinterpret -1 as a length.
+pub(crate) fn name_limit(directory: RawFd) -> Option<u64> {
+    // SAFETY: fpathconf borrows a live descriptor for the duration of the call.
+    let size = unsafe { libc::fpathconf(directory, libc::_PC_NAME_MAX) };
+    u64::try_from(size).ok().filter(|v| *v > 0)
+}
+
+/// Filesystem allocation facts from an open descriptor.
 pub(crate) fn statvfs_at(directory: RawFd) -> io::Result<libc::statvfs> {
     let mut native = MaybeUninit::<libc::statvfs>::uninit();
     // SAFETY: `directory` is an open descriptor; fstatvfs initializes the whole structure

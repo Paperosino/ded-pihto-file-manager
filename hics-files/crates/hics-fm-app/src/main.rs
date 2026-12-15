@@ -47,6 +47,42 @@ fn run() -> Result<(), Box<dyn Error>> {
             None
         },
     };
+    // GUI construction and early smoke errors must also drain the runtime.
+    let gui = run_gui();
+    let started = std::time::Instant::now();
+    let budget = std::time::Duration::from_secs(2);
+    let watch_stopped = match places_watch {
+        Some(watch) => runtime
+            .block_on(async {
+                tokio::time::timeout(budget.saturating_sub(started.elapsed()), watch.shutdown())
+                    .await
+            })
+            .is_ok(),
+        None => true,
+    };
+    let drained =
+        runtime.block_on(hics_fm_qt::drain_operations(budget.saturating_sub(started.elapsed())));
+    // Namespace jobs retain priority over preference persistence within the exit budget.
+    let views_saved =
+        runtime.block_on(hics_fm_qt::flush_view_state(budget.saturating_sub(started.elapsed())));
+    runtime.shutdown_timeout(budget.saturating_sub(started.elapsed()));
+    let status = gui?;
+    if status != 0 {
+        return Err(format!("GUI exited with status {status}").into());
+    }
+    if !watch_stopped {
+        return Err("XDG observation shutdown deadline exceeded".into());
+    }
+    if !drained {
+        return Err("operation shutdown deadline exceeded; journal reconciliation required".into());
+    }
+    views_saved.map_err(|error| format!("view-state shutdown failed: {error}"))?;
+    Ok(())
+}
+
+// Qt objects live only inside this scope. No synchronous runtime waits
+// may be introduced here or in the UI callbacks it installs.
+fn run_gui() -> Result<i32, Box<dyn Error>> {
     // The SDF blob membrane is a custom scene-graph shader; its smoke probe needs the
     // desktop OpenGL profile before the first window creates a context.
     hics_fm_qt::prepare_blob_probe_graphics();
@@ -67,32 +103,5 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
     drop(engine);
     drop(app);
-    let started = std::time::Instant::now();
-    let budget = std::time::Duration::from_secs(2);
-    let watch_stopped = match places_watch {
-        Some(watch) => runtime
-            .block_on(async {
-                tokio::time::timeout(budget.saturating_sub(started.elapsed()), watch.shutdown())
-                    .await
-            })
-            .is_ok(),
-        None => true,
-    };
-    let drained =
-        runtime.block_on(hics_fm_qt::drain_operations(budget.saturating_sub(started.elapsed())));
-    // Namespace jobs retain priority over preference persistence within the exit budget.
-    let views_saved =
-        runtime.block_on(hics_fm_qt::flush_view_state(budget.saturating_sub(started.elapsed())));
-    runtime.shutdown_timeout(budget.saturating_sub(started.elapsed()));
-    if status != 0 {
-        return Err(format!("GUI exited with status {status}").into());
-    }
-    if !watch_stopped {
-        return Err("XDG observation shutdown deadline exceeded".into());
-    }
-    if !drained {
-        return Err("operation shutdown deadline exceeded; journal reconciliation required".into());
-    }
-    views_saved.map_err(|error| format!("view-state shutdown failed: {error}"))?;
-    Ok(())
+    Ok(status)
 }

@@ -248,3 +248,26 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod escape_tests {
+    #[test]
+    fn mount_fields_are_decoded_once_without_text_conversion() {
+        for (field, expected) in [
+            (&br"dir\040one"[..], &b"dir one"[..]),
+            (br"dir\011one", b"dir\tone"),
+            (br"dir\012one", b"dir\none"),
+            (br"\134040", br"\040"),
+            (b"a\xff\\134", b"a\xff\\"),
+        ] {
+            assert_eq!(
+                super::unescape(field).as_deref(),
+                Some(expected),
+                "mountinfo field {field:?}"
+            );
+        }
+        for broken in [&br"x\0"[..], br"x\00", br"x\000", br"x\777"] {
+            assert_eq!(super::unescape(broken), None, "unrecognized mountinfo escape {broken:?}");
+        }
+    }
+}

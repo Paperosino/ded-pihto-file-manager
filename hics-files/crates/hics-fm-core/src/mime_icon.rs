@@ -112,6 +112,8 @@ fn table() -> BTreeMap<&'static str, &'static str> {
     put("application/x-rpm", "deployed_code");
     // Programs and system objects.
     put("application/x-executable", "terminal");
+    put("application/x-pie-executable", "terminal");
+    put("application/x-zerosize", "draft");
     put("application/x-sharedlib", "settings");
     put("application/x-object", "settings");
     put("application/x-font-ttf", "text_fields");

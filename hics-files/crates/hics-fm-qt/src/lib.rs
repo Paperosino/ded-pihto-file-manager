@@ -52,9 +52,12 @@ pub fn install_runtime(handle: tokio::runtime::Handle) -> Result<(), tokio::runt
 
 /// Load persistent folder preferences on a blocking worker before creating QML.
 pub async fn initialize_view_state() -> std::io::Result<()> {
-    tokio::task::spawn_blocking(hics_fm_storage::native::bridge::cleanup)
-        .await
-        .map_err(std::io::Error::other)?;
+    tokio::task::spawn_blocking(|| {
+        hics_fm_backend_local::initialize_watch_budget();
+        hics_fm_storage::native::bridge::cleanup()
+    })
+    .await
+    .map_err(std::io::Error::other)?;
     view_store::initialize().await
 }
 

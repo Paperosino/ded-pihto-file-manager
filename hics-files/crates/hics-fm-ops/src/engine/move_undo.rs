@@ -1,0 +1,206 @@
+//! A checked inverse is an ordinary no-replace rename, never another offer.
+use super::*;
+use hics_fm_vfs::LocalIdentity;
+
+pub(super) enum MoveMode {
+    Ordinary,
+    Forward,
+    Inverse { op: OpId, parents: [ObjectIdentity; 2] },
+}
+
+pub(super) struct Plan {
+    pub(super) op: OpId,
+    from: String,
+    to: String,
+    expected: ObjectIdentity,
+    parents: [ObjectIdentity; 2],
+}
+
+impl Journal {
+    /// Offer only the last committed, fully observed move. Older journal
+    /// versions have no parent observations and are deliberately ineligible.
+    pub fn latest_move(path: &std::path::Path) -> Result<Option<OpId>, JournalError> {
+        Ok(Self::open_snapshot(path, Limits::default())?.last_move()?.map(|p| p.op))
+    }
+
+    pub(super) fn last_move(&self) -> Result<Option<Plan>, JournalError> {
+        if self.tail_offset().is_some() || self.unresolved().next().is_some() {
+            return Ok(None);
+        }
+        let Some(last) = self.events().last() else { return Ok(None) };
+        if !matches!(last.kind, EventKind::Commit { items: 1, warnings: None, .. })
+            || last.ts < crate::journal::history_cutoff()?
+        {
+            return Ok(None);
+        }
+        let mut events = self.events().iter().rev().filter(|e| e.op == last.op).skip(1);
+        let Some(Event {
+            kind: EventKind::StepDone { observed: Some(after), created: Some(created), step: 0, .. },
+            ..
+        }) = events.next()
+        else {
+            return Ok(None);
+        };
+        let Some(Event {
+            move_parents: Some(parents),
+            kind:
+                EventKind::Begin {
+                    kind: MutationKind::Rename,
+                    observed: Some(before),
+                    source: Some(source),
+                    target,
+                    ..
+                },
+            ..
+        }) = events.next()
+        else {
+            return Ok(None);
+        };
+        if before != after
+            || target != created
+            || before.birth.is_none()
+            || parents.iter().any(|p| p.birth.is_none())
+        {
+            return Ok(None);
+        }
+        Ok(Some(Plan {
+            op: last.op,
+            from: target.clone(),
+            to: source.clone(),
+            expected: *after,
+            parents: [parents[1], parents[0]],
+        }))
+    }
+}
+
+fn parse(raw: &str) -> Result<Uri, VfsError> {
+    Uri::parse(raw).map_err(|e| VfsError::InvalidInput(e.to_string()))
+}
+
+impl OperationEngine {
+    /// Query the active writer without reopening its exclusively locked file.
+    /// The boolean distinguishes a single move from a rename group.
+    pub async fn latest_undo(&self) -> Result<Option<(OpId, bool)>, OperationError> {
+        self.journal(|j| {
+            if let Some(plan) = j.last_move()? {
+                return Ok(Some((plan.op, true)));
+            }
+            Ok(j.last_batch()?.map(|id| (id, false)))
+        })
+        .await
+    }
+
+    /// Persist both parent observations for an explicit move, preserving
+    /// single-syscall publication and the normal EXDEV fallback contract.
+    pub async fn move_checked(
+        &self,
+        source: Uri,
+        target: Uri,
+        expected: LocalIdentity,
+        context: OpContext,
+    ) -> Result<Receipt, OperationError> {
+        self.execute_mode(
+            Mutation::Rename { source, target, expected_source: Some(expected) },
+            context,
+            MoveMode::Forward,
+        )
+        .await
+    }
+
+    /// Invert only the exact offered operation. No path from the UI is trusted.
+    pub async fn undo_move(
+        &self,
+        op: OpId,
+        context: OpContext,
+    ) -> Result<(Receipt, Uri), OperationError> {
+        context.check()?;
+        let plan = self
+            .journal(move |j| Ok(j.last_move()?.filter(|p| p.op == op)))
+            .await?
+            .ok_or_else(|| VfsError::InvalidInput("move undo unavailable".into()))?;
+        let id = plan.expected;
+        let expected = LocalIdentity {
+            device_major: id.device_major,
+            device_minor: id.device_minor,
+            inode: id.inode,
+            birth: id.birth,
+            mount_id: None,
+        };
+        let moved_from = parse(&plan.from)?;
+        let receipt = self
+            .execute_mode(
+                Mutation::Rename {
+                    source: moved_from.clone(),
+                    target: parse(&plan.to)?,
+                    expected_source: Some(expected),
+                },
+                context,
+                MoveMode::Inverse { op, parents: plan.parents },
+            )
+            .await?;
+        Ok((receipt, moved_from))
+    }
+
+    async fn move_parent(
+        &self,
+        child: &Uri,
+        cx: &OpContext,
+    ) -> Result<(Uri, LocalIdentity), VfsError> {
+        cx.check()?;
+        let parent = parse(&parent_key(child)?)?;
+        let stat =
+            self.0.backend.stat(&parent, Follow::NoFollow, StatSync::Refresh, cx.child()).await?;
+        if stat.kind != EntryKind::Directory {
+            return Err(VfsError::DestinationChanged { uri: parent });
+        }
+        let id = stat
+            .local_identity
+            .ok_or(VfsError::Unsupported { op: "move parent identity", scheme: "file" })?;
+        Ok((parent, id))
+    }
+
+    pub(super) async fn prepare_move(
+        &self,
+        mode: &MoveMode,
+        source: Option<&Uri>,
+        target: &Uri,
+        cx: &mut OpContext,
+    ) -> Result<Option<[ObjectIdentity; 2]>, VfsError> {
+        if matches!(mode, MoveMode::Ordinary) {
+            return Ok(None);
+        }
+        let source = source.ok_or_else(|| VfsError::InvalidInput("missing move source".into()))?;
+        let (from, a) = self.move_parent(source, cx).await?;
+        let (to, b) = self.move_parent(target, cx).await?;
+        let current = [a.into(), b.into()];
+        if let Some((parent, id)) = &cx.destination_guard {
+            if parent != &to || !id.matches_observation(b) {
+                return Err(VfsError::DestinationChanged { uri: to });
+            }
+        }
+        cx.destination_guard = Some((to.clone(), b));
+        if let MoveMode::Inverse { parents, .. } = mode {
+            if parents[0] != current[0] {
+                return Err(VfsError::SourceChanged { uri: from });
+            }
+            if parents[1] != current[1] {
+                return Err(VfsError::DestinationChanged { uri: to });
+            }
+            // Keep the offer retryable on a known collision. The syscall
+            // remains authoritative when another writer wins after this check.
+            match self.0.backend.stat(target, Follow::NoFollow, StatSync::Refresh, cx.child()).await
+            {
+                Err(VfsError::NotFound { .. }) => {},
+                Err(e) => return Err(e),
+                Ok(_) => {
+                    return Err(VfsError::Io {
+                        uri: Some(target.clone()),
+                        source: std::io::ErrorKind::AlreadyExists.into(),
+                    });
+                },
+            }
+            return Ok(None);
+        }
+        Ok(Some(current))
+    }
+}

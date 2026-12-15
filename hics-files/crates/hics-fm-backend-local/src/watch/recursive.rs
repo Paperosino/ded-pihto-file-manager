@@ -14,20 +14,12 @@ use std::{
     time::Instant as Clock,
 };
 
-fn limit(max: usize) -> usize {
+pub(super) fn limit(max: usize) -> usize {
     (max / 2).min(65536)
 }
 
 pub(super) fn reserve() -> Option<OwnedSemaphorePermit> {
-    // Initialized on the bounded blocking pool, never by a GUI callback.
-    static MARKS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| {
-        let max = fs::read_to_string("/proc/sys/fs/inotify/max_user_watches")
-            .ok()
-            .and_then(|s| s.trim().parse().ok())
-            .unwrap_or(0);
-        Arc::new(Semaphore::new(limit(max)))
-    });
-    MARKS.clone().try_acquire_owned().ok()
+    BUDGET.get()?.marks.clone().try_acquire_owned().ok()
 }
 
 #[derive(Clone)]

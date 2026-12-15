@@ -95,7 +95,7 @@ Dialog {
             id: contents
             width: scroll.availableWidth
             spacing: Theme.small
-            Label { Layout.fillWidth: true; text: qsTr("Selected: %1").arg(Format.number(dialog.sourcesJson.length ? JSON.parse(dialog.sourcesJson).length : 0)); color: Theme.mOnSurface; wrapMode: Text.Wrap }
+            Label { Layout.fillWidth: true; text: qsTr("Selected: %Ln", "", Number(dialog.sourcesJson.length ? JSON.parse(dialog.sourcesJson).length : 0) || 0); color: Theme.mOnSurface; wrapMode: Text.Wrap }
             Label { Layout.fillWidth: true; visible: !dialog.sourcesJson.length; text: qsTr("Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run."); color: Theme.error; wrapMode: Text.Wrap }
             Label { Layout.fillWidth: true; visible: dialog.report.phase === 0; text: qsTr("Files, folders and symbolic links are copied. Existing objects are never overwritten."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label {
@@ -232,7 +232,7 @@ Dialog {
                     x: Qt.application.layoutDirection === Qt.RightToLeft ? parent.width - width : 0
                 }
             }
-            Label { objectName: "copyPreflightProgress"; Layout.fillWidth: true; visible: job.busy && dialog.report.phase === 1; text: qsTr("Sources checked: %1 of %2").arg(Format.number(dialog.report.checkedSources || 0)).arg(Format.number(dialog.report.total)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { objectName: "copyPreflightProgress"; Layout.fillWidth: true; visible: job.busy && dialog.report.phase === 1; text: qsTr("Sources checked: %1 of %Ln", "", Number(dialog.report.total) || 0).arg(Format.number(dialog.report.checkedSources || 0)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             // REQ-OPS-951: a direct copy is named, not folded into the total. "5 copied"
             // must not hide that one of them could be incomplete after an interruption.
             Label {
@@ -284,7 +284,7 @@ Dialog {
                 color: Theme.mOnSurfaceVariant
                 Layout.fillWidth: true
             }
-            Label { objectName: "copyHumanSummary"; Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text: qsTr("Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6").arg(Format.number(dialog.report.processed)).arg(Format.number(dialog.report.total)).arg(Format.number(dialog.report.copied)).arg(Format.number(dialog.report.failed)).arg(Format.number(dialog.report.warnings)).arg(dialog.sizeText(dialog.report.bytes)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { objectName: "copyHumanSummary"; Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text: qsTr("Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5", "", Number(dialog.report.total) || 0).arg(Format.number(dialog.report.processed)).arg(Format.number(dialog.report.copied)).arg(Format.number(dialog.report.failed)).arg(Format.number(dialog.report.warnings)).arg(dialog.sizeText(dialog.report.bytes)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label {
                 objectName: "copyTransferProgress"
                 Layout.fillWidth: true

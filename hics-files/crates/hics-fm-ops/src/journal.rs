@@ -246,6 +246,10 @@ pub struct Event {
     /// Explicit retirement intent, valid only on a version-two rename Begin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retirement: Option<RetirementIntent>,
+    /// Both parent identities for reversible moves. Ordinary renames, inverses,
+    /// retirement claims and old records never acquire this authority.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub move_parents: Option<Box<[ObjectIdentity; 2]>>,
     /// Persisted descriptor observations, never a path-based mutation capability.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retained_anchor: Option<crate::RetainedSourceAnchor>,
@@ -282,6 +286,7 @@ impl Event {
                 1
             },
             retirement: None,
+            move_parents: None,
             retained_anchor: None,
             restore_of: None,
             restore_claim: None,
@@ -520,14 +525,40 @@ impl Journal {
     /// Discover the last reversible batch without taking the process writer lock.
     /// Never offer an inverse as another forward action, or cross a later mutation.
     pub fn latest_batch(path: &Path) -> Result<Option<OpId>, JournalError> {
-        let journal = Self::open_snapshot(path, Limits::default())?;
+        Self::open_snapshot(path, Limits::default())?.last_batch()
+    }
+
+    pub(crate) fn last_batch(&self) -> Result<Option<OpId>, JournalError> {
+        let journal = self;
         if journal.tail_offset.is_some() || journal.unresolved().next().is_some() {
             return Ok(None);
         }
-        let Some(event) = journal.events.last() else { return Ok(None) };
-        Ok((matches!(event.kind, EventKind::Commit { warnings: None, .. })
-            && journal.batch_available(event.op)?)
-        .then_some(event.op))
+        // Skip only fully compensated inverses of the immediately preceding
+        // group. A different commit or an interrupted attempt is a barrier.
+        let mut candidate = None;
+        let mut rolled_back = std::collections::BTreeSet::new();
+        for event in journal.events.iter().rev() {
+            if rolled_back.contains(&event.op) {
+                if let EventKind::BatchBegin { undo_of, .. } = event.kind {
+                    let Some(id) = undo_of else { return Ok(None) };
+                    if candidate.replace(id).is_some_and(|prior| prior != id) {
+                        return Ok(None);
+                    }
+                    rolled_back.remove(&event.op);
+                }
+                continue;
+            }
+            if matches!(event.kind, EventKind::BatchRolledBack) {
+                rolled_back.insert(event.op);
+                continue;
+            }
+            return Ok((rolled_back.is_empty()
+                && candidate.is_none_or(|id| id == event.op)
+                && matches!(event.kind, EventKind::Commit { warnings: None, .. })
+                && journal.batch_available(event.op)?)
+            .then_some(event.op));
+        }
+        Ok(None)
     }
 
     pub(crate) fn batch_available(&self, id: OpId) -> Result<bool, JournalError> {
@@ -806,6 +837,15 @@ impl Journal {
         Ok(())
     }
     fn validate(&self, event: &Event) -> Result<(), JournalError> {
+        if let Some(parents) = &event.move_parents {
+            if event.v != 1
+                || event.retirement.is_some()
+                || parents.iter().any(|id| id.inode == 0)
+                || !matches!(&event.kind,EventKind::Begin{kind:MutationKind::Rename,source:Some(source),target,observed:Some(_),..} if source!=target)
+            {
+                return Err(JournalError::Invalid("invalid move anchors"));
+            }
+        }
         let text_fields = match &event.kind {
             EventKind::BatchBegin { .. }
             | EventKind::BatchPlan { .. }
@@ -1233,7 +1273,7 @@ fn check_named_file(file: &File, path: &Path) -> Result<(), JournalError> {
     Ok(())
 }
 
-fn history_cutoff() -> Result<String, JournalError> {
+pub(crate) fn history_cutoff() -> Result<String, JournalError> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| JournalError::Clock)?;
     format_timestamp(now.saturating_sub(std::time::Duration::from_secs(30 * 86400)))
 }

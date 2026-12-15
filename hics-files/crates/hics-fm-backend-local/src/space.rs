@@ -51,7 +51,8 @@ pub(crate) fn query(
             total_bytes: u128::from(native.f_blocks) * u128::from(native.f_frsize),
             allocation_unit: native.f_frsize,
             read_only: native.f_flag & libc::ST_RDONLY != 0,
-            max_name_bytes: (native.f_namemax > 0).then_some(native.f_namemax),
+            max_name_bytes: crate::sys::name_limit(directory.as_raw_fd())
+                .or_else(|| (native.f_namemax > 0).then_some(native.f_namemax)),
         })
     })
 }

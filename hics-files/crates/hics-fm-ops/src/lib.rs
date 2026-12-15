@@ -8,9 +8,10 @@ pub use journal::{
 
 mod engine;
 pub use engine::{
-    BatchRenameEntry, BatchRenameReceipt, Mutation, OperationEngine, OperationError, Receipt,
-    RetainedSourceAnchor, RetainedSourcePage, RetainedSourceRestore, RetainedSourceRestoreRequest,
-    RetainedSourceReview, RetirementExecutionError, RetirementReview, inspect_retained_source_file,
+    BatchProgress, BatchRenameEntry, BatchRenameReceipt, Mutation, OperationEngine, OperationError,
+    Receipt, RetainedSourceAnchor, RetainedSourcePage, RetainedSourceRestore,
+    RetainedSourceRestoreRequest, RetainedSourceReview, RetirementExecutionError, RetirementReview,
+    inspect_retained_source_file,
 };
 
 mod recovery;

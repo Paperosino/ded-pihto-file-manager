@@ -109,6 +109,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         for index in range(payload_count):
             (home / f"payload-{index:04}.bin").write_bytes(index.to_bytes(2, "big") * 8192)
     trash_probe = os.environ.get("HICS_FM_SMOKE_TRASH") == "1"
+    undo_move = os.environ.get("HICS_FM_TEST_MOVE_UNDO", "")
     move_probe = os.environ.get("HICS_FM_SMOKE_MOVE") == "1"
     report_probe = os.environ.get("HICS_FM_SMOKE_COPY_REPORT") == "1"
     if report_probe and os.environ.get("HICS_FM_SMOKE_COPY_JOB") != "1":
@@ -410,6 +411,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         ),
         HICS_FM_TEST_DESTINATION_URI=(home / folder_name).as_uri() if raw_destination else "",
     )
+    if undo_move:
+        assert move_probe and undo_move in ("key", "pointer", "conflict")
+        environment["HICS_FM_TEST_MOVE_SOURCE"] = "file2.txt"
+        original_move_inode = (home / "file2.txt").stat().st_ino
     if a11y_probe:
         environment["HICS_FM_SMOKE_A11Y_HOME"] = str(home)
         # Names and roles are translated, so the probe runs under a catalog and the tree
@@ -1063,7 +1068,21 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if os.environ.get("HICS_FM_SMOKE_FILTER_RETAIN") == "1":
         assert not (home / "file2.txt").exists(), "the owned hidden-deletion fixture must be removed"
         assert (home / "file10.txt").is_file() and (home / folder_name).is_dir()
-    if move_probe:
+    if undo_move:
+        original = home / "file2.txt"
+        moved = home / folder_name / "file2.txt"
+        records = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
+        commits = [event["op"] for event in records if event["k"] == "op.commit"]
+        assert len(records[0]["move_parents"]) == 2
+        if undo_move == "conflict":
+            assert original.read_bytes() == b"foreign" and moved.read_bytes() == b"second file"
+            assert moved.stat().st_ino == original_move_inode and len(commits) == 1
+        else:
+            assert original.read_bytes() == b"second file" and not moved.exists()
+            assert original.stat().st_ino == original_move_inode and len(set(commits)) == 2
+        removed = 0
+        print("PASS move inverse, object identity and journal", undo_move)
+    elif move_probe:
         expected_links = "2" if hardlink_move else os.environ.get("HICS_FM_TEST_MOVE_EXPECT_LINKS", "").strip()
         if expected_links:
             # The whole directory left the home: it must not be there any more.

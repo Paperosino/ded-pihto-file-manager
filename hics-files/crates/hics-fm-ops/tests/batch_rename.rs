@@ -453,3 +453,123 @@ async fn local_directory_sync_checks_captured_identity_and_current_path() -> Tes
     assert!(original.is_dir());
     Ok(())
 }
+
+#[tokio::test]
+async fn interrupted_inverse_replays_only_after_verified_compensation() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let a = root.path().join("a");
+    let b = root.path().join("b");
+    let log = root.path().join("state/journal");
+    std::fs::write(&a, b"original")?;
+    let engine =
+        OperationEngine::open(log.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    let op = engine.rename_batch(vec![pair(&a, &b).await?], context()).await?.op;
+    close(engine).await;
+    for _ in 0..2 {
+        let cx = context();
+        let backend = Fault {
+            calls: AtomicUsize::new(0),
+            fail_at: usize::MAX,
+            foreign: None,
+            cancel_after_first: Some(cx.clone()),
+        };
+        let engine =
+            OperationEngine::open(log.clone(), Arc::new(backend), Limits::default()).await?;
+        let (tx, rx) = tokio::sync::watch::channel(Default::default());
+        let outcome = engine.undo_batch_observed(op, cx, tx).await;
+        assert!(outcome.is_err(), "cancelled inverse must not commit: {outcome:?}");
+        assert_eq!(
+            *rx.borrow(),
+            hics_fm_ops::BatchProgress { done: 1, total: 1, rollback: true },
+            "one staged item must return"
+        );
+        close(engine).await;
+        assert_eq!(std::fs::read(&b)?, b"original", "cancelled undo must preserve renamed bytes");
+        assert!(!a.try_exists()?, "cancelled inverse must not publish the old name");
+        assert_eq!(
+            Journal::latest_batch(&log)?,
+            Some(op),
+            "verified compensation must survive restart"
+        );
+    }
+    let engine =
+        OperationEngine::open(log.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    let (tx, rx) = tokio::sync::watch::channel(Default::default());
+    engine.undo_batch_observed(op, context(), tx).await?;
+    assert_eq!(
+        *rx.borrow(),
+        hics_fm_ops::BatchProgress { done: 2, total: 2, rollback: false },
+        "stage and publish"
+    );
+    close(engine).await;
+    assert_eq!(std::fs::read(&a)?, b"original", "successful inverse restores bytes");
+    assert_eq!(Journal::latest_batch(&log)?, None, "never undo the inverse");
+    Ok(())
+}
+
+#[tokio::test]
+async fn move_inverse_is_guarded_across_restart_conflict_and_parent_swap() -> TestResult {
+    use std::os::unix::fs::symlink;
+    let root = tempfile::tempdir()?;
+    let left = root.path().join("left");
+    let right = root.path().join("right");
+    std::fs::create_dir(&left)?;
+    std::fs::create_dir(&right)?;
+    let name = std::ffi::OsString::from_vec(b"raw-\xff".to_vec());
+    let a = left.join(&name);
+    let b = right.join(&name);
+    let log = root.path().join("state/journal");
+    std::fs::write(&a, b"original")?;
+    let expected = identity(&a).await?;
+    let strong = expected.birth.is_some()
+        && identity(&left).await?.birth.is_some()
+        && identity(&right).await?.birth.is_some();
+    let engine =
+        OperationEngine::open(log.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    let op = engine.move_checked(uri(&a)?, uri(&b)?, expected, context()).await?.op;
+    assert_eq!(
+        engine.latest_undo().await?,
+        strong.then_some((op, true)),
+        "active writer must see latest move"
+    );
+    close(engine).await;
+    assert_eq!(
+        Journal::latest_move(&log)?,
+        strong.then_some(op),
+        "only fully observed moves can be undone"
+    );
+    let engine =
+        OperationEngine::open(log.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    if !strong {
+        assert!(engine.undo_move(op, context()).await.is_err(), "weak evidence must fail closed");
+        close(engine).await;
+        return Ok(());
+    }
+    symlink("dangling", &a)?;
+    assert!(
+        matches!(engine.undo_move(op,context()).await,Err(OperationError::Backend(VfsError::Io{source,..})) if source.kind()==std::io::ErrorKind::AlreadyExists),
+        "dangling conflict must preserve both"
+    );
+    assert_eq!(std::fs::read_link(&a)?, Path::new("dangling"));
+    std::fs::remove_file(&a)?;
+    let saved = root.path().join("saved");
+    std::fs::rename(&left, &saved)?;
+    std::fs::create_dir(&left)?;
+    assert!(engine.undo_move(op, context()).await.is_err(), "replacement parent must be rejected");
+    assert!(!a.try_exists()?);
+    std::fs::remove_dir(&left)?;
+    std::fs::rename(&saved, &left)?;
+    std::fs::rename(&b, &saved)?;
+    std::fs::write(&b, b"foreign")?;
+    assert!(engine.undo_move(op, context()).await.is_err(), "replacement source must be rejected");
+    assert_eq!(std::fs::read(&b)?, b"foreign");
+    std::fs::remove_file(&b)?;
+    std::fs::rename(&saved, &b)?;
+    engine.undo_move(op, context()).await?;
+    assert_eq!(std::fs::read(&a)?, b"original");
+    assert!(!b.try_exists()?);
+    assert!(engine.undo_move(op, context()).await.is_err(), "do not undo twice");
+    close(engine).await;
+    assert_eq!(Journal::latest_move(&log)?, None, "inverse must not present itself as a new move");
+    Ok(())
+}

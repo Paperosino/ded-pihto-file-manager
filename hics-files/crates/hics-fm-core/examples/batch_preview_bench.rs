@@ -9,6 +9,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let items: Vec<_> = (0..1000)
         .map(|i| {
             Ok::<_, Box<dyn std::error::Error>>(BatchRenameItem {
+                max_name_bytes: 255,
                 name: EntryName::new(format!("Пример-{i:04}.txt").into_bytes())?,
                 parent_key: b"parent".to_vec(),
                 parent_name: b"parent".to_vec(),

@@ -137,9 +137,13 @@
             <source>unknown</source>
             <translation>неизвестно</translation>
         </message>
-        <message>
-            <source>Selected: %1</source>
-            <translation>Выделено: %1</translation>
+        <message numerus="yes">
+            <source>Selected: %Ln</source>
+            <translation>
+                <numerusform>Выделено: %Ln</numerusform>
+                <numerusform>Выделено: %Ln</numerusform>
+                <numerusform>Выделено: %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run.</source>
@@ -241,9 +245,13 @@
             <source>Waiting for confirmation</source>
             <translation>Ожидается подтверждение</translation>
         </message>
-        <message>
-            <source>Sources checked: %1 of %2</source>
-            <translation>Проверено источников: %1 из %2</translation>
+        <message numerus="yes">
+            <source>Sources checked: %1 of %Ln</source>
+            <translation>
+                <numerusform>Проверено источников: %1 из %Ln</numerusform>
+                <numerusform>Проверено источников: %1 из %Ln</numerusform>
+                <numerusform>Проверено источников: %1 из %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Direct write interrupted. Confirmed data: %1. Check the destination for an incomplete file: %2</source>
@@ -257,9 +265,13 @@
                 <numerusform>%n файлов записаны без промежуточной копии и могут оказаться неполными, если копирование было прервано.</numerusform>
             </translation>
         </message>
-        <message>
-            <source>Processed %1 of %2 · Copied %3 · Errors %4 · Warnings %5 · %6</source>
-            <translation>Обработано %1 из %2 · Скопировано %3 · Ошибок %4 · Предупреждений %5 · %6</translation>
+        <message numerus="yes">
+            <source>Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5</source>
+            <translation>
+                <numerusform>Обработано %1 из %Ln · Скопировано %2 · Ошибок %3 · Предупреждений %4 · %5</numerusform>
+                <numerusform>Обработано %1 из %Ln · Скопировано %2 · Ошибок %3 · Предупреждений %4 · %5</numerusform>
+                <numerusform>Обработано %1 из %Ln · Скопировано %2 · Ошибок %3 · Предупреждений %4 · %5</numerusform>
+            </translation>
         </message>
         <message>
             <source>Copying folder contents and preserving metadata… Detailed tree progress is not available yet.</source>
@@ -452,9 +464,13 @@
             <source>Saving file capabilities is denied by the current permissions.</source>
             <translation>Сохранение capabilities файла запрещено текущими правами.</translation>
         </message>
-        <message>
-            <source>Tree steps completed: %1</source>
-            <translation>Выполнено шагов дерева: %1</translation>
+        <message numerus="yes">
+            <source>Tree steps completed: %Ln</source>
+            <translation>
+                <numerusform>Выполнено шагов дерева: %Ln</numerusform>
+                <numerusform>Выполнено шагов дерева: %Ln</numerusform>
+                <numerusform>Выполнено шагов дерева: %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>The first 25 steps are shown. The full list is in the saved JSON report.</source>
@@ -480,9 +496,13 @@
             <source>Copy finished.</source>
             <translation>Копирование завершено.</translation>
         </message>
-        <message>
-            <source>Copied: %1 · Errors: %2 · Warnings: %3 · Not processed: %4</source>
-            <translation>Скопировано: %1 · Ошибок: %2 · Предупреждений: %3 · Не обработано: %4</translation>
+        <message numerus="yes">
+            <source>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</source>
+            <translation>
+                <numerusform>Скопировано: %Ln · Ошибок: %1 · Предупреждений: %2 · Не обработано: %3</numerusform>
+                <numerusform>Скопировано: %Ln · Ошибок: %1 · Предупреждений: %2 · Не обработано: %3</numerusform>
+                <numerusform>Скопировано: %Ln · Ошибок: %1 · Предупреждений: %2 · Не обработано: %3</numerusform>
+            </translation>
         </message>
         <message>
             <source>The last available report. It stays available after the dialog closes until the next job finishes. A saved report can be loaded from the operation journal after a restart.</source>
@@ -536,9 +556,13 @@
             <source>Search…</source>
             <translation>Поиск…</translation>
         </message>
-        <message>
-            <source>Page %1 of %2 · Total: %3</source>
-            <translation>Страница %1 из %2 · Всего: %3</translation>
+        <message numerus="yes">
+            <source>Page %1 of %2 · Total: %Ln</source>
+            <translation>
+                <numerusform>Страница %1 из %2 · Всего: %Ln</numerusform>
+                <numerusform>Страница %1 из %2 · Всего: %Ln</numerusform>
+                <numerusform>Страница %1 из %2 · Всего: %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Next</source>
@@ -595,9 +619,13 @@
             <source>%1 (%2 bytes)</source>
             <translation>%1 (%2 байт)</translation>
         </message>
-        <message>
-            <source>%1 · %2 links</source>
-            <translation>%1 · ссылок: %2</translation>
+        <message numerus="yes">
+            <source>%1 · %Ln links</source>
+            <translation>
+                <numerusform>%1 · %Ln ссылка</numerusform>
+                <numerusform>%1 · %Ln ссылки</numerusform>
+                <numerusform>%1 · %Ln ссылок</numerusform>
+            </translation>
         </message>
         <message>
             <source>File</source>
@@ -971,9 +999,13 @@
             <source>Properties</source>
             <translation>Свойства</translation>
         </message>
-        <message>
-            <source>%1 of %2</source>
-            <translation>%1 из %2</translation>
+        <message numerus="yes">
+            <source>%1 of %Ln</source>
+            <translation>
+                <numerusform>%1 из %Ln</numerusform>
+                <numerusform>%1 из %Ln</numerusform>
+                <numerusform>%1 из %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Retry thumbnail</source>
@@ -998,6 +1030,18 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Original name is in use</source>
+            <translation>Исходное имя занято</translation>
+        </message>
+        <message>
+            <source>Both items were kept. Free the original name and try undo again.</source>
+            <translation>Оба объекта сохранены. Освободите исходное имя и повторите отмену.</translation>
+        </message>
+        <message>
+            <source>Try again</source>
+            <translation>Повторить</translation>
+        </message>
         <message>
             <source>Details table</source>
             <translation>Подробности таблица</translation>
@@ -1242,9 +1286,13 @@
             <source>Reading clipboard…</source>
             <translation>Чтение буфера обмена…</translation>
         </message>
-        <message>
-            <source>Paste: %1 of %2</source>
-            <translation>Вставка: %1 из %2</translation>
+        <message numerus="yes">
+            <source>Paste: %1 of %Ln</source>
+            <translation>
+                <numerusform>Вставка: %1 из %Ln</numerusform>
+                <numerusform>Вставка: %1 из %Ln</numerusform>
+                <numerusform>Вставка: %1 из %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Cancel</source>
@@ -1270,13 +1318,21 @@
             <source>Refreshing folder…</source>
             <translation>Обновление папки…</translation>
         </message>
-        <message>
-            <source>Selected: %1 of %2 · auto-refresh by polling</source>
-            <translation>Выделено: %1 из %2 · автообновление опросом</translation>
+        <message numerus="yes">
+            <source>Selected: %1 of %Ln · auto-refresh by polling</source>
+            <translation>
+                <numerusform>Выделено: %1 из %Ln · автообновление опросом</numerusform>
+                <numerusform>Выделено: %1 из %Ln · автообновление опросом</numerusform>
+                <numerusform>Выделено: %1 из %Ln · автообновление опросом</numerusform>
+            </translation>
         </message>
-        <message>
-            <source>Selected: %1 of %2</source>
-            <translation>Выделено: %1 из %2</translation>
+        <message numerus="yes">
+            <source>Selected: %1 of %Ln</source>
+            <translation>
+                <numerusform>Выделено: %1 из %Ln</numerusform>
+                <numerusform>Выделено: %1 из %Ln</numerusform>
+                <numerusform>Выделено: %1 из %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>modified %1</source>
@@ -1430,9 +1486,13 @@
             <source>View settings error details</source>
             <translation>Подробности ошибки настроек вида</translation>
         </message>
-        <message>
-            <source>Selected outside this view: %1. Actions affect visible selected items only.</source>
-            <translation>Выделено вне этого вида: %1. Действия затрагивают только видимые выделенные объекты.</translation>
+        <message numerus="yes">
+            <source>Selected outside this view: %Ln. Actions affect visible selected items only.</source>
+            <translation>
+                <numerusform>Выделено вне этого вида: %Ln. Действия затрагивают только видимые выделенные объекты.</numerusform>
+                <numerusform>Выделено вне этого вида: %Ln. Действия затрагивают только видимые выделенные объекты.</numerusform>
+                <numerusform>Выделено вне этого вида: %Ln. Действия затрагивают только видимые выделенные объекты.</numerusform>
+            </translation>
         </message>
         <message>
             <source>Clear all selection</source>
@@ -1470,9 +1530,13 @@
         <source>Close other panel: %1</source>
         <translation>Закрыть другую панель: %1</translation>
     </message>
-    <message>
-            <source>Copying %1 of %2 · Show details</source>
-            <translation>Копирование: %1 из %2 · Подробнее</translation>
+    <message numerus="yes">
+            <source>Copying %1 of %Ln · Show details</source>
+            <translation>
+                <numerusform>Копирование: %1 из %Ln · Подробнее</numerusform>
+                <numerusform>Копирование: %1 из %Ln · Подробнее</numerusform>
+                <numerusform>Копирование: %1 из %Ln · Подробнее</numerusform>
+            </translation>
         </message>
         <message>
             <source>Copy report · Show details</source>
@@ -1486,9 +1550,13 @@
             <source>Link target column</source>
             <translation>Колонка «Цель ссылки»</translation>
         </message>
-        <message>
-            <source>Processed: %1 · Not processed: %2 · Failed: %3</source>
-            <translation>Обработано: %1 · Не обработано: %2 · Ошибок: %3</translation>
+        <message numerus="yes">
+            <source>Processed: %Ln · Not processed: %1 · Failed: %2</source>
+            <translation>
+                <numerusform>Обработано: %Ln · Не обработано: %1 · Ошибок: %2</numerusform>
+                <numerusform>Обработано: %Ln · Не обработано: %1 · Ошибок: %2</numerusform>
+                <numerusform>Обработано: %Ln · Не обработано: %1 · Ошибок: %2</numerusform>
+            </translation>
         </message>
         <message numerus="yes">
             <source>Processing %n items</source>
@@ -1674,9 +1742,13 @@
 </context>
     <context>
         <name>PermanentDeleteDialog</name>
-        <message>
-            <source>%1 and %2 more</source>
-            <translation>%1 и ещё %2</translation>
+        <message numerus="yes">
+            <source>%1 and %Ln more</source>
+            <translation>
+                <numerusform>%1 и ещё %Ln</numerusform>
+                <numerusform>%1 и ещё %Ln</numerusform>
+                <numerusform>%1 и ещё %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Delete permanently?</source>
@@ -2072,9 +2144,13 @@
             <source>Previous</source>
             <translation>Предыдущий</translation>
         </message>
-        <message>
-            <source>Shown: %1 of %2</source>
-            <translation>Показано: %1 из %2</translation>
+        <message numerus="yes">
+            <source>Shown: %1 of %Ln</source>
+            <translation>
+                <numerusform>Показано: %1 из %Ln</numerusform>
+                <numerusform>Показано: %1 из %Ln</numerusform>
+                <numerusform>Показано: %1 из %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Next</source>
@@ -2120,9 +2196,13 @@
             <source>Rename</source>
             <translation>Переименование</translation>
         </message>
-        <message>
-            <source>Steps written: %1. Outcome not confirmed.</source>
-            <translation>Записано шагов: %1. Исход не подтверждён.</translation>
+        <message numerus="yes">
+            <source>Steps written: %Ln. Outcome not confirmed.</source>
+            <translation>
+                <numerusform>Записано шагов: %Ln. Исход не подтверждён.</numerusform>
+                <numerusform>Записано шагов: %Ln. Исход не подтверждён.</numerusform>
+                <numerusform>Записано шагов: %Ln. Исход не подтверждён.</numerusform>
+            </translation>
         </message>
         <message>
             <source>Recovery claim recorded before restore: %1</source>
@@ -2690,8 +2770,8 @@ Details: %2</source>
             <translation>Имя не может быть пустым, «.», «..» или содержать / и NUL.</translation>
         </message>
         <message>
-            <source>The name exceeds 255 bytes: %1 bytes, %2 characters.</source>
-            <translation>Имя длиннее 255 байт: %1 байт, %2 символов.</translation>
+            <source>The name is too long for this folder (%1 bytes, %2 characters).</source>
+            <translation>Имя слишком длинное для этой папки (%1 байт, %2 символов).</translation>
         </message>
         <message>
             <source>You do not have permission to rename items in this folder.</source>
@@ -2907,8 +2987,24 @@ Details: %2</source>
     <context>
         <name>BatchRenameDialog</name>
         <message>
-            <source>The resulting name exceeds 255 bytes.</source>
-            <translation>Полученное имя длиннее 255 байт.</translation>
+            <source>Undo move</source>
+            <translation>Отменить перемещение</translation>
+        </message>
+        <message>
+            <source>Restoring names after interruption…</source>
+            <translation>Восстанавливаем имена после прерывания…</translation>
+        </message>
+        <message>
+            <source>Verifying changes…</source>
+            <translation>Проверяем изменения…</translation>
+        </message>
+        <message>
+            <source>Undoing changes — %1%</source>
+            <translation>Отменяем изменения — %1%</translation>
+        </message>
+        <message>
+            <source>The resulting name exceeds the folder’s byte limit.</source>
+            <translation>Полученное имя превышает лимит папки в байтах.</translation>
         </message>
         <message>
             <source>Remove bidirectional controls from the name.</source>
@@ -3058,9 +3154,13 @@ Details: %2</source>
             <source>Exclude conflicting items</source>
             <translation>Исключить конфликтующие объекты</translation>
         </message>
-        <message>
-            <source>%1 items · %2 unchanged · %3 conflicts</source>
-            <translation>Объектов: %1 · без изменений: %2 · конфликтов: %3</translation>
+        <message numerus="yes">
+            <source>%Ln items · %1 unchanged · %2 conflicts</source>
+            <translation>
+                <numerusform>Объектов: %Ln · без изменений: %1 · конфликтов: %2</numerusform>
+                <numerusform>Объектов: %Ln · без изменений: %1 · конфликтов: %2</numerusform>
+                <numerusform>Объектов: %Ln · без изменений: %1 · конфликтов: %2</numerusform>
+            </translation>
         </message>
         <message>
             <source>All renames were undone.</source>
@@ -3082,9 +3182,13 @@ Details: %2</source>
             <source>Previous</source>
             <translation>Назад</translation>
         </message>
-        <message>
-            <source>Page %1 of %2</source>
-            <translation>Страница %1 из %2</translation>
+        <message numerus="yes">
+            <source>Page %1 of %Ln</source>
+            <translation>
+                <numerusform>Страница %1 из %Ln</numerusform>
+                <numerusform>Страница %1 из %Ln</numerusform>
+                <numerusform>Страница %1 из %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Next</source>
@@ -3117,6 +3221,34 @@ Details: %2</source>
     </context>
     <context>
         <name>BatchUndoBar</name>
+        <message>
+            <source>Undo move</source>
+            <translation>Отменить перемещение</translation>
+        </message>
+        <message>
+            <source>Item moved.</source>
+            <translation>Объект перемещён.</translation>
+        </message>
+        <message>
+            <source>Restoring names after interruption…</source>
+            <translation>Восстанавливаем имена после прерывания…</translation>
+        </message>
+        <message>
+            <source>Verifying changes…</source>
+            <translation>Проверяем изменения…</translation>
+        </message>
+        <message>
+            <source>Undoing changes — %1%</source>
+            <translation>Отменяем изменения — %1%</translation>
+        </message>
+        <message>
+            <source>Stopping undo…</source>
+            <translation>Останавливаем отмену…</translation>
+        </message>
+        <message>
+            <source>Stop undo</source>
+            <translation>Остановить отмену</translation>
+        </message>
         <message>
             <source>Dismiss</source>
             <translation>Скрыть</translation>
@@ -3199,9 +3331,13 @@ Details: %2</source>
     </context>
     <context>
         <name>SearchDialog</name>
-        <message>
-            <source>Search incomplete. Access denied for %1 items.</source>
-            <translation>Поиск выполнен частично. Нет доступа к объектам (%1).</translation>
+        <message numerus="yes">
+            <source>Search incomplete. Access denied for %Ln items.</source>
+            <translation>
+                <numerusform>Поиск не завершён. Нет доступа к %Ln объекту.</numerusform>
+                <numerusform>Поиск не завершён. Нет доступа к %Ln объектам.</numerusform>
+                <numerusform>Поиск не завершён. Нет доступа к %Ln объектам.</numerusform>
+            </translation>
         </message>
         <message>
             <source>Recent files</source>
@@ -3283,13 +3419,21 @@ Details: %2</source>
             <source>This folder is excluded from search.</source>
             <translation>Эта папка исключена из поиска.</translation>
         </message>
-        <message>
-            <source>Search limit reached. Checked %1 entries, found %2, errors: %3.</source>
-            <translation>Достигнут предел поиска. Проверено %1, найдено %2, ошибок %3.</translation>
+        <message numerus="yes">
+            <source>Search limit reached. Checked %Ln entries, found %1, errors: %2.</source>
+            <translation>
+                <numerusform>Достигнут предел поиска. Проверено %Ln, найдено %1, ошибок %2.</numerusform>
+                <numerusform>Достигнут предел поиска. Проверено %Ln, найдено %1, ошибок %2.</numerusform>
+                <numerusform>Достигнут предел поиска. Проверено %Ln, найдено %1, ошибок %2.</numerusform>
+            </translation>
         </message>
-        <message>
-            <source>Search incomplete. Checked %1 entries, errors: %2.</source>
-            <translation>Поиск выполнен частично. Проверено %1, ошибок %2.</translation>
+        <message numerus="yes">
+            <source>Search incomplete. Checked %Ln entries, errors: %1.</source>
+            <translation>
+                <numerusform>Поиск выполнен частично. Проверено %Ln, ошибок %1.</numerusform>
+                <numerusform>Поиск выполнен частично. Проверено %Ln, ошибок %1.</numerusform>
+                <numerusform>Поиск выполнен частично. Проверено %Ln, ошибок %1.</numerusform>
+            </translation>
         </message>
         <message>
             <source>Delete index</source>
@@ -3334,17 +3478,25 @@ Details: %2</source>
             <source>Sent to device: %1 of %2</source>
             <translation>Отправлено на устройство: %1 из %2</translation>
         </message>
-        <message>
-            <source>Files sent: %1 · Folder: %2</source>
-            <translation>Отправлено файлов: %1 · Папка: %2</translation>
+        <message numerus="yes">
+            <source>Files sent: %Ln · Folder: %1</source>
+            <translation>
+                <numerusform>Отправлено файлов: %Ln · Папка: %1</numerusform>
+                <numerusform>Отправлено файлов: %Ln · Папка: %1</numerusform>
+                <numerusform>Отправлено файлов: %Ln · Папка: %1</numerusform>
+            </translation>
         </message>
         <message>
             <source>Transfer not confirmed. Check the HICS folder on the device before retrying.</source>
             <translation>Передача не подтверждена. Перед повтором проверьте папку HICS на устройстве.</translation>
         </message>
-        <message>
-            <source>Send files (%1)</source>
-            <translation>Отправить файлы (%1)</translation>
+        <message numerus="yes">
+            <source>Send files (%Ln)</source>
+            <translation>
+                <numerusform>Отправить файлы (%Ln)</numerusform>
+                <numerusform>Отправить файлы (%Ln)</numerusform>
+                <numerusform>Отправить файлы (%Ln)</numerusform>
+            </translation>
         </message>
         <message>
             <source>This device does not support moving files.</source>
@@ -3362,9 +3514,13 @@ Details: %2</source>
             <source>Read-only MTP import. Moving and renaming objects on the device are unavailable.</source>
             <translation>MTP работает в режиме импорта. Перемещение и переименование файлов на устройстве недоступны.</translation>
         </message>
-        <message>
-            <source>JPEG files saved: %1 of %2</source>
-            <translation>Сохранено файлов JPEG: %1 из %2</translation>
+        <message numerus="yes">
+            <source>JPEG files saved: %1 of %Ln</source>
+            <translation>
+                <numerusform>Сохранено файлов JPEG: %1 из %Ln</numerusform>
+                <numerusform>Сохранено файлов JPEG: %1 из %Ln</numerusform>
+                <numerusform>Сохранено файлов JPEG: %1 из %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Import all JPEG files</source>
@@ -3466,9 +3622,13 @@ Details: %2</source>
             <source>Importing file 1 of 1 · %1 of %2</source>
             <translation>Импорт файла 1 из 1 · %1 из %2</translation>
         </message>
-        <message>
-            <source>MTP · Read-only import · %1 files</source>
-            <translation>MTP · Только чтение · Файлов: %1</translation>
+        <message numerus="yes">
+            <source>MTP · Read-only import · %Ln files</source>
+            <translation>
+                <numerusform>MTP · Только импорт · %Ln файл</numerusform>
+                <numerusform>MTP · Только импорт · %Ln файла</numerusform>
+                <numerusform>MTP · Только импорт · %Ln файлов</numerusform>
+            </translation>
         </message>
         <message>
             <source>Camera import is unavailable. Use Open to connect through GVfs.</source>
@@ -3910,9 +4070,13 @@ Details: %2</source>
             <source>Signed SMB connection</source>
             <translation>SMB · подпись включена</translation>
         </message>
-        <message>
-            <source>Unrecognized entries: %1</source>
-            <translation>Нераспознанных записей: %1</translation>
+        <message numerus="yes">
+            <source>Unrecognized entries: %Ln</source>
+            <translation>
+                <numerusform>Нераспознанных записей: %Ln</numerusform>
+                <numerusform>Нераспознанных записей: %Ln</numerusform>
+                <numerusform>Нераспознанных записей: %Ln</numerusform>
+            </translation>
         </message>
         <message>
             <source>Access to the shared file was denied.</source>

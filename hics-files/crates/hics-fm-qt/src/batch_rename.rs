@@ -15,6 +15,8 @@ mod qobject {
         #[qproperty(QString, preview_json, cxx_name = "previewJson", READ, NOTIFY)]
         #[qproperty(bool, can_apply, cxx_name = "canApply", READ, NOTIFY)]
         #[qproperty(bool, can_undo, cxx_name = "canUndo", READ, NOTIFY)]
+        #[qproperty(i32, undo_percent, cxx_name = "undoPercent", READ, NOTIFY)]
+        #[qproperty(bool, move_undo, cxx_name = "moveUndo", READ, NOTIFY)]
         type BatchRenameModel = super::BatchRenameModelRust;
         #[qinvokable]
         fn begin(self: Pin<&mut BatchRenameModel>, sources: QString);
@@ -31,6 +33,9 @@ mod qobject {
         fn reset(self: Pin<&mut BatchRenameModel>);
         #[qinvokable]
         fn cancel(self: Pin<&mut BatchRenameModel>);
+        #[qsignal]
+        #[cxx_name = "moveConflict"]
+        fn move_conflict(self: Pin<&mut BatchRenameModel>, path: QString);
         #[qsignal]
         #[cxx_name = "directoryChanged"]
         fn directory_changed(self: Pin<&mut BatchRenameModel>, directory: QString);
@@ -68,6 +73,10 @@ pub struct BatchRenameModelRust {
     can_undo: bool,
     frozen: Arc<Vec<Frozen>>,
     entries: Vec<BatchRenameEntry>,
+    // -1 idle, -2 compensating. 100 waits for durable sync.
+    undo_percent: i32,
+    move_undo: bool,
+    lookup: u64,
     undo_id: Option<OpId>,
     cancellation: CancellationToken,
     preparing: bool,
@@ -85,6 +94,9 @@ impl Default for BatchRenameModelRust {
             can_undo: false,
             frozen: Arc::new(Vec::new()),
             entries: Vec::new(),
+            undo_percent: -1,
+            move_undo: false,
+            lookup: 0,
             undo_id: None,
             cancellation: CancellationToken::new(),
             preparing: false,
@@ -100,6 +112,8 @@ impl Drop for BatchRenameModelRust {
 }
 impl qobject::BatchRenameModel {
     fn publish(mut self: Pin<&mut Self>) {
+        self.as_mut().move_undo_changed();
+        self.as_mut().undo_percent_changed();
         self.as_mut().busy_changed();
         self.as_mut().error_changed();
         self.as_mut().revision_changed();
@@ -265,26 +279,45 @@ impl qobject::BatchRenameModel {
         }
         self.as_mut().run(false);
     }
-    fn restore_undo(self: Pin<&mut Self>) {
+    fn restore_undo(mut self: Pin<&mut Self>) {
+        let lookup = self.rust().lookup.wrapping_add(1);
+        self.as_mut().rust_mut().lookup = lookup;
         let Some(runtime) = crate::RUNTIME.get() else { return };
         let qt = self.qt_thread();
         let revision = self.rust().revision;
-        runtime.spawn_blocking(move || {
-            let Ok(path) = crate::operations::journal_path() else { return };
-            let Ok(Some(id)) = hics_fm_ops::Journal::latest_batch(&path) else { return };
+        runtime.spawn(async move {
+            let current = if let Some(engine) = crate::operations::active_engine() {
+                let Ok(value) = engine.latest_undo().await else { return };
+                value
+            } else {
+                let Ok(Ok(value)) = tokio::task::spawn_blocking(|| {
+                    let path = crate::operations::journal_path()?;
+                    if let Some(id) = hics_fm_ops::Journal::latest_move(&path)? {
+                        return Ok::<_, hics_fm_ops::JournalError>(Some((id, true)));
+                    }
+                    Ok(hics_fm_ops::Journal::latest_batch(&path)?.map(|id| (id, false)))
+                })
+                .await
+                else {
+                    return;
+                };
+                value
+            };
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().revision != revision
                     || model.rust().busy
-                    || model.rust().undo_id.is_some()
+                    || model.rust().lookup != lookup
                 {
                     return;
                 }
                 {
                     let mut rust = model.as_mut().rust_mut();
-                    rust.undo_id = Some(id);
-                    rust.can_undo = true;
+                    rust.undo_id = current.map(|(id, _)| id);
+                    rust.move_undo = current.is_some_and(|(_, moved)| moved);
+                    rust.can_undo = current.is_some();
                 }
+                model.as_mut().move_undo_changed();
                 model.as_mut().can_undo_changed();
             });
         });
@@ -301,12 +334,14 @@ impl qobject::BatchRenameModel {
         };
         let entries = self.rust().entries.clone();
         let op = self.rust().undo_id;
+        let moving = undo && self.rust().move_undo;
         let context = OpContext::new(DirGeneration(0));
         {
             let mut rust = self.as_mut().rust_mut();
             rust.cancellation = context.cancellation.clone();
             rust.busy = true;
             rust.applying = true;
+            rust.undo_percent = if undo { 0 } else { -1 };
             rust.can_apply = false;
             rust.error = QString::default();
         }
@@ -315,20 +350,42 @@ impl qobject::BatchRenameModel {
         runtime.spawn(async move {
             let result = async {
                 let engine = crate::operations::engine().await?;
-                if undo {
-                    engine
-                        .undo_batch(
-                            op.ok_or_else(|| {
-                                hics_fm_ops::OperationError::Worker(
-                                    "No batch operation to undo".into(),
-                                )
-                            })?,
-                            context,
-                        )
-                        .await
+                if moving {
+                    let id=op.ok_or_else(||hics_fm_ops::OperationError::Worker("missing move receipt".into()))?;
+                    let (receipt,source)=engine.undo_move(id,context).await?;
+                    return Ok((receipt.op,vec![source,receipt.target]));
+                }
+                let receipt=if undo {
+                    let id=op.ok_or_else(||hics_fm_ops::OperationError::Worker("No batch operation to undo".into()))?;
+                    let (tx,mut rx)=tokio::sync::watch::channel(hics_fm_ops::BatchProgress::default());
+                    let work=engine.undo_batch_observed(id,context,tx);
+                    tokio::pin!(work);
+                    let mut last=0;
+                    loop {
+                        tokio::select! {
+                            result=&mut work=>break result,
+                            changed=rx.changed()=>{
+                                if changed.is_err(){break work.await;}
+                                let progress=*rx.borrow_and_update();
+                                let percent=if progress.rollback {-2} else {
+                                    i32::try_from(progress.done.saturating_mul(100)/progress.total.max(1)).unwrap_or(100).min(100)
+                                };
+                                if last==percent {continue;}
+                                last=percent;
+                                let _=qt.queue(move |mut model|{
+                                    crate::require_gui_thread();
+                                    if model.rust().applying && model.rust().undo_id==Some(id) {
+                                        model.as_mut().rust_mut().undo_percent=percent;
+                                        model.undo_percent_changed();
+                                    }
+                                });
+                            }
+                        }
+                    }
                 } else {
                     engine.rename_batch(entries, context).await
-                }
+                }?;
+                Ok((receipt.op,receipt.entries.into_iter().map(|e|e.source).collect::<Vec<_>>()))
             }
             .await;
             let _ = qt.queue(move |mut model| {
@@ -337,18 +394,20 @@ impl qobject::BatchRenameModel {
                     let mut rust = model.as_mut().rust_mut();
                     rust.busy = false;
                     rust.applying = false;
+                    rust.undo_percent = -1;
                 }
                 match result {
-                    Ok(receipt) => {
+                    Ok((receipt_id,paths)) => {
                         let mut directories = BTreeSet::new();
-                        for entry in &receipt.entries {
-                            if let Ok((parent, _)) = split(&entry.source) {
+                        for path in &paths {
+                            if let Ok((parent, _)) = split(path) {
                                 directories.insert(parent.to_string());
                             }
                         }
                         {
                             let mut rust = model.as_mut().rust_mut();
-                            rust.undo_id = if undo { None } else { Some(receipt.op) };
+                            rust.move_undo=false;
+                            rust.undo_id = if undo { None } else { Some(receipt_id) };
                             rust.can_undo = !undo;
                             rust.entries.clear();
                             rust.preview_json = QString::from(if undo {
@@ -360,6 +419,10 @@ impl qobject::BatchRenameModel {
                         for directory in directories {
                             model.as_mut().directory_changed(QString::from(&directory));
                         }
+                    },
+                    Err(hics_fm_ops::OperationError::Backend(hics_fm_vfs::VfsError::Io{source,uri:Some(path)}))
+                        if moving && source.kind()==std::io::ErrorKind::AlreadyExists=>{
+                        model.as_mut().move_conflict(QString::from(&path.to_string()));
                     },
                     Err(hics_fm_ops::OperationError::Backend(
                         hics_fm_vfs::VfsError::SourceChanged { uri },
@@ -400,6 +463,7 @@ async fn prepare(
     let mut context = context;
     context.cancellation = cancellation;
     let mut frozen = Vec::with_capacity(sources.len());
+    let mut limits = std::collections::HashMap::new();
     for source in sources {
         context.check().map_err(|e| e.to_string())?;
         let expected = source
@@ -420,7 +484,21 @@ async fn prepare(
         let parent_identity = parent_meta.local_identity.ok_or("Parent identity unavailable")?;
         let parent_name =
             parent.local_bytes().rsplit(|byte| *byte == b'/').next().unwrap_or_default().to_vec();
+        let max_name_bytes = if let Some(&value) = limits.get(&parent) {
+            value
+        } else {
+            let value = LocalBackend
+                .filesystem_space(&parent, context.child())
+                .await
+                .map_err(|e| e.to_string())?
+                .max_name_bytes
+                .and_then(|v| usize::try_from(v).ok())
+                .unwrap_or(usize::MAX);
+            limits.insert(parent.clone(), value);
+            value
+        };
         let item = BatchRenameItem {
+            max_name_bytes,
             name,
             parent_key: parent.local_bytes().to_vec(),
             parent_name,
@@ -582,6 +660,7 @@ mod tests {
                     expected: identity,
                     parent_identity: identity,
                     item: BatchRenameItem {
+                        max_name_bytes: 255,
                         name: EntryName::new(name.as_bytes().to_vec())?,
                         parent_key: parent.local_bytes().to_vec(),
                         parent_name: b"fixture".to_vec(),

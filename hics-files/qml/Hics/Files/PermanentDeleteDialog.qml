@@ -23,7 +23,7 @@ Dialog {
     readonly property string summary: {
         if (count === 0) return ""
         const listed = names.slice(0, 5).map(name => Format.displayName(name)).join(", ")
-        return count > 5 ? qsTr("%1 and %2 more").arg(listed).arg(Format.number(count - 5)) : listed
+        return count > 5 ? qsTr("%1 and %Ln more", "", Number(count - 5) || 0).arg(listed) : listed
     }
 
     parent: Overlay.overlay

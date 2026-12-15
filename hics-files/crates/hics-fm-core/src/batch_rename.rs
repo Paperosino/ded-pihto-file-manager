@@ -6,6 +6,8 @@ use std::collections::{HashMap, HashSet};
 #[derive(Clone, Debug)]
 /// One selected entry; callers supply display order and metadata.
 pub struct BatchRenameItem {
+    /// Parent-specific byte limit, including generated collision suffixes.
+    pub max_name_bytes: usize,
     /// Raw source entry name.
     pub name: EntryName,
     /// Opaque raw parent identity, matching occupied-entry keys.
@@ -349,14 +351,14 @@ fn candidate(
         },
         RenameScope::Both => joined = output,
     }
-    checked_target(joined)
+    checked_target(joined, item.max_name_bytes)
 }
 
 // Apply the same local component policy to expanded patterns and generated
 // collision suffixes. The backend still has the final say on filesystem limits.
-fn checked_target(bytes: Vec<u8>) -> Result<EntryName, String> {
-    if bytes.len() > 255 {
-        return Err("name exceeds 255 bytes".into());
+fn checked_target(bytes: Vec<u8>, max_name_bytes: usize) -> Result<EntryName, String> {
+    if bytes.len() > max_name_bytes {
+        return Err("name exceeds directory limit".into());
     }
     let name = EntryName::new(bytes).map_err(|e| e.to_string())?;
     if name.contains_bidi_controls() {
@@ -549,7 +551,7 @@ pub fn preview_batch_rename(
                 }
                 let key = (item.parent_key.clone(), bytes.clone());
                 if !reserved.contains(&key) && !claimed.contains(&key) {
-                    match checked_target(bytes) {
+                    match checked_target(bytes, item.max_name_bytes) {
                         Ok(new) => {
                             row.new = Some(new);
                             claimed.insert(key.clone());
@@ -595,6 +597,30 @@ pub fn preview_batch_rename(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn limits_belong_to_the_parent_and_include_suffix_bytes() -> TestResult {
+        let mut short = item(b"a.txt")?;
+        short.max_name_bytes = 7;
+        let mut long = item(b"b.txt")?;
+        long.max_name_bytes = 8;
+        long.parent_key = b"other".to_vec();
+        let spec = BatchRenameSpec { pattern: "яя".into(), ..Default::default() };
+        let rows = preview_batch_rename(&[short, long], &spec, &[])?.rows;
+        assert_eq!(rows[0].verdict, BatchVerdict::Error, "8 bytes do not fit the first directory");
+        assert_eq!(new(&rows[1])?, "яя.txt".as_bytes(), "same target fits second directory");
+        let mut x = item(b"a")?;
+        x.max_name_bytes = 4;
+        let mut y = item(b"b")?;
+        y.max_name_bytes = 4;
+        let spec = BatchRenameSpec {
+            pattern: "x".into(),
+            conflict_strategy: ConflictStrategy::Suffix,
+            ..Default::default()
+        };
+        let rows = preview_batch_rename(&[x, y], &spec, &[])?.rows;
+        assert_eq!(rows[1].verdict, BatchVerdict::Error, "generated x (2) needs five bytes");
+        Ok(())
+    }
     #[test]
     fn generated_names_and_suffixes_obey_byte_budget() -> TestResult {
         for (pattern, valid) in
@@ -649,6 +675,7 @@ mod tests {
     type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
     fn item(name: &[u8]) -> TestResult<BatchRenameItem> {
         Ok(BatchRenameItem {
+            max_name_bytes: 255,
             name: EntryName::new(name.to_vec())?,
             parent_key: b"parent-key".to_vec(),
             parent_name: b"folder".to_vec(),

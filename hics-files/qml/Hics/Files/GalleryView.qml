@@ -343,7 +343,7 @@ FocusScope {
                         Label {
                             Layout.fillWidth: true
                             visible: !gallery.metadataBesidePreview
-                            text: gallery.currentIndex >= 0 ? qsTr("%1 of %2").arg(Format.number(gallery.currentIndex + 1)).arg(Format.number(gallery.directoryModel.count)) : ""
+                            text: gallery.currentIndex >= 0 ? qsTr("%1 of %Ln", "", Number(gallery.directoryModel.count) || 0).arg(Format.number(gallery.currentIndex + 1)) : ""
                             wrapMode: Text.Wrap
                             color: Theme.mOnSurfaceVariant
                         }
@@ -425,7 +425,7 @@ FocusScope {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 visible: gallery.metadataBesidePreview && !gallery.renameActionsActive
-                text: gallery.currentIndex >= 0 ? qsTr("%1 of %2").arg(Format.number(gallery.currentIndex + 1)).arg(Format.number(gallery.directoryModel.count)) : ""
+                text: gallery.currentIndex >= 0 ? qsTr("%1 of %Ln", "", Number(gallery.directoryModel.count) || 0).arg(Format.number(gallery.currentIndex + 1)) : ""
                 color: Theme.mOnSurfaceVariant
             }
         }

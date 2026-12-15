@@ -124,3 +124,101 @@ async fn mixed_refresh_preserves_each_slot_and_checks_listing_limits()
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn name_limit_matches_the_last_accepted_component() -> Result<(), Box<dyn std::error::Error>>
+{
+    let root = tempfile::tempdir()?;
+    let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_encoded_bytes())?;
+    let space = LocalBackend.filesystem_space(&uri, OpContext::new(DirGeneration(1))).await?;
+    let n = usize::try_from(space.max_name_bytes.ok_or("expected a finite local NAME_MAX")?)?;
+    assert!((1..=4096).contains(&n), "unexpected component limit {n}");
+    fs::write(root.path().join("a".repeat(n)), b"ok")?;
+    let err = fs::write(root.path().join("b".repeat(n + 1)), b"no")
+        .err()
+        .ok_or("oversize component must be refused")?;
+    assert_eq!(err.raw_os_error(), Some(libc::ENAMETOOLONG), "expected failure at {} bytes", n + 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn directory_listing_count_and_recursive_allocation_have_separate_semantics()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let dir = root.path().join("folder.png");
+    fs::create_dir(&dir)?;
+    for i in 0..5 {
+        fs::create_dir(dir.join(i.to_string()))?;
+    }
+    let file = dir.join("data");
+    fs::write(&file, vec![1; 1_000_000])?;
+    for i in 1..100 {
+        fs::hard_link(&file, dir.join(format!("alias-{i}")))?;
+    }
+    let uri =
+        |path: &std::path::Path| Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes());
+    let cx = || OpContext::new(DirGeneration(1));
+    let mut options = ListOptions::default();
+    options.stat_all = true;
+    let mut stream = LocalBackend.list(&uri(root.path())?, options, cx())?;
+    let mut rows = Vec::new();
+    while let Some(batch) = stream.next().await {
+        rows.extend(batch?.entries);
+    }
+    stream.close().await?;
+    assert_eq!(rows.len(), 1, "listing must not expand nested files");
+    assert_eq!(
+        rows[0].size,
+        Some(dir.metadata()?.len()),
+        "directory stat must not include child bytes"
+    );
+    assert_eq!(
+        LocalBackend.count_entries(&uri(&dir)?, cx()).await?,
+        105,
+        "count entries, not hardlink or subdirectory count"
+    );
+    let tally = LocalBackend.directory_size(&uri(&dir)?, cx()).await?;
+    assert_eq!(
+        tally.duplicates(),
+        99,
+        "each extra hardlink must be counted exactly once as duplicate"
+    );
+    let directory_bytes = (0..5)
+        .map(|i| dir.join(i.to_string()).metadata().map(|m| m.len()))
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .sum::<u64>();
+    assert_eq!(tally.logical(), 1_000_000 + directory_bytes, "one payload plus directory entries");
+    Ok(())
+}
+
+#[tokio::test]
+async fn link_loop_and_forty_hop_boundary_use_kernel_resolution()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let path = |i: usize| root.path().join(i.to_string());
+    let stat = |i: usize| -> Result<_, Box<dyn std::error::Error>> {
+        let u = Uri::from_absolute_bytes(path(i).as_os_str().as_encoded_bytes())?;
+        Ok(LocalBackend.stat(
+            &u,
+            Follow::Follow,
+            StatSync::Refresh,
+            OpContext::new(DirGeneration(1)),
+        ))
+    };
+    fs::write(path(41), b"end")?;
+    for i in 0..41 {
+        symlink(path(i + 1), path(i))?;
+    }
+    assert_eq!(stat(1)?.await?.size, Some(3), "exactly forty hops must succeed");
+    symlink(path(43), path(42))?;
+    symlink(path(42), path(43))?;
+    for i in [0, 42] {
+        let result = stat(i)?.await;
+        assert!(
+            matches!(&result,Err(VfsError::Io{source,..}) if source.raw_os_error()==Some(libc::ELOOP)),
+            "expected ELOOP for chain {i}, got {result:?}"
+        );
+    }
+    Ok(())
+}

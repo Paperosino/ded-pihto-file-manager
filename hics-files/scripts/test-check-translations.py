@@ -2,7 +2,10 @@
 """Narrow regression fixtures for catalog integrity; not an lrelease replacement."""
 import importlib.util
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
 import unittest
 
 spec = importlib.util.spec_from_file_location("check_translations", Path(__file__).with_name("check-translations.py"))
@@ -28,6 +31,32 @@ class CatalogGateTests(unittest.TestCase):
             problems = []
             gate.check_catalog(path, "", problems)
             return problems
+
+    def test_live_qml_lookup_keys_and_counter_forms(self):
+        root = Path(__file__).resolve().parents[1]
+        tool = shutil.which("lupdate6") or shutil.which("lupdate", path="/usr/lib/qt6/bin")
+        self.assertIsNotNone(tool, "Qt 6 lupdate is required to verify QML translations")
+
+        def keys(path):
+            return {(context.findtext("name"), msg.findtext("source"),
+                     msg.findtext("comment", ""), msg.get("numerus", "no"))
+                    for context in ET.parse(path).iter("context")
+                    for msg in context.findall("message")}
+
+        with tempfile.TemporaryDirectory(dir="/var/tmp/dpfm", prefix="catalog-test-") as directory:
+            generated = Path(directory) / "qml.ts"
+            subprocess.run([tool, root / "qml/Hics/Files", "-extensions", "qml",
+                            "-locations", "none", "-no-obsolete", "-ts", generated],
+                           check=True, capture_output=True, timeout=30)
+            actual = keys(generated)
+        self.assertTrue(actual, "empty extraction cannot validate the application")
+        for language in ("en", "ru"):
+            missing = actual - keys(root / f"i18n/hics-files_{language}.ts")
+            self.assertFalse(missing, f"{language} missing QML lookup keys {sorted(missing)}")
+        for context, source, _, numerus in actual:
+            if source.startswith(("Selected:", "Processed", "Page ", "Tree steps completed:",
+                                  "Sources checked:", "Items:", "Remaining name conflicts:")):
+                self.assertEqual(numerus, "yes", f"{context} counter lost plural forms: {source}")
 
     def test_glossary(self):
         for source, wrong in (("Open folder", "Открыть каталог"), ("Copy…", "Скопировать…"),

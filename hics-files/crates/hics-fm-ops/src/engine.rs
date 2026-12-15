@@ -17,14 +17,16 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio::sync::{Mutex, Semaphore};
+mod move_undo;
 #[path = "retirement.rs"]
 mod retirement;
+use move_undo::MoveMode;
 pub use retirement::{
     RetainedSourceAnchor, RetainedSourcePage, RetainedSourceRestore, RetainedSourceRestoreRequest,
     RetainedSourceReview, RetirementExecutionError, RetirementReview, inspect_retained_source_file,
 };
 pub(crate) mod batch;
-pub use batch::{BatchRenameEntry, BatchRenameReceipt};
+pub use batch::{BatchProgress, BatchRenameEntry, BatchRenameReceipt};
 const RUNNING: u32 = 4;
 
 /// Single-object namespace intent. No replacement, recursive mkdir, or implicit shell.
@@ -256,6 +258,14 @@ impl OperationEngine {
         mutation: Mutation,
         context: OpContext,
     ) -> Result<Receipt, OperationError> {
+        self.execute_mode(mutation, context, MoveMode::Ordinary).await
+    }
+    async fn execute_mode(
+        &self,
+        mutation: Mutation,
+        context: OpContext,
+        mode: MoveMode,
+    ) -> Result<Receipt, OperationError> {
         let context = context.child();
         let guard = CancelOnDrop(context.clone());
         self.ready()?;
@@ -270,7 +280,7 @@ impl OperationEngine {
         let (sender, receiver) = tokio::sync::oneshot::channel();
         tokio::spawn(async move {
             let (_queued, _running) = (queued, running);
-            let result = engine.run(mutation, context).await;
+            let result = engine.run(mutation, context, mode).await;
             drop(engine);
             drop((_queued, _running));
             let _ = sender.send(result);
@@ -397,7 +407,12 @@ impl OperationEngine {
         }
         result
     }
-    async fn run(&self, mutation: Mutation, context: OpContext) -> Result<Receipt, OperationError> {
+    async fn run(
+        &self,
+        mutation: Mutation,
+        mut context: OpContext,
+        mode: MoveMode,
+    ) -> Result<Receipt, OperationError> {
         self.ready()?;
         context.check()?;
         let (source, target, kind) = match &mutation {
@@ -466,6 +481,7 @@ impl OperationEngine {
         }
         context.check()?;
         self.ready()?;
+        let move_parents = self.prepare_move(&mode, source.as_ref(), &target, &mut context).await?;
         let source_metadata = if let Some(source) = &source {
             Some(
                 self.0
@@ -572,7 +588,15 @@ impl OperationEngine {
             .journal(move |journal| {
                 admission_context.check()?;
                 let op = OpId::new()?;
-                let begin = Event::new(
+                if let MoveMode::Inverse { op, .. } = mode {
+                    if journal.last_move()?.map(|plan| plan.op) != Some(op) {
+                        return Err(VfsError::InvalidInput(
+                            "move no longer at journal head".into(),
+                        )
+                        .into());
+                    }
+                }
+                let mut begin = Event::new(
                     op,
                     EventKind::Begin {
                         copy: copy_policy,
@@ -587,6 +611,7 @@ impl OperationEngine {
                         target: begin_target.clone(),
                     },
                 )?;
+                begin.move_parents = move_parents.map(Box::new);
                 let step = Event::new(
                     op,
                     EventKind::StepDone {

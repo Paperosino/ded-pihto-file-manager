@@ -171,13 +171,6 @@ impl qobject::FolderModel {
             .as_ref()
             .map(|target| target.parent.clone())
             .unwrap_or_else(|| scope.clone());
-        if name.as_bytes().len() > 255 {
-            self.set_creation_error(message(
-                codes::ENTRY_NAME_TOO_LONG,
-                &[&name.as_bytes().len().to_string(), &name.display().chars().count().to_string()],
-            ));
-            return;
-        }
         let target = match child_uri(&parent, &name) {
             Ok(uri) => uri,
             Err(error) => {
@@ -208,7 +201,18 @@ impl qobject::FolderModel {
             // Preserve exactly the namespace operands passed to the worker.
             let committed_rename =
                 source.as_ref().map(|(source, _)| (source.clone(), target.clone()));
-            let result = if file {
+            let limit = hics_fm_backend_local::LocalBackend
+                .filesystem_space(&parent, context.child())
+                .await
+                .ok()
+                .and_then(|space| space.max_name_bytes)
+                .and_then(|v| usize::try_from(v).ok());
+            let result = if limit.is_some_and(|bytes| name.as_bytes().len() > bytes) {
+                Err(hics_fm_ops::OperationError::Backend(VfsError::Io {
+                    source: std::io::Error::from_raw_os_error(libc::ENAMETOOLONG),
+                    uri: Some(target),
+                }))
+            } else if file {
                 crate::operations::create_file(target, context).await
             } else {
                 crate::operations::execute(source, target, context).await
@@ -221,6 +225,15 @@ impl qobject::FolderModel {
                 let error =
                     match &result {
                         Ok(_) => QString::default(),
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::Io {
+                            source, ..
+                        })) if source.raw_os_error() == Some(libc::ENAMETOOLONG) => message(
+                            codes::ENTRY_NAME_TOO_LONG,
+                            &[
+                                &name.as_bytes().len().to_string(),
+                                &name.display().chars().count().to_string(),
+                            ],
+                        ),
                         Err(hics_fm_ops::OperationError::Backend(VfsError::Io {
                             source, ..
                         })) if source.kind() == std::io::ErrorKind::AlreadyExists => {

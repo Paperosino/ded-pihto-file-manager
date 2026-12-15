@@ -1792,9 +1792,13 @@
    "source": "docs/spec/05-async-runtime.md",
    "line": 131,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Cooperative worker cancellation keeps live calls bounded by worker permits, discards late read results and observes the actual outcome of admitted mutations. Repeated token cancellation has no second cleanup."
+   ],
+   "verification_evidence": [
+    "double_cancel_drops_late_value_after_worker_finishes_once, cancellation_after_commit_does_not_hide_success, cancellation_and_drop_while_worker_is_queued and seven 10000-task waves. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ASY-012",
@@ -1810,18 +1814,26 @@
    "source": "docs/spec/05-async-runtime.md",
    "line": 133,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Cooperative worker cancellation keeps live calls bounded by worker permits, discards late read results and observes the actual outcome of admitted mutations. Repeated token cancellation has no second cleanup."
+   ],
+   "verification_evidence": [
+    "double_cancel_drops_late_value_after_worker_finishes_once, cancellation_after_commit_does_not_hide_success, cancellation_and_drop_while_worker_is_queued and seven 10000-task waves. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ASY-014",
    "source": "docs/spec/05-async-runtime.md",
    "line": 134,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Cooperative worker cancellation keeps live calls bounded by worker permits, discards late read results and observes the actual outcome of admitted mutations. Repeated token cancellation has no second cleanup."
+   ],
+   "verification_evidence": [
+    "double_cancel_drops_late_value_after_worker_finishes_once, cancellation_after_commit_does_not_hide_success, cancellation_and_drop_while_worker_is_queued and seven 10000-task waves. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ASY-020",
@@ -1880,9 +1892,13 @@
    "source": "docs/spec/05-async-runtime.md",
    "line": 214,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "run_gui scopes the lifetime of the Qt application. Startup waits precede construction and the bounded shutdown sequence runs after destruction even for GUI errors. One two-second budget covers watches, operations, preferences and runtime."
+   ],
+   "verification_evidence": [
+    "Reviewed run_gui and Qt callbacks. Repeated smoke application exits including restartUndo. No block_on in the Qt callback layer. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ASY-025",
@@ -1898,9 +1914,13 @@
    "source": "docs/spec/05-async-runtime.md",
    "line": 216,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "run_gui scopes the lifetime of the Qt application. Startup waits precede construction and the bounded shutdown sequence runs after destruction even for GUI errors. One two-second budget covers watches, operations, preferences and runtime."
+   ],
+   "verification_evidence": [
+    "Reviewed run_gui and Qt callbacks. Repeated smoke application exits including restartUndo. No block_on in the Qt callback layer. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ASY-027",
@@ -1988,9 +2008,13 @@
    "source": "docs/spec/05-async-runtime.md",
    "line": 321,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Dedicated test process starts 10000 live OpContext children per wave and checks join count, owner release and resident memory after warmup."
+   ],
+   "verification_evidence": [
+    "task_lifetime.rs runs seven waves with a five-percent bound on five measured VmRSS samples. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ASY-044",
@@ -4108,14 +4132,16 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 428,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "TrashPanel.qml:75 uses %n",
-    "CopyDialog.qml:75 Selected: %1",
-    "CopyReportDialog.qml:66 counters use %1…%4; GalleryView.qml:261 position counter"
+    "Converted 27 QML lookup keys for counters, including the gallery, search, reports, operations and link badges, to Qt numerus with localized %Ln. Position and size values stay separate.",
+    "[Historical] TrashPanel.qml:75 uses %n",
+    "[Historical] CopyDialog.qml:75 Selected: %1",
+    "[Historical] CopyReportDialog.qml:66 counters use %1…%4; GalleryView.qml:261 position counter"
    ],
    "verification_evidence": [
-    "Static UI entrypoint inspection; LANGUAGE probe exercises only TrashPanel Items: %n"
+    "test_live_qml_lookup_keys_and_counter_forms checks lupdate keys against both TS files. Live QTranslator check of 0,1,2,5,11,21,22,25,10001 in RU and EN. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md.",
+    "[Historical] Static UI entrypoint inspection; LANGUAGE probe exercises only TrashPanel Items: %n"
    ],
    "previous_evidence": {
     "status": "met",
@@ -6474,9 +6500,13 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 442,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "After restart, the last eligible journal head is discovered before offering Ctrl+Z. A verified compensated inverse preserves the offer, unresolved records block it."
+   ],
+   "verification_evidence": [
+    "batch-rename-smoke.py --flow restartUndo starts a second process and sends Ctrl+Z. Two compensated attempts and a successful inverse tested separately. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-046",
@@ -8604,18 +8634,26 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1385,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Directory size tracks device and inode. Entry counts enumerate names independently of nlink."
+   ],
+   "verification_evidence": [
+    "directory_listing_count_and_recursive_allocation_have_separate_semantics checks 5 folders and 100 names sharing one payload. Expected 105 entries and 99 duplicates. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-096",
    "source": "docs/spec/08-metadata.md",
    "line": 1386,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Directory size tracks device and inode. Entry counts enumerate names independently of nlink."
+   ],
+   "verification_evidence": [
+    "directory_listing_count_and_recursive_allocation_have_separate_semantics checks 5 folders and 100 names sharing one payload. Expected 105 entries and 99 duplicates. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-097",
@@ -8682,54 +8720,78 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1489,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "An unsupported mime.cache major version disables cache lookup and uses a built-in suffix table."
+   ],
+   "verification_evidence": [
+    "mismatched_major_uses_builtin_suffixes_and_fixed_object_kinds rejects major 2 and tests case-insensitive JPEG and PDF. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-104",
    "source": "docs/spec/08-metadata.md",
    "line": 1490,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Fixed directory, symlink, special and zero-size MIME classifications precede suffix lookup in row construction and path inspection."
+   ],
+   "verification_evidence": [
+    "fixed_kind_precedes_filename_even_without_a_readable_target and kind_and_zero_length_precede_suffix exercise library.so, empty PNG and dangling link. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-105",
    "source": "docs/spec/08-metadata.md",
    "line": 1491,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Fixed directory, symlink, special and zero-size MIME classifications precede suffix lookup in row construction and path inspection."
+   ],
+   "verification_evidence": [
+    "fixed_kind_precedes_filename_even_without_a_readable_target and kind_and_zero_length_precede_suffix exercise library.so, empty PNG and dangling link. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-106",
    "source": "docs/spec/08-metadata.md",
    "line": 1516,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Bounded ELF header inspection identifies object, executable, shared library, PIE and core. ET_DYN uses PT_INTERP or an available DF_1_PIE flag."
+   ],
+   "verification_evidence": [
+    "five_elf_roles_and_malformed_offsets uses synthetic headers, truncation and offset overflow. No executable is run. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-107",
    "source": "docs/spec/08-metadata.md",
    "line": 1517,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The HICS shebang_env extension refines only plain text after the standard resolver."
+   ],
+   "verification_evidence": [
+    "shebang_extension_refines_only_plain_text tests env -S, a PDF suffix and the shared database shell type. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-108",
    "source": "docs/spec/08-metadata.md",
    "line": 1518,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Fixed directory, symlink, special and zero-size MIME classifications precede suffix lookup in row construction and path inspection."
+   ],
+   "verification_evidence": [
+    "fixed_kind_precedes_filename_even_without_a_readable_target and kind_and_zero_length_precede_suffix exercise library.so, empty PNG and dangling link. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-109",
@@ -11629,15 +11691,17 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 200,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Descriptor-anchored retained-source restore returns the selected tree to its original no-clobber name; typed Unknown preserves evidence after races",
-    "RecoveryDialog offers two-step restore only with persisted identities and shows known/unknown state; no overwrite or implicit purge",
-    "General move Undo (same-FS and single files), occupied-path conflict dialog and alternate-name restore remain incomplete"
+    "Successful local moves record source and destination directory identities. Undo renames the same object back without replacement. An occupied original opens undoMoveConflict. Failed and incomplete cross-volume transfers remain review-only.",
+    "[Historical] Descriptor-anchored retained-source restore returns the selected tree to its original no-clobber name; typed Unknown preserves evidence after races",
+    "[Historical] RecoveryDialog offers two-step restore only with persisted identities and shows known/unknown state; no overwrite or implicit purge",
+    "[Historical] General move Undo (same-FS and single files), occupied-path conflict dialog and alternate-name restore remain incomplete"
    ],
    "verification_evidence": [
-    "Backend adversarial no-clobber/source replacement/parent pivot/cancellation/process-stop tests passed in workspace audit",
-    "Actual offscreen pointer cross-FS directory move and two-step restore passed; preserves source inode and both trees data, including hardlinks/raw child/symlink"
+    "GUI MOVE_UNDO pointer/key/conflict plus move_inverse_is_guarded_across_restart_conflict_and_parent_swap. Scope is the last committed move, not an entire multiselection or partial retirement. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md.",
+    "[Historical] Backend adversarial no-clobber/source replacement/parent pivot/cancellation/process-stop tests passed in workspace audit",
+    "[Historical] Actual offscreen pointer cross-FS directory move and two-step restore passed; preserves source inode and both trees data, including hardlinks/raw child/symlink"
    ]
   },
   {
@@ -11654,9 +11718,13 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 202,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Batch inverse reports journaled namespace steps, compensation and final verification via a watch channel. Stop acts on the admitted operation token. Single atomic move inverses also use the operation engine."
+   ],
+   "verification_evidence": [
+    "interrupted_inverse_replays_only_after_verified_compensation plus real bar, key and dialog flows. Cancellation injected at a deterministic step in engine tests. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-OPS-086",
@@ -20710,9 +20778,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1288,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Follow uses kernel resolution. NoFollow preserves the link entry. ELOOP is returned with its original errno."
+   ],
+   "verification_evidence": [
+    "link_loop_and_forty_hop_boundary_use_kernel_resolution covers a two-link cycle, 40 and 41 hops. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-037",
@@ -20776,18 +20848,26 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1294,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "fpathconf on the destination descriptor supplies the component limit, with statvfs as fallback. Creation, rename, batch preview and collision suffixes consume it."
+   ],
+   "verification_evidence": [
+    "name_limit_matches_the_last_accepted_component verifies creation at N and ENAMETOOLONG at N+1. limits_belong_to_the_parent_and_include_suffix_bytes covers per-parent limits. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-043",
    "source": "docs/spec/06-vfs.md",
    "line": 1295,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Startup initializes both watch pools from max_user_watches, max_user_instances and max_queued_events. Unusable limits select polling."
+   ],
+   "verification_evidence": [
+    "mocked_proc_limits_bound_both_pools, watch cancellation, native slot reuse and fallback tests. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-044",
@@ -20803,9 +20883,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1460,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Mountinfo path fields use the shared byte decoder, without Unicode substitution or recursive decoding."
+   ],
+   "verification_evidence": [
+    "mount_fields_are_decoded_once_without_text_conversion covers all four kernel escapes, invalid escapes and non-UTF8 bytes. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-046",
@@ -20939,9 +21023,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1571,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Directory rows carry only their own metadata. Recursive allocation is requested independently through directory_size."
+   ],
+   "verification_evidence": [
+    "directory_listing_count_and_recursive_allocation_have_separate_semantics compares parent listing and the recursive total. See docs/implementation/MOVE_UNDO_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-060",

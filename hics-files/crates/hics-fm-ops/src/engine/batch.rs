@@ -4,6 +4,16 @@ use hics_fm_vfs::LocalIdentity;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
+/// In-flight namespace changes. Watch receivers may skip intermediate values.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct BatchProgress {
+    /// Journaled steps in the current direction.
+    pub done: u64,
+    /// Number of rename steps, excluding final sync and verification.
+    pub total: u64,
+    /// True during non-interruptible compensation.
+    pub rollback: bool,
+}
 /// Ordered checked rename pair. Both names must have the same parent.
 #[derive(Clone, Debug)]
 pub struct BatchRenameEntry {
@@ -102,7 +112,7 @@ impl OperationEngine {
         entries: Vec<BatchRenameEntry>,
         context: OpContext,
     ) -> Result<BatchRenameReceipt, OperationError> {
-        self.admit_batch(Some(entries), None, context).await
+        self.admit_batch(Some(entries), None, context, None).await
     }
     /// Undo a committed group, refusing replaced objects and repeated Undo.
     pub async fn undo_batch(
@@ -110,13 +120,24 @@ impl OperationEngine {
         op: OpId,
         context: OpContext,
     ) -> Result<BatchRenameReceipt, OperationError> {
-        self.admit_batch(None, Some(op), context).await
+        self.admit_batch(None, Some(op), context, None).await
+    }
+    /// Report finished namespace steps and total steps. A rollback starts
+    /// a separate count. Only the returned receipt means a durable commit.
+    pub async fn undo_batch_observed(
+        &self,
+        op: OpId,
+        context: OpContext,
+        progress: tokio::sync::watch::Sender<BatchProgress>,
+    ) -> Result<BatchRenameReceipt, OperationError> {
+        self.admit_batch(None, Some(op), context, Some(progress)).await
     }
     async fn admit_batch(
         &self,
         entries: Option<Vec<BatchRenameEntry>>,
         undo: Option<OpId>,
         context: OpContext,
+        progress: Option<tokio::sync::watch::Sender<BatchProgress>>,
     ) -> Result<BatchRenameReceipt, OperationError> {
         let context = context.child();
         let guard = CancelOnDrop(context.clone());
@@ -132,7 +153,7 @@ impl OperationEngine {
         let engine = self.clone();
         let (sender, receiver) = tokio::sync::oneshot::channel();
         tokio::spawn(async move {
-            let mut result = engine.run_batch(entries, undo, context).await;
+            let mut result = engine.run_batch(entries, undo, context, progress).await;
             if let Err(OperationError::Uncertain { op, .. }) = &result {
                 let op = *op;
                 if let Err(error) = engine
@@ -158,6 +179,7 @@ impl OperationEngine {
         supplied: Option<Vec<BatchRenameEntry>>,
         undo: Option<OpId>,
         context: OpContext,
+        progress: Option<tokio::sync::watch::Sender<BatchProgress>>,
     ) -> Result<BatchRenameReceipt, OperationError> {
         self.ready()?;
         let entries = if let Some(entries) = supplied {
@@ -289,6 +311,13 @@ impl OperationEngine {
             Ok(())
         })
         .await?;
+        let report = |done, total, rollback| {
+            if let Some(tx) = &progress {
+                tx.send_replace(BatchProgress { done, total, rollback });
+            }
+        };
+        let total = 2 * entries.len() as u64;
+        report(0, total, false);
         let mut locations = vec![0u8; entries.len()]; // 0 original, 1 staging, 2 final
         let mut step = 0;
         let mut failure = None;
@@ -309,9 +338,12 @@ impl OperationEngine {
                     return Err(self.uncertain(op, e.to_string()));
                 }
                 step += 1;
+                report(step, total, false);
             }
         }
         if let Some(error) = failure {
+            let forward = step;
+            report(0, forward, true);
             let mut rollback = OpContext::new(context.generation);
             rollback.deadline = Some(Instant::now() + Duration::from_secs(30));
             // Vacate all published targets before restoring original names (cycles).
@@ -334,6 +366,7 @@ impl OperationEngine {
                         return Err(self.uncertain(op, e.to_string()));
                     }
                     step += 1;
+                    report(step - forward, forward, true);
                 }
             }
             if let Err(e) = self.batch_sync_parents(&entries, &rollback).await {

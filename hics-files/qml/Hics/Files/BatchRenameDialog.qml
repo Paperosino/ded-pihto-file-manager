@@ -29,7 +29,7 @@ Dialog {
     palette.text: Theme.mOnSurface
     palette.windowText: Theme.mOnSurface
     palette.placeholderText: Theme.mOnSurfaceVariant
-    closePolicy: renameModel.busy ? Popup.CloseOnEscape : Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    closePolicy: renameModel.undoPercent !== -1 ? Popup.NoAutoClose : renameModel.busy ? Popup.CloseOnEscape : Popup.CloseOnEscape | Popup.CloseOnPressOutside
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontLarger
     palette.highlight: Theme.primary
@@ -193,7 +193,7 @@ Dialog {
     }
     function describeIssue(reason) {
         switch (reason) {
-        case "name exceeds 255 bytes": return qsTr("The resulting name exceeds 255 bytes.")
+        case "name exceeds directory limit": return qsTr("The resulting name exceeds the folder’s byte limit.")
         case "bidirectional control in name": return qsTr("Remove bidirectional controls from the name.")
         case "transformation produced an empty name": return qsTr("The transformation left the name empty.")
         case "Unicode transform requires a valid UTF-8 name": return qsTr("This transformation requires a UTF-8 name.")
@@ -322,7 +322,7 @@ Dialog {
                 }
             }
         }
-        Label { Layout.fillWidth: true; text: qsTr("%1 items · %2 unchanged · %3 conflicts").arg(Format.number(dialog.report.total || 0)).arg(Format.number(dialog.report.unchanged || 0)).arg(Format.number(dialog.report.conflicts || 0)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+        Label { Layout.fillWidth: true; text: qsTr("%Ln items · %1 unchanged · %2 conflicts", "", Number(dialog.report.total || 0) || 0).arg(Format.number(dialog.report.unchanged || 0)).arg(Format.number(dialog.report.conflicts || 0)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
         Label { Layout.fillWidth: true; visible: dialog.renameModel.error.length > 0; text: dialog.renameModel.error; color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
         Label { Layout.fillWidth: true; visible: !!dialog.report.outcome; text: dialog.report.outcome === "undone" ? qsTr("All renames were undone.") : qsTr("All items were renamed. You can undo the entire operation."); color: Theme.mOnSurface; wrapMode: Text.Wrap }
         ListView {
@@ -356,14 +356,20 @@ Dialog {
             visible: dialog.rows.length > 200
             Layout.fillWidth: true
             ActionButton { text: qsTr("Previous"); enabled: dialog.page > 0; onClicked: { --dialog.page; preview.positionViewAtBeginning() } }
-            Label { text: qsTr("Page %1 of %2").arg(Format.number(dialog.page + 1)).arg(Format.number(Math.ceil(dialog.rows.length / 200))); color: Theme.mOnSurfaceVariant; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
+            Label { text: qsTr("Page %1 of %Ln", "", Number(Math.ceil(dialog.rows.length / 200)) || 0).arg(Format.number(dialog.page + 1)); color: Theme.mOnSurfaceVariant; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
             ActionButton { text: qsTr("Next"); enabled: (dialog.page + 1) * 200 < dialog.rows.length; onClicked: { ++dialog.page; preview.positionViewAtBeginning() } }
         }
         RowLayout {
             visible: dialog.renameModel.busy
             Layout.alignment: Qt.AlignHCenter
             BusyIndicator { running: dialog.renameModel.busy && !Motion.reduced; visible: !Motion.reduced; implicitHeight: Theme.space3XL; implicitWidth: Theme.space3XL }
-            Label { text: qsTr("Processing…"); color: Theme.mOnSurfaceVariant }
+            Label {
+                text: dialog.renameModel.undoPercent === -1 ? qsTr("Processing…")
+                    : dialog.renameModel.undoPercent === -2 ? qsTr("Restoring names after interruption…")
+                    : dialog.renameModel.undoPercent === 100 ? qsTr("Verifying changes…")
+                    : qsTr("Undoing changes — %1%").arg(Format.number(dialog.renameModel.undoPercent))
+                color: Theme.mOnSurfaceVariant
+            }
         }
     }
     footer: Flow {
@@ -372,7 +378,7 @@ Dialog {
         layoutDirection: Qt.RightToLeft
         ActionButton { objectName: "batchRenameClose"; text: qsTr("Close"); enabled: !dialog.renameModel.busy; onClicked: dialog.close() }
         ActionButton { objectName: "batchRenameApply"; prominent: true; text: qsTr("Apply"); symbol: "check"; enabled: dialog.canSubmit; onClicked: dialog.submit() }
-        ActionButton { objectName: "batchRenameUndo"; text: qsTr("Undo all renames"); symbol: "undo"; enabled: dialog.renameModel.canUndo && !dialog.renameModel.busy; onClicked: dialog.renameModel.undo() }
-        ActionButton { text: qsTr("Cancel operation"); visible: dialog.renameModel.busy; onClicked: dialog.renameModel.cancel() }
+        ActionButton { objectName: "batchRenameUndo"; text: dialog.renameModel.moveUndo ? qsTr("Undo move") : qsTr("Undo all renames"); symbol: "undo"; enabled: dialog.renameModel.canUndo && !dialog.renameModel.busy; onClicked: dialog.renameModel.undo() }
+        ActionButton { text: qsTr("Cancel operation"); enabled: dialog.renameModel.undoPercent !== -2 && dialog.renameModel.undoPercent !== 100; visible: dialog.renameModel.busy; onClicked: dialog.renameModel.cancel() }
     }
 }

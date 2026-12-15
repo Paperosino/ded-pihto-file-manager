@@ -429,9 +429,9 @@ Dialog {
                 service.notice.startsWith("sending:") ?
                 qsTr("Sent to device: %1 of %2").arg(service.notice.split(":")[1]).arg(service.notice.split(":")[2]) :
                 service.notice.startsWith("sent:") ?
-                qsTr("Files sent: %1 · Folder: %2").arg(service.notice.split(":")[1]).arg(service.notice.split(":")[2]) :
+                qsTr("Files sent: %Ln · Folder: %1", "", Number(service.notice.split(":")[1]) || 0).arg(service.notice.split(":")[2]) :
                 service.notice.startsWith("photos:") ?
-                qsTr("JPEG files saved: %1 of %2").arg(service.notice.split(":")[1]).arg(service.notice.split(":")[2]) :
+                qsTr("JPEG files saved: %1 of %Ln", "", Number(service.notice.split(":")[2]) || 0).arg(service.notice.split(":")[1]) :
                 service.notice.startsWith("import:") ?
                 qsTr("Importing file 1 of 1 · %1 of %2").arg(Format.dataSizeText(service.notice.split(":")[1])).arg(Format.dataSizeText(service.notice.split(":")[2])) :
                 service.notice.startsWith("uploadRetry")
@@ -743,7 +743,7 @@ Dialog {
                 const parts = []
                 if (dialog.listing?.pending) parts.push(qsTr("Checking free space…"))
                 if (dialog.gvfsListing) parts.push(qsTr("GVfs · Folder browsing only"))
-                if (dialog.cameraListing) parts.push(qsTr("MTP · Read-only import · %1 files").arg(dialog.listing.items.filter(item => !item.folder).length))
+                if (dialog.cameraListing) parts.push(qsTr("MTP · Read-only import · %Ln files", "", Number(dialog.listing.items.filter(item => !item.folder).length) || 0))
                 if (dialog.cameraListing && dialog.listing.caps?.deviceMove === false)
                     parts.push(qsTr("This device does not support moving files."))
                 if (dialog.listing?.available != null)
@@ -751,7 +751,7 @@ Dialog {
                 if (dialog.listing?.used != null)
                     parts.push(qsTr("Used ≈ %1").arg(Format.dataSizeText(dialog.listing.used)))
                 if (dialog.listing?.skipped)
-                    parts.push(qsTr("Unrecognized entries: %1").arg(Format.number(dialog.listing.skipped)))
+                    parts.push(qsTr("Unrecognized entries: %Ln", "", Number(dialog.listing.skipped) || 0))
                 if (dialog.smbShare)
                     parts.push(qsTr("Signed SMB connection"))
                 return parts.join("  ·  ")
@@ -1148,7 +1148,7 @@ Dialog {
                         objectName: "cameraSend-" + volume.index
                         visible: !!volume.modelData.mtp && dialog.exportCount > 0
                         enabled: !service.busy
-                        text: qsTr("Send files (%1)").arg(Format.number(dialog.exportCount))
+                        text: qsTr("Send files (%Ln)", "", Number(dialog.exportCount) || 0)
                         symbol: "upload"
                         compact: dialog.width < 720
                         onClicked: service.request("sendCamera", JSON.stringify([volume.modelData, dialog.captured]))

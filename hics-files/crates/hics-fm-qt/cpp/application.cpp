@@ -3240,6 +3240,55 @@ void SmokeProbe::check() {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* view = root->findChild<QQuickItem*>("folderView");
         if (!folder || !view) { QCoreApplication::exit(500); return; }
+        const auto undoMode=qEnvironmentVariable("HICS_FM_TEST_MOVE_UNDO");
+        if (m_moveStage==2 || m_moveStage==3) {
+            auto* batch=root->findChild<QObject*>("batchRenameModel");
+            auto* action=root->findChild<QQuickItem*>("batchUndoAction");
+            auto* conflict=root->findChild<QObject*>("undoMoveConflict");
+            if (!batch || !action || !conflict || ++m_moveRetries>300) {
+                qWarning()<<"move undo timed out"<<m_moveStage<<batch<<action<<conflict;
+                QCoreApplication::exit(516);return;
+            }
+            QTimer::singleShot(35,this,&SmokeProbe::check);
+            if (m_moveStage==2) {
+                if (!batch->property("moveUndo").toBool() || !action->isVisible() || !action->isEnabled() || action->width()<=0) return;
+                if (!window->grabWindow().save(m_output+".offer.png")) {QCoreApplication::exit(517);return;}
+                if (undoMode=="conflict") {
+                    QFile occupied(QDir::home().filePath("file2.txt"));
+                    if (!occupied.open(QIODevice::WriteOnly|QIODevice::NewOnly) || occupied.write("foreign")!=7) {
+                        QCoreApplication::exit(518);return;
+                    }
+                }
+                m_moveStage=3;
+                if (undoMode=="key") {
+                    view->forceActiveFocus();
+                    QKeyEvent press(QEvent::KeyPress,Qt::Key_Z,Qt::ControlModifier);
+                    QCoreApplication::sendEvent(window,&press);
+                } else {
+                    const auto pt=action->mapToScene(action->boundingRect().center());
+                    QMouseEvent hover(QEvent::MouseMove,pt,pt,Qt::NoButton,Qt::NoButton,Qt::NoModifier);
+                    QMouseEvent press(QEvent::MouseButtonPress,pt,pt,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
+                    QMouseEvent release(QEvent::MouseButtonRelease,pt,pt,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
+                    hover.setTimestamp(7140000); press.setTimestamp(7140001); release.setTimestamp(7140002);
+                    QCoreApplication::sendEvent(window,&hover);
+                    QCoreApplication::sendEvent(window,&press);
+                    QCoreApplication::sendEvent(window,&release);
+                    if (!batch->property("busy").toBool()) {
+                        qWarning()<<"undo click missed"<<pt<<action->isEnabled()<<action->property("hovered")<<window->activeFocusItem();
+                        QCoreApplication::exit(520);return;
+                    }
+                }
+                return;
+            }
+            if (batch->property("busy").toBool() || folder->property("busy").toBool()) return;
+            if (undoMode=="conflict") {
+                if (!conflict->property("opened").toBool()) return;
+            } else if (batch->property("moveUndo").toBool()) return;
+            if (!window->grabWindow().save(m_output)) {QCoreApplication::exit(519);return;}
+            qInfo()<<"PASS move undo"<<undoMode;
+            m_moveStage=4;
+            QCoreApplication::exit(0);return;
+        }
         if (m_moveStage == 0) {
             if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
             // A directory row exercises the recursive cross-filesystem path; a file row
@@ -3300,6 +3349,10 @@ void SmokeProbe::check() {
                 QCoreApplication::exit(508); return;
             }
             std::fprintf(stderr, "PASS: move removed the object from the current folder\n");
+            if (!undoMode.isEmpty()) {
+                m_moveStage=2; m_moveRetries=0;
+                QTimer::singleShot(35,this,&SmokeProbe::check);return;
+            }
             m_moveStage = 4;
             return;
         }
@@ -3659,8 +3712,21 @@ void SmokeProbe::check() {
             QInputMethodEvent composition(QStringLiteral("候"), {}); QCoreApplication::sendEvent(name, &composition); key(Qt::Key_Return);
             if (model->property("creatingDirectory").toBool()) { QCoreApplication::exit(194); return; }
             QInputMethodEvent clear; QCoreApplication::sendEvent(name, &clear);
+            m_renameStage = -2;
             name->setProperty("text", QString(128, QChar(0x044f))); key(Qt::Key_Return);
-            if (model->property("creationError").toString().isEmpty() || model->property("creatingDirectory").toBool()) { QCoreApplication::exit(195); return; }
+            QTimer::singleShot(0,this,&SmokeProbe::check);
+            return;
+        }
+        if (m_renameStage == -2) {
+            // The descriptor-specific byte limit is queried off the GUI thread.
+            if (model->property("creatingDirectory").toBool()) return;
+            if (model->property("creationError").toString().isEmpty()
+                || !model->property("creationError").toString().contains("256")
+                || contents(original)!="second file" || !view->property("newFolderEditing").toBool()) {
+                qWarning()<<"invalid byte-limit outcome"<<model->property("creationError");
+                QCoreApplication::exit(195); return;
+            }
+            name->forceActiveFocus();
             name->setProperty("text", "file10.txt"); m_renameStage = 3; key(Qt::Key_Return); return;
         }
         if (model->property("creatingDirectory").toBool()) return;

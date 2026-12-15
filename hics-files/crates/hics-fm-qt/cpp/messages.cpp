@@ -73,7 +73,7 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("batch_rename_preview_failed")) return tr("Could not preview the selected renames: %1").arg(parts.value(0));
     if (key == QLatin1String("batch_rename_failed")) return tr("Could not complete the batch rename: %1").arg(parts.value(0));
     if (key == QLatin1String("batch_rename_undo_failed")) return tr("Could not undo the batch rename: %1").arg(parts.value(0));
-    if (key == QLatin1String("entry_name_too_long")) return tr("The name exceeds 255 bytes: %1 bytes, %2 characters.").arg(parts.value(0), parts.value(1));
+    if (key == QLatin1String("entry_name_too_long")) return tr("The name is too long for this folder (%1 bytes, %2 characters).").arg(parts.value(0), parts.value(1));
     if (key == QLatin1String("create_file_failed")) return tr("Could not create the file: %1").arg(parts.value(0));
     if (key == QLatin1String("namespace_uncertain")) return tr("The outcome of operation %1 is unconfirmed. Files may have changed. Cancel editing and refresh the folder. %2").arg(parts.value(0), parts.value(1));
     if (key == QLatin1String("namespace_worker_failed")) return tr("The engine did not confirm the outcome. Files may have changed. Cancel editing and refresh the folder. %1").arg(parts.value(0));
