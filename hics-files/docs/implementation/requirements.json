@@ -11643,7 +11643,7 @@
    ],
    "verification_evidence": [
     "operations::move_tests: real distinct-filesystem copy leaves source intact and committed CopyFile journal; selected replacement refused before rename",
-    "backend retirement adversarial tests and ops receipt-coverage tests included in 620-result workspace audit; GUI cross-FS move/restore not proven"
+    "scripts/gui-crossfs-move.py: six real pointer cases across distinct disk devices, including explicit directory restore and simulated hardlink refusal. File source remains in place and directory moves require review. Zero completed moves. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
    ],
    "previous_evidence": {
     "status": "met",
