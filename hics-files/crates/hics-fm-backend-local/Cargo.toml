@@ -9,11 +9,12 @@ license.workspace = true
 hics-fm-core.workspace = true
 hics-fm-vfs.workspace = true
 libc.workspace = true
+rustix = { version = "=1.1.2", features = ["fs"] }
+linux-raw-sys = { version = "=0.11.0", features = ["ioctl"] }
 tokio.workspace = true
 [build-dependencies]
 pkg-config = "=0.3.32"
 [dev-dependencies]
-rustix = { version = "=1.1.2", features = ["fs"] }
 tempfile.workspace = true
 [lints]
 workspace = true

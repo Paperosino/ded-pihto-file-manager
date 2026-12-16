@@ -7203,6 +7203,34 @@ void SmokeProbe::check() {
         auto* dialog = root->findChild<QObject*>("propertiesDialog");
         auto* view = root->findChild<QObject*>("folderView");
         if (!metadata || !dialog || !view) { QCoreApplication::exit(40); return; }
+        if (qEnvironmentVariableIntValue("HICS_FM_TEST_PROPERTIES_ERRORS") == 1 && m_propertiesStage <= 0) {
+            if (metadata->property("busy").toBool()) return;
+            const auto request = [&](const QString& address, int stage) {
+                m_propertiesStage = stage;
+                const QString name("fixture");
+                if (!QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, address), Q_ARG(QString, name)))
+                    QCoreApplication::exit(675);
+            };
+            const QString error = metadata->property("error").toString();
+            if (m_propertiesStage == 0) {
+                connect(metadata, SIGNAL(busyChanged()), this, SLOT(check()), Qt::QueuedConnection);
+                request(qEnvironmentVariable("HICS_FM_TEST_MISSING_URI"), -2);
+                return;
+            }
+            const auto expected = m_propertiesStage == -2
+                ? QCoreApplication::translate("hics", "The item no longer exists. Refresh the folder.")
+                : QCoreApplication::translate("hics", "You do not have permission to read these properties.");
+            if (error != expected || !error.contains(QChar(0x043e))) {
+                qWarning()<<"unexpected properties error"<<error<<expected;
+                QCoreApplication::exit(676); return;
+            }
+            if (m_propertiesStage == -2) {
+                request(qEnvironmentVariable("HICS_FM_TEST_DENIED_URI"), -1);
+                return;
+            }
+            disconnect(metadata, SIGNAL(busyChanged()), this, SLOT(check()));
+            m_propertiesStage = 0;
+        }
         if (m_propertiesStage == 0) {
             m_propertiesStage = 1;
             connect(metadata, SIGNAL(busyChanged()), this, SLOT(check()));
@@ -7210,7 +7238,7 @@ void SmokeProbe::check() {
             view->setProperty("currentIndex", 1);
             const QString invalid("invalid-uri"), name("invalid");
             QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, invalid), Q_ARG(QString, name));
-            if (metadata->property("error").toString().isEmpty()) { QCoreApplication::exit(41); return; }
+            if (metadata->property("error").toString() != QCoreApplication::translate("hics", "Cannot show properties for this address.")) { QCoreApplication::exit(41); return; }
             auto* projection = qobject_cast<QAbstractItemModel*>(model);
             const int uriRole = projection->roleNames().key("entryUri");
             const QString previousUri = projection->data(projection->index(2, 0), uriRole).toString();
@@ -7299,6 +7327,23 @@ void SmokeProbe::check() {
             const auto exact = QLocale().toString(metadata->property("size").toLongLong());
             if (!sizeField || !sizeField->isVisible() || !sizeField->property("value").toString().contains(exact)) {
                 qWarning()<<"missing exact bytes"<<exact; QCoreApplication::exit(670); return;
+            }
+            if (qEnvironmentVariableIntValue("HICS_FM_TEST_EXTENDED_PROPERTIES") == 1) {
+                auto* dialog = root->findChild<QObject*>("propertiesDialog");
+                if (!dialog || !dialog->setProperty("showRegions", true)) { QCoreApplication::exit(671); return; }
+                for (auto name : {"propertiesAccessedField", "propertiesAllocationField", "propertiesAttributesField", "propertiesRegionsField"}) {
+                    auto* field = root->findChild<QQuickItem*>(name);
+                    const auto value = field ? field->property("value").toString() : QString();
+                    if (!field || !field->isVisible() || value.isEmpty()
+                        || (QString(name).contains("Attributes") && !value.contains("user.test-\\xFF"))
+                        || (QString(name).contains("Regions") && !value.contains('\n'))
+                        || (QString(name).contains("Attributes") && qEnvironmentVariableIntValue("HICS_FM_TEST_MANY_ATTRIBUTES")
+                            && (value.count('\n') != 200 || !value.section('\n', -1).contains("3")
+                                || value.contains("user.zz-fixture-attribute-201")))
+                        || value.contains("private-content")) {
+                        qWarning()<<"invalid inspection field"<<name<<value; QCoreApplication::exit(672); return;
+                    }
+                }
             }
             m_propertiesMetaChecked = true;
             // REQ-META-005/006: a symbolic mode with its octal, and a resolved owner name
@@ -7441,6 +7486,14 @@ void SmokeProbe::check() {
                 QKeyEvent reverse(QEvent::KeyPress,Qt::Key_F6,Qt::ShiftModifier);
                 QCoreApplication::sendEvent(window,&forward); QCoreApplication::sendEvent(window,&reverse);
                 if (!before || window->activeFocusItem()!=before) { QCoreApplication::exit(167); return; }
+            }
+            if (qEnvironmentVariableIntValue("HICS_FM_TEST_EXTENDED_PROPERTIES") == 1) {
+                auto* scroll = root->findChild<QObject*>("propertiesScroll");
+                auto* flick = scroll ? scroll->property("contentItem").value<QObject*>() : nullptr;
+                if (!flick) { QCoreApplication::exit(673); return; }
+                flick->setProperty("contentY", qMax(0., flick->property("contentHeight").toDouble()
+                    - flick->property("height").toDouble()));
+                if (!window->grabWindow().save(m_output + ".details.png")) { QCoreApplication::exit(674); return; }
             }
             connect(dialog, SIGNAL(closed()), this, SLOT(properties_closed()));
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW") == 1) {

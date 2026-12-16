@@ -1598,6 +1598,7 @@ dependencies = [
  "hics-fm-core",
  "hics-fm-vfs",
  "libc",
+ "linux-raw-sys 0.11.0",
  "pkg-config",
  "rustix 1.1.2",
  "tempfile",

@@ -31,6 +31,9 @@ mod qobject {
         // REQ-META-013: the number of hard links, "1" for a file with a single name.
         #[qproperty(QString, links)]
         #[qproperty(QString, owner)]
+        #[qproperty(QString, inspection)]
+        #[qproperty(QString, accessed)]
+        #[qproperty(u32, accessed_nsec, cxx_name = "accessedNsec")]
         #[qproperty(QString, modified)]
         #[qproperty(u32, modified_nsec, cxx_name = "modifiedNsec")]
         #[qproperty(QString, created, cxx_name = "created")]
@@ -106,6 +109,9 @@ pub struct PropertiesModelRust {
     acl: QString,
     links: QString,
     owner: QString,
+    inspection: QString,
+    accessed: QString,
+    accessed_nsec: u32,
     modified: QString,
     modified_nsec: u32,
     created: QString,
@@ -197,6 +203,9 @@ impl qobject::PropertiesModel {
         self.as_mut().set_acl(QString::default());
         self.as_mut().set_links(QString::default());
         self.as_mut().set_owner(QString::default());
+        self.as_mut().set_inspection(QString::default());
+        self.as_mut().set_accessed(QString::default());
+        self.as_mut().set_accessed_nsec(0);
         self.as_mut().set_modified(QString::default());
         self.as_mut().set_modified_nsec(0);
         self.as_mut().set_created(QString::default());
@@ -245,7 +254,7 @@ impl qobject::PropertiesModel {
         self.as_mut().set_busy(true);
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result =
+            let mut result =
                 LocalBackend.stat(&parsed, Follow::NoFollow, StatSync::Refresh, context).await;
             // REQ-META-028: the link count bounds only the number of *subdirectories*, so a
             // directory shown as "2+" was never reporting its items. The exact count is
@@ -262,24 +271,28 @@ impl qobject::PropertiesModel {
                 },
                 _ => None,
             };
-            let acl = match &result {
-                Ok(meta) if meta.kind == hics_fm_vfs::EntryKind::Symlink => {
-                    // A link has no ACL of its own to read: the kernel refuses to open it
-                    // without following, and following would answer for the target.
-                    None
-                },
-                Ok(_) => {
-                    let mut acl_context = OpContext::new(DirGeneration(generation));
-                    acl_context.cancellation = cancellation.clone();
-                    acl_context.deadline = Some(Instant::now() + Duration::from_secs(5));
-                    LocalBackend
-                        .access_acl(&parsed, acl_context)
-                        .await
-                        .ok()
-                        .filter(|acl| acl.extended)
-                },
-                Err(_) => None,
-            };
+            let mut inspection = String::new();
+            let mut acl = None;
+            let identity = result.as_ref().ok()
+                .filter(|m| !cloud_folder && matches!(m.kind, EntryKind::File | EntryKind::Directory))
+                .and_then(|m| m.local_identity);
+            if let Some(expected) = identity {
+                let mut extra = OpContext::new(DirGeneration(generation));
+                extra.cancellation = cancellation.clone();
+                extra.deadline = Some(Instant::now() + Duration::from_secs(5));
+                match hics_fm_backend_local::inspect_file(parsed.clone(), expected, extra).await {
+                    Ok(snapshot) => {
+                        inspection = encode_inspection(&snapshot);
+                        acl = snapshot.acl;
+                        result = Ok(snapshot.stat);
+                    },
+                    Err(error @ (VfsError::SourceChanged { .. } | VfsError::NotFound { .. })) => {
+                        result = Err(error);
+                    }
+                    // Metadata can be stat-able even when the file is not readable.
+                    Err(_) => {},
+                }
+            }
             if cancellation.is_cancelled() {
                 return;
             }
@@ -334,6 +347,11 @@ impl qobject::PropertiesModel {
                         ));
                         // REQ-META-006/007: a name when NSS knows it, the number otherwise.
                         model.as_mut().set_owner(QString::from(&owner));
+                        model.as_mut().set_inspection(QString::from(&inspection));
+                        model.as_mut().set_accessed(QString::from(
+                            &meta.atime.map(|time| time.sec.to_string()).unwrap_or_default(),
+                        ));
+                        model.as_mut().set_accessed_nsec(meta.atime.map_or(0, |time| time.nsec));
                         model.as_mut().set_modified(QString::from(
                             &meta.mtime.map(|time| time.sec.to_string()).unwrap_or_default(),
                         ));
@@ -759,4 +777,57 @@ mod count_wiring_tests {
         assert_eq!(exact.map(|count| count.display()), Some("3".to_owned()));
         Ok(())
     }
+}
+
+/// Attribute names are byte strings and may contain slashes or embedded newlines.
+fn escaped_attribute(raw: &[u8]) -> String {
+    let mut out = String::new();
+    for piece in raw.utf8_chunks() {
+        for c in piece.valid().chars() {
+            if c == '\\'
+                || c.is_control()
+                || hics_fm_core::contains_bidi_controls(c.encode_utf8(&mut [0; 4]))
+            {
+                out.extend(c.escape_default());
+            } else {
+                out.push(c);
+            }
+        }
+        for byte in piece.invalid() {
+            out.push_str(&format!("\\x{byte:02X}"));
+        }
+    }
+    out
+}
+
+fn encode_inspection(snapshot: &hics_fm_backend_local::FileInspection) -> String {
+    let names = snapshot
+        .attributes
+        .as_ref()
+        .map(|list| list.iter().map(|name| escaped_attribute(name)).collect::<Vec<_>>());
+    let runs = snapshot.regions.as_ref().map(|list| {
+        list.iter()
+            .map(|region| {
+                serde_json::json!({"hole":region.hole, "offset":region.start.to_string(),
+                           "length":(region.end-region.start).to_string()})
+            })
+            .collect::<Vec<_>>()
+    });
+    serde_json::json!({
+        "attributes":names,
+        "label":snapshot.selinux.as_deref().map(escaped_attribute),
+        "flags":snapshot.flags,
+        "project":snapshot.project,
+        "allocated":snapshot.stat.blocks.and_then(|n| n.checked_mul(512)).map(|n| n.to_string()),
+        "regions":runs
+    })
+    .to_string()
+}
+
+#[test]
+fn xattr_names_escape_control_bytes_and_distinguish_literal_backslashes() {
+    assert_eq!(escaped_attribute(b"user.\xff"), r"user.\xFF");
+    assert_eq!(escaped_attribute(br"user.\xFF"), r"user.\\xFF");
+    assert_eq!(escaped_attribute("user.я/\n".as_bytes()), r"user.я/\n");
+    assert_eq!(escaped_attribute("user.\u{202e}".as_bytes()), r"user.\u{202e}");
 }

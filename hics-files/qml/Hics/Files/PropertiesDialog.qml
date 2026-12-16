@@ -10,9 +10,12 @@ Dialog {
     // REQ-A11Y-016: the name a screen reader hears when the dialog takes focus.
     readonly property string accessibleName: qsTr("Properties")
     property Item returnFocusItem
+    readonly property var extra: metadata.inspection.length ? JSON.parse(metadata.inspection) : ({})
+    property bool showRegions: false
     property bool showNameBytes: false
 
     function showFor(uri, name) {
+        showRegions = false;
         showNameBytes = false;
         octalField.clear();
         metadata.inspect(uri, name);
@@ -483,6 +486,88 @@ Dialog {
                 label: qsTr("Changed")
                 value: Format.exactTimeText(metadata.changed, metadata.changedNsec) || qsTr("Unavailable")
                 visible: !metadata.busy && !metadata.error.length && metadata.changed.length > 0
+            }
+            PropertyField {
+                Layout.fillWidth: true
+                objectName: "propertiesAccessedField"
+                label: qsTr("Last accessed")
+                visible: metadata.accessed.length > 0
+                value: visible ? Format.exactTimeText(metadata.accessed, metadata.accessedNsec) : ""
+            }
+            PropertyField {
+                Layout.fillWidth: true
+                objectName: "propertiesProjectField"
+                label: qsTr("Project ID")
+                visible: dialog.extra.project != null
+                value: visible ? String(dialog.extra.project) : ""
+            }
+            PropertyField {
+                Layout.fillWidth: true
+                objectName: "propertiesLabelField"
+                label: qsTr("SELinux context")
+                visible: !!dialog.extra.label
+                value: visible ? dialog.extra.label : ""
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.small
+                visible: !!dialog.extra.flags?.length
+                Repeater {
+                    model: dialog.extra.flags || []
+                    delegate: Label {
+                        required property string modelData
+                        text: modelData === "immutable" ? qsTr("Immutable")
+                            : modelData === "append" ? qsTr("Append only")
+                            : modelData === "compressed" ? qsTr("Compressed") : qsTr("Exclude from dump")
+                        padding: Theme.small
+                        font.family: Theme.fontFamily
+                        color: Theme.onPrimaryContainer
+                        background: Rectangle {
+                            color: Theme.primaryContainer
+                            radius: height / 2
+                        }
+                    }
+                }
+            }
+            PropertyField {
+                Layout.fillWidth: true
+                objectName: "propertiesAllocationField"
+                label: qsTr("Allocated on disk")
+                visible: metadata.kind === 2 && !!dialog.extra.allocated
+                value: visible ? Format.dataSizeText(dialog.extra.allocated) : ""
+            }
+            PropertyField {
+                Layout.fillWidth: true
+                objectName: "propertiesAttributesField"
+                //: %1 is the number of attribute names on this file.
+                label: qsTr("Extended attributes (%1)").arg(dialog.extra.attributes?.length || 0)
+                visible: !!dialog.extra.attributes?.length
+                value: {
+                    if (!visible)
+                        return "";
+                    const names = dialog.extra.attributes.slice(0, 200);
+                    const remaining = dialog.extra.attributes.length - names.length;
+                    if (remaining > 0) {
+                        //: %1 is the count of additional names omitted from the list.
+                        names.push(qsTr("… %1 more").arg(remaining));
+                    }
+                    return names.join("\n");
+                }
+            }
+            ToolbarButton {
+                objectName: "propertiesLayoutToggle"
+                visible: !!dialog.extra.regions?.length
+                text: dialog.showRegions ? qsTr("Hide file layout") : qsTr("Show file layout")
+                symbol: "folder"
+                onClicked: dialog.showRegions = !dialog.showRegions
+            }
+            PropertyField {
+                Layout.fillWidth: true
+                objectName: "propertiesRegionsField"
+                label: qsTr("File layout (byte offsets)")
+                visible: dialog.showRegions && !!dialog.extra.regions?.length
+                //: %1 is the exact byte offset and %2 the human-readable length.
+                value: visible ? dialog.extra.regions.map(r => (r.hole ? qsTr("Hole at %1 · %2") : qsTr("Data at %1 · %2")).arg(Format.exactBytesText(r.offset)).arg(Format.dataSizeText(r.length))).join("\n") : ""
             }
             Label {
                 Layout.fillWidth: true

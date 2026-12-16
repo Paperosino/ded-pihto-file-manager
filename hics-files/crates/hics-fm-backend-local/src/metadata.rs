@@ -85,7 +85,7 @@ impl EntryPath {
     /// REQ-META-037: the observation is about the link, not its target, so `O_NOFOLLOW` is
     /// not an optimisation — an opened *target* would report the target's mode, size and
     /// xattrs under the link's name. `O_PATH` avoids needing read permission.
-    fn open_entry(&self) -> io::Result<File> {
+    pub(crate) fn open_entry(&self) -> io::Result<File> {
         crate::sys::open_at(
             self.parent.as_raw_fd(),
             &self.name,

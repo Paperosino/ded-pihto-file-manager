@@ -1,0 +1,279 @@
+//! Optional properties gathered only on demand, from one pinned inode.
+use crate::{metadata::EntryPath, sys};
+use hics_fm_core::Uri;
+use hics_fm_vfs::{
+    AclSnapshot, EntryKind, Follow, LocalIdentity, OpContext, StatSync, StatxLike, VfsError,
+};
+use rustix::fs::{IFlags, SeekFrom, ioctl_getflags, seek};
+use std::{fs::File, io, os::fd::AsRawFd};
+
+/// Half-open interval in the logical file. Filesystems may report coarse data runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileRegion {
+    /// Offset in bytes.
+    pub start: u64,
+    /// Exclusive end in bytes.
+    pub end: u64,
+    /// A reported hole, rather than a range backed by data.
+    pub hole: bool,
+}
+
+/// An internally consistent snapshot. Unsupported optional probes remain absent.
+#[derive(Debug)]
+pub struct FileInspection {
+    /// Basic fields confirmed after collecting the optional properties.
+    pub stat: StatxLike,
+    /// Extended access ACL, when present.
+    pub acl: Option<AclSnapshot>,
+    /// Raw, unmodified names, including non-UTF-8 names.
+    pub attributes: Option<Vec<Vec<u8>>>,
+    /// Raw security label, without the trailing terminator.
+    pub selinux: Option<Vec<u8>>,
+    /// Supported inode attributes, as technical identifiers.
+    pub flags: Vec<&'static str>,
+    /// Project number, including zero when reported by the filesystem.
+    pub project: Option<u32>,
+    /// Complete extent map when available within the bounded probe.
+    pub regions: Option<Vec<FileRegion>>,
+}
+
+fn names(file: &File) -> io::Result<Vec<Vec<u8>>> {
+    let mut buffer = vec![0; 4096];
+    loop {
+        match sys::access::list(file, &mut buffer) {
+            Ok(n) => {
+                buffer.truncate(n);
+                let mut names: Vec<_> = buffer
+                    .split(|b| *b == 0)
+                    .filter(|s| !s.is_empty())
+                    .map(<[u8]>::to_vec)
+                    .collect();
+                names.sort_unstable();
+                return Ok(names);
+            },
+            Err(e) if e.raw_os_error() == Some(libc::ERANGE) && buffer.len() < 1024 * 1024 => {
+                buffer.resize(buffer.len() * 2, 0)
+            },
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+fn regions(file: &File, size: u64, cx: &OpContext) -> Option<Vec<FileRegion>> {
+    let mut out = Vec::new();
+    let mut offset = 0;
+    while offset < size {
+        cx.check().ok()?;
+        if out.len() >= 512 {
+            return None;
+        }
+        let data = match seek(file, SeekFrom::Data(offset)) {
+            Ok(data) if (offset..=size).contains(&data) => data,
+            Err(rustix::io::Errno::NXIO) => size,
+            _ => return None,
+        };
+        if data > offset {
+            out.push(FileRegion { start: offset, end: data, hole: true });
+        }
+        if data == size {
+            break;
+        }
+        let end = seek(file, SeekFrom::Hole(data)).ok()?.min(size);
+        if end <= data || out.len() >= 512 {
+            return None;
+        }
+        out.push(FileRegion { start: data, end, hole: false });
+        offset = end;
+    }
+    Some(out)
+}
+
+fn inspect(
+    uri: &Uri,
+    expected: LocalIdentity,
+    cx: &OpContext,
+    after_probe: impl Fn(&File),
+) -> Result<FileInspection, VfsError> {
+    let io_error = |error| VfsError::from_io(error, uri);
+    let changed = || VfsError::SourceChanged { uri: uri.clone() };
+    let path = EntryPath::new(uri.local_bytes()).map_err(io_error)?;
+    let pin = path.open_entry().map_err(io_error)?;
+    let observe = |fd: &File| {
+        let stat = sys::stat_at(fd.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+            .map_err(io_error)?;
+        if !stat.local_identity.is_some_and(|id| expected.matches_observation(id))
+            || !matches!(stat.kind, EntryKind::File | EntryKind::Directory)
+        {
+            return Err(changed());
+        }
+        Ok(stat)
+    };
+    observe(&pin)?;
+    // Reopen only an already inspected ordinary file/directory, never a swapped
+    // pathname, terminal, FIFO or device. This also isolates SEEK_DATA offsets.
+    let file = File::open(format!("/proc/self/fd/{}", pin.as_raw_fd())).map_err(io_error)?;
+    for _ in 0..2 {
+        cx.check()?;
+        let before = observe(&file)?;
+        let attributes = names(&file).ok();
+        let selinux = sys::acl_wire::read_attribute(&file, b"security.selinux")
+            .ok()
+            .flatten()
+            .map(|mut bytes| {
+                if bytes.last() == Some(&0) {
+                    bytes.pop();
+                }
+                bytes
+            })
+            .filter(|s| !s.is_empty());
+        let acl = crate::acl::access_acl(&file, cx).ok().flatten().filter(|a| a.extended);
+        let mut flags = Vec::new();
+        if let Ok(value) = ioctl_getflags(&file) {
+            for (mask, key) in [
+                (IFlags::IMMUTABLE, "immutable"),
+                (IFlags::APPEND, "append"),
+                (IFlags::NODUMP, "nodump"),
+                (IFlags::COMPRESSED, "compressed"),
+            ] {
+                if value.contains(mask) {
+                    flags.push(key);
+                }
+            }
+        }
+        let project = sys::access::project_id(&file).ok();
+        let map = if before.kind == EntryKind::File {
+            before.size.and_then(|size| regions(&file, size, cx))
+        } else {
+            None
+        };
+        after_probe(&file);
+        cx.check()?;
+        let stat = observe(&file)?;
+        let live = path.observe(Follow::NoFollow, StatSync::Refresh).map_err(io_error)?;
+        if !live.local_identity.is_some_and(|id| expected.matches_observation(id)) {
+            return Err(changed());
+        }
+        if before.ctime.is_some()
+            && before.ctime == stat.ctime
+            && before.size == stat.size
+            && stat.ctime == live.ctime
+            && stat.size == live.size
+        {
+            return Ok(FileInspection {
+                stat,
+                acl,
+                attributes,
+                selinux,
+                flags,
+                project,
+                regions: map,
+            });
+        }
+    }
+    Err(changed())
+}
+
+/// Read optional local file properties off the caller's thread, retrying one
+/// concurrent edit. Identity substitution is terminal rather than retried.
+pub async fn inspect_file(
+    uri: Uri,
+    expected: LocalIdentity,
+    context: OpContext,
+) -> Result<FileInspection, VfsError> {
+    crate::blocking::run(context.child(), move || inspect(&uri, expected, &context, |_| {})).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        cell::Cell,
+        os::unix::{ffi::OsStrExt, fs::symlink},
+        path::Path,
+    };
+    type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+    fn fixture(path: &Path) -> Result<(Uri, LocalIdentity, OpContext)> {
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        let id = EntryPath::new(uri.local_bytes())?
+            .observe(Follow::NoFollow, StatSync::Refresh)?
+            .local_identity
+            .ok_or(io::Error::other("missing fixture identity"))?;
+        Ok((uri, id, OpContext::new(hics_fm_core::DirGeneration(1))))
+    }
+    #[test]
+    fn concurrent_change_retries_only_once() -> Result<()> {
+        for edits in [1, 2] {
+            let file = tempfile::NamedTempFile::new()?;
+            let (uri, id, cx) = fixture(file.path())?;
+            let n = Cell::new(0);
+            let result = inspect(&uri, id, &cx, |_| {
+                n.set(n.get() + 1);
+                if n.get() <= edits {
+                    assert!(file.as_file().set_len(n.get()).is_ok());
+                }
+            });
+            assert_eq!(n.get(), 2);
+            if edits == 1 {
+                assert_eq!(result?.stat.size, Some(1));
+            } else {
+                assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
+            }
+        }
+        Ok(())
+    }
+    #[test]
+    fn swapped_leaf_and_symlink_are_not_inspected() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let leaf = dir.path().join("leaf");
+        File::create(&leaf)?;
+        let (uri, id, cx) = fixture(&leaf)?;
+        assert!(matches!(
+            inspect(&uri, id, &cx, |_| {
+                assert!(std::fs::rename(&leaf, dir.path().join("old")).is_ok());
+                assert!(symlink("old", &leaf).is_ok());
+            }),
+            Err(VfsError::SourceChanged { .. })
+        ));
+        let (_, link, _) = fixture(&leaf)?;
+        assert!(matches!(inspect(&uri, link, &cx, |_| {}), Err(VfsError::SourceChanged { .. })));
+        Ok(())
+    }
+    #[test]
+    fn sparse_regions_and_raw_names_are_read_only() -> Result<()> {
+        use rustix::fs::{XattrFlags, fsetxattr};
+        use std::os::unix::fs::FileExt;
+        let temp = tempfile::NamedTempFile::new()?;
+        let file = temp.as_file();
+        file.set_len(1 << 24)?;
+        file.write_at(b"hello", 0)?;
+        file.sync_all()?;
+        let name = b"user.hics-\xff";
+        let supported = match fsetxattr(file, name.as_slice(), b"private", XattrFlags::empty()) {
+            Ok(()) => true,
+            Err(rustix::io::Errno::NOTSUP) => false,
+            Err(e) => return Err(e.into()),
+        };
+        let flag = ioctl_getflags(file)
+            .and_then(|v| rustix::fs::ioctl_setflags(file, v | IFlags::NODUMP))
+            .is_ok();
+        let (uri, id, cx) = fixture(temp.path())?;
+        let result = inspect(&uri, id, &cx, |_| {})?;
+        if flag {
+            assert!(result.flags.contains(&"nodump"));
+        }
+        assert_eq!(result.project, sys::access::project_id(file).ok());
+        if supported {
+            assert!(result.attributes.is_some_and(|names| names.contains(&name.to_vec())));
+        }
+        if let Some(map) = result.regions {
+            assert_eq!(map[0].start, 0);
+            assert!(!map[0].hole);
+            assert_eq!(map[map.len() - 1].end, 1 << 24);
+            assert!(map.windows(2).all(|p| p[0].end == p[1].start));
+            if map.len() > 1 {
+                assert!(map[map.len() - 1].hole);
+            }
+        }
+        Ok(())
+    }
+}

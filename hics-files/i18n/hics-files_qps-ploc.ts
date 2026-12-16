@@ -1936,6 +1936,66 @@
     <context>
         <name>PropertiesDialog</name>
         <message>
+            <source>… %1 more</source>
+            <translation>Ĥíĉš Fíĺéš: … %1 móŕé···</translation>
+        </message>
+        <message>
+            <source>Immutable</source>
+            <translation>Ĥíĉš Fíĺéš: Ímmúţáƀĺé···</translation>
+        </message>
+        <message>
+            <source>Append only</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕéńđ óńĺý···</translation>
+        </message>
+        <message>
+            <source>Compressed</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕŕéššéđ···</translation>
+        </message>
+        <message>
+            <source>Exclude from dump</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋĉĺúđé ƒŕóm đúmṕ·····</translation>
+        </message>
+        <message>
+            <source>Hole at %1 · %2</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥóĺé áţ %1 · %2·····</translation>
+        </message>
+        <message>
+            <source>Data at %1 · %2</source>
+            <translation>Ĥíĉš Fíĺéš: Đáţá áţ %1 · %2·····</translation>
+        </message>
+        <message>
+            <source>Show file layout</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵ ƒíĺé ĺáýóúţ·····</translation>
+        </message>
+        <message>
+            <source>Hide file layout</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíđé ƒíĺé ĺáýóúţ·····</translation>
+        </message>
+        <message>
+            <source>Last accessed</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺášţ áĉĉéššéđ····</translation>
+        </message>
+        <message>
+            <source>Project ID</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕóĵéĉţ ÍĐ···</translation>
+        </message>
+        <message>
+            <source>SELinux context</source>
+            <translation>Ĥíĉš Fíĺéš: ŠÉĹíńúẋ ĉóńţéẋţ·····</translation>
+        </message>
+        <message>
+            <source>Allocated on disk</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺóĉáţéđ óń đíšķ·····</translation>
+        </message>
+        <message>
+            <source>Extended attributes (%1)</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţéńđéđ áţţŕíƀúţéš (%1)········</translation>
+        </message>
+        <message>
+            <source>File layout (byte offsets)</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĺáýóúţ (ƀýţé óƒƒšéţš)·········</translation>
+        </message>
+        <message>
             <source>Calculate space used</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáĺĉúĺáţé šṕáĉé úšéđ·······</translation>
         </message>
@@ -2573,6 +2633,22 @@
     </context>
     <context>
         <name>hics</name>
+        <message>
+            <source>Check the regular expression and its complexity.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé ŕéĝúĺáŕ éẋṕŕéššíóń áńđ íţš ĉómṕĺéẋíţý.················</translation>
+        </message>
+        <message>
+            <source>The rename rules exceed the size limit.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéńámé ŕúĺéš éẋĉééđ ţĥé šížé ĺímíţ.·············</translation>
+        </message>
+        <message>
+            <source>The same item was selected twice.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šámé íţém ŵáš šéĺéĉţéđ ţŵíĉé.···········</translation>
+        </message>
+        <message>
+            <source>No available number for a unique name.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó áṽáíĺáƀĺé ńúmƀéŕ ƒóŕ á úńíqúé ńámé.·············</translation>
+        </message>
         <message>
             <source>Enter permissions in octal using digits 0 to 7, for example 640.</source>
             <translation>Ĥíĉš Fíĺéš: Éńţéŕ ṕéŕmíššíóńš íń óĉţáĺ úšíńĝ đíĝíţš 0 ţó 7, ƒóŕ éẋámṕĺé 640.······················</translation>
@@ -3390,6 +3466,42 @@ Details: %2</source>
         <message>
             <source>Letter case (%1)</source>
             <translation>Ĥíĉš Fíĺéš: Ĺéţţéŕ ĉášé (%1)·····</translation>
+        </message>
+        <message>
+            <source>The number is outside the supported range.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ńúmƀéŕ íš óúţšíđé ţĥé šúṕṕóŕţéđ ŕáńĝé.··············</translation>
+        </message>
+        <message>
+            <source>The modification date is unavailable.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé móđíƒíĉáţíóń đáţé íš úńáṽáíĺáƀĺé.············</translation>
+        </message>
+        <message>
+            <source>The modification date is invalid.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé móđíƒíĉáţíóń đáţé íš íńṽáĺíđ.···········</translation>
+        </message>
+        <message>
+            <source>The expanded name is too long.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé éẋṕáńđéđ ńámé íš ţóó ĺóńĝ.··········</translation>
+        </message>
+        <message>
+            <source>The original name is too long.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé óŕíĝíńáĺ ńámé íš ţóó ĺóńĝ.··········</translation>
+        </message>
+        <message>
+            <source>Skipped because of a name conflict.</source>
+            <translation>Ĥíĉš Fíĺéš: Šķíṕṕéđ ƀéĉáúšé óƒ á ńámé ĉóńƒĺíĉţ.············</translation>
+        </message>
+        <message>
+            <source>Could not transform the name.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ţŕáńšƒóŕm ţĥé ńámé.··········</translation>
+        </message>
+        <message>
+            <source>Enter a name other than “.” or “..”.</source>
+            <translation>Ĥíĉš Fíĺéš: Éńţéŕ á ńámé óţĥéŕ ţĥáń “.” óŕ “..”.············</translation>
+        </message>
+        <message>
+            <source>A name cannot contain a slash or NUL.</source>
+            <translation>Ĥíĉš Fíĺéš: Á ńámé ĉáńńóţ ĉóńţáíń á šĺášĥ óŕ ŃÚĹ.············</translation>
         </message>
     </context>
     <context>

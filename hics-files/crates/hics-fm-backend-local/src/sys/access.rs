@@ -99,3 +99,22 @@ pub(crate) fn value(file: &File, name: &std::ffi::CStr, buffer: &mut [u8]) -> io
     // SAFETY: terminated name, live descriptor, either a size query or the actual writable extent.
     count(unsafe { libc::fgetxattr(file.as_raw_fd(), name.as_ptr(), out, buffer.len()) })
 }
+
+/// Linux project number from the filesystem's extended inode attributes.
+pub(crate) fn project_id(file: &File) -> io::Result<u32> {
+    let mut attr = std::mem::MaybeUninit::<linux_raw_sys::general::fsxattr>::zeroed();
+    // SAFETY: Linux UAPI request and structure from the same target bindings.
+    // The fd remains owned throughout, and the output spans the full structure.
+    let rc = unsafe {
+        libc::ioctl(
+            file.as_raw_fd(),
+            linux_raw_sys::ioctl::FS_IOC_FSGETXATTR as _,
+            attr.as_mut_ptr(),
+        )
+    };
+    if rc == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: successful read ioctl into zeroed integer and byte fields.
+    Ok(unsafe { attr.assume_init() }.fsx_projid)
+}

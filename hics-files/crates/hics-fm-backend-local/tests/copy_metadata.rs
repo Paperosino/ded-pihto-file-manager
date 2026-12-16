@@ -68,6 +68,7 @@ async fn access_acl_mask_and_attributes_are_preserved_through_libacl() -> TestRe
     let file = File::open(&source)?;
     set_acl(&file, c"u::rw-,u:42042:rwx,g::rwx,m::r--,o::---")?;
     attr(&file, c"user.mark", b"metadata")?;
+    attr(&file, c"user.\xff", b"\x00\xfe")?;
     let mut options = CopyFileOptions::private_data();
     options.preserve_mode = true;
     options.preserve_acl = true;
@@ -80,6 +81,7 @@ async fn access_acl_mask_and_attributes_are_preserved_through_libacl() -> TestRe
     same_acl(&file, &copied)?;
     assert_eq!(copied.metadata()?.mode() & 0o777, before.mode() & 0o777);
     assert_eq!(value(&copied, c"user.mark")?, b"metadata");
+    assert_eq!(value(&copied, c"user.\xff")?, b"\x00\xfe");
     assert_eq!(
         (copied.metadata()?.mtime(), copied.metadata()?.mtime_nsec()),
         (before.mtime(), before.mtime_nsec())

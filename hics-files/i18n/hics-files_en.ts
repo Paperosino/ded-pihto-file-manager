@@ -1908,6 +1908,66 @@
     <context>
         <name>PropertiesDialog</name>
         <message>
+            <source>… %1 more</source>
+            <translation>… %1 more</translation>
+        </message>
+        <message>
+            <source>Immutable</source>
+            <translation>Immutable</translation>
+        </message>
+        <message>
+            <source>Append only</source>
+            <translation>Append only</translation>
+        </message>
+        <message>
+            <source>Compressed</source>
+            <translation>Compressed</translation>
+        </message>
+        <message>
+            <source>Exclude from dump</source>
+            <translation>Exclude from dump</translation>
+        </message>
+        <message>
+            <source>Hole at %1 · %2</source>
+            <translation>Hole at %1 · %2</translation>
+        </message>
+        <message>
+            <source>Data at %1 · %2</source>
+            <translation>Data at %1 · %2</translation>
+        </message>
+        <message>
+            <source>Show file layout</source>
+            <translation>Show file layout</translation>
+        </message>
+        <message>
+            <source>Hide file layout</source>
+            <translation>Hide file layout</translation>
+        </message>
+        <message>
+            <source>Last accessed</source>
+            <translation>Last accessed</translation>
+        </message>
+        <message>
+            <source>Project ID</source>
+            <translation>Project ID</translation>
+        </message>
+        <message>
+            <source>SELinux context</source>
+            <translation>SELinux context</translation>
+        </message>
+        <message>
+            <source>Allocated on disk</source>
+            <translation>Allocated on disk</translation>
+        </message>
+        <message>
+            <source>Extended attributes (%1)</source>
+            <translation>Extended attributes (%1)</translation>
+        </message>
+        <message>
+            <source>File layout (byte offsets)</source>
+            <translation>File layout (byte offsets)</translation>
+        </message>
+        <message>
             <source>Calculate space used</source>
             <translation>Calculate space used</translation>
         </message>
@@ -2540,6 +2600,22 @@
     </context>
     <context>
         <name>hics</name>
+        <message>
+            <source>Check the regular expression and its complexity.</source>
+            <translation>Check the regular expression and its complexity.</translation>
+        </message>
+        <message>
+            <source>The rename rules exceed the size limit.</source>
+            <translation>The rename rules exceed the size limit.</translation>
+        </message>
+        <message>
+            <source>The same item was selected twice.</source>
+            <translation>The same item was selected twice.</translation>
+        </message>
+        <message>
+            <source>No available number for a unique name.</source>
+            <translation>No available number for a unique name.</translation>
+        </message>
         <message>
             <source>Enter permissions in octal using digits 0 to 7, for example 640.</source>
             <translation>Enter permissions in octal using digits 0 to 7, for example 640.</translation>
@@ -3353,6 +3429,42 @@ Details: %2</translation>
         <message>
             <source>Letter case (%1)</source>
             <translation>Letter case (%1)</translation>
+        </message>
+        <message>
+            <source>The number is outside the supported range.</source>
+            <translation>The number is outside the supported range.</translation>
+        </message>
+        <message>
+            <source>The modification date is unavailable.</source>
+            <translation>The modification date is unavailable.</translation>
+        </message>
+        <message>
+            <source>The modification date is invalid.</source>
+            <translation>The modification date is invalid.</translation>
+        </message>
+        <message>
+            <source>The expanded name is too long.</source>
+            <translation>The expanded name is too long.</translation>
+        </message>
+        <message>
+            <source>The original name is too long.</source>
+            <translation>The original name is too long.</translation>
+        </message>
+        <message>
+            <source>Skipped because of a name conflict.</source>
+            <translation>Skipped because of a name conflict.</translation>
+        </message>
+        <message>
+            <source>Could not transform the name.</source>
+            <translation>Could not transform the name.</translation>
+        </message>
+        <message>
+            <source>Enter a name other than “.” or “..”.</source>
+            <translation>Enter a name other than “.” or “..”.</translation>
+        </message>
+        <message>
+            <source>A name cannot contain a slash or NUL.</source>
+            <translation>A name cannot contain a slash or NUL.</translation>
         </message>
     </context>
     <context>

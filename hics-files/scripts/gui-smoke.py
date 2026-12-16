@@ -80,6 +80,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if os.environ.get("HICS_FM_SMOKE_PROPERTIES_EXACT") == "1":
         with (home / "file2.txt").open("r+b") as source:
             source.truncate(1234567)
+    if os.environ.get("HICS_FM_TEST_EXTENDED_PROPERTIES") == "1":
+        os.setxattr(home / "file2.txt", b"user.test-\xff", b"private-content")
+        if os.environ.get("HICS_FM_TEST_MANY_ATTRIBUTES") == "1":
+            for index in range(202):
+                os.setxattr(home / "file2.txt", f"user.zz-fixture-attribute-{index:03}", b"x")
     (home / "file10.txt").write_text("#!/bin/sh\n")
     if os.environ.get("HICS_FM_SMOKE_HEADER") == "1":
         (home / "file10.txt").write_bytes(b"same length")
@@ -300,6 +305,19 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         (trash / "info/file2.txt.trashinfo").write_text(
             f"[Trash Info]\nPath={home}/file2.txt\nDeletionDate=2026-01-01T10:00:00\n")
     environment = dict(os.environ)
+    if os.environ.get("HICS_FM_TEST_SYNTHETIC_LABEL") == "1":
+        if os.environ.get("HICS_FM_TEST_EXTENDED_PROPERTIES") != "1":
+            raise SystemExit("Synthetic label requires the extended properties fixture")
+        library = private / "properties-label.so"
+        subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Wextra", "-Werror",
+                        str(root / "tests/properties-label.c"), "-o", str(library)], check=True)
+        subprocess.run(["chattr", "+d", str(home / "file2.txt")], check=True)
+        environment["LD_PRELOAD"] = str(library)
+    if os.environ.get("HICS_FM_TEST_PROPERTIES_ERRORS") == "1":
+        denied = private / "denied"
+        denied.mkdir(mode=0)
+        environment["HICS_FM_TEST_DENIED_URI"] = (denied / "child").as_uri()
+        environment["HICS_FM_TEST_MISSING_URI"] = (private / "missing").as_uri()
     if os.environ.get("HICS_FM_PALETTE_ROUTES") == "1":
         cfg = private / "config/hics-fm"
         cfg.mkdir(parents=True, exist_ok=True)
@@ -751,6 +769,14 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print(f"--- app stderr (rc={result.returncode}) ---\n{result.stderr}")
     if result.returncode:
         raise SystemExit(f"GUI smoke failed ({result.returncode}):\n{result.stderr}")
+    if environment.get("HICS_FM_TEST_EXTENDED_PROPERTIES") == "1":
+        if environment.get("HICS_FM_SMOKE_PROPERTIES") != "1":
+            raise SystemExit("Extended properties require HICS_FM_SMOKE_PROPERTIES=1")
+        assert os.getxattr(home / "file2.txt", b"user.test-\xff") == b"private-content"
+        assert Path(str(output) + ".details.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+        if environment.get("HICS_FM_TEST_SYNTHETIC_LABEL") == "1":
+            assert "fixture: returned synthetic SELinux context" in result.stderr
+        print("PASS: properties show sparse runs and byte names without changing the attribute")
     if environment.get("HICS_FM_SMOKE_HEADER_HORIZONTAL") == "1":
         assert environment.get("HICS_FM_SMOKE_HEADER_GEOMETRY") == "1", "horizontal probe requires header geometry"
         assert "PASS: narrow split640 retains live filenames; real horizontal scrollbar mouse drag" in result.stderr, result.stderr

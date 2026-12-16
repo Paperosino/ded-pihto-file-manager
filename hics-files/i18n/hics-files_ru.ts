@@ -1936,6 +1936,66 @@
     <context>
         <name>PropertiesDialog</name>
         <message>
+            <source>… %1 more</source>
+            <translation>… ещё %1</translation>
+        </message>
+        <message>
+            <source>Immutable</source>
+            <translation>Неизменяемый</translation>
+        </message>
+        <message>
+            <source>Append only</source>
+            <translation>Только добавление</translation>
+        </message>
+        <message>
+            <source>Compressed</source>
+            <translation>Сжатый</translation>
+        </message>
+        <message>
+            <source>Exclude from dump</source>
+            <translation>Исключён из dump</translation>
+        </message>
+        <message>
+            <source>Hole at %1 · %2</source>
+            <translation>Пропуск с %1 · %2</translation>
+        </message>
+        <message>
+            <source>Data at %1 · %2</source>
+            <translation>Данные с %1 · %2</translation>
+        </message>
+        <message>
+            <source>Show file layout</source>
+            <translation>Показать расположение данных</translation>
+        </message>
+        <message>
+            <source>Hide file layout</source>
+            <translation>Скрыть расположение данных</translation>
+        </message>
+        <message>
+            <source>Last accessed</source>
+            <translation>Последний доступ</translation>
+        </message>
+        <message>
+            <source>Project ID</source>
+            <translation>ID проекта</translation>
+        </message>
+        <message>
+            <source>SELinux context</source>
+            <translation>Контекст SELinux</translation>
+        </message>
+        <message>
+            <source>Allocated on disk</source>
+            <translation>Занято на диске</translation>
+        </message>
+        <message>
+            <source>Extended attributes (%1)</source>
+            <translation>Расширенные атрибуты (%1)</translation>
+        </message>
+        <message>
+            <source>File layout (byte offsets)</source>
+            <translation>Расположение данных (смещения в байтах)</translation>
+        </message>
+        <message>
             <source>Calculate space used</source>
             <translation>Рассчитать занятое место</translation>
         </message>
@@ -2573,6 +2633,22 @@
     </context>
     <context>
         <name>hics</name>
+        <message>
+            <source>Check the regular expression and its complexity.</source>
+            <translation>Проверьте регулярное выражение и его сложность.</translation>
+        </message>
+        <message>
+            <source>The rename rules exceed the size limit.</source>
+            <translation>Правила переименования превышают допустимый размер.</translation>
+        </message>
+        <message>
+            <source>The same item was selected twice.</source>
+            <translation>Один объект выбран дважды.</translation>
+        </message>
+        <message>
+            <source>No available number for a unique name.</source>
+            <translation>Не удалось подобрать номер для уникального имени.</translation>
+        </message>
         <message>
             <source>Enter permissions in octal using digits 0 to 7, for example 640.</source>
             <translation>Введите права цифрами от 0 до 7 в восьмеричной записи, например 640.</translation>
@@ -3390,6 +3466,42 @@ Details: %2</source>
         <message>
             <source>Letter case (%1)</source>
             <translation>Регистр букв (%1)</translation>
+        </message>
+        <message>
+            <source>The number is outside the supported range.</source>
+            <translation>Число вне допустимого диапазона.</translation>
+        </message>
+        <message>
+            <source>The modification date is unavailable.</source>
+            <translation>Дата изменения недоступна.</translation>
+        </message>
+        <message>
+            <source>The modification date is invalid.</source>
+            <translation>Некорректная дата изменения.</translation>
+        </message>
+        <message>
+            <source>The expanded name is too long.</source>
+            <translation>Полученное имя слишком длинное.</translation>
+        </message>
+        <message>
+            <source>The original name is too long.</source>
+            <translation>Исходное имя слишком длинное.</translation>
+        </message>
+        <message>
+            <source>Skipped because of a name conflict.</source>
+            <translation>Пропущено из-за конфликта имён.</translation>
+        </message>
+        <message>
+            <source>Could not transform the name.</source>
+            <translation>Не удалось преобразовать имя.</translation>
+        </message>
+        <message>
+            <source>Enter a name other than “.” or “..”.</source>
+            <translation>Введите имя, отличное от «.» и «..».</translation>
+        </message>
+        <message>
+            <source>A name cannot contain a slash or NUL.</source>
+            <translation>Имя не может содержать косую черту или нулевой байт.</translation>
         </message>
     </context>
     <context>
