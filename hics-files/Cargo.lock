@@ -1616,6 +1616,7 @@ dependencies = [
  "hics-fm-vfs",
  "libc",
  "rustix 1.1.2",
+ "tar",
  "tempfile",
  "thiserror 2.0.18",
  "zip",
@@ -4279,6 +4280,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2a0dcade25819a89cfe6f17d932c9cedff11989936bf6dd4f336d50392053b04"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "tar"
+version = "0.4.46"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f6221d9a6003c78398e3b239969f352578258df48c8eb051caadae0015bc840"
+dependencies = [
+ "filetime",
+ "libc",
 ]
 
 [[package]]
