@@ -6120,9 +6120,13 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 119,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Window shortcuts are enabled with address focus. Composition suppresses both."
+   ],
+   "verification_evidence": [
+    "Both shortcuts open from the address field in both locales. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-012",
@@ -6637,9 +6641,13 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 374,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Window saves previous maximization and supports F11, registry and View options."
+   ],
+   "verification_evidence": [
+    "Routes probe enters with F11 and exits from the palette, checking QWindow visibility both ways. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-043",
@@ -6732,90 +6740,130 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 497,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "ActionRegistry in HicsFileManager.qml supplies shared callbacks for toolbar, shortcuts, menu and CommandPalette.qml. No independent command array in the latter."
+   ],
+   "verification_evidence": [
+    "The same dispatch path changes mode and split state. Provider injection changes the actual list size. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-050",
    "source": "docs/spec/14-keyboard.md",
    "line": 498,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Rows render all effective shortcuts, including alternatives and an em dash for missing bindings."
+   ],
+   "verification_evidence": [
+    "Inspected en/ru rendered frames and searched a configured alternative in the real UI. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-051",
    "source": "docs/spec/14-keyboard.md",
    "line": 499,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Unavailable actions have a reason label, disabled delegate and a dispatch guard."
+   ],
+   "verification_evidence": [
+    "Without selection Copy is present but disabled. Enter keeps the query active. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-052",
    "source": "docs/spec/14-keyboard.md",
    "line": 500,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Query handles Return, keypad Enter and Tab, with IME and repeat guards."
+   ],
+   "verification_evidence": [
+    "Tab fills Tree without switching. Return closes and changes view. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-053",
    "source": "docs/spec/14-keyboard.md",
    "line": 501,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Window and core key map assign Ctrl+K and Ctrl+Shift+P to the same instance and Ctrl+F to filter."
+   ],
+   "verification_evidence": [
+    "Smoke reopens the same object and checks history. KEYS tests filter and hidden entries. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-054",
    "source": "docs/spec/14-keyboard.md",
    "line": 502,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "On-demand virtual delegates and a shared registry. The 500-row measurement includes input dispatch, focus and forceLayout, not compositor presentation."
+   ],
+   "verification_evidence": [
+    "Five local offscreen processes with 21 production entries and 479 injected entries. See timings in report. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-055",
    "source": "docs/spec/14-keyboard.md",
    "line": 525,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Ranking uses score then registration index. Empty query uses MRU order."
+   ],
+   "verification_evidence": [
+    "Repeated query, up/down and menu reopen retain first command in both locales. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-056",
    "source": "docs/spec/14-keyboard.md",
    "line": 526,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Exact title scores 1000 before bonuses, with all other title matches at most 800."
+   ],
+   "verification_evidence": [
+    "Uppercase exact Copy ranks before Copy to, in en and ru. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-057",
    "source": "docs/spec/14-keyboard.md",
    "line": 527,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Recent and available bonuses total at most 75, less than the gap for exact matches."
+   ],
+   "verification_evidence": [
+    "After Tree is invoked and occupies first position, exact List moves ahead. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-058",
    "source": "docs/spec/14-keyboard.md",
    "line": 528,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "commandKey delegates to hics-fm-unicode ICU full folding and NFC."
+   ],
+   "verification_evidence": [
+    "Bridge maps Straße to strasse, and Cyrillic uppercase matches localized titles. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-059",
@@ -6948,18 +6996,26 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 618,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Permanent deletion, single trash purge, empty and risk confirmations focus Cancel. StorageDialog targets safeCancel on destructive confirmations."
+   ],
+   "verification_evidence": [
+    "TRASH checks actual Cancel focus after opening permanent delete and empty. Single purge and remote routes also inspected in source. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-067",
    "source": "docs/spec/14-keyboard.md",
    "line": 619,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "ToolbarButton consumes Return and keypad Enter for destructive confirmations in PermanentDeleteDialog, TrashPanel and StorageDialog."
+   ],
+   "verification_evidence": [
+    "TRASH sends both keys with focus on Delete forever and Empty. Confirmation remains open, only subsequent pointer confirmation deletes. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-068",
@@ -7015,9 +7071,13 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 649,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FolderTree.handleKey prioritizes collapsing an expanded row before moving up."
+   ],
+   "verification_evidence": [
+    "TREE_COPY verifies unchanged nested URI and row index, reduced count and collapsed state, then reopens and copies real data. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-074",
@@ -7050,9 +7110,13 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 652,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView delegates plain Backspace to ColumnsView.dismissRightColumns before parent fallback."
+   ],
+   "verification_evidence": [
+    "COLUMNS closes column 3 from column 2, checks location, focus and index and reuses the saved model on Right. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-077",
@@ -7174,27 +7238,39 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 889,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "F1 help uses CommandPalette in help mode and derives every displayed row from ActionRegistry."
+   ],
+   "verification_evidence": [
+    "F1 renders searchable commands via the same input. Print output is outside this UI test. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-089",
    "source": "docs/spec/14-keyboard.md",
    "line": 890,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Help uses the same keysFor and Format.portableKeys as the two supported configurable creation commands."
+   ],
+   "verification_evidence": [
+    "Fresh config.toml changes view.new_file. Searching ctrl+alt+f11 in F1 returns only newFile. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-090",
    "source": "docs/spec/14-keyboard.md",
    "line": 891,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "F1 and menu open searchable keyboard help. Escape restores prior focus."
+   ],
+   "verification_evidence": [
+    "Both languages exercise F1, search, Escape and subsequent keyboard activation. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-091",
@@ -7246,9 +7322,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1131,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Action, keyboard and home-relative path lookup and explicit local/global search prefixes are provided by registry and palette."
+   ],
+   "verification_evidence": [
+    "End-to-end routes test navigates to ~/folder and runs split by name, requiring actual location and pane state. See docs/implementation/COMMAND_PALETTE_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-133",
@@ -15001,13 +15081,15 @@
    "implementation_evidence": [
     "FileView forwards Ctrl+Shift+S from its type-ahead focus target. Selection menu and keyboard open the same dialog with replace/add/subtract semantics.",
     "CopyDialog destination creation reuses FolderModel durable async mkdir: inline name/error editor, IME guard, Escape draft cancellation, mutation/navigation exclusion, error focus restoration and directoryCreated navigation. See docs/implementation/COPY_UI.md. Full operation/interaction scope remains incomplete.",
-    "Copy keep-both policy uses the existing StrongFocus checkable ToolbarButton; actual mouse and keyboard Space activation tested normal/narrow. Raw directory address falls back to canonical URI so mouse selection preserves operation bytes; full raw-name presentation/rename/a11y remains incomplete."
+    "Copy keep-both policy uses the existing StrongFocus checkable ToolbarButton; actual mouse and keyboard Space activation tested normal/narrow. Raw directory address falls back to canonical URI so mouse selection preserves operation bytes; full raw-name presentation/rename/a11y remains incomplete.",
+    "Command palette and keyboard help now reachable from selection menu and shortcuts."
    ],
    "verification_evidence": [
     "PATTERN, INPUT, SELECTION_CONTEXT and SELECTION_HANDOFF probes. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md.",
-    "27.11.2026: 114 workspace tests PASS; combined 15 offscreen GUI probes normal and narrow/reduced-motion + warnings history PASS with HICS_FM_SMOKE_COPY_MKDIR. Actual pointer opening, invalid name without mutation, conflict Abort/preserved bytes, Unicode creation/Commit, auto-entry, copy/conflict receipts, scroll/Escape/focus and raw-byte target checks PASS. Native IME/a11y, hardware timing and native clipboard interoperability remain unverified/incomplete."
+    "27.11.2026: 114 workspace tests PASS; combined 15 offscreen GUI probes normal and narrow/reduced-motion + warnings history PASS with HICS_FM_SMOKE_COPY_MKDIR. Actual pointer opening, invalid name without mutation, conflict Abort/preserved bytes, Unicode creation/Commit, auto-entry, copy/conflict receipts, scroll/Escape/focus and raw-byte target checks PASS. Native IME/a11y, hardware timing and native clipboard interoperability remain unverified/incomplete.",
+    "scripts/test-command-palette.sh covers both opening chords and menu activation. See COMMAND_PALETTE_ACCEPTANCE.md."
    ],
-   "remaining": "Full section 3.7 mouse and keyboard parity is pending, including new tabs/windows and command palette."
+   "remaining": "Full section 3.7 mouse and keyboard parity is pending, including new tabs/windows and command registration for remaining operations."
   },
   {
    "id": "REQ-SEL-002",
