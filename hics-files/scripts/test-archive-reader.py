@@ -88,6 +88,14 @@ with tempfile.TemporaryDirectory(prefix="fm-archives-") as temp:
     root = Path(temp)
     path = root / "папка !%.bin"
     base = "archive://" + quote(str(path)) + "!/"
+    for name in (b"../outside", b"a/../../outside", b"a\\..\\outside", b"/outside", b"C:/outside"):
+        path.write_bytes(member(name))
+        invoke("list", base, fail=b"unsafe archive entry name")
+        invoke("read", base + "outside", fail=b"unsafe archive entry name")
+    path.write_bytes(member(b"outside"))
+    for ref in ("../outside", "%2e%2e/outside", "x%5c..%5coutside"):
+        invoke("read", base + ref, fail=b"unsafe archive entry name" if "%5c" in ref else b"invalid entry URI")
+    print("PASS archive reader rejects traversal in member names and decoded URIs")
     before = Path("/proc/self/mountinfo").read_bytes()
     path.write_bytes(archive([]))
     assert listing(base) == [], "empty ZIP"

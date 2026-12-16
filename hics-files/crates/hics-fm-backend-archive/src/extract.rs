@@ -275,32 +275,69 @@ impl Extraction {
         let leaf = &step.path[split.map_or(0, |p| p + 1)..];
         if let Some(index) = step.member {
             let r = &self.archive.records[index];
-            let data = Archive::decode(
-                &mut *self.archive.input,
-                r,
-                self.archive.boundary,
-                self.archive.chunk,
-                Some(ctx),
-            )?;
             ctx.check()?;
-            let mut random = [0_u8; 16];
-            if rustix::rand::getrandom(&mut random[..], rustix::rand::GetRandomFlags::empty())?
-                != random.len()
-            {
-                return invalid("cannot allocate private member name");
-            }
-            let temporary = format!(".hics-{:032x}.partial", u128::from_le_bytes(random));
-            let mut file = File::from(fs::openat2(
+            let (file, named) = match fs::openat2(
                 &parent,
-                temporary.as_str(),
-                OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+                ".",
+                OFlags::TMPFILE | OFlags::WRONLY | OFlags::CLOEXEC,
                 Mode::from_raw_mode(0o644),
                 RESOLVE,
-            )?);
-            for block in data.get_ref().chunks(self.archive.chunk) {
-                ctx.check()?;
-                file.write_all(block)?;
-            }
+            ) {
+                Ok(fd) => {
+                    let mut file = File::from(fd);
+                    Archive::stream(
+                        &mut *self.archive.input,
+                        r,
+                        self.archive.boundary,
+                        self.archive.chunk,
+                        Some(ctx),
+                        &mut file,
+                    )?;
+                    (file, None)
+                },
+                Err(
+                    rustix::io::Errno::OPNOTSUPP
+                    | rustix::io::Errno::INVAL
+                    | rustix::io::Errno::ISDIR,
+                ) => {
+                    // A named fallback must never expose unverified bytes.
+                    let data = Archive::decode(
+                        &mut *self.archive.input,
+                        r,
+                        self.archive.boundary,
+                        self.archive.chunk,
+                        Some(ctx),
+                    )?;
+                    ctx.check()?;
+                    let mut random = [0_u8; 16];
+                    if rustix::rand::getrandom(
+                        &mut random[..],
+                        rustix::rand::GetRandomFlags::empty(),
+                    )? != random.len()
+                    {
+                        return invalid("cannot allocate private member name");
+                    }
+                    let temporary = format!(".hics-{:032x}.partial", u128::from_le_bytes(random));
+                    let mut file = File::from(fs::openat2(
+                        &parent,
+                        temporary.as_str(),
+                        OFlags::WRONLY
+                            | OFlags::CREATE
+                            | OFlags::EXCL
+                            | OFlags::NOFOLLOW
+                            | OFlags::CLOEXEC,
+                        Mode::from_raw_mode(0o644),
+                        RESOLVE,
+                    )?);
+                    for block in data.get_ref().chunks(self.archive.chunk) {
+                        ctx.check()?;
+                        file.write_all(block)?;
+                    }
+                    (file, Some(temporary))
+                },
+                Err(error) => return Err(error.into()),
+            };
+            self.archive.check()?;
             if let Some(seconds) = self.archive.records[index].modified {
                 use std::time::{Duration, UNIX_EPOCH};
                 let delta = Duration::from_secs(seconds.unsigned_abs());
@@ -312,17 +349,24 @@ impl Extraction {
             }
             file.sync_all()?;
             ctx.check()?;
-            let actual = fs::statat(&parent, temporary.as_str(), fs::AtFlags::SYMLINK_NOFOLLOW)?;
-            if identity(&file)? != (actual.st_dev, actual.st_ino) {
-                return invalid("staged member replaced");
+            if let Some(temporary) = named {
+                let actual =
+                    fs::statat(&parent, temporary.as_str(), fs::AtFlags::SYMLINK_NOFOLLOW)?;
+                if identity(&file)? != (actual.st_dev, actual.st_ino) {
+                    return invalid("staged member replaced");
+                }
+                fs::renameat_with(
+                    &parent,
+                    temporary.as_str(),
+                    &parent,
+                    leaf,
+                    fs::RenameFlags::NOREPLACE,
+                )?;
+            } else {
+                use std::os::fd::AsRawFd;
+                let pinned = format!("/proc/self/fd/{}", file.as_raw_fd());
+                fs::linkat(fs::CWD, pinned.as_str(), &parent, leaf, fs::AtFlags::SYMLINK_FOLLOW)?;
             }
-            fs::renameat_with(
-                &parent,
-                temporary.as_str(),
-                &parent,
-                leaf,
-                fs::RenameFlags::NOREPLACE,
-            )?;
         } else {
             fs::mkdirat(&parent, leaf, Mode::from_raw_mode(0o755))?;
             let dir = open_directory(&parent, leaf)?;

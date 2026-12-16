@@ -90,17 +90,20 @@ fn stamp(meta: &Metadata) -> (u64, i64, i64, i64, i64) {
 /// Default compressed input block size in bytes.
 pub const DEFAULT_CHUNK: usize = 256 * 1024;
 
+const OUTPUT_BLOCK: usize = 1024 * 1024;
+
 fn inflate(
     input: &mut dyn Input,
     record: &Record,
     chunk: usize,
     ctx: Option<&OpContext>,
-) -> Result<Vec<u8>> {
+    emit: &mut impl FnMut(&[u8]) -> Result<()>,
+) -> Result<()> {
     use flate2::{Decompress, FlushDecompress, Status};
     let mut state = Decompress::new(false);
     let mut block = vec![0; chunk];
     // An extra byte detects excess output even if the claimed CRC matches the prefix.
-    let mut output = vec![0; usize::try_from(record.size)? + 1];
+    let mut output = vec![0; (usize::try_from(record.size)? + 1).min(OUTPUT_BLOCK)];
     let mut left = record.compressed;
     let mut available = &[][..];
     loop {
@@ -115,21 +118,23 @@ fn inflate(
         }
         let consumed = state.total_in();
         let produced = state.total_out();
-        let from = usize::try_from(produced)?;
-        let end = output.len().min(from + (4 << 20));
+        let end = output.len().min(usize::try_from(record.size - produced)? + 1);
         let status = state
-            .decompress(available, &mut output[from..end], FlushDecompress::None)
+            .decompress(available, &mut output[..end], FlushDecompress::None)
             .map_err(|_| Error::Invalid("invalid ZIP deflate stream"))?;
         available = &available[usize::try_from(state.total_in() - consumed)?..];
         if state.total_out() > record.size {
             return invalid("deflate output exceeds ZIP size");
         }
+        let n = usize::try_from(state.total_out() - produced)?;
+        if n > 0 {
+            emit(&output[..n])?;
+        }
         if status == Status::StreamEnd {
             if state.total_in() != record.compressed || state.total_out() != record.size {
                 return invalid("inconsistent deflate lengths");
             }
-            output.pop();
-            return Ok(output);
+            return Ok(());
         }
         if state.total_in() == consumed && state.total_out() == produced {
             return invalid("incomplete ZIP deflate stream");
@@ -285,6 +290,20 @@ impl Archive {
         chunk: usize,
         ctx: Option<&OpContext>,
     ) -> Result<Cursor<Vec<u8>>> {
+        let mut bytes = Vec::new();
+        Self::stream(reader, r, boundary, chunk, ctx, &mut bytes)?;
+        Ok(Cursor::new(bytes))
+    }
+
+    // Only private, unpublished sinks may receive bytes before the final CRC.
+    fn stream(
+        reader: &mut dyn Input,
+        r: &Record,
+        boundary: u64,
+        chunk: usize,
+        ctx: Option<&OpContext>,
+        sink: &mut impl io::Write,
+    ) -> Result<()> {
         if r.dir || r.special {
             return invalid("only regular ZIP entries can be read");
         }
@@ -310,24 +329,83 @@ impl Archive {
             return invalid("ZIP data outside payload");
         }
         reader.seek(SeekFrom::Start(start))?;
-        let bytes = match r.method {
+        let mut crc = crc32fast::Hasher::new();
+        let mut emit = |bytes: &[u8]| -> Result<()> {
+            if let Some(ctx) = ctx {
+                ctx.check()?;
+            }
+            sink.write_all(bytes)?;
+            crc.update(bytes);
+            Ok(())
+        };
+        match r.method {
             0 if r.compressed == r.size => {
-                let mut bytes = vec![0; usize::try_from(r.size)?];
-                for block in bytes.chunks_mut(chunk) {
+                let mut left = usize::try_from(r.size)?;
+                let mut bytes = vec![0; chunk.min(left)];
+                while left > 0 {
                     if let Some(ctx) = ctx {
                         ctx.check()?;
                     }
-                    reader.read_exact(block)?;
+                    let n = bytes.len().min(left);
+                    reader.read_exact(&mut bytes[..n])?;
+                    emit(&bytes[..n])?;
+                    left -= n;
                 }
-                bytes
             },
             0 => return invalid("inconsistent stored ZIP size"),
-            8 => inflate(reader, r, chunk, ctx)?,
+            8 => inflate(reader, r, chunk, ctx, &mut emit)?,
             method => return Err(Error::Method(method)),
-        };
-        if u64::try_from(bytes.len())? != r.size || crc32fast::hash(&bytes) != r.crc {
+        }
+        if crc.finalize() != r.crc {
             return invalid("ZIP entry size or CRC mismatch");
         }
-        Ok(Cursor::new(bytes))
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod stream_tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn deflate_batches_bound_output_and_reject_a_valid_prefix() -> Result<()> {
+        let data = vec![42; OUTPUT_BLOCK * 3 + 17];
+        let mut compressor =
+            flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::fast());
+        compressor.write_all(&data)?;
+        let compressed = compressor.finish()?;
+        let mut record = Record {
+            path: vec![],
+            raw: vec![],
+            unicode: None,
+            dir: false,
+            method: 8,
+            flags: 0,
+            size: u64::try_from(data.len())?,
+            compressed: u64::try_from(compressed.len())?,
+            offset: 0,
+            crc: crc32fast::hash(&data),
+            special: false,
+            modified: None,
+        };
+        let mut observed = Vec::new();
+        let mut count = 0;
+        inflate(&mut Cursor::new(compressed.clone()), &record, 4096, None, &mut |part| {
+            assert!(part.len() <= OUTPUT_BLOCK, "oversized batch: {}", part.len());
+            count += 1;
+            observed.extend_from_slice(part);
+            Ok(())
+        })?;
+        assert!(count >= 4, "expected four or more writes for three MiB plus tail, got {count}");
+        assert_eq!(observed.len(), data.len());
+        assert_eq!(crc32fast::hash(&observed), record.crc);
+        record.size -= 1;
+        let result = inflate(&mut Cursor::new(compressed), &record, 4096, None, &mut |_| Ok(()));
+        assert!(
+            matches!(result, Err(Error::Invalid("deflate output exceeds ZIP size"))),
+            "truncated claim accepted or wrong rejection: {result:?}"
+        );
+        Ok(())
     }
 }
