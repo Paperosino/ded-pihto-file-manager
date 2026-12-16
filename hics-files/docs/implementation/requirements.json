@@ -19272,7 +19272,8 @@
     "Dev-only hics-fm-test-fs asserts ENOENT on the directory entry without following the last symlink. scripts/check-test-suite.py rejects ambiguous negative exists assertions. Added context to all remaining bare assertions in 22 files.",
     "Removed the legacy per-file allowance. scripts/check-test-suite.py now reports each unannotated assert! by path/line, rejects blank messages and following try_exists absence checks, and retains late panic diagnostics after verbose setup.",
     "scripts/fixture_checks.py adds non-elidable equality checks at 119 GUI fixture sites with case, expected and actual. Binary payloads are compared directly and reported by length and digest.",
-    "scripts/fixture_checks.py provides fixture_check with non-elidable comparisons, input summaries, redacted literals, expected and actual values. scripts/check-test-suite.py now scans Python ASTs too. The isolated Samba worker has self-contained explicit failures because it runs under -I."
+    "scripts/fixture_checks.py provides fixture_check with non-elidable comparisons, input summaries, redacted literals, expected and actual values. scripts/check-test-suite.py now scans Python ASTs too. The isolated Samba worker has self-contained explicit failures because it runs under -I.",
+    "smoke_result.h adds source location, scenario names, fixture count and original status to native smoke exits. 133 previously static Python assertions now use fixture_check with named invariants, redacted inputs and predicate results even under -O."
    ],
    "verification_evidence": [
     "test_assertions_distinguish_nested_commas_and_multiline_messages. The expanded lexical scan reports 1181 assert! calls without explicit context. This is a different measurement from the former line heuristic.",
@@ -19289,9 +19290,10 @@
     "524 previously inventoried sites in 28 Rust files now have context or direct comparisons. 13 additional false-absence tests detected by the new gate were corrected. scripts/test-check-test-suite.py verifies raw byte literals and truncated logs. Real negative rustc --test fixture retained both a dangling-link path with NotFound mismatch and failed byte-count comparison.",
     "scripts/test-fixture-checks.py, AST comparison of operands, and GUI runs for selection, copy, trash, cross-device file move, batch rename, raw configuration and pane session. Remaining bare Python assertions 724 → 605.",
     "53 CLI and archive equality checks retain the AST operands and use redacted fixture diagnostics. test-cli-metadata.py uses the configured target and reports raw path and symlink invariants. Six suites passed, 545 bare Python assertions remain.",
-    "Python AST scan: zero bare assertions. Compared the 536 converted predicates against the previous syntax trees. Other nine SMB checks ran through both isolated worker entry points (ru/en). test-fixture-checks.py passes under python and python -O. CLI, DAV, FTP, FTPS, S3 and SMB fixtures passed."
+    "Python AST scan: zero bare assertions. Compared the 536 converted predicates against the previous syntax trees. Other nine SMB checks ran through both isolated worker entry points (ru/en). test-fixture-checks.py passes under python and python -O. CLI, DAV, FTP, FTPS, S3 and SMB fixtures passed.",
+    "24 GUI scenarios passed on the same binary. A missing Places fixture marker produces a real failure with status 892 and smoke_places.inc location. scripts/test-fixture-checks.py under -O and scripts/test-check-test-suite.py passed."
    ],
-   "remaining": "Audit diagnostic quality of previously annotated Python and Rust assertions and native GUI exit-code-only failures. Zero bare assertions alone cannot prove dynamic context on every failure."
+   "remaining": "Native exit location and status do not prove that every failing predicate reports both operand values. Audit remaining Rust static messages and Python dynamic assertion payloads before claiming universal coverage."
   },
   {
    "id": "REQ-TEST-007",
@@ -19447,9 +19449,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 288,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/check-domain.py checks retained proptest seeds and fuzz/regressions inputs against ordinary regression_* tests. The PR workflow compares against the base SHA and runs each matching libtest by exact name. Review of the invariant and previous-version failure is required in fuzz/corpus/README.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-check-domain.py negative nested Git cases cover missing, deleted, empty and unpaired tests, malformed digest and removed counterexample. scripts/check-domain.py replayed the synthetic URI regression_9cdd19f8a04e and all 15 domain tests passed."
+   ]
   },
   {
    "id": "REQ-TEST-025",
@@ -20107,9 +20113,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 1151,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/check-domain.py checks retained proptest seeds and fuzz/regressions inputs against ordinary regression_* tests. The PR workflow compares against the base SHA and runs each matching libtest by exact name. Review of the invariant and previous-version failure is required in fuzz/corpus/README.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-check-domain.py negative nested Git cases cover missing, deleted, empty and unpaired tests, malformed digest and removed counterexample. scripts/check-domain.py replayed the synthetic URI regression_9cdd19f8a04e and all 15 domain tests passed."
+   ]
   },
   {
    "id": "REQ-TEST-103",
@@ -20125,9 +20135,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 1153,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "fuzz/corpus/README.md requires an owner and ticket for known failures and forbids skipping a failing case. The domain workflow has no known-failure exception."
+   ],
+   "verification_evidence": [
+    "scripts/check-domain.py requires 1 passed and 0 ignored for each replay. scripts/test-check-domain.py rejects unpaired and empty tests. The sample case is synthetic."
+   ]
   },
   {
    "id": "REQ-TEST-105",
