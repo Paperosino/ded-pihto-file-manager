@@ -2613,18 +2613,28 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 478,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "thiserror in core/VFS/ops. scripts/check-test-suite.py diagnostic_dependencies rejects production anyhow in library manifests including renamed Cargo packages."
+   ],
+   "verification_evidence": [
+    "test_error_crates_and_renamed_target_dependencies and check_workspace_rules on actual manifests.",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-ENG-036",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 479,
    "level": "MAY",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "diagnostic_dependencies permits application and CLI use and excludes dev-dependencies from the production restriction."
+   ],
+   "verification_evidence": [
+    "test_error_crates_and_renamed_target_dependencies covers allowed dev and CLI scopes and a forbidden target dependency.",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-ENG-037",
@@ -2667,18 +2677,28 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 484,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Public error enums in core, ops and VFS are non_exhaustive. Qt uses the query key directly and preserves uncertain retirement results."
+   ],
+   "verification_evidence": [
+    "test_public_diagnostics_require_stable_routes_and_extensibility with a closed enum fixture and full workspace build.",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-ENG-042",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 485,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "OpContext cancellation and VfsError::from_io map explicit ECANCELED to Cancelled. Properties UI has an operation_cancelled route."
+   ],
+   "verification_evidence": [
+    "cancel_maps_to_cancelled failed before the native errno mapping and passes afterward, including the negative EINTR case.",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-ENG-043",
@@ -3956,9 +3976,14 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1313,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Portable .editorconfig. scripts/check-test-suite.py checks workspace and repository editor settings for local path prefixes."
+   ],
+   "verification_evidence": [
+    "test_editor_paths negative Linux and Windows settings and portable variable fixture. Workspace scan passed.",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-ENG-179",
@@ -4134,33 +4159,43 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 392,
    "level": "MUST",
-   "status": "partial",
-   "implementation_evidence": [
-    "crates/hics-fm-core/src/name.rs NameError enum with English Display sentences",
-    "crates/hics-fm-vfs/src/lib.rs VfsError structured variants and free-text parameters",
-    "crates/hics-fm-qt/src/properties.rs: inspection errors now use translated keys. Other core/VFS diagnostics remain free text."
-   ],
-   "verification_evidence": [
-    "application.cpp LANGUAGE covers invalid property URIs, trash and internal state. Generic VFS-to-UI coverage is still incomplete."
-   ],
    "previous_evidence": {
-    "status": "met",
+    "status": "partial",
     "implementation_evidence": [
-     "[8602e7a] crates/hics-fm-qt/src/model.rs emits codes::* codes, cpp/messages.cpp translates them.",
-     "[8602e7a] No Russian or other display strings remain in the Qt bridge (grep QString::from(\" shows none)."
+     "crates/hics-fm-core/src/name.rs NameError enum with English Display sentences",
+     "crates/hics-fm-vfs/src/lib.rs VfsError structured variants and free-text parameters",
+     "crates/hics-fm-qt/src/properties.rs: inspection errors now use translated keys. Other core/VFS diagnostics remain free text."
     ],
     "verification_evidence": [
-     "[8602e7a] HICS_FM_SMOKE_LANGUAGE asserts the error catalog in ru and en."
-    ]
+     "application.cpp LANGUAGE covers invalid property URIs, trash and internal state. Generic VFS-to-UI coverage is still incomplete."
+    ],
+    "review": {
+     "date": "2026-11-28",
+     "report": "docs/implementation/audits/met-shard-3.json",
+     "reason": "Structured core errors exist, but raw core/VFS Display text can still escape through user-visible Properties errors; prior evidence checked the Qt bridge rather than the normative layers.",
+     "missing_assertions": [
+      "All error variants must reach Qt as stable codes+parameters; non-English permission/missing/invalid-name Properties failures"
+     ]
+    },
+    "previous_evidence": {
+     "status": "met",
+     "implementation_evidence": [
+      "[8602e7a] crates/hics-fm-qt/src/model.rs emits codes::* codes, cpp/messages.cpp translates them.",
+      "[8602e7a] No Russian or other display strings remain in the Qt bridge (grep QString::from(\" shows none)."
+     ],
+     "verification_evidence": [
+      "[8602e7a] HICS_FM_SMOKE_LANGUAGE asserts the error catalog in ru and en."
+     ]
+    }
    },
-   "review": {
-    "date": "2026-11-28",
-    "report": "docs/implementation/audits/met-shard-3.json",
-    "reason": "Structured core errors exist, but raw core/VFS Display text can still escape through user-visible Properties errors; prior evidence checked the Qt bridge rather than the normative layers.",
-    "missing_assertions": [
-     "All error variants must reach Qt as stable codes+parameters; non-English permission/missing/invalid-name Properties failures"
-    ]
-   }
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-core structured name, URI, clipboard, query, cache and rename diagnostics, caller-supplied size units. hics-fm-vfs VfsError::code and typed parameters. Qt catalog routes query and rename keys."
+   ],
+   "verification_evidence": [
+    "scripts/test-check-test-suite.py negative diagnostics fixtures, diagnostic_code_preserves_location_and_native_io_cause, Russian properties invalid URI, missing and permission denial, English/Russian rename validation and rollback.",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-I18N-003",
@@ -7610,9 +7645,14 @@
    "source": "docs/spec/08-metadata.md",
    "line": 121,
    "level": "MAY",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/inspection.rs and PropertiesDialog.qml. statx atime seconds and nanoseconds routed to Last accessed in Properties"
+   ],
+   "verification_evidence": [
+    "HICS_FM_TEST_EXTENDED_PROPERTIES visible nonempty fields and localized timestamp frame",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-META-009",
@@ -7860,18 +7900,28 @@
    "source": "docs/spec/08-metadata.md",
    "line": 130,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/inspection.rs and PropertiesDialog.qml. SEEK_DATA and SEEK_HOLE on isolated descriptor, up to 512 runs. Independent allocated bytes from st_blocks * 512"
+   ],
+   "verification_evidence": [
+    "sparse_regions_and_raw_names_are_read_only, strace on Btrfs and actual dialog showing data at 0 and hole at 4096",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-META-018",
    "source": "docs/spec/08-metadata.md",
    "line": 131,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/inspection.rs and PropertiesDialog.qml. Lazy flistxattr with raw names sorted, counted and escaped for display. Only regular files and directories are probed"
+   ],
+   "verification_evidence": [
+    "GUI exact fixture and HICS_FM_TEST_MANY_ATTRIBUTES, marker value absent from rendered field",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-META-019",
@@ -7887,9 +7937,14 @@
    "source": "docs/spec/08-metadata.md",
    "line": 133,
    "level": "MAY",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/inspection.rs and PropertiesDialog.qml. Optional security.selinux label via fgetxattr, remove trailing terminator and hide absent value"
+   ],
+   "verification_evidence": [
+    "Real ENODATA confirmed with strace. tests/properties-label.c supplied synthetic positive context and the Russian Qt details frame showed it. No SELinux-enabled host tested",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-META-021",
@@ -7905,18 +7960,28 @@
    "source": "docs/spec/08-metadata.md",
    "line": 135,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/inspection.rs and PropertiesDialog.qml. FS_IOC_GETFLAGS maps immutable, append, nodump and compressed into localized Theme badges"
+   ],
+   "verification_evidence": [
+    "Real NODUMP via ioctl_setflags and chattr +d, verified backend and Qt badge. Other bits not exercised on disk",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-META-023",
    "source": "docs/spec/08-metadata.md",
    "line": 136,
    "level": "MAY",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/inspection.rs and PropertiesDialog.qml. FS_IOC_FSGETXATTR reads fsx_projid. Zero is distinct from absence"
+   ],
+   "verification_evidence": [
+    "Real ioctl trace on Btrfs returned 0 and Properties showed 0. No XFS quota setup tested",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-META-024",
@@ -9073,9 +9138,14 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1486,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "MimeCache::lookup uses by_suffix then by_glob on the compiled cache. Qt sniff_entry does name resolution before any content probe."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-core/examples/mime_names.rs verifies 10000 generated names in release mode against the 20 ms budget, plus core glob and suffix tests.",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-META-101",
@@ -9398,18 +9468,28 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1766,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/inspection.rs and PropertiesDialog.qml. Display the first 200 attribute names with a localized count of the remainder"
+   ],
+   "verification_evidence": [
+    "GUI fixture with 203 names. Assert 201 lines, remainder 3 and last name omitted",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-META-125",
    "source": "docs/spec/08-metadata.md",
    "line": 1767,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/inspection.rs and PropertiesDialog.qml. Raw names remain bytes. Escape invalid bytes, controls and backslashes only at the presentation boundary"
+   ],
+   "verification_evidence": [
+    "Byte-name GUI fixture verified original value afterward. access_acl_mask_and_attributes_are_preserved_through_libacl verifies binary name and value after copy",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-META-126",
@@ -9465,9 +9545,14 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1773,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/inspection.rs and PropertiesDialog.qml. Check identity, ctime and size again after optional reads, retry once on change and reject substitution"
+   ],
+   "verification_evidence": [
+    "concurrent_change_retries_only_once and swapped_leaf_and_symlink_are_not_inspected use deterministic mutations",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-META-132",
@@ -12871,18 +12956,28 @@
    "source": "docs/spec/19-performance.md",
    "line": 235,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/perf_gate.py warm T7 JSON report includes Git revision and dirty state, kernel, filesystem, disk model, Rust, Qt, CPU, all samples, median and p95."
+   ],
+   "verification_evidence": [
+    "Local collection for 10 series of 20 samples. test_median_and_nearest_rank_p95 and test_partial_or_fabricated_reports_fail.",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-PERF-003",
    "source": "docs/spec/19-performance.md",
    "line": 236,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/perf_gate.py compares each warm T7 median with the supplied reference. Dedicated performance.yml requires a baseline and fails on >15% unless a bounded temporary exception applies."
+   ],
+   "verification_evidence": [
+    "test_thresholds_apply_per_series covers +15%, +25% with and without exception and +26%. No remote reference runner result claimed.",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-PERF-004",
@@ -18949,18 +19044,28 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 1068,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/perf_gate.py compares each warm T7 median with the supplied reference. Dedicated performance.yml requires a baseline and fails on >15% unless a bounded temporary exception applies."
+   ],
+   "verification_evidence": [
+    "test_thresholds_apply_per_series covers +15%, +25% with and without exception and +26%. No remote reference runner result claimed.",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-TEST-093",
    "source": "docs/spec/22-testing-qa.md",
    "line": 1069,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/perf_gate.py warm T7 JSON report includes Git revision and dirty state, kernel, filesystem, disk model, Rust, Qt, CPU, all samples, median and p95."
+   ],
+   "verification_evidence": [
+    "Local collection for 10 series of 20 samples. test_median_and_nearest_rank_p95 and test_partial_or_fabricated_reports_fail.",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-TEST-094",
@@ -18976,18 +19081,28 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 1071,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/perf_gate.py --validate in workspace-acceptance.yml checks perf-allowlist.toml independently of benchmark execution."
+   ],
+   "verification_evidence": [
+    "test_unjustified_and_expired_exceptions_fail rejects missing or blank reason, duplicate, invalid and expired entries.",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-TEST-096",
    "source": "docs/spec/22-testing-qa.md",
    "line": 1072,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "T7 release examples emit JSON samples. scripts/perf_gate.py emits one JSON report with Cargo progress on stderr."
+   ],
+   "verification_evidence": [
+    "Parsed the 10 series from four actual release executables, including all 20 samples per series.",
+    "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+   ]
   },
   {
    "id": "REQ-TEST-097",
