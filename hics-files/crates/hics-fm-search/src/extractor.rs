@@ -103,10 +103,22 @@ mod tests {
             let mut child =
                 Command::new("/usr/bin/cat").stdin(Stdio::piped()).stdout(Stdio::null()).spawn()?;
             let start = Instant::now();
-            assert!(!finish(&mut child, start + Duration::from_millis(60), &|| cancelled)?);
-            assert!(child.try_wait()?.is_some());
-            assert!(cancelled || start.elapsed() >= Duration::from_millis(60));
-            assert!(start.elapsed() < Duration::from_secs(1));
+            assert!(
+                !finish(&mut child, start + Duration::from_millis(60), &|| cancelled)?,
+                "stalled extractor reported success, cancellation={cancelled}"
+            );
+            assert!(
+                child.try_wait()?.is_some(),
+                "stalled extractor was not reaped, cancellation={cancelled}"
+            );
+            assert!(
+                cancelled || start.elapsed() >= Duration::from_millis(60),
+                "extractor timed out before 60 ms without cancellation"
+            );
+            assert!(
+                start.elapsed() < Duration::from_secs(1),
+                "extractor shutdown exceeded one second, cancellation={cancelled}"
+            );
         }
         Ok(())
     }

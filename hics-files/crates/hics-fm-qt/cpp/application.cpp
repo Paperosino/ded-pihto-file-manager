@@ -3729,15 +3729,24 @@ void SmokeProbe::check() {
             if (!recovery->property("entries").toString().contains("01D39ZY06FGSCTVN4T2V9PKHFZ")) { QCoreApplication::exit(213); return; }
             m_recoveryStage = 2; frame(); return;
         }
-        std::function<QQuickItem*(QQuickItem*)> findReview = [&](QQuickItem* item) -> QQuickItem* {
-            if (item->objectName() == "reviewOperationButton") return item;
-            for (auto* child : item->childItems()) if (auto* found = findReview(child)) return found;
+        std::function<QQuickItem*(QQuickItem*, const QString&)> findInJournal = [&](QQuickItem* item, const QString& name) -> QQuickItem* {
+            if (item->objectName() == name) return item;
+            for (auto* child : item->childItems()) if (auto* found = findInJournal(child, name)) return found;
             return nullptr;
         };
         auto* content = qvariant_cast<QQuickItem*>(dialog->property("contentItem"));
-        auto* button = content ? findReview(content) : nullptr;
+        auto* button = content ? findInJournal(content, "reviewOperationButton") : nullptr;
         if (m_recoveryStage == 2) {
             if (m_recoveryGrab->image().isNull()) return;
+            const auto title = qEnvironmentVariable("HICS_FM_TEST_HISTORY_TITLE");
+            if (!title.isEmpty()) {
+                auto* label = content ? findInJournal(content, "pendingOperationTitle") : nullptr;
+                if (!label || !label->isVisible() || label->property("text").toString() != title) {
+                    qWarning() << "wrong pending operation title" << (label ? label->property("text") : QVariant());
+                    QCoreApplication::exit(218); return;
+                }
+                qInfo() << "PASS pending operation title" << title;
+            }
             if (!button) { frame(); return; }
             auto* scroll=root->findChild<QObject*>("recoveryScroll");
             auto* viewport=scroll ? qvariant_cast<QQuickItem*>(scroll->property("contentItem")) : nullptr;
@@ -4952,6 +4961,7 @@ void SmokeProbe::check() {
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
         if (!activation || !dialog || !view || !projection) { QCoreApplication::exit(80); return; }
         if (m_activationStage == 0) {
+            connect(activation,SIGNAL(preparationErrorChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(activation,SIGNAL(preparingChanged()),this,SLOT(check()));
             connect(activation,SIGNAL(portalBusyChanged()),this,SLOT(check()));
             connect(activation,SIGNAL(portalErrorChanged()),this,SLOT(check()));
@@ -4967,6 +4977,29 @@ void SmokeProbe::check() {
         }
         if (activation->property("preparing").toBool() || activation->property("portalBusy").toBool()) return;
         const auto error=activation->property("portalError").toString();
+        const auto expectedFailure = qEnvironmentVariable("HICS_FM_TEST_OPEN_ERROR");
+        if (!expectedFailure.isEmpty()) {
+            if (m_activationStage != 1 || activation->property("preparationError").toString().isEmpty()) return;
+            auto* label = root->findChild<QQuickItem*>("activationErrorLabel");
+            if (!label || !label->isVisible() || label->property("text").toString() != expectedFailure
+                    || !error.isEmpty() || dialog->property("opened").toBool()) {
+                qWarning() << "activation error mismatch" << activation->property("preparationError");
+                QCoreApplication::exit(81); return;
+            }
+            if (label->width() <= 0 || label->height() <= 0) {
+                QTimer::singleShot(16,this,&SmokeProbe::check);
+                return;
+            }
+            m_activationStage=10;
+            m_grab=window->contentItem()->grabToImage();
+            if (!m_grab) { QCoreApplication::exit(81); return; }
+            connect(m_grab.data(), &QQuickItemGrabResult::ready, this, [this] {
+                if (!m_grab->saveToFile(m_output)) { QCoreApplication::exit(81); return; }
+                qInfo() << "PASS visible localized activation error";
+                QCoreApplication::exit(0);
+            });
+            return;
+        }
         if (m_activationStage==1) {
             if (error.isEmpty()) return;
             if (!activation->property("preparationError").toString().isEmpty()) { QCoreApplication::exit(81); return; }

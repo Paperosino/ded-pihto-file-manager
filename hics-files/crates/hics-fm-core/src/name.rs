@@ -103,7 +103,10 @@ mod tests {
         let name = EntryName::new(bytes.clone())?;
         assert_eq!(name.as_bytes(), bytes);
         for invalid in [b"".as_slice(), b".", b"..", b"a/b", b"a\0b"] {
-            assert!(EntryName::new(invalid.to_vec()).is_err());
+            assert!(
+                EntryName::new(invalid.to_vec()).is_err(),
+                "invalid byte name was accepted: {invalid:?}"
+            );
         }
         Ok(())
     }
@@ -135,14 +138,23 @@ mod tests {
             name.numbered(2, 11).map(|n| n.display().into_owned()),
             Some("ё (2).txt".into())
         );
-        assert!(name.numbered(2, 9).is_none());
-        assert!(name.numbered(1, 255).is_none());
-        assert!(name.numbered(2, 0).is_none());
+        assert!(name.numbered(2, 9).is_none(), "an over-budget suffix fit into nine bytes");
+        assert!(
+            name.numbered(1, 255).is_none(),
+            "collision number one unexpectedly produced a candidate"
+        );
+        assert!(name.numbered(2, 0).is_none(), "zero-byte budget accepted a candidate");
         let long = EntryName::new([vec![b'a'; 251], b".txt".to_vec()].concat())?;
         let candidate = long.numbered(u32::MAX, 255).ok_or(NameError::Reserved)?;
         assert_eq!(candidate.as_bytes().len(), 255);
-        assert!(candidate.as_bytes().ends_with(b" (4294967295).txt"));
-        assert!(EntryName::new(b"a.verylongextension".to_vec())?.numbered(2, 10).is_none());
+        assert!(
+            candidate.as_bytes().ends_with(b" (4294967295).txt"),
+            "maximum suffix damaged extension: {candidate:?}"
+        );
+        assert!(
+            EntryName::new(b"a.verylongextension".to_vec())?.numbered(2, 10).is_none(),
+            "extension alone exceeded ten bytes but a candidate was produced"
+        );
         Ok(())
     }
 }

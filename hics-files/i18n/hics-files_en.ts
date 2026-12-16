@@ -2441,6 +2441,30 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Hard link</translation>
         </message>
         <message>
+            <source>Move to Trash</source>
+            <translation>Move to Trash</translation>
+        </message>
+        <message>
+            <source>Restore from Trash</source>
+            <translation>Restore from Trash</translation>
+        </message>
+        <message>
+            <source>Permanent deletion</source>
+            <translation>Permanent deletion</translation>
+        </message>
+        <message>
+            <source>Permission change</source>
+            <translation>Permission change</translation>
+        </message>
+        <message>
+            <source>Tags and file metadata</source>
+            <translation>Tags and file metadata</translation>
+        </message>
+        <message>
+            <source>Batch rename</source>
+            <translation>Batch rename</translation>
+        </message>
+        <message>
             <source>Folder metadata</source>
             <translation>Folder metadata</translation>
         </message>
@@ -2449,8 +2473,20 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Symbolic link copy</translation>
         </message>
         <message>
+            <source>File creation</source>
+            <translation>File creation</translation>
+        </message>
+        <message>
             <source>Rename</source>
             <translation>Rename</translation>
+        </message>
+        <message>
+            <source>Direct copy without staging</source>
+            <translation>Direct copy without staging</translation>
+        </message>
+        <message>
+            <source>Unknown operation</source>
+            <translation>Unknown operation</translation>
         </message>
         <message numerus="yes">
             <source>Steps written: %Ln. Outcome not confirmed.</source>
@@ -3568,6 +3604,18 @@ Last observed location: %2
         <message>
             <source>The immutable flag prevents removing this object.</source>
             <translation>The immutable flag prevents removing this object.</translation>
+        </message>
+        <message>
+            <source>Cannot open this item. A symbolic link forms a loop.</source>
+            <translation>Cannot open this item. A symbolic link forms a loop.</translation>
+        </message>
+        <message>
+            <source>The item or its link target no longer exists.</source>
+            <translation>The item or its link target no longer exists.</translation>
+        </message>
+        <message>
+            <source>You do not have permission to open this item.</source>
+            <translation>You do not have permission to open this item.</translation>
         </message>
         <message>
             <source>The item is busy. A process has it open (PID %1).</source>

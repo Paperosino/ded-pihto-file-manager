@@ -277,6 +277,9 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("batch_settings_limit")) return tr("The rename settings exceed the size limit.");
     if (key == QLatin1String("batch_no_undo")) return tr("There is no batch operation to undo.");
     if (key == QLatin1String("batch_no_receipt")) return tr("The move receipt is missing.");
+    if (key == QLatin1String("activation_loop")) return tr("Cannot open this item. A symbolic link forms a loop.");
+    if (key == QLatin1String("activation_missing")) return tr("The item or its link target no longer exists.");
+    if (key == QLatin1String("activation_denied")) return tr("You do not have permission to open this item.");
     //: %1 is the diagnostic returned by the operation.
     if (key == QLatin1String("action_open")) return tr("Could not open this item. %1").arg(arguments);
     //: %1 is the diagnostic returned by the operation.

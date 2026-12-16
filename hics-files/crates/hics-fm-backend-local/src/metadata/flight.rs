@@ -123,22 +123,38 @@ mod tests {
         let cancelled = ctx.child();
         let mut other = Box::pin(lookup(&uri, Follow::NoFollow, &cancelled, fresh));
         std::future::poll_fn(|cx| {
-            assert!(leader.as_mut().poll(cx).is_pending());
-            assert!(waiting.as_mut().poll(cx).is_pending());
-            assert!(other.as_mut().poll(cx).is_pending());
+            assert!(
+                leader.as_mut().poll(cx).is_pending(),
+                "leader unexpectedly completed during first poll for {uri:?}"
+            );
+            assert!(
+                waiting.as_mut().poll(cx).is_pending(),
+                "same-key follower did not wait for leader at {uri:?}"
+            );
+            assert!(
+                other.as_mut().poll(cx).is_pending(),
+                "cancellation candidate unexpectedly completed at {uri:?}"
+            );
             std::task::Poll::Ready(())
         })
         .await;
         cancelled.cancellation.cancel();
-        assert!(matches!(other.await, Err(VfsError::Cancelled)));
-        assert!(lookup(&uri, Follow::Follow, &ctx, fresh).await.is_ok());
+        assert!(
+            matches!(other.await, Err(VfsError::Cancelled)),
+            "cancelled follower returned a value for {uri:?}"
+        );
+        assert!(
+            lookup(&uri, Follow::Follow, &ctx, fresh).await.is_ok(),
+            "follow lookup blocked by no-follow flight at {uri:?}"
+        );
         drop(leader);
         waiting.await?;
         assert!(
             !ACTIVE
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .contains_key(&(uri.local_bytes().to_vec(), false))
+                .contains_key(&(uri.local_bytes().to_vec(), false)),
+            "completed flight leaked its key at {uri:?}"
         );
         Ok(())
     }

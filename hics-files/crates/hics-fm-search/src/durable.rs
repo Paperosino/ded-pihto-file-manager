@@ -549,18 +549,21 @@ fn lost_events_invalidate_only_the_affected_generation() -> Result<()> {
     let cache = tempfile::tempdir()?;
     fs::write(root.path().join("entry"), b"data")?;
     let scan = || obtain(root.path(), cache.path(), false, false, false, &|| false);
-    assert!(!scan()?.reused);
+    assert!(!scan()?.reused, "cold index generation unexpectedly reused");
     let slot = fs::File::open(cache.path().join("catalog-v3"))?;
-    assert!(!needs_wake(&slot, Ok(Event::new(EventKind::Access(notify::event::AccessKind::Any)))));
-    assert!(scan()?.reused);
+    assert!(
+        !needs_wake(&slot, Ok(Event::new(EventKind::Access(notify::event::AccessKind::Any)))),
+        "access-only event invalidated the index"
+    );
+    assert!(scan()?.reused, "access-only event prevented index reuse");
     for event in [
         Ok(Event::new(EventKind::Other).set_flag(Flag::Rescan)),
         Err(notify::Error::generic("queue lost")),
     ] {
         let current = fs::File::open(cache.path().join("catalog-v3"))?;
-        assert!(needs_wake(&current, event));
-        assert!(!scan()?.reused);
-        assert!(scan()?.reused);
+        assert!(needs_wake(&current, event), "lost events failed to wake the current generation");
+        assert!(!scan()?.reused, "invalidated generation was reused after lost events");
+        assert!(scan()?.reused, "rebuilt index was not reusable");
     }
     Ok(())
 }

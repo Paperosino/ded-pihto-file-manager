@@ -571,6 +571,16 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             journal_path.write_text(json.dumps({"v": 1, "op": "01D39ZY06FGSCTVN4T2V9PKHFZ", "ts": "2026-11-27T00:00:00.000Z", "k": "op.begin", "kind": "mkdir", "source": None, "target": (home / "must-not-exist").as_uri()}) + "\n")
         else:
             journal_path.write_text("{broken}\n")
+        if environment.get("HICS_FM_TEST_HISTORY_TITLE"):
+            if args.journal_fixture != "gui-reviewed":
+                raise SystemExit("metadata review requires gui-reviewed")
+            annotation_file = home / "file2.txt"
+            os.setxattr(annotation_file, "user.hics.comment", b"review without replay")
+            annotation_before = annotation_file.read_bytes(), annotation_file.stat().st_ctime_ns
+            seed = json.loads(journal_path.read_text())
+            seed.update(kind="user_metadata", source=annotation_file.as_uri(),
+                        target=annotation_file.as_uri(), observed=object_identity(annotation_file.stat()))
+            journal_path.write_text(json.dumps(seed) + "\n")
         if args.journal_fixture == "gui-copy-reviewed":
             seed = json.loads(journal_path.read_text())
             seed.update(kind="copy", source=(home / "file2.txt").as_uri(), copy={"reflink": True, "preserve_sparse": True, "preserve_mode": False, "preserve_times": False, "preserve_xattrs": False, "strict_durability": False})
@@ -1054,6 +1064,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             assert journal_path.read_bytes() == journal_before, "recovery evidence was changed"
             print(f"PASS: {args.journal_fixture} journal blocked GUI mutation and preserved original bytes")
         assert not (home / "must-not-exist").exists(), "review changed the uncertain filesystem target"
+        if environment.get("HICS_FM_TEST_HISTORY_TITLE"):
+            reviewed_records = [json.loads(line) for line in journal_path.read_text().splitlines()]
+            assert reviewed_records[1]["k"] == "op.reviewed" and reviewed_records[1]["op"] == seed["op"]
+            assert (annotation_file.read_bytes(), annotation_file.stat().st_ctime_ns) == annotation_before
+            assert os.getxattr(annotation_file, "user.hics.comment") == b"review without replay"
+            print("PASS metadata review preserved content, ctime and annotation")
         if environment.get("HICS_FM_SMOKE_HARDLINK_RECOVERY") == "1":
             seed_after = json.loads(journal_path.read_text().splitlines()[0])
             assert seed_after["kind"] == "hardlink" and seed_after["hardlink"]["strict_durability"]

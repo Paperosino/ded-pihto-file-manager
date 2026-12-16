@@ -30,7 +30,8 @@ fn unicode_and_bytes_survive_reopen_and_refresh() -> Result<()> {
     assert!(
         query(r, Some(c), r"\xff")?["rows"][0]["uri"]
             .as_str()
-            .is_some_and(|s| s.ends_with("/%FF.txt"))
+            .is_some_and(|s| s.ends_with("/%FF.txt")),
+        "raw FF query did not locate percent-encoded FF.txt after reopening"
     );
     fs::write(r.join("квартальный-2"), b"")?;
     let refreshed = query(r, Some(c), "АРТАЛ")?;
@@ -136,14 +137,20 @@ fn effective_index_worker_priority() -> Result<()> {
         let scan = walk(root.path(), true, &|| false, None, 32, |_, _, _| {
             if !measured {
                 let (nice, prio) = hics_fm_backend_local::linux::worker_priority();
-                assert!(nice >= 10);
+                assert!(
+                    nice >= 10,
+                    "index worker nice value {nice} is above the priority budget (minimum nice 10)"
+                );
                 assert_eq!(prio >> 13, 3);
                 eprintln!("index worker nice={nice}, ioprio class={}", prio >> 13);
                 measured = true;
             }
             Ok(true)
         })?;
-        assert!(measured && !scan.incomplete());
+        assert!(
+            measured && !scan.incomplete(),
+            "priority sample missing or scan incomplete: sampled={measured}"
+        );
         Ok(())
     })
     .join()
@@ -277,7 +284,10 @@ fn nested_mount_and_symlink_are_excluded() -> Result<()> {
         let mount = root.join("nested");
         assert_ne!(mount_id(&root), mount_id(&mount));
         assert_eq!(fs::metadata(&root)?.dev(), fs::metadata(&mount)?.dev());
-        assert!(mount.join("match-hidden.txt").is_file());
+        assert!(
+            mount.join("match-hidden.txt").is_file(),
+            "excluded nested mount lost its sentinel under {mount:?}"
+        );
         root
     } else {
         let root = fixture.path().join("root");

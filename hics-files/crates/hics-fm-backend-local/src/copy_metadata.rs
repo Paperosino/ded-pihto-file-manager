@@ -341,15 +341,21 @@ mod tests {
         set_attribute(&file, &name, b"ab")?;
         let context = OpContext::new(hics_fm_core::DirGeneration(1));
         let uri = Uri::from_absolute_bytes(b"/fixture")?;
-        assert!(matches!(
-            read_value(&file, &name, &context, &uri, 1, false),
-            Err(VfsError::InvalidInput(_))
-        ));
+        assert!(
+            matches!(
+                read_value(&file, &name, &context, &uri, 1, false),
+                Err(VfsError::InvalidInput(_))
+            ),
+            "one-byte budget did not reject oversized metadata"
+        );
         context.cancellation.cancel();
-        assert!(matches!(
-            read_value(&file, &name, &context, &uri, MAX_TOTAL, false),
-            Err(VfsError::Cancelled)
-        ));
+        assert!(
+            matches!(
+                read_value(&file, &name, &context, &uri, MAX_TOTAL, false),
+                Err(VfsError::Cancelled)
+            ),
+            "cancelled attribute read at {uri:?} did not report Cancelled"
+        );
         Ok(())
     }
     fn snapshot(allow_warnings: bool, names: &[&str]) -> Result<Snapshot, std::ffi::NulError> {
@@ -390,7 +396,7 @@ mod tests {
                 b"user.unsupported" => Err(io::Error::from_raw_os_error(libc::EOPNOTSUPP)),
                 _ => Err(io::Error::from_raw_os_error(libc::EPERM)),
             })?;
-        assert!(kept);
+        assert!(kept, "permitted attribute loss suppressed a later valid attribute");
         assert_eq!(
             warnings,
             CopyWarnings {
@@ -422,20 +428,24 @@ mod tests {
                     .apply_with(&file, &uri, &context, false, |_, _| Err(
                         io::Error::from_raw_os_error(errno)
                     ))
-                    .is_err()
+                    .is_err(),
+                "unexpected best-effort downgrade: errno={errno}, allow={allow}"
             );
         }
         let snapshot = snapshot(true, &["user.a"])?;
         context.cancellation.cancel();
         let mut called = false;
-        assert!(matches!(
-            snapshot.apply_with(&file, &uri, &context, false, |_, _| {
-                called = true;
-                Ok(())
-            }),
-            Err(VfsError::Cancelled)
-        ));
-        assert!(!called);
+        assert!(
+            matches!(
+                snapshot.apply_with(&file, &uri, &context, false, |_, _| {
+                    called = true;
+                    Ok(())
+                }),
+                Err(VfsError::Cancelled)
+            ),
+            "cancelled metadata apply did not return Cancelled for {uri:?}"
+        );
+        assert!(!called, "cancelled apply reached the setter");
         Ok(())
     }
     #[test]
@@ -463,7 +473,10 @@ mod tests {
             assert_eq!(file.metadata()?.mode() & 0o777, 0o700);
             Err(io::Error::from_raw_os_error(libc::EIO))
         });
-        assert!(result.is_err());
+        assert!(
+            result.is_err(),
+            "directory metadata failure unexpectedly granted source permissions"
+        );
         assert_eq!(file.metadata()?.mode() & 0o777, 0o700);
         Ok(())
     }

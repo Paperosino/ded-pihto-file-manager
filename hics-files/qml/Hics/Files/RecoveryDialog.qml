@@ -5,6 +5,26 @@ import QtQuick.Layouts
 import Hics.Files 1.0
 Dialog {
     id: dialog
+    function operationTitle(entry) {
+        if (entry.retirement === "restore_source") return qsTr("Source restoration")
+        switch (entry.kind) {
+        case "trash": return qsTr("Move to Trash")
+        case "restore_trash": return qsTr("Restore from Trash")
+        case "delete_permanent": return qsTr("Permanent deletion")
+        case "permissions": return qsTr("Permission change")
+        case "user_metadata": return qsTr("Tags and file metadata")
+        case "batch_rename": return qsTr("Batch rename")
+        case "directory_metadata": return qsTr("Folder metadata")
+        case "copy_symlink": return qsTr("Symbolic link copy")
+        case "hardlink": return qsTr("Hard link")
+        case "mkdir": return qsTr("Folder creation")
+        case "create_file": return qsTr("File creation")
+        case "rename": return qsTr("Rename")
+        case "copy": return qsTr("File copy")
+        case "copy_unsafe": return qsTr("Direct copy without staging")
+        default: return qsTr("Unknown operation")
+        }
+    }
     readonly property string accessibleName: qsTr("Operation journal")
     readonly property var retainedHistory: {
         try { return JSON.parse(recovery.retained || '{"items":[],"total":0,"truncated":false}') }
@@ -118,7 +138,15 @@ Dialog {
                         background: Rectangle { color: Theme.surfaceContainer; radius: 12 }
                         ColumnLayout {
                             width: parent.width
-                            Label { Layout.fillWidth: true; text: row.modelData.retirement === "restore_source" ? qsTr("Source restoration") : row.modelData.kind === "mkdir" ? qsTr("Folder creation") : row.modelData.kind === "copy" ? qsTr("File copy") : row.modelData.kind === "hardlink" ? qsTr("Hard link") : row.modelData.kind === "directory_metadata" ? qsTr("Folder metadata") : row.modelData.kind === "copy_symlink" ? qsTr("Symbolic link copy") : qsTr("Rename"); wrapMode: Text.Wrap; color: Theme.mOnSurface; font.bold: true }
+                            Label {
+                                objectName: "pendingOperationTitle"
+                                Layout.fillWidth: true
+                                text: dialog.operationTitle(row.modelData)
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: Theme.mOnSurface
+                                font.bold: true
+                            }
                             Label { Layout.fillWidth: true; text: row.modelData.op + "\n" + row.modelData.started + "\n" + (row.modelData.source ? row.modelData.source + "\n→ " : "") + row.modelData.target; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText; color: Theme.mOnSurface }
                             Label { Layout.fillWidth: true; text:
                                 //: %Ln is the number of journaled steps, not confirmed changes.

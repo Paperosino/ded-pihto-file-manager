@@ -88,16 +88,19 @@ mod tests {
     #[test]
     fn kernel_mount_must_match_full_export_and_root() -> Result<()> {
         let src = source("nfs://nas.example/Work%20Files/")?;
-        assert!(matches_mount(
-            br"7 1 0:8 / /mnt/work rw - nfs4 nas.example:/Work\040Files rw",
-            &src
-        ));
+        assert!(
+            matches_mount(br"7 1 0:8 / /mnt/work rw - nfs4 nas.example:/Work\040Files rw", &src),
+            "NFS4 export with kernel-escaped space failed to match Work Files"
+        );
         for line in [
             "7 1 0:8 / /mnt rw - nfs nas.example:/Work rw",
             "7 1 0:8 /sub /mnt rw - nfs4 nas.example:/Work\\040Files rw",
             "7 1 0:8 / /mnt rw - cifs nas.example:/Work\\040Files rw",
         ] {
-            assert!(!matches_mount(line.as_bytes(), &src));
+            assert!(
+                !matches_mount(line.as_bytes(), &src),
+                "unrelated or partial mount matched: {line:?}"
+            );
         }
         assert_eq!(source("nfs://[::1]/")?, "[::1]:/");
         Ok(())
@@ -123,9 +126,13 @@ mod tests {
         assert!(
             plain.contains(r"'nas:/Work O'\''Neil'")
                 && !plain.contains(" -o ")
-                && !plain.contains("sudo")
+                && !plain.contains("sudo"),
+            "plain NFS plan lost quoting or included options/elevation: {plain:?}"
         );
-        assert!(value["nfs"]["recommended"].as_str().is_some_and(|v| v.contains(OPTIONS)));
+        assert!(
+            value["nfs"]["recommended"].as_str().is_some_and(|v| v.contains(OPTIONS)),
+            "recommended NFS command omitted the prescribed mount options"
+        );
         Ok(())
     }
 }

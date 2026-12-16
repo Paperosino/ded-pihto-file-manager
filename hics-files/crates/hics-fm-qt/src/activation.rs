@@ -145,6 +145,16 @@ impl qobject::FileActivation {
                             model.start_portal(file.file.as_raw_fd(), ask, file.writable);
                         }
                     },
+                    Err(hics_fm_vfs::VfsError::Io { source, .. })
+                        if source.raw_os_error() == Some(libc::ELOOP) =>
+                    {
+                        model.set_preparation_error(crate::model::message("activation_loop", &[]))
+                    },
+                    Err(hics_fm_vfs::VfsError::NotFound { .. }) => model
+                        .set_preparation_error(crate::model::message("activation_missing", &[])),
+                    Err(hics_fm_vfs::VfsError::PermissionDenied { .. }) => {
+                        model.set_preparation_error(crate::model::message("activation_denied", &[]))
+                    },
                     Err(error) => model.set_preparation_error(crate::model::message(
                         "action_open",
                         &[&error.to_string()],

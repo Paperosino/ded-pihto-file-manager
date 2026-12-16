@@ -10023,18 +10023,26 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1776,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Qt activation maps ELOOP to activation_loop and a localized visible Accessible.AlertMessage. Missing targets and permission failures have separate messages."
+   ],
+   "verification_evidence": [
+    "backend-local/tests/prepare.rs two-link cycle and scripts/test-activation-errors.py Enter on real loop, dangling link and denied file in ru/en, no dispatch."
+   ]
   },
   {
    "id": "REQ-META-141",
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1112,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Tag names use xattr or per-field SQLite fallback. Properties resolves colors by name from tags.toml."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py verifies independent EACCES/EOPNOTSUPP fallback, restart, mixed storage and native precedence. scripts/test-removal-guest.sh with HICS_FM_TEST_META_VFAT=1 passed ext4 + VFAT. Disk-backed VFAT and injected failures substitute for tmpfs, no old tmpfs kernel tested. gui-smoke.py HICS_FM_SMOKE_PROPERTIES + HICS_FM_TEST_OWN_META in ru/en, Work and Archive."
+   ]
   },
   {
    "id": "REQ-META-142",
@@ -10059,9 +10067,13 @@
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 993,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs uses user.xdg.tags before SQLite. Refuses a shadow edit if an existing readable native value cannot be updated."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py verifies independent EACCES/EOPNOTSUPP fallback, restart, mixed storage and native precedence. scripts/test-removal-guest.sh with HICS_FM_TEST_META_VFAT=1 passed ext4 + VFAT. Disk-backed VFAT and injected failures substitute for tmpfs, no old tmpfs kernel tested."
+   ]
   },
   {
    "id": "REQ-META-242",
@@ -12011,7 +12023,8 @@
     "COPY_UI.md: CopyJob now preflights bounded directory TreePlans, executes them through shared copy_tree, and copies literal symlinks. Shared no-clobber/keep-both naming retries tree root only before any successful step. Partial completedSteps retained in reports with refresh and explicit partial text; typed DestinationInsideSource has Russian UI message. Detailed tree live progress and grouped Undo/resume remain open.",
     "Qt model/mutations.rs sends confirmed Shift+Delete to OperationEngine::execute. DeletePermanent logs captured identity, same source and affected leaf, ULID, step without a created object, and terminal outcome. No move parents or inverse authority.",
     "hics-fm-cli/src/extract.rs. Separate journal IDs for staging and publication. A unified extraction ID is outstanding.",
-    "hics-fm-cli/src/commands.rs. CLI reports the durable operation ID of each committed file, without a shared batch ID."
+    "hics-fm-cli/src/commands.rs. CLI reports the durable operation ID of each committed file, without a shared batch ID.",
+    "docs/implementation/USER_METADATA_JOURNAL.md and crates/hics-fm-ops/src/metadata_edit.rs cover CLI annotation edits with one ULID, admission, identity, step and outcome."
    ],
    "verification_evidence": [
     "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
@@ -12027,9 +12040,10 @@
     "crates/hics-fm-ops/tests/permanent.rs covers substitution, journal capacity, cancellation, symlink, refused undo after restart and two incomplete journal prefixes. HICS_FM_SMOKE_TRASH checks the actual file and JSONL sequence.",
     "scripts/test-archive-extract.py checks op.begin/op.commit and cancellation after first created event.",
     "scripts/test-headless-cli.py verifies a partial batch and four committed IDs against undo.jsonl. Cancellation latency not measured.",
-    "scripts/tree-trash-smoke.py: 16 cases (ru narrow reduced and en standard, keyboard and context menu, files, links, directories and selected descendants). Frozen next row, focus, exact bytes and namespace, separate ULID begin/step/commit triples and three recorded anchors compared with lstat per published root."
+    "scripts/tree-trash-smoke.py: 16 cases (ru narrow reduced and en standard, keyboard and context menu, files, links, directories and selected descendants). Frozen next row, focus, exact bytes and namespace, separate ULID begin/step/commit triples and three recorded anchors compared with lstat per published root.",
+    "scripts/test-own-metadata.py journal lock, six malformed histories, SQLite failure and restart without replay. gui-smoke.py gui-reviewed verifies the metadata operation label in ru/en."
    ],
-   "remaining": "Verify ULID, start, terminal outcome, error and checkpoint correlation for every mutation path, including remote, metadata and interrupted operations. Successful local Trash coverage alone is insufficient."
+   "remaining": "Check correlation of start, errors, checkpoints and outcome across remaining storage, remote and interrupted operations. Metadata refusal records have a generic reason."
   },
   {
    "id": "REQ-OPS-004",
@@ -12633,7 +12647,8 @@
     "Qt trash, restore and alternate restore now use OperationEngine. StepDone records the backend-selected collision name and optional inverse anchors.",
     "Properties uses Mutation::Permissions for bit toggles, clearing special bits and octal edits. Begin records observed identity and old/requested modes. The local backend checks the held descriptor before chmod. StepDone records requested/applied modes after verification. This history is not a removal or an automatic inverse.",
     "hics-fm-cli/src/extract.rs. Journaled creation and rename of staging root only. No recursive Undo for extracted contents.",
-    "hics-fm-cli/src/commands.rs. CLI copies, renames, same-mount moves and trash use the shared operation journal. No grouped Undo."
+    "hics-fm-cli/src/commands.rs. CLI copies, renames, same-mount moves and trash use the shared operation journal. No grouped Undo.",
+    "docs/implementation/USER_METADATA_JOURNAL.md and crates/hics-fm-ops/src/metadata_edit.rs cover CLI annotation edits with one ULID, admission, identity, step and outcome."
    ],
    "verification_evidence": [
     "cargo test -p hics-fm-ops --locked: 7 focused tests PASS, reopen, torn commit prefixes, corruption, lock/perms, write and sync failure injection",
@@ -12647,9 +12662,10 @@
     "scripts/test-archive-extract.py checks op.begin/op.commit and cancellation after first created event.",
     "scripts/test-headless-cli.py verifies a partial batch and four committed IDs against undo.jsonl. Cancellation latency not measured.",
     "inherited_descriptor_does_not_extend_journal_ownership reproduced WouldBlock with a duplicated FD before the explicit owner unlock. The regression verifies both reader and writer handoff and protection of a subsequent writer.",
-    "scripts/tree-trash-smoke.py: 16 cases (ru narrow reduced and en standard, keyboard and context menu, files, links, directories and selected descendants). Frozen next row, focus, exact bytes and namespace, separate ULID begin/step/commit triples and three recorded anchors compared with lstat per published root."
+    "scripts/tree-trash-smoke.py: 16 cases (ru narrow reduced and en standard, keyboard and context menu, files, links, directories and selected descendants). Frozen next row, focus, exact bytes and namespace, separate ULID begin/step/commit triples and three recorded anchors compared with lstat per published root.",
+    "scripts/test-own-metadata.py journal lock, six malformed histories, SQLite failure and restart without replay. gui-smoke.py gui-reviewed verifies the metadata operation label in ru/en."
    ],
-   "remaining": "Check storage, remote and remaining metadata mutations outside OperationEngine. Mode edits through Properties are journaled. New CLI --meta edits are not journaled for general Undo."
+   "remaining": "Audit storage, remote and remaining mutation paths outside OperationEngine. CLI annotations are journaled for review without an automatic inverse."
   },
   {
    "id": "REQ-OPS-081",
@@ -19050,9 +19066,10 @@
     "scripts/check-test-suite.py --ci reports 1109 bare assertions in 115 files after retiring 45 across local listing, metadata and VFS batch tests.",
     "scripts/check-test-suite.py --ci counted 1039 bare assertions in 109 files after adding context to 70 checks across copy_job_tests.rs and five backend-local test modules.",
     "report_store.rs verifies the complete localized truncation message. scripts/check-test-suite.py --ci counted 1038 bare assertions in 109 files.",
-    "only_a_missing_entry_counts_as_absent exercises a dangling link, regular file, directory and ENOTDIR. scripts/test-check-test-suite.py covers the negative source gate. The tracked inventory fell from 1029 to 908."
+    "only_a_missing_entry_counts_as_absent exercises a dangling link, regular file, directory and ENOTDIR. scripts/test-check-test-suite.py covers the negative source gate. The tracked inventory fell from 1029 to 908.",
+    "tooling/assertion-debt.toml reduced by 185 assertions across 35 files. scripts/check-test-suite.py guards per-file counts."
    ],
-   "remaining": "908 bare assertions remain in 85 Rust files. Failure context in other frameworks still needs review. The inventory is a lower bound."
+   "remaining": "723 bare assertions remain in 50 Rust files. Failure context in other frameworks still needs review. The inventory is a lower bound."
   },
   {
    "id": "REQ-TEST-007",

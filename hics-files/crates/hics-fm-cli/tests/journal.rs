@@ -37,18 +37,28 @@ fn actual_cli_reports_then_records_explicit_review_without_filesystem_mutation()
     fs::set_permissions(&path, fs::Permissions::from_mode(0o400))?;
     let listed = cli(&path).output()?;
     fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
-    assert!(listed.status.success());
+    assert!(listed.status.success(), "journal inspection failed with {:?}", listed.status);
     let report: serde_json::Value = serde_json::from_slice(&listed.stdout)?;
     assert_eq!(report["pending"][0]["op"], id.to_string());
-    assert!(report["reviewed"].is_null());
+    assert!(
+        report["reviewed"].is_null(),
+        "inspection unexpectedly acknowledged an operation: {report:?}"
+    );
     assert_eq!(fs::read(&path)?, before);
     let acknowledged = cli(&path).arg("--ack-reviewed").arg(id.to_string()).output()?;
-    assert!(acknowledged.status.success());
+    assert!(
+        acknowledged.status.success(),
+        "review acknowledgement failed: {:?}",
+        acknowledged.status
+    );
     let report: serde_json::Value = serde_json::from_slice(&acknowledged.stdout)?;
     assert_eq!(report["pending"].as_array().map(Vec::len), Some(0));
     assert_eq!(report["reviewed"], id.to_string());
     assert_eq!(fs::read(target)?, b"user content");
-    assert!(fs::read(&path)?.starts_with(&before));
+    assert!(
+        fs::read(&path)?.starts_with(&before),
+        "review rewrote the preexisting journal prefix at {path:?}"
+    );
     let journal = Journal::open_existing(&path, Limits::default())?;
     assert_eq!(journal.state(id), Some(State::Reviewed));
     Ok(())
@@ -57,14 +67,18 @@ fn actual_cli_reports_then_records_explicit_review_without_filesystem_mutation()
 fn cli_does_not_create_missing_or_repair_corrupt_logs() -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
     let missing = root.path().join("missing.jsonl");
-    assert!(!cli(&missing).output()?.status.success());
+    assert!(
+        !cli(&missing).output()?.status.success(),
+        "inspection of missing journal succeeded: {missing:?}"
+    );
     hics_fm_test_fs::assert_absent!(missing);
     let path = root.path().join("undo.jsonl");
     drop(Journal::open(&path, Limits::default())?);
     fs::write(&path, b"{broken}\n")?;
     let before = fs::read(&path)?;
     assert!(
-        !cli(&path).arg("--ack-reviewed").arg(OpId::new()?.to_string()).output()?.status.success()
+        !cli(&path).arg("--ack-reviewed").arg(OpId::new()?.to_string()).output()?.status.success(),
+        "corrupt journal accepted review at {path:?}"
     );
     assert_eq!(fs::read(path)?, before);
     Ok(())
@@ -110,7 +124,7 @@ fn cli_exposes_committed_warnings_without_reclassifying_or_rewriting()
     drop(journal);
     let before = fs::read(&path)?;
     let output = cli(&path).output()?;
-    assert!(output.status.success());
+    assert!(output.status.success(), "warning inspection failed: {:?}", output.status);
     let report: serde_json::Value = serde_json::from_slice(&output.stdout)?;
     assert_eq!(report["pending"], serde_json::json!([]));
     assert_eq!(report["warnings"][0]["bytes"], 42);

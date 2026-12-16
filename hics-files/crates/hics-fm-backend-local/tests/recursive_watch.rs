@@ -58,7 +58,10 @@ async fn new_moved_deleted_and_recreated_subtrees_respect_depth_and_links() -> R
     assert_eq!(w.tree_coverage(), Some((2, 0)));
     fs::write(outside.path().join("not-watched"), b"")?;
     fs::write(child.join("deep/ignored"), b"")?;
-    assert!(tokio::time::timeout(Duration::from_millis(350), w.next_event()).await.is_err());
+    assert!(
+        tokio::time::timeout(Duration::from_millis(350), w.next_event()).await.is_err(),
+        "removed or out-of-depth subtree woke the watcher within 350 ms"
+    );
     fs::write(child.join("tracked"), b"")?;
     assert_eq!(next(&mut *w).await?, CHANGED);
     fs::rename(&child, outside.path().join("moved"))?;
@@ -87,12 +90,18 @@ async fn zero_budget_suspension_resume_and_cancellation() -> Result {
     assert_eq!(w.tree_coverage(), Some((0, 1)));
     w.set_poll_state(PollState::Suspended);
     fs::create_dir(root.path().join("new"))?;
-    assert!(tokio::time::timeout(Duration::from_millis(1100), w.next_event()).await.is_err());
+    assert!(
+        tokio::time::timeout(Duration::from_millis(1100), w.next_event()).await.is_err(),
+        "suspended watcher emitted an event within 1100 ms"
+    );
     w.touch();
     assert_eq!(next(&mut *w).await?, CHANGED);
     assert_eq!(w.tree_coverage(), Some((0, 2)));
     cx.cancellation.cancel();
-    assert!(matches!(w.next_event().await, Err(VfsError::Cancelled)));
+    assert!(
+        matches!(w.next_event().await, Err(VfsError::Cancelled)),
+        "cancelled watcher did not report Cancelled on the next read"
+    );
     Ok(())
 }
 
@@ -111,7 +120,10 @@ async fn missing_root_returns_with_same_id_and_releases_old_subtree() -> Result 
     assert_eq!(w.tree_coverage(), Some((3, 0)));
     assert_eq!(w.watch_id(), Some(id));
     fs::write(parent.path().join("away/branch/outside"), b"stale")?;
-    assert!(tokio::time::timeout(Duration::from_millis(350), w.next_event()).await.is_err());
+    assert!(
+        tokio::time::timeout(Duration::from_millis(350), w.next_event()).await.is_err(),
+        "old subtree woke the replacement root within 350 ms"
+    );
     fs::write(root.join("new/child/inside"), b"live")?;
     assert_eq!(next(&mut *w).await?, CHANGED);
     Ok(())

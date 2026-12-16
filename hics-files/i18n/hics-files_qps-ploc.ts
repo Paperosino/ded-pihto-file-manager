@@ -2469,6 +2469,30 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Ĥíĉš Fíĺéš: Ĥáŕđ ĺíńķ···</translation>
         </message>
         <message>
+            <source>Move to Trash</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé ţó Ţŕášĥ····</translation>
+        </message>
+        <message>
+            <source>Restore from Trash</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕé ƒŕóm Ţŕášĥ······</translation>
+        </message>
+        <message>
+            <source>Permanent deletion</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕéŕmáńéńţ đéĺéţíóń······</translation>
+        </message>
+        <message>
+            <source>Permission change</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕéŕmíššíóń ĉĥáńĝé·····</translation>
+        </message>
+        <message>
+            <source>Tags and file metadata</source>
+            <translation>Ĥíĉš Fíĺéš: Ţáĝš áńđ ƒíĺé méţáđáţá·······</translation>
+        </message>
+        <message>
+            <source>Batch rename</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓáţĉĥ ŕéńámé····</translation>
+        </message>
+        <message>
             <source>Folder metadata</source>
             <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ méţáđáţá·····</translation>
         </message>
@@ -2477,8 +2501,20 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Ĥíĉš Fíĺéš: Šýmƀóĺíĉ ĺíńķ ĉóṕý······</translation>
         </message>
         <message>
+            <source>File creation</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉŕéáţíóń····</translation>
+        </message>
+        <message>
             <source>Rename</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéńámé··</translation>
+        </message>
+        <message>
+            <source>Direct copy without staging</source>
+            <translation>Ĥíĉš Fíĺéš: Đíŕéĉţ ĉóṕý ŵíţĥóúţ šţáĝíńĝ·········</translation>
+        </message>
+        <message>
+            <source>Unknown operation</source>
+            <translation>Ĥíĉš Fíĺéš: Úńķńóŵń óṕéŕáţíóń·····</translation>
         </message>
         <message numerus="yes">
             <source>Steps written: %Ln. Outcome not confirmed.</source>
@@ -3600,6 +3636,18 @@ Last observed location: %2
         <message>
             <source>The immutable flag prevents removing this object.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥé ímmúţáƀĺé ƒĺáĝ ṕŕéṽéńţš ŕémóṽíńĝ ţĥíš óƀĵéĉţ.·················</translation>
+        </message>
+        <message>
+            <source>Cannot open this item. A symbolic link forms a loop.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ óṕéń ţĥíš íţém. Á šýmƀóĺíĉ ĺíńķ ƒóŕmš á ĺóóṕ.··················</translation>
+        </message>
+        <message>
+            <source>The item or its link target no longer exists.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé íţém óŕ íţš ĺíńķ ţáŕĝéţ ńó ĺóńĝéŕ éẋíšţš.···············</translation>
+        </message>
+        <message>
+            <source>You do not have permission to open this item.</source>
+            <translation>Ĥíĉš Fíĺéš: Ýóú đó ńóţ ĥáṽé ṕéŕmíššíóń ţó óṕéń ţĥíš íţém.···············</translation>
         </message>
         <message>
             <source>The item is busy. A process has it open (PID %1).</source>

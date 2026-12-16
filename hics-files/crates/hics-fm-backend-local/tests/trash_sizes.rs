@@ -51,10 +51,13 @@ fn a_slash_is_never_a_valid_directory_name() -> TestResult {
     let body = "1 1 ok\n2 2 bad/name\n3 3 %2Fencoded\n4 4 /absolute\n";
     let parsed = trash_sizes::parse(body);
     assert_eq!(parsed.len(), 1, "only the plain name may survive: {parsed:?}");
-    assert!(parsed.contains_key(&OsString::from("ok")));
-    assert!(!trash_sizes::valid_name("a/b"));
-    assert!(!trash_sizes::valid_name("/a"));
-    assert!(trash_sizes::valid_name("a b"));
+    assert!(
+        parsed.contains_key(&OsString::from("ok")),
+        "directorysizes lost the valid sibling ok: {parsed:?}"
+    );
+    assert!(!trash_sizes::valid_name("a/b"), "accepted nested directorysizes name a/b");
+    assert!(!trash_sizes::valid_name("/a"), "accepted absolute directorysizes name /a");
+    assert!(trash_sizes::valid_name("a b"), "rejected legal space in directorysizes name a b");
     Ok(())
 }
 

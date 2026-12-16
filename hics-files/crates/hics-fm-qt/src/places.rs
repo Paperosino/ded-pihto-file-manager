@@ -339,10 +339,22 @@ mod tests {
     #[test]
     fn xdg_bytes_defaults_localized_names_and_no_creation() {
         let rows = system_rows(Some(b"/nonexistent-home"), b"XDG_DOCUMENTS_DIR=\"$HOME/\xd0\x94\xd0\xbe\xd0\xba\xd1\x83\xd0\xbc\xd0\xb5\xd0\xbd\xd1\x82\xd1\x8b\"\nXDG_MUSIC_DIR=\"$HOME/\xff\"", b"ru_RU\n");
-        assert!(rows.iter().any(|r| r["uri"] == "file:///nonexistent-home/%FF"));
-        assert!(rows.iter().any(|r| r["label"] == "Документы"));
-        assert!(rows.iter().all(|r| r["available"] == false || r["id"] == "root"));
+        assert!(
+            rows.iter().any(|r| r["uri"] == "file:///nonexistent-home/%FF"),
+            "raw FF home entry missing from XDG places: {rows:?}"
+        );
+        assert!(
+            rows.iter().any(|r| r["label"] == "Документы"),
+            "Russian Documents label missing: {rows:?}"
+        );
+        assert!(
+            rows.iter().all(|r| r["available"] == false || r["id"] == "root"),
+            "nonexistent home produced an available non-root place: {rows:?}"
+        );
         let rows = system_rows(Some(b"/nonexistent-home"), b"", b"");
-        assert!(rows.iter().any(|r| r["label"] == "Documents"));
+        assert!(
+            rows.iter().any(|r| r["label"] == "Documents"),
+            "English fallback for Documents missing: {rows:?}"
+        );
     }
 }

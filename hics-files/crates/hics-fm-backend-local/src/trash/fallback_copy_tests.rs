@@ -16,11 +16,14 @@ fn crossfs_copy_retains_replaced_file_and_reports_partial() -> Result<(), Box<dy
         fs::rename(&source, &saved)?;
         fs::write(&source, b"replacement")
     });
-    assert!(matches!(result, Err(VfsError::Published { .. })));
+    assert!(
+        matches!(result, Err(VfsError::Published { .. })),
+        "replaced-file fallback did not return Published: {result:?}"
+    );
     assert_eq!(fs::read(&source)?, b"replacement");
     assert_eq!(fs::read(&saved)?, b"selected");
     assert_eq!(fs::read(&target)?, b"selected");
-    assert!(info.exists());
+    assert!(info.exists(), "replacement left the copy without {info:?}");
     Ok(())
 }
 
@@ -37,12 +40,15 @@ fn crossfs_copy_retains_uncopied_tree_addition() -> Result<(), Box<dyn std::erro
     fs::write(source.join("selected"), b"selected")?;
     let result =
         copy_into_trash_with(&source, &target, || fs::write(source.join("new"), b"uncopied"));
-    assert!(matches!(result, Err(VfsError::Published { .. })));
+    assert!(
+        matches!(result, Err(VfsError::Published { .. })),
+        "late child was not reported as partial: {result:?}"
+    );
     assert_eq!(fs::read(source.join("new"))?, b"uncopied");
     assert_eq!(fs::read(source.join("selected"))?, b"selected");
     assert_eq!(fs::read(target.join("selected"))?, b"selected");
     hics_fm_test_fs::assert_absent!(target.join("new"));
-    assert!(info.exists());
+    assert!(info.exists(), "partial tree lost description {info:?}");
     Ok(())
 }
 
@@ -59,7 +65,10 @@ fn fallback_copy_does_not_truncate_or_remove_an_occupied_target()
     fs::write(&source, b"selected")?;
     fs::write(&target, b"other writer")?;
     let result = copy_into_trash(&source, &target, &info, &info_dir);
-    assert!(matches!(result, Err(VfsError::Io { .. })));
+    assert!(
+        matches!(result, Err(VfsError::Io { .. })),
+        "occupied file did not return an I/O failure: {result:?}"
+    );
     assert_eq!(fs::read(&source)?, b"selected");
     assert_eq!(fs::read(&target)?, b"other writer");
     hics_fm_test_fs::assert_absent!(info, "a foreign target must not acquire our trash entry");
@@ -79,8 +88,11 @@ fn occupied_directory_does_not_acquire_a_trash_entry() -> Result<(), Box<dyn std
     fs::write(&info, b"info")?;
     fs::write(target.join("foreign"), b"other writer")?;
     let result = copy_into_trash(&source, &target, &info, &info_dir);
-    assert!(matches!(result, Err(VfsError::Io { .. })));
-    assert!(source.is_dir());
+    assert!(
+        matches!(result, Err(VfsError::Io { .. })),
+        "occupied directory did not return an I/O failure: {result:?}"
+    );
+    assert!(source.is_dir(), "refusal removed the source directory {source:?}");
     assert_eq!(fs::read(target.join("foreign"))?, b"other writer");
     hics_fm_test_fs::assert_absent!(info, "an occupied directory must not acquire our entry");
     Ok(())

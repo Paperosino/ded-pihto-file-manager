@@ -27,7 +27,7 @@ async fn pinned_document_survives_path_replacement() -> Result<(), Box<dyn std::
     let PreparedOpen::File(prepared) = LocalBackend.prepare_open(&uri, context()).await? else {
         return Err("not a document".into());
     };
-    assert!(!prepared.chooser_recommended);
+    assert!(!prepared.chooser_recommended, "ordinary document incorrectly requested the chooser");
     fs::write(dir.path().join("new"), b"replacement")?;
     fs::rename(dir.path().join("new"), &path)?;
     let mut bytes = [0; 8];
@@ -60,15 +60,31 @@ async fn links_risk_indicators_and_special_files() -> Result<(), Box<dyn std::er
     else {
         return Err("not a directory handle".into());
     };
-    assert!(directory.metadata()?.is_dir());
-    assert!(matches!(
-        LocalBackend.prepare_open(&uri("socket")?, context()).await,
-        Err(VfsError::Unsupported { .. })
-    ));
-    assert!(matches!(
-        LocalBackend.prepare_open(&uri("broken")?, context()).await,
-        Err(VfsError::NotFound { .. })
-    ));
+    assert!(
+        directory.metadata()?.is_dir(),
+        "prepared directory descriptor points to a non-directory"
+    );
+    assert!(
+        matches!(
+            LocalBackend.prepare_open(&uri("socket")?, context()).await,
+            Err(VfsError::Unsupported { .. })
+        ),
+        "socket was not refused as Unsupported"
+    );
+    assert!(
+        matches!(
+            LocalBackend.prepare_open(&uri("broken")?, context()).await,
+            Err(VfsError::NotFound { .. })
+        ),
+        "dangling link did not report NotFound"
+    );
+    symlink("second", dir.path().join("first"))?;
+    symlink("first", dir.path().join("second"))?;
+    let cycle = LocalBackend.prepare_open(&uri("first")?, context()).await.err();
+    assert!(
+        matches!(&cycle, Some(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::ELOOP)),
+        "two-link cycle must retain ELOOP, got {cycle:?}"
+    );
     drop(socket);
     Ok(())
 }
@@ -78,9 +94,15 @@ async fn activation_cancel_and_deadline_prevent_work() -> Result<(), Box<dyn std
     let uri = Uri::from_absolute_bytes(b"/missing-activation-fixture")?;
     let cancelled = context();
     cancelled.cancellation.cancel();
-    assert!(matches!(LocalBackend.prepare_open(&uri, cancelled).await, Err(VfsError::Cancelled)));
+    assert!(
+        matches!(LocalBackend.prepare_open(&uri, cancelled).await, Err(VfsError::Cancelled)),
+        "cancelled open did not report Cancelled"
+    );
     let mut expired = context();
     expired.deadline = Some(Instant::now());
-    assert!(matches!(LocalBackend.prepare_open(&uri, expired).await, Err(VfsError::Timeout)));
+    assert!(
+        matches!(LocalBackend.prepare_open(&uri, expired).await, Err(VfsError::Timeout)),
+        "expired open did not report Timeout"
+    );
     Ok(())
 }

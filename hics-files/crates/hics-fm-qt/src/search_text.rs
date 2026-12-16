@@ -57,7 +57,10 @@ mod tests {
         let name = prepare("и\u{306}ога")?;
         assert_eq!(name.original, "йога");
         let query = prepare("ЙО")?;
-        assert!(type_ahead_rank(name.as_match_text(), query.as_match_text()).is_some());
+        assert!(
+            type_ahead_rank(name.as_match_text(), query.as_match_text()).is_some(),
+            "canonical ЙО prefix did not match normalized йога"
+        );
         assert_eq!(prepare("A\u{30A}")?.original, "Å");
         assert_eq!(prepare("Ａ①")?.folded, "ａ①");
         assert_eq!(prepare("")?.original, "");
@@ -67,17 +70,23 @@ mod tests {
     fn report_field_budget_is_independent_from_typeahead() -> Result<(), Box<dyn std::error::Error>>
     {
         let text = format!("{}Straße cafe\u{301}\0END", "x".repeat(32 * 1024));
-        assert!(prepare(&text).is_err());
+        assert!(prepare(&text).is_err(), "oversized query accepted by the bounded normalizer");
         let field = prepare_report_field(&text)?;
-        assert!(field.folded.ends_with("strasse café\0end"));
+        assert!(
+            field.folded.ends_with("strasse café\0end"),
+            "report folding lost the suffix after sharp s, accent or NUL"
+        );
         assert_eq!(field.original, format!("{}Straße café\0END", "x".repeat(32 * 1024)));
-        assert!(prepare_report_field(&"x".repeat(64 * 1024 * 1024 + 1)).is_err());
+        assert!(
+            prepare_report_field(&"x".repeat(64 * 1024 * 1024 + 1)).is_err(),
+            "report field above 64 MiB accepted"
+        );
         Ok(())
     }
     #[test]
     fn bounds_reject_without_truncating_and_controls_remain_literal()
     -> Result<(), Box<dyn std::error::Error>> {
-        assert!(prepare(&"x".repeat(16 * 1024 + 1)).is_err());
+        assert!(prepare(&"x".repeat(16 * 1024 + 1)).is_err(), "query above 16 KiB accepted");
         assert_eq!(prepare(&"X".repeat(16 * 1024))?.folded, "x".repeat(16 * 1024));
         assert_eq!(prepare("a\n\0b")?.original, "a\n\0b");
         Ok(())

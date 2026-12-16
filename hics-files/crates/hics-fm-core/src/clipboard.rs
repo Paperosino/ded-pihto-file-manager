@@ -330,8 +330,11 @@ mod tests {
             for effect in [ClipboardEffect::Copy, ClipboardEffect::Cut] {
                 let source = FileClipboard::from_uris(vec![uri.clone()], effect)?;
                 let encoded = source.encode()?;
-                assert!(encoded.uri_list.ends_with(b"\r\n"));
-                assert!(!encoded.gnome.ends_with(b"\n"));
+                assert!(encoded.uri_list.ends_with(b"\r\n"), "URI list missing terminal CRLF");
+                assert!(
+                    !encoded.gnome.ends_with(b"\n"),
+                    "GNOME clipboard payload contains an extra newline"
+                );
                 let parsed = parse_file_clipboard(FileClipboardOffer {
                     uri_list: Some(&encoded.uri_list),
                     gnome: Some(&encoded.gnome),
@@ -420,7 +423,8 @@ mod tests {
                     text: Some(b"/fallback"),
                     ..Default::default()
                 })
-                .is_err()
+                .is_err(),
+                "invalid URI payload accepted despite authoritative format: {bad:?}"
             );
         }
         assert_eq!(
@@ -447,7 +451,8 @@ mod tests {
                     kde_cut: Some(marker),
                     ..Default::default()
                 })
-                .is_err()
+                .is_err(),
+                "invalid KDE cut marker accepted: {marker:?}"
             );
         }
         assert!(
@@ -456,7 +461,8 @@ mod tests {
                 text: Some(b"/a"),
                 ..Default::default()
             })
-            .is_err()
+            .is_err(),
+            "KDE marker without URI list was accepted as file data"
         );
     }
     #[test]
@@ -491,7 +497,10 @@ mod tests {
             vec![Uri::from_absolute_bytes(&absolute)?],
             ClipboardEffect::Copy,
         )?;
-        assert!(matches!(payload.encode(), Err(FileClipboardError::Limit)));
+        assert!(
+            matches!(payload.encode(), Err(FileClipboardError::Limit)),
+            "oversized clipboard payload was not refused with Limit"
+        );
         Ok(())
     }
 }

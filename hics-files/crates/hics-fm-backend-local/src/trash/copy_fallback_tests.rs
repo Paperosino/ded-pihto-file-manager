@@ -15,9 +15,12 @@ fn copy_into_trash_retains_file_and_reports_partial() -> Result<(), VfsError> {
     fs::write(&info_path, b"[Trash Info]\n").map_err(|error| io_error(error, &info_path))?;
 
     let result = copy_into_trash(&source, &target, &info_path, &info_dir);
-    assert!(matches!(result, Err(VfsError::Published { .. })));
+    assert!(
+        matches!(result, Err(VfsError::Published { .. })),
+        "retained file needs Published, got {result:?}"
+    );
     assert_eq!(fs::read(&source).map_err(|error| io_error(error, &source))?, body);
-    assert!(info_path.is_file());
+    assert!(info_path.is_file(), "retained file missing its description {info_path:?}");
     let copied = fs::read(&target).map_err(|error| io_error(error, &target))?;
     assert_eq!(copied, body, "the copy must be byte-identical");
     Ok(())
@@ -40,12 +43,18 @@ fn copy_into_trash_retains_tree_and_reports_partial() -> Result<(), VfsError> {
     fs::write(&info_path, b"[Trash Info]\n").map_err(|error| io_error(error, &info_path))?;
 
     let result = copy_into_trash(&source, &target, &info_path, &info_dir);
-    assert!(matches!(result, Err(VfsError::Published { .. })));
+    assert!(
+        matches!(result, Err(VfsError::Published { .. })),
+        "retained tree needs Published, got {result:?}"
+    );
     assert_eq!(fs::read(source.join("a.txt")).map_err(|e| io_error(e, &source))?, b"alpha");
     assert_eq!(fs::read(source.join("nested/b.txt")).map_err(|e| io_error(e, &source))?, b"beta");
     assert_eq!(fs::read_link(source.join("nested/link")).ok(), Some(PathBuf::from("a.txt")));
-    assert!(source.join("nested/deeper").is_dir());
-    assert!(info_path.is_file());
+    assert!(
+        source.join("nested/deeper").is_dir(),
+        "retirement removed a nested source directory at {source:?}"
+    );
+    assert!(info_path.is_file(), "retained tree missing its description {info_path:?}");
     assert_eq!(fs::read(target.join("a.txt")).map_err(|e| io_error(e, &target))?, b"alpha");
     assert_eq!(fs::read(target.join("nested/b.txt")).map_err(|e| io_error(e, &target))?, b"beta");
     let link =

@@ -298,8 +298,8 @@ mod tests {
         assert_eq!(filtered["count"], 6);
         assert_eq!(filtered["pages"], 1);
         assert_eq!(filtered["rows"][4]["uri"], "file:///source/200");
-        assert!(pages.page(-1, false).is_err());
-        assert!(pages.page(11, false).is_err());
+        assert!(pages.page(-1, false).is_err(), "negative report page accepted");
+        assert!(pages.page(11, false).is_err(), "report accepted page 11 beyond end");
         Ok(())
     }
     #[test]
@@ -331,7 +331,7 @@ mod tests {
             json!([])
         );
         cancel.cancel();
-        assert!(pages.search(0, false, "x", &cancel).is_err());
+        assert!(pages.search(0, false, "x", &cancel).is_err(), "cancelled query x produced a page");
         Ok(())
     }
     #[test]
@@ -348,7 +348,10 @@ mod tests {
             serde_json::from_str::<Value>(&pages.search(0, false, "alphabeta", &cancellation)?)?["count"],
             0
         );
-        assert!(pages.search(0, false, &"x".repeat(16 * 1024 + 1), &cancellation).is_err());
+        assert!(
+            pages.search(0, false, &"x".repeat(16 * 1024 + 1), &cancellation).is_err(),
+            "query beyond 16 KiB accepted"
+        );
         let large = ReportPages::new(Arc::new(
             json!({"results":[{"uri":"file:///short","detail":"x".repeat(16*1024+1),"status":"error"}],"requestedSources":[]}),
         ));
@@ -384,7 +387,10 @@ mod tests {
             0
         );
         cancel.cancel();
-        assert!(pages.search(0, true, "КОНЕЦ", &cancel).is_err());
+        assert!(
+            pages.search(0, true, "КОНЕЦ", &cancel).is_err(),
+            "cancelled long-field search produced results"
+        );
         Ok(())
     }
     #[test]
@@ -401,9 +407,12 @@ mod tests {
         assert_eq!(filtered["count"], 1);
         pages.search(0, false, "missing", &cancel)?;
         let cache = pages.cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        assert!(cache.as_ref().is_some_and(|cache| cache.needle == "missing"
-            && !cache.problems
-            && cache.rows.is_empty()));
+        assert!(
+            cache.as_ref().is_some_and(|cache| cache.needle == "missing"
+                && !cache.problems
+                && cache.rows.is_empty()),
+            "missing query must cache an empty unfiltered page"
+        );
         Ok(())
     }
     #[test]

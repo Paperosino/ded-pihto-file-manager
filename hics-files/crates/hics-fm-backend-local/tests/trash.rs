@@ -732,7 +732,11 @@ fn assert_retained_file_fallback(sandbox: &Sandbox, outside: &Path, test: &str) 
     assert_eq!(entries.len(), 1, "fallback must publish exactly one discoverable copy");
     let entry = &entries[0];
     assert_eq!(entry.original, outside);
-    assert!(entry.object_path.starts_with(sandbox.location().root));
+    assert!(
+        entry.object_path.starts_with(sandbox.location().root),
+        "listed object escaped the private Trash root: {:?}",
+        entry.object_path
+    );
     assert_eq!(fs::read(&entry.object_path)?, body);
     test_support::ran();
     Ok(())
@@ -863,7 +867,11 @@ fn a_directory_uses_retained_fallback_on_a_trashless_mount() -> TestResult {
     assert_eq!(entries.len(), 1, "fallback publishes exactly one discoverable tree");
     let entry = &entries[0];
     assert_eq!(entry.original, tree);
-    assert!(entry.object_path.starts_with(sandbox.location().root));
+    assert!(
+        entry.object_path.starts_with(sandbox.location().root),
+        "restored entry escaped the private Trash root: {:?}",
+        entry.object_path
+    );
     assert_eq!(fs::read(entry.object_path.join("inner.txt"))?, b"inner");
     test_support::ran();
     Ok(())
@@ -908,19 +916,28 @@ fn a_tree_from_a_trashless_mount_is_copied_but_source_retained() -> TestResult {
         return Ok(());
     }
     let result = trash::trash(&tree);
-    assert!(matches!(result, Err(hics_fm_vfs::VfsError::Published { .. })));
+    assert!(
+        matches!(result, Err(hics_fm_vfs::VfsError::Published { .. })),
+        "cross-volume fallback must report Published: {result:?}"
+    );
     assert_eq!(fs::read(tree.join("a.txt"))?, b"alpha\n");
     assert_eq!(fs::read(tree.join("nested/b.txt"))?, b"beta\n");
     let (entries, problems) = trash::list(&sandbox.location())?;
-    assert!(problems.is_empty());
+    assert!(problems.is_empty(), "unexpected Trash listing issues: {problems:?}");
     let entry = entries
         .iter()
         .find(|entry| entry.original == tree)
         .ok_or("outer trash must preserve info for the partial copy")?;
     assert_eq!(fs::read(entry.object_path.join("a.txt"))?, b"alpha\n");
     assert_eq!(fs::read(entry.object_path.join("nested/b.txt"))?, b"beta\n");
-    assert!(fs::symlink_metadata(entry.object_path.join("nested/link"))?.file_type().is_symlink());
-    assert!(fs::symlink_metadata(tree.join("nested/link"))?.file_type().is_symlink());
+    assert!(
+        fs::symlink_metadata(entry.object_path.join("nested/link"))?.file_type().is_symlink(),
+        "nested link was dereferenced in Trash"
+    );
+    assert!(
+        fs::symlink_metadata(tree.join("nested/link"))?.file_type().is_symlink(),
+        "nested link was dereferenced after restore at {tree:?}"
+    );
     test_support::ran();
     Ok(())
 }

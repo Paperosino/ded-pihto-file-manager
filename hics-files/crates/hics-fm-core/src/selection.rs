@@ -163,7 +163,7 @@ mod tests {
         assert_eq!(s.len(), 1);
         assert_eq!(s.lead(), Some(EntryId(9)));
         s.toggle(EntryId(9));
-        assert!(s.is_empty());
+        assert!(s.is_empty(), "clear left entries selected after a union range");
         s.select_all(&order);
         assert_eq!(s.len(), 4);
         assert_eq!(s.lead(), Some(EntryId(1)));
@@ -178,7 +178,7 @@ mod tests {
         s.reconcile(&BTreeSet::from([EntryId(1), EntryId(3), EntryId(4)]));
         s.select_range(EntryId(1), &[EntryId(1), EntryId(3), EntryId(4)]);
         assert_eq!(s.len(), 1);
-        assert!(s.contains(EntryId(1)));
+        assert!(s.contains(EntryId(1)), "reordered selection lost the anchored entry 1");
     }
     #[test]
     fn inversion_is_visible_only_involutive_and_keeps_range_anchor() {
@@ -196,17 +196,17 @@ mod tests {
         selection.replace(EntryId(9));
         selection.invert(&visible);
         assert_eq!(selection.len(), 3);
-        assert!(!selection.contains(EntryId(9)));
+        assert!(!selection.contains(EntryId(9)), "inversion selected hidden entry 9");
         assert_eq!(selection.lead(), None);
         selection.invert(&[]);
-        assert!(selection.is_empty());
+        assert!(selection.is_empty(), "double inversion retained unexpected visible entries");
     }
     #[test]
     fn keyboard_empty_range_starts_at_cursor_without_changing_mouse_fallback() {
         let order = [EntryId(1), EntryId(2), EntryId(3)];
         let mut selection = Selection::default();
         selection.anchor_if_absent(EntryId(1));
-        assert!(selection.is_empty());
+        assert!(selection.is_empty(), "keyboard range left a stale selection after reset");
         selection.select_range(EntryId(2), &order);
         assert_eq!(selection.ids().collect::<Vec<_>>(), vec![EntryId(1), EntryId(2)]);
         selection.anchor_if_absent(EntryId(3));

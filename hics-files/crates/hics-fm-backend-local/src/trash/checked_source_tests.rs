@@ -18,8 +18,11 @@ fn replacement_is_refused_before_creating_any_trash_entry() -> Result<(), Box<dy
     fs::rename(&source, &saved)?;
     fs::write(&source, b"replacement")?;
     let uri = Uri::from_absolute_bytes(source.as_os_str().as_bytes())?;
-    assert!(matches!(trash_checked(&source, identity),
-            Err(VfsError::SourceChanged { uri: actual }) if actual == uri));
+    assert!(
+        matches!(trash_checked(&source, identity),
+            Err(VfsError::SourceChanged { uri: actual }) if actual == uri),
+        "replaced leaf did not return SourceChanged for {source:?}"
+    );
     assert_eq!(fs::read(&source)?, b"replacement");
     assert_eq!(fs::read(&saved)?, b"selected");
     assert_eq!(fs::read_dir(fixture.path())?.count(), 2);
@@ -37,11 +40,17 @@ fn missing_leaf_and_parent_report_the_requested_source_changed()
     let identity = capture(&source)?;
     fs::remove_file(&source)?;
     let uri = Uri::from_absolute_bytes(source.as_os_str().as_bytes())?;
-    assert!(matches!(trash_checked(&source, identity),
-            Err(VfsError::SourceChanged { uri: actual }) if actual == uri));
+    assert!(
+        matches!(trash_checked(&source, identity),
+            Err(VfsError::SourceChanged { uri: actual }) if actual == uri),
+        "missing leaf did not return SourceChanged for {source:?}"
+    );
     fs::remove_dir(&parent)?;
-    assert!(matches!(trash_checked(&source, identity),
-            Err(VfsError::SourceChanged { uri: actual }) if actual == uri));
+    assert!(
+        matches!(trash_checked(&source, identity),
+            Err(VfsError::SourceChanged { uri: actual }) if actual == uri),
+        "missing parent lost the original path for {source:?}"
+    );
     Ok(())
 }
 
@@ -56,7 +65,10 @@ fn symlink_observation_pins_the_link_and_not_its_referent() -> Result<(), Box<dy
     let link_identity = capture(&source)?;
     let target_identity = capture(&target)?;
     assert_ne!(link_identity, target_identity);
-    assert!(matches!(trash_checked(&source, target_identity), Err(VfsError::SourceChanged { .. })));
+    assert!(
+        matches!(trash_checked(&source, target_identity), Err(VfsError::SourceChanged { .. })),
+        "target identity incorrectly authorized link mutation at {source:?}"
+    );
     let uri = Uri::from_absolute_bytes(source.as_os_str().as_bytes())?;
     let (parent, name) = crate::namespace::split(&uri)?;
     let dir = crate::namespace::open(parent, &uri)?;
@@ -72,8 +84,11 @@ fn symlink_observation_pins_the_link_and_not_its_referent() -> Result<(), Box<dy
 fn source_error_mapping_preserves_permission_failures() -> Result<(), Box<dyn std::error::Error>> {
     let uri = Uri::from_absolute_bytes(b"/permission-denied")?;
     let error = VfsError::from_io(io::Error::from_raw_os_error(libc::EACCES), &uri);
-    assert!(matches!(checked_source_error(error, &uri),
-            VfsError::PermissionDenied { uri: actual } if actual == uri));
+    assert!(
+        matches!(checked_source_error(error, &uri),
+            VfsError::PermissionDenied { uri: actual } if actual == uri),
+        "source error mapping lost PermissionDenied for {uri:?}"
+    );
     Ok(())
 }
 

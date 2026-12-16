@@ -1777,6 +1777,7 @@ ApplicationWindow {
         }
         Label {
             Layout.fillWidth: true
+            objectName: "activationErrorLabel"
             visible: activation.preparationError.length > 0 || activation.portalError.length > 0
             text: activation.preparationError || activation.portalError
             textFormat: Text.PlainText

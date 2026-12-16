@@ -169,7 +169,10 @@ mod tests {
         assert_eq!(failure(&row, Errno::STALE, true), "retry");
         assert_eq!(failure(&row, Errno::STALE, false), "staleMount");
         for fs in ["fuse.portal", "fuse.gvfsd-fuse"] {
-            assert!(entry(format!("2 0 0:2 / /mnt rw - {fs} peer rw").as_bytes()).is_none());
+            assert!(
+                entry(format!("2 0 0:2 / /mnt rw - {fs} peer rw").as_bytes()).is_none(),
+                "unsupported mount type {fs:?} produced a shared location"
+            );
         }
         for fs in ["fuse.sshfs", "fuse.rclone", "fuse.other", "fuse.jmtpfs"] {
             let row =
@@ -193,9 +196,18 @@ mod tests {
             .ok_or("NFS missing")?;
         assert_eq!(row["label"], "NFS · Work Files");
         assert_eq!(row["uri"], "file:///media/Work%20Files");
-        assert!(!row.to_string().contains("private"));
-        assert!(entry(b"1 0 0:1 / /local ro - ext4 node ro").is_none());
-        assert!(entry(br"1 0 0:1 / /bad\777 ro - cifs node ro").is_none());
+        assert!(
+            !row.to_string().contains("private"),
+            "network share exposed the private peer marker"
+        );
+        assert!(
+            entry(b"1 0 0:1 / /local ro - ext4 node ro").is_none(),
+            "local ext4 mount entered network shares"
+        );
+        assert!(
+            entry(br"1 0 0:1 / /bad\777 ro - cifs node ro").is_none(),
+            "invalid octal escape 777 yielded a CIFS mount"
+        );
         let smb = entry(b"3 1 0:5 / /mnt/\xff rw - cifs //peer/share rw").ok_or("SMB missing")?;
         assert_eq!(smb["uri"], "file:///mnt/%FF");
         assert_eq!(open(&smb, &Cancellable::new()), Err("changed"));

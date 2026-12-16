@@ -156,11 +156,17 @@ mod tests {
         let start = Instant::now();
         let mut rate = Rate::default();
         for _ in 0..200 {
-            assert!(rate.allow("a", start));
+            assert!(rate.allow("a", start), "directory a refused on its first request");
         }
-        assert!(!rate.allow("a", start + Duration::from_secs(59)));
-        assert!(rate.allow("b", start));
-        assert!(rate.allow("a", start + Duration::from_secs(60)));
+        assert!(
+            !rate.allow("a", start + Duration::from_secs(59)),
+            "directory a budget reset before 60 seconds"
+        );
+        assert!(rate.allow("b", start), "directory b shared the depleted budget of a");
+        assert!(
+            rate.allow("a", start + Duration::from_secs(60)),
+            "directory a budget did not reset at 60 seconds"
+        );
     }
     #[test]
     fn three_subscriptions_one_dispatch() -> Result<(), &'static str> {
@@ -171,8 +177,14 @@ mod tests {
         assert_eq!([first, second, third], [true, false, false]);
         drop(a);
         assert_eq!(jobs["x"].receiver_count(), 2);
-        assert!(jobs["x"].send(Some(Err("unsupported"))).is_ok());
-        assert!(b.has_changed().unwrap_or(false) && c.has_changed().unwrap_or(false));
+        assert!(
+            jobs["x"].send(Some(Err("unsupported"))).is_ok(),
+            "thumbnail dispatch lost all subscribers for x"
+        );
+        assert!(
+            b.has_changed().unwrap_or(false) && c.has_changed().unwrap_or(false),
+            "coalesced result did not reach both subscribers for x"
+        );
         Ok(())
     }
 }

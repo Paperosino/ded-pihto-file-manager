@@ -23,6 +23,7 @@ python3 -B scripts/test-release-ticket.py
 python3 -B scripts/check-requirements.py
 python3 -B scripts/test-requirement-anchors.py
 python3 -B scripts/test-copy-messages.py
+python3 -B scripts/check-recovery-titles.py
 bash scripts/check-deps-graph.sh
 bash scripts/test-mount-cache.sh
 bash scripts/test-trash-claims.sh
@@ -73,6 +74,13 @@ for sig in SIGTERM SIGINT; do
   python3 -B scripts/view-state-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/$sig" --session --signal "$sig"
 done
 app="$CARGO_TARGET_DIR/debug/hics-fm-app"
+python3 -B scripts/test-activation-errors.py "$app" "$out/open-errors"
+for lang in en ru; do
+  label='Tags and file metadata'
+  if [[ $lang == ru ]]; then label='Теги и метаданные файла'; fi
+  HICS_FM_SMOKE_MKDIR=1 HICS_FM_TEST_HISTORY_TITLE="$label" HICS_FM_UI_LANGUAGE=$lang \
+    python3 -B scripts/gui-smoke.py --binary "$app" --output "$out/metadata-review-$lang.png" --journal-fixture gui-reviewed
+done
 python3 -B scripts/tree-trash-smoke.py --binary "$app" --output "$out/tree-trash" --language ru --narrow --reduced
 python3 -B scripts/places-bookmarks-smoke.py --binary "$app" --output "$out/places-alt" --alternate-keys --narrow --reduced
 for mode in TYPEAHEAD REFRESH; do

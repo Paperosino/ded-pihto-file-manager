@@ -9,7 +9,7 @@ use std::{
 };
 
 fn unsupported(e: &Error) -> bool {
-    matches!(e,Error::Io(err) if err.raw_os_error()==Some(libc::EOPNOTSUPP))
+    matches!(e,Error::Io(err) if matches!(err.raw_os_error(), Some(libc::EOPNOTSUPP | libc::EACCES)))
 }
 fn stamp(m: &Metadata) -> (i64, i64, u64) {
     (m.ctime(), m.ctime_nsec(), m.size())
@@ -41,15 +41,25 @@ pub fn names(path: &Path) -> Result<Value> {
         .collect::<Vec<_>>();
     Ok(json!({"names":list,"remaining":remaining}))
 }
-/// Read known fields, or explicitly edit one field. Does not follow a leaf symlink.
-/// A post-write failure has a separate error so the caller can request a fresh read.
-pub fn metadata(dir: &Path, path: &Path, change: Option<(&str, &str)>) -> Result<Value> {
-    access(dir, path, change, None)
+/// Read and index known fields. Does not follow a leaf symlink.
+pub fn metadata(dir: &Path, path: &Path) -> Result<Value> {
+    access(dir, path, None, None, |_| Ok(()))
+}
+
+/// Run admission against the pinned file after validation, before publication.
+/// The identity and timestamp are checked again after admission.
+pub fn edit(
+    dir: &Path,
+    path: &Path,
+    change: (&str, &str),
+    admit: impl FnOnce(&Metadata) -> Result<()>,
+) -> Result<Value> {
+    access(dir, path, Some(change), None, admit)
 }
 /// Read for an existing selection. Reject a replacement before indexing its metadata.
 pub fn inspect(dir: &Path, path: &Path, identity: (u32, u32, u64)) -> Result<Value> {
-    match access(dir, path, None, Some(identity)) {
-        Err(Error::Conflict) => access(dir, path, None, Some(identity)),
+    match access(dir, path, None, Some(identity), |_| Ok(())) {
+        Err(Error::Conflict) => access(dir, path, None, Some(identity), |_| Ok(())),
         result => result,
     }
 }
@@ -58,6 +68,7 @@ fn access(
     path: &Path,
     change: Option<(&str, &str)>,
     expected: Option<(u32, u32, u64)>,
+    admit: impl FnOnce(&Metadata) -> Result<()>,
 ) -> Result<Value> {
     let file = file::pin(path)?;
     let held = file.metadata()?;
@@ -74,19 +85,22 @@ fn access(
         let mut values = json!({});
         let mut detached = Vec::new();
         let mut warnings = Vec::new();
-        let mut local = false;
+        let mut unavailable = false;
         let mut rows = Vec::new();
         let mut pending = None;
         for (name, key) in codec::FIELDS {
-            let attr = match file::read(&file, key) {
-                Ok(raw) => raw,
+            let (attr, readable) = match file::read(&file, key) {
+                Ok(raw) => (raw, true),
                 Err(e) if unsupported(&e) => {
-                    local = true;
-                    None
+                    unavailable = true;
+                    (None, false)
                 },
                 Err(e) => return Err(e),
             };
-            let cached = cache::get(&tx, &before, key)?;
+            // A cached copy of a previously portable attribute is not authority
+            // to disclose its contents when the filesystem denies access.
+            let cached =
+                cache::get(&tx, &before, key)?.filter(|(_, portable)| readable || !portable);
             let mut raw = attr.clone().or_else(|| cached.as_ref().map(|(s, _)| s.clone()));
             let mut portable = attr.is_some();
             let missing = !portable && cached.as_ref().is_some_and(|(_, was)| *was);
@@ -99,9 +113,9 @@ fn access(
                     return Err(Error::Invalid("detached tags require review before editing"));
                 }
                 let next = codec::edit(action, value, raw.as_deref().unwrap_or_default())?;
-                pending = Some((key, attr, next.clone()));
+                pending = Some((key, attr, next.clone(), readable));
                 raw = Some(next);
-                portable = !local;
+                portable = readable;
             } else if missing {
                 detached.push(name);
             }
@@ -112,45 +126,67 @@ fn access(
                 }
                 values[name] = shown;
                 if !missing || edit.is_some() {
-                    rows.push((key, text, portable));
+                    rows.push((name, key, text, portable));
                 }
             }
         }
         if change.is_some() && pending.is_none() {
             return Err(Error::Invalid("unknown metadata edit"));
         }
+        if pending.is_some() {
+            admit(&before)?;
+        }
         if stamp(&confirm(path, &file)?) != stamp(&before) {
             return Err(Error::Conflict);
         }
-        if let Some((key, old, next)) = &pending {
-            if !local {
-                match file::write(&file, key, old.as_deref(), next) {
-                    Ok(()) => written = true,
-                    Err(e) if unsupported(&e) => local = true,
-                    Err(e) => return Err(e),
-                }
+        if let Some((key, old, next, true)) = &pending {
+            match file::write(&file, key, old.as_deref(), next) {
+                Ok(()) => written = true,
+                // A readable native value always wins. A cache-only update in
+                // that case would appear to succeed and vanish on the next read.
+                Err(e) if old.is_none() && unsupported(&e) => {
+                    for (_, field, _, portable) in &mut rows {
+                        if field == key {
+                            *portable = false;
+                        }
+                    }
+                },
+                Err(e) => return Err(e),
             }
         }
         let after = confirm(path, &file)?;
-        if local && after.created().is_err() && after.ctime_nsec() == 0 && change.is_some() {
+        if !written && after.created().is_err() && after.ctime_nsec() == 0 && change.is_some() {
             return Err(Error::Invalid("no stable identity for cache-only metadata"));
         }
         if written {
-            for (key, value, portable) in &rows {
+            for (_, key, value, portable) in &rows {
                 if *portable {
                     file::verify(&file, key, value)?;
                 }
             }
         }
-        for (key, text, portable) in rows {
-            cache::put(&tx, &after, key, &text, portable && !local)?;
+        let mut local_fields = Vec::new();
+        let mut has_native = false;
+        for (name, key, text, portable) in rows {
+            if portable {
+                has_native = true;
+            } else {
+                local_fields.push(name);
+            }
+            cache::put(&tx, &after, key, &text, portable)?;
         }
         if stamp(&confirm(path, &file)?) != stamp(&after) {
             return Err(Error::Conflict);
         }
         tx.commit()?;
+        let local = !local_fields.is_empty() || (unavailable && !has_native);
+        let storage = match (local, has_native) {
+            (true, true) => "mixed",
+            (true, false) => "database-only",
+            (false, _) => "xattr",
+        };
         Ok(json!({"values":values,"detached":detached,"warnings":warnings,
-            "storage":if local{"database-only"}else{"xattr"},"portable":!local&&detached.is_empty()}))
+            "storage":storage,"local_fields":local_fields,"portable":!local&&detached.is_empty()}))
     })();
     result.map_err(|e| if written { Error::Written(Box::new(e)) } else { e })
 }
@@ -188,4 +224,33 @@ pub fn tag_colors(path: &Path, tags: &[Value]) -> Result<Vec<Value>> {
         .iter()
         .map(|tag| json!(tag.as_str().and_then(|s| colors.get(&codec::key(s)))))
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn replacement_during_admission_does_not_receive_a_tag() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("selected");
+        let saved = root.path().join("original");
+        std::fs::write(&path, b"before")?;
+        let result = edit(root.path(), &path, ("tag-add", "alpha"), |_| {
+            std::fs::rename(&path, &saved)?;
+            std::fs::write(&path, b"after")?;
+            Ok(())
+        });
+        assert!(
+            matches!(result, Err(Error::Conflict)),
+            "name changed during admission at {path:?}: {result:?}"
+        );
+        for candidate in [&path, &saved] {
+            assert_eq!(
+                file::read(&file::pin(candidate)?, "user.xdg.tags")?,
+                None,
+                "unexpected tag on {candidate:?}"
+            );
+        }
+        Ok(())
+    }
 }

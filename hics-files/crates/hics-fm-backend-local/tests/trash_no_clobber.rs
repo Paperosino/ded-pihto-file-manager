@@ -175,7 +175,11 @@ fn restore_reports_a_missing_destination_parent() -> TestResult {
     let error = trash::restore(&entry, &destination).err().ok_or("restore must refuse")?;
     assert!(error.to_string().contains("parent"), "unexpected error: {error}");
     assert!(entry.object_path.exists(), "a refused restore never moves the object");
-    assert!(entry.info_path.exists());
+    assert!(
+        entry.info_path.exists(),
+        "missing parent discarded recoverable sidecar {:?}",
+        entry.info_path
+    );
     sandbox.cleanup(&trashed)
 }
 
@@ -370,7 +374,7 @@ fn purge_of_a_symlinked_object_removes_only_the_link() -> TestResult {
     assert!(outside.join("precious.txt").is_file(), "the symlink target was deleted");
     assert!(fs::symlink_metadata(&outside)?.is_dir(), "the symlink target directory must stay");
     hics_fm_test_fs::assert_absent!(entry.info_path, "the trashinfo goes with its object");
-    assert!(sandbox.entry_of(&trashed)?.is_none());
+    assert!(sandbox.entry_of(&trashed)?.is_none(), "purged link is still listed in Trash");
     sandbox.cleanup(&trashed)
 }
 
@@ -422,7 +426,10 @@ fn trash_function_source(source: &str) -> Option<&str> {
 fn trash_source_gate_excludes_fixtures_but_keeps_the_entire_move() -> TestResult {
     let source = "fn trash_impl() {\n    if ready {\n        prepare();\n    }\n    rename_noreplace(a, b);\n}\n#[cfg(test)]\nmod tests { fs::rename(a, b); }\n";
     let body = trash_function_source(source).ok_or("fixture trash() must exist")?;
-    assert!(body.contains("rename_noreplace("));
+    assert!(
+        body.contains("rename_noreplace("),
+        "source gate dropped the no-clobber publication call"
+    );
     assert!(!body.contains("fs::rename("), "test-only renames are outside trash()");
 
     // A regression after a nested block must still be rejected, even while a safe
@@ -435,7 +442,10 @@ fn trash_source_gate_excludes_fixtures_but_keeps_the_entire_move() -> TestResult
     let unsafe_body =
         trash_function_source(&unsafe_source).ok_or("negative fixture trash() must exist")?;
     assert!(unsafe_body.contains("fs::rename("), "the gate must catch a production rename");
-    assert!(trash_function_source("fn trash_impl() {\n    rename_noreplace(a, b);").is_none());
+    assert!(
+        trash_function_source("fn trash_impl() {\n    rename_noreplace(a, b);").is_none(),
+        "incomplete function accepted as a full Trash implementation"
+    );
     Ok(())
 }
 
@@ -450,9 +460,18 @@ fn the_move_into_files_uses_rename_noreplace() -> TestResult {
     let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/trash.rs"))?;
     // All three public entry points share the actual mutation body. Keep checking that
     // body after the checked API split, rather than only the delegating wrapper.
-    assert!(source.contains("trash_impl(original, None, None)"));
-    assert!(source.contains("trash_impl(original, Some(expected), None)"));
-    assert!(source.contains("trash_impl(original, Some(expected), Some(context))"));
+    assert!(
+        source.contains("trash_impl(original, None, None)"),
+        "ordinary trash bypassed the shared checked implementation"
+    );
+    assert!(
+        source.contains("trash_impl(original, Some(expected), None)"),
+        "checked trash bypassed expected identity"
+    );
+    assert!(
+        source.contains("trash_impl(original, Some(expected), Some(context))"),
+        "cancellable trash bypassed identity or context"
+    );
     let trash_fn = trash_function_source(&source).ok_or("complete trash_impl() must exist")?;
     assert!(
         trash_fn.contains("rename_noreplace("),

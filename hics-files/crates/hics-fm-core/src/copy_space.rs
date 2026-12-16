@@ -149,7 +149,10 @@ mod tests {
         let decision = choose_mode(100 * MIB, Some(10_000 * MIB), 100_000 * MIB);
         assert_eq!(decision.mode, CopyMode::Safe);
         assert_eq!(decision.reason, ModeReason::Roomy);
-        assert!(!decision.requires_warning());
+        assert!(
+            !decision.requires_warning(),
+            "roomy volume incorrectly requested a low-space warning: {decision:?}"
+        );
         assert_eq!(decision.report_name(), "safe");
     }
 
@@ -200,7 +203,10 @@ mod tests {
         );
         assert_eq!(decision.reason, ModeReason::SpaceUnknown);
         assert_eq!(decision.available_bytes, None);
-        assert!(decision.requires_warning());
+        assert!(
+            decision.requires_warning(),
+            "unknown capacity suppressed the direct-mode warning: {decision:?}"
+        );
     }
 
     /// REQ-OPS-945: the need is rounded up to whole blocks, because that is what the
@@ -218,9 +224,18 @@ mod tests {
     /// REQ-OPS-949: direct mode never touches an existing object.
     #[test]
     fn direct_mode_refuses_to_replace_an_existing_object() {
-        assert!(direct_mode_allows(CopyMode::Safe, true));
-        assert!(direct_mode_allows(CopyMode::Safe, false));
-        assert!(direct_mode_allows(CopyMode::Direct, false));
+        assert!(
+            direct_mode_allows(CopyMode::Safe, true),
+            "safe mode refused a requested replacement"
+        );
+        assert!(
+            direct_mode_allows(CopyMode::Safe, false),
+            "safe mode refused an unoccupied destination"
+        );
+        assert!(
+            direct_mode_allows(CopyMode::Direct, false),
+            "direct mode refused an unoccupied destination"
+        );
         assert!(
             !direct_mode_allows(CopyMode::Direct, true),
             "without staging there is no way back from a half-written replacement"

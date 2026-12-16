@@ -72,7 +72,7 @@ async fn nested_raw_links_metadata_and_journal_are_preserved()
         std::fs::metadata(target.join("a"))?.ino()
     );
     assert_eq!(std::fs::metadata(&target)?.mode() & 0o777, 0o750);
-    assert!(target.join("sub/empty").is_dir());
+    assert!(target.join("sub/empty").is_dir(), "empty subdirectory missing at {target:?}");
     drop(engine);
     OperationEngine::open(root.path().join("state/log"), Arc::new(LocalBackend), Limits::default())
         .await?;
@@ -101,7 +101,7 @@ async fn invalid_order_self_target_and_existing_target_publish_nothing()
         .await
         .err()
         .ok_or("self copy accepted")?;
-    assert!(error.completed.is_empty());
+    assert!(error.completed.is_empty(), "invalid plan order published tree entries");
     hics_fm_test_fs::assert_absent!(source.join("nested"));
     let existing = root.path().join("existing");
     std::fs::create_dir(&existing)?;
@@ -111,7 +111,7 @@ async fn invalid_order_self_target_and_existing_target_publish_nothing()
         .await
         .err()
         .ok_or("existing target accepted")?;
-    assert!(error.completed.is_empty());
+    assert!(error.completed.is_empty(), "self-target published tree entries");
     assert_eq!(std::fs::read(existing.join("victim"))?, b"untouched");
     let cancelled = context();
     cancelled.cancellation.cancel();
@@ -121,7 +121,7 @@ async fn invalid_order_self_target_and_existing_target_publish_nothing()
         .await
         .err()
         .ok_or("cancel accepted")?;
-    assert!(failure.completed.is_empty());
+    assert!(failure.completed.is_empty(), "rejected target published tree entries");
     hics_fm_test_fs::assert_absent!(cancelled_target);
     plan.steps.insert(0, TreeStep::FinalizeDirectory(0));
     let error = engine
@@ -135,7 +135,7 @@ async fn invalid_order_self_target_and_existing_target_publish_nothing()
         .await
         .err()
         .ok_or("invalid order accepted")?;
-    assert!(error.completed.is_empty());
+    assert!(error.completed.is_empty(), "refused plan reported completed changes");
     hics_fm_test_fs::assert_absent!(root.path().join("invalid"));
     Ok(())
 }
@@ -169,7 +169,10 @@ async fn source_replacement_stops_after_root_without_rollback()
         .err()
         .ok_or("replacement accepted")?;
     assert_eq!(failure.completed.len(), 1);
-    assert!(target.is_dir());
+    assert!(
+        target.is_dir(),
+        "published tree root disappeared after source replacement at {target:?}"
+    );
     hics_fm_test_fs::assert_absent!(target.join("file"));
     assert_eq!(std::fs::read(source.join("file"))?, b"victim");
     Ok(())

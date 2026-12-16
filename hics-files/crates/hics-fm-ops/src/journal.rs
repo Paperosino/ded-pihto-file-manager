@@ -81,6 +81,8 @@ pub enum MutationKind {
     RestoreTrash,
     /// Confirmed removal of a single leaf. Never eligible for an inverse or replay.
     DeletePermanent,
+    /// In-place user annotation. Never grants an inverse or removal capability.
+    UserMetadata,
     /// In-place mode change.
     Permissions,
     /// Grouped two-phase rename, valid only with the version-three streamed header.
@@ -127,6 +129,7 @@ impl MutationKind {
             MutationKind::Trash => "trash",
             MutationKind::RestoreTrash => "restore-trash",
             MutationKind::Permissions => "permissions",
+            MutationKind::UserMetadata => "user-metadata",
             MutationKind::DeletePermanent => "delete-permanent-irreversible",
             MutationKind::BatchRename => "batch-rename",
             MutationKind::CopySymlink => "copy-symlink",
@@ -402,6 +405,7 @@ pub struct Journal {
     events: Vec<Event>,
     states: BTreeMap<OpId, State>,
     last_steps: BTreeMap<OpId, u64>,
+    pending_annotations: BTreeMap<OpId, ObjectIdentity>,
     tail_offset: Option<usize>,
     poisoned: bool,
     read_only: bool,
@@ -516,6 +520,7 @@ impl Journal {
             events: Vec::new(),
             states: BTreeMap::new(),
             last_steps: BTreeMap::new(),
+            pending_annotations: BTreeMap::new(),
             tail_offset: None,
             poisoned: false,
             read_only: !write_access,
@@ -1206,12 +1211,14 @@ impl Journal {
                 {
                     return Err(JournalError::Invalid("invalid trash operation intent"));
                 }
-                if *kind == MutationKind::DeletePermanent
+                if matches!(kind, MutationKind::DeletePermanent | MutationKind::UserMetadata)
                     && (source.as_ref() != Some(target)
                         || !observed
                             .is_some_and(|id| id.birth.is_none_or(|(_, ns)| ns < 1_000_000_000)))
                 {
-                    return Err(JournalError::Invalid("permanent removal needs one observed leaf"));
+                    return Err(JournalError::Invalid(
+                        "in-place operation needs one observed leaf",
+                    ));
                 }
                 if (*kind == MutationKind::CopyFile) != copy.is_some() {
                     return Err(JournalError::Invalid("copy policy/kind mismatch"));
@@ -1305,6 +1312,21 @@ impl Journal {
                 if self.state(event.op) != Some(State::Pending) {
                     return Err(JournalError::Invalid("event outside pending operation"));
                 }
+                if let Some(expected) = self.pending_annotations.get(&event.op) {
+                    let applied = self.last_steps.contains_key(&event.op);
+                    match kind {
+                        EventKind::StepDone {
+                            observed: Some(id),
+                            step: 0,
+                            created: None,
+                            tmp: None,
+                            unsafe_direct: false,
+                        } if !applied && id == expected => {},
+                        EventKind::Commit { items: 1, bytes: 0, warnings: None } if applied => {},
+                        EventKind::Abort { .. } if !applied => {},
+                        _ => return Err(JournalError::Invalid("invalid annotation transition")),
+                    }
+                }
                 if let EventKind::Commit { warnings: Some(warnings), .. } = kind {
                     let policy = self.events.iter().find_map(|previous| {
                         if previous.op == event.op {
@@ -1346,6 +1368,16 @@ impl Journal {
         Ok(())
     }
     fn accept(&mut self, event: Event) {
+        if let EventKind::Begin { kind: MutationKind::UserMetadata, observed: Some(id), .. } =
+            &event.kind
+        {
+            self.pending_annotations.insert(event.op, *id);
+        } else if matches!(
+            event.kind,
+            EventKind::Reviewed | EventKind::Commit { .. } | EventKind::Abort { .. }
+        ) {
+            self.pending_annotations.remove(&event.op);
+        }
         let state = match event.kind {
             EventKind::Begin { .. } | EventKind::BatchBegin { .. } => Some(State::Pending),
             EventKind::BatchRolledBack => Some(State::RolledBack),

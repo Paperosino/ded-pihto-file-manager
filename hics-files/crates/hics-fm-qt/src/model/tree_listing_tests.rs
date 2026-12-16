@@ -23,11 +23,15 @@ async fn tree_sources_distinguish_replacement_and_cancelled_listing()
         !expected[0]
             .expected
             .ok_or("expected identity")?
-            .matches_observation(observed[0].expected.ok_or("observed identity")?)
+            .matches_observation(observed[0].expected.ok_or("observed identity")?),
+        "replacement matched the captured Tree identity at {uri:?}"
     );
     let context = OpContext::new(DirGeneration(3));
     context.cancellation.cancel();
-    assert!(list_tree_children(&uri, context, true).await.is_err());
+    assert!(
+        list_tree_children(&uri, context, true).await.is_err(),
+        "cancelled listing returned a usable snapshot for {uri:?}"
+    );
     Ok(())
 }
 #[tokio::test]
@@ -48,15 +52,18 @@ async fn listing_transports_types_and_raw_names_without_following_symlinks()
         let captured =
             crate::copy_sources::decode(row["sourceSnapshot"].as_str().ok_or("snapshot missing")?)?;
         assert_eq!(captured.len(), 1);
-        assert!(captured[0].expected.is_some());
+        assert!(captured[0].expected.is_some(), "Tree selection lost the first captured identity");
         assert_eq!(Some(captured[0].uri.as_str()), row["uri"].as_str());
     }
     let nested = rows.iter().find(|r| r["directory"] == true).ok_or("directory type lost")?;
     let child = Uri::parse(nested["uri"].as_str().ok_or("URI")?)?;
     assert_eq!(child.local_bytes(), raw.as_os_str().as_bytes());
-    assert!(rows.iter().any(
-        |r| r["directory"] == false && r["uri"].as_str().is_some_and(|u| u.ends_with("/link"))
-    ));
+    assert!(
+        rows.iter()
+            .any(|r| r["directory"] == false
+                && r["uri"].as_str().is_some_and(|u| u.ends_with("/link"))),
+        "symlink missing or classified as a directory: {rows:?}"
+    );
     let shown: Vec<serde_json::Value> = serde_json::from_str(
         &list_tree_children(&uri, OpContext::new(DirGeneration(43)), true).await?,
     )?;

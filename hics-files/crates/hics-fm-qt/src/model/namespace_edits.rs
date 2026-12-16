@@ -227,6 +227,11 @@ impl qobject::FolderModel {
                 }
                 let error =
                     match &result {
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::Io {
+                            source, ..
+                        })) if source.raw_os_error() == Some(libc::EROFS) => {
+                            message("copy_readonly", &[])
+                        },
                         Ok(_) => QString::default(),
                         Err(hics_fm_ops::OperationError::Backend(VfsError::InvalidInput(key)))
                             if matches!(

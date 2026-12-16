@@ -254,7 +254,10 @@ mod tests {
     fn ssh_negotiation_excludes_legacy_algorithms() {
         let p = ssh_preferences();
         let keys: Vec<_> = p.key.iter().map(keys::Algorithm::as_str).collect();
-        assert!(keys.contains(&"rsa-sha2-512") && keys.contains(&"rsa-sha2-256"));
+        assert!(
+            keys.contains(&"rsa-sha2-512") && keys.contains(&"rsa-sha2-256"),
+            "RSA SHA-2 host-key algorithms missing: {keys:?}"
+        );
         assert_eq!(keys, ["ssh-ed25519", "ecdsa-sha2-nistp256", "rsa-sha2-512", "rsa-sha2-256"]);
         let kex: Vec<&str> = p.kex.iter().map(AsRef::as_ref).collect();
         assert_eq!(
@@ -266,17 +269,26 @@ mod tests {
                 "diffie-hellman-group16-sha512"
             ]
         );
-        assert!(!kex.iter().any(|v| v.ends_with("sha1")));
-        assert!(p.mac.iter().all(|v| v.as_ref().starts_with("hmac-sha2-")));
-        assert!(p.cipher.iter().all(|v| matches!(
-            v.as_ref(),
-            "chacha20-poly1305@openssh.com"
-                | "aes128-gcm@openssh.com"
-                | "aes256-gcm@openssh.com"
-                | "aes128-ctr"
-                | "aes192-ctr"
-                | "aes256-ctr"
-        )));
+        assert!(
+            !kex.iter().any(|v| v.ends_with("sha1")),
+            "legacy SHA-1 key exchange still offered: {kex:?}"
+        );
+        assert!(
+            p.mac.iter().all(|v| v.as_ref().starts_with("hmac-sha2-")),
+            "SSH MAC outside the SHA-2 policy"
+        );
+        assert!(
+            p.cipher.iter().all(|v| matches!(
+                v.as_ref(),
+                "chacha20-poly1305@openssh.com"
+                    | "aes128-gcm@openssh.com"
+                    | "aes256-gcm@openssh.com"
+                    | "aes128-ctr"
+                    | "aes192-ctr"
+                    | "aes256-ctr"
+            )),
+            "SSH cipher outside the authenticated encryption policy"
+        );
     }
     #[test]
     fn session_debug_is_redacted() {

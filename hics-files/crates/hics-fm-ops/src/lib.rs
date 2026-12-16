@@ -6,6 +6,9 @@ pub use journal::{
     RetirementIntent, State,
 };
 
+mod metadata_edit;
+pub use metadata_edit::MetadataEdit;
+
 mod engine;
 pub use engine::{
     BatchProgress, BatchRenameEntry, BatchRenameReceipt, Mutation, OperationEngine, OperationError,

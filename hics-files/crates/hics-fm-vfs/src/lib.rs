@@ -887,9 +887,18 @@ mod source_identity_tests {
             birth: Some((5, 6)),
         };
         let weak = LocalIdentity { birth: None, mount_id: None, ..full };
-        assert!(weak.matches_observation(full));
-        assert!(full.matches_observation(full));
-        assert!(!full.matches_observation(weak));
+        assert!(
+            weak.matches_observation(full),
+            "weak identity {weak:?} should accept stronger observation {full:?}"
+        );
+        assert!(
+            full.matches_observation(full),
+            "identity must match its own observation: {full:?}"
+        );
+        assert!(
+            !full.matches_observation(weak),
+            "weaker observation {weak:?} satisfied stronger precondition {full:?}"
+        );
         for changed in [
             LocalIdentity { inode: 9, ..full },
             LocalIdentity { device_minor: 9, ..full },
@@ -897,7 +906,10 @@ mod source_identity_tests {
             LocalIdentity { mount_id: Some(9), ..full },
             LocalIdentity { birth: Some((9, 0)), ..full },
         ] {
-            assert!(!full.matches_observation(changed));
+            assert!(
+                !full.matches_observation(changed),
+                "changed observation {changed:?} satisfied {full:?}"
+            );
         }
     }
 }

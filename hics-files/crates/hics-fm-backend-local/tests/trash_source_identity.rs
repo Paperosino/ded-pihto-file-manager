@@ -116,18 +116,22 @@ fn checked_trash_identity_child(root: PathBuf) -> TestResult {
     // Positive symlink control: move the link inode, never the referent inode.
     let trashed_link = trash::trash_checked(&saved_link, link_identity)?;
     assert_eq!(identity(&trashed_link.trashed)?, link_identity);
-    assert!(fs::symlink_metadata(&trashed_link.trashed)?.file_type().is_symlink());
+    assert!(
+        fs::symlink_metadata(&trashed_link.trashed)?.file_type().is_symlink(),
+        "trashed link was dereferenced at {:?}",
+        trashed_link.trashed
+    );
     assert_eq!(fs::read_link(&trashed_link.trashed)?, target);
     assert_eq!(identity(&target)?, target_identity);
     assert_eq!(fs::read(&target)?, b"referent must survive");
-    assert!(trashed_link.info.is_file());
-    assert!(fs::symlink_metadata(&saved_link).is_err());
+    assert!(trashed_link.info.is_file(), "missing link description {:?}", trashed_link.info);
+    hics_fm_test_fs::assert_absent!(saved_link, "link survived under original name");
 
     // Positive regular-file control proves this is not an always-refuse guard.
     let trashed = trash::trash_checked(&saved, captured)?;
     assert_eq!(identity(&trashed.trashed)?, captured);
     assert_eq!(fs::read(&trashed.trashed)?, b"selected original");
-    assert!(trashed.info.is_file());
-    assert!(fs::symlink_metadata(&saved).is_err());
+    assert!(trashed.info.is_file(), "missing description for {:?}", trashed.trashed);
+    hics_fm_test_fs::assert_absent!(saved, "saved name survived");
     Ok(())
 }

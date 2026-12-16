@@ -17,6 +17,9 @@ fn count(value: libc::ssize_t) -> io::Result<usize> {
     }
 }
 pub(crate) fn list(file: &File, buffer: &mut [u8]) -> io::Result<usize> {
+    // This helper receives O_PATH symlink descriptors only. Both flistxattr
+    // and listxattrat(AT_EMPTY_PATH) reject O_PATH with EBADF. Keep the
+    // descriptor pinned across the procfs call; never pass the original name.
     let path = path(file)?;
     // SAFETY: held descriptor via trusted procfs alias; bounded writable list buffer.
     count(unsafe { libc::listxattr(path.as_ptr(), buffer.as_mut_ptr().cast(), buffer.len()) })
@@ -69,7 +72,10 @@ mod tests {
         set(&file, c"user.hics-fd-test", b"pinned")?;
         let mut names = vec![0; 64 * 1024];
         let count = list(&file, &mut names)?;
-        assert!(names[..count].split(|b| *b == 0).any(|n| n == b"user.hics-fd-test"));
+        assert!(
+            names[..count].split(|b| *b == 0).any(|n| n == b"user.hics-fd-test"),
+            "pinned descriptor lost user.hics-fd-test after replacement, list size {count}"
+        );
         assert_eq!(get(&file, c"user.hics-fd-test", &mut [])?, 6);
         let mut value = [0_u8; 16];
         let count = get(&file, c"user.hics-fd-test", &mut value)?;
@@ -115,14 +121,23 @@ mod tests {
             .open(&link)?;
         use std::os::unix::fs::MetadataExt;
         let anchor = std::fs::metadata(std::ffi::OsStr::from_bytes(path(&file)?.to_bytes()))?;
-        assert!(anchor.file_type().is_symlink());
+        assert!(anchor.file_type().is_symlink(), "fixture did not pin the symlink itself");
         assert_eq!(anchor.ino(), file.metadata()?.ino());
         let mut names = vec![0; 64 * 1024];
         let count = list(&file, &mut names)?;
-        assert!(!names[..count].split(|b| *b == 0).any(|n| n == b"user.hics-victim"));
+        assert!(
+            !names[..count].split(|b| *b == 0).any(|n| n == b"user.hics-victim"),
+            "symlink descriptor listed the referent attribute"
+        );
         let mut value = [0_u8; 16];
-        assert!(get(&file, c"user.hics-victim", &mut value).is_err());
-        assert!(set(&file, c"user.hics-victim", b"overwrite").is_err());
+        assert!(
+            get(&file, c"user.hics-victim", &mut value).is_err(),
+            "symlink descriptor exposed user.hics-victim"
+        );
+        assert!(
+            set(&file, c"user.hics-victim", b"overwrite").is_err(),
+            "symlink descriptor wrote through to user.hics-victim"
+        );
         let size = unsafe {
             libc::fgetxattr(
                 victim_file.as_raw_fd(),

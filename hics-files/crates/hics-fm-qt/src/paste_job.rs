@@ -326,7 +326,10 @@ mod tests {
     use super::*;
     #[test]
     fn only_fully_committed_cut_consumes_the_receipt() {
-        assert!(cut_batch_completed(2, 2, 0, 0, false));
+        assert!(
+            cut_batch_completed(2, 2, 0, 0, false),
+            "two committed cuts with no failures or warnings did not consume receipt"
+        );
         for (total, committed, failed, warnings, cancelled) in [
             (0, 0, 0, 0, false),
             (2, 1, 1, 0, false),
@@ -334,18 +337,27 @@ mod tests {
             (2, 2, 0, 0, true),
             (2, 2, 1, 0, false),
         ] {
-            assert!(!cut_batch_completed(total, committed, failed, warnings, cancelled));
+            assert!(
+                !cut_batch_completed(total, committed, failed, warnings, cancelled),
+                "cut receipt consumed for total={total} committed={committed} failed={failed} warnings={warnings} cancelled={cancelled}"
+            );
         }
     }
     #[test]
     fn external_lists_are_bounded_canonical_and_local() {
-        assert!(parse_uris("[]").is_err());
+        assert!(parse_uris("[]").is_err(), "empty URI array entered paste");
         let unsupported = [
             "https://example.com/a", // audit: URI parser fixture, never dereferenced
         ];
-        assert!(parse_uris(&serde_json::json!(unsupported).to_string()).is_err());
-        assert!(parse_uris("[\"file:///../a\"]").is_err());
-        assert!(parse_uris(&"x".repeat(copy_sources::MAX_BYTES + 1)).is_err());
+        assert!(
+            parse_uris(&serde_json::json!(unsupported).to_string()).is_err(),
+            "unsupported URI entered local paste"
+        );
+        assert!(parse_uris("[\"file:///../a\"]").is_err(), "parent traversal entered local paste");
+        assert!(
+            parse_uris(&"x".repeat(copy_sources::MAX_BYTES + 1)).is_err(),
+            "URI payload over the byte limit entered paste"
+        );
         let result = parse_uris("[\"file:///raw-%FF\",\"file:///raw-%FF\"]");
         assert_eq!(result.map(|uris| uris.len()), Ok(1));
     }

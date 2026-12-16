@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the CLI against private real files and an isolated SQLite cache."""
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -15,7 +16,8 @@ with tempfile.TemporaryDirectory() as tmp:
     item = root / os.fsdecode(b"item-\xff")
     item.write_bytes(b"untouched")
     database = root / "cache/hics-fm/meta.sqlite"
-    env = dict(os.environ, HOME=tmp, XDG_CACHE_HOME=str(root / "cache"))
+    journal = root / "state/hics-fm/undo.jsonl"
+    env = dict(os.environ, HOME=tmp, XDG_STATE_HOME=str(root / "state"), XDG_CACHE_HOME=str(root / "cache"))
 
     def call(*args, path=item, status=0, warning=False):
         result = subprocess.run([cli, "--meta", path, *args, "--json"], env=env,
@@ -35,7 +37,37 @@ with tempfile.TemporaryDirectory() as tmp:
     assert call()["values"] == {}
     os.setxattr(item, b"user.\xff", b"private")
     os.setxattr(item, "user.xdg.tags", rb"One\,Two,three\\four")
-    assert call("tag-add", "Работа")["values"]["tags"] == ["One,Two", "three\\four", "Работа"]
+    assert not journal.exists(), "read-only metadata request created history"
+    first = call("tag-add", "Работа")
+    assert first["values"]["tags"] == ["One,Two", "three\\four", "Работа"]
+    assert journal.is_file(), "CLI mutation has no journal"
+    records = [json.loads(row) for row in journal.read_bytes().splitlines()]
+    assert [r["k"] for r in records] == ["op.begin", "step.done", "op.commit"], records
+    assert {r["op"] for r in records} == {first["op_id"]}
+    begin, step, commit = records
+    assert begin["kind"] == "user_metadata" and begin["source"] == begin["target"] == item.as_uri()
+    assert begin["observed"] == step["observed"] and step["observed"]["inode"] == item.stat().st_ino
+    assert step["created"] is None and commit["items"] == 1
+    assert "Работа".encode() not in journal.read_bytes()
+    for case, forged in {
+            "missing-step": [begin, commit],
+            "wrong-inode": [begin, dict(step, observed=dict(step["observed"], inode=0)), commit],
+            "foreign-target": [begin, dict(step, created=item.as_uri()), commit],
+            "double-count": [begin, step, dict(commit, items=2)],
+            "temporary": [begin, dict(step, tmp=item.as_uri()), commit],
+            "unsafe": [begin, dict(step, unsafe_direct=True), commit]}.items():
+        copy = journal.with_name(case + ".jsonl")
+        copy.touch(mode=0o600)
+        copy.write_text("".join(json.dumps(row) + "\n" for row in forged))
+        rejected = subprocess.run([cli, "journal", copy, "--json"], env=env, capture_output=True, timeout=10)
+        assert rejected.returncode != 0, (case, rejected.stdout)
+    snapshot = journal.read_bytes()
+    with journal.open("rb") as held:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        call("tag-add", "denied", status=3)
+    assert journal.read_bytes() == snapshot and b"denied" not in os.getxattr(item, "user.xdg.tags")
+    assert call()["values"] == first["values"] and journal.read_bytes() == snapshot
+    print("PASS journal admission, raw identity, no value leakage and no mutation under contention")
     call("tag-add", "РАБОТА")
     assert os.getxattr(item, "user.xdg.tags") == r"One\,Two,three\\four,Работа".encode()
     call("tag-add", "ё"*32)
@@ -93,6 +125,64 @@ with tempfile.TemporaryDirectory() as tmp:
     assert report["values"]["comment"] == "changed externally"
     assert "user.hics.comment" not in os.listxattr(item)
     print("PASS SQLite rebuild, two ratings, clamping, schema, external replacement and detached state")
+    # Exercise the actual CLI with descriptor-level failure injection. Only the child
+    # sees the error. A later uninstrumented process must read the same local value.
+    def injected(path, error, *args, status=0):
+        log = root / "syscalls"
+        proc = subprocess.run(["strace", "-qq", "-e", "trace=fsetxattr,fgetxattr,flistxattr",
+                               "-e", "inject=fsetxattr:error=" + error, "-o", log, cli,
+                               "--meta", path, *args, "--json"], env=env, capture_output=True, timeout=15)
+        assert proc.returncode == status and "INJECTED" in log.read_text(), (error, proc.returncode, proc.stderr, proc.stdout[:300])
+        return json.loads(proc.stdout)
+
+    for failure in ("EACCES", "EOPNOTSUPP"):
+        mixed = root / failure
+        mixed.write_bytes(b"fixture")
+        os.setxattr(mixed, "user.hics.comment", b"native")
+        local = injected(mixed, failure, "tag-add", "local-one")
+        assert local["portable"] is False and local["local_fields"] == ["tags"], local
+        reread = call(path=mixed)
+        assert reread["storage"] == "mixed" and reread["portable"] is False, reread
+        assert reread["values"] == {"comment": "native", "tags": ["local-one"]}, reread
+        with sqlite3.connect(database) as db:
+            flags = dict(db.execute("SELECT field,portable FROM own_attr WHERE ino=?", (mixed.stat().st_ino,)))
+        assert flags == {"user.hics.comment": 1, "user.xdg.tags": 0}, flags
+        failed = injected(mixed, failure, "comment", "not-published", status=3)
+        terminal = json.loads(journal.read_bytes().splitlines()[-1])
+        assert terminal["k"] == "op.abort" and terminal["op"] == failed["op_id"], terminal
+        assert os.getxattr(mixed, "user.hics.comment") == b"native"
+        assert "user.xdg.tags" not in os.listxattr(mixed)
+        os.setxattr(mixed, "user.xdg.tags", b"external")
+        assert call(path=mixed)["values"]["tags"] == ["external"]
+        os.removexattr(mixed, "user.xdg.tags")
+        assert call(path=mixed)["detached"] == ["tags"]
+        assert "user.xdg.tags" not in os.listxattr(mixed)
+    print("PASS EACCES and ENOTSUP fallback, per-field portability and external xattr precedence")
+
+    # Force the index transaction to fail after fsetxattr. The next process
+    # must surface the unresolved intent, not replay or silently roll it back.
+    review = root / "review"
+    review.write_bytes(b"untouched")
+    with sqlite3.connect(database) as db:
+        db.execute("CREATE TRIGGER reject_update BEFORE INSERT ON own_attr "
+                   "BEGIN SELECT RAISE(ABORT, 'fixture index failure'); END")
+    partial = call("comment", "review-private-value", path=review, status=1)
+    assert os.getxattr(review, "user.hics.comment") == b"review-private-value", partial
+    assert b"review-private-value" not in journal.read_bytes()
+    with sqlite3.connect(database) as db:
+        db.execute("DROP TRIGGER reject_update")
+    def history(*options):
+        return json.loads(subprocess.check_output([cli, "journal", journal, "--json", *options],
+                                                  env=env, timeout=10))
+    pending, = history()["pending"]
+    assert pending["op"] == partial["op_id"] and pending["kind"] == "user_metadata", pending
+    assert pending["target"] == review.as_uri(), pending
+    call("comment", "blocked", path=review, status=3)
+    assert not history("--ack-reviewed", pending["op"])["pending"]
+    assert call(path=review)["values"]["comment"] == "review-private-value"
+    assert review.read_bytes() == b"untouched"
+    print("PASS failed SQLite commit after xattr publication: restart, admission block, review without replay")
+
     link = root / "link"
     link.symlink_to(item)
     call("comment", "do not follow", path=link, status=3)

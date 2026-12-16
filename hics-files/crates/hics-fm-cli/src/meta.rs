@@ -7,6 +7,7 @@ pub(super) fn run(mut args: Vec<OsString>) -> ExitCode {
         args.pop();
     }
     let mut status = 2;
+    let mut operation = None;
     let result = (|| {
         let path = args
             .first()
@@ -36,7 +37,38 @@ pub(super) fn run(mut args: Vec<OsString>) -> ExitCode {
                     .map(|p| p.join(".cache"))
             })
             .ok_or(Error::Invalid("missing cache directory"))?;
-        own::metadata(&base.join("hics-fm"), &path, change)
+        let dir = base.join("hics-fm");
+        let Some(change) = change else { return own::metadata(&dir, &path) };
+        let journal =
+            super::extract::journal().map_err(|_| Error::Invalid("missing state directory"))?;
+        let uri = super::extract::absolute(path.as_os_str())
+            .map_err(|_| Error::Invalid("invalid metadata path"))?;
+        let mut intent = None;
+        let result = own::edit(&dir, &path, change, |observed| {
+            let edit = hics_fm_ops::MetadataEdit::begin(&journal, &uri, observed)
+                .map_err(|e| Error::Io(std::io::Error::other(e)))?;
+            operation = Some(edit.id().to_string());
+            intent = Some(edit);
+            Ok(())
+        });
+        let Some(edit) = intent else { return result };
+        match result {
+            Ok(mut report) => {
+                edit.commit()
+                    .map_err(|e| Error::Written(Box::new(Error::Io(std::io::Error::other(e)))))?;
+                report["op_id"] = json!(operation);
+                Ok(report)
+            },
+            Err(e @ Error::Written(_)) => Err(e),
+            Err(e @ Error::Database(_)) => {
+                status = 1;
+                Err(e)
+            },
+            Err(e) => {
+                edit.refused().map_err(|failure| Error::Io(std::io::Error::other(failure)))?;
+                Err(e)
+            },
+        }
     })();
     match result {
         Ok(report) => {
@@ -62,7 +94,9 @@ pub(super) fn run(mut args: Vec<OsString>) -> ExitCode {
             if matches!(e, Error::Written(_)) {
                 status = 1;
             }
-            let _ = super::extract::emit(json!({"event":"failed","reason":e.to_string()}));
+            let _ = super::extract::emit(
+                json!({"event":"failed","reason":e.to_string(),"op_id":operation}),
+            );
             ExitCode::from(status)
         },
     }

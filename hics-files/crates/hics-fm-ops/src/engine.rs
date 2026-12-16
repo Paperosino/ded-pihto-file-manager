@@ -1091,6 +1091,7 @@ impl OperationEngine {
             && match kind {
                 MutationKind::Permissions
                 | MutationKind::Trash
+                | MutationKind::UserMetadata
                 | MutationKind::RestoreTrash
                 | MutationKind::Rename
                 | MutationKind::Hardlink

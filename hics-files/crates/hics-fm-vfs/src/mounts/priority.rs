@@ -87,14 +87,17 @@ mod tests {
         let listing = Foreground::start(12);
         let mut wait = Box::pin(scan.wait(&context));
         std::future::poll_fn(|cx| {
-            assert!(wait.as_mut().poll(cx).is_pending());
+            assert!(
+                wait.as_mut().poll(cx).is_pending(),
+                "first priority waiter acquired an occupied slot"
+            );
             Poll::Ready(())
         })
         .await;
         Maintenance::for_mount(14).wait(&context).await?;
         drop(listing);
         std::future::poll_fn(|cx| {
-            assert!(wait.as_mut().poll(cx).is_pending());
+            assert!(wait.as_mut().poll(cx).is_pending(), "second poll bypassed the occupied slot");
             Poll::Ready(())
         })
         .await;
@@ -103,12 +106,18 @@ mod tests {
         let _later = Foreground::start(12);
         let mut cancelled = Box::pin(scan.wait(&context));
         std::future::poll_fn(|cx| {
-            assert!(cancelled.as_mut().poll(cx).is_pending());
+            assert!(
+                cancelled.as_mut().poll(cx).is_pending(),
+                "cancel candidate acquired priority before cancellation"
+            );
             Poll::Ready(())
         })
         .await;
         context.cancellation.cancel();
-        assert!(matches!(cancelled.await, Err(VfsError::Cancelled)));
+        assert!(
+            matches!(cancelled.await, Err(VfsError::Cancelled)),
+            "priority waiter did not report Cancelled"
+        );
         Ok(())
     }
 }

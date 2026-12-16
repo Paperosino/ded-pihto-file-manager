@@ -83,24 +83,27 @@ mod tests {
         let first = identity()?;
         fs::rename(&path, &old)?;
         symlink(&old, &path)?;
-        assert!(matches!(
-            remove_checked(&uri, first, &context),
-            Err(VfsError::SourceChanged { .. })
-        ));
+        assert!(
+            matches!(remove_checked(&uri, first, &context), Err(VfsError::SourceChanged { .. })),
+            "replacement was not rejected by identity check at {path:?}"
+        );
         let listing = LocalIdentity { birth: None, mount_id: None, ..identity()? };
         remove_checked(&uri, listing, &context)?;
-        assert!(!path.try_exists()?);
+        hics_fm_test_fs::assert_absent!(path, "removed link still present");
         assert_eq!(fs::read(old)?, b"original");
         fs::create_dir(&path)?;
-        assert!(remove_checked(&uri, identity()?, &context).is_err());
-        assert!(path.is_dir());
+        assert!(
+            remove_checked(&uri, identity()?, &context).is_err(),
+            "leaf removal accepted a directory at {path:?}"
+        );
+        assert!(path.is_dir(), "refused directory removed at {path:?}");
         Ok(())
     }
     #[test]
     fn immutable_requires_both_support_and_attribute() {
         let flag = libc::STATX_ATTR_IMMUTABLE as u64;
-        assert!(immutable(flag, flag));
-        assert!(!immutable(flag, 0));
-        assert!(!immutable(0, flag));
+        assert!(immutable(flag, flag), "supported and set immutable bit ignored");
+        assert!(!immutable(flag, 0), "clear immutable bit treated as set");
+        assert!(!immutable(0, flag), "unsupported immutable bit treated as authoritative");
     }
 }

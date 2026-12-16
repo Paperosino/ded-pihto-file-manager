@@ -2469,6 +2469,30 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Жёсткая ссылка</translation>
         </message>
         <message>
+            <source>Move to Trash</source>
+            <translation>Перемещение в корзину</translation>
+        </message>
+        <message>
+            <source>Restore from Trash</source>
+            <translation>Восстановление из корзины</translation>
+        </message>
+        <message>
+            <source>Permanent deletion</source>
+            <translation>Безвозвратное удаление</translation>
+        </message>
+        <message>
+            <source>Permission change</source>
+            <translation>Изменение прав доступа</translation>
+        </message>
+        <message>
+            <source>Tags and file metadata</source>
+            <translation>Теги и метаданные файла</translation>
+        </message>
+        <message>
+            <source>Batch rename</source>
+            <translation>Пакетное переименование</translation>
+        </message>
+        <message>
             <source>Folder metadata</source>
             <translation>Метаданные папки</translation>
         </message>
@@ -2477,8 +2501,20 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Копирование символической ссылки</translation>
         </message>
         <message>
+            <source>File creation</source>
+            <translation>Создание файла</translation>
+        </message>
+        <message>
             <source>Rename</source>
             <translation>Переименование</translation>
+        </message>
+        <message>
+            <source>Direct copy without staging</source>
+            <translation>Прямое копирование без временного файла</translation>
+        </message>
+        <message>
+            <source>Unknown operation</source>
+            <translation>Неизвестная операция</translation>
         </message>
         <message numerus="yes">
             <source>Steps written: %Ln. Outcome not confirmed.</source>
@@ -3600,6 +3636,18 @@ Last observed location: %2
         <message>
             <source>The immutable flag prevents removing this object.</source>
             <translation>Удаление невозможно. Для объекта установлен атрибут неизменяемости.</translation>
+        </message>
+        <message>
+            <source>Cannot open this item. A symbolic link forms a loop.</source>
+            <translation>Не удалось открыть объект. Обнаружена циклическая ссылка.</translation>
+        </message>
+        <message>
+            <source>The item or its link target no longer exists.</source>
+            <translation>Объект или цель ссылки больше не существует.</translation>
+        </message>
+        <message>
+            <source>You do not have permission to open this item.</source>
+            <translation>Недостаточно прав для открытия этого объекта.</translation>
         </message>
         <message>
             <source>The item is busy. A process has it open (PID %1).</source>

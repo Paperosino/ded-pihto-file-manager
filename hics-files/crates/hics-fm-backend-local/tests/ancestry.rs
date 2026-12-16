@@ -32,12 +32,20 @@ async fn rejects_self_descendants_and_symlink_aliases_without_mutation()
     symlink(&child, &alias)?;
     let source_id = id(&source).await?;
     for path in [&source, &child, &alias] {
-        assert!(matches!(
-            LocalBackend
-                .check_tree_destination(&uri(path)?, id(path).await?, vec![source_id], context())
-                .await,
-            Err(VfsError::DestinationInsideSource { .. })
-        ));
+        assert!(
+            matches!(
+                LocalBackend
+                    .check_tree_destination(
+                        &uri(path)?,
+                        id(path).await?,
+                        vec![source_id],
+                        context()
+                    )
+                    .await,
+                Err(VfsError::DestinationInsideSource { .. })
+            ),
+            "self or descendant accepted as tree destination: {path:?}"
+        );
     }
     LocalBackend
         .check_tree_destination(&uri(&sibling)?, id(&sibling).await?, vec![source_id], context())
@@ -52,10 +60,17 @@ async fn rejects_self_descendants_and_symlink_aliases_without_mutation()
                 context()
             )
             .await
-            .is_err()
+            .is_err(),
+        "aliased descendant accepted as target: {alias:?}"
     );
-    assert!(std::fs::read_dir(&child)?.next().is_none());
-    assert!(std::fs::read_dir(&sibling)?.next().is_none());
+    assert!(
+        std::fs::read_dir(&child)?.next().is_none(),
+        "tree admission populated child {child:?}"
+    );
+    assert!(
+        std::fs::read_dir(&sibling)?.next().is_none(),
+        "tree admission populated sibling {sibling:?}"
+    );
     Ok(())
 }
 #[tokio::test]
@@ -70,25 +85,39 @@ async fn rejects_replaced_parent_invalid_budget_and_cancel()
     let before = id(&target).await?;
     std::fs::rename(&target, root.path().join("retained"))?;
     std::fs::create_dir(&target)?;
-    assert!(matches!(
-        LocalBackend
-            .check_tree_destination(&uri(&target)?, before, vec![source_id], context())
-            .await,
-        Err(VfsError::DestinationChanged { .. })
-    ));
-    assert!(matches!(
-        LocalBackend
-            .check_tree_destination(&uri(&target)?, id(&target).await?, vec![], context())
-            .await,
-        Err(VfsError::InvalidInput(_))
-    ));
+    assert!(
+        matches!(
+            LocalBackend
+                .check_tree_destination(&uri(&target)?, before, vec![source_id], context())
+                .await,
+            Err(VfsError::DestinationChanged { .. })
+        ),
+        "replaced parent was not rejected at {target:?}"
+    );
+    assert!(
+        matches!(
+            LocalBackend
+                .check_tree_destination(&uri(&target)?, id(&target).await?, vec![], context())
+                .await,
+            Err(VfsError::InvalidInput(_))
+        ),
+        "missing source identities accepted for {target:?}"
+    );
     let cancelled = context();
     cancelled.cancellation.cancel();
-    assert!(matches!(
-        LocalBackend
-            .check_tree_destination(&uri(&target)?, id(&target).await?, vec![source_id], cancelled)
-            .await,
-        Err(VfsError::Cancelled)
-    ));
+    assert!(
+        matches!(
+            LocalBackend
+                .check_tree_destination(
+                    &uri(&target)?,
+                    id(&target).await?,
+                    vec![source_id],
+                    cancelled
+                )
+                .await,
+            Err(VfsError::Cancelled)
+        ),
+        "cancelled ancestry check did not stop for {target:?}"
+    );
     Ok(())
 }
