@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the CLI against private real files and an isolated SQLite cache."""
+from fixture_checks import fixture_check
 import fcntl
 import json
 from fixture_checks import expect_equal
@@ -46,10 +47,10 @@ with tempfile.TemporaryDirectory() as tmp:
     assert [r["k"] for r in records] == ["op.begin", "step.done", "op.commit"], records
     expect_equal({r["op"] for r in records}, {first["op_id"]}, case="{r['op'] for r in records}")
     begin, step, commit = records
-    assert begin["kind"] == "user_metadata" and begin["source"] == begin["target"] == item.as_uri()
-    assert begin["observed"] == step["observed"] and step["observed"]["inode"] == item.stat().st_ino
-    assert step["created"] is None and commit["items"] == 1
-    assert "Работа".encode() not in journal.read_bytes()
+    fixture_check(begin["kind"] == "user_metadata" and begin["source"] == begin["target"] == item.as_uri())
+    fixture_check(begin["observed"] == step["observed"] and step["observed"]["inode"] == item.stat().st_ino)
+    fixture_check(step["created"] is None and commit["items"] == 1)
+    fixture_check("Работа".encode(), 'not in', journal.read_bytes())
     for case, forged in {
             "missing-step": [begin, commit],
             "wrong-inode": [begin, dict(step, observed=dict(step["observed"], inode=0)), commit],
@@ -66,13 +67,13 @@ with tempfile.TemporaryDirectory() as tmp:
     with journal.open("rb") as held:
         fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
         call("tag-add", "denied", status=3)
-    assert journal.read_bytes() == snapshot and b"denied" not in os.getxattr(item, "user.xdg.tags")
-    assert call()["values"] == first["values"] and journal.read_bytes() == snapshot
+    fixture_check(journal.read_bytes() == snapshot and b"denied" not in os.getxattr(item, "user.xdg.tags"))
+    fixture_check(call()["values"] == first["values"] and journal.read_bytes() == snapshot)
     print("PASS journal admission, raw identity, no value leakage and no mutation under contention")
     call("tag-add", "РАБОТА")
     expect_equal(os.getxattr(item, "user.xdg.tags"), r"One\,Two,three\\four,Работа".encode(), case="os.getxattr(item, 'user.xdg.tags')")
     call("tag-add", "ё"*32)
-    assert "ё"*32 in call()["values"]["tags"]
+    fixture_check("ё"*32, 'in', call()["values"]["tags"])
     call("tag-remove", "ё"*32)
     for bad in [" bad", "bad ", "a,b", "", "ё"*33, "\n", b"\xff"]:
         call("tag-add", bad, status=2 if isinstance(bad, bytes) else 3)
@@ -82,7 +83,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for i in range(204):
         os.setxattr(item, f"user.zz-{i:03}", b"private")
     listing = call("names")
-    assert len(listing["names"]) == 200 and listing["remaining"] == len(os.listxattr(item))-200
+    fixture_check(len(listing["names"]) == 200 and listing["remaining"] == len(os.listxattr(item))-200)
     print("PASS Unicode tags, escaped legacy names, bounded enumeration, unrelated raw xattr")
     for action, value, key in [
             ("rating", "4", "user.hics.rating"), ("xdg-rating", "7", "user.xdg.rating"),
@@ -99,19 +100,19 @@ with tempfile.TemporaryDirectory() as tmp:
                           ("fields", '{"ok":1}'), ("comment", "x"*4097), ("xdg-comment", "a\nb"),
                           ("rating", "6"), ("xdg-rating", "-1"), ("color", "bogus")]:
         call(action, value, status=3)
-    assert "64 KiB" in call("comment", "x"*65537, status=3)["reason"]
+    fixture_check("64 KiB", 'in', call("comment", "x"*65537, status=3)["reason"])
     expect_equal(before, indexed(), case='before')
     expect_equal(database.stat().st_mode & 0o077, 0, case='database.stat().st_mode & 63')
     previous = database.stat().st_mtime_ns
     call()
     assert database.stat().st_mtime_ns == previous, "unchanged reads should not rewrite SQLite"
     database.unlink()
-    assert call()["values"]["fields"] == {"work.id": "23"} and indexed() == before
+    fixture_check(call()["values"]["fields"] == {"work.id": "23"} and indexed() == before)
     rng = random.Random(971)
     for _ in range(32):
         raw = bytes(rng.randrange(128) for _ in range(rng.randrange(1, 200)))
         os.setxattr(item, "user.xdg.rating", raw)
-        assert 0 <= call()["values"]["xdg-rating"] <= 10
+        fixture_check(0 <= call()["values"]["xdg-rating"] <= 10)
         expect_equal(os.getxattr(item, "user.xdg.rating"), raw, case="os.getxattr(item, 'user.xdg.rating')")
     os.setxattr(item, "user.xdg.rating", b"998")
     expect_equal(call(warning=True)["values"]["xdg-rating"], 10, case="call(warning=True)['values']['xdg-rating']")
@@ -122,9 +123,9 @@ with tempfile.TemporaryDirectory() as tmp:
     expect_equal(indexed()["user.hics.comment"], "changed externally", case="indexed()['user.hics.comment']")
     os.removexattr(item, "user.hics.comment")
     report = call()
-    assert report["detached"] == ["comment"] and not report["portable"]
+    fixture_check(report["detached"] == ["comment"] and not report["portable"])
     expect_equal(report["values"]["comment"], "changed externally", case="report['values']['comment']")
-    assert "user.hics.comment" not in os.listxattr(item)
+    fixture_check("user.hics.comment", 'not in', os.listxattr(item))
     print("PASS SQLite rebuild, two ratings, clamping, schema, external replacement and detached state")
     # Exercise the actual CLI with descriptor-level failure injection. Only the child
     # sees the error. A later uninstrumented process must read the same local value.
@@ -154,12 +155,12 @@ with tempfile.TemporaryDirectory() as tmp:
         assert terminal["reason"] == "metadata." + code, (failure, terminal)
         assert b"not-published" not in journal.read_bytes(), "refusal leaked annotation"
         expect_equal(os.getxattr(mixed, "user.hics.comment"), b"native", case="os.getxattr(mixed, 'user.hics.comment')")
-        assert "user.xdg.tags" not in os.listxattr(mixed)
+        fixture_check("user.xdg.tags", 'not in', os.listxattr(mixed))
         os.setxattr(mixed, "user.xdg.tags", b"external")
         expect_equal(call(path=mixed)["values"]["tags"], ["external"], case="call(path=mixed)['values']['tags']")
         os.removexattr(mixed, "user.xdg.tags")
         expect_equal(call(path=mixed)["detached"], ["tags"], case="call(path=mixed)['detached']")
-        assert "user.xdg.tags" not in os.listxattr(mixed)
+        fixture_check("user.xdg.tags", 'not in', os.listxattr(mixed))
     print("PASS EACCES and ENOTSUP fallback, per-field portability and external xattr precedence")
 
     for failure, code in (("ENODATA", "conflict"), ("ENOSPC", "no_space"), ("EROFS", "read_only"), ("EIO", "io")):
@@ -187,7 +188,7 @@ with tempfile.TemporaryDirectory() as tmp:
                    "BEGIN SELECT RAISE(ABORT, 'fixture index failure'); END")
     partial = call("comment", "review-private-value", path=review, status=1)
     assert os.getxattr(review, "user.hics.comment") == b"review-private-value", partial
-    assert b"review-private-value" not in journal.read_bytes()
+    fixture_check(b"review-private-value", 'not in', journal.read_bytes())
     with sqlite3.connect(database) as db:
         db.execute("DROP TRIGGER reject_update")
     def history(*options):
@@ -197,7 +198,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert pending["op"] == partial["op_id"] and pending["kind"] == "user_metadata", pending
     assert pending["target"] == review.as_uri(), pending
     call("comment", "blocked", path=review, status=3)
-    assert not history("--ack-reviewed", pending["op"])["pending"]
+    fixture_check(not history("--ack-reviewed", pending["op"])["pending"])
     expect_equal(call(path=review)["values"]["comment"], "review-private-value", case="call(path=review)['values']['comment']")
     expect_equal(review.read_bytes(), b"untouched", case='review.read_bytes()')
     print("PASS failed SQLite commit after xattr publication: restart, admission block, review without replay")
@@ -207,11 +208,11 @@ with tempfile.TemporaryDirectory() as tmp:
     call("comment", "do not follow", path=link, status=3)
     os.mkfifo(root / "pipe")
     call(path=root / "pipe", status=3)
-    assert "user.hics.comment" not in os.listxattr(item)
+    fixture_check("user.hics.comment", 'not in', os.listxattr(item))
     database.unlink()
     database.symlink_to(item)
     call("rating", "1", status=3)
-    assert item.read_bytes() == b"untouched" and os.getxattr(item, "user.hics.rating") == b"4"
+    fixture_check(item.read_bytes() == b"untouched" and os.getxattr(item, "user.hics.rating") == b"4")
     print("PASS symlink, FIFO and substituted DB refused without touching target")
     rows = root / "rows"
     rows.mkdir()

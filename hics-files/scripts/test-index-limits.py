@@ -1,4 +1,5 @@
 """Probe the shipped index worker in a private disk-backed HOME."""
+from fixture_checks import fixture_check
 import json
 import os
 from pathlib import Path
@@ -31,7 +32,7 @@ def exact(proc, size):
 
 def receive(proc):
     size, = struct.unpack('<I', exact(proc, 4))
-    assert 0 < size <= 64 * 1024**2
+    fixture_check(0 < size <= 64 * 1024**2)
     result = json.loads(exact(proc, size))
     assert result.get('indexed') and not result.get('partial'), result
     return result['rows']
@@ -46,9 +47,9 @@ def probe(request, mib):
             proc.stdin.write(struct.pack('<I', len(data)) + data)
             proc.stdin.flush()
             if request:
-                assert len(receive(proc)) == 1
+                fixture_check(len(receive(proc)), '==', 1)
                 (home / 'needle2.txt').touch()
-                assert len(receive(proc)) == 2
+                fixture_check(len(receive(proc)), '==', 2)
             deadline = time.monotonic() + 5
             while True:
                 limits = Path(f'/proc/{proc.pid}/limits').read_text().splitlines()
@@ -62,7 +63,7 @@ def probe(request, mib):
             print(request is None, values, [s for s in Path(f'/proc/{proc.pid}/status').read_text().splitlines()
                                             if s.startswith(('VmHWM:', 'VmData:'))])
             proc.stdin.close()
-            assert proc.wait(timeout=5) == 0
+            fixture_check(proc.wait(timeout=5), '==', 0)
         finally:
             if proc.poll() is None:
                 proc.kill()
@@ -82,4 +83,4 @@ with tempfile.TemporaryDirectory(dir=base) as tmp:
     probe([home.as_uri(), 'needle', False], 128)
     probe(None, 80)
     for packet in (struct.pack('<I', 262145), b'\x08\0\0\0bad'):
-        assert subprocess.run(command, input=packet, env=env, timeout=5).returncode == 1
+        fixture_check(subprocess.run(command, input=packet, env=env, timeout=5).returncode, '==', 1)

@@ -14,6 +14,7 @@ Exit status is 0 when every automated check passes.
 """
 from __future__ import annotations
 
+import ast
 import pathlib
 import re
 import subprocess
@@ -216,6 +217,11 @@ def check_assertion_messages() -> list[str]:
             for line in bare_assertions(text):
                 count += 1
                 problems.append(f"{path.relative_to(ROOT)}:{line}: assert! needs a nonempty failure message")
+    for path in (ROOT / "scripts").rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_bytes(), filename=str(path))):
+            if isinstance(node, ast.Assert) and node.msg is None:
+                count += 1
+                problems.append(f"{path.name}:{node.lineno}: supply failure context or use fixture_check")
     print(f"INFO REQ-TEST-006 {count} bare assertions")
     return problems
 

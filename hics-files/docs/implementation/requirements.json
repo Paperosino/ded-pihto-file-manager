@@ -19129,7 +19129,8 @@
     "Updated 40 assertions in permanent.rs, VFS contracts, GVfs and ACL tests since 279a133. check-test-suite.py rejects per-file increases against tooling/assertion-debt.toml and preserves up to 12 bounded failure excerpts as well as the final log tail.",
     "Dev-only hics-fm-test-fs asserts ENOENT on the directory entry without following the last symlink. scripts/check-test-suite.py rejects ambiguous negative exists assertions. Added context to all remaining bare assertions in 22 files.",
     "Removed the legacy per-file allowance. scripts/check-test-suite.py now reports each unannotated assert! by path/line, rejects blank messages and following try_exists absence checks, and retains late panic diagnostics after verbose setup.",
-    "scripts/fixture_checks.py adds non-elidable equality checks at 119 GUI fixture sites with case, expected and actual. Binary payloads are compared directly and reported by length and digest."
+    "scripts/fixture_checks.py adds non-elidable equality checks at 119 GUI fixture sites with case, expected and actual. Binary payloads are compared directly and reported by length and digest.",
+    "scripts/fixture_checks.py provides fixture_check with non-elidable comparisons, input summaries, redacted literals, expected and actual values. scripts/check-test-suite.py now scans Python ASTs too. The isolated Samba worker has self-contained explicit failures because it runs under -I."
    ],
    "verification_evidence": [
     "test_assertions_distinguish_nested_commas_and_multiline_messages. The expanded lexical scan reports 1181 assert! calls without explicit context. This is a different measurement from the former line heuristic.",
@@ -19145,9 +19146,10 @@
     "199 additional bare assertions addressed across 22 files. scripts/test-check-test-suite.py rejects ambiguous symlink_metadata().is_err() as proof of absence. Five affected assertions in four test files now require nonfollowing absence.",
     "524 previously inventoried sites in 28 Rust files now have context or direct comparisons. 13 additional false-absence tests detected by the new gate were corrected. scripts/test-check-test-suite.py verifies raw byte literals and truncated logs. Real negative rustc --test fixture retained both a dangling-link path with NotFound mismatch and failed byte-count comparison.",
     "scripts/test-fixture-checks.py, AST comparison of operands, and GUI runs for selection, copy, trash, cross-device file move, batch rename, raw configuration and pane session. Remaining bare Python assertions 724 → 605.",
-    "53 CLI and archive equality checks retain the AST operands and use redacted fixture diagnostics. test-cli-metadata.py uses the configured target and reports raw path and symlink invariants. Six suites passed, 545 bare Python assertions remain."
+    "53 CLI and archive equality checks retain the AST operands and use redacted fixture diagnostics. test-cli-metadata.py uses the configured target and reports raw path and symlink invariants. Six suites passed, 545 bare Python assertions remain.",
+    "Python AST scan: zero bare assertions. Compared the 536 converted predicates against the previous syntax trees. Other nine SMB checks ran through both isolated worker entry points (ru/en). test-fixture-checks.py passes under python and python -O. CLI, DAV, FTP, FTPS, S3 and SMB fixtures passed."
    ],
-   "remaining": "Zero bare assert! calls in scanned Rust test modules. This does not prove complete diagnostics for every failure. An AST audit found 545 Python assertions without explicit messages. Dynamic inputs and actual values still need review in Rust, Python and GUI probes."
+   "remaining": "Audit diagnostic quality of previously annotated Python and Rust assertions and native GUI exit-code-only failures. Zero bare assertions alone cannot prove dynamic context on every failure."
   },
   {
    "id": "REQ-TEST-007",

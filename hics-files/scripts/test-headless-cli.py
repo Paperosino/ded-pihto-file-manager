@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Real CLI, isolated state, no compositor or session bus."""
+from fixture_checks import fixture_check
 import datetime
 import fcntl
 import shutil
@@ -42,7 +43,7 @@ with tempfile.TemporaryDirectory() as tmp:
     expect_equal(duplicate[1]["target"], (dst / first.name).as_uri(), case="duplicate[1]['target']")
     call("--op", "move", src, src / "loop", "--dry-run", expected=3)
     call("--op", "move", first, dst / "missing/sub", "--dry-run", expected=3)
-    assert not list(dst.iterdir()) and not journal.exists()
+    fixture_check(not list(dst.iterdir()) and not journal.exists())
     call("--op", "rename", first, "../escape", expected=2)
     call("--op", "delete", second, expected=2)
     call("--op", "copy", first, "relative", expected=2)
@@ -51,18 +52,18 @@ with tempfile.TemporaryDirectory() as tmp:
     batch = call("--op", "copy", first, second, dst, expected=1)
     assert batch[-1]["successful"] == batch[-1]["incomplete"] == 1, batch
     expect_equal([r["index"] for r in batch if r["event"] == "progress"], [1, 2], case="[r['index'] for r in batch if r['event'] == 'progress']")
-    assert blocker.is_symlink() and first.read_bytes() == b"one"
+    fixture_check(blocker.is_symlink() and first.read_bytes() == b"one")
     copy = dst / first.name
-    assert copy.read_bytes() == first.read_bytes() and first.stat().st_ino != copy.stat().st_ino
+    fixture_check(copy.read_bytes() == first.read_bytes() and first.stat().st_ino != copy.stat().st_ino)
     call("--op", "copy", first, copy, expected=3)
     renamed = dst / os.fsdecode(b"raw-\xff")
     rename = call("--op", "rename", copy, renamed.name)
-    assert renamed.read_bytes() == b"one" and not copy.exists()
+    fixture_check(renamed.read_bytes() == b"one" and not copy.exists())
     move = call("--op", "move", renamed, src)
     moved = src / renamed.name
-    assert moved.read_bytes() == b"one" and not renamed.exists()
+    fixture_check(moved.read_bytes() == b"one" and not renamed.exists())
     trash = call("--op", "delete", moved, "--trash")
-    assert not moved.exists() and (root / "DATA/Trash/files" / moved.name).read_bytes() == b"one"
+    fixture_check(not moved.exists() and (root / "DATA/Trash/files" / moved.name).read_bytes() == b"one")
     history = [json.loads(row) for row in journal.read_text().splitlines()]
     for rows in (batch, rename, move, trash):
         op, = [r["op"] for r in rows if r["event"] == "committed"]
@@ -87,14 +88,14 @@ with tempfile.TemporaryDirectory() as tmp:
         rows, = call("list", base, zone=zone)
         times = {row["name"]: row for row in rows}
         expected = int(datetime.datetime(*stamp, tzinfo=datetime.timezone.utc).timestamp()) - hours*3600
-        assert times["implicit"]["mtime_display"] == "—" and times["implicit"]["mtime"] is None
+        fixture_check(times["implicit"]["mtime_display"] == "—" and times["implicit"]["mtime"] is None)
         assert times["utc"]["mtime"] == -60 and times["local"]["mtime"] == expected, rows
         output = root / str(hours)
         call("--op", "extract", sample, output, zone=zone)
         expect_equal((output / "local").stat().st_mtime, expected, case="(output / 'local').stat().st_mtime")
         expect_equal((output / "utc").stat().st_mtime, -60, case="(output / 'utc').stat().st_mtime")
     samples = call("--bench", "archive", sample, "--iterations", "3")
-    assert [r["iteration"] for r in samples] == [1, 2, 3] and all(r["entries"] == 3 for r in samples)
+    fixture_check([r["iteration"] for r in samples] == [1, 2, 3] and all(r["entries"] == 3 for r in samples))
     print("PASS ZIP mtime, unknown timestamps, two zones, extraction and benchmark")
     index = root / "CACHE/hics-fm/index"
     config = root / "CONFIG/hics-fm"
@@ -111,7 +112,7 @@ with tempfile.TemporaryDirectory() as tmp:
     call("--saved", "remove", "find1")
     expect_equal(call("--saved", "list"), [[]], case="call('--saved', 'list')")
     expect_equal(call("--saved", "import", portable), [added], case="call('--saved', 'import', portable)")
-    assert call("--saved", "list") == [[added]] and index.stat().st_mtime_ns == before
+    fixture_check(call("--saved", "list") == [[added]] and index.stat().st_mtime_ns == before)
     for op, arg in [("file", portable), ("open", "find1")]:
         result, = call("--saved", op, arg)
         hit, = result["rows"]
@@ -119,7 +120,7 @@ with tempfile.TemporaryDirectory() as tmp:
     call("--op", "copy", hit["uri"], root / "from-query")
     expect_equal((root / "from-query").read_bytes(), b"one", case="(root / 'from-query').read_bytes()")
     portable.write_bytes(b"[[search]]\npassword = 'do-not-echo'")
-    assert "do-not-echo" not in str(call("--saved", "import", portable, expected=3))
+    fixture_check("do-not-echo", 'not in', str(call("--saved", "import", portable, expected=3)))
     expect_equal(call("--saved", "list"), [[added]], case="call('--saved', 'list')")
     print("PASS saved search round-trip, explicit open, real URI copy and malformed import")
 
@@ -136,19 +137,19 @@ with tempfile.TemporaryDirectory() as tmp:
         start = time.monotonic()
         result, = call("--saved", "open", "find1", expected=1)
         elapsed = time.monotonic() - start
-        assert result["indexUnavailable"] and result["partial"] and not result["indexed"]
+        fixture_check(result["indexUnavailable"] and result["partial"] and not result["indexed"])
         assert result["rows"][0]["uri"] == first.as_uri() and elapsed < .2, (result, elapsed)
     finally:
         os.close(fd)
     restored, = call("--saved", "open", "find1")
-    assert restored["indexed"] and not restored["partial"]
+    fixture_check(restored["indexed"] and not restored["partial"])
     private = src / "private"
     private.mkdir()
     (private / ".hics-noindex").touch()
     (private / "needle").touch()
     result, = call("--saved", "open", "find1")
     assert [r["uri"] for r in result["rows"]] == [first.as_uri()], result
-    assert (index / "catalog-v3").exists() and (index / "text-v3").exists()
+    fixture_check((index / "catalog-v3").exists() and (index / "text-v3").exists())
     (config / "config.toml").write_text("version = 1\n[search.index]\nenabled = false\n")
     result, = call("--saved", "open", "find1", expected=1)
     assert result["partial"] and not list(index.iterdir()), result

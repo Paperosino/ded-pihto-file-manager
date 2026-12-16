@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the CLI against private, generated ZIPs. Never extract into an existing tree."""
+from fixture_checks import fixture_check
 import binascii
 import json
 from fixture_checks import expect_equal
@@ -77,7 +78,7 @@ with tempfile.TemporaryDirectory(prefix="fm-extract-") as work:
         rows = invoke("--beside", mask=mask)
         assert path_of(rows[-1]["output"]) == output and rows[0]["items"] == 5, rows
         expect_equal((output / "dir/item").read_bytes(), b"exact", case="(output / 'dir/item').read_bytes()")
-        assert (output / "empty").is_dir() and (output / "a/b").read_bytes() == b"normalized"
+        fixture_check((output / "empty").is_dir() and (output / "a/b").read_bytes() == b"normalized")
         for name, mode in (("dir", 0o755), ("empty", 0o755), ("dir/item", 0o644)):
             actual = stat.S_IMODE((output / name).stat().st_mode)
             assert actual == mode & ~mask, (name, mask, actual)
@@ -85,7 +86,7 @@ with tempfile.TemporaryDirectory(prefix="fm-extract-") as work:
         for op in (rows[1]["op"], rows[-1]["op"]):
             phases = [row["k"] for row in history if row["op"] == op]
             assert phases[0] == "op.begin" and phases[-1] == "op.commit", (op, phases)
-        assert not path_of(rows[1]["staging"]).exists()
+        fixture_check(not path_of(rows[1]["staging"]).exists())
     invoke(root / "example", expected=3)
     expect_equal((root / "example/dir/item").read_bytes(), b"exact", case="(root / 'example/dir/item').read_bytes()")
     print("PASS beside suffix, empty directories, umasks, no-clobber and durable journal")
@@ -93,7 +94,7 @@ with tempfile.TemporaryDirectory(prefix="fm-extract-") as work:
     victim.write_bytes(b"untouched")
     for mode in [stat.S_IFLNK, stat.S_IFIFO, stat.S_IFSOCK, stat.S_IFCHR, stat.S_IFBLK]:
         refused([(special("object", mode | 0o777), b"outside")], "special")
-    assert victim.read_bytes() == b"untouched" and victim.stat().st_nlink == 1
+    fixture_check(victim.read_bytes() == b"untouched" and victim.stat().st_nlink == 1)
     refused([("x" * 256, b"x")], "255 bytes")
     refused([("p/" * 64 + "item", b"x")], "depth")
     refused([("file", b"12345")], "max_total_bytes", "--archive.max_total_bytes=4")
@@ -130,13 +131,13 @@ with tempfile.TemporaryDirectory(prefix="fm-extract-") as work:
     rows = invoke(root / "broken", expected=1)
     partial = path_of(rows[-1]["staging"])
     assert "CRC" in rows[-1]["reason"] and "member 2" in rows[-1]["reason"], rows
-    assert (partial / "good").read_bytes() == b"kept" and not (partial / "bad").exists()
-    assert not (root / "broken").exists()
+    fixture_check((partial / "good").read_bytes() == b"kept" and not (partial / "bad").exists())
+    fixture_check(not (root / "broken").exists())
     print("PASS CRC refusal preserves verified prefix only in reported private staging")
     write([("data", bytes(2 << 20))], zipfile.ZIP_DEFLATED)
-    assert "1000:1" in invoke(root / "ratio", "--confirm-ratio", expected=3)[-1]["reason"]
+    fixture_check("1000:1", 'in', invoke(root / "ratio", "--confirm-ratio", expected=3)[-1]["reason"])
     write([("data", bytes(4096)), ("padding", bytes(range(256)))], zipfile.ZIP_DEFLATED)
-    assert "100:1" in invoke(root / "warning", expected=3)[-1]["reason"]
+    fixture_check("100:1", 'in', invoke(root / "warning", expected=3)[-1]["reason"])
     for answer, code in [(b"n\n", 3), (b"y\n", 0)]:
         master, slave = pty.openpty()
         try:
@@ -144,13 +145,13 @@ with tempfile.TemporaryDirectory(prefix="fm-extract-") as work:
             proc = subprocess.run([CLI, "--op", "extract", source, root / "prompt"],
                                   stdin=slave, stderr=slave, stdout=subprocess.PIPE,
                                   env=env, timeout=15)
-            assert proc.returncode == code and (root / "prompt/data").exists() == (code == 0)
-            assert b"100:1" in os.read(master, 1024)
+            fixture_check(proc.returncode == code and (root / "prompt/data").exists() == (code == 0))
+            fixture_check(b"100:1", 'in', os.read(master, 1024))
         finally:
             os.close(slave)
             os.close(master)
     rows = invoke(root / "warning", "--confirm-ratio")
-    assert rows[0]["high_ratio"] and (root / "warning/data").stat().st_size == 4096
+    fixture_check(rows[0]["high_ratio"] and (root / "warning/data").stat().st_size == 4096)
     print("PASS explicit ratio confirmation and hard refusal")
     write(((str(i), b"complete") for i in range(1000)))
     with subprocess.Popen([CLI, "--op", "extract", source, root / "cancelled", "--json"],
@@ -165,6 +166,6 @@ with tempfile.TemporaryDirectory(prefix="fm-extract-") as work:
                 proc.kill()
     failure = json.loads(rest.splitlines()[-1])
     assert proc.returncode == 1 and failure["event"] == "failed", (failure, err)
-    assert not (root / "cancelled").exists()
+    fixture_check(not (root / "cancelled").exists())
     expect_equal((path_of(failure["staging"]) / "0").read_bytes(), b"complete", case="(path_of(failure['staging']) / '0').read_bytes()")
     print("PASS interrupt after first verified file, explicit partial status, no published target")

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check direct ZIP listing and reading through the shipped CLI on a private disk tree."""
+from fixture_checks import fixture_check
 import binascii
 import io
 import json
@@ -94,7 +95,7 @@ with tempfile.TemporaryDirectory(prefix="fm-archives-") as temp:
                              b"x" * 65000 + b"PK\x05\x06" + b"y" * 531))
     rows = listing(base)
     assert len(rows) == 10_000 and len(set(row["uri"] for row in rows)) == 10_000, len(rows)
-    assert Path("/proc/self/mountinfo").read_bytes() == before and list(root.iterdir()) == [path]
+    fixture_check(Path("/proc/self/mountinfo").read_bytes() == before and list(root.iterdir()) == [path])
     expect_equal(invoke("read", rows[0]["uri"]), PAYLOAD, case="invoke('read', rows[0]['uri'])")
     path.write_bytes(path.read_bytes()[:-1])
     invoke("list", base, fail=b"directory")
@@ -141,10 +142,10 @@ with tempfile.TemporaryDirectory(prefix="fm-archives-") as temp:
     listed = listing(base)
     assert sorted(row["name"] for row in listed) == sorted(names), listed[:3]
     assert len({row["encoding"] for row in listed}) == 1, listed[:3]
-    assert all(row["encoding_uncertain"] for row in listed)
+    fixture_check(all(row["encoding_uncertain"] for row in listed))
     alternate = json.loads(invoke("list", base, "--json", "--encoding=cp1251"))
     expect_equal([r["uri"] for r in alternate], [r["uri"] for r in listed], case="[r['uri'] for r in alternate]")
-    assert alternate[0]["name"] == "д000" and not alternate[0]["encoding_uncertain"]
+    fixture_check(alternate[0]["name"] == "д000" and not alternate[0]["encoding_uncertain"])
     mixed = [f"{'абвгдеёжзийклмнопрстуфхцчшщъыьэюя'[i % 33]}{i:03}" for i in range(200)]
     for codec in ("cp866", "cp1251"):
         data = archive(((f"X{i:03}", b"") for i in range(200)))
@@ -166,9 +167,9 @@ with tempfile.TemporaryDirectory(prefix="fm-archives-") as temp:
     print("PASS 200 short legacy names, normalized collisions and three input block sizes")
     path.write_bytes(archive([("a/.dot", PAYLOAD), ("b/", b""), ("a/plain", b"x")]))
     expect_equal(len(listing(base + "a/")), 1, case="len(listing(base + 'a/'))")
-    assert len(json.loads(invoke("list", base + "a/", "--hidden", "--json"))) == 2
+    fixture_check(len(json.loads(invoke("list", base + "a/", "--hidden", "--json"))), '==', 2)
     expect_equal(json.loads(invoke("stat", base, "--json")), {"directory": True, "children": 2}, case="json.loads(invoke('stat', base, '--json'))")
-    assert json.loads(invoke("stat", base + "a/.dot", "--json"))["size"] == len(PAYLOAD)
+    fixture_check(json.loads(invoke("stat", base + "a/.dot", "--json"))["size"], '==', len(PAYLOAD))
     expect_equal(listing(base + "b/"), [], case="listing(base + 'b/')")
     invoke("list", base + "missing", "--json", fail=b"not found")
     invoke("stat", base + "missing", "--json", fail=b"not found")

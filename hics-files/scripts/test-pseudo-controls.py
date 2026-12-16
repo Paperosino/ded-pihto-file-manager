@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the shipped button, typography and padding with expanded Qt strings."""
+from fixture_checks import fixture_check
 import os
 from pathlib import Path
 import re
@@ -87,7 +88,7 @@ Window {
 """, QUrl.fromLocalFile(str(base / "Probe.qml")))
     assert engine.rootObjects(), issues
     window = engine.rootObjects()[0]
-    assert isinstance(window, QQuickWindow)
+    fixture_check(isinstance(window, QQuickWindow))
     for width, size in [(184, 14), (240, 20)]:
         window.setProperty("available", width)
         window.setProperty("size", size)

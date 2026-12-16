@@ -1,4 +1,5 @@
 """Check UPower pause, automatic re-enable and deletion using an isolated bus."""
+from fixture_checks import fixture_check
 import os
 from pathlib import Path
 import subprocess
@@ -15,7 +16,7 @@ class Power(dbus.service.Object):
 
     @dbus.service.method('org.freedesktop.DBus.Properties', in_signature='ss', out_signature='v')
     def Get(self, interface, key):
-        assert (interface, key) == ('org.freedesktop.UPower', 'OnBattery')
+        fixture_check((interface, key), '==', ('org.freedesktop.UPower', 'OnBattery'))
         self.samples += 1
         if self.samples == 1:
             return dbus.Boolean(True)
@@ -39,11 +40,11 @@ def check(root, env):
 
             def committed():
                 assert select.select([proc.stdout], [], [], 14)[0], 'commit deadline'
-                assert proc.stdout.readline().strip() == b'committed'
+                fixture_check(proc.stdout.readline().strip(), '==', b'committed')
 
             try:
                 committed()
-                assert power.samples >= 2 and meta.exists()
+                fixture_check(power.samples >= 2 and meta.exists())
                 # A background pass processes at most 200 files/s. A 1100-file
                 # refresh therefore spans the 5 s checkpoint deadline.
                 import json, time
@@ -55,7 +56,7 @@ def check(root, env):
                 intervals = []
                 while time.monotonic()-start < 20:
                     if select.select([proc.stdout], [], [], 0.02)[0]:
-                        assert proc.stdout.readline().strip() == b'committed'
+                        fixture_check(proc.stdout.readline().strip(), '==', b'committed')
                         break
                     if not meta.exists() or meta.stat().st_ino == seen:
                         continue
@@ -69,16 +70,16 @@ def check(root, env):
                 ages=[b-a for a,b in zip([0]+intervals,intervals+[total])]
                 assert intervals and max(ages)<5, ages
                 print("PASS incremental checkpoint intervals",ages)
-                assert json.loads(json.loads(meta.read_bytes())['payload'])['version'] > 0
+                fixture_check(json.loads(json.loads(meta.read_bytes())['payload'])['version'], '>', 0)
                 config.write_text('version=1\n[search.index]\nenabled=false\n')
                 committed()
-                assert not meta.exists()
+                fixture_check(not meta.exists())
                 config.write_text('version=1\n[search.index]\nenabled=true\n')
                 committed()
-                assert meta.exists()
+                fixture_check(meta.exists())
                 proc.stdin.write(b'stop\n')
                 proc.stdin.flush()
-                assert proc.wait(timeout=3) == 0
+                fixture_check(proc.wait(timeout=3), '==', 0)
                 print('PASS: UPower pause, startup scan, disable, purge, resume and shutdown')
             finally:
                 if proc.poll() is None:
@@ -104,7 +105,7 @@ with tempfile.TemporaryDirectory(dir='/var/tmp/dpfm') as folder:
     with subprocess.Popen(['dbus-daemon', '--nofork', '--config-file=' + str(config),
                            '--print-address=1'], stdout=subprocess.PIPE, env=env) as daemon:
         try:
-            assert daemon.stdout.readline().startswith(address.encode())
+            fixture_check(daemon.stdout.readline().startswith(address.encode()))
             check(root, env)
         finally:
             daemon.terminate()

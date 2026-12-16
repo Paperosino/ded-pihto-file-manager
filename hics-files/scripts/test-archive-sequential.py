@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Measure peak child RSS and read volume on repeated, byte-identical members."""
+from fixture_checks import fixture_check
 import hashlib
 import json
 import os
@@ -31,7 +32,7 @@ with tempfile.TemporaryDirectory() as tmp:
                           capture_output=True, env=env, timeout=60, check=True)
     rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     assert rss < 64 * 1024, ("peak RSS KiB for 12 x 8 MiB sequential extraction", rss)
-    assert json.loads(proc.stdout.splitlines()[-1])["event"] == "complete"
+    fixture_check(json.loads(proc.stdout.splitlines()[-1])["event"], '==', "complete")
     reads = sum(int(m[1]) for line in trace.read_text().splitlines() if str(source) in line
                 if (m := re.search(r" = (\d+)$", line)))
     with zipfile.ZipFile(source) as archive:

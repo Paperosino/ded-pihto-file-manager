@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check real submissions and failover on the same private directory without changing system policy."""
+from fixture_checks import fixture_check
 import json
 import os
 from pathlib import Path
@@ -28,23 +29,23 @@ with tempfile.TemporaryDirectory() as work:
             ["strace", "-qq", "-f", "-o", log, "-e", "trace=openat,getdents64,statx,io_uring_setup,io_uring_enter",
              *inject, cli, "list", alias, "--details", "--json"], env=env, timeout=30)
         rows = json.loads(output)
-        assert len(rows) == 1027 and all(row["metadata_available"] for row in rows)
-        assert all(row["size"] == int(row["name"][5:]) for row in rows if row["name"][5:].isdigit())
+        fixture_check(len(rows) == 1027 and all(row["metadata_available"] for row in rows))
+        fixture_check(all(row["size"] == int(row["name"][5:]) for row in rows if row["name"][5:].isdigit()))
         data = log.read_text()
-        assert re.search(r'openat\(\d+, "\.", [^)]*O_NOFOLLOW[^)]*O_CLOEXEC[^)]*O_DIRECTORY', data)
-        assert "getdents64(" in data
+        fixture_check(re.search(r'openat\(\d+, "\.", [^)]*O_NOFOLLOW[^)]*O_CLOEXEC[^)]*O_DIRECTORY', data))
+        fixture_check("getdents64(", 'in', data)
         individual = len(re.findall(r'statx\(\d+, "item-', data))
         if mode == "native":
             sizes = list(map(int, re.findall(r'io_uring_enter\(\d+, (\d+),', data)))
             assert sizes and max(sizes) == 63 and sum(sizes) >= len(rows), sizes
-            assert not individual and "IORING_SETUP_SQPOLL" not in data
+            fixture_check(not individual and "IORING_SETUP_SQPOLL" not in data)
             print("PASS ring metadata", len(rows), "entries,", len(sizes), "enters")
         else:
             assert individual == 1026 and "io_uring_enter(" not in data, (mode, individual)
             if mode == "off":
-                assert "io_uring_setup(" not in data
+                fixture_check("io_uring_setup(", 'not in', data)
             else:
-                assert data.count("io_uring_setup(") == 1 and "INJECTED" in data
+                fixture_check(data.count("io_uring_setup(") == 1 and "INJECTED" in data)
         return rows
 
     reference = trace("off")

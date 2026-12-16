@@ -1,4 +1,5 @@
 """Three private unprivileged sshd instances. No external destinations or user configuration."""
+from fixture_checks import fixture_check
 import contextlib
 import json
 import os
@@ -131,7 +132,7 @@ Subsystem sftp internal-sftp -R
                                 "sftp_first_batch": row["first_batch_ms"] * 1000,
                                 "sftp_1000": row["list_ms"] * 1000,
                                 "first_byte": row["preview_ms"] * 1000}
-                assert row["profile"] == profile
+                fixture_check(row["profile"], '==', profile)
                 for op, micros in measurements.items():
                     assert within_latency_budget(op, profile, micros), (profile, op, micros)
             return

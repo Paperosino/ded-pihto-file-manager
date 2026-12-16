@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Drive the real Move picker across filesystems; only private synthetic files are touched."""
+from fixture_checks import fixture_check
 import argparse
 from fixture_checks import expect_equal
 import hashlib
@@ -96,54 +97,54 @@ try:
         status = process.wait(timeout=40)
     log = (output/'session.log').read_text()
     assert status == 0 and 'PASS crossfs actual pointer' in log, log[-5000:]
-    assert (output/'frame.png.partial.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+    fixture_check((output/'frame.png.partial.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
     expect_equal(decoy.read_bytes(), b'decoy must stay', case=args.output.name)
     target = destination/source.name
     events = [json.loads(line) for line in (private/'state/hics-fm/undo.jsonl').read_text().splitlines()]
     if args.deny_hardlink:
         assert "fixture EOPNOTSUPP on hardlink" in log, log[-1200:]
-        assert (source/'body').read_bytes() == expected == (source/'alias').read_bytes()
-        assert os.path.samestat((source/'body').stat(), (source/'alias').stat())
+        fixture_check((source/'body').read_bytes() == expected == (source/'alias').read_bytes())
+        fixture_check(os.path.samestat((source/'body').stat(), (source/'alias').stat()))
         published = [target/n for n in ('alias','body') if (target/n).exists()]
-        assert len(published) == 1 and published[0].read_bytes() == expected
-        assert published[0].stat().st_nlink == 1 and (source/'body').stat().st_nlink == 2
-        assert not any(e.get('retirement') for e in events)
-        assert any(e.get('kind')=='hardlink' for e in events)
+        fixture_check(len(published) == 1 and published[0].read_bytes() == expected)
+        fixture_check(published[0].stat().st_nlink == 1 and (source/'body').stat().st_nlink == 2)
+        fixture_check(not any(e.get('retirement') for e in events))
+        fixture_check(any(e.get('kind')=='hardlink' for e in events))
         record['injected'] = 'EOPNOTSUPP on destination hardlink'
     else:
         assert source.exists() == args.restore, 'source claim/restore did not match the explicit request'
         begins = [e for e in events if e.get('retirement')=='retained_source']
-        assert len(begins)==1
+        fixture_check(len(begins), '==', 1)
         observations = [e for e in events if e['op']==begins[0]['op'] and e['k']=='step.done']
-        assert len(observations)==1 and observations[0].get('retained_anchor')
+        fixture_check(len(observations)==1 and observations[0].get('retained_anchor'))
         retained = Path(os.fsdecode(unquote_to_bytes(observations[0]['created'][7:])))
-        assert retained.is_relative_to(home)
+        fixture_check(retained.is_relative_to(home))
         data = source if args.restore else retained
-        assert (data.is_file() if args.kind == "file" else data.is_dir())
-        assert (data.stat().st_dev, data.stat().st_ino)==(before.st_dev,before.st_ino)
+        fixture_check((data.is_file() if args.kind == "file" else data.is_dir()))
+        fixture_check((data.stat().st_dev, data.stat().st_ino), '==', (before.st_dev,before.st_ino))
         if args.restore:
             record['restoredSourceUri'] = source.as_uri()
-            assert not retained.exists()
+            fixture_check(not retained.exists())
             restores = [event for event in events if event.get('retirement')=='restore_source']
-            assert len(restores)==1 and restores[0]['restore_of']==begins[0]['op']
-            assert any(event['op']==restores[0]['op'] and event.get('restore_result',{}).get('status')=='restored' for event in events)
-            assert any(event['op']==restores[0]['op'] and event['k']=='op.commit' for event in events)
-            assert 'explicit two-step source restore' in log
+            fixture_check(len(restores)==1 and restores[0]['restore_of']==begins[0]['op'])
+            fixture_check(any(event['op']==restores[0]['op'] and event.get('restore_result',{}).get('status')=='restored' for event in events))
+            fixture_check(any(event['op']==restores[0]['op'] and event['k']=='op.commit' for event in events))
+            fixture_check('explicit two-step source restore', 'in', log)
         if args.kind == 'file':
-            assert data.read_bytes() == expected == target.read_bytes()
+            fixture_check(data.read_bytes() == expected == target.read_bytes())
             copies = [e for e in events if e['k']=='op.begin' and e.get('kind')=='copy']
             expect_equal(len(copies), 1, case=args.output.name)
             commit, = [e for e in events if e['k']=='op.commit' and e['op']==copies[0]['op']]
             assert events.index(commit) < events.index(begins[0]), 'no claim before durable publication'
         elif args.kind=='directory':
-            assert (data/'body').read_bytes()==expected==(target/'body').read_bytes()
-            assert (data/'body').stat().st_ino==(data/'alias').stat().st_ino
-            assert (target/'body').stat().st_ino==(target/'alias').stat().st_ino
+            fixture_check((data/'body').read_bytes()==expected==(target/'body').read_bytes())
+            fixture_check((data/'body').stat().st_ino, '==', (data/'alias').stat().st_ino)
+            fixture_check((target/'body').stat().st_ino, '==', (target/'alias').stat().st_ino)
             for folder in (data,target):
                 expect_equal((folder/'body').stat().st_nlink, 2, case=args.output.name)
-                assert os.readlink(folder/'link')=='body'
-                assert Path(os.fsdecode(os.fsencode(folder)+b'/sub/raw-\xff')).read_bytes()==b'raw child'
-        else: assert not list(data.iterdir()) and not list(target.iterdir())
+                fixture_check(os.readlink(folder/'link'), '==', 'body')
+                fixture_check(Path(os.fsdecode(os.fsencode(folder)+b'/sub/raw-\xff')).read_bytes(), '==', b'raw child')
+        else: fixture_check(not list(data.iterdir()) and not list(target.iterdir()))
         record['retainedUri']=retained.as_uri()
     passed=True; record['status']='passed'
     print('PASS actual pointer crossfs',args.kind,': lossless picker, journal, zero completed moves, all synthetic data kept')
