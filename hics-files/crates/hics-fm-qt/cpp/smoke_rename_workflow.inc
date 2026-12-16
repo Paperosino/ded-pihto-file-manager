@@ -136,14 +136,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
             }
         }
         p.failureGrab = window->contentItem()->grabToImage();
-        if (!p.failureGrab) { QCoreApplication::exit(907); return; }
+        if (!p.failureGrab) { finishSmoke(907); return; }
         connect(p.failureGrab.data(), &QQuickItemGrabResult::ready, this, [path] {
             qWarning() << "rename-workflow failure frame" << path << "saved" << p.failureGrab->saveToFile(path);
-            p.failureGrab.clear(); QCoreApplication::exit(907);
+            p.failureGrab.clear(); finishSmoke(907);
         });
         // This only bounds diagnostic capture after a failure; no input/readiness wait changes.
         QTimer::singleShot(1000, this, [] {
-            if (p.failureGrab) { qWarning() << "rename-workflow failure frame unavailable before capture deadline"; QCoreApplication::exit(907); }
+            if (p.failureGrab) { qWarning() << "rename-workflow failure frame unavailable before capture deadline"; finishSmoke(907); }
         });
     };
     if (p.deadline.elapsed() > 30000) { fail("deadline"); return; }
@@ -408,7 +408,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
         const auto path = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + suffix;
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, path, nextStage] {
             const bool saved = m_copyJobGrab->saveToFile(path); m_copyJobGrab.clear();
-            if (!saved) { p.stage = -1; QCoreApplication::exit(908); return; }
+            if (!saved) { p.stage = -1; finishSmoke(908); return; }
             p.stage = nextStage;
         });
     };
@@ -1331,7 +1331,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_WORKFLOW") == 1) {
     if (p.stage == 9) {
         if (!ready() || view->property("newFolderEditing").toBool() || owner->property("creatingDirectory").toBool()) return;
         std::fprintf(stderr, "PASS: rename workflow view=%s case=%s actual keys/pointer and frozen identity/current/delegate\n", qPrintable(mode), qPrintable(scenario));
-        p.stage = -1; QCoreApplication::exit(0); return;
+        p.stage = -1; finishSmoke(0); return;
     }
     return;
 }

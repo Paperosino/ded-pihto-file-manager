@@ -17,7 +17,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_TRASH") == 1) {
     auto fail = [&](const char* why) {
         std::fprintf(stderr, "tree-trash stage=%d: %s; error=%s\n", stage, why,
             qPrintable(model->property("trashError").toString()));
-        stage = -1; QCoreApplication::exit(903);
+        stage = -1; finishSmoke(903);
     };
     if (stage == -1) return;
     if (deadline.elapsed() > 35000) { fail("own deadline"); return; }
@@ -93,7 +93,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_TRASH") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, path, nextStage] {
             const bool saved = m_copyJobGrab->saveToFile(path);
             m_copyJobGrab.clear();
-            if (!saved) { stage = -1; QCoreApplication::exit(904); return; }
+            if (!saved) { stage = -1; finishSmoke(904); return; }
             stage = nextStage;
         });
     };
@@ -223,10 +223,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_TRASH") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, mouseDelete] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
             m_copyJobGrab.clear();
-            if (!saved) { QCoreApplication::exit(904); return; }
+            if (!saved) { finishSmoke(904); return; }
             std::fprintf(stderr, "PASS: tree mixed-parent %s via %s; physical twisties and Ctrl-selection; exact frozen receipts confirmed\n",
                 "trash", mouseDelete ? "context mouse" : "Delete");
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
         return;
     }

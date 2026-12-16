@@ -17,7 +17,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FROZEN_SOURCES") == 1) {
     auto fail = [&](const char* why) {
         std::fprintf(stderr, "frozen-sources stage=%d: %s; error=%s\n", stage, why,
             qPrintable(model->property("trashError").toString()));
-        QCoreApplication::exit(896);
+        finishSmoke(896);
     };
     if (elapsed.elapsed() > 25000) { fail("own deadline"); return; }
     if (stage == -1) return;
@@ -126,7 +126,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FROZEN_SOURCES") == 1) {
         if (!m_copyJobGrab) { fail("capture unavailable"); return; }
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
-            m_copyJobGrab.clear(); QCoreApplication::exit(saved ? 0 : 897);
+            m_copyJobGrab.clear(); finishSmoke(saved ? 0 : 897);
         });
         return;
     }

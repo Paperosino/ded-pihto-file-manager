@@ -27,7 +27,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
             secondView ? qPrintable(secondView->property("mode").toString()) : "none",
             window->activeFocusItem() ? qPrintable(window->activeFocusItem()->objectName()) : "none",
             qPrintable(lastTarget), lastPoint.x(), lastPoint.y());
-        stage = -1; QCoreApplication::exit(895);
+        stage = -1; finishSmoke(895);
     };
     if (stage < 0) return;
     if (deadline.elapsed() > 35000) { fail("deadline (including secondary readiness)"); return; }
@@ -373,7 +373,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".tooltip.png");
             m_copyJobGrab.clear();
-            if (!saved) { stage = -1; QCoreApplication::exit(896); return; }
+            if (!saved) { stage = -1; finishSmoke(896); return; }
             stage = qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_MOUSE") == 1 ? 271 : 269;
         });
         return;
@@ -501,20 +501,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
             const QImage pixels = m_copyJobGrab->image();
             m_copyJobGrab.clear();
             stage = -1;
-            if (!saved) { std::fprintf(stderr, "active-pane: PNG save failed\n"); QCoreApplication::exit(896); return; }
+            if (!saved) { std::fprintf(stderr, "active-pane: PNG save failed\n"); finishSmoke(896); return; }
             for (const auto& point : corners) {
                 const QPoint pixel(static_cast<int>(point.x() * pixels.width() / logicalSize.width()),
                     static_cast<int>(point.y() * pixels.height() / logicalSize.height()));
                 if (!pixels.rect().contains(pixel) || pixels.pixelColor(pixel) != surface) {
                     qWarning() << "active-pane corner bleed" << pixel << "actual" << pixels.pixelColor(pixel) << "expected" << surface;
-                    QCoreApplication::exit(897); return;
+                    finishSmoke(897); return;
                 }
             }
             const QPoint edgePixel(static_cast<int>(activeEdge.x() * pixels.width() / logicalSize.width()),
                 static_cast<int>(activeEdge.y() * pixels.height() / logicalSize.height()));
             if (!pixels.rect().contains(edgePixel) || pixels.pixelColor(edgePixel) != outline) {
                 qWarning() << "active-pane outline missing without selection" << edgePixel;
-                QCoreApplication::exit(897); return;
+                finishSmoke(897); return;
             }
             std::fprintf(stderr, "PASS: rendered split header corners match the canvas outside rounded pane outlines\n");
             std::fprintf(stderr, "PASS: active pane remains visibly outlined with zero selected objects\n");
@@ -522,7 +522,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
                 qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_COPY") == 1 ? "copy executed" : "no copy executed",
                 qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_MOUSE") == 1 ? "mouse" : "keyboard",
                 qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE_FROM_PRIMARY") == 1 ? "primary" : "secondary");
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
         return;
     }

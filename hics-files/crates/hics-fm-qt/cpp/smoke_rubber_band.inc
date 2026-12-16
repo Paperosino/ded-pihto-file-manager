@@ -15,11 +15,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
     auto* projection = qobject_cast<QAbstractItemModel*>(model);
     auto* surface = root->findChild<QQuickItem*>("viewBackground");
     auto* band = root->findChild<QQuickItem*>("rubberBand");
-    if (!view || !projection || !surface || !band) { QCoreApplication::exit(800); return; }
+    if (!view || !projection || !surface || !band) { finishSmoke(800); return; }
     if (!m_bandDeadline.isValid()) m_bandDeadline.start();
     if (m_bandDeadline.elapsed() > 15000) {
         std::fprintf(stderr, "band probe: 15 s deadline at stage %d\n", m_bandStage);
-        QCoreApplication::exit(801); return;
+        finishSmoke(801); return;
     }
     const bool bandTrace = qEnvironmentVariableIntValue("HICS_FM_BAND_TRACE") == 1;
     auto tick = [&] { QTimer::singleShot(25, this, &SmokeProbe::check); };
@@ -65,7 +65,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
             std::fprintf(stderr, "band row %d viewRect=(%.1f,%.1f,%.1f,%.1f)\n",
                 row, r.x(), r.y(), r.width(), r.height());
         }
-        QCoreApplication::exit(code);
+        finishSmoke(code);
     };
     static ulong bandStamp = 1;
     auto send = [&](QEvent::Type type, const QPointF& local, Qt::KeyboardModifiers modifiers) {
@@ -208,7 +208,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1 && !m_bandDone) {
         if (!m_bandGrab) { fail("no grab", 815); return; }
         m_bandDragStep = 4;
         connect(m_bandGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
-            if (!m_bandGrab->saveToFile(m_output + ".band.png")) { QCoreApplication::exit(816); return; }
+            if (!m_bandGrab->saveToFile(m_output + ".band.png")) { finishSmoke(816); return; }
             m_bandGrab.clear();
             m_bandStage = 4;
             m_bandDragStep = 0;

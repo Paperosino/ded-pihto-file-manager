@@ -11,7 +11,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PALETTE")) {
         qWarning() << "palette" << step << why << window->activeFocusItem()
             << (palette ? palette->property("selectedCode") : QVariant())
             << (input ? input->property("text") : QVariant());
-        QCoreApplication::exit(480);
+        finishSmoke(480);
     };
     if (!palette || !input || !view || !address || !list) { fail("missing object");return; }
     if (timer.elapsed()>9000) { fail("timeout");return; }
@@ -154,9 +154,9 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PALETTE")) {
         m_grab=window->contentItem()->grabToImage();
         if(!m_grab){fail("grab");return;}
         connect(m_grab.data(),&QQuickItemGrabResult::ready,this,[this] {
-            if(!m_grab->saveToFile(m_output)){QCoreApplication::exit(481);return;}
+            if(!m_grab->saveToFile(m_output)){finishSmoke(481);return;}
             qInfo()<<"PASS command palette";
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
         return;
     case 14:
@@ -213,9 +213,9 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PALETTE")) {
         m_grab=window->contentItem()->grabToImage();
         if(!m_grab){fail("split grab");return;}
         connect(m_grab.data(),&QQuickItemGrabResult::ready,this,[this] {
-            if(!m_grab->saveToFile(m_output)){QCoreApplication::exit(482);return;}
+            if(!m_grab->saveToFile(m_output)){finishSmoke(482);return;}
             qInfo()<<"PASS command palette routes";
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
         return;
     }

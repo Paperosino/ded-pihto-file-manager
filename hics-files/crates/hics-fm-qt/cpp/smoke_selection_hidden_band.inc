@@ -19,7 +19,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HIDDEN_BAND") == 1) {
     QTimer::singleShot(32, this, &SmokeProbe::check);
     auto fail = [&](const char* reason) {
         std::fprintf(stderr, "selection-hidden-band stage=%d gesture=%d: %s\n", stage, gesture, reason);
-        stage = -1; QCoreApplication::exit(890);
+        stage = -1; finishSmoke(890);
     };
     if (stage == -1) return;
     if (deadline.elapsed() > 30000) { fail("deadline waiting for connected hidden band/capture"); return; }
@@ -259,9 +259,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HIDDEN_BAND") == 1) {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
             m_copyJobGrab.clear();
             stage = -1;
-            if (!saved) { QCoreApplication::exit(891); return; }
+            if (!saved) { finishSmoke(891); return; }
             std::fprintf(stderr, "PASS: connected hidden A band B Escape and late release rollback; Ctrl/Shift preserve hidden A; visible-only B targets; filter restores exact frozen receipts; controlled structural cancellation rejects stale release\n");
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
         return;
     }

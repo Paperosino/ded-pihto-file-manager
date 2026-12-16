@@ -29,7 +29,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
             if (QDir::homePath().startsWith("/var/tmp/dpfm/"))
                 std::fprintf(stderr, "selection-context private sources=%s expectedA=%s\n", qPrintable(payload.toString()), qPrintable(sourceA));
         }
-        stage = -1; QCoreApplication::exit(898);
+        stage = -1; finishSmoke(898);
     };
     if (stage == -1) return;
     if (deadline.elapsed() > 30000) { fail("deadline waiting for connected selection"); return; }
@@ -179,7 +179,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
             connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
                 const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".retained.png");
                 m_copyJobGrab.clear(); capturing = false;
-                if (!saved) { stage = -1; QCoreApplication::exit(899); }
+                if (!saved) { stage = -1; finishSmoke(899); }
             });
             return;
         }
@@ -205,7 +205,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
             connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
                 const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".filter-menu.png");
                 m_copyJobGrab.clear(); capturing = false;
-                if (!saved) { stage = -1; QCoreApplication::exit(899); return; }
+                if (!saved) { stage = -1; finishSmoke(899); return; }
                 stage = 31;
             });
             return;
@@ -374,9 +374,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
             m_copyJobGrab.clear();
-            if (!saved) { QCoreApplication::exit(899); return; }
+            if (!saved) { finishSmoke(899); return; }
             std::fprintf(stderr, "PASS: shared selection hidden A then Ctrl-add B; Tree Columns List Icons Gallery current delegates; visible-only frozen operation dialog; clear no resurrection; two panels isolated; physical active-pane HUD clear preserves primary\n");
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
         return;
     }

@@ -27,7 +27,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
     QTimer::singleShot(24, this, &SmokeProbe::check);
     auto fail = [&](const char* why) {
         std::fprintf(stderr, "rename-projections stage=%d wheels=%d: %s\n", stage, wheels, why);
-        stage = -1; QCoreApplication::exit(905);
+        stage = -1; finishSmoke(905);
     };
     if (stage < 0) return;
     if (deadline.elapsed() > 35000) {
@@ -67,7 +67,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, path, nextStage] {
             const bool saved = m_copyJobGrab->saveToFile(path);
             m_copyJobGrab.clear();
-            if (!saved) { stage = -1; QCoreApplication::exit(906); return; }
+            if (!saved) { stage = -1; finishSmoke(906); return; }
             stage = nextStage;
         });
     };
@@ -998,7 +998,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_PROJECTIONS") == 1) {
         stage = -1;
         std::fprintf(stderr, "PASS: persistent projection rename view=%s real F2/wheel/refresh/return/%s\n",
             qPrintable(mode), qEnvironmentVariable("HICS_FM_TEST_RENAME_ROUTE") == "mouse" ? "mouse-confirm" : "Enter");
-        QCoreApplication::exit(0); return;
+        finishSmoke(0); return;
     }
     return;
 }

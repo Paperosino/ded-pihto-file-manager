@@ -39,10 +39,10 @@ with tempfile.TemporaryDirectory() as tmp:
     expect_equal(call()["values"], {}, case="call()['values']")
     os.setxattr(item, b"user.\xff", b"private")
     os.setxattr(item, "user.xdg.tags", rb"One\,Two,three\\four")
-    assert not journal.exists(), "read-only metadata request created history"
+    fixture_check(not journal.exists(), invariant="read-only metadata request created history")
     first = call("tag-add", "Работа")
     expect_equal(first["values"]["tags"], ["One,Two", "three\\four", "Работа"], case="first['values']['tags']")
-    assert journal.is_file(), "CLI mutation has no journal"
+    fixture_check(journal.is_file(), invariant="CLI mutation has no journal")
     records = [json.loads(row) for row in journal.read_bytes().splitlines()]
     assert [r["k"] for r in records] == ["op.begin", "step.done", "op.commit"], records
     expect_equal({r["op"] for r in records}, {first["op_id"]}, case="{r['op'] for r in records}")
@@ -105,7 +105,7 @@ with tempfile.TemporaryDirectory() as tmp:
     expect_equal(database.stat().st_mode & 0o077, 0, case='database.stat().st_mode & 63')
     previous = database.stat().st_mtime_ns
     call()
-    assert database.stat().st_mtime_ns == previous, "unchanged reads should not rewrite SQLite"
+    fixture_check(database.stat().st_mtime_ns == previous, invariant="unchanged reads should not rewrite SQLite")
     database.unlink()
     fixture_check(call()["values"]["fields"] == {"work.id": "23"} and indexed() == before)
     rng = random.Random(971)
@@ -153,7 +153,7 @@ with tempfile.TemporaryDirectory() as tmp:
         terminal = json.loads(journal.read_bytes().splitlines()[-1])
         assert terminal["k"] == "op.abort" and terminal["op"] == failed["op_id"], terminal
         assert terminal["reason"] == "metadata." + code, (failure, terminal)
-        assert b"not-published" not in journal.read_bytes(), "refusal leaked annotation"
+        fixture_check(b"not-published" not in journal.read_bytes(), invariant="refusal leaked annotation")
         expect_equal(os.getxattr(mixed, "user.hics.comment"), b"native", case="os.getxattr(mixed, 'user.hics.comment')")
         fixture_check("user.xdg.tags", 'not in', os.listxattr(mixed))
         os.setxattr(mixed, "user.xdg.tags", b"external")

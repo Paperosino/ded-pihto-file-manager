@@ -61,9 +61,9 @@ try:
         assert not any(error in text for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), text
         for suffix in ('.single.png', '.reopened.png'):
             fixture_check((case / ('result.png' + suffix)).read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
-        assert inventory(home) == before, 'pane navigation mutated fixture files'
+        fixture_check(inventory(home) == before, invariant='pane navigation mutated fixture files')
         journal = case / 'state/hics-fm/undo.jsonl'
-        assert not journal.exists() or not journal.read_bytes(), 'read-only retention scenario wrote operations'
+        fixture_check(not journal.exists() or not journal.read_bytes(), invariant='read-only retention scenario wrote operations')
         manifest['cases'].append(dict(name=name, passed=True))
         print('PASS independent read-only inventory and stable pane acceptance:', name, flush=True)
     manifest['status'] = 'passed'

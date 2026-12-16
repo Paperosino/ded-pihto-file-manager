@@ -14,13 +14,13 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
         connect(window, &QQuickWindow::frameSwapped, this, [] { ++frames; }, Qt::QueuedConnection);
     }
     if (!lifetime.isValid()) lifetime.start();
-    if (lifetime.elapsed() > 12000) { QCoreApplication::exit(860); return; }
+    if (lifetime.elapsed() > 12000) { finishSmoke(860); return; }
     QTimer::singleShot(25, this, &SmokeProbe::check);
     if (dispatching) return;
     QScopedValueRollback<bool> dispatchGuard(dispatching, true);
     auto fail = [&](const char* message) {
         std::fprintf(stderr, "preferences stage %d: %s\n", stage, message);
-        QCoreApplication::exit(861);
+        finishSmoke(861);
     };
     const QString phase = qEnvironmentVariable("HICS_FM_SMOKE_PREFERENCES");
     const auto unit = qEnvironmentVariable("HICS_FM_PREF_UNIT");
@@ -216,9 +216,9 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, phase] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
             m_copyJobGrab.clear();
-            if (!saved) { QCoreApplication::exit(862); return; }
+            if (!saved) { finishSmoke(862); return; }
             std::fprintf(stderr, "PASS: preferences %s through real menu and shared split views\n", qPrintable(phase));
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
     }
     return;

@@ -15,7 +15,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MIME") == 1 && !m_mimeDone) {
     if (!mime.deadline.isValid()) mime.deadline.start();
     auto fail = [&](int code, const char* reason) {
         std::fprintf(stderr, "mime smoke stage=%d: %s\n", mime.stage, reason);
-        QCoreApplication::exit(code);
+        finishSmoke(code);
     };
     if (mime.deadline.elapsed() > 20000) { fail(870, "20 second readiness bound"); return; }
     auto tick = [&] { QTimer::singleShot(25, this, &SmokeProbe::check); };

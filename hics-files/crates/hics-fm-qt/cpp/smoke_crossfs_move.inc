@@ -5,7 +5,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1) {
     if (cross.stage != 9) {
         if (!cross.elapsed.isValid()) cross.elapsed.start();
         if (cross.reported != cross.stage) { cross.reported = cross.stage; std::fprintf(stderr, "crossfs pointer stage=%d\n", cross.stage); }
-        auto fail = [&](const char* why) { std::fprintf(stderr, "crossfs pointer move stage=%d: %s\n", cross.stage, why); QCoreApplication::exit(870); };
+        auto fail = [&](const char* why) { std::fprintf(stderr, "crossfs pointer move stage=%d: %s\n", cross.stage, why); finishSmoke(870); };
         if (cross.elapsed.elapsed() > 30000) { fail("bounded move/picker readiness"); return; }
         auto tick = [&] { QTimer::singleShot(30, this, &SmokeProbe::check); };
         auto* view = root->findChild<QQuickItem*>("folderView");
@@ -86,7 +86,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1) {
             cross.grab = window->contentItem()->grabToImage();
             if (!cross.grab) { fail("picker visual capture unavailable"); return; }
             connect(cross.grab.data(), &QQuickItemGrabResult::ready, this, [this] {
-                if (!cross.grab->image().save(m_output + ".picker.png")) { QCoreApplication::exit(871); return; }
+                if (!cross.grab->image().save(m_output + ".picker.png")) { finishSmoke(871); return; }
                 cross.stage = 30; QMetaObject::invokeMethod(this, &SmokeProbe::check, Qt::QueuedConnection);
             });
             cross.stage = 31; return;
@@ -104,7 +104,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1) {
             if (!banner || !banner->isVisible()) { fail("partial result invisible"); return; }
             cross.grab = window->contentItem()->grabToImage();
             connect(cross.grab.data(), &QQuickItemGrabResult::ready, this, [this] {
-                if (!cross.grab->image().save(m_output + ".partial.png")) { QCoreApplication::exit(871); return; }
+                if (!cross.grab->image().save(m_output + ".partial.png")) { finishSmoke(871); return; }
                 cross.stage = 5; QMetaObject::invokeMethod(this, &SmokeProbe::check, Qt::QueuedConnection);
             });
             cross.stage = 6; return;

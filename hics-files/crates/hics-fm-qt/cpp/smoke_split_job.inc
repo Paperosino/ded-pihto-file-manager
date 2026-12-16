@@ -22,7 +22,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB") == 1) {
     QScopedValueRollback<bool> guard(p.dispatching, true);
     auto fail = [&](const char* why) {
         qWarning() << "split-job stage" << p.stage << why << "elapsed" << p.deadline.elapsed();
-        p.stage = -1; QCoreApplication::exit(898);
+        p.stage = -1; finishSmoke(898);
     };
     if (p.stage < 0) return;
     auto object = [](QObject* owner, const char* name) -> QObject* {
@@ -171,7 +171,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB") == 1) {
         if (!p.grab->saveToFile(m_output)) { fail("capture failed"); return; }
         if (sourceSwap) std::fprintf(stderr, "PASS controlled trash source swap refused owner=%s\n", primaryOwner ? "primary" : "secondary");
         std::fprintf(stderr, "PASS split-job: actual Delete; physical keep-other; retained hidden owner completes pending GUI job (owner=%s). LIMIT: controlled same-stack GUI completion; no worker-still-running, CopyDialog, natural race, restore or AT claim.\n", primaryOwner ? "primary" : "secondary");
-        p.stage = -1; QCoreApplication::exit(0); return;
+        p.stage = -1; finishSmoke(0); return;
     }
     return;
 }

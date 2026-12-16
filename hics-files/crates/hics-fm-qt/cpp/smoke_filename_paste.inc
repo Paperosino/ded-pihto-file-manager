@@ -84,7 +84,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
             QFile file(output + ".failure.json");
             if (file.open(QIODevice::WriteOnly)) file.write(QJsonDocument(detail).toJson());
         }
-        p.stage = -1; QCoreApplication::exit(917);
+        p.stage = -1; finishSmoke(917);
     };
     if (p.deadline.elapsed() > 30000) { fail("deadline (including external precommit oracle)"); return; }
     if (p.stage == 90) return;
@@ -194,7 +194,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
         if (!p.grab) { fail("capture unavailable"); return; }
         connect(p.grab.data(), &QQuickItemGrabResult::ready, this, [output, suffix, next] {
             const bool saved = p.grab->saveToFile(output + suffix); p.grab.clear();
-            if (!saved) { p.stage = -1; QCoreApplication::exit(918); return; }
+            if (!saved) { p.stage = -1; finishSmoke(918); return; }
             p.stage = next;
         });
     };
@@ -381,7 +381,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILENAME_PASTE") == 1) {
             {"currentUri", currentUri()}, {"paneCurrentIndex", view->property("currentIndex").toInt()},
             {"viewportCurrentIndex", viewport ? viewport->property("currentIndex").toInt() : -1}})) { fail("result evidence write failed"); return; }
         std::fprintf(stderr, "PASS: filename paste case=%s actual F2/paste/Undo/Redo/Enter and frozen source\n", qPrintable(scenario));
-        p.stage = -1; QCoreApplication::exit(0); return;
+        p.stage = -1; finishSmoke(0); return;
     }
     return;
 }

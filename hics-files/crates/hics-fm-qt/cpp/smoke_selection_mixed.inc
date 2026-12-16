@@ -18,7 +18,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_MIXED") == 1) {
     QTimer::singleShot(32, this, &SmokeProbe::check);
     auto fail = [&](const char* why) {
         std::fprintf(stderr, "selection-mixed stage=%d mode=%d: %s\n", stage, modeIndex, why);
-        stage = -1; QCoreApplication::exit(901);
+        stage = -1; finishSmoke(901);
     };
     if (stage == -1) return;
     if (deadline.elapsed() > 35000) { fail("deadline waiting for mixed-parent projection"); return; }
@@ -214,9 +214,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_MIXED") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
             m_copyJobGrab.clear();
-            if (!saved) { QCoreApplication::exit(902); return; }
+            if (!saved) { finishSmoke(902); return; }
             std::fprintf(stderr, "PASS: mixed-parent Tree receipts survive collapse and List Icons Gallery Columns; actual Tree delegates and lead restored; controlled FolderModel destruction/recreation retains shared owner\n");
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
         return;
     }

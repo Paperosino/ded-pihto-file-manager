@@ -31,11 +31,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
     QTimer::singleShot(32, this, &SmokeProbe::check);
     auto fail = [&](const char* why) {
         std::fprintf(stderr, "header-geometry stage=%d: %s\n", stage, why);
-        QCoreApplication::exit(880);
+        finishSmoke(880);
     };
     if (lifetime.elapsed() > (horizontalProbe ? 40000 : 20000)) { fail("timeout"); return; }
     if (stage == -1) return;
-    if (stage == 20) { QCoreApplication::exit(0); return; }
+    if (stage == 20) { finishSmoke(0); return; }
     auto* view = root->findChild<QQuickItem*>("folderView");
     auto* header = root->findChild<QQuickItem*>("listHeaderHost");
     auto* handleItem = header ? header->findChild<QQuickItem*>("sizeResizeHandle") : nullptr;
@@ -275,7 +275,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
                     const QPoint pixel(int(point.x()*pixels.width()/logicalSize.width()), int(point.y()*pixels.height()/logicalSize.height()));
                     clear = clear && pixels.rect().contains(pixel) && pixels.pixelColor(pixel) == surface;
                 }
-                if (!clear) { std::fprintf(stderr, "header-horizontal: scrolled split corner plate bleed or capture failure\n"); stage = -1; QCoreApplication::exit(882); return; }
+                if (!clear) { std::fprintf(stderr, "header-horizontal: scrolled split corner plate bleed or capture failure\n"); stage = -1; finishSmoke(882); return; }
                 std::fprintf(stderr, "PASS: narrow scrolled split header corner plates preserve rounded canvas corners\n");
                 window->resize(originalWindowWidth, window->height());
                 stage = 26;
@@ -330,7 +330,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
             connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this] {
                 const bool saved=m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
                 m_copyJobGrab.clear();
-                QCoreApplication::exit(saved ? 0 : 881);
+                finishSmoke(saved ? 0 : 881);
             });
             return;
         }
@@ -501,7 +501,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
             m_copyJobGrab.clear();
-            if (!saved) { QCoreApplication::exit(881); return; }
+            if (!saved) { finishSmoke(881); return; }
             stage = 20;
         });
         return;

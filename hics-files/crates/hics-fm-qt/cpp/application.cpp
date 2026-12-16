@@ -100,6 +100,7 @@ Q_IMPORT_PLUGIN(Hics_Files_plugin);
 #include <wayland-client.h>
 #include <QSocketNotifier>
 #include <cstring>
+#include "smoke_result.h"
 #include "smoke_native_peer.inc"
 #include "smoke_clipboard_snapshot.inc"
 #include "smoke_cut_contract.inc"
@@ -758,7 +759,7 @@ void SmokeProbe::check() {
     auto* window=qobject_cast<QQuickWindow*>(root);
     if (!root) return;
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW") == 1) { root->setProperty("width", 640); root->setProperty("height", 480); }
-    if (!model || !window) { QCoreApplication::exit(2); return; }
+    if (!model || !window) { finishSmoke(2); return; }
 #include "smoke_palette.inc"
 #include "smoke_session.inc"
 #include "smoke_native_background.inc"
@@ -785,13 +786,13 @@ void SmokeProbe::check() {
         // and is found to prove the window still publishes one.
         if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_A11Y")) {
             m_announceBridge = m_engine.rootContext()->contextProperty("extension").value<QObject*>();
-            if (!m_announceBridge || !root->findChild<QObject*>("announceBridge")) { QCoreApplication::exit(690); return; }
+            if (!m_announceBridge || !root->findChild<QObject*>("announceBridge")) { finishSmoke(690); return; }
         }
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPEECH") == 1 && m_speechStage < 3) {
         auto* recorder = qobject_cast<AnnounceBridge*>(m_engine.rootContext()->contextProperty("extension").value<QObject*>());
         auto* view = root->findChild<QQuickItem*>("folderView");
-        if (!recorder || !view) { QCoreApplication::exit(715); return; }
+        if (!recorder || !view) { finishSmoke(715); return; }
         if (!m_speechStage) {
             m_speechStage = 1;
             connect(recorder,&AnnounceBridge::spokenChanged,this,&SmokeProbe::check,Qt::QueuedConnection);
@@ -818,7 +819,7 @@ void SmokeProbe::check() {
             || last.contains("text/plain") || !last.contains("3") || recorder->spokenAssertive().last()
             || std::count_if(text.begin(),text.end(),[&](const auto& t){return t.contains(folder);})!=1) {
             qWarning()<<"unexpected cursor speech"<<text;
-            QCoreApplication::exit(716);return;
+            finishSmoke(716);return;
         }
         qInfo()<<"PASS one folder and one settled cursor announcement"<<text;
         m_speechStage = 3;
@@ -869,21 +870,21 @@ void SmokeProbe::check() {
     }
     if (!model->property("error").toString().isEmpty() && !(qEnvironmentVariableIntValue("HICS_FM_SMOKE_REFRESH")==1 && (m_refreshStage==6 || m_refreshStage==7))) {
         qWarning() << "smoke: folder error" << model->property("error").toString();
-        QCoreApplication::exit(3); return;
+        finishSmoke(3); return;
     }
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLLATION")) {
         static bool requested = false;
         if (!requested) {
             requested = true;
             if (!QMetaObject::invokeMethod(model, "sortBy", Q_ARG(int, 0), Q_ARG(bool, false))) {
-                QCoreApplication::exit(69); return;
+                finishSmoke(69); return;
             }
         }
         if (model->property("sorting").toBool() || model->property("sortField").toInt() != 0) {
             QTimer::singleShot(30, this, &SmokeProbe::check); return;
         }
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
-        if (!projection || projection->rowCount() != 3) { QCoreApplication::exit(69); return; }
+        if (!projection || projection->rowCount() != 3) { finishSmoke(69); return; }
         const auto role = projection->roleNames().key("name", -1);
         const auto policy = qEnvironmentVariable("HICS_FM_SMOKE_COLLATION");
         const bool bytes = policy == "bytes";
@@ -899,7 +900,7 @@ void SmokeProbe::check() {
             qWarning() << "Unexpected collation" << first << second
                        << model->property("sortField") << model->property("sortDescending")
                        << qgetenv("LC_ALL") << qgetenv("LC_COLLATE");
-            QCoreApplication::exit(69);
+            finishSmoke(69);
             return;
         }
         qInfo() << "PASS collation" << first << second;
@@ -907,7 +908,7 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILE_TYPES") == 1) {
         static bool typesChecked = false;
         if (!typesChecked) {
-            if (!localized_file_types_contract()) { QCoreApplication::exit(66); return; }
+            if (!localized_file_types_contract()) { finishSmoke(66); return; }
             // Simulate an empty provider comment on the actual regular-file delegate.
             auto* viewport = root->findChild<QQuickItem*>("listViewport");
             QQuickItem* item = nullptr;
@@ -920,7 +921,7 @@ void SmokeProbe::check() {
             if (prior.toString().isEmpty() || !item->setProperty("typeDescription", QString())
                 || label.isEmpty() || type->property("text").toString() != label) {
                 qWarning() << "Missing translated file type fallback" << prior << label << type->property("text");
-                QCoreApplication::exit(66); return;
+                finishSmoke(66); return;
             }
             item->setProperty("typeDescription", prior);
             qInfo() << "PASS missing type comment" << label;
@@ -948,44 +949,44 @@ void SmokeProbe::check() {
         auto* recovery=root->findChild<QObject*>("recoveryDialog");
         auto* report=root->findChild<QObject*>("copyReportDialog");
         auto* job=root->findChild<QObject*>("copyJob");
-        if(!recovery || !report || !job){QCoreApplication::exit(410);return;}
+        if(!recovery || !report || !job){finishSmoke(410);return;}
         auto click=[&](const char* name){auto* item=root->findChild<QQuickItem*>(name);if(!item || !item->isVisible() || !item->isEnabled())return false;const auto point=item->mapToScene(QPointF(item->width()/2,item->height()/2));QMouseEvent press(QEvent::MouseButtonPress,point,point,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QMouseEvent release(QEvent::MouseButtonRelease,point,point,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);return true;};
         if(!m_restoreReportStage) {
-            if(job->property("hasReport").toBool()){QCoreApplication::exit(411);return;}
+            if(job->property("hasReport").toBool()){finishSmoke(411);return;}
             connect(recovery,SIGNAL(opened()),this,SLOT(check()),Qt::QueuedConnection);
             connect(report,SIGNAL(opened()),this,SLOT(check()),Qt::QueuedConnection);
             connect(job,SIGNAL(restoringReportChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(job,SIGNAL(reportLoadingChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(job,SIGNAL(reportPageErrorChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(job,SIGNAL(reportPageChanged()),this,SLOT(check()),Qt::QueuedConnection);
-            m_restoreReportStage=1;if(!click("recoveryButton")){QCoreApplication::exit(412);return;}return;
+            m_restoreReportStage=1;if(!click("recoveryButton")){finishSmoke(412);return;}return;
         }
         if(m_restoreReportStage==1) {
             if(!recovery->property("opened").toBool())return;
-            m_restoreReportStage=2;if(!click("loadSavedCopyReportButton")){QCoreApplication::exit(413);return;}return;
+            m_restoreReportStage=2;if(!click("loadSavedCopyReportButton")){finishSmoke(413);return;}return;
         }
         if(m_restoreReportStage==2) {
             if(job->property("restoringReport").toBool())return;
             if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_RESTORE_RETRY")==1 && !m_restoreReportRetried) {
                 auto* status=root->findChild<QQuickItem*>("savedCopyReportLoadStatus");
                 auto* retry=root->findChild<QQuickItem*>("loadSavedCopyReportButton");
-                if(job->property("hasReport").toBool() || !job->property("reportError").toBool() || !job->property("reportSummary").toString().isEmpty() || !job->property("reportUri").toString().isEmpty() || !status || !status->isVisible() || status->property("text").toString().isEmpty() || !retry || !retry->isEnabled()){QCoreApplication::exit(420);return;}
+                if(job->property("hasReport").toBool() || !job->property("reportError").toBool() || !job->property("reportSummary").toString().isEmpty() || !job->property("reportUri").toString().isEmpty() || !status || !status->isVisible() || status->property("text").toString().isEmpty() || !retry || !retry->isEnabled()){finishSmoke(420);return;}
                 m_restoreReportStage=6;m_copyJobGrab=window->contentItem()->grabToImage();
                 connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{
-                    if(!m_copyJobGrab->saveToFile(m_output+".load-error.png")){QCoreApplication::exit(421);return;}
+                    if(!m_copyJobGrab->saveToFile(m_output+".load-error.png")){finishSmoke(421);return;}
                     m_copyJobGrab.clear();
                     // Repair only the explicitly configured temporary harness fixture.
                     const auto path=qEnvironmentVariable("XDG_STATE_HOME")+"/hics-fm/reports/last-copy-report.json";
                     QFile backup(path+".retry-fixture"), target(path);
-                    if(!backup.open(QIODevice::ReadOnly) || !target.open(QIODevice::WriteOnly|QIODevice::Truncate)){QCoreApplication::exit(422);return;}
-                    const auto bytes=backup.readAll();if(target.write(bytes)!=bytes.size() || !target.flush()){QCoreApplication::exit(423);return;}target.close();
+                    if(!backup.open(QIODevice::ReadOnly) || !target.open(QIODevice::WriteOnly|QIODevice::Truncate)){finishSmoke(422);return;}
+                    const auto bytes=backup.readAll();if(target.write(bytes)!=bytes.size() || !target.flush()){finishSmoke(423);return;}target.close();
                     m_restoreReportRetried=true;m_restoreReportStage=1;check();
                 });return;
             }
-            if(!job->property("hasReport").toBool() || job->property("reportError").toBool() || job->property("reportUri").toString().isEmpty()){qWarning()<<job->property("reportStatus");QCoreApplication::exit(414);return;}
+            if(!job->property("hasReport").toBool() || job->property("reportError").toBool() || job->property("reportUri").toString().isEmpty()){qWarning()<<job->property("reportStatus");finishSmoke(414);return;}
             const auto summary=QJsonDocument::fromJson(job->property("reportSummary").toString().toUtf8()).object();
-            if(summary["total"].toInt()!=m_expected || !job->property("snapshot").toString().isEmpty()){QCoreApplication::exit(415);return;}
-            m_restoreReportStage=3;if(!click("lastCopyReportButton")){QCoreApplication::exit(416);return;}return;
+            if(summary["total"].toInt()!=m_expected || !job->property("snapshot").toString().isEmpty()){finishSmoke(415);return;}
+            m_restoreReportStage=3;if(!click("lastCopyReportButton")){finishSmoke(416);return;}return;
         }
         if(m_restoreReportStage==3) {
             if(!report->property("opened").toBool())return;
@@ -993,25 +994,25 @@ void SmokeProbe::check() {
             // Use a rendered frame, not a delay, before converting footer geometry to a click.
             m_restoreReportStage=7;m_copyJobGrab=window->contentItem()->grabToImage();
             connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{
-                if(!m_copyJobGrab->saveToFile(m_output+".summary.png")){QCoreApplication::exit(424);return;}
+                if(!m_copyJobGrab->saveToFile(m_output+".summary.png")){finishSmoke(424);return;}
                 m_copyJobGrab.clear();m_restoreReportStage=8;check();
             });return;
         }
         if(m_restoreReportStage==8) {
-            if(!report->property("opened").toBool()){QCoreApplication::exit(425);return;}
-            m_restoreReportStage=4;if(!click("viewCopyReportResults")){QCoreApplication::exit(417);return;}return;
+            if(!report->property("opened").toBool()){finishSmoke(425);return;}
+            m_restoreReportStage=4;if(!click("viewCopyReportResults")){finishSmoke(417);return;}return;
         }
         if(m_restoreReportStage==4) {
             if (!job->property("reportPageError").toString().isEmpty()) {
                 qWarning() << "restored report page failed" << job->property("reportPageError");
-                QCoreApplication::exit(418);
+                finishSmoke(418);
                 return;
             }
             if(job->property("reportLoading").toBool() || job->property("reportPage").toString().isEmpty())return;
             const auto page=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();
-            if(page["count"].toInt()!=m_expected || page["rows"].toArray().isEmpty() || !job->property("reportPageError").toString().isEmpty()){QCoreApplication::exit(418);return;}
+            if(page["count"].toInt()!=m_expected || page["rows"].toArray().isEmpty() || !job->property("reportPageError").toString().isEmpty()){finishSmoke(418);return;}
             m_restoreReportStage=5;m_copyJobGrab=window->contentItem()->grabToImage();
-            connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{QCoreApplication::exit(m_copyJobGrab->saveToFile(m_output) ? 0 : 419);});return;
+            connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{finishSmoke(m_copyJobGrab->saveToFile(m_output) ? 0 : 419);});return;
         }
         return;
     }
@@ -1020,8 +1021,8 @@ void SmokeProbe::check() {
         const bool english = qEnvironmentVariable("HICS_FM_UI_LANGUAGE")=="en";
         auto* view=root->findChild<QQuickItem*>("folderView"); auto* dialog=root->findChild<QObject*>("copyDialog");
         auto* job=root->findChild<QObject*>("copyJob"); auto* destination=root->findChild<QObject*>("copyDestinationModel");
-        if(!view || !dialog || !job || !destination){QCoreApplication::exit(361);return;}
-        auto frame=[&](int next){m_transferFigureStage=99;m_copyJobGrab=window->contentItem()->grabToImage();if(!m_copyJobGrab){QCoreApplication::exit(362);return;}connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this,next]{if(!m_copyJobGrab->saveToFile(m_output+".transfer-"+QString::number(next)+".png")){QCoreApplication::exit(363);return;}m_copyJobGrab.clear();m_transferFigureStage=next;check();});};
+        if(!view || !dialog || !job || !destination){finishSmoke(361);return;}
+        auto frame=[&](int next){m_transferFigureStage=99;m_copyJobGrab=window->contentItem()->grabToImage();if(!m_copyJobGrab){finishSmoke(362);return;}connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this,next]{if(!m_copyJobGrab->saveToFile(m_output+".transfer-"+QString::number(next)+".png")){finishSmoke(363);return;}m_copyJobGrab.clear();m_transferFigureStage=next;check();});};
         auto clickPause=[&]{auto* item=root->findChild<QQuickItem*>("copyPause");if(!item || !item->isVisible() || !item->isEnabled())return false;const auto point=item->mapToScene(QPointF(item->width()/2,item->height()/2));QMouseEvent press(QEvent::MouseButtonPress,point,point,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QMouseEvent release(QEvent::MouseButtonRelease,point,point,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);return true;};
         if(m_transferFigureStage==0) {
             connect(destination,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);
@@ -1039,27 +1040,27 @@ void SmokeProbe::check() {
         }
         if(m_transferFigureStage==11) {
             auto* count=root->findChild<QQuickItem*>("copyPreflightProgress");auto* data=root->findChild<QQuickItem*>("copyTransferProgress");
-            if(!count || !data || !count->isVisible() || data->isVisible() || !count->property("text").toString().contains("4") || !count->property("text").toString().contains("12") || !clickPause()){QCoreApplication::exit(374);return;}
+            if(!count || !data || !count->isVisible() || data->isVisible() || !count->property("text").toString().contains("4") || !count->property("text").toString().contains("12") || !clickPause()){finishSmoke(374);return;}
             frame(12);return;
         }
         if(m_transferFigureStage==12) {
             auto* phase=root->findChild<QObject*>("copyPhaseLabel");
-            if(!job->property("pauseRequested").toBool() || !phase || !phase->property("text").toString().contains((english ? "Pausing" : "Приостановка"))){QCoreApplication::exit(375);return;}
+            if(!job->property("pauseRequested").toBool() || !phase || !phase->property("text").toString().contains((english ? "Pausing" : "Приостановка"))){finishSmoke(375);return;}
             auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();report["pauseStatus"]="paused";
             job->setProperty("snapshot",QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Compact)));frame(13);return;
         }
         if(m_transferFigureStage==13) {
             auto* phase=root->findChild<QObject*>("copyPhaseLabel");auto* button=root->findChild<QQuickItem*>("copyPause");
-            if(!phase || !button || phase->property("text").toString()!=(english ? "Paused" : "Приостановлено")){QCoreApplication::exit(376);return;}
+            if(!phase || !button || phase->property("text").toString()!=(english ? "Paused" : "Приостановлено")){finishSmoke(376);return;}
             button->forceActiveFocus();QKeyEvent press(QEvent::KeyPress,Qt::Key_Space,Qt::NoModifier);QKeyEvent release(QEvent::KeyRelease,Qt::Key_Space,Qt::NoModifier);QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);
-            if(job->property("pauseRequested").toBool()){QCoreApplication::exit(377);return;}
+            if(job->property("pauseRequested").toBool()){finishSmoke(377);return;}
             auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();report["phase"]=2;report["checkedSources"]=12;report["pauseStatus"]="running";report["currentBytes"]="9007199254740993";report["currentTotalBytes"]="18014398509481986";report["currentStage"]="data";report["currentSpeedBps"]=7077888.0;report["currentEtaSeconds"]=43.0;report["requiredBytes"]="3000000000";report["availableBytes"]="10000000000";
             job->setProperty("snapshot",QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Compact)));frame(2);return;
         }
         if(m_transferFigureStage==2) {
             auto* total=root->findChild<QQuickItem*>("copyLogicalTotal");
             if (!total || !total->isVisible() || !total->property("text").toString().contains(english?"unknown":"неизвестен")) {
-                QCoreApplication::exit(364);return;
+                finishSmoke(364);return;
             }
             auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
             report["bytesTotal"]="18014398509481986";
@@ -1067,7 +1068,7 @@ void SmokeProbe::check() {
             if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW")==1) {
                 auto* scroll=root->findChild<QObject*>("copyScroll");
                 auto* content=scroll ? scroll->property("contentItem").value<QObject*>() : nullptr;
-                if(!content){QCoreApplication::exit(366);return;}
+                if(!content){finishSmoke(366);return;}
                 // Rendering fixture positions the real viewport; input scrolling has separate probes.
                 content->setProperty("contentY",qMax(0.0,content->property("contentHeight").toDouble()-content->property("height").toDouble()));
             }
@@ -1077,7 +1078,7 @@ void SmokeProbe::check() {
             auto* total=root->findChild<QQuickItem*>("copyLogicalTotal");
             FormatHelper formatter;
             if (!total || !total->isVisible() || !total->property("text").toString().contains(formatter.dataSizeText("18014398509481986"))) {
-                QCoreApplication::exit(364);return;
+                finishSmoke(364);return;
             }
             const bool rtl = QGuiApplication::layoutDirection() == Qt::RightToLeft;
             for (auto name : {"copyBatchFill", "copyFileFill"}) {
@@ -1086,7 +1087,7 @@ void SmokeProbe::check() {
                     || fill->width() >= fill->parentItem()->width()
                     || qAbs(fill->x() - (rtl ? fill->parentItem()->width()-fill->width() : 0)) > 0.5) {
                     qWarning() << "incorrect progress direction" << name << rtl;
-                    QCoreApplication::exit(376); return;
+                    finishSmoke(376); return;
                 }
             }
             std::fprintf(stderr, "PASS: both progress fills rtl=%d\n", int(rtl));
@@ -1098,52 +1099,52 @@ void SmokeProbe::check() {
             if(!label || !bar || !label->isVisible() || !bar->isVisible() || humanCurrent.isEmpty()
                 || !label->property("text").toString().contains(humanCurrent) || !label->property("text").toString().contains(humanTotal)
                 || label->property("text").toString().contains("9007199254740993")
-                || snapshot.value("currentBytes").toString()!="9007199254740993") {QCoreApplication::exit(364);return;}
+                || snapshot.value("currentBytes").toString()!="9007199254740993") {finishSmoke(364);return;}
             auto* space=root->findChild<QQuickItem*>("copyHumanSpace");
             auto* summary=root->findChild<QQuickItem*>("copyHumanSummary");
             if(!space || !summary || !space->property("text").toString().contains(humanFormat.dataSizeText("3000000000"))
                 || !space->property("text").toString().contains(humanFormat.dataSizeText("10000000000"))
-                || !summary->property("text").toString().contains(humanFormat.dataSizeText("4096"))) {QCoreApplication::exit(378);return;}
+                || !summary->property("text").toString().contains(humanFormat.dataSizeText("4096"))) {finishSmoke(378);return;}
             auto* reportDialog=root->findChild<QObject*>("copyReportDialog");
             QVariant reportText;
             const QVariantMap syntheticRow{{"detail","Synthetic size rendering fixture"},{"uri","file:///synthetic-human-size"},{"logicalBytes","1073741824"}};
             if(!reportDialog || !QMetaObject::invokeMethod(reportDialog,"fullText",Q_RETURN_ARG(QVariant,reportText),Q_ARG(QVariant,QVariant(syntheticRow)))
-                || !reportText.toString().contains(humanFormat.dataSizeText("1073741824")) || reportText.toString().contains("1073741824")) {QCoreApplication::exit(379);return;}
+                || !reportText.toString().contains(humanFormat.dataSizeText("1073741824")) || reportText.toString().contains("1073741824")) {finishSmoke(379);return;}
             std::fprintf(stderr,"PASS synthetic actual Copy current/total/space/summary/report human units; exact JSON currentBytes retained\n");
             auto* estimate=root->findChild<QQuickItem*>("copyTransferEstimate");
-            if(!estimate || !estimate->isVisible() || !estimate->property("text").toString().contains("43")){QCoreApplication::exit(367);return;}
-            if(!clickPause() || !job->property("pauseRequested").toBool()){QCoreApplication::exit(370);return;}
+            if(!estimate || !estimate->isVisible() || !estimate->property("text").toString().contains("43")){finishSmoke(367);return;}
+            if(!clickPause() || !job->property("pauseRequested").toBool()){finishSmoke(370);return;}
             frame(8);return;
         }
         if(m_transferFigureStage==8) {
             auto* phase=root->findChild<QObject*>("copyPhaseLabel");
-            if(!phase || !phase->property("text").toString().contains((english ? "Pausing" : "Приостановка"))){QCoreApplication::exit(371);return;}
+            if(!phase || !phase->property("text").toString().contains((english ? "Pausing" : "Приостановка"))){finishSmoke(371);return;}
             auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();report["pauseStatus"]="paused";
             job->setProperty("snapshot",QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Compact)));frame(9);return;
         }
         if(m_transferFigureStage==9) {
             auto* phase=root->findChild<QObject*>("copyPhaseLabel");auto* button=root->findChild<QQuickItem*>("copyPause");auto* estimate=root->findChild<QQuickItem*>("copyTransferEstimate");
-            if(!phase || !button || !estimate || estimate->isVisible() || phase->property("text").toString()!=(english ? "Paused" : "Приостановлено") || button->property("text").toString()!=(english ? "Resume" : "Возобновить")){QCoreApplication::exit(372);return;}
+            if(!phase || !button || !estimate || estimate->isVisible() || phase->property("text").toString()!=(english ? "Paused" : "Приостановлено") || button->property("text").toString()!=(english ? "Resume" : "Возобновить")){finishSmoke(372);return;}
             button->forceActiveFocus();QKeyEvent press(QEvent::KeyPress,Qt::Key_Space,Qt::NoModifier);QKeyEvent release(QEvent::KeyRelease,Qt::Key_Space,Qt::NoModifier);QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);
             auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();report["pauseStatus"]="running";report["currentSpeedBps"]=QJsonValue::Null;report["currentEtaSeconds"]=QJsonValue::Null;
             job->setProperty("snapshot",QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Compact)));frame(10);return;
         }
         if(m_transferFigureStage==10) {
-            if(job->property("pauseRequested").toBool()){QCoreApplication::exit(373);return;}
+            if(job->property("pauseRequested").toBool()){finishSmoke(373);return;}
             auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();report["currentStalled"]=true;
             job->setProperty("snapshot",QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Compact)));frame(7);return;
         }
         if(m_transferFigureStage==7) {
             auto* estimate=root->findChild<QQuickItem*>("copyTransferEstimate");
-            if(!estimate || !estimate->isVisible() || !estimate->property("text").toString().contains((english ? "Waiting for data" : "Ожидание данных"))){QCoreApplication::exit(368);return;}
+            if(!estimate || !estimate->isVisible() || !estimate->property("text").toString().contains((english ? "Waiting for data" : "Ожидание данных"))){finishSmoke(368);return;}
             auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();report["currentStage"]="finalizing";report["currentBytes"]="18014398509481986";report["currentStalled"]=false;
             job->setProperty("snapshot",QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Compact)));frame(4);return;
         }
         if(m_transferFigureStage==4) {
             auto* label=root->findChild<QQuickItem*>("copyTransferProgress");auto* bar=root->findChild<QQuickItem*>("copyTransferBar");
-            if(!label || !bar || !label->isVisible() || bar->isVisible() || !label->property("text").toString().contains((english ? "Verifying" : "Проверка"))){QCoreApplication::exit(365);return;}
+            if(!label || !bar || !label->isVisible() || bar->isVisible() || !label->property("text").toString().contains((english ? "Verifying" : "Проверка"))){finishSmoke(365);return;}
             auto* estimate=root->findChild<QQuickItem*>("copyTransferEstimate");
-            if(!estimate || estimate->isVisible()){QCoreApplication::exit(369);return;}
+            if(!estimate || estimate->isVisible()){finishSmoke(369);return;}
             auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
             report["phase"]=5;
             report["failed"]=1;
@@ -1158,7 +1159,7 @@ void SmokeProbe::check() {
             const auto expectedPath = FormatHelper().displayPath(QStringLiteral("file:///target/raw-%FF%23.bin"));
             if (!label || !label->isVisible() || !text.contains("853") || !text.contains(expectedPath)) {
                 qWarning() << "Interrupted copy expected 853 and isolated path" << expectedPath << "actual" << text;
-                QCoreApplication::exit(365);
+                finishSmoke(365);
                 return;
             }
             m_transferFigureStage=5;QMetaObject::invokeMethod(dialog,"close");return;
@@ -1169,44 +1170,44 @@ void SmokeProbe::check() {
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_GUARD")==1 && m_copyGuardStage!=7) {
         auto* view=root->findChild<QQuickItem*>("folderView");auto* dialog=root->findChild<QObject*>("copyDialog");
         auto* job=root->findChild<QObject*>("copyJob");auto* destination=root->findChild<QObject*>("copyDestinationModel");
-        if(!view || !dialog || !job || !destination){QCoreApplication::exit(348);return;}
+        if(!view || !dialog || !job || !destination){finishSmoke(348);return;}
         const auto source=QDir::homePath()+"/file2.txt",saved=QDir::homePath()+"/copy-guard-original.saved",target=QDir::homePath()+"/folder";
         auto contents=[](const QString& path){QFile file(path);if(!file.open(QIODevice::ReadOnly))return QByteArray();return file.readAll();};
         auto click=[&](const char* name){auto* item=root->findChild<QQuickItem*>(name);if(!item || !item->isEnabled())return false;const auto point=item->mapToScene(QPointF(item->width()/2,item->height()/2));QMouseEvent press(QEvent::MouseButtonPress,point,point,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QMouseEvent release(QEvent::MouseButtonRelease,point,point,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);return true;};
-        auto frame=[&](int next){m_copyGuardStage=99;m_copyJobGrab=window->contentItem()->grabToImage();if(!m_copyJobGrab){QCoreApplication::exit(349);return;}connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this,next]{if(!m_copyJobGrab->saveToFile(m_output+".copy-guard-"+QString::number(next)+".png")){QCoreApplication::exit(350);return;}m_copyJobGrab.clear();m_copyGuardStage=next;check();});};
+        auto frame=[&](int next){m_copyGuardStage=99;m_copyJobGrab=window->contentItem()->grabToImage();if(!m_copyJobGrab){finishSmoke(349);return;}connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this,next]{if(!m_copyJobGrab->saveToFile(m_output+".copy-guard-"+QString::number(next)+".png")){finishSmoke(350);return;}m_copyJobGrab.clear();m_copyGuardStage=next;check();});};
         if(m_copyGuardStage==0) {
             connect(job,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);connect(destination,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);connect(destination,SIGNAL(refreshingChanged()),this,SLOT(check()),Qt::QueuedConnection);connect(dialog,SIGNAL(closed()),this,SLOT(check()),Qt::QueuedConnection);
             view->setProperty("currentIndex",1);QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,1),Q_ARG(int,0));view->forceActiveFocus();m_copyGuardStage=1;
-            if(!click("copyToButton")){QCoreApplication::exit(351);return;}return;
+            if(!click("copyToButton")){finishSmoke(351);return;}return;
         }
         if(m_copyGuardStage==1) {
             if(!dialog->property("visible").toBool() || destination->property("busy").toBool() || destination->property("refreshing").toBool())return;
             m_copyGuardSources=dialog->property("sourcesJson").toString();const auto records=QJsonDocument::fromJson(m_copyGuardSources.toUtf8()).array();
-            if(records.size()!=1 || !records[0].isObject() || !records[0].toObject()["identity"].isObject()){QCoreApplication::exit(352);return;}
+            if(records.size()!=1 || !records[0].isObject() || !records[0].toObject()["identity"].isObject()){finishSmoke(352);return;}
             m_copyGuardStage=2;QMetaObject::invokeMethod(destination,"openDirectory",Q_ARG(QString,target));return;
         }
         if(m_copyGuardStage==2) {
             if(destination->property("busy").toBool() || destination->property("refreshing").toBool())return;
-            if(destination->property("location").toString()!=target){QCoreApplication::exit(353);return;}
+            if(destination->property("location").toString()!=target){finishSmoke(353);return;}
             QMetaObject::invokeMethod(model,"stopWatching");QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,0),Q_ARG(int,0));
-            if(!QFile::rename(source,saved)){QCoreApplication::exit(354);return;}
-            QFile replacement(source);if(!replacement.open(QIODevice::WriteOnly|QIODevice::NewOnly) || replacement.write("replacement")!=11){QCoreApplication::exit(355);return;}replacement.close();
-            m_copyGuardStage=3;if(!click("copyStart")){QCoreApplication::exit(356);return;}return;
+            if(!QFile::rename(source,saved)){finishSmoke(354);return;}
+            QFile replacement(source);if(!replacement.open(QIODevice::WriteOnly|QIODevice::NewOnly) || replacement.write("replacement")!=11){finishSmoke(355);return;}replacement.close();
+            m_copyGuardStage=3;if(!click("copyStart")){finishSmoke(356);return;}return;
         }
         if(m_copyGuardStage==3) {
             if(job->property("busy").toBool())return;
             const auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
             if(report["phase"].toInt()!=3 || report["total"].toInt()!=1 || report["processed"].toInt()!=1 || report["copied"].toInt()!=0 || report["failed"].toInt()!=1
                 || report["rows"].toArray()[0].toObject()["detail"].toString()!=hics_message(QStringLiteral("copy_source_identity")) || dialog->property("sourcesJson").toString()!=m_copyGuardSources
-                || !QDir(target).entryList(QDir::AllEntries|QDir::Hidden|QDir::NoDotAndDotDot).isEmpty() || contents(source)!="replacement" || contents(saved)!="second file" || model->property("watching").toBool()){QCoreApplication::exit(357);return;}
+                || !QDir(target).entryList(QDir::AllEntries|QDir::Hidden|QDir::NoDotAndDotDot).isEmpty() || contents(source)!="replacement" || contents(saved)!="second file" || model->property("watching").toBool()){finishSmoke(357);return;}
             frame(4);return;
         }
         if(m_copyGuardStage==4) {
             auto* scroll=root->findChild<QObject*>("copyScroll");auto* viewport=scroll ? scroll->property("contentItem").value<QObject*>() : nullptr;
-            if(!viewport){QCoreApplication::exit(358);return;}viewport->setProperty("contentY",std::max(0.0,viewport->property("contentHeight").toDouble()-viewport->property("height").toDouble()));frame(5);return;
+            if(!viewport){finishSmoke(358);return;}viewport->setProperty("contentY",std::max(0.0,viewport->property("contentHeight").toDouble()-viewport->property("height").toDouble()));frame(5);return;
         }
         if(m_copyGuardStage==5) {
-            if(!QFile::remove(source) || !QFile::rename(saved,source)){QCoreApplication::exit(359);return;}
+            if(!QFile::remove(source) || !QFile::rename(saved,source)){finishSmoke(359);return;}
             m_copyGuardStage=6;QKeyEvent escape(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);QCoreApplication::sendEvent(window,&escape);
             QMetaObject::invokeMethod(model,"openDirectory",Q_ARG(QString,QDir::homePath()));return;
         }
@@ -1216,7 +1217,7 @@ void SmokeProbe::check() {
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_GUARD")==1 && m_renameGuardStage<4) {
         auto* view=root->findChild<QQuickItem*>("folderView");
         auto* field=root->findChild<QQuickItem*>("newFolderName");
-        if(!view || !field){QCoreApplication::exit(342);return;}
+        if(!view || !field){finishSmoke(342);return;}
         const auto source=QDir::homePath()+"/file2.txt";
         const auto saved=QDir::homePath()+"/guard-original.saved";
         const auto target=QDir::homePath()+"/guard-denied.txt";
@@ -1231,19 +1232,19 @@ void SmokeProbe::check() {
             if(!field->hasActiveFocus() || field->property("text").toString()!="file2.txt")return;
             field->setProperty("text","guard-denied.txt");
             QMetaObject::invokeMethod(model,"stopWatching");
-            if(!QFile::rename(source,saved)){QCoreApplication::exit(343);return;}
-            QFile replacement(source);if(!replacement.open(QIODevice::WriteOnly|QIODevice::NewOnly) || replacement.write("replacement")!=11){QCoreApplication::exit(344);return;}replacement.close();
+            if(!QFile::rename(source,saved)){finishSmoke(343);return;}
+            QFile replacement(source);if(!replacement.open(QIODevice::WriteOnly|QIODevice::NewOnly) || replacement.write("replacement")!=11){finishSmoke(344);return;}replacement.close();
             m_renameGuardStage=2;key(Qt::Key_Return);return;
         }
         if(m_renameGuardStage==2) {
             if(model->property("creatingDirectory").toBool())return;
             if(!view->property("newFolderEditing").toBool() || model->property("creationError").toString()!=hics_message(QStringLiteral("rename_source_changed"))
-                || field->property("text").toString()!="guard-denied.txt" || contents(source)!="replacement" || contents(saved)!="second file" || QFileInfo::exists(target) || model->property("watching").toBool()){QCoreApplication::exit(345);return;}
+                || field->property("text").toString()!="guard-denied.txt" || contents(source)!="replacement" || contents(saved)!="second file" || QFileInfo::exists(target) || model->property("watching").toBool()){finishSmoke(345);return;}
             if(!field->hasActiveFocus())return;
             m_renameGuardStage=3;m_renameGrab=window->contentItem()->grabToImage();
-            if(!m_renameGrab){QCoreApplication::exit(346);return;}
+            if(!m_renameGrab){finishSmoke(346);return;}
             connect(m_renameGrab.data(),&QQuickItemGrabResult::ready,this,[this,model,window,source,saved]{
-                if(!m_renameGrab->saveToFile(m_output+".guard-refused.png") || !QFile::remove(source) || !QFile::rename(saved,source)){QCoreApplication::exit(347);return;}
+                if(!m_renameGrab->saveToFile(m_output+".guard-refused.png") || !QFile::remove(source) || !QFile::rename(saved,source)){finishSmoke(347);return;}
                 QKeyEvent escape(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);QCoreApplication::sendEvent(window,&escape);
                 m_renameGuardStage=4;
                 QMetaObject::invokeMethod(model,"openDirectory",Q_ARG(QString,QDir::homePath()));
@@ -1257,7 +1258,7 @@ void SmokeProbe::check() {
             if (!QMetaObject::invokeMethod(view, "setIcons", Q_ARG(QVariant, true))
                 || !view->property("icons").toBool()) {
                 qWarning() << "refresh grid: could not switch to icons";
-                QCoreApplication::exit(310); return;
+                finishSmoke(310); return;
             }
             QMetaObject::invokeMethod(this, &SmokeProbe::check, Qt::QueuedConnection);
             return;
@@ -1266,7 +1267,7 @@ void SmokeProbe::check() {
         auto* projection=qobject_cast<QAbstractItemModel*>(model);
         auto* dialog=root->findChild<QObject*>("copyDialog");
         auto* job=root->findChild<QObject*>("copyJob");
-        if (!view || !viewport || !projection || !dialog || !job) {QCoreApplication::exit(310);return;}
+        if (!view || !viewport || !projection || !dialog || !job) {finishSmoke(310);return;}
         const bool watchProbe=qEnvironmentVariableIntValue("HICS_FM_SMOKE_WATCH")==1;
         auto find=[&](const QString& suffix) {for (int i=0;i<projection->rowCount();++i) if(projection->data(projection->index(i,0),projection->roleNames().key("entryUri")).toString().endsWith(suffix)) return i;return -1;};
         auto identity=[&](int row) {return projection->data(projection->index(row,0),projection->roleNames().key("entryId")).toString();};
@@ -1277,18 +1278,18 @@ void SmokeProbe::check() {
             QKeyEvent release(QEvent::KeyRelease, code, modifiers);
             QCoreApplication::sendEvent(window, &release);
         };
-        auto frame=[&](int next) {m_refreshStage=19;m_refreshGrab=window->contentItem()->grabToImage();connect(m_refreshGrab.data(),&QQuickItemGrabResult::ready,this,[this,next]{if(!m_refreshGrab->saveToFile(m_output+".refresh-"+QString::number(next)+".png")){QCoreApplication::exit(325);return;}m_refreshGrab.clear();m_refreshStage=next;check();});};
+        auto frame=[&](int next) {m_refreshStage=19;m_refreshGrab=window->contentItem()->grabToImage();connect(m_refreshGrab.data(),&QQuickItemGrabResult::ready,this,[this,next]{if(!m_refreshGrab->saveToFile(m_output+".refresh-"+QString::number(next)+".png")){finishSmoke(325);return;}m_refreshGrab.clear();m_refreshStage=next;check();});};
         auto click=[&](const char* name) {auto* item=root->findChild<QQuickItem*>(name);if(!item || !item->isEnabled()) return false;const auto p=item->mapToScene(QPointF(item->width()/2,item->height()/2));QMouseEvent press(QEvent::MouseButtonPress,p,p,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QMouseEvent release(QEvent::MouseButtonRelease,p,p,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);return true;};
         if (!m_refreshStage) {
             if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_POLL")==1) {
-                if(model->property("watchMechanism").toString()!="polling") {QCoreApplication::exit(333);return;}
+                if(model->property("watchMechanism").toString()!="polling") {finishSmoke(333);return;}
                 // Both deadlines are 1 s. Keep the prefix alive across a real polling
                 // tick in this probe only, so stage 5 still rejects a refresh that clears it.
                 auto* expiry = view->findChild<QObject*>("typeAheadExpiry");
                 if (!expiry || expiry->property("interval").toInt() != 1000
                     || !expiry->setProperty("interval", 10000)) {
                     qWarning() << "poll probe: missing or unexpected type-ahead timer";
-                    QCoreApplication::exit(316); return;
+                    finishSmoke(316); return;
                 }
                 // The subsequent real key event must resume polling through the input observer.
                 QMetaObject::invokeMethod(model,"setWatchActivity",Q_ARG(int,3));
@@ -1305,22 +1306,22 @@ void SmokeProbe::check() {
         }
         if (m_refreshStage==19) return;
         if (m_refreshStage==1) {
-            const int row=find("/item-0060.txt");if(row<0) {QCoreApplication::exit(311);return;}
+            const int row=find("/item-0060.txt");if(row<0) {finishSmoke(311);return;}
             m_refreshCursor=identity(row);m_refreshIndex=projection->index(row,0);
             view->setProperty("currentIndex",row);QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,row),Q_ARG(int,0));view->forceActiveFocus();
             m_refreshStage=2;QKeyEvent start(QEvent::KeyPress,Qt::Key_I,Qt::NoModifier,"i");QCoreApplication::sendEvent(window,&start);QInputMethodEvent rest;rest.setCommitString("tem-0060");QCoreApplication::sendEvent(window,&rest);return;
         }
         if(model->property("refreshing").toBool() || model->property("typeAheadSearching").toBool()) return;
         if (m_refreshStage==2) {
-            if(view->property("typeAheadText").toString()!="item-0060") {QCoreApplication::exit(312);return;}
-            QQmlExpression scroll(qmlContext(viewport),viewport,"positionViewAtIndex(55, ListView.Beginning); forceLayout(); contentY += 7");scroll.evaluate();if(scroll.hasError()){qWarning()<<scroll.error();QCoreApplication::exit(313);return;}
+            if(view->property("typeAheadText").toString()!="item-0060") {finishSmoke(312);return;}
+            QQmlExpression scroll(qmlContext(viewport),viewport,"positionViewAtIndex(55, ListView.Beginning); forceLayout(); contentY += 7");scroll.evaluate();if(scroll.hasError()){qWarning()<<scroll.error();finishSmoke(313);return;}
             frame(3);return;
         }
         if(m_refreshStage==3) {
             int first=-1;const qreal y=viewport->property("contentY").toReal()+1;
             QMetaObject::invokeMethod(viewport,"indexAt",Q_RETURN_ARG(int,first),Q_ARG(qreal,1.0),Q_ARG(qreal,y));
             QQuickItem* item=nullptr;QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,item),Q_ARG(int,first));
-            if(first<0 || !item) {QCoreApplication::exit(314);return;}
+            if(first<0 || !item) {finishSmoke(314);return;}
             m_refreshAnchor=identity(first);m_refreshOffset=item->y()-viewport->property("contentY").toReal();
             if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_SORT_ANCHOR")) {
                 connect(model, SIGNAL(sortingChanged()), this, SLOT(check()), Qt::QueuedConnection);
@@ -1328,7 +1329,7 @@ void SmokeProbe::check() {
                 QMetaObject::invokeMethod(model, "sortBy", Q_ARG(int, 0), Q_ARG(bool, true));
                 return;
             }
-            QFile added(QDir::homePath()+"/!inserted.txt");if(!added.open(QIODevice::WriteOnly|QIODevice::NewOnly) || added.write("inserted")!=8 || !QFile::remove(QDir::homePath()+"/item-0090.txt")) {QCoreApplication::exit(315);return;}added.close();
+            QFile added(QDir::homePath()+"/!inserted.txt");if(!added.open(QIODevice::WriteOnly|QIODevice::NewOnly) || added.write("inserted")!=8 || !QFile::remove(QDir::homePath()+"/item-0090.txt")) {finishSmoke(315);return;}added.close();
             m_refreshStage=4;m_watchExpected=m_watchApplied+1;
             if (!watchProbe) {
                 if (qEnvironmentVariableIsSet("HICS_FM_TEST_ALT_KEYS")) {
@@ -1358,7 +1359,7 @@ void SmokeProbe::check() {
                 qWarning() << "sort anchor mismatch" << first << row << m_refreshIndex.row()
                            << view->property("currentIndex") << m_refreshOffset << item
                            << (item ? item->y() - viewport->property("contentY").toReal() : 0);
-                QCoreApplication::exit(326);
+                finishSmoke(326);
                 return;
             }
             qInfo() << "PASS: sort preserved identity, offset, persistent index and selection" << first << row;
@@ -1368,15 +1369,15 @@ void SmokeProbe::check() {
         if(m_refreshStage==5) {
             const int row=rowFor(m_refreshCursor),first=rowFor(m_refreshAnchor);
             QQuickItem* item=nullptr;QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,item),Q_ARG(int,first));
-            if(m_refreshResets || row<0 || !m_refreshIndex.isValid() || m_refreshIndex.row()!=row || view->property("currentIndex").toInt()!=row || model->property("selectedCount").toInt()!=1 || view->property("typeAheadText").toString()!="item-0060" || !item || qAbs(item->y()-viewport->property("contentY").toReal()-m_refreshOffset)>0.5 || find("/%21inserted.txt")<0 || find("/item-0090.txt")>=0) {qWarning()<<"refresh state"<<row<<first<<m_refreshResets<<m_refreshIndex.isValid()<<m_refreshIndex.row()<<model->property("selectedCount")<<view->property("currentIndex")<<view->property("typeAheadText")<<(item ? item->y()-viewport->property("contentY").toReal() : -999)<<m_refreshOffset;QCoreApplication::exit(316);return;}
+            if(m_refreshResets || row<0 || !m_refreshIndex.isValid() || m_refreshIndex.row()!=row || view->property("currentIndex").toInt()!=row || model->property("selectedCount").toInt()!=1 || view->property("typeAheadText").toString()!="item-0060" || !item || qAbs(item->y()-viewport->property("contentY").toReal()-m_refreshOffset)>0.5 || find("/%21inserted.txt")<0 || find("/item-0090.txt")>=0) {qWarning()<<"refresh state"<<row<<first<<m_refreshResets<<m_refreshIndex.isValid()<<m_refreshIndex.row()<<model->property("selectedCount")<<view->property("currentIndex")<<view->property("typeAheadText")<<(item ? item->y()-viewport->property("contentY").toReal() : -999)<<m_refreshOffset;finishSmoke(316);return;}
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_POLL") == 1) {
                 auto* expiry = view->findChild<QObject*>("typeAheadExpiry");
                 if (!expiry || !expiry->setProperty("interval", 1000)) {
-                    QCoreApplication::exit(316); return;
+                    finishSmoke(316); return;
                 }
             }
             QMetaObject::invokeMethod(view,"showContext",Q_ARG(QVariant,row),Q_ARG(QVariant,true),Q_ARG(QVariant,20),Q_ARG(QVariant,20));
-            if(!QFile::rename(QDir::homePath()+"/item-0060.txt",QDir::homePath()+"/renamed-0060.txt")){QCoreApplication::exit(337);return;}
+            if(!QFile::rename(QDir::homePath()+"/item-0060.txt",QDir::homePath()+"/renamed-0060.txt")){finishSmoke(337);return;}
             m_refreshStage=27;m_watchExpected=m_watchApplied+1;
             if(!watchProbe) QMetaObject::invokeMethod(model,"refresh");
             return;
@@ -1395,17 +1396,17 @@ void SmokeProbe::check() {
                        return shown != "renamed-0060.txt";
                    }()
                 || !selected.contains("renamed-0060.txt") || selected.contains("/item-0060.txt") || m_refreshResets){
-                QCoreApplication::exit(338);return;}
+                finishSmoke(338);return;}
             auto* menu=root->findChild<QObject*>("fileContextMenu");
-            if(!menu || !menu->property("visible").toBool() || menu->property("targetRow").toInt()!=row){qWarning()<<"rename menu"<<(menu ? menu->property("visible") : QVariant())<<(menu ? menu->property("targetRow") : QVariant())<<row;QCoreApplication::exit(341);return;}
+            if(!menu || !menu->property("visible").toBool() || menu->property("targetRow").toInt()!=row){qWarning()<<"rename menu"<<(menu ? menu->property("visible") : QVariant())<<(menu ? menu->property("targetRow") : QVariant())<<row;finishSmoke(341);return;}
             QMetaObject::invokeMethod(menu,"close");
-            if(!QFile::rename(QDir::homePath()+"/renamed-0060.txt",QDir::homePath()+"/item-0060.txt")){QCoreApplication::exit(339);return;}
+            if(!QFile::rename(QDir::homePath()+"/renamed-0060.txt",QDir::homePath()+"/item-0060.txt")){finishSmoke(339);return;}
             m_refreshStage=29;m_watchExpected=m_watchApplied+1;if(!watchProbe) QMetaObject::invokeMethod(model,"refresh");return;
         }
         if(m_refreshStage==29) {if(m_watchApplied<m_watchExpected) return;frame(30);return;}
         if(m_refreshStage==30) {
             const int row=rowFor(m_refreshCursor);
-            if(row<0 || !m_refreshIndex.isValid() || m_refreshIndex.row()!=row || view->property("currentIndex").toInt()!=row || find("/item-0060.txt")!=row || model->property("selectedCount").toInt()!=1 || m_refreshResets){QCoreApplication::exit(340);return;}
+            if(row<0 || !m_refreshIndex.isValid() || m_refreshIndex.row()!=row || view->property("currentIndex").toInt()!=row || find("/item-0060.txt")!=row || model->property("selectedCount").toInt()!=1 || m_refreshResets){finishSmoke(340);return;}
             QMetaObject::invokeMethod(view,"clearTypeAhead");
             m_refreshStage=21;QMetaObject::invokeMethod(view,"beginRename");QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);return;
         }
@@ -1413,12 +1414,12 @@ void SmokeProbe::check() {
             auto* field=root->findChild<QQuickItem*>("newFolderName");if(!field || !field->hasActiveFocus()) return;
             QMetaObject::invokeMethod(field,"selectAll");QInputMethodEvent draft;draft.setCommitString("draft-in-progress.txt");QCoreApplication::sendEvent(window,&draft);
             m_refreshStage=22;m_watchExpected=m_watchApplied+1;
-            if(watchProbe) {QFile trigger(QDir::homePath()+"/!inserted.txt");if(!trigger.open(QIODevice::WriteOnly|QIODevice::Truncate) || trigger.write("inserted")!=8){QCoreApplication::exit(332);return;}trigger.close();
+            if(watchProbe) {QFile trigger(QDir::homePath()+"/!inserted.txt");if(!trigger.open(QIODevice::WriteOnly|QIODevice::Truncate) || trigger.write("inserted")!=8){finishSmoke(332);return;}trigger.close();
                 if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_POLL")==1) {
                     // Cheap directory polling intentionally does not inspect child content.
                     QFile namespaceTrigger(QDir::homePath()+"/poll-trigger.tmp");
-                    if(!namespaceTrigger.open(QIODevice::WriteOnly|QIODevice::NewOnly)){QCoreApplication::exit(334);return;}
-                    namespaceTrigger.close();if(!namespaceTrigger.remove()){QCoreApplication::exit(335);return;}
+                    if(!namespaceTrigger.open(QIODevice::WriteOnly|QIODevice::NewOnly)){finishSmoke(334);return;}
+                    namespaceTrigger.close();if(!namespaceTrigger.remove()){finishSmoke(335);return;}
                 }
             }
             else { QMetaObject::invokeMethod(model,"refresh"); }
@@ -1428,58 +1429,58 @@ void SmokeProbe::check() {
         if(m_refreshStage==23) {
             auto* field=root->findChild<QQuickItem*>("newFolderName");
             if(!field || field->property("text").toString()!="draft-in-progress.txt" || !field->hasActiveFocus() || !view->property("newFolderEditing").toBool() || m_refreshResets) {
-                QCoreApplication::exit(326);return;
+                finishSmoke(326);return;
             }
             QFile temp(QDir::homePath()+"/replacement.tmp");
-            if(!temp.open(QIODevice::WriteOnly|QIODevice::NewOnly) || temp.write("replacement")!=11) {QCoreApplication::exit(328);return;}temp.close();
-            if(!QFile::rename(QDir::homePath()+"/item-0060.txt",QDir::homePath()+"/old.saved") || !QFile::rename(QDir::homePath()+"/replacement.tmp",QDir::homePath()+"/item-0060.txt") || !QFile::remove(QDir::homePath()+"/old.saved")) {QCoreApplication::exit(329);return;}
+            if(!temp.open(QIODevice::WriteOnly|QIODevice::NewOnly) || temp.write("replacement")!=11) {finishSmoke(328);return;}temp.close();
+            if(!QFile::rename(QDir::homePath()+"/item-0060.txt",QDir::homePath()+"/old.saved") || !QFile::rename(QDir::homePath()+"/replacement.tmp",QDir::homePath()+"/item-0060.txt") || !QFile::remove(QDir::homePath()+"/old.saved")) {finishSmoke(329);return;}
             m_refreshStage=25;m_watchExpected=m_watchApplied+1;if(!watchProbe) QMetaObject::invokeMethod(model,"refresh");return;
         }
         if(m_refreshStage==25) {if(watchProbe && m_watchApplied<m_watchExpected) return;frame(26);return;}
         if(m_refreshStage==26) {
             auto* field=root->findChild<QQuickItem*>("newFolderName");
-            if(!field || field->property("text").toString()!="draft-in-progress.txt" || !field->hasActiveFocus() || m_refreshIndex.isValid() || model->property("selectedCount").toInt()!=0 || model->property("creationError").toString()!=hics_message(QStringLiteral("rename_draft_stale"))) {QCoreApplication::exit(330);return;}
-            key(Qt::Key_Return);if(model->property("creatingDirectory").toBool() || !view->property("newFolderEditing").toBool()) {QCoreApplication::exit(331);return;}
+            if(!field || field->property("text").toString()!="draft-in-progress.txt" || !field->hasActiveFocus() || m_refreshIndex.isValid() || model->property("selectedCount").toInt()!=0 || model->property("creationError").toString()!=hics_message(QStringLiteral("rename_draft_stale"))) {finishSmoke(330);return;}
+            key(Qt::Key_Return);if(model->property("creatingDirectory").toBool() || !view->property("newFolderEditing").toBool()) {finishSmoke(331);return;}
             m_refreshStage=24;key(Qt::Key_Escape);
             const int row=find("/file2.txt");m_refreshIndex=projection->index(row,0);m_refreshCursor=identity(row);view->setProperty("currentIndex",row);QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,row),Q_ARG(int,0));
             QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);return;
         }
         if(m_refreshStage==24) {
-            if(view->property("newFolderEditing").toBool()) {QCoreApplication::exit(327);return;}
-            if(!QDir().rename(QDir::homePath(),QDir::homePath()+"-offline")) {QCoreApplication::exit(317);return;}
+            if(view->property("newFolderEditing").toBool()) {finishSmoke(327);return;}
+            if(!QDir().rename(QDir::homePath(),QDir::homePath()+"-offline")) {finishSmoke(317);return;}
             m_refreshStage=6;if(!watchProbe) QMetaObject::invokeMethod(model,"refresh");return;
         }
         if(m_refreshStage==6) {
             if(watchProbe && model->property("error").toString().isEmpty()) return;
-            if(model->property("error").toString().isEmpty() || !m_refreshIndex.isValid() || model->property("selectedCount").toInt()!=1 || projection->rowCount()!=m_expected) {QCoreApplication::exit(318);return;}
-            if(!QDir().rename(QDir::homePath()+"-offline",QDir::homePath())) {QCoreApplication::exit(319);return;}
-            if(watchProbe && model->property("watchMechanism").toString()!="polling") {QCoreApplication::exit(336);return;}
+            if(model->property("error").toString().isEmpty() || !m_refreshIndex.isValid() || model->property("selectedCount").toInt()!=1 || projection->rowCount()!=m_expected) {finishSmoke(318);return;}
+            if(!QDir().rename(QDir::homePath()+"-offline",QDir::homePath())) {finishSmoke(319);return;}
+            if(watchProbe && model->property("watchMechanism").toString()!="polling") {finishSmoke(336);return;}
             m_refreshStage=7;if(!watchProbe) QMetaObject::invokeMethod(model,"refresh");return;
         }
         if(m_refreshStage==7) {
             if(watchProbe && (!model->property("watching").toBool() || !model->property("error").toString().isEmpty())) return;
-            if(!model->property("error").toString().isEmpty() || m_refreshResets) {QCoreApplication::exit(320);return;}
+            if(!model->property("error").toString().isEmpty() || m_refreshResets) {finishSmoke(320);return;}
             const int row=find("/file2.txt");m_refreshCursor=identity(row);view->setProperty("currentIndex",row);QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,row),Q_ARG(int,0));view->forceActiveFocus();
-            m_refreshStage=8;if(!click("copyToButton")){QCoreApplication::exit(321);return;}QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);return;
+            m_refreshStage=8;if(!click("copyToButton")){finishSmoke(321);return;}QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);return;
         }
         if(m_refreshStage==8) {
             auto* destination=root->findChild<QObject*>("copyDestinationModel");if(!destination || destination->property("busy").toBool()) return;
             frame(9);return;
         }
         if(m_refreshStage==9) {
-            if(!click("copyKeepBoth") || !click("copyStart")){QCoreApplication::exit(322);return;}
+            if(!click("copyKeepBoth") || !click("copyStart")){finishSmoke(322);return;}
             m_refreshStage=10;connect(job,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);return;
         }
         if(m_refreshStage==10) {
             if(job->property("busy").toBool()) return;
             if(find("/file2%20%282%29.txt")<0 && find("/file2%20(2).txt")<0) return;
             const int row=rowFor(m_refreshCursor);
-            if(m_refreshResets || row<0 || model->property("selectedCount").toInt()!=1 || projection->rowCount()!=m_expected+1) {QCoreApplication::exit(323);return;}
+            if(m_refreshResets || row<0 || model->property("selectedCount").toInt()!=1 || projection->rowCount()!=m_expected+1) {finishSmoke(323);return;}
             ++m_expected;m_refreshStage=11;connect(dialog,SIGNAL(closed()),this,SLOT(check()),Qt::QueuedConnection);key(Qt::Key_Escape);return;
         }
         if(m_refreshStage==11) {
             if(dialog->property("visible").toBool()) return;
-            if(!view->hasActiveFocus()) {QCoreApplication::exit(324);return;}
+            if(!view->hasActiveFocus()) {finishSmoke(324);return;}
             m_refreshStage=20;
         }
     }
@@ -1491,31 +1492,31 @@ void SmokeProbe::check() {
         if (!window->isActive()) return;
         auto* reader = qobject_cast<WaylandClipboardReader*>(m_engine.rootContext()->contextProperty("fileClipboardReader").value<QObject*>());
         auto* projection=qobject_cast<QAbstractItemModel*>(model);
-        if (!reader || !projection) { QCoreApplication::exit(246);return; }
+        if (!reader || !projection) { finishSmoke(246);return; }
         QStringList expected;
         for (int i=0;i<projection->rowCount();++i) expected.append(projection->data(projection->index(i,0),FolderModelShim::UriRole).toString());
         connect(reader,&WaylandClipboardReader::failed,this,[](const QString& error) {
-            qWarning() << "native clipboard read failed:" << error;QCoreApplication::exit(247);
+            qWarning() << "native clipboard read failed:" << error;finishSmoke(247);
         });
         connect(reader,&WaylandClipboardReader::ready,this,[this,expected](const QStringList& uris,bool cut) {
-            if (uris!=expected || cut) { qWarning() << "native clipboard payload mismatch" << uris.size() << cut;QCoreApplication::exit(248);return; }
+            if (uris!=expected || cut) { qWarning() << "native clipboard payload mismatch" << uris.size() << cut;finishSmoke(248);return; }
             std::fprintf(stderr,"PASS: native Wayland pending Copy -> sync -> owned snapshot\n");
             m_nativeClipboardStage=2;QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);
         });
         m_nativeClipboardStage=1;
         QMetaObject::invokeMethod(model,"selectAll");QMetaObject::invokeMethod(model,"copySelectionFiles");
         if (!model->property("clipboardBusy").toBool() || !ClipboardIntentTracker::instance().pending() || !reader->read() || !reader->busy()) {
-            QCoreApplication::exit(249);return;
+            finishSmoke(249);return;
         }
         return;
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_WARNINGS") == 1 && m_warningStage < 5) {
         auto* dialog = root->findChild<QObject*>("recoveryDialog");
         auto* recovery = root->findChild<QObject*>("recoveryModel");
-        if (!dialog || !recovery) { QCoreApplication::exit(220); return; }
+        if (!dialog || !recovery) { finishSmoke(220); return; }
         auto frame = [&] {
             m_warningGrab = window->contentItem()->grabToImage();
-            if (!m_warningGrab) { QCoreApplication::exit(221); return; }
+            if (!m_warningGrab) { finishSmoke(221); return; }
             connect(m_warningGrab.data(), &QQuickItemGrabResult::ready, this, &SmokeProbe::check);
         };
         if (m_warningStage == 0) {
@@ -1527,12 +1528,12 @@ void SmokeProbe::check() {
             m_warningStage = 5; frame(); return;
         }
         if (recovery->property("busy").toBool()) return;
-        if (!recovery->property("error").toString().isEmpty()) { QCoreApplication::exit(222); return; }
+        if (!recovery->property("error").toString().isEmpty()) { finishSmoke(222); return; }
         if (recovery->property("warnings").toString().isEmpty()) { frame(); return; }
-        if (recovery->property("entries").toString() != "[]" || !recovery->property("warnings").toString().contains("01D39ZY06FGSCTVN4T2V9PKHFZ")) { QCoreApplication::exit(223); return; }
+        if (recovery->property("entries").toString() != "[]" || !recovery->property("warnings").toString().contains("01D39ZY06FGSCTVN4T2V9PKHFZ")) { finishSmoke(223); return; }
         auto* scroll = root->findChild<QObject*>("recoveryScroll");
         auto* viewport = scroll ? qobject_cast<QQuickItem*>(scroll->property("contentItem").value<QObject*>()) : nullptr;
-        if (!viewport) { QCoreApplication::exit(224); return; }
+        if (!viewport) { finishSmoke(224); return; }
         if (m_warningStage == 1) { m_warningStage = 2; frame(); return; }
         if (m_warningStage == 2) {
             if (!m_warningGrab || m_warningGrab->image().isNull()) return;
@@ -1545,9 +1546,9 @@ void SmokeProbe::check() {
             auto* reasons = content ? findReasons(content) : nullptr;
             if (!reasons) { frame(); return; }
             const auto text = reasons->property("text").toString();
-            if (!text.contains("SELinux") || !text.contains("capabilities") || reasons->width() <= 0 || !m_warningGrab->saveToFile(m_output + ".warnings.png")) { QCoreApplication::exit(225); return; }
+            if (!text.contains("SELinux") || !text.contains("capabilities") || reasons->width() <= 0 || !m_warningGrab->saveToFile(m_output + ".warnings.png")) { finishSmoke(225); return; }
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW") == 1) {
-                if (viewport->property("contentHeight").toDouble() <= viewport->height()) { QCoreApplication::exit(226); return; }
+                if (viewport->property("contentHeight").toDouble() <= viewport->height()) { finishSmoke(226); return; }
                 connect(viewport, SIGNAL(contentYChanged()), this, SLOT(check()), Qt::QueuedConnection);
                 const auto point = viewport->mapToScene(QPointF(viewport->width()/2, viewport->height()/2));
                 QWheelEvent wheel(point, point, QPoint(0,-240), QPoint(0,-360), Qt::NoButton, Qt::NoModifier, Qt::ScrollUpdate, false);
@@ -1570,7 +1571,7 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BLOB") == 1 && m_blobStage != 4) {
         auto* fixture = root->findChild<QQuickItem*>("blobFixture");
         auto* window = qobject_cast<QQuickWindow*>(root);
-        if (!fixture || !window) { QCoreApplication::exit(430); return; }
+        if (!fixture || !window) { finishSmoke(430); return; }
         if (m_blobStage == 0) {
             if (!root->property("fontsReady").toBool() || fixture->width() < 10) return;
             m_blobStage = 1;
@@ -1587,12 +1588,12 @@ void SmokeProbe::check() {
                 m_blobStage = 2;
             }
             m_blobGrab = fixture->grabToImage();
-            if (!m_blobGrab) { QCoreApplication::exit(431); return; }
+            if (!m_blobGrab) { finishSmoke(431); return; }
             connect(m_blobGrab.data(), &QQuickItemGrabResult::ready, this, [this, fixture, window, shaderPath] {
                 const QImage image = m_blobGrab->image().convertToFormat(QImage::Format_ARGB32);
                 m_blobGrab.clear();
                 if (image.isNull() || !image.save(m_output + ".blob.png")) {
-                    QCoreApplication::exit(432); return;
+                    finishSmoke(432); return;
                 }
                 if (shaderPath) {
                     // Frames are straight RGB: the fixture's transparent background makes
@@ -1609,18 +1610,18 @@ void SmokeProbe::check() {
                     // Frames are straight-RGB: theme surface ~25, membrane fill ~49.
                     const int cx = image.width() / 2;
                     const int fill = alphaAt(cx, 48);
-                    if (fill < kFill) { qWarning() << "blob: plate not filled" << fill; QCoreApplication::exit(433); return; }
-                    if (alphaAt(60, 120) < kFill) { qWarning() << "blob: first island not filled"; QCoreApplication::exit(434); return; }
-                    if (alphaAt(180, 120) < kFill) { qWarning() << "blob: second island not filled"; QCoreApplication::exit(442); return; }
+                    if (fill < kFill) { qWarning() << "blob: plate not filled" << fill; finishSmoke(433); return; }
+                    if (alphaAt(60, 120) < kFill) { qWarning() << "blob: first island not filled"; finishSmoke(434); return; }
+                    if (alphaAt(180, 120) < kFill) { qWarning() << "blob: second island not filled"; finishSmoke(442); return; }
                     // Corner fillet: (16,16) is the plate's outer corner and stays clear,
                     // while the straight edges of the same plate are filled.
-                    if (alphaAt(16, 16) >= fill) { qWarning() << "blob: plate corner not rounded" << alphaAt(16, 16); QCoreApplication::exit(437); return; }
-                    if (alphaAt(cx, 18) < kFill || alphaAt(17, 48) < kFill) { qWarning() << "blob: plate edge not filled"; QCoreApplication::exit(443); return; }
+                    if (alphaAt(16, 16) >= fill) { qWarning() << "blob: plate corner not rounded" << alphaAt(16, 16); finishSmoke(437); return; }
+                    if (alphaAt(cx, 18) < kFill || alphaAt(17, 48) < kFill) { qWarning() << "blob: plate edge not filled"; finishSmoke(443); return; }
                     // Outside every shape nobody paints.
-                    if (alphaAt(160, 165) >= fill) { qWarning() << "blob: membrane leaked below the shapes"; QCoreApplication::exit(440); return; }
+                    if (alphaAt(160, 165) >= fill) { qWarning() << "blob: membrane leaked below the shapes"; finishSmoke(440); return; }
                     auto* blob = qobject_cast<QObject*>(fixture);
                     const int shapes = blob ? blob->property("shapeCount").toInt() : 0;
-                    if (shapes < 3 || shapes > 16) { qWarning() << "blob: shape budget" << shapes; QCoreApplication::exit(438); return; }
+                    if (shapes < 3 || shapes > 16) { qWarning() << "blob: shape budget" << shapes; finishSmoke(438); return; }
                     std::fprintf(stderr, "PASS: SDF membrane merged %d shapes with bridged fillets and rounded corners\n", shapes);
                 }
                 m_blobStage = 4;
@@ -1639,7 +1640,7 @@ void SmokeProbe::check() {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* menu = root->findChild<QObject*>("fileContextMenu");
         auto* window = qobject_cast<QQuickWindow*>(root);
-        if (!view || !folder || !menu || !window) { QCoreApplication::exit(450); return; }
+        if (!view || !folder || !menu || !window) { finishSmoke(450); return; }
         if (m_menuShotStage == 0) {
             // The real probe drives the menu through the FileView popup hook; the smoke
             // context menu is the same HicsMenu instance.
@@ -1666,16 +1667,16 @@ void SmokeProbe::check() {
                 // Retry a few frames: the window may still be polishing its first frame.
                 if (m_menuRetries++ < 40) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
                 qWarning() << "menu shot: menu did not open";
-                QCoreApplication::exit(451); return;
+                finishSmoke(451); return;
             }
             // The popup lives in the window overlay; capture the whole window so the
             // resulting frame shows the menu in its real place.
             m_menuGrab = window->contentItem()->grabToImage();
-            if (!m_menuGrab) { QCoreApplication::exit(453); return; }
+            if (!m_menuGrab) { finishSmoke(453); return; }
             connect(m_menuGrab.data(), &QQuickItemGrabResult::ready, this, [this, window] {
                 const QImage image = m_menuGrab->image().convertToFormat(QImage::Format_ARGB32);
                 m_menuGrab.clear();
-                if (image.isNull() || !image.save(m_output)) { QCoreApplication::exit(454); return; }
+                if (image.isNull() || !image.save(m_output)) { finishSmoke(454); return; }
                 // The plate fills the menu: sample the middle and the rounded corner.
                 const int cx = image.width() / 2;
                 const int cy = image.height() / 2;
@@ -1687,7 +1688,7 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "menu plate %dx%d centre=%d\n", image.width(), image.height(), sum / 17);
                 m_menuShotStage = 2;
                 m_grab = window->contentItem()->grabToImage();
-                if (!m_grab) { QCoreApplication::exit(455); return; }
+                if (!m_grab) { finishSmoke(455); return; }
                 connect(m_grab.data(), &QQuickItemGrabResult::ready, this, &SmokeProbe::check);
                 return;
             });
@@ -1703,7 +1704,7 @@ void SmokeProbe::check() {
         auto* panel = root->findChild<QObject*>("trashPanel");
         auto* conflict = root->findChild<QObject*>("trashRestoreConflict");
         auto* list = root->findChild<QQuickItem*>("trashPanelList");
-        if (!panel || !list || !conflict) { QCoreApplication::exit(474); return; }
+        if (!panel || !list || !conflict) { finishSmoke(474); return; }
         if (m_trashStage == 0) {
             m_trashStage = 1;
             QMetaObject::invokeMethod(root->findChild<QObject*>("trashButton"), "click");
@@ -1718,11 +1719,11 @@ void SmokeProbe::check() {
             QQmlExpression original(qmlContext(row), row, "modelData.original");
             if (original.evaluate().toString() != QDir::homePath()+"/file2.txt") {
                 qWarning() << "not the isolated restore fixture";
-                QCoreApplication::exit(476); return;
+                finishSmoke(476); return;
             }
             m_trashStage = 2;
             if (!restore->isVisible() || restore->width() <= 0 || restore->property("symbol").toString() != "undo") {
-                QCoreApplication::exit(478); return;
+                finishSmoke(478); return;
             }
             const auto pos = restore->mapToScene(QPointF(restore->width()/2, restore->height()/2));
             QMouseEvent move(QEvent::MouseMove, pos, pos, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
@@ -1733,7 +1734,7 @@ void SmokeProbe::check() {
         }
         if (m_trashStage == 2) {
             if (!conflict->property("opened").toBool()) return;
-            if (QFileInfo::exists(QDir::homePath()+"/file2 (restored).txt")) { QCoreApplication::exit(475); return; }
+            if (QFileInfo::exists(QDir::homePath()+"/file2 (restored).txt")) { finishSmoke(475); return; }
             m_trashStage = 3;
             QMetaObject::invokeMethod(root->findChild<QObject*>("trashRestoreAlternative"), "click");
             return;
@@ -1746,7 +1747,7 @@ void SmokeProbe::check() {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* view = root->findChild<QQuickItem*>("folderView");
         auto* window = qobject_cast<QQuickWindow*>(root);
-        if (!folder || !view || !window) { QCoreApplication::exit(460); return; }
+        if (!folder || !view || !window) { finishSmoke(460); return; }
         auto sendKey = [&](int key, Qt::KeyboardModifiers modifiers) {
             QKeyEvent press(QEvent::KeyPress, key, modifiers);
             QCoreApplication::sendEvent(window, &press);
@@ -1776,7 +1777,7 @@ void SmokeProbe::check() {
                     if (!ok) {
                         qWarning() << "Vim" << step << "mode" << mode() << "cursor" << view->property("cursorRow")
                                    << "selection" << folder->property("selectedCount") << window->activeFocusItem();
-                        QCoreApplication::exit(468);
+                        finishSmoke(468);
                     }
                     return ok;
                 };
@@ -1810,11 +1811,11 @@ void SmokeProbe::check() {
             auto* undo = root->findChild<QObject*>("batchRenameModel");
             if (!undo || !undo->property("error").toString().isEmpty()) {
                 qWarning()<<"trash undo failed"<<(undo ? undo->property("error") : QVariant());
-                QCoreApplication::exit(691); return;
+                finishSmoke(691); return;
             }
             if (undo->property("busy").toBool() || undo->property("canUndo").toBool()
                 || folder->property("count").toInt()!=m_expected) {
-                if (++m_trashRetries > 200) { QCoreApplication::exit(692);return; }
+                if (++m_trashRetries > 200) { finishSmoke(692);return; }
                 QTimer::singleShot(40,this,&SmokeProbe::check);return;
             }
             m_trashStage=5;
@@ -1826,25 +1827,25 @@ void SmokeProbe::check() {
             if (folder->property("trashing").toBool()) {
                 if (m_trashRetries++ < 200) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
                 qWarning() << "trash probe: delete never finished";
-                QCoreApplication::exit(461); return;
+                finishSmoke(461); return;
             }
             const auto error = folder->property("trashError").toString();
-            if (!error.isEmpty()) { qWarning() << "trash probe:" << error; QCoreApplication::exit(462); return; }
+            if (!error.isEmpty()) { qWarning() << "trash probe:" << error; finishSmoke(462); return; }
             if (folder->property("count").toInt() != m_expected - 1) {
                 qWarning() << "trash probe: row count" << folder->property("count").toInt();
-                QCoreApplication::exit(463); return;
+                finishSmoke(463); return;
             }
             bool successorSelected = false;
             if (!QMetaObject::invokeMethod(folder,"isRowSelected",Q_RETURN_ARG(bool,successorSelected),Q_ARG(int,1))
                 || !successorSelected || folder->property("selectedCount").toInt()!=1) {
                 qWarning()<<"missing successor after delete"<<m_trashStage<<folder->property("selectedCount");
-                QCoreApplication::exit(471);return;
+                finishSmoke(471);return;
             }
             std::fprintf(stderr, "PASS: Delete moved the selection to the freedesktop trash\n");
             if (qEnvironmentVariableIntValue("HICS_FM_TEST_TRASH_UNDO")==1) {
                 auto* undo=root->findChild<QObject*>("batchRenameModel");
                 if (!undo || !undo->property("canUndo").toBool()) {
-                    if (++m_trashRetries > 200) {QCoreApplication::exit(693);return;}
+                    if (++m_trashRetries > 200) {finishSmoke(693);return;}
                     QTimer::singleShot(40,this,&SmokeProbe::check);return;
                 }
                 m_trashStage=-2;
@@ -1866,16 +1867,16 @@ void SmokeProbe::check() {
         }
         if (m_trashStage == 2) {
             auto* dialog = root->findChild<QObject*>("permanentDeleteDialog");
-            if (!dialog) { QCoreApplication::exit(464); return; }
+            if (!dialog) { finishSmoke(464); return; }
             if (!dialog->property("opened").toBool()) {
                 if (m_trashRetries++ < 40) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
                 qWarning() << "trash probe: confirmation dialog did not open";
-                QCoreApplication::exit(465); return;
+                finishSmoke(465); return;
             }
             auto* summary=dialog->findChild<QQuickItem*>("permanentDeleteSummary");
             if (!summary || !summary->isVisible() || !summary->property("text").toString().contains("file10.txt")) {
                 qWarning()<<"missing permanent deletion name"<<dialog->property("summary");
-                QCoreApplication::exit(472);return;
+                finishSmoke(472);return;
             }
             // Exercise the long-list presentation only. Restore the original
             // names and never modify the captured operation payload.
@@ -1887,23 +1888,23 @@ void SmokeProbe::check() {
             dialog->setProperty("names",originalNames);
             if (!complete || dialog->property("sourcesJson")!=payload || dialog->property("count").toInt()!=1) {
                 qWarning()<<"permanent delete overflow or captured intent changed";
-                QCoreApplication::exit(473);return;
+                finishSmoke(473);return;
             }
             // Nothing may be deleted until the confirm button is pressed.
             if (folder->property("count").toInt() != m_expected - 1) {
                 qWarning() << "trash probe: dialog already deleted something";
-                QCoreApplication::exit(466); return;
+                finishSmoke(466); return;
             }
             auto* confirm = root->findChild<QQuickItem*>("permanentDeleteConfirm");
-            if (!confirm || !confirm->isVisible()) { QCoreApplication::exit(467); return; }
+            if (!confirm || !confirm->isVisible()) { finishSmoke(467); return; }
             auto* cancel = root->findChild<QQuickItem*>("permanentDeleteCancel");
-            if (!cancel || !cancel->hasActiveFocus()) {qWarning()<<"permanent delete default"<<window->activeFocusItem(); QCoreApplication::exit(470);return;}
+            if (!cancel || !cancel->hasActiveFocus()) {qWarning()<<"permanent delete default"<<window->activeFocusItem(); finishSmoke(470);return;}
             confirm->forceActiveFocus();
             for (const int code : {Qt::Key_Return,Qt::Key_Enter}) {
                 QKeyEvent down(QEvent::KeyPress,code,Qt::NoModifier),up(QEvent::KeyRelease,code,Qt::NoModifier);
                 QCoreApplication::sendEvent(window,&down);
                 QCoreApplication::sendEvent(window,&up);
-                if (!down.isAccepted() || !dialog->property("visible").toBool()) { QCoreApplication::exit(471);return; }
+                if (!down.isAccepted() || !dialog->property("visible").toBool()) { finishSmoke(471);return; }
             }
             qInfo()<<"PASS permanent delete defaults to Cancel and rejects both Enter keys on confirm";
             const auto point = confirm->mapToScene(QPointF(confirm->width() / 2, confirm->height() / 2));
@@ -1920,39 +1921,39 @@ void SmokeProbe::check() {
         if (m_trashStage == 3) {
             if (folder->property("trashing").toBool()) {
                 if (m_trashRetries++ < 200) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
-                QCoreApplication::exit(468); return;
+                finishSmoke(468); return;
             }
             if (folder->property("count").toInt() != m_expected - 2) {
                 qWarning() << "trash probe: count after permanent delete" << folder->property("count").toInt()
                            << "error" << folder->property("trashError");
-                QCoreApplication::exit(469); return;
+                finishSmoke(469); return;
             }
             bool successorSelected = false;
             if (!QMetaObject::invokeMethod(folder,"isRowSelected",Q_RETURN_ARG(bool,successorSelected),Q_ARG(int,0))
                 || !successorSelected || folder->property("selectedCount").toInt()!=1) {
                 qWarning()<<"missing successor after delete"<<m_trashStage<<folder->property("selectedCount");
-                QCoreApplication::exit(471);return;
+                finishSmoke(471);return;
             }
             auto* totals=root->findChild<QQuickItem*>("mutationSummary");
             if (!totals || !totals->isVisible() || folder->property("trashProcessed").toInt()!=1
                 || folder->property("trashDone").toInt()!=1 || !totals->property("text").toString().contains("1")) {
-                qWarning()<<"missing mutation counters"; QCoreApplication::exit(471); return;
+                qWarning()<<"missing mutation counters"; finishSmoke(471); return;
             }
             std::fprintf(stderr, "PASS: confirmed permanent deletion removed the file\n");
             m_trashStage = 4;
             auto* button = root->findChild<QQuickItem*>("trashButton");
-            if (!button || !QMetaObject::invokeMethod(button, "click")) { QCoreApplication::exit(470); return; }
+            if (!button || !QMetaObject::invokeMethod(button, "click")) { finishSmoke(470); return; }
         }
         if (m_trashStage == -1) {
             auto* trash = root->findChild<QObject*>("trashModel");
-            if (!trash) { QCoreApplication::exit(680); return; }
+            if (!trash) { finishSmoke(680); return; }
             if (trash->property("busy").toBool()) {
                 QTimer::singleShot(40, this, &SmokeProbe::check);
                 return;
             }
             if (!trash->property("error").toString().isEmpty() || trash->property("count").toInt() != 0) {
                 qWarning()<<"purge failed"<<trash->property("error")<<trash->property("count");
-                QCoreApplication::exit(681); return;
+                finishSmoke(681); return;
             }
             m_trashStage = 5;
             QMetaObject::invokeMethod(this, &SmokeProbe::check, Qt::QueuedConnection);
@@ -1965,20 +1966,20 @@ void SmokeProbe::check() {
             auto* trash = root->findChild<QObject*>("trashModel");
             if (!trash || trash->metaObject()->indexOfMethod("emptyAll()") < 0
                 || trash->metaObject()->indexOfMethod("restoreWithAlternative(QString)") < 0) {
-                QCoreApplication::exit(477); return;
+                finishSmoke(477); return;
             }
-            if (!panel || !empty || !confirm) { QCoreApplication::exit(471); return; }
+            if (!panel || !empty || !confirm) { finishSmoke(471); return; }
             if (!panel->property("opened").toBool() || !empty->isEnabled()) {
                 QTimer::singleShot(40, this, &SmokeProbe::check);
                 return;
             }
             if (trash->property("count").toInt() != 1) {
                 qWarning() << "private trash fixture should expose only its own entry";
-                QCoreApplication::exit(477); return;
+                finishSmoke(477); return;
             }
             if (!confirm->property("visible").toBool()) {
                 if (!QMetaObject::invokeMethod(empty, "click") || !confirm->property("visible").toBool()) {
-                    QCoreApplication::exit(472);
+                    finishSmoke(472);
                     return;
                 }
             }
@@ -1988,20 +1989,20 @@ void SmokeProbe::check() {
             }
             auto* clear = root->findChild<QQuickItem*>("trashEmptyConfirmButton");
             if (!clear || clear->hasActiveFocus() || empty->property("symbol").toString() != "delete_forever") {
-                QCoreApplication::exit(473);
+                finishSmoke(473);
                 return;
             }
             auto* cancel = root->findChild<QQuickItem*>("trashEmptyCancel");
-            if (!cancel || !cancel->hasActiveFocus()) {QCoreApplication::exit(478);return;}
+            if (!cancel || !cancel->hasActiveFocus()) {finishSmoke(478);return;}
             clear->forceActiveFocus();
             sendKey(Qt::Key_Return,Qt::NoModifier);
             sendKey(Qt::Key_Enter,Qt::NoModifier);
-            if (!confirm->property("opened").toBool()) { QCoreApplication::exit(479);return; }
+            if (!confirm->property("opened").toBool()) { finishSmoke(479);return; }
             m_trashStage = 5;
             qInfo() << "PASS: empty trash requires confirmation with safe default focus";
             if (qEnvironmentVariableIntValue("HICS_FM_TEST_PURGE") == 1) {
                 m_trashStage = -1;
-                if (!QMetaObject::invokeMethod(clear, "click")) { QCoreApplication::exit(682); return; }
+                if (!QMetaObject::invokeMethod(clear, "click")) { finishSmoke(682); return; }
             }
             QMetaObject::invokeMethod(this, &SmokeProbe::check, Qt::QueuedConnection);
             return;
@@ -2012,7 +2013,7 @@ void SmokeProbe::check() {
     // touching the source, and clearing restores it exactly.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_FILTER") && m_filterStage < 4) {
         auto* folder = root->findChild<QObject*>("folderModel");
-        if (!folder) { QCoreApplication::exit(540); return; }
+        if (!folder) { finishSmoke(540); return; }
         if (m_filterStage == 0) {
             if (folder->property("busy").toBool() || folder->property("count").toInt() != m_expected)
                 return;
@@ -2023,7 +2024,7 @@ void SmokeProbe::check() {
                 if (m_filterBaseline != 0) {
                     std::fprintf(stderr, "filter probe: row count moved from %d to %d\n",
                         m_filterBaseline, full);
-                    QCoreApplication::exit(546); return;
+                    finishSmoke(546); return;
                 }
                 m_filterBaseline = full;
             }
@@ -2036,29 +2037,29 @@ void SmokeProbe::check() {
                 !resultCount->property("text").toString().contains(QString::number(narrowed)) ||
                 !resultCount->property("text").toString().contains(QString::number(full))) {
                 qWarning()<<"filter count mismatch"<<(resultCount ? resultCount->property("text") : QVariant())<<narrowed<<full<<folder->property("filterCandidateCount");
-                QCoreApplication::exit(541);return;
+                finishSmoke(541);return;
             }
             if (narrowed >= full || narrowed == 0) {
                 std::fprintf(stderr, "filter probe: the needle did not narrow the list\n");
-                QCoreApplication::exit(541); return;
+                finishSmoke(541); return;
             }
             // The escaping needle must be a literal, not a wildcard (REQ-SEARCH-001).
             QMetaObject::invokeMethod(folder, "setFilter",
                 Q_ARG(QString, QStringLiteral("file*")), Q_ARG(int, 0), Q_ARG(bool, false));
             if (folder->property("count").toInt() != 0) {
                 std::fprintf(stderr, "filter probe: '*' was treated as a wildcard in plain mode\n");
-                QCoreApplication::exit(542); return;
+                finishSmoke(542); return;
             }
             auto* bar = root->findChild<QQuickItem*>("filterBar");
             auto* errorLabel = bar ? bar->findChild<QQuickItem*>("filterError") : nullptr;
             if (!bar || !errorLabel || !QMetaObject::invokeMethod(bar, "open")) {
-                QCoreApplication::exit(543); return;
+                finishSmoke(543); return;
             }
             std::fprintf(stderr, "FILTER_IO_BEGIN\n");
             QMetaObject::invokeMethod(folder, "setFilter", Q_ARG(QString, QStringLiteral("file[2].txt")),
                                       Q_ARG(int, 1), Q_ARG(bool, false));
             if (folder->property("count").toInt()!=1 || !folder->property("filterError").toString().isEmpty()) {
-                QCoreApplication::exit(543); return;
+                finishSmoke(543); return;
             }
             for (int mode : {1, 2}) {
                 QMetaObject::invokeMethod(folder, "setFilter", Q_ARG(QString, QStringLiteral("file[")),
@@ -2067,13 +2068,13 @@ void SmokeProbe::check() {
                     || errorLabel->property("text").toString().isEmpty()
                     || errorLabel->property("text") != folder->property("filterError")) {
                     qWarning() << "filter draft lost results or visible error" << mode;
-                    QCoreApplication::exit(543); return;
+                    finishSmoke(543); return;
                 }
             }
             QMetaObject::invokeMethod(folder, "setFilter",
                 Q_ARG(QString, QStringLiteral("^file(2|10)[.]txt$")), Q_ARG(int, 2), Q_ARG(bool, false));
             if (folder->property("count").toInt()!=2 || errorLabel->isVisible()) {
-                qWarning() << "regex filter failed to recover"; QCoreApplication::exit(543); return;
+                qWarning() << "regex filter failed to recover"; finishSmoke(543); return;
             }
             std::fprintf(stderr, "FILTER_IO_END\n");
             QMetaObject::invokeMethod(folder, "clearFilter");
@@ -2082,11 +2083,11 @@ void SmokeProbe::check() {
             if (folder->property("count").toInt() != m_filterBaseline) {
                 std::fprintf(stderr, "filter probe: clearing restored %d rows, expected %d\n",
                     folder->property("count").toInt(), m_filterBaseline);
-                QCoreApplication::exit(544); return;
+                finishSmoke(544); return;
             }
             if (!folder->property("filterError").toString().isEmpty()) {
                 std::fprintf(stderr, "filter probe: a cleared filter kept its error\n");
-                QCoreApplication::exit(545); return;
+                finishSmoke(545); return;
             }
             // Range syntax (spec §3.2): a size bound must select by size, not by name.
             QMetaObject::invokeMethod(folder, "setFilter",
@@ -2098,7 +2099,7 @@ void SmokeProbe::check() {
             std::fprintf(stderr, "filter: size>0=%d size>100M=%d\n", sized, huge);
             if (sized == 0 || huge != 0) {
                 std::fprintf(stderr, "filter probe: a size bound did not filter by size\n");
-                QCoreApplication::exit(547); return;
+                finishSmoke(547); return;
             }
             // `type:` selects by class, not by name.
             QMetaObject::invokeMethod(folder, "setFilter",
@@ -2110,12 +2111,12 @@ void SmokeProbe::check() {
             std::fprintf(stderr, "filter: type:dir=%d type:file=%d\n", dirs, files);
             if (dirs + files != m_filterBaseline || dirs == 0 || files == 0) {
                 std::fprintf(stderr, "filter probe: type: did not split directories and files\n");
-                QCoreApplication::exit(549); return;
+                finishSmoke(549); return;
             }
             QMetaObject::invokeMethod(folder, "clearFilter");
             if (folder->property("count").toInt() != m_filterBaseline) {
                 std::fprintf(stderr, "filter probe: clearing after a size bound failed\n");
-                QCoreApplication::exit(548); return;
+                finishSmoke(548); return;
             }
             // A query that does not parse must reach the interface with the range it
             // rejected (REQ-SEARCH-002): the model publishes byte-accurate UTF-16 offsets,
@@ -2126,7 +2127,7 @@ void SmokeProbe::check() {
             auto* wash = filterBar ? filterBar->findChild<QObject*>("filterErrorRange") : nullptr;
             if (!needleItem || !wash) {
                 std::fprintf(stderr, "filter probe: the bar has no needle or no error range\n");
-                QCoreApplication::exit(900); return;
+                finishSmoke(900); return;
             }
             const QString badQuery = QStringLiteral("size:>10QQ");
             needleItem->setProperty("text", badQuery);
@@ -2138,7 +2139,7 @@ void SmokeProbe::check() {
                 qPrintable(spanError), spanStart, spanLength);
             if (spanError.isEmpty() || badQuery.mid(spanStart, spanLength) != QStringLiteral(">10QQ")) {
                 std::fprintf(stderr, "filter probe: the parse error did not carry its range\n");
-                QCoreApplication::exit(901); return;
+                finishSmoke(901); return;
             }
             std::fprintf(stderr, "filter: range marked x=%f width=%f\n",
                 wash->property("x").toDouble(), wash->property("width").toDouble());
@@ -2147,7 +2148,7 @@ void SmokeProbe::check() {
             // range — a range that resolved to zero width would be.
             if (wash->property("width").toDouble() <= 0.0 || wash->property("height").toDouble() <= 0.0) {
                 std::fprintf(stderr, "filter probe: the rejected range is not marked in the bar\n");
-                QCoreApplication::exit(902); return;
+                finishSmoke(902); return;
             }
             // The same needle with non-ASCII text before the operator: the offsets are
             // UTF-16 units of the string, so the marked slice must still be the operator.
@@ -2160,7 +2161,7 @@ void SmokeProbe::check() {
             std::fprintf(stderr, "filter: wide needle marked \"%s\"\n", qPrintable(wideSlice));
             if (wideSlice != QStringLiteral(">10QQ")) {
                 std::fprintf(stderr, "filter probe: the range shifted on a non-ASCII needle\n");
-                QCoreApplication::exit(903); return;
+                finishSmoke(903); return;
             }
             // A valid match-all regex clears the stale parse range.
             QMetaObject::invokeMethod(folder, "setFilter",
@@ -2168,7 +2169,7 @@ void SmokeProbe::check() {
             if (!folder->property("filterError").toString().isEmpty()
                 || folder->property("count").toInt() != m_filterBaseline) {
                 std::fprintf(stderr, "filter probe: match-all regex did not restore the listing\n");
-                QCoreApplication::exit(904); return;
+                finishSmoke(904); return;
             }
             // Highlight the opening parenthesis after a non-BMP character in UTF-16 units.
             QMetaObject::invokeMethod(folder, "setFilter",
@@ -2177,7 +2178,7 @@ void SmokeProbe::check() {
                 || folder->property("filterErrorStart").toInt() != 3
                 || folder->property("filterErrorLength").toInt() != 1) {
                 std::fprintf(stderr, "filter probe: regex error range drifted\n");
-                QCoreApplication::exit(904); return;
+                finishSmoke(904); return;
             }
             needleItem->setProperty("text", QString());
             QMetaObject::invokeMethod(folder, "clearFilter");
@@ -2193,15 +2194,15 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNW") && !m_columnwChecked) {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* header = root->findChild<QQuickItem*>("listHeaderHost");
-        if (!folder || !header) { QCoreApplication::exit(610); return; }
+        if (!folder || !header) { finishSmoke(610); return; }
         if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
-        if (!header->isVisible()) { QCoreApplication::exit(611); return; }
+        if (!header->isVisible()) { finishSmoke(611); return; }
         // Auto-fit the name column: the result must be at least the minimum width.
         int fitted = 0;
         if (!QMetaObject::invokeMethod(folder, "autoFitColumn", Q_RETURN_ARG(int, fitted),
                 Q_ARG(int, 0))) {
             std::fprintf(stderr, "columnw probe: autoFitColumn is not invokable\n");
-            QCoreApplication::exit(612); return;
+            finishSmoke(612); return;
         }
         // Store explicit widths and read them back through the model.
         // `columnWidthsJson` is a Q_INVOKABLE, not a property.
@@ -2223,16 +2224,16 @@ void SmokeProbe::check() {
         if (!QMetaObject::invokeMethod(folder, "columnWidthsJson",
                 Q_RETURN_ARG(QString, remembered))) {
             std::fprintf(stderr, "columnw probe: columnWidthsJson is not invokable\n");
-            QCoreApplication::exit(615); return;
+            finishSmoke(615); return;
         }
         std::fprintf(stderr, "columnw: fit=%d remembered=%s\n", fitted, qPrintable(remembered));
         if (!remembered.contains(QStringLiteral("512"))) {
             std::fprintf(stderr, "columnw probe: the width was not remembered\n");
-            QCoreApplication::exit(613); return;
+            finishSmoke(613); return;
         }
         if (fitted < 48) {
             std::fprintf(stderr, "columnw probe: auto-fit returned a useless width\n");
-            QCoreApplication::exit(614); return;
+            finishSmoke(614); return;
         }
         // Remembering a width in the model is not what the requirement is about: the header
         // and the rows must lay out on the same numbers. Assert that the first row's size
@@ -2282,7 +2283,7 @@ void SmokeProbe::check() {
                     std::fprintf(stderr,
                         "columnw probe: the Name column ends at %.1f but the row's ends at %.1f\n",
                         headerEnd, rowEnd);
-                    QCoreApplication::exit(619); return;
+                    finishSmoke(619); return;
                 }
             }
         }
@@ -2293,7 +2294,7 @@ void SmokeProbe::check() {
             if (!h || !r) {
                 std::fprintf(stderr, "columnw probe: column %s has no %s/%s item\n", pair.label,
                     h ? "header" : "missing header", r ? "row" : "missing row");
-                QCoreApplication::exit(616); return;
+                finishSmoke(616); return;
             }
             const auto hx = h->mapToScene(QPointF(0, 0)).x();
             const auto rx = r->mapToScene(QPointF(0, 0)).x();
@@ -2308,7 +2309,7 @@ void SmokeProbe::check() {
             std::fprintf(stderr,
                 "columnw probe: the row's cells do not follow the header columns "
                 "(REQ-VIEW-031)\n");
-            QCoreApplication::exit(617); return;
+            finishSmoke(617); return;
         }
         std::fprintf(stderr,
             "columnw: every row column sits under its header column (REQ-VIEW-031)\n");
@@ -2337,7 +2338,7 @@ void SmokeProbe::check() {
         auto* window = qobject_cast<QQuickWindow*>(root);
         auto* viewButton = root->findChild<QQuickItem*>("viewButton");
         auto* menu = root->findChild<QObject*>("viewMenu");
-        if (!view || !window || !viewButton) { QCoreApplication::exit(700); return; }
+        if (!view || !window || !viewButton) { finishSmoke(700); return; }
         // `check` normally runs on model signals, but this probe mostly waits for the UI:
         // the switcher to open, a popup animation to finish, the Columns scene to settle.
         // None of that notifies the model, so the probe ticks itself, like the tree probe.
@@ -2355,7 +2356,7 @@ void SmokeProbe::check() {
         // missing helper as "the product does not offer what this step needs".
         const auto* viewMenuMeta = viewMenu ? viewMenu->metaObject() : nullptr;
         if (!viewMenuMeta || viewMenuMeta->indexOfMethod("pick(QVariant)") < 0
-            || viewMenuMeta->indexOfProperty("visible") < 0) { QCoreApplication::exit(701); return; }
+            || viewMenuMeta->indexOfProperty("visible") < 0) { finishSmoke(701); return; }
         auto quiet = [&] {
             return !model->property("busy").toBool() && !model->property("refreshing").toBool()
                 && !model->property("sorting").toBool();
@@ -2430,13 +2431,13 @@ void SmokeProbe::check() {
             m_viewModesStage = 1;
             if (!pickable(QStringLiteral("columns"))) {
                 std::fprintf(stderr, "viewmodes: the view switcher has no enabled Columns entry\n");
-                QCoreApplication::exit(702); return;
+                finishSmoke(702); return;
             }
-            if (mode() != "columns") { QCoreApplication::exit(703); return; }
+            if (mode() != "columns") { finishSmoke(703); return; }
             return;
         }
         case 1: {
-            if (mode() != "columns") { QCoreApplication::exit(703); return; }
+            if (mode() != "columns") { finishSmoke(703); return; }
             auto* columns = visual("columnsView");
             auto* active = activeModel("columnsView");
             auto waiting = [&] (const char* reason, bool folder = false, bool file = false) {
@@ -2465,14 +2466,14 @@ void SmokeProbe::check() {
             m_viewModesRetries = 0;
             m_firstColumnModel = QPointer<QObject>(active);
             m_viewModesStage = 2;
-            if (!pointer(folderRow, Qt::NoModifier)) { QCoreApplication::exit(702); return; }
+            if (!pointer(folderRow, Qt::NoModifier)) { finishSmoke(702); return; }
             return;
         }
         case 2: {
             auto* columns = visual("columnsView");
             if (!columns || columns->property("columnCount").toInt() < 2) return;
             // REQ-VIEW-051: the next level is a second cached listing beside the first.
-            if (columns->property("cachedModelCount").toInt() < 2) { QCoreApplication::exit(704); return; }
+            if (columns->property("cachedModelCount").toInt() < 2) { finishSmoke(704); return; }
             auto* card = visual("columnsCard-1");
             if (!card || !card->isVisible()) return;
             // A row click follows the directory beside the current column, without
@@ -2490,13 +2491,13 @@ void SmokeProbe::check() {
             // the first column is still the same model object.
             if (columns->property("columnCount").toInt() != 2 || columns->property("cachedModelCount").toInt() != 2) {
                 std::fprintf(stderr, "viewmodes: going back truncated the cached column\n");
-                QCoreApplication::exit(705); return;
+                finishSmoke(705); return;
             }
             auto* active = activeModel("columnsView");
             if (!m_firstColumnModel || active != m_firstColumnModel
                 || active->property("count").toInt() != model->property("count").toInt()) {
                 std::fprintf(stderr, "viewmodes: the cached column was re-read\n");
-                QCoreApplication::exit(706); return;
+                finishSmoke(706); return;
             }
             m_viewModesStage = 4;
             key(Qt::Key_Right);
@@ -2518,7 +2519,7 @@ void SmokeProbe::check() {
             }
             if (!row) return;
             m_viewModesStage = 5;
-            if (!pointer(row, Qt::NoModifier)) { QCoreApplication::exit(707); return; }
+            if (!pointer(row, Qt::NoModifier)) { finishSmoke(707); return; }
             return;
         }
         case 5: {
@@ -2528,13 +2529,13 @@ void SmokeProbe::check() {
             if (active->property("selectedCount").toInt() != 1) return;
             QString sources;
             const bool readSources = QMetaObject::invokeMethod(active, "selectedSourcesJson", Q_RETURN_ARG(QString, sources));
-            if (!readSources || sources.size() < 3) { QCoreApplication::exit(708); return; }
+            if (!readSources || sources.size() < 3) { finishSmoke(708); return; }
             m_columnsSources = sources;
             columnsLocation = active->property("location").toString();
-            if (columnsLocation.isEmpty()) { QCoreApplication::exit(708); return; }
+            if (columnsLocation.isEmpty()) { finishSmoke(708); return; }
             m_columnsRow = columns->property("currentIndex").toInt();
             columnsEntryUri = columns->property("currentUri").toString();
-            if (m_columnsRow < 0 || columnsEntryUri.isEmpty()) { QCoreApplication::exit(709); return; }
+            if (m_columnsRow < 0 || columnsEntryUri.isEmpty()) { finishSmoke(709); return; }
             // Space opens QuickView; the separate final Columns preview is populated
             // automatically from the selected regular file.
             m_viewModesStage = 6;
@@ -2547,7 +2548,7 @@ void SmokeProbe::check() {
             if (quickView->property("entryUri").toString() != columnsEntryUri) {
                 qWarning() << "viewmodes: Space preview opened a different entry"
                     << quickView->property("entryUri") << "expected" << columnsEntryUri;
-                QCoreApplication::exit(710); return;
+                finishSmoke(710); return;
             }
             m_viewModesStage = 18;
             key(Qt::Key_Escape);
@@ -2567,10 +2568,10 @@ void SmokeProbe::check() {
                 || columns->property("columnCount").toInt() != 2
                 || !columns->property("previewEnabled").toBool()
                 || columns->property("previewUri").toString() != columnsEntryUri) {
-                QCoreApplication::exit(711); return;
+                finishSmoke(711); return;
             }
             m_viewModesStage = 7;
-            if (!pointer(visual("columnsPreviewToggle"), Qt::NoModifier)) { QCoreApplication::exit(712); return; }
+            if (!pointer(visual("columnsPreviewToggle"), Qt::NoModifier)) { finishSmoke(712); return; }
             return;
         }
         case 7: {
@@ -2579,9 +2580,9 @@ void SmokeProbe::check() {
             if (!columns || !panel || columns->property("previewEnabled").toBool()
                 || panel->isVisible() || panel->width() > 0
                 || !columns->property("renderedPreviewSnapshot").toString().isEmpty()) return;
-            if (columns->property("columnCount").toInt() != 2) { QCoreApplication::exit(710); return; }
+            if (columns->property("columnCount").toInt() != 2) { finishSmoke(710); return; }
             m_viewModesStage = 8;
-            if (!pointer(visual("columnsPreviewToggle"), Qt::NoModifier)) { QCoreApplication::exit(713); return; }
+            if (!pointer(visual("columnsPreviewToggle"), Qt::NoModifier)) { finishSmoke(713); return; }
             return;
         }
         case 8: {
@@ -2591,7 +2592,7 @@ void SmokeProbe::check() {
                 || !panel->isVisible() || panel->width() <= 0
                 || columns->property("renderedPreviewSnapshot").toString().isEmpty()) return;
             if (columns->property("columnCount").toInt() != 2
-                || columns->property("previewUri").toString() != columnsEntryUri) { QCoreApplication::exit(711); return; }
+                || columns->property("previewUri").toString() != columnsEntryUri) { finishSmoke(711); return; }
             // A stale list cursor is what made returning from Columns land on another row.
             view->setProperty("currentIndex", 0);
             view->forceActiveFocus();
@@ -2607,37 +2608,37 @@ void SmokeProbe::check() {
             if (model->property("location").toString() != columnsLocation) {
                 qWarning() << "viewmodes: switching from Columns changed the active directory"
                     << model->property("location") << "expected" << columnsLocation;
-                QCoreApplication::exit(714); return;
+                finishSmoke(714); return;
             }
             QString actual;
             if (!QMetaObject::invokeMethod(model, "selectedSourcesJson", Q_RETURN_ARG(QString, actual))) {
-                QCoreApplication::exit(714); return;
+                finishSmoke(714); return;
             }
             // REQ-SEL-028: the switch preserves the selection of the active column ...
             if (model->property("selectedCount").toInt() != 1 || actual != m_columnsSources) {
                 std::fprintf(stderr, "viewmodes: the selection was not restored (%s vs %s)\n",
                     qPrintable(actual), qPrintable(m_columnsSources));
-                QCoreApplication::exit(714); return;
+                finishSmoke(714); return;
             }
             // ... and the cursor, not a row number from before the Columns were opened.
             if (view->property("currentIndex").toInt() != m_columnsRow) {
                 std::fprintf(stderr, "viewmodes: the cursor did not follow the columns row (%d expected %d)\n",
                     view->property("currentIndex").toInt(), m_columnsRow);
-                QCoreApplication::exit(715); return;
+                finishSmoke(715); return;
             }
             auto* header = visual("listHeaderHost");
             auto* nameCell = visual("headerName");
             auto* typeCell = visual("headerTypeSlot");
-            if (!header || !header->isVisible() || !nameCell || !typeCell) { QCoreApplication::exit(716); return; }
+            if (!header || !header->isVisible() || !nameCell || !typeCell) { finishSmoke(716); return; }
             auto* projection = qobject_cast<QAbstractItemModel*>(model);
             const auto identityRole = projection->roleNames().key("entryId");
-            if (identityRole == 0) { QCoreApplication::exit(717); return; }
+            if (identityRole == 0) { finishSmoke(717); return; }
             m_headerPrimary = model->property("sortField").toInt();
-            if (m_headerPrimary==1) { QCoreApplication::exit(717); return; }
+            if (m_headerPrimary==1) { finishSmoke(717); return; }
             m_headerRow = view->property("currentIndex").toInt();
             m_headerIdentity = projection->data(projection->index(m_headerRow, 0), identityRole);
             m_viewModesStage = 10;
-            if (!pointer(visual("headerSize"), Qt::ShiftModifier)) { QCoreApplication::exit(718); return; }
+            if (!pointer(visual("headerSize"), Qt::ShiftModifier)) { finishSmoke(718); return; }
             return;
         }
         case 10: {
@@ -2649,15 +2650,15 @@ void SmokeProbe::check() {
             if (model->property("sortField").toInt() != m_headerPrimary || model->property("secondarySort").toInt()!=2) {
                 std::fprintf(stderr, "viewmodes: Shift+click replaced the primary key (%d)\n",
                     model->property("sortField").toInt());
-                QCoreApplication::exit(718); return;
+                finishSmoke(718); return;
             }
             if (view->property("currentIndex").toInt() != m_headerRow
                 || projection->data(projection->index(m_headerRow, 0), identityRole) != m_headerIdentity) {
                 std::fprintf(stderr, "viewmodes: Shift+click moved the cursor off the entry\n");
-                QCoreApplication::exit(719); return;
+                finishSmoke(719); return;
             }
             m_viewModesStage = 11;
-            if (!pointer(visual("headerTypeSlot"), Qt::NoModifier)) { QCoreApplication::exit(720); return; }
+            if (!pointer(visual("headerTypeSlot"), Qt::NoModifier)) { finishSmoke(720); return; }
             return;
         }
         case 11: {
@@ -2665,7 +2666,7 @@ void SmokeProbe::check() {
             // The Type column is not sortable; its header must not re-sort the folder.
             if (model->property("sortField").toInt() != m_headerPrimary) {
                 std::fprintf(stderr, "viewmodes: the Type header re-sorted the folder\n");
-                QCoreApplication::exit(721); return;
+                finishSmoke(721); return;
             }
             // Resolve all three objects inside this view's same header, then map their
             // complete rectangles into that header's coordinate system.
@@ -2673,7 +2674,7 @@ void SmokeProbe::check() {
             auto* handle = findVisual(header, QStringLiteral("sizeResizeHandle"));
             auto* sizeSlot = findVisual(header, QStringLiteral("headerSizeSlot"));
             auto* modifiedSlot = findVisual(header, QStringLiteral("headerModifiedSlot"));
-            if (!header || !handle || !sizeSlot || !modifiedSlot) { QCoreApplication::exit(722); return; }
+            if (!header || !handle || !sizeSlot || !modifiedSlot) { finishSmoke(722); return; }
             // REQ-VIEW-031: the complete handle lies in the Size/Modified gap and has
             // usable dimensions. Item-local x values cannot be compared across parents.
             const auto handleRect = handle->mapRectToItem(header, handle->boundingRect());
@@ -2689,7 +2690,7 @@ void SmokeProbe::check() {
                     << "handleParent" << (handle->parentItem() ? handle->parentItem()->objectName() : QString())
                     << "sameWindow" << (handle->window() == header->window()
                         && sizeSlot->window() == header->window() && modifiedSlot->window() == header->window());
-                QCoreApplication::exit(723); return;
+                finishSmoke(723); return;
             }
             m_viewModesStage = 12;
             return;
@@ -2698,7 +2699,7 @@ void SmokeProbe::check() {
             if (!quiet()) return;
             if (!openMenu()) return;
             m_viewModesStage = 13;
-            if (!pickMode(QStringLiteral("tree"), QStringLiteral("tree"))) { QCoreApplication::exit(724); return; }
+            if (!pickMode(QStringLiteral("tree"), QStringLiteral("tree"))) { finishSmoke(724); return; }
             return;
         }
         case 13: {
@@ -2707,12 +2708,12 @@ void SmokeProbe::check() {
             if (!tree || tree->property("count").toInt() != model->property("count").toInt()) {
                 if (m_viewModesRetries++ < 400) return;
                 std::fprintf(stderr, "viewmodes: the tree never received the folder rows\n");
-                QCoreApplication::exit(725); return;
+                finishSmoke(725); return;
             }
             m_viewModesRetries = 0;
             if (!openMenu()) return;
             m_viewModesStage = 14;
-            if (!pickMode(QStringLiteral("gallery"), QStringLiteral("gallery"))) { QCoreApplication::exit(726); return; }
+            if (!pickMode(QStringLiteral("gallery"), QStringLiteral("gallery"))) { finishSmoke(726); return; }
             return;
         }
         case 14: {
@@ -2728,14 +2729,14 @@ void SmokeProbe::check() {
             if (ribbon->property("count").toInt() != model->property("count").toInt()) return;
             if (!openMenu()) return;
             m_viewModesStage = 15;
-            if (!pickMode(QStringLiteral("icons"), QStringLiteral("icons"))) { QCoreApplication::exit(727); return; }
+            if (!pickMode(QStringLiteral("icons"), QStringLiteral("icons"))) { finishSmoke(727); return; }
             return;
         }
         case 15: {
             if ((!openingMenu && viewMenu->property("visible").toBool()) || mode() != "icons") return;
             if (!openMenu()) return;
             m_viewModesStage = 16;
-            if (!pickMode(QStringLiteral("list"), QStringLiteral("list"))) { QCoreApplication::exit(728); return; }
+            if (!pickMode(QStringLiteral("list"), QStringLiteral("list"))) { finishSmoke(728); return; }
             return;
         }
         case 16: {
@@ -2743,7 +2744,7 @@ void SmokeProbe::check() {
             // The generic smoke continues in its original Home fixture, after the
             // active-child selection/cursor assertions have already completed.
             m_viewModesStage = 17;
-            if (!pointer(visual("homeButton"), Qt::NoModifier)) { QCoreApplication::exit(729); return; }
+            if (!pointer(visual("homeButton"), Qt::NoModifier)) { finishSmoke(729); return; }
             return;
         }
         default: {
@@ -2763,7 +2764,7 @@ void SmokeProbe::check() {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* sizeCell = root->findChild<QQuickItem*>("headerSize");
         auto* indicator = root->findChild<QObject*>("sortIndicator-1");
-        if (!folder || !sizeCell) { QCoreApplication::exit(600); return; }
+        if (!folder || !sizeCell) { finishSmoke(600); return; }
         auto quiet = [&] {
             return !folder->property("busy").toBool() && !folder->property("sorting").toBool();
         };
@@ -2784,7 +2785,7 @@ void SmokeProbe::check() {
             if (!quiet() || folder->property("count").toInt() < 2) return;
             if (!sizeCell->isVisible()) {
                 std::fprintf(stderr, "header probe: the header is not visible\n");
-                QCoreApplication::exit(601); return;
+                finishSmoke(601); return;
             }
             m_headerStage = 1;
             tap(sizeCell);
@@ -2794,12 +2795,12 @@ void SmokeProbe::check() {
             if (!quiet()) {
                 if (m_headerRetries++ < 200) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
                 std::fprintf(stderr, "header probe: the sort never finished\n");
-                QCoreApplication::exit(602); return;
+                finishSmoke(602); return;
             }
             if (folder->property("sortField").toInt() != 1) {
                 std::fprintf(stderr, "header probe: clicking Size did not sort by size (%d)\n",
                     folder->property("sortField").toInt());
-                QCoreApplication::exit(603); return;
+                finishSmoke(603); return;
             }
             m_headerRetries = 0;
             m_headerStage = 2;
@@ -2812,28 +2813,28 @@ void SmokeProbe::check() {
             }
             if (!folder->property("sortDescending").toBool()) {
                 std::fprintf(stderr, "header probe: a second click did not flip the direction\n");
-                QCoreApplication::exit(604); return;
+                finishSmoke(604); return;
             }
             if (!indicator || !indicator->property("visible").toBool()) {
                 std::fprintf(stderr, "header probe: the direction indicator is missing\n");
-                QCoreApplication::exit(605); return;
+                finishSmoke(605); return;
             }
             if (m_headerStage <= 4) {
                 const int expected = m_headerStage == 2 ? 0 : m_headerStage == 3 ? 3 : -3;
                 if (folder->property("secondarySort").toInt() != expected || folder->property("sortField").toInt()!=1) {
                     qWarning()<<"wrong sort state"<<m_headerStage<<folder->property("secondarySort");
-                    QCoreApplication::exit(605);return;
+                    finishSmoke(605);return;
                 }
                 if (expected) {
                     auto* table = qobject_cast<QAbstractItemModel*>(folder);
                     const auto first = table->data(table->index(1,0),table->roleNames().key("entryUri")).toString();
                     if (!first.endsWith(expected>0 ? "/file2.txt" : "/file10.txt")) {
-                        qWarning()<<"tie not resolved"<<first;QCoreApplication::exit(605);return;
+                        qWarning()<<"tie not resolved"<<first;finishSmoke(605);return;
                     }
                 }
                 if (m_headerStage<4) {
                     auto* modified = root->findChild<QQuickItem*>("headerModified");
-                    if (!modified) {QCoreApplication::exit(605);return;}
+                    if (!modified) {finishSmoke(605);return;}
                     ++m_headerStage;
                     tap(modified,Qt::ShiftModifier);
                     QTimer::singleShot(50,this,&SmokeProbe::check);
@@ -2850,7 +2851,7 @@ void SmokeProbe::check() {
     // chose their own value and leaves folders that did alone.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_GLOBALVIEW") && !m_globalViewChecked) {
         auto* folder = root->findChild<QObject*>("folderModel");
-        if (!folder) { QCoreApplication::exit(590); return; }
+        if (!folder) { finishSmoke(590); return; }
         if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
         const auto home = folder->property("location").toString();
         const auto subfolder = QStringLiteral("file://") + home + QStringLiteral("/folder");
@@ -2883,7 +2884,7 @@ void SmokeProbe::check() {
             }
             if (folder->property("showHidden").toBool() != m_globalViewOwn) {
                 std::fprintf(stderr, "globalview probe: an explicit choice was overwritten\n");
-                QCoreApplication::exit(591); return;
+                finishSmoke(591); return;
             }
             // Restore the fixture's original hidden-files state before the run finishes.
             if (folder->property("showHidden").toBool() != m_globalViewOriginal) {
@@ -2910,7 +2911,7 @@ void SmokeProbe::check() {
         auto* view = root->findChild<QQuickItem*>("folderView");
         auto* filterBar = root->findChild<QObject*>("filterBar");
         auto* window = qobject_cast<QQuickWindow*>(root);
-        if (!folder || !view || !filterBar || !window) { QCoreApplication::exit(580); return; }
+        if (!folder || !view || !filterBar || !window) { finishSmoke(580); return; }
         auto quiet = [&] {
             return !folder->property("busy").toBool() && !folder->property("sorting").toBool()
                 && !folder->property("refreshing").toBool();
@@ -2937,7 +2938,7 @@ void SmokeProbe::check() {
             if (!quiet()) { if (m_keysRetries++ < 100) { QTimer::singleShot(50, this, &SmokeProbe::check); return; } }
             if (!folder->property("showHidden").toBool()) {
                 std::fprintf(stderr, "keys probe: Ctrl+H did not show hidden entries\n");
-                QCoreApplication::exit(581); return;
+                finishSmoke(581); return;
             }
             m_keysRetries = 0;
             m_keysStage = 2;
@@ -2948,7 +2949,7 @@ void SmokeProbe::check() {
             if (folder->property("showHidden").toBool()) {
                 if (m_keysRetries++ < 100) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
                 std::fprintf(stderr, "keys probe: Ctrl+H is not reversible\n");
-                QCoreApplication::exit(582); return;
+                finishSmoke(582); return;
             }
             m_keysStage = 3;
             sendKey(Qt::Key_F, Qt::ControlModifier);
@@ -2957,7 +2958,7 @@ void SmokeProbe::check() {
         default:
             if (!filterBar->property("visibleBar").toBool()) {
                 std::fprintf(stderr, "keys probe: Ctrl+F did not open the filter bar\n");
-                QCoreApplication::exit(583); return;
+                finishSmoke(583); return;
             }
             std::fprintf(stderr, "PASS: Ctrl+H toggles hidden entries, Ctrl+F opens the filter\n");
             // Close the filter bar so the frame capture sees the normal layout, then fall
@@ -2993,26 +2994,26 @@ void SmokeProbe::check() {
             if (filename.toUtf8().size() != 255 || !result.startsWith(cluster)
                 || !result.endsWith("….png") || measurement.horizontalAdvance(result) > budget) {
                 qWarning() << "255-byte caption" << face << result << budget;
-                QCoreApplication::exit(69); return;
+                finishSmoke(69); return;
             }
         }
         if (cut != QStringLiteral("\u2068") + cluster + QStringLiteral("….png\u2069")
             || metrics.horizontalAdvance(cut) > available) {
-            qWarning()<<"bad grapheme caption"<<cut; QCoreApplication::exit(574); return;
+            qWarning()<<"bad grapheme caption"<<cut; finishSmoke(574); return;
         }
         std::fprintf(stderr, "caption: elided=%s fitting=%s\n", qPrintable(elided),
             qPrintable(fitting));
         if (!elided.endsWith(QStringLiteral(".txt"))) {
             std::fprintf(stderr, "caption probe: the extension was lost\n");
-            QCoreApplication::exit(572); return;
+            finishSmoke(572); return;
         }
         if (!elided.contains(QStringLiteral("\u2026"))) {
             std::fprintf(stderr, "caption probe: the name was not elided\n");
-            QCoreApplication::exit(573); return;
+            finishSmoke(573); return;
         }
         if (fitting != QStringLiteral("short.txt")) {
             std::fprintf(stderr, "caption probe: a fitting name was changed\n");
-            QCoreApplication::exit(574); return;
+            finishSmoke(574); return;
         }
         std::fprintf(stderr, "PASS: captions keep their extension\n");
         m_captionChecked = true;
@@ -3022,7 +3023,7 @@ void SmokeProbe::check() {
     // rows grow only after children arrive, and the open set is reported.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREE") && !m_treeChecked) {
         auto* folder = root->findChild<QObject*>("folderModel");
-        if (!folder) { QCoreApplication::exit(620); return; }
+        if (!folder) { finishSmoke(620); return; }
         // `check` normally runs on model signals; a probe that changes nothing the model
         // notifies would stall, so it drives its own ticks.
         QTimer::singleShot(50, this, &SmokeProbe::check);
@@ -3049,7 +3050,7 @@ void SmokeProbe::check() {
             if (before != expected) {
                 std::fprintf(stderr, "tree probe: the collapsed tree has %d rows, expected %d\n",
                     before, expected);
-                QCoreApplication::exit(621); return;
+                finishSmoke(621); return;
             }
             m_treeBaseline = expected;
             bool needed = false;
@@ -3057,12 +3058,12 @@ void SmokeProbe::check() {
                 Q_ARG(QString, folderUri));
             if (!needed) {
                 std::fprintf(stderr, "tree probe: expanding did not request a listing\n");
-                QCoreApplication::exit(622); return;
+                finishSmoke(622); return;
             }
             // Expanding must not add rows by itself: the children are not here yet.
             if (rowsCount(rowsJson()) != m_treeBaseline) {
                 std::fprintf(stderr, "tree probe: rows appeared before the children arrived\n");
-                QCoreApplication::exit(623); return;
+                finishSmoke(623); return;
             }
             // Deliver the children the way the view does, on the next turn.
             QTimer::singleShot(0, this, [this, folder, folderUri] {
@@ -3081,7 +3082,7 @@ void SmokeProbe::check() {
             std::fprintf(stderr, "tree: rows after expansion=%d\n", after);
             if (after != m_treeBaseline + 1) {
                 std::fprintf(stderr, "tree probe: the delivered child did not appear (%d)\n", after);
-                QCoreApplication::exit(624); return;
+                finishSmoke(624); return;
             }
             const auto doc = QJsonDocument::fromJson(text.toUtf8());
             // The child sits directly under the expanded folder, whatever its row index.
@@ -3094,7 +3095,7 @@ void SmokeProbe::check() {
                 || (child.value("depth").toInt() != 1)
                 || (child.value("uri").toString() != folderUri + QStringLiteral("/inner.txt"))) {
                 std::fprintf(stderr, "tree probe: the child row is wrong: %s\n", qPrintable(text));
-                QCoreApplication::exit(625); return;
+                finishSmoke(625); return;
             }
             // REQ-VIEW-041: the open folder is reported as a path relative to the root.
             QString paths;
@@ -3102,12 +3103,12 @@ void SmokeProbe::check() {
             if (!paths.contains(QStringLiteral("folder"))) {
                 std::fprintf(stderr, "tree probe: the open folder was not recorded (%s)\n",
                     qPrintable(paths));
-                QCoreApplication::exit(627); return;
+                finishSmoke(627); return;
             }
             QMetaObject::invokeMethod(folder, "treeCollapse", Q_ARG(QString, folderUri));
             if (rowsCount(rowsJson()) != m_treeBaseline) {
                 std::fprintf(stderr, "tree probe: collapsing did not hide the child\n");
-                QCoreApplication::exit(626); return;
+                finishSmoke(626); return;
             }
             std::fprintf(stderr, "PASS: the tree expands lazily, nests and collapses\n");
             m_treeChecked = true;
@@ -3122,7 +3123,7 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPLIT") && !m_splitChecked) {
         auto* primary = root->findChild<QObject*>("folderModel");
         auto* loader = root->findChild<QObject*>("secondaryPanelLoader");
-        if (!primary || !loader) { QCoreApplication::exit(630); return; }
+        if (!primary || !loader) { finishSmoke(630); return; }
         // check() normally runs on model signals; this probe changes view state, so it
         // drives its own ticks.
         QTimer::singleShot(50, this, &SmokeProbe::check);
@@ -3134,7 +3135,7 @@ void SmokeProbe::check() {
             if (primary->property("busy").toBool() || primary->property("count").toInt() < 3) return;
             if (loader->property("active").toBool()) {
                 std::fprintf(stderr, "split probe: the second panel is open before the split\n");
-                QCoreApplication::exit(631); return;
+                finishSmoke(631); return;
             }
             m_splitStage = 1;
             QMetaObject::invokeMethod(root, "toggleSplit");
@@ -3145,7 +3146,7 @@ void SmokeProbe::check() {
             if (!second || !loader->property("active").toBool()) {
                 if (m_splitRetries++ < 100) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
                 std::fprintf(stderr, "split probe: the second panel never appeared\n");
-                QCoreApplication::exit(632); return;
+                finishSmoke(632); return;
             }
             if (second->property("busy").toBool() || second->property("count").toInt() < 3) return;
             // REQ-VIEW-061: a fresh panel has no history, and a selection in one panel does
@@ -3153,20 +3154,20 @@ void SmokeProbe::check() {
             if (!second->property("canBack").isValid() || !primary->property("canBack").isValid()
                 || second->property("canBack").toBool() || primary->property("canBack").toBool()) {
                 std::fprintf(stderr, "split probe: a fresh panel already has history\n");
-                QCoreApplication::exit(633); return;
+                finishSmoke(633); return;
             }
             if (second->property("location").toString() != primary->property("location").toString()) {
                 std::fprintf(stderr, "split probe: the panels did not start together\n");
-                QCoreApplication::exit(634); return;
+                finishSmoke(634); return;
             }
             QMetaObject::invokeMethod(second, "selectRow", Q_ARG(int, 1), Q_ARG(int, 0));
             if (primary->property("selectedCount").toInt() != 0) {
                 std::fprintf(stderr, "split probe: selecting in one panel changed the other\n");
-                QCoreApplication::exit(635); return;
+                finishSmoke(635); return;
             }
             if (second->property("selectedCount").toInt() != 1) {
                 std::fprintf(stderr, "split probe: the second panel did not select\n");
-                QCoreApplication::exit(636); return;
+                finishSmoke(636); return;
             }
             // Controlled legacy backend MOVE, not REQ-VIEW-062 copy-to-other UI.
             // The routed COPY contract is exercised by smoke_active_pane.inc.
@@ -3187,12 +3188,12 @@ void SmokeProbe::check() {
                 if (m_splitRetries++ < 100) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
                 std::fprintf(stderr, "split probe: the move never finished: %s\n",
                     qPrintable(second->property("trashError").toString()));
-                QCoreApplication::exit(637); return;
+                finishSmoke(637); return;
             }
             if (second->property("count").toInt() >= m_splitBefore) {
                 std::fprintf(stderr, "split probe: the moved entry did not leave the source (%s)\n",
                     qPrintable(second->property("trashError").toString()));
-                QCoreApplication::exit(638); return;
+                finishSmoke(638); return;
             }
             m_splitStage = 3;
             m_splitRetries = 0;
@@ -3209,8 +3210,18 @@ void SmokeProbe::check() {
             const int received = second->property("count").toInt();
             if (received != 1) {
                 std::fprintf(stderr, "split probe: the destination holds %d, expected 1\n", received);
-                QCoreApplication::exit(639); return;
+                finishSmoke(639); return;
             }
+            // Both panes originally listed the same source. The primary must
+            // independently observe the removal before the final screenshot.
+            if (primary->property("refreshing").toBool()
+                || primary->property("count").toInt() != m_expected - 1) {
+                if (++m_splitRetries < 100) return;
+                std::fprintf(stderr, "split primary after move expected=%d actual=%d\n",
+                             m_expected - 1, primary->property("count").toInt());
+                finishSmoke(638); return;
+            }
+            --m_expected;
             std::fprintf(stderr, "PASS: a second panel opens independently and entries move between panels\n");
             m_splitChecked = true;
             return;
@@ -3222,15 +3233,16 @@ void SmokeProbe::check() {
     // with no state of its own inherits it.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWSTATE") && !m_viewStateChecked) {
         auto* folder = root->findChild<QObject*>("folderModel");
-        if (!folder) { QCoreApplication::exit(560); return; }
+        if (!folder) { finishSmoke(560); return; }
         auto quiet = [&] {
             return !folder->property("busy").toBool() && !folder->property("sorting").toBool()
                 && !folder->property("refreshing").toBool();
         };
         auto* view = root->findChild<QQuickItem*>("folderView");
-        if (!view) { QCoreApplication::exit(683); return; }
+        if (!view) { finishSmoke(683); return; }
         auto zoom = [&](int level) {
-            return QMetaObject::invokeMethod(view, "setZoom", Q_ARG(QVariant, QVariant(level)))
+            return QMetaObject::invokeMethod(view, "setZoom", Q_ARG(QVariant, QVariant(level)),
+                                             Q_ARG(QVariant, QVariant(-1)))
                 && view->property("zoomLevel").toInt() == level;
         };
         switch (m_viewStateStage) {
@@ -3247,20 +3259,20 @@ void SmokeProbe::check() {
             if (!quiet()) {
                 if (m_viewStateRetries++ < 200) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
                 std::fprintf(stderr, "viewstate probe: the sort never finished\n");
-                QCoreApplication::exit(563); return;
+                finishSmoke(563); return;
             }
             if (folder->property("sortField").toInt() != 1
                 || !folder->property("sortDescending").toBool()) {
                 std::fprintf(stderr, "viewstate probe: sort did not apply (%d/%d)\n",
                     folder->property("sortField").toInt(),
                     static_cast<int>(folder->property("sortDescending").toBool()));
-                QCoreApplication::exit(561); return;
+                finishSmoke(561); return;
             }
             m_viewStateRetries = 0;
-            if (!zoom(3)) { QCoreApplication::exit(684); return; }
+            if (!zoom(3)) { finishSmoke(684); return; }
             if (!QMetaObject::invokeMethod(folder, "setFilter",
                     Q_ARG(QString, QStringLiteral("file2")), Q_ARG(int, 0), Q_ARG(bool, false))
-                || folder->property("count").toInt() != 1) { QCoreApplication::exit(685); return; }
+                || folder->property("count").toInt() != 1) { finishSmoke(685); return; }
             m_viewStateStage = 2;
             QMetaObject::invokeMethod(folder, "openDirectory",
                 Q_ARG(QString, QStringLiteral("file://") + m_viewStateHome + QStringLiteral("/folder")));
@@ -3268,13 +3280,13 @@ void SmokeProbe::check() {
             return;
         case 3:
             if (!quiet() || folder->property("location").toString() != m_viewStateHome) {
-                if (++m_viewStateRetries > 200) { QCoreApplication::exit(686); return; }
+                if (++m_viewStateRetries > 200) { finishSmoke(686); return; }
                 QTimer::singleShot(50, this, &SmokeProbe::check);
                 return;
             }
             if (view->property("zoomLevel").toInt()!=3 || folder->property("count").toInt()!=m_expected) {
                 qWarning()<<"zoom/filter on return"<<view->property("zoomLevel")<<folder->property("count");
-                QCoreApplication::exit(687); return;
+                finishSmoke(687); return;
             }
             qInfo()<<"PASS per-folder zoom and navigation filter reset";
             m_viewStateChecked=true;
@@ -3287,7 +3299,7 @@ void SmokeProbe::check() {
                 if (m_viewStateRetries++ < 200) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
                 std::fprintf(stderr, "viewstate probe: the subfolder never loaded (%s)\n",
                     qPrintable(folder->property("location").toString()));
-                QCoreApplication::exit(564); return;
+                finishSmoke(564); return;
             }
             std::fprintf(stderr, "viewstate: subfolder field=%d desc=%d\n",
                 folder->property("sortField").toInt(),
@@ -3295,7 +3307,7 @@ void SmokeProbe::check() {
             if (folder->property("sortField").toInt() != 1
                 || !folder->property("sortDescending").toBool()) {
                 std::fprintf(stderr, "viewstate probe: the subfolder did not inherit the sort\n");
-                QCoreApplication::exit(562); return;
+                finishSmoke(562); return;
             }
             std::fprintf(stderr, "PASS: view state is remembered and inherited\n");
             {
@@ -3303,7 +3315,7 @@ void SmokeProbe::check() {
                 if (!QMetaObject::invokeMethod(folder,"filterStateJson",Q_RETURN_ARG(QString,state))
                     || !state.contains(QStringLiteral("\"text\":\"\"")) || !zoom(1)) {
                     qWarning()<<"child filter/zoom"<<state<<view->property("zoomLevel");
-                    QCoreApplication::exit(688);return;
+                    finishSmoke(688);return;
                 }
             }
             m_viewStateStage = 3;
@@ -3321,17 +3333,17 @@ void SmokeProbe::check() {
         auto* quick=root->findChild<QObject*>("quickView");
         auto* preview=root->findChild<QObject*>("previewModel");
         auto* window=qobject_cast<QQuickWindow*>(root);
-        if(!folder || !view || !quick || !preview || !window){QCoreApplication::exit(550);return;}
+        if(!folder || !view || !quick || !preview || !window){finishSmoke(550);return;}
         if(folder->property("busy").toBool())return;
         auto tick=[&]{QTimer::singleShot(25,this,&SmokeProbe::check);};
         if(m_quickViewStage==0){
             int selected=-1;
             for(int row=0;row<folder->property("count").toInt();++row){QString uri;QMetaObject::invokeMethod(folder,"rowUri",Q_RETURN_ARG(QString,uri),Q_ARG(int,row));if(uri.endsWith("/file2.txt"))selected=row;}
-            if(selected<0){QCoreApplication::exit(553);return;}
+            if(selected<0){finishSmoke(553);return;}
             QMetaObject::invokeMethod(folder,"selectRow",Q_ARG(int,selected),Q_ARG(int,0));
             view->setProperty("currentIndex",selected);view->forceActiveFocus();
             QKeyEvent key(QEvent::KeyPress,Qt::Key_Space,Qt::NoModifier);QCoreApplication::sendEvent(window,&key);
-            if(!quick->property("visible").toBool()){QCoreApplication::exit(551);return;}
+            if(!quick->property("visible").toBool()){finishSmoke(551);return;}
             m_quickViewStage=1;tick();return;
         }
         if(preview->property("busy").toBool()){tick();return;}
@@ -3339,35 +3351,35 @@ void SmokeProbe::check() {
             if(!quick->property("opened").toBool()){tick();return;}
             auto* text=root->findChild<QQuickItem*>("quickViewText");
             if(preview->property("kind").toString()!="text" || preview->property("text").toString()!="second file" || !text || text->property("text").toString()!="second file"){
-                qWarning()<<"preview text failure"<<preview->property("kind")<<preview->property("errorCode");QCoreApplication::exit(554);return;
+                qWarning()<<"preview text failure"<<preview->property("kind")<<preview->property("errorCode");finishSmoke(554);return;
             }
             m_quickViewStage=2;m_quickViewGrab=window->contentItem()->grabToImage();connect(m_quickViewGrab.data(),&QQuickItemGrabResult::ready,this,&SmokeProbe::check);return;
         }
         if(m_quickViewStage==2){
             if(!m_quickViewGrab || m_quickViewGrab->image().isNull())return;
-            if(!m_quickViewGrab->saveToFile(m_output+".preview-text.png")){QCoreApplication::exit(555);return;}m_quickViewGrab.clear();
+            if(!m_quickViewGrab->saveToFile(m_output+".preview-text.png")){finishSmoke(555);return;}m_quickViewGrab.clear();
             const auto uri=qEnvironmentVariable("HICS_FM_TEST_PREVIEW_IMAGE_URI");
-            if(uri.isEmpty() || !QMetaObject::invokeMethod(quick,"showFor",Q_ARG(QVariant,QVariant("preview-image.png")),Q_ARG(QVariant,QVariant(uri)),Q_ARG(QVariant,QVariant(false)))){QCoreApplication::exit(556);return;}
+            if(uri.isEmpty() || !QMetaObject::invokeMethod(quick,"showFor",Q_ARG(QVariant,QVariant("preview-image.png")),Q_ARG(QVariant,QVariant(uri)),Q_ARG(QVariant,QVariant(false)))){finishSmoke(556);return;}
             // Old text/pixels must be cleared synchronously when the identifying URI changes.
-            if(!preview->property("text").toString().isEmpty()){QCoreApplication::exit(557);return;}
+            if(!preview->property("text").toString().isEmpty()){finishSmoke(557);return;}
             m_quickViewStage=3;tick();return;
         }
         if(m_quickViewStage==3){
             auto* image=root->findChild<QQuickItem*>("quickViewImage");
-            if(preview->property("kind").toString()!="image"){qWarning()<<"preview image failure"<<preview->property("errorCode");QCoreApplication::exit(558);return;}
+            if(preview->property("kind").toString()!="image"){qWarning()<<"preview image failure"<<preview->property("errorCode");finishSmoke(558);return;}
             if(!image || image->property("status").toInt()!=1){tick();return;}
-            if(preview->property("requestedUri").toString()!=qEnvironmentVariable("HICS_FM_TEST_PREVIEW_IMAGE_URI")){QCoreApplication::exit(559);return;}
+            if(preview->property("requestedUri").toString()!=qEnvironmentVariable("HICS_FM_TEST_PREVIEW_IMAGE_URI")){finishSmoke(559);return;}
             m_quickViewStage=4;m_quickViewGrab=window->contentItem()->grabToImage();connect(m_quickViewGrab.data(),&QQuickItemGrabResult::ready,this,&SmokeProbe::check);return;
         }
         if(m_quickViewStage==4){
             if(!m_quickViewGrab || m_quickViewGrab->image().isNull())return;
-            if(!m_quickViewGrab->saveToFile(m_output+".preview-image.png")){QCoreApplication::exit(560);return;}m_quickViewGrab.clear();
-            if(!root->property("lastActivationUri").toString().isEmpty()){QCoreApplication::exit(552);return;}
+            if(!m_quickViewGrab->saveToFile(m_output+".preview-image.png")){finishSmoke(560);return;}m_quickViewGrab.clear();
+            if(!root->property("lastActivationUri").toString().isEmpty()){finishSmoke(552);return;}
             QKeyEvent escape(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);QCoreApplication::sendEvent(window,&escape);
             m_quickViewStage=5;tick();return;
         }
         if(quick->property("visible").toBool()){tick();return;}
-        if(!view->hasActiveFocus()){QCoreApplication::exit(561);return;}
+        if(!view->hasActiveFocus()){finishSmoke(561);return;}
         std::fprintf(stderr,"PASS: Space previews actual text, switches to a decoded image without stale payload, Escape restores focus; no activation\n");
         m_quickViewChecked=true;
     }
@@ -3377,7 +3389,7 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RTL") && !m_rtlChecked) {
         auto* window = qobject_cast<QQuickWindow*>(root);
         auto* address = root->findChild<QQuickItem*>("addressField");
-        if (!window || !address) { QCoreApplication::exit(531); return; }
+        if (!window || !address) { finishSmoke(531); return; }
         const bool appRtl = QGuiApplication::layoutDirection() == Qt::RightToLeft;
         const bool windowMirrored = window->property("mirrored").toBool();
         const bool addressMirrored = address->property("LayoutMirroring")
@@ -3389,12 +3401,12 @@ void SmokeProbe::check() {
             static_cast<int>(windowMirrored), static_cast<int>(addressMirrored));
         if (!appRtl || !windowMirrored) {
             qWarning() << "RTL probe: the layout did not mirror";
-            QCoreApplication::exit(532);
+            finishSmoke(532);
             return;
         }
         if (addressMirrored) {
             qWarning() << "RTL probe: the path field must stay left-to-right";
-            QCoreApplication::exit(533);
+            finishSmoke(533);
             return;
         }
         FormatHelper bidi;
@@ -3404,7 +3416,7 @@ void SmokeProbe::check() {
             || bidi.displayPath("/" + name + "/34") != QChar(0x2066) + QString("/") + wrapped
                 + "/" + QChar(0x2068) + "34" + QChar(0x2069) + QChar(0x2069)) {
             qWarning() << "RTL name or path isolation failed";
-            QCoreApplication::exit(91); return;
+            finishSmoke(91); return;
         }
         std::fprintf(stderr, "PASS: RTL layout mirrored, path stays LTR\n");
         m_rtlChecked = true;
@@ -3423,20 +3435,20 @@ void SmokeProbe::check() {
         const auto full = format.elideToWidth(name, widths, 1000.0);
         std::fprintf(stderr, "TRUNCATE: elided=%s full_unchanged=%d\n", qPrintable(elided),
             static_cast<int>(full == name));
-        if (full != name) { QCoreApplication::exit(534); return; }
-        if (!elided.endsWith(QStringLiteral("\u2026"))) { QCoreApplication::exit(535); return; }
+        if (full != name) { finishSmoke(534); return; }
+        if (!elided.endsWith(QStringLiteral("\u2026"))) { finishSmoke(535); return; }
         // The emoji must survive whole: a cut between base and modifier would leave a
         // stray modifier at the start.
         if (!elided.startsWith(QStringLiteral("👍🏽"))) {
             qWarning() << "truncate probe: cluster split" << elided;
-            QCoreApplication::exit(536); return;
+            finishSmoke(536); return;
         }
         // 10 clusters requested: the emoji is one cluster but two UTF-16 units, so the
         // bound is on clusters, not on QString::size().
         const int clusters = QString(elided).remove(QStringLiteral("\u2026")).size();
         if (clusters > 12) {
             qWarning() << "truncate probe: result too wide" << clusters;
-            QCoreApplication::exit(537); return;
+            finishSmoke(537); return;
         }
         std::fprintf(stderr, "PASS: truncation keeps clusters\n");
         m_truncateChecked = true;
@@ -3447,7 +3459,7 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_LANGUAGE") && !m_languageChecked) {
         const auto expected = qEnvironmentVariable("HICS_FM_SMOKE_LANGUAGE");
         auto* status = root->findChild<QObject*>("statusLabel");
-        if (!status) { QCoreApplication::exit(520); return; }
+        if (!status) { finishSmoke(520); return; }
         const auto text = status->property("text").toString();
         // Before the first listing the status line is an empty placeholder; retry rather
         // than asserting against it.
@@ -3465,7 +3477,7 @@ void SmokeProbe::check() {
                                               : english;
         if (!wanted || text.isEmpty()) {
             qWarning() << "language probe: status" << text << "for" << expected;
-            QCoreApplication::exit(521);
+            finishSmoke(521);
             return;
         }
         std::fprintf(stderr, "PASS: UI rendered in %s: %s\n", qPrintable(expected), qPrintable(text));
@@ -3477,7 +3489,7 @@ void SmokeProbe::check() {
             || internalText.contains(QStringLiteral("internal_state"));
         if (trashText.isEmpty() || internalText.isEmpty() || codeLeaked) {
             qWarning() << "language probe: message catalog" << trashText << internalText;
-            QCoreApplication::exit(522);
+            finishSmoke(522);
             return;
         }
         std::fprintf(stderr, "PASS: error catalog in %s: %s | %s\n", qPrintable(expected),
@@ -3487,7 +3499,7 @@ void SmokeProbe::check() {
             const auto example = QDateTime::fromSecsSinceEpoch(1700000000).toLocalTime().date();
             if (!dates || !dates->exactTimeText("1700000000").contains(QLocale(expected).toString(example, QLocale::LongFormat))) {
                 qWarning() << "File date language differs from catalog" << expected;
-                QCoreApplication::exit(521); return;
+                finishSmoke(521); return;
             }
             auto* properties = root->findChild<QObject*>("propertiesModel");
             const auto invalid = hics::hics_message(QStringLiteral("properties_invalid_uri"), QString());
@@ -3496,7 +3508,7 @@ void SmokeProbe::check() {
                 || properties->property("busy").toBool() || properties->property("error").toString() != invalid
                 || !invalid.contains(russian ? QStringLiteral("свойства") : QStringLiteral("properties"))) {
                 qWarning() << "Properties invalid URI diagnostic" << invalid;
-                QCoreApplication::exit(522); return;
+                finishSmoke(522); return;
             }
             FormatHelper localized;
             const auto eject = QCoreApplication::translate("StorageDialog", "Eject");
@@ -3506,7 +3518,7 @@ void SmokeProbe::check() {
                 || localized.number(1234567) != QLocale().toString(1234567)
                 || localized.number(1234.5, 1) != QLocale().toString(1234.5, 'f', 1)) {
                 qWarning() << "Localization mismatch" << eject << extract << localized.number(1234567);
-                QCoreApplication::exit(521); return;
+                finishSmoke(521); return;
             }
         }
         // Plural forms (REQ-I18N-007/008): Russian must pick 1 / 2-4 / 5+ differently,
@@ -3523,7 +3535,7 @@ void SmokeProbe::check() {
             qPrintable(one), qPrintable(few), qPrintable(many));
         if (one.isEmpty() || few.isEmpty() || many.isEmpty()) {
             qWarning() << "language probe: empty plural form";
-            QCoreApplication::exit(523);
+            finishSmoke(523);
             return;
         }
         // Only Russian has three distinct forms here; the pseudolocale deliberately
@@ -3532,7 +3544,7 @@ void SmokeProbe::check() {
             if (one == many || one == few) {
                 qWarning() << "language probe: Russian plural forms not distinguished" << one
                            << few << many;
-                QCoreApplication::exit(524);
+                finishSmoke(524);
                 return;
             }
         }
@@ -3551,7 +3563,7 @@ void SmokeProbe::check() {
         const bool megaIsSi = sizeMega.startsWith(QLatin1String("1,05")) || sizeMega.startsWith(QLatin1String("1.05"));
         if (!smallIsSi || !megaIsSi) {
             qWarning() << "language probe: sizes are not SI" << size1034 << sizeMega;
-            QCoreApplication::exit(525);
+            finishSmoke(525);
             return;
         }
         // Relative time (REQ-I18N-014): the buckets must be distinct and translated.
@@ -3564,7 +3576,7 @@ void SmokeProbe::check() {
         if (relJustNow.isEmpty() || relMinutes.isEmpty() || relYesterday.isEmpty()
             || relJustNow == relMinutes || relMinutes == relYesterday) {
             qWarning() << "language probe: relative time buckets not distinct";
-            QCoreApplication::exit(527);
+            finishSmoke(527);
             return;
         }
         if (expected == QLatin1String("qps-ploc")) {
@@ -3572,13 +3584,13 @@ void SmokeProbe::check() {
             // the label must not need to elide it at the default window size.
             if (!text.contains(QStringLiteral("Ĥíĉš"))) {
                 qWarning() << "pseudolocale probe: catalog not active" << text;
-                QCoreApplication::exit(529);
+                finishSmoke(529);
                 return;
             }
             auto* statusLabel = root->findChild<QQuickItem*>("statusLabel");
             if (statusLabel && statusLabel->property("truncated").toBool()) {
                 qWarning() << "pseudolocale probe: status line is truncated" << text;
-                QCoreApplication::exit(530);
+                finishSmoke(530);
                 return;
             }
             std::fprintf(stderr, "PASS: pseudolocale rendered: %s\n", qPrintable(text));
@@ -3589,12 +3601,12 @@ void SmokeProbe::check() {
                 || !relMinutes.contains(QStringLiteral("минут")))) {
             qWarning() << "language probe: relative time not translated" << relJustNow
                        << relMinutes;
-            QCoreApplication::exit(528);
+            finishSmoke(528);
             return;
         }
         if (exact != QLocale().toString(qint64(1234567))) {
             qWarning() << "language probe: exact bytes not locale formatted" << exact;
-            QCoreApplication::exit(526);
+            finishSmoke(526);
             return;
         }
         m_languageChecked = true;
@@ -3608,7 +3620,7 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MOVE") == 1 && m_moveStage < 4) {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* view = root->findChild<QQuickItem*>("folderView");
-        if (!folder || !view) { QCoreApplication::exit(500); return; }
+        if (!folder || !view) { finishSmoke(500); return; }
         const auto undoMode=qEnvironmentVariable("HICS_FM_TEST_MOVE_UNDO");
         if (m_moveStage==2 || m_moveStage==3) {
             auto* batch=root->findChild<QObject*>("batchRenameModel");
@@ -3616,16 +3628,16 @@ void SmokeProbe::check() {
             auto* conflict=root->findChild<QObject*>("undoMoveConflict");
             if (!batch || !action || !conflict || ++m_moveRetries>300) {
                 qWarning()<<"move undo timed out"<<m_moveStage<<batch<<action<<conflict;
-                QCoreApplication::exit(516);return;
+                finishSmoke(516);return;
             }
             QTimer::singleShot(35,this,&SmokeProbe::check);
             if (m_moveStage==2) {
                 if (!batch->property("moveUndo").toBool() || !action->isVisible() || !action->isEnabled() || action->width()<=0) return;
-                if (!window->grabWindow().save(m_output+".offer.png")) {QCoreApplication::exit(517);return;}
+                if (!window->grabWindow().save(m_output+".offer.png")) {finishSmoke(517);return;}
                 if (undoMode=="conflict") {
                     QFile occupied(QDir::home().filePath("file2.txt"));
                     if (!occupied.open(QIODevice::WriteOnly|QIODevice::NewOnly) || occupied.write("foreign")!=7) {
-                        QCoreApplication::exit(518);return;
+                        finishSmoke(518);return;
                     }
                 }
                 m_moveStage=3;
@@ -3644,7 +3656,7 @@ void SmokeProbe::check() {
                     QCoreApplication::sendEvent(window,&release);
                     if (!batch->property("busy").toBool()) {
                         qWarning()<<"undo click missed"<<pt<<action->isEnabled()<<action->property("hovered")<<window->activeFocusItem();
-                        QCoreApplication::exit(520);return;
+                        finishSmoke(520);return;
                     }
                 }
                 return;
@@ -3653,10 +3665,10 @@ void SmokeProbe::check() {
             if (undoMode=="conflict") {
                 if (!conflict->property("opened").toBool()) return;
             } else if (batch->property("moveUndo").toBool()) return;
-            if (!window->grabWindow().save(m_output)) {QCoreApplication::exit(519);return;}
+            if (!window->grabWindow().save(m_output)) {finishSmoke(519);return;}
             qInfo()<<"PASS move undo"<<undoMode;
             m_moveStage=4;
-            QCoreApplication::exit(0);return;
+            finishSmoke(0);return;
         }
         if (m_moveStage == 0) {
             if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
@@ -3688,12 +3700,12 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "move probe: no row matched wantDirectory=%d name=%s rows=%d\n",
                     static_cast<int>(wantDirectory), qPrintable(wantedName),
                     projection ? projection->rowCount() : -1);
-                QCoreApplication::exit(513); return;
+                finishSmoke(513); return;
             }
             QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, fileRow), Q_ARG(int, 0));
             view->forceActiveFocus();
             const auto destination = qEnvironmentVariable("HICS_FM_TEST_MOVE_TARGET");
-            if (destination.isEmpty()) { QCoreApplication::exit(511); return; }
+            if (destination.isEmpty()) { finishSmoke(511); return; }
             QMetaObject::invokeMethod(folder, "moveSelectionTo", Q_ARG(QString, destination));
             m_moveStage = 1;
             m_moveRetries = 0;
@@ -3703,7 +3715,7 @@ void SmokeProbe::check() {
         if (m_moveStage == 1) {
             if (folder->property("trashing").toBool()) {
                 if (m_moveRetries++ < 300) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
-                QCoreApplication::exit(512); return;
+                finishSmoke(512); return;
             }
             if (folder->property("busy").toBool() || folder->property("refreshing").toBool()) {
                 if (m_moveRetries++ < 300) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
@@ -3711,11 +3723,11 @@ void SmokeProbe::check() {
             const auto error = folder->property("trashError").toString();
             if (!error.isEmpty()) {
                 std::fprintf(stderr, "move probe error: %s\n", qPrintable(error));
-                QCoreApplication::exit(507); return;
+                finishSmoke(507); return;
             }
             if (folder->property("count").toInt() != m_expected - 1) {
                 qWarning() << "move probe: count" << folder->property("count").toInt();
-                QCoreApplication::exit(508); return;
+                finishSmoke(508); return;
             }
             std::fprintf(stderr, "PASS: move removed the object from the current folder\n");
             if (!undoMode.isEmpty()) {
@@ -3730,10 +3742,10 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RECOVERY") == 1 && m_recoveryStage < 6) {
         auto* dialog = root->findChild<QObject*>("recoveryDialog");
         auto* recovery = root->findChild<QObject*>("recoveryModel");
-        if (!dialog || !recovery) { QCoreApplication::exit(210); return; }
+        if (!dialog || !recovery) { finishSmoke(210); return; }
         auto frame = [&] {
             m_recoveryGrab = window->contentItem()->grabToImage();
-            if (!m_recoveryGrab) { QCoreApplication::exit(211); return; }
+            if (!m_recoveryGrab) { finishSmoke(211); return; }
             connect(m_recoveryGrab.data(), &QQuickItemGrabResult::ready, this, &SmokeProbe::check);
         };
         if (m_recoveryStage == 5) {
@@ -3746,10 +3758,10 @@ void SmokeProbe::check() {
             QMetaObject::invokeMethod(dialog, "open"); frame(); return;
         }
         if (recovery->property("busy").toBool()) return;
-        if (!recovery->property("error").toString().isEmpty()) { QCoreApplication::exit(212); return; }
+        if (!recovery->property("error").toString().isEmpty()) { finishSmoke(212); return; }
         if (m_recoveryStage == 1) {
             if (recovery->property("entries").toString().isEmpty()) { frame(); return; }
-            if (!recovery->property("entries").toString().contains("01D39ZY06FGSCTVN4T2V9PKHFZ")) { QCoreApplication::exit(213); return; }
+            if (!recovery->property("entries").toString().contains("01D39ZY06FGSCTVN4T2V9PKHFZ")) { finishSmoke(213); return; }
             m_recoveryStage = 2; frame(); return;
         }
         std::function<QQuickItem*(QQuickItem*, const QString&)> findInJournal = [&](QQuickItem* item, const QString& name) -> QQuickItem* {
@@ -3766,7 +3778,7 @@ void SmokeProbe::check() {
                 auto* label = content ? findInJournal(content, "pendingOperationTitle") : nullptr;
                 if (!label || !label->isVisible() || label->property("text").toString() != title) {
                     qWarning() << "wrong pending operation title" << (label ? label->property("text") : QVariant());
-                    QCoreApplication::exit(218); return;
+                    finishSmoke(218); return;
                 }
                 qInfo() << "PASS pending operation title" << title;
             }
@@ -3781,16 +3793,16 @@ void SmokeProbe::check() {
                     viewport->setProperty("contentY",offset);frame();return;
                 }
             }
-            if (!m_recoveryGrab->saveToFile(m_output + ".recovery.png") || !button) { QCoreApplication::exit(214); return; }
+            if (!m_recoveryGrab->saveToFile(m_output + ".recovery.png") || !button) { finishSmoke(214); return; }
             const auto point = button->mapToScene(QPointF(button->width()/2, button->height()/2));
             QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
             QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
             QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
-            if (dialog->property("confirmId").toString() != "01D39ZY06FGSCTVN4T2V9PKHFZ") { QCoreApplication::exit(215); return; }
+            if (dialog->property("confirmId").toString() != "01D39ZY06FGSCTVN4T2V9PKHFZ") { finishSmoke(215); return; }
             m_recoveryStage = 3; frame(); return;
         }
         if (m_recoveryStage == 3) {
-            if (!button) { QCoreApplication::exit(216); return; }
+            if (!button) { finishSmoke(216); return; }
             m_recoveryStage = 4;
             button->forceActiveFocus();
             QKeyEvent press(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
@@ -3798,7 +3810,7 @@ void SmokeProbe::check() {
             QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
             frame(); return;
         }
-        if (recovery->property("entries").toString() != "[]") { QCoreApplication::exit(217); return; }
+        if (recovery->property("entries").toString() != "[]") { finishSmoke(217); return; }
         QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
         QCoreApplication::sendEvent(window, &escape);
         m_recoveryStage = 5; frame(); return;
@@ -3806,12 +3818,12 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_JOURNAL_FAILURE") == 1 && m_journalFailureStage < 4) {
         auto* view = root->findChild<QQuickItem*>("folderView");
         auto* name = root->findChild<QQuickItem*>("newFolderName");
-        if (!view || !name) { QCoreApplication::exit(203); return; }
+        if (!view || !name) { finishSmoke(203); return; }
         if (m_journalFailureStage == 0) {
             QMetaObject::invokeMethod(view, "beginNewFolder");
             m_journalFailureStage = 1;
             m_journalFailureGrab = window->contentItem()->grabToImage();
-            if (!m_journalFailureGrab) { QCoreApplication::exit(204); return; }
+            if (!m_journalFailureGrab) { finishSmoke(204); return; }
             connect(m_journalFailureGrab.data(), &QQuickItemGrabResult::ready, this, [this, name, window] {
                 name->setProperty("text", "must-not-exist"); name->forceActiveFocus();
                 m_journalFailureStage = 2;
@@ -3829,14 +3841,14 @@ void SmokeProbe::check() {
         if (!view->property("newFolderEditing").toBool() || !blocked || failure.isEmpty()
             || QDir(qEnvironmentVariable("HOME") + "/must-not-exist").exists() || model->property("count").toInt() != 3) {
             qWarning() << "journal refusal mismatch" << failure << model->property("count");
-            QCoreApplication::exit(205);
+            finishSmoke(205);
             return;
         }
         m_journalFailureStage = 3;
         m_journalFailureGrab = window->contentItem()->grabToImage();
-        if (!m_journalFailureGrab) { QCoreApplication::exit(206); return; }
+        if (!m_journalFailureGrab) { finishSmoke(206); return; }
         connect(m_journalFailureGrab.data(), &QQuickItemGrabResult::ready, this, [this, view] {
-            if (!m_journalFailureGrab->saveToFile(m_output + ".journal-error.png")) { QCoreApplication::exit(207); return; }
+            if (!m_journalFailureGrab->saveToFile(m_output + ".journal-error.png")) { finishSmoke(207); return; }
             QMetaObject::invokeMethod(view, "cancelNewFolder");
             m_journalFailureStage = 4; check();
         });
@@ -3846,7 +3858,7 @@ void SmokeProbe::check() {
         auto* view = root->findChild<QQuickItem*>("folderView");
         auto* name = root->findChild<QQuickItem*>("newFolderName");
         auto* button = root->findChild<QQuickItem*>("newFolderButton");
-        if (!view || !name || !button) { QCoreApplication::exit(173); return; }
+        if (!view || !name || !button) { finishSmoke(173); return; }
         const bool hiddenCreation = qEnvironmentVariableIntValue("HICS_FM_SMOKE_MKDIR_HIDDEN") == 1;
         const QString createdName = hiddenCreation ? ".Созданная папка" : "Созданная папка";
         const auto created = qEnvironmentVariable("HOME") + "/" + createdName;
@@ -3856,7 +3868,7 @@ void SmokeProbe::check() {
         };
         auto frame = [&] {
             m_mkdirGrab = window->contentItem()->grabToImage();
-            if (!m_mkdirGrab) { QCoreApplication::exit(174); return; }
+            if (!m_mkdirGrab) { finishSmoke(174); return; }
             connect(m_mkdirGrab.data(), &QQuickItemGrabResult::ready, this, &SmokeProbe::check);
         };
         if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MKDIR_BACKGROUND") == 1) {
@@ -3872,7 +3884,7 @@ void SmokeProbe::check() {
             }
             auto fail = [&](const char* why) {
                 qWarning() << "mkdir background phase" << phase << why;
-                QCoreApplication::exit(976);
+                finishSmoke(976);
             };
             auto ready = [&] {
                 if (barrierPhase != phase) { barrierPhase = phase; barrier = frames; window->update(); return false; }
@@ -3963,7 +3975,7 @@ void SmokeProbe::check() {
             }
         }
         if (m_mkdirStage == 0) {
-            if (QFileInfo::exists(created)) { QCoreApplication::exit(175); return; }
+            if (QFileInfo::exists(created)) { finishSmoke(175); return; }
             m_namespaceResetBaseline=m_namespaceResets;
             m_namespaceIndex=qobject_cast<QAbstractItemModel*>(model)->index(0,0);
             view->forceActiveFocus();
@@ -3973,10 +3985,10 @@ void SmokeProbe::check() {
         }
         if (m_mkdirStage == 1) {
             if (!m_mkdirDraftReady) { m_mkdirDraftReady = true; frame(); return; }
-            if (!m_mkdirGrab->saveToFile(m_output + ".new-folder-edit.png")) { QCoreApplication::exit(184); return; }
-            if (!name->hasActiveFocus() || name->property("selectedText").toString() != QCoreApplication::translate("FileView", "New folder")) { QCoreApplication::exit(176); return; }
+            if (!m_mkdirGrab->saveToFile(m_output + ".new-folder-edit.png")) { finishSmoke(184); return; }
+            if (!name->hasActiveFocus() || name->property("selectedText").toString() != QCoreApplication::translate("FileView", "New folder")) { finishSmoke(176); return; }
             key(Qt::Key_Escape);
-            if (view->property("newFolderEditing").toBool() || QDir(created).exists()) { QCoreApplication::exit(177); return; }
+            if (view->property("newFolderEditing").toBool() || QDir(created).exists()) { finishSmoke(177); return; }
             const auto point = button->mapToScene(QPointF(button->width()/2, button->height()/2));
             QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
             QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
@@ -3989,19 +4001,19 @@ void SmokeProbe::check() {
             QInputMethodEvent composition(QStringLiteral("候"), {});
             QCoreApplication::sendEvent(name, &composition);
             key(Qt::Key_Return);
-            if (model->property("creatingDirectory").toBool() || !view->property("newFolderEditing").toBool()) { QCoreApplication::exit(185); return; }
+            if (model->property("creatingDirectory").toBool() || !view->property("newFolderEditing").toBool()) { finishSmoke(185); return; }
             QInputMethodEvent clearComposition;
             QCoreApplication::sendEvent(name, &clearComposition);
             name->setProperty("text", "a/b");
             name->forceActiveFocus(); key(Qt::Key_Return);
-            if (model->property("creationError").toString().isEmpty() || model->property("creatingDirectory").toBool()) { QCoreApplication::exit(178); return; }
+            if (model->property("creationError").toString().isEmpty() || model->property("creatingDirectory").toBool()) { finishSmoke(178); return; }
             name->setProperty("text", "folder");
             m_mkdirStage = 3; key(Qt::Key_Return); return;
         }
         if (model->property("creatingDirectory").toBool()) return;
         if (m_mkdirStage == 3) {
             if (model->property("creationError").toString().isEmpty() || !view->property("newFolderEditing").toBool()
-                || model->property("count").toInt() != 3) { QCoreApplication::exit(179); return; }
+                || model->property("count").toInt() != 3) { finishSmoke(179); return; }
             name->setProperty("text", createdName);
             name->forceActiveFocus(); m_mkdirStage = 4;
             // Exercise refresh admission overlapping an owned namespace operation.
@@ -4010,18 +4022,18 @@ void SmokeProbe::check() {
         }
         if (m_mkdirStage == 4) {
             if (model->property("count").toInt() != (hiddenCreation ? 5 : 4) || !QDir(created).exists()
-                || view->property("newFolderEditing").toBool() || !model->property("creationError").toString().isEmpty()) { QCoreApplication::exit(180); return; }
-            if(m_namespaceResets!=m_namespaceResetBaseline || !m_namespaceIndex.isValid()) { QCoreApplication::exit(180); return; }
+                || view->property("newFolderEditing").toBool() || !model->property("creationError").toString().isEmpty()) { finishSmoke(180); return; }
+            if(m_namespaceResets!=m_namespaceResetBaseline || !m_namespaceIndex.isValid()) { finishSmoke(180); return; }
             // Wait for the post-refresh selection and directoryCreated callback.
             if (model->property("selectedCount").toInt() != 1) return;
             QString selected;
             QMetaObject::invokeMethod(model, "rowName", Q_RETURN_ARG(QString, selected), Q_ARG(int, view->property("currentIndex").toInt()));
-            if (selected != createdName) { QCoreApplication::exit(181); return; }
+            if (selected != createdName) { finishSmoke(181); return; }
             m_mkdirStage = 5;
             m_mkdirGrab = window->contentItem()->grabToImage();
-            if (!m_mkdirGrab) { QCoreApplication::exit(182); return; }
+            if (!m_mkdirGrab) { finishSmoke(182); return; }
             connect(m_mkdirGrab.data(), &QQuickItemGrabResult::ready, this, [this, model, created] {
-                if (!m_mkdirGrab->saveToFile(m_output + ".new-folder.png") || !QDir().rmdir(created)) { QCoreApplication::exit(183); return; }
+                if (!m_mkdirGrab->saveToFile(m_output + ".new-folder.png") || !QDir().rmdir(created)) { finishSmoke(183); return; }
                 m_mkdirStage = 6;
                 model->setProperty("showHidden", false);
                 const auto parent = model->property("location").toString();
@@ -4037,7 +4049,7 @@ void SmokeProbe::check() {
         auto* name = root->findChild<QQuickItem*>("newFolderName");
         auto* editor = root->findChild<QObject*>("newFolderEditor");
         auto* button = root->findChild<QQuickItem*>("renameButton");
-        if (!view || !name || !editor || !button) { QCoreApplication::exit(186); return; }
+        if (!view || !name || !editor || !button) { finishSmoke(186); return; }
         const auto original = qEnvironmentVariable("HOME") + "/file2.txt";
         const auto renamed = qEnvironmentVariable("HOME") + "/renamed.txt";
         auto contents = [](const QString& path) { QFile file(path); if (!file.open(QIODevice::ReadOnly)) return QByteArray(); return file.readAll(); };
@@ -4053,17 +4065,17 @@ void SmokeProbe::check() {
         auto frame = [&] {
             m_renameFrameReady = false;
             m_renameGrab = window->contentItem()->grabToImage();
-            if (!m_renameGrab) { QCoreApplication::exit(187); return; }
+            if (!m_renameGrab) { finishSmoke(187); return; }
             connect(m_renameGrab.data(), &QQuickItemGrabResult::ready, this, [this] { m_renameFrameReady = true; check(); });
         };
         if (m_renameStage == 0) {
-            if (QFileInfo::exists(renamed) || contents(original) != "second file") { QCoreApplication::exit(188); return; }
+            if (QFileInfo::exists(renamed) || contents(original) != "second file") { finishSmoke(188); return; }
             m_namespaceResetBaseline=m_namespaceResets;
             m_namespaceIndex=qobject_cast<QAbstractItemModel*>(model)->index(0,0);
             QMetaObject::invokeMethod(model, "selectAll"); view->forceActiveFocus(); key(Qt::Key_F2);
-            if (view->property("newFolderEditing").toBool()) { QCoreApplication::exit(189); return; }
+            if (view->property("newFolderEditing").toBool()) { finishSmoke(189); return; }
             auto* batch = root->findChild<QObject*>("batchRenameDialog");
-            if (!batch || !batch->property("visible").toBool()) { QCoreApplication::exit(189); return; }
+            if (!batch || !batch->property("visible").toBool()) { finishSmoke(189); return; }
             m_renameStage = -1;
             connect(batch, SIGNAL(closed()), this, SLOT(check()), Qt::QueuedConnection);
             QMetaObject::invokeMethod(batch, "close");
@@ -4077,15 +4089,15 @@ void SmokeProbe::check() {
             if (!m_renameFrameReady) return;
             if (!m_renameDraftReady) { m_renameDraftReady = true; frame(); return; }
             if (!name->hasActiveFocus() || name->property("text").toString() != "file2.txt"
-                || name->property("selectedText").toString() != "file2") { QCoreApplication::exit(190); return; }
-            if (!m_renameGrab->saveToFile(m_output + ".rename-edit.png")) { QCoreApplication::exit(191); return; }
+                || name->property("selectedText").toString() != "file2") { finishSmoke(190); return; }
+            if (!m_renameGrab->saveToFile(m_output + ".rename-edit.png")) { finishSmoke(191); return; }
             const QList<QPair<QString, QString>> cases = {{"archive.tar.gz", "archive.tar"}, {".bashrc", ".bashrc"}, {"README", "README"}, {"a.", "a"}};
             for (const auto& [text, expected] : cases) {
                 name->setProperty("text", text); QMetaObject::invokeMethod(editor, "focusName");
-                if (name->property("selectedText").toString() != expected) { QCoreApplication::exit(192); return; }
+                if (name->property("selectedText").toString() != expected) { finishSmoke(192); return; }
             }
             key(Qt::Key_Escape);
-            if (view->property("newFolderEditing").toBool() || contents(original) != "second file") { QCoreApplication::exit(193); return; }
+            if (view->property("newFolderEditing").toBool() || contents(original) != "second file") { finishSmoke(193); return; }
             const auto point = button->mapToScene(QPointF(button->width()/2, button->height()/2));
             QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
             QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
@@ -4097,7 +4109,7 @@ void SmokeProbe::check() {
             if (!m_renameFrameReady) return;
             name->forceActiveFocus();
             QInputMethodEvent composition(QStringLiteral("候"), {}); QCoreApplication::sendEvent(name, &composition); key(Qt::Key_Return);
-            if (model->property("creatingDirectory").toBool()) { QCoreApplication::exit(194); return; }
+            if (model->property("creatingDirectory").toBool()) { finishSmoke(194); return; }
             QInputMethodEvent clear; QCoreApplication::sendEvent(name, &clear);
             m_renameStage = -2;
             name->setProperty("text", QString(128, QChar(0x044f))); key(Qt::Key_Return);
@@ -4111,7 +4123,7 @@ void SmokeProbe::check() {
                 || !model->property("creationError").toString().contains("256")
                 || contents(original)!="second file" || !view->property("newFolderEditing").toBool()) {
                 qWarning()<<"invalid byte-limit outcome"<<model->property("creationError");
-                QCoreApplication::exit(195); return;
+                finishSmoke(195); return;
             }
             name->forceActiveFocus();
             name->setProperty("text", "file10.txt"); m_renameStage = 3; key(Qt::Key_Return); return;
@@ -4119,14 +4131,14 @@ void SmokeProbe::check() {
         if (model->property("creatingDirectory").toBool()) return;
         if (m_renameStage == 3) {
             if (!view->property("newFolderEditing").toBool() || model->property("creationError").toString().isEmpty()
-                || contents(original) != "second file" || contents(qEnvironmentVariable("HOME") + "/file10.txt") != "#!/bin/sh\n") { QCoreApplication::exit(196); return; }
+                || contents(original) != "second file" || contents(qEnvironmentVariable("HOME") + "/file10.txt") != "#!/bin/sh\n") { finishSmoke(196); return; }
             name->setProperty("text", "file2.txt"); name->forceActiveFocus();
             QMetaObject::invokeMethod(name, "select", Q_ARG(int, 0), Q_ARG(int, 5));
             QKeyEvent typing(QEvent::KeyPress, 0, Qt::NoModifier, "renamed"); QCoreApplication::sendEvent(window, &typing);
-            if (name->property("text").toString() != "renamed.txt") { QCoreApplication::exit(197); return; }
+            if (name->property("text").toString() != "renamed.txt") { finishSmoke(197); return; }
             QKeyEvent repeated(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier, QString(), true);
             QCoreApplication::sendEvent(window, &repeated);
-            if (model->property("creatingDirectory").toBool()) { QCoreApplication::exit(208); return; }
+            if (model->property("creatingDirectory").toBool()) { finishSmoke(208); return; }
             m_renameStage = 4;
             QMetaObject::invokeMethod(model,"refresh");
             key(Qt::Key_Return); return;
@@ -4135,12 +4147,12 @@ void SmokeProbe::check() {
             if (model->property("selectedCount").toInt() != 1) return;
             QString selected; QMetaObject::invokeMethod(model, "rowName", Q_RETURN_ARG(QString, selected), Q_ARG(int, view->property("currentIndex").toInt()));
             if (selected != "renamed.txt" || QFileInfo::exists(original) || contents(renamed) != "second file"
-                || view->property("newFolderEditing").toBool()) { QCoreApplication::exit(198); return; }
+                || view->property("newFolderEditing").toBool()) { finishSmoke(198); return; }
             m_renameStage = 5;
             m_renameGrab = window->contentItem()->grabToImage();
-            if (!m_renameGrab) { QCoreApplication::exit(199); return; }
+            if (!m_renameGrab) { finishSmoke(199); return; }
             connect(m_renameGrab.data(), &QQuickItemGrabResult::ready, this, [this, view, name, model] {
-                if (!m_renameGrab->saveToFile(m_output + ".rename-success.png")) { QCoreApplication::exit(200); return; }
+                if (!m_renameGrab->saveToFile(m_output + ".rename-success.png")) { finishSmoke(200); return; }
                 QMetaObject::invokeMethod(view, "beginRename");
                 const QString restored("file2.txt"); name->setProperty("text", restored);
                 m_renameStage = 6;
@@ -4151,11 +4163,11 @@ void SmokeProbe::check() {
         if (m_renameStage == 5) return;
         if (model->property("selectedCount").toInt() != 1) return;
         QString selected; QMetaObject::invokeMethod(model, "rowName", Q_RETURN_ARG(QString, selected), Q_ARG(int, view->property("currentIndex").toInt()));
-        if(m_namespaceResets!=m_namespaceResetBaseline || !m_namespaceIndex.isValid()) { QCoreApplication::exit(201); return; }
-        if (selected != "file2.txt" || contents(original) != "second file" || QFileInfo::exists(renamed)) { QCoreApplication::exit(201); return; }
+        if(m_namespaceResets!=m_namespaceResetBaseline || !m_namespaceIndex.isValid()) { finishSmoke(201); return; }
+        if (selected != "file2.txt" || contents(original) != "second file" || QFileInfo::exists(renamed)) { finishSmoke(201); return; }
         QMetaObject::invokeMethod(view, "beginRename");
         const QString unchanged("file2.txt"); QMetaObject::invokeMethod(model, "renameEntry", Q_ARG(QString, unchanged));
-        if (model->property("creatingDirectory").toBool() || view->property("newFolderEditing").toBool()) { QCoreApplication::exit(202); return; }
+        if (model->property("creatingDirectory").toBool() || view->property("newFolderEditing").toBool()) { finishSmoke(202); return; }
         // Restore the selection fixture after verifying rename/no-op keeps its result selected.
         QMetaObject::invokeMethod(model, "clearSelection");
         m_renameStage = 7;
@@ -4166,7 +4178,7 @@ void SmokeProbe::check() {
         auto* projection=qobject_cast<QAbstractItemModel*>(model);
         auto* metadata=root->findChild<QObject*>("propertiesModel");
         auto* properties=root->findChild<QObject*>("propertiesDialog");
-        if (!view || !field || !projection || !metadata || !properties) { QCoreApplication::exit(290);return; }
+        if (!view || !field || !projection || !metadata || !properties) { finishSmoke(290);return; }
         auto key=[&](int code,Qt::KeyboardModifiers modifiers=Qt::NoModifier) { QKeyEvent event(QEvent::KeyPress,code,modifiers);QCoreApplication::sendEvent(window,&event); };
         auto edit=[&](const QString& value) { QMetaObject::invokeMethod(field,"selectAll");QInputMethodEvent event;event.setCommitString(value);QCoreApplication::sendEvent(window,&event); };
         auto find=[&](const QString& suffix) {
@@ -4177,10 +4189,10 @@ void SmokeProbe::check() {
         if (!m_rawRenameStage) {
             const int nameRole=projection->roleNames().key("name");
             const int raw=find("/raw-%FF.txt"),line=find("/line%0Abreak.txt");
-            if (raw<0 || line<0 || projection->data(projection->index(raw,0),nameRole).toString()!=QStringLiteral("\u2068raw-\uFFFD[FF].txt\u2069") || projection->data(projection->index(line,0),nameRole).toString()!=QStringLiteral("\u2068line\\nbreak.txt\u2069")) { QCoreApplication::exit(291);return; }
+            if (raw<0 || line<0 || projection->data(projection->index(raw,0),nameRole).toString()!=QStringLiteral("\u2068raw-\uFFFD[FF].txt\u2069") || projection->data(projection->index(line,0),nameRole).toString()!=QStringLiteral("\u2068line\\nbreak.txt\u2069")) { finishSmoke(291);return; }
             for (int i=0;i<projection->rowCount();++i) {
                 const auto text=projection->data(projection->index(i,0),nameRole).toString();
-                if (text.contains('\n') || text.contains('\r') || text.contains('\t')) { QCoreApplication::exit(292);return; }
+                if (text.contains('\n') || text.contains('\r') || text.contains('\t')) { finishSmoke(292);return; }
             }
             connect(field,&QQuickItem::activeFocusChanged,this,&SmokeProbe::check,Qt::QueuedConnection);
             connect(metadata,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);
@@ -4190,63 +4202,63 @@ void SmokeProbe::check() {
         if (m_rawRenameStage==12) return;
         if (m_rawRenameStage==1 || m_rawRenameStage==3) {
             const int row=find("/raw-%FF.txt");
-            if (row<0) { QCoreApplication::exit(293);return; }
+            if (row<0) { finishSmoke(293);return; }
             view->setProperty("currentIndex",row);QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,row),Q_ARG(int,0));view->forceActiveFocus();
             m_rawRenameStage=m_rawRenameStage==1 ? 2 : 4;key(Qt::Key_F2);return;
         }
         if (m_rawRenameStage==2 || m_rawRenameStage==4) {
             if (!field->hasActiveFocus()) return;
-            if (!model->property("renameEscaped").toBool() || field->property("text").toString()!=QStringLiteral("raw-\\xFF.txt")) { QCoreApplication::exit(294);return; }
+            if (!model->property("renameEscaped").toBool() || field->property("text").toString()!=QStringLiteral("raw-\\xFF.txt")) { finishSmoke(294);return; }
             if (m_rawRenameStage==2) {
                 m_rawRenameStage=13;m_renameGrab=window->contentItem()->grabToImage();
                 connect(m_renameGrab.data(),&QQuickItemGrabResult::ready,this,[this] { m_renameGrab->saveToFile(m_output+".byte-editor.png");m_renameGrab.clear();m_rawRenameStage=14;check(); });return;
             }
             edit(QStringLiteral("raw-\\xG0.txt"));key(Qt::Key_Return);
-            if (model->property("creationError").toString().isEmpty() || model->property("creatingDirectory").toBool() || !view->property("newFolderEditing").toBool()) { QCoreApplication::exit(295);return; }
+            if (model->property("creationError").toString().isEmpty() || model->property("creatingDirectory").toBool() || !view->property("newFolderEditing").toBool()) { finishSmoke(295);return; }
             edit(QStringLiteral("raw-\\u{202E}.txt"));key(Qt::Key_Return);
-            if (model->property("creationError").toString()!=QCoreApplication::translate("hics","Remove bidirectional control characters from the new name. Ordinary Arabic and Hebrew letters are allowed.") || model->property("creatingDirectory").toBool()) { QCoreApplication::exit(296);return; }
+            if (model->property("creationError").toString()!=QCoreApplication::translate("hics","Remove bidirectional control characters from the new name. Ordinary Arabic and Hebrew letters are allowed.") || model->property("creatingDirectory").toBool()) { finishSmoke(296);return; }
             edit(QStringLiteral("new-\\xFF.txt"));m_rawRenameStage=5;key(Qt::Key_Return);return;
         }
         if (m_rawRenameStage==13) return;
         if (m_rawRenameStage==14) {
             m_rawRenameStage=3;key(Qt::Key_Return);
-            if (view->property("newFolderEditing").toBool() || model->property("creatingDirectory").toBool()) { QCoreApplication::exit(297);return; }
+            if (view->property("newFolderEditing").toBool() || model->property("creatingDirectory").toBool()) { finishSmoke(297);return; }
             QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);return;
         }
         if (model->property("creatingDirectory").toBool() || metadata->property("busy").toBool()) return;
         if (m_rawRenameStage==5) {
             const int row=find("/new-%FF.txt");
-            if (row<0 || find("/raw-%FF.txt")>=0) { QCoreApplication::exit(298);return; }
+            if (row<0 || find("/raw-%FF.txt")>=0) { finishSmoke(298);return; }
             view->setProperty("currentIndex",row);QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,row),Q_ARG(int,0));view->forceActiveFocus();
             m_rawRenameStage=6;key(Qt::Key_Return,Qt::AltModifier);QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);return;
         }
         if (m_rawRenameStage==6) {
-            if (!properties->property("visible").toBool() || metadata->property("nameBytes").toString()!="6E 65 77 2D FF 2E 74 78 74") { QCoreApplication::exit(299);return; }
+            if (!properties->property("visible").toBool() || metadata->property("nameBytes").toString()!="6E 65 77 2D FF 2E 74 78 74") { finishSmoke(299);return; }
             m_rawRenameStage=12;m_renameGrab=window->contentItem()->grabToImage();
             connect(m_renameGrab.data(),&QQuickItemGrabResult::ready,this,[this] { m_renameGrab.clear();m_rawRenameStage=7;check(); });return;
         }
         if (m_rawRenameStage==7) {
             auto* button=root->findChild<QQuickItem*>("showNameBytes");
-            if (!button) { QCoreApplication::exit(300);return; }
+            if (!button) { finishSmoke(300);return; }
             const auto point=button->mapToScene(QPointF(button->width()/2,button->height()/2));
             QMouseEvent press(QEvent::MouseButtonPress,point,point,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
             QMouseEvent release(QEvent::MouseButtonRelease,point,point,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
             QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);
-            if (!properties->property("showNameBytes").toBool()) { QCoreApplication::exit(301);return; }
+            if (!properties->property("showNameBytes").toBool()) { finishSmoke(301);return; }
             m_rawRenameStage=12;m_renameGrab=window->contentItem()->grabToImage();
             connect(m_renameGrab.data(),&QQuickItemGrabResult::ready,this,[this] { m_renameGrab->saveToFile(m_output+".name-bytes.png");m_renameGrab.clear();m_rawRenameStage=8;check(); });return;
         }
         if (m_rawRenameStage==8) { m_rawRenameStage=9;connect(properties,SIGNAL(closed()),this,SLOT(check()),Qt::QueuedConnection);key(Qt::Key_Escape);return; }
         if (m_rawRenameStage==9) {
             if (properties->property("visible").toBool()) return;
-            if (!view->hasActiveFocus()) { QCoreApplication::exit(302);return; }
+            if (!view->hasActiveFocus()) { finishSmoke(302);return; }
             m_rawRenameStage=11;
         }
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INPUT") == 1 && !m_inputReady) {
         if (m_prepareGrab) return;
         m_prepareGrab = window->contentItem()->grabToImage();
-        if (!m_prepareGrab) { QCoreApplication::exit(38); return; }
+        if (!m_prepareGrab) { finishSmoke(38); return; }
         connect(m_prepareGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
             m_inputReady = true;
             check();
@@ -4258,30 +4270,30 @@ void SmokeProbe::check() {
         auto* actions = root->findChild<QQuickItem*>("actionToolbar");
         auto* address = root->findChild<QQuickItem*>("addressField");
         if (!navigation || !actions || !address || address->width() < 140) {
-            QCoreApplication::exit(80); return;
+            finishSmoke(80); return;
         }
         const auto navigationRect = navigation->mapRectToScene(navigation->boundingRect());
         const auto actionsRect = actions->mapRectToScene(actions->boundingRect());
         const QRectF bounds(0, 0, window->width(), window->height());
         if (!bounds.contains(navigationRect) || !bounds.contains(actionsRect)
             || navigationRect.intersects(actionsRect)) {
-            QCoreApplication::exit(81); return;
+            finishSmoke(81); return;
         }
         for (auto* toolbar : {navigation, actions}) {
             for (auto* child : toolbar->childItems()) {
                 if (!child->isVisible()) continue;
                 const auto rect = child->mapRectToScene(child->boundingRect());
-                if (!bounds.contains(rect)) { QCoreApplication::exit(82); return; }
+                if (!bounds.contains(rect)) { finishSmoke(82); return; }
             }
         }
         if (window->width() < 900 && actionsRect.top() < navigationRect.bottom()) {
-            QCoreApplication::exit(83); return;
+            finishSmoke(83); return;
         }
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION") == 1 && !m_selectionChecked) {
         m_selectionChecked = true;
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
-        if (!projection || projection->rowCount() != 3) { QCoreApplication::exit(30); return; }
+        if (!projection || projection->rowCount() != 3) { finishSmoke(30); return; }
         const int role = projection->roleNames().key("isSelected", -1);
         auto checkSelection = [&](int count, bool a, bool b, bool c) {
             return role >= 0 && model->property("selectedCount").toInt() == count
@@ -4301,16 +4313,16 @@ void SmokeProbe::check() {
             || !QMetaObject::invokeMethod(model, "clearSelection") || !checkSelection(0, false, false, false)
             || !QMetaObject::invokeMethod(model, "selectAll") || !checkSelection(3, true, true, true)
             || !QMetaObject::invokeMethod(model, "clearSelection")) {
-            QCoreApplication::exit(31); return;
+            finishSmoke(31); return;
         }
         if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INPUT") == 1) {
             auto* view = root->findChild<QQuickItem*>("folderView");
-            if (!view) { QCoreApplication::exit(32); return; }
+            if (!view) { finishSmoke(32); return; }
             ulong stamp = 1000;
             auto click = [&](int row, Qt::KeyboardModifiers modifiers) {
                 auto* viewport=root->findChild<QQuickItem*>("listViewport");
                 QQuickItem* item=nullptr;
-                if(!viewport || !QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,item),Q_ARG(int,row)) || !item){QCoreApplication::exit(32);return;}
+                if(!viewport || !QMetaObject::invokeMethod(viewport,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,item),Q_ARG(int,row)) || !item){finishSmoke(32);return;}
                 const auto position = item->mapToScene(QPointF(std::min(150.0,item->width()/2),item->height()/2));
                 QMouseEvent press(QEvent::MouseButtonPress, position, position,
                     Qt::LeftButton, Qt::LeftButton, modifiers);
@@ -4322,20 +4334,20 @@ void SmokeProbe::check() {
                 QCoreApplication::sendEvent(window, &release);
             };
             click(0, Qt::NoModifier);
-            if (!checkSelection(1, true, false, false)) { QCoreApplication::exit(33); return; }
+            if (!checkSelection(1, true, false, false)) { finishSmoke(33); return; }
             click(0,Qt::ControlModifier);
-            if (!checkSelection(0,false,false,false)) { QCoreApplication::exit(136); return; }
+            if (!checkSelection(0,false,false,false)) { finishSmoke(136); return; }
             click(0,Qt::NoModifier);
             click(2, Qt::ControlModifier);
-            if (!checkSelection(2, true, false, true)) { QCoreApplication::exit(34); return; }
+            if (!checkSelection(2, true, false, true)) { finishSmoke(34); return; }
             click(1, Qt::ShiftModifier);
-            if (!checkSelection(2, true, true, false)) { QCoreApplication::exit(35); return; }
+            if (!checkSelection(2, true, true, false)) { finishSmoke(35); return; }
             QKeyEvent all(QEvent::KeyPress, Qt::Key_A, Qt::ControlModifier);
             QCoreApplication::sendEvent(window, &all);
-            if (!checkSelection(3, true, true, true)) { QCoreApplication::exit(36); return; }
+            if (!checkSelection(3, true, true, true)) { finishSmoke(36); return; }
             QKeyEvent clear(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
             QCoreApplication::sendEvent(window, &clear);
-            if (!checkSelection(0, false, false, false)) { QCoreApplication::exit(37); return; }
+            if (!checkSelection(0, false, false, false)) { finishSmoke(37); return; }
             bool reenteredSelection = false;
             const auto selectionConnection = connect(projection,&QAbstractItemModel::dataChanged,this,[&] {
                 if (reenteredSelection) return;
@@ -4344,7 +4356,7 @@ void SmokeProbe::check() {
             });
             const bool selectionInvoked = select(0,0);
             disconnect(selectionConnection);
-            if (!selectionInvoked || !reenteredSelection || !checkSelection(0,false,false,false)) { QCoreApplication::exit(135); return; }
+            if (!selectionInvoked || !reenteredSelection || !checkSelection(0,false,false,false)) { finishSmoke(135); return; }
             auto selectionKey = [&](int code, Qt::KeyboardModifiers modifiers, bool repeat=false) {
                 QKeyEvent event(QEvent::KeyPress,code,modifiers,QString(),repeat);
                 QCoreApplication::sendEvent(window,&event);
@@ -4352,23 +4364,23 @@ void SmokeProbe::check() {
             view->setProperty("currentIndex",0);
             selectionKey(Qt::Key_Space,Qt::ControlModifier);
             selectionKey(Qt::Key_Space,Qt::ControlModifier,true);
-            if (!checkSelection(1,true,false,false)) { QCoreApplication::exit(127); return; }
+            if (!checkSelection(1,true,false,false)) { finishSmoke(127); return; }
             selectionKey(Qt::Key_Down,Qt::ControlModifier);
-            if (view->property("currentIndex").toInt()!=1 || !checkSelection(1,true,false,false)) { QCoreApplication::exit(128); return; }
+            if (view->property("currentIndex").toInt()!=1 || !checkSelection(1,true,false,false)) { finishSmoke(128); return; }
             selectionKey(Qt::Key_Space,Qt::ShiftModifier);
-            if (!checkSelection(2,true,true,false)) { QCoreApplication::exit(129); return; }
+            if (!checkSelection(2,true,true,false)) { finishSmoke(129); return; }
             selectionKey(Qt::Key_Space,Qt::ControlModifier|Qt::ShiftModifier);
             selectionKey(Qt::Key_Down,Qt::ShiftModifier);
-            if (view->property("currentIndex").toInt()!=2 || !checkSelection(2,false,true,true)) { QCoreApplication::exit(130); return; }
+            if (view->property("currentIndex").toInt()!=2 || !checkSelection(2,false,true,true)) { finishSmoke(130); return; }
             selectionKey(Qt::Key_A,Qt::ControlModifier|Qt::ShiftModifier);
             selectionKey(Qt::Key_A,Qt::ControlModifier|Qt::ShiftModifier,true);
-            if (!checkSelection(1,true,false,false)) { QCoreApplication::exit(131); return; }
+            if (!checkSelection(1,true,false,false)) { finishSmoke(131); return; }
             auto* invert=root->findChild<QObject*>("invertSelectionAction");
-            if (!invert || !QMetaObject::invokeMethod(invert,"triggered") || !checkSelection(2,false,true,true)) { QCoreApplication::exit(132); return; }
+            if (!invert || !QMetaObject::invokeMethod(invert,"triggered") || !checkSelection(2,false,true,true)) { finishSmoke(132); return; }
             selectionKey(Qt::Key_Space,Qt::ControlModifier|Qt::ShiftModifier);
             selectionKey(Qt::Key_Space,Qt::ControlModifier);
             selectionKey(Qt::Key_Space,Qt::ControlModifier);
-            if (!checkSelection(0,false,false,false)) { QCoreApplication::exit(133); return; }
+            if (!checkSelection(0,false,false,false)) { finishSmoke(133); return; }
             m_inputContextStage = 1;
             m_inputContextDeadline.start();
             QTimer::singleShot(25, this, &SmokeProbe::check);
@@ -4381,8 +4393,8 @@ void SmokeProbe::check() {
         auto* view = root->findChild<QQuickItem*>("folderView");
         auto* menu = root->findChild<QObject*>("fileContextMenu");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
-        if (!view || !menu || !projection) { QCoreApplication::exit(84); return; }
-        if (m_inputContextDeadline.elapsed() > 5000) { QCoreApplication::exit(85); return; }
+        if (!view || !menu || !projection) { finishSmoke(84); return; }
+        if (m_inputContextDeadline.elapsed() > 5000) { finishSmoke(85); return; }
         const int role = projection->roleNames().key("isSelected", -1);
         auto checkSelection = [&](int count, bool a, bool b, bool c) {
             return role >= 0 && model->property("selectedCount").toInt() == count
@@ -4409,7 +4421,7 @@ void SmokeProbe::check() {
         if (m_inputContextStage == 1) {
             if (!QMetaObject::invokeMethod(model, "selectRow", Q_ARG(int, 0), Q_ARG(int, 0))
                 || !QMetaObject::invokeMethod(model, "selectRow", Q_ARG(int, 1), Q_ARG(int, 1))
-                || !rightClick(1)) { QCoreApplication::exit(84); return; }
+                || !rightClick(1)) { finishSmoke(84); return; }
             m_inputContextStage = 2; tick(); return;
         }
         if (m_inputContextStage % 2 == 0) {
@@ -4418,7 +4430,7 @@ void SmokeProbe::check() {
             if (!menu->property("opened").toBool()) { tick(); return; }
             const bool first = m_inputContextStage == 2;
             if (!checkSelection(first ? 2 : 1, first, first, !first)) {
-                QCoreApplication::exit(first ? 85 : m_inputContextStage == 4 ? 86 : 87); return;
+                finishSmoke(first ? 85 : m_inputContextStage == 4 ? 86 : 87); return;
             }
             selectionKey(Qt::Key_Escape, Qt::NoModifier);
             ++m_inputContextStage; tick(); return;
@@ -4427,22 +4439,22 @@ void SmokeProbe::check() {
         // before opening the next menu or testing keys intended for the view.
         if (menu->property("visible").toBool()) { tick(); return; }
         if (m_inputContextStage == 3) {
-            if (!rightClick(2)) { QCoreApplication::exit(86); return; }
+            if (!rightClick(2)) { finishSmoke(86); return; }
         } else if (m_inputContextStage == 5) {
             selectionKey(Qt::Key_Menu, Qt::NoModifier);
         } else if (m_inputContextStage == 7) {
             selectionKey(Qt::Key_F10, Qt::ShiftModifier);
         } else {
-            if (!QMetaObject::invokeMethod(model, "clearSelection")) { QCoreApplication::exit(88); return; }
+            if (!QMetaObject::invokeMethod(model, "clearSelection")) { finishSmoke(88); return; }
             const auto pageHeight = view->height();
             view->setHeight(64);
             view->setProperty("currentIndex",0);
             selectionKey(Qt::Key_PageDown,Qt::NoModifier);
-            if (view->property("pageStep").toInt()!=1 || view->property("currentIndex").toInt()!=1 || !checkSelection(1,false,true,false)) { QCoreApplication::exit(137); return; }
+            if (view->property("pageStep").toInt()!=1 || view->property("currentIndex").toInt()!=1 || !checkSelection(1,false,true,false)) { finishSmoke(137); return; }
             selectionKey(Qt::Key_PageUp,Qt::ShiftModifier);
-            if (view->property("currentIndex").toInt()!=0 || !checkSelection(2,true,true,false)) { QCoreApplication::exit(138); return; }
+            if (view->property("currentIndex").toInt()!=0 || !checkSelection(2,true,true,false)) { finishSmoke(138); return; }
             selectionKey(Qt::Key_PageDown,Qt::ControlModifier);
-            if (view->property("currentIndex").toInt()!=0 || !checkSelection(2,true,true,false)) { QCoreApplication::exit(139); return; }
+            if (view->property("currentIndex").toInt()!=0 || !checkSelection(2,true,true,false)) { finishSmoke(139); return; }
             view->setHeight(pageHeight);
             selectionKey(Qt::Key_Space,Qt::ControlModifier|Qt::ShiftModifier);
             m_inputContextStage = 10;
@@ -4451,7 +4463,7 @@ void SmokeProbe::check() {
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INPUT") == 1 && m_clipboardStage < 3) {
         if (model->property("clipboardBusy").toBool()) return;
-        if (!model->property("clipboardError").toString().isEmpty()) { QCoreApplication::exit(89); return; }
+        if (!model->property("clipboardError").toString().isEmpty()) { finishSmoke(89); return; }
         if (m_clipboardStage == 0) {
             connect(model, SIGNAL(clipboardChanged()), this, SLOT(check()));
             m_clipboardStage = 1;
@@ -4466,14 +4478,14 @@ void SmokeProbe::check() {
             QStringList paths;
             for (int row=0; row<projection->rowCount(); ++row)
                 paths.append(QUrl(projection->data(projection->index(row,0),role).toString()).toLocalFile());
-            if (QGuiApplication::clipboard()->text() != paths.join('\n')) { QCoreApplication::exit(90); return; }
+            if (QGuiApplication::clipboard()->text() != paths.join('\n')) { finishSmoke(90); return; }
             m_clipboardStage = 2;
             QKeyEvent copy(QEvent::KeyPress, Qt::Key_C, Qt::ControlModifier | Qt::AltModifier);
             QCoreApplication::sendEvent(window, &copy);
             return;
         }
         if (QGuiApplication::clipboard()->text() != "folder\nfile2.txt\nfile10.txt") {
-            QCoreApplication::exit(91); return;
+            finishSmoke(91); return;
         }
         m_clipboardStage = 3;
         QMetaObject::invokeMethod(model, "clearSelection");
@@ -4481,20 +4493,20 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILE_CLIPBOARD") == 1 && m_fileClipboardStage < 6) {
         auto* view = root->findChild<QQuickItem*>("folderView");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
-        if (!view || !projection) { QCoreApplication::exit(230); return; }
+        if (!view || !projection) { finishSmoke(230); return; }
         auto frame = [&] {
             m_fileClipboardGrab = window->contentItem()->grabToImage();
-            if (!m_fileClipboardGrab) { QCoreApplication::exit(231); return; }
+            if (!m_fileClipboardGrab) { finishSmoke(231); return; }
             connect(m_fileClipboardGrab.data(), &QQuickItemGrabResult::ready, this, &SmokeProbe::check);
         };
         if (model->property("clipboardBusy").toBool()) return;
         if (m_fileClipboardStage == 0) {
             connect(model, SIGNAL(clipboardChanged()), this, SLOT(check()), Qt::QueuedConnection);
-            if (!QMetaObject::invokeMethod(model, "selectRow", Q_ARG(int,0), Q_ARG(int,0)) || model->property("selectedCount").toInt() != 1) { QCoreApplication::exit(243); return; }
+            if (!QMetaObject::invokeMethod(model, "selectRow", Q_ARG(int,0), Q_ARG(int,0)) || model->property("selectedCount").toInt() != 1) { finishSmoke(243); return; }
             view->forceActiveFocus();
             m_fileClipboardStage = 1;
             QKeyEvent first(QEvent::KeyPress, Qt::Key_C, Qt::ControlModifier);QCoreApplication::sendEvent(window,&first);
-            if (!model->property("clipboardBusy").toBool() || !QMetaObject::invokeMethod(model,"copySelectionText",Q_ARG(bool,true))) { QCoreApplication::exit(244); return; }
+            if (!model->property("clipboardBusy").toBool() || !QMetaObject::invokeMethod(model,"copySelectionText",Q_ARG(bool,true))) { finishSmoke(244); return; }
             QMetaObject::invokeMethod(model,"selectAll");
             QKeyEvent latest(QEvent::KeyPress, Qt::Key_C, Qt::ControlModifier);QCoreApplication::sendEvent(window,&latest);
             frame();return;
@@ -4502,19 +4514,19 @@ void SmokeProbe::check() {
         if (m_fileClipboardStage == 4) {
             if (!m_clipboardCompetitor || m_clipboardCompetitor->clipboardBusy()) return;
             const auto* mime = QGuiApplication::clipboard()->mimeData();
-            if (model->property("clipboardError").toString().isEmpty() || !m_clipboardCompetitor->clipboardError().isEmpty() || !mime || mime->data("text/uri-list") != "file:///clipboard-competitor\r\n") { QCoreApplication::exit(236); return; }
+            if (model->property("clipboardError").toString().isEmpty() || !m_clipboardCompetitor->clipboardError().isEmpty() || !mime || mime->data("text/uri-list") != "file:///clipboard-competitor\r\n") { finishSmoke(236); return; }
             auto* alert = root->findChild<QQuickItem*>("folderErrorBanner");
             if (!alert || !alert->isVisible() || alert->property("text") != model->property("clipboardError")) {
-                QCoreApplication::exit(238); return;
+                finishSmoke(238); return;
             }
             m_clipboardCompetitor->deleteLater();m_clipboardCompetitor.clear();
             m_fileClipboardStage = 5;view->forceActiveFocus();
             QKeyEvent copy(QEvent::KeyPress,Qt::Key_Insert,Qt::ControlModifier);QCoreApplication::sendEvent(window,&copy);frame();return;
         }
         if (m_fileClipboardStage == 2) {
-            if (QGuiApplication::clipboard()->text() != "newer clipboard choice" || model->property("clipboardError").toString().isEmpty()) { QCoreApplication::exit(232); return; }
+            if (QGuiApplication::clipboard()->text() != "newer clipboard choice" || model->property("clipboardError").toString().isEmpty()) { finishSmoke(232); return; }
             auto* button = root->findChild<QQuickItem*>("copyFilesButton");
-            if (!button || !button->isEnabled() || button->width() <= 0) { QCoreApplication::exit(233); return; }
+            if (!button || !button->isEnabled() || button->width() <= 0) { finishSmoke(233); return; }
             m_fileClipboardStage = 3;
             const auto point = button->mapToScene(QPointF(button->width()/2,button->height()/2));
             QMouseEvent press(QEvent::MouseButtonPress,point,point,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
@@ -4524,16 +4536,16 @@ void SmokeProbe::check() {
         if (m_fileClipboardStage == -1 && m_clipboardCompetitor->clipboardBusy()) return;
         const auto* mime = QGuiApplication::clipboard()->mimeData();
         const auto formats = mime ? mime->formats() : QStringList();
-        if (formats.size() < 4 || formats[0] != "text/uri-list" || formats[1] != "x-special/gnome-copied-files" || formats[2] != "application/x-kde-cutselection" || !mime->hasText() || !model->property("clipboardError").toString().isEmpty()) { qWarning() << "file clipboard stage" << m_fileClipboardStage << "formats" << formats << "error" << model->property("clipboardError"); QCoreApplication::exit(234); return; }
+        if (formats.size() < 4 || formats[0] != "text/uri-list" || formats[1] != "x-special/gnome-copied-files" || formats[2] != "application/x-kde-cutselection" || !mime->hasText() || !model->property("clipboardError").toString().isEmpty()) { qWarning() << "file clipboard stage" << m_fileClipboardStage << "formats" << formats << "error" << model->property("clipboardError"); finishSmoke(234); return; }
         if (m_fileClipboardStage == -1) {
             const auto* deferred = dynamic_cast<const DeferredFiles*>(mime);
-            if (!deferred || deferred->requests()!=0) {QCoreApplication::exit(237);return;}
+            if (!deferred || deferred->requests()!=0) {finishSmoke(237);return;}
             const auto all = mime->data("text/uri-list");
             if (all.count("\r\n")!=10001 || !all.endsWith("file:///limit-entry-10000\r\n")
                 || mime->data("x-special/gnome-copied-files").count('\n')!=10001
                 || mime->text().count('\n')!=10000 || mime->urls().size()!=10001) {
                 qWarning()<<"bad delayed offer"<<all.size()<<mime->urls().size();
-                QCoreApplication::exit(237);return;
+                finishSmoke(237);return;
             }
             qInfo()<<"PASS 10001 delayed file records";
         } else {
@@ -4544,7 +4556,7 @@ void SmokeProbe::check() {
             uris += uri.toUtf8() + "\r\n";gnome += "\n" + uri.toUtf8();
             paths.append(uri.contains("%FF") || uri.contains("%0A") ? uri : QUrl::fromEncoded(uri.toUtf8()).toLocalFile());
         }
-        if (mime->data("text/uri-list") != uris || mime->data("x-special/gnome-copied-files") != gnome || mime->data("application/x-kde-cutselection") != "0" || mime->text() != paths.join('\n')) { QCoreApplication::exit(235); return; }
+        if (mime->data("text/uri-list") != uris || mime->data("x-special/gnome-copied-files") != gnome || mime->data("application/x-kde-cutselection") != "0" || mime->text() != paths.join('\n')) { finishSmoke(235); return; }
         if (m_fileClipboardStage == 1) {
             m_fileClipboardStage = 2;
             QMetaObject::invokeMethod(model,"copySelectionFiles");
@@ -4554,19 +4566,19 @@ void SmokeProbe::check() {
         }
         if (m_fileClipboardStage == 5) {
             auto* address = root->findChild<QQuickItem*>("addressField");
-            if (!address) { QCoreApplication::exit(238); return; }
+            if (!address) { finishSmoke(238); return; }
             address->setProperty("text","clipboard text field");address->forceActiveFocus();QMetaObject::invokeMethod(address,"selectAll");
             QKeyEvent textCopy(QEvent::KeyPress,Qt::Key_C,Qt::ControlModifier);QCoreApplication::sendEvent(window,&textCopy);
-            if (model->property("clipboardBusy").toBool() || QGuiApplication::clipboard()->text() != "clipboard text field") { QCoreApplication::exit(239); return; }
+            if (model->property("clipboardBusy").toBool() || QGuiApplication::clipboard()->text() != "clipboard text field") { finishSmoke(239); return; }
             QMetaObject::invokeMethod(root,"cancelAddressEdit");
             QMetaObject::invokeMethod(view,"beginNewFolder");
             auto* name = root->findChild<QQuickItem*>("newFolderName");
-            if (!name || !view->property("newFolderEditing").toBool()) { QCoreApplication::exit(240); return; }
+            if (!name || !view->property("newFolderEditing").toBool()) { finishSmoke(240); return; }
             name->setProperty("text","draft-clipboard-only");name->forceActiveFocus();QMetaObject::invokeMethod(name,"selectAll");
             QKeyEvent nameCopy(QEvent::KeyPress,Qt::Key_C,Qt::ControlModifier);QCoreApplication::sendEvent(window,&nameCopy);
-            if (model->property("clipboardBusy").toBool() || QGuiApplication::clipboard()->text() != "draft-clipboard-only" || model->property("creatingDirectory").toBool()) { QCoreApplication::exit(241); return; }
+            if (model->property("clipboardBusy").toBool() || QGuiApplication::clipboard()->text() != "draft-clipboard-only" || model->property("creatingDirectory").toBool()) { finishSmoke(241); return; }
             QMetaObject::invokeMethod(view,"cancelNewFolder");
-            if (QFileInfo::exists(qEnvironmentVariable("HOME") + "/draft-clipboard-only")) { QCoreApplication::exit(242); return; }
+            if (QFileInfo::exists(qEnvironmentVariable("HOME") + "/draft-clipboard-only")) { finishSmoke(242); return; }
             QMetaObject::invokeMethod(model,"clearSelection");view->forceActiveFocus();m_fileClipboardStage = 6;frame();return;
         }
         }
@@ -4597,7 +4609,7 @@ void SmokeProbe::check() {
         auto* input=root->findChild<QQuickItem*>("typeAheadInput");
         auto* projection=qobject_cast<QAbstractItemModel*>(model);
         const bool largePrefix = qEnvironmentVariableIntValue("HICS_FM_TEST_PREFIX_10K") == 1;
-        if (!view || !input || !projection || projection->rowCount()!=(largePrefix ? 10000 : 3)) { QCoreApplication::exit(112); return; }
+        if (!view || !input || !projection || projection->rowCount()!=(largePrefix ? 10000 : 3)) { finishSmoke(112); return; }
         auto text = [&] { return view->property("typeAheadText").toString(); };
         auto commit = [&](const QString& value) { QInputMethodEvent event; event.setCommitString(value); QCoreApplication::sendEvent(window,&event); };
         auto clear = [&] { QMetaObject::invokeMethod(view,"clearTypeAhead"); };
@@ -4626,18 +4638,18 @@ void SmokeProbe::check() {
         const int cursor=view->property("currentIndex").toInt();
         if (m_typeAheadStage==1) {
             if (text()!=(largePrefix ? "fil" : "f") || match!="file2.txt") return;
-            if (projection->rowCount()!=m_expected) { QCoreApplication::exit(113); return; }
-            if (cursor!=1 || model->property("selectedCount").toInt()!=1 || !projection->data(projection->index(0,0),projection->roleNames().key("isSelected")).toBool()) { QCoreApplication::exit(113); return; }
+            if (projection->rowCount()!=m_expected) { finishSmoke(113); return; }
+            if (cursor!=1 || model->property("selectedCount").toInt()!=1 || !projection->data(projection->index(0,0),projection->roleNames().key("isSelected")).toBool()) { finishSmoke(113); return; }
             auto* status = root->findChild<QQuickItem*>("statusLabel");
             if (!status || !status->isVisible() || !status->property("text").toString().contains(match)
                 || status->property("text").toString().count(text())<2) {
                 qWarning()<<"type-ahead status"<<(status ? status->property("text") : QVariant());
-                QCoreApplication::exit(689); return;
+                finishSmoke(689); return;
             }
             qInfo()<<"PASS type-ahead prefix and match in status bar"<<text()<<match<<projection->rowCount();
             if (largePrefix) {
                 m_typeAheadStage=10;
-                if (!window->grabWindow().save(m_output+".prefix.png")) {QCoreApplication::exit(690); return;}
+                if (!window->grabWindow().save(m_output+".prefix.png")) {finishSmoke(690); return;}
                 clear();
                 QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);
                 return;
@@ -4665,19 +4677,19 @@ void SmokeProbe::check() {
             if (cursor!=2 || match!="file10.txt") return;
             m_typeAheadStage=3;
             key(Qt::Key_Backspace);
-            if (!text().isEmpty()) { QCoreApplication::exit(114); return; }
+            if (!text().isEmpty()) { finishSmoke(114); return; }
             clear();
             QInputMethodEvent preedit(QStringLiteral("file10"),{});
             QCoreApplication::sendEvent(window,&preedit);
-            if (!view->property("typeAheadComposing").toBool() || model->property("typeAheadSearching").toBool()) { QCoreApplication::exit(115); return; }
+            if (!view->property("typeAheadComposing").toBool() || model->property("typeAheadSearching").toBool()) { finishSmoke(115); return; }
             const auto beforeCompositionCursor=view->property("currentIndex").toInt();
             const auto beforeCompositionSelection=model->property("selectedCount").toInt();
             key(Qt::Key_Space,Qt::ControlModifier);
-            if (model->property("selectedCount").toInt()!=beforeCompositionSelection) { QCoreApplication::exit(134); return; }
+            if (model->property("selectedCount").toInt()!=beforeCompositionSelection) { finishSmoke(134); return; }
             key(Qt::Key_Down); key(Qt::Key_Return);
             auto* activation=root->findChild<QObject*>("fileActivation");
             if (view->property("currentIndex").toInt()!=beforeCompositionCursor || model->property("busy").toBool()
-                || model->property("typeAheadSearching").toBool() || activation->property("needsChoice").toBool()) { QCoreApplication::exit(125); return; }
+                || model->property("typeAheadSearching").toBool() || activation->property("needsChoice").toBool()) { finishSmoke(125); return; }
             commit("file10");
             return;
         }
@@ -4685,7 +4697,7 @@ void SmokeProbe::check() {
             if (text()!="file10" || match!="file10.txt") return;
             m_typeAheadStage=4;
             key(Qt::Key_Escape);
-            if (!text().isEmpty() || model->property("selectedCount").toInt()!=1) { QCoreApplication::exit(116); return; }
+            if (!text().isEmpty() || model->property("selectedCount").toInt()!=1) { finishSmoke(116); return; }
             // Rapid edits: only the latest pending query may move the cursor.
             commit("file2");
             commit("zzz");
@@ -4693,10 +4705,10 @@ void SmokeProbe::check() {
         }
         if (m_typeAheadStage==4) {
             if (text()!="file2zzz" || !match.isEmpty()) return;
-            if (cursor!=2 || projection->rowCount()!=3) { QCoreApplication::exit(117); return; }
+            if (cursor!=2 || projection->rowCount()!=3) { finishSmoke(117); return; }
             key(Qt::Key_Return);
             auto* activation=root->findChild<QObject*>("fileActivation");
-            if (activation->property("needsChoice").toBool() || activation->property("preparing").toBool() || activation->property("portalBusy").toBool()) { QCoreApplication::exit(126); return; }
+            if (activation->property("needsChoice").toBool() || activation->property("preparing").toBool() || activation->property("portalBusy").toBool()) { finishSmoke(126); return; }
             m_typeAheadStage=5;
             clear();
             commit("file2");
@@ -4708,11 +4720,11 @@ void SmokeProbe::check() {
             auto* status = root->findChild<QQuickItem*>("statusLabel");
             const auto message = status ? status->property("text").toString() : QString();
             if (!status || !status->isVisible() || message.count("file2") != 2 || !message.contains(match)
-                || projection->rowCount()!=3) { qWarning()<<message; QCoreApplication::exit(128); return; }
+                || projection->rowCount()!=3) { qWarning()<<message; finishSmoke(128); return; }
             m_typeAheadGrab=window->contentItem()->grabToImage();
-            if (!m_typeAheadGrab) { QCoreApplication::exit(121); return; }
+            if (!m_typeAheadGrab) { finishSmoke(121); return; }
             connect(m_typeAheadGrab.data(),&QQuickItemGrabResult::ready,this,[this,window] {
-                if (!m_typeAheadGrab->saveToFile(m_output+".typeahead.png")) { QCoreApplication::exit(122); return; }
+                if (!m_typeAheadGrab->saveToFile(m_output+".typeahead.png")) { finishSmoke(122); return; }
                 lastPrefixEdit.start();
                 m_typeAheadStage=6;
                 QKeyEvent backspace(QEvent::KeyPress,Qt::Key_Backspace,Qt::NoModifier);
@@ -4731,17 +4743,17 @@ void SmokeProbe::check() {
         }
         if (m_typeAheadStage==7) {
             if (!text().isEmpty() || !match.isEmpty()) return;
-            if (cursor!=1 || projection->rowCount()!=3) { QCoreApplication::exit(118); return; }
+            if (cursor!=1 || projection->rowCount()!=3) { finishSmoke(118); return; }
             auto* timer = view->findChild<QObject*>("typeAheadExpiry");
             if (!timer || timer->property("interval").toInt()!=1000 || lastPrefixEdit.elapsed()<950
-                || lastPrefixEdit.elapsed()>1800) { qWarning()<<"expiry"<<lastPrefixEdit.elapsed(); QCoreApplication::exit(129); return; }
+                || lastPrefixEdit.elapsed()>1800) { qWarning()<<"expiry"<<lastPrefixEdit.elapsed(); finishSmoke(129); return; }
             m_typeAheadStage=8;
             commit("file10");
             return;
         }
         if (m_typeAheadStage==8) {
             if (!m_typeAheadReentrantCancelled || !match.isEmpty()) return;
-            if (cursor!=1) { QCoreApplication::exit(123); return; }
+            if (cursor!=1) { finishSmoke(123); return; }
             m_typeAheadStage=9;
             clear();
             QTimer::singleShot(0,this,&SmokeProbe::check);
@@ -4754,7 +4766,7 @@ void SmokeProbe::check() {
             address->forceActiveFocus();
             const auto before=address->property("text").toString();
             key(Qt::Key_Z,Qt::NoModifier,"z");
-            if (!text().isEmpty() || !model->property("typeAheadMatch").toString().isEmpty() || address->property("text").toString()==before) { QCoreApplication::exit(119); return; }
+            if (!text().isEmpty() || !model->property("typeAheadMatch").toString().isEmpty() || address->property("text").toString()==before) { finishSmoke(119); return; }
             address->setProperty("text",before);
             view->forceActiveFocus();
             QTimer::singleShot(0,this,&SmokeProbe::check);
@@ -4768,7 +4780,7 @@ void SmokeProbe::check() {
         auto* up=root->findChild<QQuickItem*>("upButton");
         auto* back=root->findChild<QQuickItem*>("backButton");
         auto* forward=root->findChild<QQuickItem*>("forwardButton");
-        if (!view || !address || !home || !up || !back || !forward) { QCoreApplication::exit(149); return; }
+        if (!view || !address || !home || !up || !back || !forward) { finishSmoke(149); return; }
         auto key = [&](int code, Qt::KeyboardModifiers modifiers=Qt::NoModifier) {
             QKeyEvent event(QEvent::KeyPress,code,modifiers);
             QCoreApplication::sendEvent(window,&event);
@@ -4778,48 +4790,48 @@ void SmokeProbe::check() {
             auto* sidebar = root->findChild<QQuickItem*>("widePlacesSidebar");
             auto* places = sidebar ? sidebar->findChild<QQuickItem*>("placesList") : nullptr;
             auto* needle = root->findChild<QQuickItem*>("filterNeedle");
-            if (!places || !places->isVisible() || !needle) { QCoreApplication::exit(147); return; }
+            if (!places || !places->isVisible() || !needle) { finishSmoke(147); return; }
             key(Qt::Key_F6);
-            if (!places->hasActiveFocus()) { QCoreApplication::exit(148); return; }
+            if (!places->hasActiveFocus()) { finishSmoke(148); return; }
             key(Qt::Key_F6);
-            if (!address->hasActiveFocus() || address->property("selectedText").toString()!=address->property("text").toString()) { QCoreApplication::exit(150); return; }
+            if (!address->hasActiveFocus() || address->property("selectedText").toString()!=address->property("text").toString()) { finishSmoke(150); return; }
             key(Qt::Key_F6,Qt::ShiftModifier);
-            if (!places->hasActiveFocus()) { QCoreApplication::exit(151); return; }
+            if (!places->hasActiveFocus()) { finishSmoke(151); return; }
             key(Qt::Key_F6,Qt::ShiftModifier);
-            if (!view->hasActiveFocus()) { QCoreApplication::exit(151); return; }
+            if (!view->hasActiveFocus()) { finishSmoke(151); return; }
             key(Qt::Key_F,Qt::ControlModifier);
-            if (!needle->hasActiveFocus()) { QCoreApplication::exit(170); return; }
+            if (!needle->hasActiveFocus()) { finishSmoke(170); return; }
             key(Qt::Key_F6);
-            if (!view->hasActiveFocus()) { QCoreApplication::exit(171); return; }
+            if (!view->hasActiveFocus()) { finishSmoke(171); return; }
             key(Qt::Key_F6,Qt::ShiftModifier);
-            if (!needle->hasActiveFocus()) { QCoreApplication::exit(172); return; }
+            if (!needle->hasActiveFocus()) { finishSmoke(172); return; }
             key(Qt::Key_F6,Qt::ShiftModifier);
-            if (!address->hasActiveFocus()) { QCoreApplication::exit(173); return; }
+            if (!address->hasActiveFocus()) { finishSmoke(173); return; }
             key(Qt::Key_F6);
-            if (!needle->hasActiveFocus()) { QCoreApplication::exit(174); return; }
+            if (!needle->hasActiveFocus()) { finishSmoke(174); return; }
             key(Qt::Key_Escape);
-            if (!view->hasActiveFocus() || needle->isVisible()) { QCoreApplication::exit(175); return; }
+            if (!view->hasActiveFocus() || needle->isVisible()) { finishSmoke(175); return; }
             places->setEnabled(false);
             address->setEnabled(false);
             key(Qt::Key_F6);
-            if (!view->hasActiveFocus()) { QCoreApplication::exit(152); return; }
+            if (!view->hasActiveFocus()) { finishSmoke(152); return; }
             address->setEnabled(true);
             places->setEnabled(true);
             home->forceActiveFocus(); key(Qt::Key_F6);
-            if (!view->hasActiveFocus()) { QCoreApplication::exit(153); return; }
+            if (!view->hasActiveFocus()) { finishSmoke(153); return; }
             home->forceActiveFocus(); key(Qt::Key_F6,Qt::ShiftModifier);
-            if (!address->hasActiveFocus()) { QCoreApplication::exit(154); return; }
+            if (!address->hasActiveFocus()) { finishSmoke(154); return; }
             key(Qt::Key_L,Qt::ControlModifier);
-            if (address->property("selectedText").toString()!=model->property("location").toString()) { QCoreApplication::exit(155); return; }
+            if (address->property("selectedText").toString()!=model->property("location").toString()) { finishSmoke(155); return; }
             address->setProperty("text",QStringLiteral("/unapplied-draft"));
             key(Qt::Key_Escape);
-            if (!view->hasActiveFocus() || address->property("text").toString()!=model->property("location").toString()) { QCoreApplication::exit(156); return; }
+            if (!view->hasActiveFocus() || address->property("text").toString()!=model->property("location").toString()) { finishSmoke(156); return; }
             // Walk both real toolbars in layout order. A disabled or hidden
             // navigation item must never become a stop, even under mirroring.
             auto* navBar = root->findChild<QQuickItem*>("navigationToolbar");
             auto* actionBar = root->findChild<QQuickItem*>("actionToolbar");
             auto* placesButton = root->findChild<QQuickItem*>("placesButton");
-            if (!navBar || !actionBar || !placesButton) { QCoreApplication::exit(157);return; }
+            if (!navBar || !actionBar || !placesButton) { finishSmoke(157);return; }
             placesButton->forceActiveFocus();
             QList<QQuickItem*> tabStops;
             const bool rtl = QGuiApplication::layoutDirection()==Qt::RightToLeft;
@@ -4827,43 +4839,43 @@ void SmokeProbe::check() {
                 auto* stop=window->activeFocusItem();
                 if (!stop || (!navBar->isAncestorOf(stop) && !actionBar->isAncestorOf(stop))) break;
                 if (!stop->isVisible() || !stop->isEnabled() || tabStops.contains(stop)) {
-                    qWarning()<<"invalid Tab stop"<<stop; QCoreApplication::exit(157);return;
+                    qWarning()<<"invalid Tab stop"<<stop; finishSmoke(157);return;
                 }
                 if (!tabStops.isEmpty()) {
                     const auto prev=tabStops.last()->mapToScene(tabStops.last()->boundingRect().center());
                     const auto next=stop->mapToScene(stop->boundingRect().center());
                     if (next.y()<prev.y()-8 || (qAbs(next.y()-prev.y())<8 && (rtl ? next.x()>=prev.x() : next.x()<=prev.x()))) {
                         qWarning()<<"nonvisual Tab order"<<prev<<next<<tabStops.last()->objectName()<<stop->objectName();
-                        QCoreApplication::exit(157);return;
+                        finishSmoke(157);return;
                     }
                 }
                 tabStops.append(stop);
                 key(Qt::Key_Tab);
             }
             if (tabStops.size()<6 || !tabStops.contains(address) || !tabStops.contains(up)) {
-                qWarning()<<"missing navigation stops"<<tabStops.size();QCoreApplication::exit(157);return;
+                qWarning()<<"missing navigation stops"<<tabStops.size();finishSmoke(157);return;
             }
             for (auto it=tabStops.crbegin();it!=tabStops.crend();++it) {
                 key(Qt::Key_Backtab,Qt::ShiftModifier);
-                if (!(*it)->hasActiveFocus()) {qWarning()<<"asymmetric tab order"<<(*it)->objectName();QCoreApplication::exit(159);return;}
+                if (!(*it)->hasActiveFocus()) {qWarning()<<"asymmetric tab order"<<(*it)->objectName();finishSmoke(159);return;}
             }
             qInfo()<<"PASS visual Tab and Backtab order"<<tabStops.size()<<"RTL"<<rtl;
             home->forceActiveFocus(); key(Qt::Key_Tab);
-            if (!up->hasActiveFocus()) { QCoreApplication::exit(157); return; }
+            if (!up->hasActiveFocus()) { finishSmoke(157); return; }
             key(Qt::Key_Tab);
-            if (!address->hasActiveFocus()) { QCoreApplication::exit(158); return; }
+            if (!address->hasActiveFocus()) { finishSmoke(158); return; }
             key(Qt::Key_Backtab,Qt::ShiftModifier);
-            if (!up->hasActiveFocus()) { QCoreApplication::exit(159); return; }
+            if (!up->hasActiveFocus()) { finishSmoke(159); return; }
             home->forceActiveFocus(); key(Qt::Key_Backtab,Qt::ShiftModifier);
             auto* tabTarget=window->activeFocusItem();
-            if (!tabTarget || !tabTarget->isVisible() || !tabTarget->isEnabled() || tabTarget==back || tabTarget==forward) { QCoreApplication::exit(160); return; }
+            if (!tabTarget || !tabTarget->isVisible() || !tabTarget->isEnabled() || tabTarget==back || tabTarget==forward) { finishSmoke(160); return; }
             view->forceActiveFocus();
             auto* selection=root->findChild<QObject*>("selectionButton");
             auto* menu=root->findChild<QObject*>("selectionMenu");
-            if (!selection || !menu || !QMetaObject::invokeMethod(selection,"clicked") || !menu->property("visible").toBool()) { QCoreApplication::exit(161); return; }
+            if (!selection || !menu || !QMetaObject::invokeMethod(selection,"clicked") || !menu->property("visible").toBool()) { finishSmoke(161); return; }
             auto* menuFocus=window->activeFocusItem();
             key(Qt::Key_F6);
-            if (!menu->property("visible").toBool() || window->activeFocusItem()!=menuFocus || address->hasActiveFocus()) { QCoreApplication::exit(162); return; }
+            if (!menu->property("visible").toBool() || window->activeFocusItem()!=menuFocus || address->hasActiveFocus()) { finishSmoke(162); return; }
             key(Qt::Key_Escape);
             QKeyEvent release(QEvent::KeyRelease,Qt::Key_Escape,Qt::NoModifier);
             QCoreApplication::sendEvent(window,&release);
@@ -4879,15 +4891,15 @@ void SmokeProbe::check() {
             address->setProperty("text",QStringLiteral("/mouse-cancel-draft"));
             m_focusStage=1;
             m_focusGrab=window->contentItem()->grabToImage();
-            if (!m_focusGrab) { QCoreApplication::exit(168); return; }
+            if (!m_focusGrab) { finishSmoke(168); return; }
             connect(m_focusGrab.data(),&QQuickItemGrabResult::ready,this,[this,window] {
-                if (!m_focusGrab->saveToFile(m_output+".address-edit.png")) { QCoreApplication::exit(169); return; }
+                if (!m_focusGrab->saveToFile(m_output+".address-edit.png")) { finishSmoke(169); return; }
                 auto* root=m_engine.rootObjects().value(0);
                 auto* button=root->findChild<QQuickItem*>("cancelAddressButton");
                 auto* view=root->findChild<QQuickItem*>("folderView");
                 auto* address=root->findChild<QQuickItem*>("addressField");
                 auto* model=root->findChild<QObject*>("folderModel");
-                if (!button || !button->isVisible()) { QCoreApplication::exit(170); return; }
+                if (!button || !button->isVisible()) { finishSmoke(170); return; }
                 const auto point=button->mapToScene(QPointF(button->width()/2,button->height()/2));
                 QMouseEvent press(QEvent::MouseButtonPress,point,point,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
                 QMouseEvent release(QEvent::MouseButtonRelease,point,point,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
@@ -4896,7 +4908,7 @@ void SmokeProbe::check() {
                 QCoreApplication::sendEvent(window,&move);
                 press.setTimestamp(30000); release.setTimestamp(30010);
                 QCoreApplication::sendEvent(window,&press); QCoreApplication::sendEvent(window,&release);
-                if (!view->hasActiveFocus() || address->property("text").toString()!=model->property("location").toString() || button->isVisible()) { qWarning()<<"address cancellation"<<point<<window->activeFocusItem()<<button->isVisible()<<address->property("text"); QCoreApplication::exit(171); return; }
+                if (!view->hasActiveFocus() || address->property("text").toString()!=model->property("location").toString() || button->isVisible()) { qWarning()<<"address cancellation"<<point<<window->activeFocusItem()<<button->isVisible()<<address->property("text"); finishSmoke(171); return; }
                 m_focusStage=2;
                 check();
             });
@@ -4909,30 +4921,30 @@ void SmokeProbe::check() {
             if (!address->hasActiveFocus()) QMetaObject::invokeMethod(root, "focusAddress");
             address->setProperty("text",QStringLiteral("relative-invalid-address"));
             key(Qt::Key_Return);
-            if (!address->hasActiveFocus() || model->property("error").toString().isEmpty() || model->property("busy").toBool()) { QCoreApplication::exit(163); return; }
+            if (!address->hasActiveFocus() || model->property("error").toString().isEmpty() || model->property("busy").toBool()) { finishSmoke(163); return; }
             QString child;
-            if (!QMetaObject::invokeMethod(model,"rowUri",Q_RETURN_ARG(QString,child),Q_ARG(int,0))) { QCoreApplication::exit(164); return; }
+            if (!QMetaObject::invokeMethod(model,"rowUri",Q_RETURN_ARG(QString,child),Q_ARG(int,0))) { finishSmoke(164); return; }
             address->setProperty("text",QUrl(child).toLocalFile());
             m_focusStage=3;
             key(Qt::Key_Return);
             return;
         }
         if (m_focusStage==3) {
-            if (model->property("count").toInt()!=0 || !view->hasActiveFocus() || address->property("text").toString()!=model->property("location").toString()) { QCoreApplication::exit(165); return; }
+            if (model->property("count").toInt()!=0 || !view->hasActiveFocus() || address->property("text").toString()!=model->property("location").toString()) { finishSmoke(165); return; }
             m_focusStage=4;
             QMetaObject::invokeMethod(model,"goUp");
             return;
         }
-        if (model->property("count").toInt()!=3 || address->property("text").toString()!=model->property("location").toString() || !view->hasActiveFocus()) { QCoreApplication::exit(166); return; }
+        if (model->property("count").toInt()!=3 || address->property("text").toString()!=model->property("location").toString() || !view->hasActiveFocus()) { finishSmoke(166); return; }
         m_focusStage=5;
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HIDDEN") == 1 && !m_hiddenChecked) {
         m_hiddenChecked = true;
-        if (!projection_patch_contract()) { QCoreApplication::exit(65); return; }
+        if (!projection_patch_contract()) { finishSmoke(65); return; }
         auto* view = root->findChild<QObject*>("folderView");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
         if (!view || !projection || projection->rowCount() != 3 || model->property("showHidden").toBool()) {
-            QCoreApplication::exit(60); return;
+            finishSmoke(60); return;
         }
         const int identity = projection->roleNames().key("entryId");
         const int selected = projection->roleNames().key("isSelected");
@@ -4947,7 +4959,7 @@ void SmokeProbe::check() {
         if (!shim || shim->patch_rows({invalidRemoval, 1}, {})
             || shim->patch_rows({validRemoval, 1}, {&invalidInsertion, 1})
             || projection->rowCount() != 3 || !tracked.isValid() || tracked.row() != 1) {
-            QCoreApplication::exit(64); return;
+            finishSmoke(64); return;
         }
         view->setProperty("currentIndex", 1);
         QMetaObject::invokeMethod(model, "selectRow", Q_ARG(int, 1), Q_ARG(int, 0));
@@ -4961,10 +4973,10 @@ void SmokeProbe::check() {
             || !projection->data(projection->index(2, 0), selected).toBool()
             || !tracked.isValid() || tracked.row() != 2 || tracked.data(identity).toULongLong() != original
             || m_projectionResets != 0) {
-            QCoreApplication::exit(61); return;
+            finishSmoke(61); return;
         }
         QMetaObject::invokeMethod(model, "selectRow", Q_ARG(int, 1), Q_ARG(int, 1));
-        if (model->property("selectedCount").toInt() != 2) { QCoreApplication::exit(62); return; }
+        if (model->property("selectedCount").toInt() != 2) { finishSmoke(62); return; }
         // The same Shortcut, toggled back.
         QMetaObject::invokeMethod(root, "toggleHidden");
         if (projection->rowCount() != 3 || model->property("showHidden").toBool()
@@ -4974,7 +4986,7 @@ void SmokeProbe::check() {
             || !projection->data(projection->index(1, 0), selected).toBool()
             || !tracked.isValid() || tracked.row() != 1 || tracked.data(identity).toULongLong() != original
             || m_projectionResets != 0) {
-            QCoreApplication::exit(63); return;
+            finishSmoke(63); return;
         }
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVATE") == 1 && m_activationStage < 11) {
@@ -4982,7 +4994,7 @@ void SmokeProbe::check() {
         auto* dialog = root->findChild<QObject*>("riskDialog");
         auto* view = root->findChild<QQuickItem*>("folderView");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
-        if (!activation || !dialog || !view || !projection) { QCoreApplication::exit(80); return; }
+        if (!activation || !dialog || !view || !projection) { finishSmoke(80); return; }
         if (m_activationStage == 0) {
             connect(activation,SIGNAL(preparationErrorChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(activation,SIGNAL(preparingChanged()),this,SLOT(check()));
@@ -5007,7 +5019,7 @@ void SmokeProbe::check() {
             if (!label || !label->isVisible() || label->property("text").toString() != expectedFailure
                     || !error.isEmpty() || dialog->property("opened").toBool()) {
                 qWarning() << "activation error mismatch" << activation->property("preparationError");
-                QCoreApplication::exit(81); return;
+                finishSmoke(81); return;
             }
             if (label->width() <= 0 || label->height() <= 0) {
                 QTimer::singleShot(16,this,&SmokeProbe::check);
@@ -5015,20 +5027,20 @@ void SmokeProbe::check() {
             }
             m_activationStage=10;
             m_grab=window->contentItem()->grabToImage();
-            if (!m_grab) { QCoreApplication::exit(81); return; }
+            if (!m_grab) { finishSmoke(81); return; }
             connect(m_grab.data(), &QQuickItemGrabResult::ready, this, [this] {
-                if (!m_grab->saveToFile(m_output)) { QCoreApplication::exit(81); return; }
+                if (!m_grab->saveToFile(m_output)) { finishSmoke(81); return; }
                 qInfo() << "PASS visible localized activation error";
-                QCoreApplication::exit(0);
+                finishSmoke(0);
             });
             return;
         }
         if (m_activationStage==1) {
             if (error.isEmpty()) return;
-            if (!activation->property("preparationError").toString().isEmpty()) { QCoreApplication::exit(81); return; }
+            if (!activation->property("preparationError").toString().isEmpty()) { finishSmoke(81); return; }
             QKeyEvent repeat(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier,QString{},true,1);
             QCoreApplication::sendEvent(window,&repeat);
-            if (activation->property("preparing").toBool()) { QCoreApplication::exit(86); return; }
+            if (activation->property("preparing").toBool()) { finishSmoke(86); return; }
             m_activationStage=2;
             view->setProperty("currentIndex",2);
             QKeyEvent enter(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier);
@@ -5037,12 +5049,12 @@ void SmokeProbe::check() {
         }
         if (m_activationStage==2) {
             if (!activation->property("needsChoice").toBool() || !dialog->property("opened").toBool()) return;
-            if (!error.isEmpty()) { QCoreApplication::exit(82); return; }
+            if (!error.isEmpty()) { finishSmoke(82); return; }
             if (!m_activationGrab) {
                 m_activationGrab=window->contentItem()->grabToImage();
-                if (!m_activationGrab) { QCoreApplication::exit(83); return; }
+                if (!m_activationGrab) { finishSmoke(83); return; }
                 connect(m_activationGrab.data(),&QQuickItemGrabResult::ready,this,[this,window] {
-                    if (!m_activationGrab->saveToFile(m_output+".risk.png")) { QCoreApplication::exit(84); return; }
+                    if (!m_activationGrab->saveToFile(m_output+".risk.png")) { finishSmoke(84); return; }
                     m_activationStage=3;
                     QKeyEvent escape(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);
                     QCoreApplication::sendEvent(window,&escape);
@@ -5067,7 +5079,7 @@ void SmokeProbe::check() {
         if (m_activationStage==8) {
             if (!activation->property("needsChoice").toBool() || !dialog->property("opened").toBool()) return;
             auto* choose=root->findChild<QQuickItem*>("riskChooseButton");
-            if (!choose) { QCoreApplication::exit(87); return; }
+            if (!choose) { finishSmoke(87); return; }
             m_activationStage=9;
             const auto position=choose->mapToScene(QPointF(choose->width()/2,choose->height()/2));
             QMouseEvent press(QEvent::MouseButtonPress,position,position,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);
@@ -5085,7 +5097,7 @@ void SmokeProbe::check() {
         }
         if (m_activationStage==10) {
             if (error.isEmpty()) return;
-            if (projection->rowCount()!=3) { QCoreApplication::exit(88); return; }
+            if (projection->rowCount()!=3) { finishSmoke(88); return; }
             m_activationStage=5;
             view->setProperty("currentIndex",0);
             view->forceActiveFocus();
@@ -5105,7 +5117,7 @@ void SmokeProbe::check() {
         }
         if (m_activationStage==6) {
             if (projection->rowCount()!=3) return;
-            if (!activation->property("preparationError").toString().isEmpty() || !activation->property("portalError").toString().isEmpty()) { QCoreApplication::exit(85); return; }
+            if (!activation->property("preparationError").toString().isEmpty() || !activation->property("portalError").toString().isEmpty()) { finishSmoke(85); return; }
             // The refreshed model can publish its rows a frame before ListView
             // creates delegates. Wait for the first visible row before sending input.
             auto *viewport = view->findChild<QQuickItem*>("listViewport");
@@ -5117,7 +5129,7 @@ void SmokeProbe::check() {
                 return;
             }
             m_clickActivated=connect(view,SIGNAL(activationRequested(int)),this,SLOT(click_activated(int)));
-            if (!m_clickActivated) { QCoreApplication::exit(813); return; }
+            if (!m_clickActivated) { finishSmoke(813); return; }
             m_activationStage=7;
             const auto point=item->mapToScene(QPointF(std::min(150.0,item->width()/2),item->height()/2));
             ulong stamp=static_cast<ulong>(QGuiApplication::styleHints()->mouseDoubleClickInterval())+10;
@@ -5135,7 +5147,7 @@ void SmokeProbe::check() {
             if (projection->rowCount()!=0) return;
             if (m_clickActivations!=1 || !model->property("canBack").toBool()) {
                 qWarning()<<"unexpected activation count"<<m_clickActivations;
-                QCoreApplication::exit(89); return;
+                finishSmoke(89); return;
             }
             disconnect(m_clickActivated);
             m_clickActivations=0;
@@ -5155,10 +5167,10 @@ void SmokeProbe::check() {
         auto* view = root->findChild<QQuickItem*>("folderView");
         auto* activation = root->findChild<QObject*>("fileActivation");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
-        if (!view || !activation || !projection) { QCoreApplication::exit(810); return; }
+        if (!view || !activation || !projection) { finishSmoke(810); return; }
         auto* viewport = root->findChild<QQuickItem*>("listViewport");
         auto* window = qobject_cast<QQuickWindow*>(root);
-        if (!viewport || !window) { QCoreApplication::exit(811); return; }
+        if (!viewport || !window) { finishSmoke(811); return; }
         // activating() also includes the pending row and the cumulative activation
         // count. Both are expected in this probe and are asserted separately below.
         auto activationBusy = [&] {
@@ -5166,7 +5178,7 @@ void SmokeProbe::check() {
                 || activation->property("needsChoice").toBool()
                 || activation->property("portalBusy").toBool();
         };
-        if (m_clickStage < 3 && activationBusy()) { QCoreApplication::exit(812); return; }
+        if (m_clickStage < 3 && activationBusy()) { finishSmoke(812); return; }
         const int interval = QGuiApplication::styleHints()->mouseDoubleClickInterval();
         auto itemAt = [&](int row) -> QQuickItem* {
             QQuickItem* item = nullptr;
@@ -5235,18 +5247,18 @@ void SmokeProbe::check() {
             // Watch every activation for the whole run: both parts must see exactly one.
             if (!m_clickWatched) {
                 m_clickActivated = connect(view, SIGNAL(activationRequested(int)), this, SLOT(click_activated(int)));
-                if (!m_clickActivated) { QCoreApplication::exit(813); return; }
+                if (!m_clickActivated) { finishSmoke(813); return; }
                 m_clickWatched = true;
             }
             view->forceActiveFocus();
             std::fprintf(stderr, "clickopen: double-click interval %d ms\n", interval);
             // The setting defaults to off: a single click may only select.
-            if (view->property("singleClickOpen").toBool()) { QCoreApplication::exit(818); return; }
-            if (!click(0, Qt::NoModifier)) { QCoreApplication::exit(814); return; }
+            if (view->property("singleClickOpen").toBool()) { finishSmoke(818); return; }
+            if (!click(0, Qt::NoModifier)) { finishSmoke(814); return; }
             if (selectedCount() != 1 || view->property("currentIndex").toInt() != 0 || pending() >= 0) {
                 std::fprintf(stderr, "clickopen: a single click selected %d rows, cursor %d, pending %d\n",
                     selectedCount(), view->property("currentIndex").toInt(), pending());
-                QCoreApplication::exit(815); return;
+                finishSmoke(815); return;
             }
             countdown(1, interval + 300);
             return;
@@ -5255,7 +5267,7 @@ void SmokeProbe::check() {
             if (m_clickDeadline.elapsed() < interval + 300) { QTimer::singleShot(25, this, &SmokeProbe::check); return; }
             if (m_clickActivations != 0 || projection->rowCount() != 3 || activationBusy()) {
                 std::fprintf(stderr, "clickopen: a single click with the setting off activated %d time(s)\n", m_clickActivations);
-                QCoreApplication::exit(816); return;
+                finishSmoke(816); return;
             }
             std::fprintf(stderr, "PASS: a single click selects and never activates while single_click_open is off\n");
             // Settle the pointer on the empty part of the view before the setting changes:
@@ -5263,40 +5275,40 @@ void SmokeProbe::check() {
             // is not known yet, so leaving that to the first deliberate move below would
             // mix two effects and could not say which one cancelled.
             hover(view->mapToScene(QPointF(view->width() / 2, view->height() - 2)));
-            if (!setSetting(true) || !view->property("singleClickOpen").toBool()) { QCoreApplication::exit(817); return; }
+            if (!setSetting(true) || !view->property("singleClickOpen").toBool()) { finishSmoke(817); return; }
             // 1. Pointer movement after the click, inside the row and then out of it. (The
             // pointer move that delivers a click's press happens before the click arms
             // itself, so the move that must cancel is the one that follows the click —
             // exactly the event the spec lists.)
             QQuickItem* item = itemAt(0);
-            if (!item) { QCoreApplication::exit(818); return; }
+            if (!item) { finishSmoke(818); return; }
             const auto inside = center(item);
             // QtQuick cancels a TapHandler when the press moves past the platform's start
             // drag distance, so the move that must cancel has to stay inside it; moving
             // further would prove the drag threshold, not the cancel.
             const int drag = QGuiApplication::styleHints()->startDragDistance();
             std::fprintf(stderr, "clickopen: drag distance %d px\n", drag);
-            if (!click(0, Qt::NoModifier) || pending() != 0) { QCoreApplication::exit(820); return; }
+            if (!click(0, Qt::NoModifier) || pending() != 0) { finishSmoke(820); return; }
             // Leaving the row and coming back: neither move may open the row that was
             // clicked, and the arm that follows starts from a clean state.
             hover(inside, QPointF(std::min(2.0, drag / 4.0), 0));
             // The specification cancels on leaving the clicked item, not movement
             // or button-state updates that keep the pointer inside it.
-            if (pending() != 0) { QCoreApplication::exit(821); return; }
+            if (pending() != 0) { finishSmoke(821); return; }
             // Leaving the row reaches every row's hover, so it is the move to prove here.
             const auto outside = item->mapToScene(QPointF(std::min(150.0, item->width() / 2), item->height() + 40));
-            if (!click(0, Qt::NoModifier) || pending() != 0) { QCoreApplication::exit(844); return; }
+            if (!click(0, Qt::NoModifier) || pending() != 0) { finishSmoke(844); return; }
             hover(outside, QPointF(std::min(2.0, drag / 4.0), 0));
-            if (pending() >= 0) { QCoreApplication::exit(822); return; }
+            if (pending() >= 0) { finishSmoke(822); return; }
             // 2. A key (the spec lists any key; Down is a plain keystroke).
-            if (!click(0, Qt::NoModifier) || pending() != 0) { QCoreApplication::exit(823); return; }
+            if (!click(0, Qt::NoModifier) || pending() != 0) { finishSmoke(823); return; }
             key(Qt::Key_Down);
-            if (pending() >= 0) { QCoreApplication::exit(845); return; }
+            if (pending() >= 0) { finishSmoke(845); return; }
             // 3. A new press cancels the previous opening. Keep it held beyond the
             // interval: a subsequent release is a fresh click and may arm its own open.
-            if (!click(0, Qt::NoModifier) || pending() != 0) { QCoreApplication::exit(824); return; }
+            if (!click(0, Qt::NoModifier) || pending() != 0) { finishSmoke(824); return; }
             press(inside, Qt::NoModifier);
-            if (pending() >= 0) { QCoreApplication::exit(843); return; }
+            if (pending() >= 0) { finishSmoke(843); return; }
             countdown(2, interval + 200);
             return;
         }
@@ -5304,10 +5316,10 @@ void SmokeProbe::check() {
             if (m_clickDeadline.elapsed() < interval + 200) { QTimer::singleShot(25, this, &SmokeProbe::check); return; }
             // Check the new press before releasing it; otherwise a valid new click
             // could hide a failure to cancel the previous click's opening.
-            if (pending() >= 0) { QCoreApplication::exit(826); return; }
+            if (pending() >= 0) { finishSmoke(826); return; }
             if (m_clickActivations != 0 || activationBusy()) {
                 std::fprintf(stderr, "clickopen: movement/key/click cancels left %d activation(s)\n", m_clickActivations);
-                QCoreApplication::exit(827); return;
+                finishSmoke(827); return;
             }
             // Finish the held gesture outside its row. Releasing on the row would be
             // a valid second tap and could activate independently of the cancelled timer.
@@ -5317,17 +5329,17 @@ void SmokeProbe::check() {
             heldMove.setTimestamp(++clickTimestamp);
             QCoreApplication::sendEvent(window, &heldMove);
             release(emptyPoint, Qt::NoModifier);
-            if (pending() >= 0 || m_clickActivations != 0) { QCoreApplication::exit(826); return; }
+            if (pending() >= 0 || m_clickActivations != 0) { finishSmoke(826); return; }
             std::fprintf(stderr, "PASS: moving the pointer, a key and a new click cancel the delayed opening\n");
             // 4. A wheel scroll.
-            if (!click(0, Qt::NoModifier) || pending() != 0) { QCoreApplication::exit(827); return; }
+            if (!click(0, Qt::NoModifier) || pending() != 0) { finishSmoke(827); return; }
             QQuickItem* item = itemAt(0);
-            if (!item) { QCoreApplication::exit(828); return; }
+            if (!item) { finishSmoke(828); return; }
             const auto position = center(item);
             QWheelEvent wheel(position, position, QPoint(0, -20), QPoint(0, -60), Qt::NoButton, Qt::NoModifier, Qt::ScrollUpdate, false);
             wheel.setTimestamp(++clickTimestamp);
             QCoreApplication::sendEvent(window, &wheel);
-            if (pending() >= 0) { QCoreApplication::exit(829); return; }
+            if (pending() >= 0) { finishSmoke(829); return; }
             QWheelEvent wheelEnd(position, position, QPoint(), QPoint(), Qt::NoButton, Qt::NoModifier, Qt::ScrollEnd, false);
             wheelEnd.setTimestamp(++clickTimestamp);
             QCoreApplication::sendEvent(window, &wheelEnd);
@@ -5340,13 +5352,13 @@ void SmokeProbe::check() {
             if (viewport->property("moving").toBool() || viewport->property("dragging").toBool()
                 || viewport->property("flicking").toBool()) {
                 if (m_clickDeadline.elapsed() < 2000) { QTimer::singleShot(25, this, &SmokeProbe::check); return; }
-                QCoreApplication::exit(847); return;
+                finishSmoke(847); return;
             }
-            if (pending() >= 0 || m_clickActivations != 0) { QCoreApplication::exit(829); return; }
+            if (pending() >= 0 || m_clickActivations != 0) { finishSmoke(829); return; }
             // 5. A click on the background. Its tap lives in the view and reaches neither
             // the row nor the window's row handler, so the row hit test proves the press
             // really landed on no row before the cancel is read.
-            if (!click(0, Qt::NoModifier) || pending() != 0) { QCoreApplication::exit(830); return; }
+            if (!click(0, Qt::NoModifier) || pending() != 0) { finishSmoke(830); return; }
             // Stay clear of the horizontal scroll bar and the bottom resize margin.
             const auto background = viewport->mapToScene(QPointF(viewport->width() / 2, viewport->height() * 0.72));
             bool onRow = false;
@@ -5354,39 +5366,39 @@ void SmokeProbe::check() {
                 QQuickItem* candidate = itemAt(row);
                 onRow = candidate && candidate->mapRectToScene(candidate->boundingRect()).contains(background);
             }
-            if (onRow) { QCoreApplication::exit(833); return; }
+            if (onRow) { finishSmoke(833); return; }
             // Move the pointer to the background before pressing there, as a real
             // pointer gesture does; the no-row hit test above establishes the target.
             hover(background);
             press(background, Qt::NoModifier);
-            if (pending() >= 0) { QCoreApplication::exit(834); return; }
+            if (pending() >= 0) { finishSmoke(834); return; }
             release(background, Qt::NoModifier);
-            if (pending() >= 0) { QCoreApplication::exit(834); return; }
+            if (pending() >= 0) { finishSmoke(834); return; }
             if (selectedCount() != 0) {
                 std::fprintf(stderr, "clickopen: background click left %d rows selected at (%.1f,%.1f)\n",
                     selectedCount(), background.x(), background.y());
-                QCoreApplication::exit(835); return;
+                finishSmoke(835); return;
             }
             std::fprintf(stderr, "PASS: a wheel scroll and a background click cancel the delayed opening\n");
             // 6. The click that is not cancelled opens exactly once, after the interval.
             // Start before dispatching the click so synchronous activation is also
             // covered by the activation signal's early-opening assertion.
             QString childUri;
-            if (!QMetaObject::invokeMethod(model, "rowUri", Q_RETURN_ARG(QString, childUri), Q_ARG(int, 0))) { QCoreApplication::exit(836); return; }
+            if (!QMetaObject::invokeMethod(model, "rowUri", Q_RETURN_ARG(QString, childUri), Q_ARG(int, 0))) { finishSmoke(836); return; }
             m_clickResult = QStringList{model->property("location").toString(), QUrl(childUri).toLocalFile()};
             countdown(3, std::max(1, interval / 3));
-            if (!click(0, Qt::NoModifier) || pending() != 0) { QCoreApplication::exit(836); return; }
-            if (activationBusy()) { QCoreApplication::exit(837); return; }
+            if (!click(0, Qt::NoModifier) || pending() != 0) { finishSmoke(836); return; }
+            if (activationBusy()) { finishSmoke(837); return; }
             return;
         }
         if (m_clickStage == 3) {
-            if (m_clickDeadline.elapsed() < interval && m_clickActivations != 0) { QCoreApplication::exit(841); return; }
+            if (m_clickDeadline.elapsed() < interval && m_clickActivations != 0) { finishSmoke(841); return; }
             if (m_clickDeadline.elapsed() < interval + 100) { QTimer::singleShot(25, this, &SmokeProbe::check); return; }
             if (activationBusy() && m_clickDeadline.elapsed() < interval + 2000) { QTimer::singleShot(25, this, &SmokeProbe::check); return; }
             if (m_clickActivations != 1 || projection->rowCount() != 0 || pending() >= 0 || activationBusy()
                 || model->property("location").toString() != m_clickResult.toStringList().value(1)) {
                 std::fprintf(stderr, "clickopen: an uncancelled click activated %d time(s), rows %d\n", m_clickActivations, projection->rowCount());
-                QCoreApplication::exit(842); return;
+                finishSmoke(842); return;
             }
             std::fprintf(stderr, "PASS: with single_click_open on, a click opens its row once after the interval\n");
             countdown(5, 25);
@@ -5396,17 +5408,17 @@ void SmokeProbe::check() {
         if (m_clickStage == 5 || m_clickStage == 7) {
             if (model->property("location").toString() != m_clickResult.toStringList().value(0) || projection->rowCount() != 3) {
                 if (m_clickDeadline.elapsed() < 2000) { QTimer::singleShot(25, this, &SmokeProbe::check); return; }
-                QCoreApplication::exit(846); return;
+                finishSmoke(846); return;
             }
-            if (m_clickActivations != 1) { QCoreApplication::exit(839); return; }
+            if (m_clickActivations != 1) { finishSmoke(839); return; }
             if (m_clickStage == 7) {
-                if (!setSetting(false) || view->property("singleClickOpen").toBool() || pending() >= 0) { QCoreApplication::exit(840); return; }
+                if (!setSetting(false) || view->property("singleClickOpen").toBool() || pending() >= 0) { finishSmoke(840); return; }
                 m_clickActivations = 0;
                 m_clickStage = 8;
                 return;
             }
             if (!itemAt(0)) {
-                if (m_clickDeadline.elapsed() >= 2000) { QCoreApplication::exit(838); return; }
+                if (m_clickDeadline.elapsed() >= 2000) { finishSmoke(838); return; }
                 QTimer::singleShot(16,this,&SmokeProbe::check); return;
             }
             m_clickActivations = 0;
@@ -5414,7 +5426,7 @@ void SmokeProbe::check() {
             // A double click must open the row exactly once even with the setting on:
             // the auto-activated first click must not add a second opening.
             countdown(4, interval + 200);
-            if (!doubleClick(0)) { QCoreApplication::exit(838); return; }
+            if (!doubleClick(0)) { finishSmoke(838); return; }
             return;
         }
         if (m_clickStage == 4) {
@@ -5423,7 +5435,7 @@ void SmokeProbe::check() {
             if (m_clickActivations != 1 || pending() >= 0 || activationBusy() || projection->rowCount() != 0
                 || model->property("location").toString() != m_clickResult.toStringList().value(1)) {
                 std::fprintf(stderr, "clickopen: a double click with the setting on activated %d time(s)\n", m_clickActivations);
-                QCoreApplication::exit(839); return;
+                finishSmoke(839); return;
             }
             std::fprintf(stderr, "PASS: a double click still opens exactly once with single_click_open on\n");
             countdown(7, 25);
@@ -5435,13 +5447,13 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SORT") == 1 && m_sortStage < 4) {
         auto* view = root->findChild<QObject*>("folderView");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
-        if (!view || !projection) { QCoreApplication::exit(70); return; }
+        if (!view || !projection) { finishSmoke(70); return; }
         if (model->property("sorting").toBool()) return;
         const int identity = projection->roleNames().key("entryId");
         const int selected = projection->roleNames().key("isSelected");
         if (m_sortStage == 0) {
             if (model->property("sortField").toInt()!=2) {
-                qWarning()<<"fresh folder must sort by modification time"; QCoreApplication::exit(74); return;
+                qWarning()<<"fresh folder must sort by modification time"; finishSmoke(74); return;
             }
             connect(model, SIGNAL(sortingChanged()), this, SLOT(check()));
             connect(projection, &QAbstractItemModel::modelReset, this, [this] { ++m_sortResets; });
@@ -5456,7 +5468,7 @@ void SmokeProbe::check() {
         if (m_sortStage == 3) {
             if (!m_sortSawBusy) return;
             if (model->property("sortDescending").toBool() || projection->rowCount()!=3
-                || model->property("sorting").toBool()) { QCoreApplication::exit(74); return; }
+                || model->property("sorting").toBool()) { finishSmoke(74); return; }
             m_sortStage = 4;
         } else {
             const bool descending = m_sortStage == 1;
@@ -5466,12 +5478,12 @@ void SmokeProbe::check() {
                 || m_sortIndex.data(identity).toULongLong()!=m_sortIdentity
                 || !m_sortIndex.data(selected).toBool()
                 || view->property("currentIndex").toInt()!=row
-                || model->property("selectedCount").toInt()!=1) { QCoreApplication::exit(71); return; }
+                || model->property("selectedCount").toInt()!=1) { finishSmoke(71); return; }
             if (m_sortStage == 1) {
                 QMetaObject::invokeMethod(root,"toggleHidden");
-                if (projection->rowCount()!=4 || m_sortIndex.row()!=3 || m_sortIndex.data(identity).toULongLong()!=m_sortIdentity) { QCoreApplication::exit(72); return; }
+                if (projection->rowCount()!=4 || m_sortIndex.row()!=3 || m_sortIndex.data(identity).toULongLong()!=m_sortIdentity) { finishSmoke(72); return; }
                 QMetaObject::invokeMethod(root,"toggleHidden");
-                if (projection->rowCount()!=3 || m_sortIndex.row()!=2) { QCoreApplication::exit(73); return; }
+                if (projection->rowCount()!=3 || m_sortIndex.row()!=2) { finishSmoke(73); return; }
                 m_sortStage = 2;
                 QMetaObject::invokeMethod(model,"toggleSort");
                 return;
@@ -5479,7 +5491,7 @@ void SmokeProbe::check() {
             m_sortStage = 3;
             QMetaObject::invokeMethod(model,"toggleSort");
             auto* cancelButton = root->findChild<QQuickItem*>("cancelSortButton");
-            if (!cancelButton || !cancelButton->isVisible()) { QCoreApplication::exit(76); return; }
+            if (!cancelButton || !cancelButton->isVisible()) { finishSmoke(76); return; }
             const auto cancelPosition = cancelButton->mapToScene(QPointF(cancelButton->width()/2, cancelButton->height()/2));
             QMouseEvent cancelPress(QEvent::MouseButtonPress, cancelPosition, cancelPosition, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
             QMouseEvent cancelRelease(QEvent::MouseButtonRelease, cancelPosition, cancelPosition, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
@@ -5487,7 +5499,7 @@ void SmokeProbe::check() {
             QCoreApplication::sendEvent(window, &cancelPress);
             QCoreApplication::sendEvent(window, &cancelRelease);
             if (model->property("sorting").toBool() || model->property("sortDescending").toBool()
-                || !m_sortIndex.isValid() || m_sortIndex.row()!=1) { QCoreApplication::exit(75); return; }
+                || !m_sortIndex.isValid() || m_sortIndex.row()!=1) { finishSmoke(75); return; }
             QMetaObject::invokeMethod(model,"toggleSort");
             QMetaObject::invokeMethod(model,"goHome");
             return;
@@ -5535,7 +5547,7 @@ void SmokeProbe::check() {
             || !m_metadataSortIndex.isValid() || m_metadataSortIndex.row()!=expectedRow
             || !m_metadataSortIndex.data(selectedRole).toBool()
             || view->property("currentIndex").toInt()!=expectedRow) {
-            QCoreApplication::exit(92); return;
+            finishSmoke(92); return;
         }
         ++m_metadataSortStage;
         switch (m_metadataSortStage) {
@@ -5553,9 +5565,9 @@ void SmokeProbe::check() {
         auto* action = root->findChild<QObject*>("foldersFirstAction");
         const auto nameRole = projection->roleNames().key("name");
         const auto selectedRole = projection->roleNames().key("isSelected");
-        if (!action) { QCoreApplication::exit(93); return; }
+        if (!action) { finishSmoke(93); return; }
         if (m_groupSortStage == 0) {
-            if (model->property("mixDirectories").toBool() || !action->property("checked").toBool()) { QCoreApplication::exit(94); return; }
+            if (model->property("mixDirectories").toBool() || !action->property("checked").toBool()) { finishSmoke(94); return; }
             view->setProperty("currentIndex",1);
             QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,1),Q_ARG(int,0));
             m_groupSortIndex = projection->index(1,0);
@@ -5575,15 +5587,15 @@ void SmokeProbe::check() {
                    name.remove(QChar(0x2068)).remove(QChar(0x2069));
                    return name != (mixed && !descending ? "file2.txt" : "folder");
                }()) {
-            QCoreApplication::exit(95); return;
+            finishSmoke(95); return;
         }
         ++m_groupSortStage;
         switch (m_groupSortStage) {
         case 2:
             QMetaObject::invokeMethod(root,"toggleHidden");
-            if (m_groupSortIndex.row()!=1) { QCoreApplication::exit(96); return; }
+            if (m_groupSortIndex.row()!=1) { finishSmoke(96); return; }
             QMetaObject::invokeMethod(root,"toggleHidden");
-            if (m_groupSortIndex.row()!=0) { QCoreApplication::exit(97); return; }
+            if (m_groupSortIndex.row()!=0) { finishSmoke(97); return; }
             QMetaObject::invokeMethod(model,"sortBy",Q_ARG(int,0),Q_ARG(bool,true)); return;
         case 3: QMetaObject::invokeMethod(action,"triggered"); return;
         case 4: QMetaObject::invokeMethod(model,"sortBy",Q_ARG(int,0),Q_ARG(bool,false)); return;
@@ -5600,7 +5612,7 @@ void SmokeProbe::check() {
         if (row != lastRow) { timer.start(); lastRow = row; }
         if (timer.elapsed() > 4000) {
             qWarning() << "metadata tooltip deadline" << row << expected;
-            QCoreApplication::exit(665); return false;
+            finishSmoke(665); return false;
         }
         QTimer::singleShot(40, this, &SmokeProbe::check);
         auto* viewport = root->findChild<QQuickItem*>("listViewport");
@@ -5622,7 +5634,7 @@ void SmokeProbe::check() {
             || (size && FormatHelper().usesExactSizes()
                 && (text.count(expected) != 1 || text.count(QLocale().toString(1073741824)) != 1))) {
             qWarning() << "unexpected tooltip" << text << expected;
-            QCoreApplication::exit(666); return false;
+            finishSmoke(666); return false;
         }
         qInfo() << "PASS visible metadata tooltip" << text;
         return true;
@@ -5630,13 +5642,13 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_MALFORMED") && !m_malformedChecked) {
         auto* model = root->findChild<QObject*>("folderModel");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
-        if (!model || !projection) { QCoreApplication::exit(660); return; }
+        if (!model || !projection) { finishSmoke(660); return; }
         if (model->property("busy").toBool() || model->property("count").toInt() < 2) return;
         const int hexRole = projection->roleNames().key("nameHex");
         const int nameRole = projection->roleNames().key("name");
         if (hexRole == 0) {
             std::fprintf(stderr, "malformed probe: the nameHex role is missing\n");
-            QCoreApplication::exit(661); return;
+            finishSmoke(661); return;
         }
         QString withHex;
         int malformedRow = -1;
@@ -5649,7 +5661,7 @@ void SmokeProbe::check() {
                 malformedRow = row;
                 if (!name.contains(QString::fromUtf8("\uFFFD"))) {
                     std::fprintf(stderr, "malformed probe: the display lost its replacement mark\n");
-                    QCoreApplication::exit(662); return;
+                    finishSmoke(662); return;
                 }
             } else if (row == 1) {
                 plainHex = hex;
@@ -5657,11 +5669,11 @@ void SmokeProbe::check() {
         }
         if (withHex != QStringLiteral("62 61 64 FF 6E 61 6D 65 2E 74 78 74")) {
             std::fprintf(stderr, "malformed probe: no name reported its bytes\n");
-            QCoreApplication::exit(663); return;
+            finishSmoke(663); return;
         }
         if (!plainHex.isEmpty()) {
             std::fprintf(stderr, "malformed probe: an ordinary name carried a hex dump\n");
-            QCoreApplication::exit(664); return;
+            finishSmoke(664); return;
         }
         if (!metadataTooltip(malformedRow, false, withHex)) return;
         std::fprintf(stderr, "PASS: a malformed name shows replacement plus its exact bytes\n");
@@ -5680,7 +5692,7 @@ void SmokeProbe::check() {
         auto* view=root->findChild<QQuickItem*>("folderView");
         auto* columns=root->findChild<QQuickItem*>("columnsView");
         auto* window=qobject_cast<QQuickWindow*>(root);
-        if(!view||!window){QCoreApplication::exit(740);return;}
+        if(!view||!window){finishSmoke(740);return;}
         auto tick=[&]{QTimer::singleShot(25,this,&SmokeProbe::check);};
         auto key=[&](int value,Qt::KeyboardModifiers modifiers=Qt::NoModifier){QKeyEvent e(QEvent::KeyPress,value,modifiers);QCoreApplication::sendEvent(window,&e);};
         auto objectProperty=[](QObject* owner,const char* name)->QObject* {
@@ -5733,7 +5745,7 @@ void SmokeProbe::check() {
             if(!target || target->property("busy").toBool() || target->property("refreshing").toBool()){tick();return;}
             auto* row=find(columns,"columnsRow-0-0");if(!row){tick();return;}
             if(!rowFrameReady())return;
-            if(!click(row)){QCoreApplication::exit(741);return;}m_columnsStage=2;tick();return;
+            if(!click(row)){finishSmoke(741);return;}m_columnsStage=2;tick();return;
         }
         case 2: {
             if(columns->property("columnCount").toInt()!=2){tick();return;}
@@ -5742,8 +5754,8 @@ void SmokeProbe::check() {
             if(!target || target->property("busy").toBool() || target->property("refreshing").toBool()){tick();return;}
             auto* row=find(columns,"columnsRow-1-0");if(!row){tick();return;}
             if(!rowFrameReady())return;
-            if(!row->property("isDirectory").toBool()){QCoreApplication::exit(742);return;}
-            if(!click(row)){QCoreApplication::exit(743);return;}m_columnsStage=3;tick();return;
+            if(!row->property("isDirectory").toBool()){finishSmoke(742);return;}
+            if(!click(row)){finishSmoke(743);return;}m_columnsStage=3;tick();return;
         }
         case 3: {
             if(columns->property("columnCount").toInt()!=3){tick();return;}
@@ -5752,17 +5764,17 @@ void SmokeProbe::check() {
             if(!target || target->property("busy").toBool() || target->property("refreshing").toBool()){tick();return;}
             auto* row=find(columns,"columnsRow-2-0");if(!row){tick();return;}
             if(!rowFrameReady())return;
-            if(!row->property("entryUri").toString().endsWith("/folder/nested/leaf.txt")){QCoreApplication::exit(744);return;}
-            if(!click(row)){QCoreApplication::exit(745);return;}m_columnsStage=4;tick();return;
+            if(!row->property("entryUri").toString().endsWith("/folder/nested/leaf.txt")){finishSmoke(744);return;}
+            if(!click(row)){finishSmoke(745);return;}m_columnsStage=4;tick();return;
         }
         case 4: {
             if(columns->property("activeColumn").toInt()!=2 || !active || active->property("selectedCount").toInt()!=1){
                 static bool reported=false;if(!reported){qWarning()<<"columns leaf state"<<columns->property("activeColumn")<<(active?active->property("selectedCount"):QVariant())<<columns->property("currentIndex");reported=true;}tick();return;}
-            if(objectProperty(root,"folder")!=active){QCoreApplication::exit(746);return;}
+            if(objectProperty(root,"folder")!=active){finishSmoke(746);return;}
             m_columnsCachedModel=active;
-            if(!click(root->findChild<QQuickItem*>("copyToButton"))){QCoreApplication::exit(747);return;}
+            if(!click(root->findChild<QQuickItem*>("copyToButton"))){finishSmoke(747);return;}
             auto* dialog=root->findChild<QObject*>("copyDialog");
-            if(!dialog || !dialog->property("visible").toBool() || !dialog->property("sourcesJson").toString().contains("/folder/nested/leaf.txt")){QCoreApplication::exit(748);return;}
+            if(!dialog || !dialog->property("visible").toBool() || !dialog->property("sourcesJson").toString().contains("/folder/nested/leaf.txt")){finishSmoke(748);return;}
             key(Qt::Key_Escape);m_columnsStage=5;tick();return;
         }
         case 5: {
@@ -5771,41 +5783,41 @@ void SmokeProbe::check() {
         }
         case 6: {
             if(columns->property("activeColumn").toInt()!=1){tick();return;}
-            if (columns->property("columnCount").toInt() < 3) {QCoreApplication::exit(755);return;}
+            if (columns->property("columnCount").toInt() < 3) {finishSmoke(755);return;}
             key(Qt::Key_Backspace);m_columnsStage=61;tick();return;
         }
         case 61: {
             if (columns->property("activeColumn").toInt()!=1 || columns->property("columnCount").toInt()!=2
                 || !columns->property("activeFocus").toBool() || !columns->property("activeLocation").toString().endsWith("/folder")) {
                 qWarning()<<"columns backspace focus"<<columns->property("activeColumn")<<columns->property("columnCount")<<window->activeFocusItem();
-                QCoreApplication::exit(756);return;
+                finishSmoke(756);return;
             }
             qInfo()<<"PASS columns Backspace kept active folder and keyboard focus";
             key(Qt::Key_Right);m_columnsStage=7;tick();return;
         }
         case 7: {
             if(columns->property("activeColumn").toInt()!=2){tick();return;}
-            if(active!=m_columnsCachedModel || columns->property("cachedModelCount").toInt()>32){QCoreApplication::exit(749);return;}
+            if(active!=m_columnsCachedModel || columns->property("cachedModelCount").toInt()>32){finishSmoke(749);return;}
             m_columnsStage=8;m_columnsGrab=window->contentItem()->grabToImage();connect(m_columnsGrab.data(),&QQuickItemGrabResult::ready,this,&SmokeProbe::check);return;
         }
         case 8: {
             if(!m_columnsGrab || m_columnsGrab->image().isNull())return;
-            if(!m_columnsGrab->saveToFile(m_output+".columns.png")){QCoreApplication::exit(750);return;}m_columnsGrab.clear();
+            if(!m_columnsGrab->saveToFile(m_output+".columns.png")){finishSmoke(750);return;}m_columnsGrab.clear();
             key(Qt::Key_Left,Qt::AltModifier);m_columnsStage=11;tick();return;
         }
         case 11: {
             if(!columns->property("activeLocation").toString().endsWith("/folder")){tick();return;}
-            if(!active || active->property("count").toInt()!=2){QCoreApplication::exit(752);return;}
+            if(!active || active->property("count").toInt()!=2){finishSmoke(752);return;}
             key(Qt::Key_Right,Qt::AltModifier);m_columnsStage=12;tick();return;
         }
         case 12: {
             if(!columns->property("activeLocation").toString().endsWith("/folder/nested")){tick();return;}
-            if(!active || active->property("count").toInt()!=1){QCoreApplication::exit(753);return;}
+            if(!active || active->property("count").toInt()!=1){finishSmoke(753);return;}
             key(Qt::Key_Backspace);m_columnsStage=13;tick();return;
         }
         case 13: {
             if(!columns->property("activeLocation").toString().endsWith("/folder")){tick();return;}
-            if(!click(root->findChild<QQuickItem*>("backButton"))){QCoreApplication::exit(754);return;}
+            if(!click(root->findChild<QQuickItem*>("backButton"))){finishSmoke(754);return;}
             m_columnsStage=14;tick();return;
         }
         case 14: {
@@ -5815,7 +5827,7 @@ void SmokeProbe::check() {
         case 9: {
             auto* base=root->findChild<QObject*>("folderModel");
             if(!base || base->property("busy").toBool()){tick();return;}
-            if(view->property("mode").toString()!="list" || base->property("selectedCount").toInt()!=1 || base->property("count").toInt()!=1){QCoreApplication::exit(751);return;}
+            if(view->property("mode").toString()!="list" || base->property("selectedCount").toInt()!=1 || base->property("count").toInt()!=1){finishSmoke(751);return;}
             QMetaObject::invokeMethod(base,"goHome");m_columnsStage=10;tick();return;
         }
         default: {
@@ -5829,7 +5841,7 @@ void SmokeProbe::check() {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* view = root->findChild<QQuickItem*>("folderView");
         auto* window = qobject_cast<QQuickWindow*>(root);
-        if (!folder || !view || !window) { QCoreApplication::exit(720); return; }
+        if (!folder || !view || !window) { finishSmoke(720); return; }
         if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
         // `treeRowsJson` is an invokable, not a property; reading it as a property returns
         // nothing and makes a working tree look empty.
@@ -5863,7 +5875,7 @@ void SmokeProbe::check() {
                 return;
             }
             // Registering a directory handle is not enumeration. getdents emits IN_ACCESS.
-            if (!collapsed.start(QDir::homePath() + "/folder", IN_ACCESS)) { QCoreApplication::exit(732); return; }
+            if (!collapsed.start(QDir::homePath() + "/folder", IN_ACCESS)) { finishSmoke(732); return; }
             view->forceActiveFocus();
             QKeyEvent press(QEvent::KeyPress, Qt::Key_4, Qt::ControlModifier);
             QCoreApplication::sendEvent(window, &press);
@@ -5888,7 +5900,7 @@ void SmokeProbe::check() {
             // The fixture's `folder` is the first row; open it with a real key press on the
             // twisty so the path from input to listing is the one a user takes.
             auto* tree = root->findChild<QQuickItem*>("treeViewport");
-            if (!tree) { std::fprintf(stderr, "treereal: no treeViewport\n"); QCoreApplication::exit(721); return; }
+            if (!tree) { std::fprintf(stderr, "treereal: no treeViewport\n"); finishSmoke(721); return; }
             {
                 QString rowsJson;
                 QMetaObject::invokeMethod(folder, "treeRowsJson", Q_RETURN_ARG(QString, rowsJson));
@@ -5896,19 +5908,19 @@ void SmokeProbe::check() {
             if (m_treeRealBefore < 1) {
                 std::fprintf(stderr, "treereal: the tree has no rows in a folder with %d entries\n",
                     folder->property("count").toInt());
-                QCoreApplication::exit(722);
+                finishSmoke(722);
                 return;
             }
-            if (!collapsed.quiet()) { qWarning() << "read collapsed folder"; QCoreApplication::exit(733); return; }
+            if (!collapsed.quiet()) { qWarning() << "read collapsed folder"; finishSmoke(733); return; }
             if (!clickTwisty(0)) {
                 std::fprintf(stderr, "treereal: toggle(0) could not be invoked\n");
-                QCoreApplication::exit(725);
+                finishSmoke(725);
                 return;
             }
             const auto pending = rows();
             if (pending.isEmpty() || !pending.first().toObject().value("loading").toBool()) {
                 qWarning() << "Missing pending node after twisty release";
-                QCoreApplication::exit(731);
+                finishSmoke(731);
                 return;
             }
             m_treeRealStage = 2;
@@ -5921,35 +5933,35 @@ void SmokeProbe::check() {
                 QString expanded;
                 QMetaObject::invokeMethod(folder, "treeExpandedPathsJson", Q_RETURN_ARG(QString, expanded));
             }
-            if (collapsed.quiet()) { qWarning() << "no positive control on expansion"; QCoreApplication::exit(734); return; }
+            if (collapsed.quiet()) { qWarning() << "no positive control on expansion"; finishSmoke(734); return; }
             const auto after = rows();
             // The folder contains a file plus a raw-named directory.
             auto* displayed=root->findChild<QQuickItem*>("treeViewport");
-            if (!displayed || displayed->property("count").toInt()!=after.size()) { QCoreApplication::exit(730);return; }
+            if (!displayed || displayed->property("count").toInt()!=after.size()) { finishSmoke(730);return; }
             if (after.size() != m_treeRealBefore + 2) {
                 std::fprintf(stderr, "treereal: %d rows before, %d after opening the folder (expected +2)\n",
                     m_treeRealBefore, int(after.size()));
-                QCoreApplication::exit(723); return;
+                finishSmoke(723); return;
             }
             int nested = -1;
             for (int i=0;i<after.size();++i) {
                 const auto row=after[i].toObject();
                 if(row["depth"].toInt()==1 && row["directory"].toBool()) {
-                    if(!row["uri"].toString().contains("%FF%0A")){QCoreApplication::exit(726);return;}
+                    if(!row["uri"].toString().contains("%FF%0A")){finishSmoke(726);return;}
                     nested=i;
                 }
             }
-            if(nested<0 || !clickTwisty(nested)) {QCoreApplication::exit(727);return;}
+            if(nested<0 || !clickTwisty(nested)) {finishSmoke(727);return;}
             m_treeRealStage=4; QTimer::singleShot(400,this,&SmokeProbe::check);return;
         }
         case 4: {
             const auto after=rows();
             auto* displayed=root->findChild<QQuickItem*>("treeViewport");
-            if(!displayed || displayed->property("count").toInt()!=after.size()){QCoreApplication::exit(731);return;}
-            if(after.size()!=m_treeRealBefore+3){QCoreApplication::exit(728);return;}
+            if(!displayed || displayed->property("count").toInt()!=after.size()){finishSmoke(731);return;}
+            if(after.size()!=m_treeRealBefore+3){finishSmoke(728);return;}
             bool found=false;
             for(const auto& value:after){ const auto row=value.toObject(); if(row["depth"].toInt()==2 && row["name"].toString()=="deep.txt" && row["uri"].toString().contains("%FF%0A/deep.txt"))found=true; }
-            if(!found){QCoreApplication::exit(729);return;}
+            if(!found){finishSmoke(729);return;}
             m_treeRealStage=5;
             m_treeRealGrab=window->contentItem()->grabToImage();
             connect(m_treeRealGrab.data(),&QQuickItemGrabResult::ready,this,&SmokeProbe::check);
@@ -5957,9 +5969,9 @@ void SmokeProbe::check() {
         }
         case 5: {
             if(!m_treeRealGrab || m_treeRealGrab->image().isNull())return;
-            if(!m_treeRealGrab->saveToFile(m_output+".tree-depth.png")){QCoreApplication::exit(732);return;}
+            if(!m_treeRealGrab->saveToFile(m_output+".tree-depth.png")){finishSmoke(732);return;}
             m_treeRealGrab.clear();
-            if(!clickTwisty(0)){QCoreApplication::exit(725);return;}
+            if(!clickTwisty(0)){finishSmoke(725);return;}
             m_treeRealStage=3;QTimer::singleShot(250,this,&SmokeProbe::check);return;
         }
         default: {
@@ -5969,7 +5981,7 @@ void SmokeProbe::check() {
             }
             if (rows().size() != m_treeRealBefore) {
                 std::fprintf(stderr, "treereal: collapsing did not remove the children\n");
-                QCoreApplication::exit(724); return;
+                finishSmoke(724); return;
             }
             std::fprintf(stderr, "PASS: Ctrl+4 tree expands two real levels through a raw-name directory and collapses them\n");
             m_treeRealDone = true;
@@ -5983,7 +5995,7 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEWKEEP") && !m_viewKeepDone) {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* view = root->findChild<QQuickItem*>("folderView");
-        if (!folder || !view) { QCoreApplication::exit(710); return; }
+        if (!folder || !view) { finishSmoke(710); return; }
         if (folder->property("busy").toBool() || folder->property("count").toInt() < 3) return;
         switch (m_viewKeepStage) {
         case 0: {
@@ -6002,7 +6014,7 @@ void SmokeProbe::check() {
             if (m_viewKeepSelected != 1 || m_viewKeepCount < 3) {
                 std::fprintf(stderr, "viewkeep: setup failed sel=%d count=%d\n",
                     m_viewKeepSelected, m_viewKeepCount);
-                QCoreApplication::exit(711); return;
+                finishSmoke(711); return;
             }
             m_viewKeepStage = 2;
             QMetaObject::invokeMethod(view, "setIcons", Q_ARG(QVariant, true));
@@ -6017,7 +6029,7 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "viewkeep: grid lost state sel=%d cursor=%d count=%d\n",
                     folder->property("selectedCount").toInt(), view->property("currentIndex").toInt(),
                     folder->property("count").toInt());
-                QCoreApplication::exit(712); return;
+                finishSmoke(712); return;
             }
             m_viewKeepStage = 3;
             QMetaObject::invokeMethod(view, "setIcons", Q_ARG(QVariant, false));
@@ -6032,7 +6044,7 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "viewkeep: list lost state sel=%d cursor=%d count=%d\n",
                     folder->property("selectedCount").toInt(), view->property("currentIndex").toInt(),
                     folder->property("count").toInt());
-                QCoreApplication::exit(713); return;
+                finishSmoke(713); return;
             }
             std::fprintf(stderr, "PASS: selection and cursor survive a view switch\n");
             m_viewKeepDone = true;
@@ -6048,7 +6060,7 @@ void SmokeProbe::check() {
             ? "narrowPlacesSidebar" : "widePlacesSidebar") : static_cast<QObject*>(root);
         auto* dialog = owner ? owner->findChild<QObject*>(dialogName.toUtf8().constData()) : nullptr;
         auto* view = root->findChild<QQuickItem*>("folderView");
-        if (!folder || !dialog || !view) { QCoreApplication::exit(700); return; }
+        if (!folder || !dialog || !view) { finishSmoke(700); return; }
         if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
         auto sendTab = [&](bool back) {
             const Qt::KeyboardModifiers modifiers = back ? Qt::ShiftModifier : Qt::NoModifier;
@@ -6073,12 +6085,12 @@ void SmokeProbe::check() {
         case 1: {
             if (!dialog->property("opened").toBool()) { QTimer::singleShot(100, this, &SmokeProbe::check); return; }
             auto* page = qobject_cast<QQuickItem*>(dialog->property("contentItem").value<QObject*>());
-            if (!page) { QCoreApplication::exit(701); return; }
+            if (!page) { finishSmoke(701); return; }
             const auto beforeMode = view->property("mode");
             for (int code = Qt::Key_1; code <= Qt::Key_5; ++code) {
                 QKeyEvent press(QEvent::KeyPress, code, Qt::ControlModifier);
                 QCoreApplication::sendEvent(window, &press);
-                if (view->property("mode") != beforeMode) { QCoreApplication::exit(705); return; }
+                if (view->property("mode") != beforeMode) { finishSmoke(705); return; }
             }
             // A popup's own focus scope is the object that owns its content item.
             auto* scope = page->parentItem();
@@ -6088,7 +6100,7 @@ void SmokeProbe::check() {
                 auto* now = qobject_cast<QQuickItem*>(window->activeFocusItem());
                 if (!now) {
                     std::fprintf(stderr, "modalfocus: no focus item after Tab %d\n", i);
-                    QCoreApplication::exit(702); return;
+                    finishSmoke(702); return;
                 }
                 (i >= 64 ? backward : forward).insert(now);
                 auto* walk = now;
@@ -6097,12 +6109,12 @@ void SmokeProbe::check() {
                 if (!within) {
                     std::fprintf(stderr, "modalfocus: focus left the dialog after Tab %d (class=%s)\n",
                         i, now->metaObject()->className());
-                    QCoreApplication::exit(703); return;
+                    finishSmoke(703); return;
                 }
             }
             if (forward.isEmpty() || forward != backward) {
                 qWarning() << "Asymmetric modal focus cycle" << dialogName << forward.size() << backward.size();
-                QCoreApplication::exit(703); return;
+                finishSmoke(703); return;
             }
             qInfo() << "Modal focus cycle" << dialogName << forward.size();
             m_modalFocusStage = 2;
@@ -6114,7 +6126,7 @@ void SmokeProbe::check() {
         default:
             if (dialog->property("opened").toBool()) {
                 std::fprintf(stderr, "modalfocus: Escape did not close the dialog\n");
-                QCoreApplication::exit(704); return;
+                finishSmoke(704); return;
             }
             std::fprintf(stderr, "PASS: a modal keeps the focus inside itself and Escape closes it\n");
             m_modalFocusDone = true;
@@ -6126,7 +6138,7 @@ void SmokeProbe::check() {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* view = root->findChild<QQuickItem*>("folderView");
         auto* window = qobject_cast<QQuickWindow*>(root);
-        if (!folder || !view || !window) { QCoreApplication::exit(670); return; }
+        if (!folder || !view || !window) { finishSmoke(670); return; }
         if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
         auto sendEscape = [&] {
             QKeyEvent press(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
@@ -6145,7 +6157,7 @@ void SmokeProbe::check() {
         case 1:
             if (folder->property("selectedCount").toInt() != 0) {
                 std::fprintf(stderr, "escape probe: Escape did not clear the selection\n");
-                QCoreApplication::exit(672); return;
+                finishSmoke(672); return;
             }
             // A second press has nothing to dismiss and must leave the window open.
             sendEscape();
@@ -6157,7 +6169,7 @@ void SmokeProbe::check() {
         }
         if (!window->isVisible()) {
             std::fprintf(stderr, "escape probe: Escape closed the window\n");
-            QCoreApplication::exit(673); return;
+            finishSmoke(673); return;
         }
         std::fprintf(stderr, "PASS: Escape removes one layer and never closes the window\n");
         m_escapeChecked = true;
@@ -6169,7 +6181,7 @@ void SmokeProbe::check() {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* view = root->findChild<QQuickItem*>("folderView");
         auto* window = qobject_cast<QQuickWindow*>(root);
-        if (!folder || !view || !window) { QCoreApplication::exit(670); return; }
+        if (!folder || !view || !window) { finishSmoke(670); return; }
         if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
         auto sendEscape = [&] {
             QKeyEvent press(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
@@ -6188,7 +6200,7 @@ void SmokeProbe::check() {
         case 1:
             if (folder->property("selectedCount").toInt() != 0) {
                 std::fprintf(stderr, "escape probe: Escape did not clear the selection\n");
-                QCoreApplication::exit(672); return;
+                finishSmoke(672); return;
             }
             sendEscape();
             m_escapeStage = 2;
@@ -6199,7 +6211,7 @@ void SmokeProbe::check() {
         }
         if (!window->isVisible()) {
             std::fprintf(stderr, "escape probe: Escape closed the window\n");
-            QCoreApplication::exit(673); return;
+            finishSmoke(673); return;
         }
         std::fprintf(stderr, "PASS: Escape removes one layer and never closes the window\n");
         m_escapeChecked = true;
@@ -6210,7 +6222,7 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_ROW_FOCUS") && !m_focusChecked) {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* view = root->findChild<QQuickItem*>("folderView");
-        if (!folder || !view) { QCoreApplication::exit(680); return; }
+        if (!folder || !view) { finishSmoke(680); return; }
         QTimer::singleShot(50, this, &SmokeProbe::check);
         if (folder->property("busy").toBool() || folder->property("count").toInt() < 2) return;
         const auto home = folder->property("location").toString();
@@ -6225,7 +6237,7 @@ void SmokeProbe::check() {
                 || !placeholder->isVisible() || skeleton->property("active").toBool() == reduced
                 || skeleton->isVisible() == reduced) {
                 qWarning() << "unexpected skeleton state" << placeholder << skeleton << reduced;
-                QCoreApplication::exit(684);
+                finishSmoke(684);
                 return;
             }
             qInfo() << "PASS: loading skeleton, reduced" << reduced;
@@ -6250,7 +6262,7 @@ void SmokeProbe::check() {
             if (!marked()) {
                 std::fprintf(stderr, "focus probe: the focused row is not marked (%d/%d)\n",
                     view->property("cursorRow").toInt(), static_cast<int>(view->hasActiveFocus()));
-                QCoreApplication::exit(681); return;
+                finishSmoke(681); return;
             }
             // A model refresh is the same class of change as navigation: the projection is
             // rebuilt underneath the view.
@@ -6282,7 +6294,7 @@ void SmokeProbe::check() {
             if (!themedRow) return;
             const auto state = qEnvironmentVariable("XDG_STATE_HOME");
             if (state != QFileInfo(QDir::homePath()).absolutePath() + "/state"
-                || !QDir().mkpath(state + "/hics")) { QCoreApplication::exit(685); return; }
+                || !QDir().mkpath(state + "/hics")) { finishSmoke(685); return; }
             QJsonObject colours;
             const auto defaults = hicsFallbackColours();
             for (auto i = defaults.cbegin(); i != defaults.cend(); ++i)
@@ -6291,7 +6303,7 @@ void SmokeProbe::check() {
             QFile file(state + "/hics/scheme.json");
             const auto json = QJsonDocument(QJsonObject{{"colours", colours}}).toJson();
             if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly) || file.write(json) != json.size()) {
-                QCoreApplication::exit(686); return;
+                finishSmoke(686); return;
             }
             m_focusRowStage = 6;
             return;
@@ -6301,7 +6313,7 @@ void SmokeProbe::check() {
             if (!palette || palette->property("colours").toMap().value("primary").toString() != "#90cef4") return;
             if (!themedRow || firstRow() != themedRow.data()) {
                 qWarning() << "palette reload replaced the delegate";
-                QCoreApplication::exit(687); return;
+                finishSmoke(687); return;
             }
             qInfo() << "PASS: live HICS palette reload with stable delegate";
             break;
@@ -6313,14 +6325,14 @@ void SmokeProbe::check() {
         if (!marked()) {
             std::fprintf(stderr, "focus probe: the focus was lost after navigation (%d/%d)\n",
                 view->property("cursorRow").toInt(), static_cast<int>(view->hasActiveFocus()));
-            QCoreApplication::exit(682); return;
+            finishSmoke(682); return;
         }
         auto* viewport = root->findChild<QQuickItem*>("listViewport");
         QQuickItem* row = nullptr;
         if (viewport) QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0));
         const auto width = row ? QQmlProperty::read(row, "border.width").toReal() : 0;
         qInfo() << "focused border" << width << "DPR" << view->window()->devicePixelRatio();
-        if (width < 2) { QCoreApplication::exit(683); return; }
+        if (width < 2) { finishSmoke(683); return; }
         std::fprintf(stderr, "PASS: the focused row stays marked across navigation and view changes\n");
         m_focusChecked = true;
     }
@@ -6328,13 +6340,13 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPARSE") && !m_sparseChecked) {
         auto* model = root->findChild<QObject*>("folderModel");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
-        if (!model || !projection) { QCoreApplication::exit(650); return; }
+        if (!model || !projection) { finishSmoke(650); return; }
         if (model->property("busy").toBool() || model->property("count").toInt() < 3) return;
         const int sizeRole = projection->roleNames().key("size");
         const int allocatedRole = projection->roleNames().key("allocated");
         if (sizeRole == 0 || allocatedRole == 0) {
             std::fprintf(stderr, "sparse probe: the allocated role is missing\n");
-            QCoreApplication::exit(651); return;
+            finishSmoke(651); return;
         }
         static bool requested = false;
         if (requested && (model->property("sorting").toBool() || model->property("sortField").toInt()!=3)) {
@@ -6342,24 +6354,24 @@ void SmokeProbe::check() {
         }
         const auto matches = projection->match(projection->index(0,0),
             projection->roleNames().key("name"),QStringLiteral("sparse.img"),1,Qt::MatchContains);
-        if (matches.isEmpty()) {QCoreApplication::exit(652);return;}
+        if (matches.isEmpty()) {finishSmoke(652);return;}
         const int row = matches.first().row();
         const auto logical = projection->data(projection->index(row, 0), sizeRole).toLongLong();
         const auto allocated = projection->data(projection->index(row, 0), allocatedRole).toLongLong();
         if (logical < 1000000000LL) {
             std::fprintf(stderr, "sparse probe: the fixture is not a sparse file\n");
-            QCoreApplication::exit(652); return;
+            finishSmoke(652); return;
         }
         if (allocated < 0 || allocated > logical / 10) {
             std::fprintf(stderr, "sparse probe: the allocated size was not reported (%lld)\n",
                 allocated);
-            QCoreApplication::exit(653); return;
+            finishSmoke(653); return;
         }
         if (!requested) {
             if (!metadataTooltip(row, true, QLocale().toString(allocated))) return;
             requested=true;
             auto* action=root->findChild<QObject*>("sortAllocated");
-            if(!action || !QMetaObject::invokeMethod(action,"triggered")) {QCoreApplication::exit(652);return;}
+            if(!action || !QMetaObject::invokeMethod(action,"triggered")) {finishSmoke(652);return;}
             QTimer::singleShot(30,this,&SmokeProbe::check);return;
         }
         auto* viewport=root->findChild<QQuickItem*>("listViewport");
@@ -6371,7 +6383,7 @@ void SmokeProbe::check() {
         if(!cell || !cell->isVisible() || cell->property("text").toString()!=format.dataSizeText(QString::number(allocated))
             || !header || header->property("field").toInt()!=3) {
             qWarning()<<"allocation column mismatch"<<row<<cell<<header;
-            QCoreApplication::exit(653);return;
+            finishSmoke(653);return;
         }
         std::fprintf(stderr, "PASS: a sparse file reports its size and its disk usage\n");
         std::fprintf(stderr, "sparse: logical=%lld allocated=%lld\n", logical, allocated);
@@ -6380,7 +6392,7 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEWS") == 1 && m_viewStage < 4) {
         auto* view = root->findChild<QObject*>("folderView");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
-        if (!view || !projection) { QCoreApplication::exit(50); return; }
+        if (!view || !projection) { finishSmoke(50); return; }
         if (m_viewStage == 0) {
             connect(view, SIGNAL(modeReady()), this, SLOT(check()));
             view->setProperty("currentIndex", 1);
@@ -6393,9 +6405,9 @@ void SmokeProbe::check() {
         const bool expectedIcons = m_viewStage != 2;
         if (view->property("icons").toBool() != expectedIcons
             || view->property("currentIndex").toInt() != 1
-            || model->property("selectedCount").toInt() != 1) { QCoreApplication::exit(51); return; }
+            || model->property("selectedCount").toInt() != 1) { finishSmoke(51); return; }
         const int role = projection->roleNames().key("isSelected");
-        if (!projection->data(projection->index(1, 0), role).toBool()) { QCoreApplication::exit(52); return; }
+        if (!projection->data(projection->index(1, 0), role).toBool()) { finishSmoke(52); return; }
         if (m_viewStage < 3) {
             const int key = m_viewStage == 1 ? Qt::Key_2 : Qt::Key_1;
             ++m_viewStage;
@@ -6408,14 +6420,14 @@ void SmokeProbe::check() {
         QCoreApplication::sendEvent(window, &right);
         if (view->property("currentIndex").toInt() != 2
             || !projection->data(projection->index(2, 0), role).toBool()
-            || model->property("selectedCount").toInt() != 1) { QCoreApplication::exit(53); return; }
+            || model->property("selectedCount").toInt() != 1) { finishSmoke(53); return; }
         if (view->property("columns").toInt() >= 3) {
             QKeyEvent down(QEvent::KeyPress, Qt::Key_Down, Qt::NoModifier);
             QCoreApplication::sendEvent(window, &down);
-            if (view->property("currentIndex").toInt() != 2) { QCoreApplication::exit(54); return; }
+            if (view->property("currentIndex").toInt() != 2) { finishSmoke(54); return; }
             QKeyEvent up(QEvent::KeyPress, Qt::Key_Up, Qt::NoModifier);
             QCoreApplication::sendEvent(window, &up);
-            if (view->property("currentIndex").toInt() != 2) { QCoreApplication::exit(55); return; }
+            if (view->property("currentIndex").toInt() != 2) { finishSmoke(55); return; }
         }
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEWS") == 1 && !m_zoomChecked) {
@@ -6450,72 +6462,72 @@ void SmokeProbe::check() {
             if (!matches) std::fprintf(stderr,"hics-fm-smoke: zoom expected=%d/%d/%d actual=%d/%d/%d\n",expected,size,height,view->property("zoomLevel").toInt(),view->property("iconSize").toInt(),view->property("rowHeight").toInt());
             return matches;
         };
-        if (!level(2,32,32)) { QCoreApplication::exit(98); return; }
+        if (!level(2,32,32)) { finishSmoke(98); return; }
         const auto previousHeight = view->height();
         view->setHeight(64);
         auto* viewport=root->findChild<QQuickItem*>("gridViewport");
         if (!viewport || !QMetaObject::invokeMethod(viewport,"forceLayout") || viewport->property("contentHeight").toDouble()<=viewport->height()) {
-            QCoreApplication::exit(120); return;
+            finishSmoke(120); return;
         }
 
         key(Qt::Key_PageDown,Qt::NoModifier);
-        if (view->property("currentIndex").toInt()!=2 || model->property("selectedCount").toInt()!=1) { QCoreApplication::exit(140); return; }
+        if (view->property("currentIndex").toInt()!=2 || model->property("selectedCount").toInt()!=1) { finishSmoke(140); return; }
         key(Qt::Key_PageUp,Qt::ShiftModifier);
-        if (view->property("currentIndex").toInt()!=0 || model->property("selectedCount").toInt()!=3) { QCoreApplication::exit(141); return; }
+        if (view->property("currentIndex").toInt()!=0 || model->property("selectedCount").toInt()!=3) { finishSmoke(141); return; }
         view->setProperty("currentIndex",1);
         QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,1),Q_ARG(int,0));
         auto* current=view->property("currentItem").value<QQuickItem*>();
-        if (!current) { QCoreApplication::exit(142); return; }
+        if (!current) { finishSmoke(142); return; }
         const auto clickPosition=current->mapToScene(QPointF(current->width()/2,current->height()/2));
         QMouseEvent ctrlPress(QEvent::MouseButtonPress,clickPosition,clickPosition,Qt::LeftButton,Qt::LeftButton,Qt::ControlModifier);
         QMouseEvent ctrlRelease(QEvent::MouseButtonRelease,clickPosition,clickPosition,Qt::LeftButton,Qt::NoButton,Qt::ControlModifier);
         ctrlPress.setTimestamp(wheelStamp++); ctrlRelease.setTimestamp(wheelStamp++);
         QCoreApplication::sendEvent(window,&ctrlPress); QCoreApplication::sendEvent(window,&ctrlRelease);
-        if (model->property("selectedCount").toInt()!=0) { QCoreApplication::exit(143); return; }
+        if (model->property("selectedCount").toInt()!=0) { finishSmoke(143); return; }
         key(Qt::Key_Space);
-        if (model->property("selectedCount").toInt()!=1 || !retained.data(selectedRole).toBool()) { QCoreApplication::exit(144); return; }
+        if (model->property("selectedCount").toInt()!=1 || !retained.data(selectedRole).toBool()) { finishSmoke(144); return; }
         auto* address=root->findChild<QQuickItem*>("addressField");
-        if (!address) { QCoreApplication::exit(109); return; }
+        if (!address) { finishSmoke(109); return; }
         address->forceActiveFocus();
         key(Qt::Key_Equal);
-        if (!level(3,48,40) || !address->hasActiveFocus()) { QCoreApplication::exit(110); return; }
+        if (!level(3,48,40) || !address->hasActiveFocus()) { finishSmoke(110); return; }
         key(Qt::Key_0);
-        if (!level(2,32,32)) { QCoreApplication::exit(111); return; }
+        if (!level(2,32,32)) { finishSmoke(111); return; }
         view->forceActiveFocus();
         key(Qt::Key_Equal);
-        if (!level(3,48,40)) { QCoreApplication::exit(99); return; }
+        if (!level(3,48,40)) { finishSmoke(99); return; }
         key(Qt::Key_Minus); key(Qt::Key_Plus,Qt::ControlModifier|Qt::KeypadModifier);
-        if (!level(3,48,40)) { QCoreApplication::exit(100); return; }
+        if (!level(3,48,40)) { finishSmoke(100); return; }
         key(Qt::Key_Minus,Qt::ControlModifier|Qt::KeypadModifier);
-        if (!level(2,32,32)) { QCoreApplication::exit(109); return; }
+        if (!level(2,32,32)) { finishSmoke(109); return; }
         key(Qt::Key_0);
         const auto initialScroll = viewport->property("contentY").toDouble();
         wheel(60,Qt::ControlModifier);
-        if (!level(2,32,32) || view->property("wheelRemainder").toDouble()!=0.5) { QCoreApplication::exit(101); return; }
+        if (!level(2,32,32) || view->property("wheelRemainder").toDouble()!=0.5) { finishSmoke(101); return; }
         if (viewport->property("contentY").toDouble() != initialScroll) {
-            qWarning() << "Ctrl-wheel also scrolled the viewport"; QCoreApplication::exit(101); return;
+            qWarning() << "Ctrl-wheel also scrolled the viewport"; finishSmoke(101); return;
         }
         wheel(60,Qt::ControlModifier);
-        if (!level(3,48,40)) { QCoreApplication::exit(102); return; }
+        if (!level(3,48,40)) { finishSmoke(102); return; }
         wheel(120,Qt::NoModifier);
-        if (!level(3,48,40)) { QCoreApplication::exit(103); return; }
+        if (!level(3,48,40)) { finishSmoke(103); return; }
         wheel(-240,Qt::ControlModifier);
-        if (!level(1,24,26)) { QCoreApplication::exit(104); return; }
+        if (!level(1,24,26)) { finishSmoke(104); return; }
         auto* action=root->findChild<QObject*>("zoomInAction");
-        if (!action || !QMetaObject::invokeMethod(action,"triggered") || !level(2,32,32)) { QCoreApplication::exit(105); return; }
+        if (!action || !QMetaObject::invokeMethod(action,"triggered") || !level(2,32,32)) { finishSmoke(105); return; }
         for (int n=0;n<10;++n) key(Qt::Key_Minus);
-        if (!level(0,16,22)) { QCoreApplication::exit(106); return; }
+        if (!level(0,16,22)) { finishSmoke(106); return; }
         for (int n=0;n<10;++n) key(Qt::Key_Plus,Qt::ControlModifier|Qt::ShiftModifier);
-        if (!level(4,64,48)) { QCoreApplication::exit(107); return; }
+        if (!level(4,64,48)) { finishSmoke(107); return; }
         key(Qt::Key_0,Qt::ControlModifier|Qt::KeypadModifier);
         auto* notice = view->findChild<QQuickItem*>("zoomIndicator");
         if (!notice || !notice->isVisible() || !notice->property("text").toString().contains("32")) {
-            QCoreApplication::exit(110); return;
+            finishSmoke(110); return;
         }
         view->setHeight(previousHeight);
         if (!level(2,32,32) || !retained.isValid() || retained.data(identityRole)!=identity
             || !retained.data(selectedRole).toBool() || view->property("currentIndex").toInt()!=1) {
-            QCoreApplication::exit(108); return;
+            finishSmoke(108); return;
         }
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TYPEAHEAD") == 1
@@ -6531,7 +6543,7 @@ void SmokeProbe::check() {
             return;
         }
         if (model->property("typeAheadSearching").toBool() || model->property("typeAheadMatch").toString()!="file10.txt") return;
-        if (!view->property("icons").toBool() || view->property("currentIndex").toInt()!=2 || model->property("count").toInt()!=3) { QCoreApplication::exit(124); return; }
+        if (!view->property("icons").toBool() || view->property("currentIndex").toInt()!=2 || model->property("count").toInt()!=3) { finishSmoke(124); return; }
         m_gridTypeAheadStage=2;
         QMetaObject::invokeMethod(view,"clearTypeAhead");
         m_gridTypeAheadStage=3;
@@ -6545,16 +6557,16 @@ void SmokeProbe::check() {
         const int stage = m_navigationStage++;
         if (stage == 0) {
             m_navigationInitialBack = back;
-            if (count != m_expected || forward != (m_activationStage == 11)) { QCoreApplication::exit(20); return; }
+            if (count != m_expected || forward != (m_activationStage == 11)) { finishSmoke(20); return; }
             QMetaObject::invokeMethod(model, "openRow", Q_ARG(int, 0));
         } else if (stage == 1) {
-            if (count != 0 || !back || forward) { QCoreApplication::exit(21); return; }
+            if (count != 0 || !back || forward) { finishSmoke(21); return; }
             QMetaObject::invokeMethod(model, "goBack");
         } else if (stage == 2) {
-            if (count != m_expected || back != m_navigationInitialBack || !forward) { QCoreApplication::exit(22); return; }
+            if (count != m_expected || back != m_navigationInitialBack || !forward) { finishSmoke(22); return; }
             QMetaObject::invokeMethod(model, "goForward");
         } else if (stage == 3) {
-            if (count != 0 || !back || forward) { QCoreApplication::exit(23); return; }
+            if (count != 0 || !back || forward) { finishSmoke(23); return; }
             QMetaObject::invokeMethod(model, "goBack");
         } else if (stage == 4) {
             auto* address = root->findChild<QQuickItem*>("addressField");
@@ -6569,7 +6581,7 @@ void SmokeProbe::check() {
             if (!address || !address->hasActiveFocus() ||
                 address->property("selectedText").toString() != qEnvironmentVariable("HOME")) {
                 qWarning() << "Ctrl+L did not select HOME";
-                QCoreApplication::exit(24); return;
+                finishSmoke(24); return;
             }
             QInputMethodEvent input;
             input.setCommitString(QUrl::fromLocalFile(target).toString(QUrl::FullyEncoded));
@@ -6589,7 +6601,7 @@ void SmokeProbe::check() {
             const auto point = parent->mapToScene(parent->boundingRect().center());
             if (count != 0 || !bar->contains(bar->mapFromScene(point))) {
                 qWarning() << "breadcrumb parent outside viewport" << count << point;
-                QCoreApplication::exit(25); return;
+                finishSmoke(25); return;
             }
             for (auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
                 QMouseEvent event(type,point,window->mapToGlobal(point.toPoint()),
@@ -6600,7 +6612,7 @@ void SmokeProbe::check() {
         } else {
             if (count != m_expected || model->property("location").toString() != qEnvironmentVariable("HOME")) {
                 qWarning() << "breadcrumb failed to return home" << count << model->property("location");
-                QCoreApplication::exit(26); return;
+                finishSmoke(26); return;
             }
             qInfo() << "PASS Ctrl+L URI entry and pointer parent breadcrumb";
             QTimer::singleShot(0, this, &SmokeProbe::check);
@@ -6615,17 +6627,17 @@ void SmokeProbe::check() {
             return;
         }
         if (m_backspaceStage==1) {
-            if (model->property("count").toInt()!=0) { QCoreApplication::exit(145); return; }
+            if (model->property("count").toInt()!=0) { finishSmoke(145); return; }
             view->forceActiveFocus();
             QKeyEvent repeat(QEvent::KeyPress,Qt::Key_Backspace,Qt::NoModifier,QString(),true);
             QCoreApplication::sendEvent(window,&repeat);
-            if (model->property("busy").toBool() || model->property("count").toInt()!=0) { QCoreApplication::exit(146); return; }
+            if (model->property("busy").toBool() || model->property("count").toInt()!=0) { finishSmoke(146); return; }
             m_backspaceStage=2;
             QKeyEvent up(QEvent::KeyPress,Qt::Key_Backspace,Qt::NoModifier);
             QCoreApplication::sendEvent(window,&up);
             return;
         }
-        if (model->property("count").toInt()!=3 || model->property("location").toString()!=qEnvironmentVariable("HOME")) { QCoreApplication::exit(147); return; }
+        if (model->property("count").toInt()!=3 || model->property("location").toString()!=qEnvironmentVariable("HOME")) { finishSmoke(147); return; }
         m_backspaceStage=3;
         auto* address=root->findChild<QQuickItem*>("addressField");
         const auto before=address->property("text").toString();
@@ -6634,7 +6646,7 @@ void SmokeProbe::check() {
         QCoreApplication::sendEvent(window,&end);
         QKeyEvent edit(QEvent::KeyPress,Qt::Key_Backspace,Qt::NoModifier);
         QCoreApplication::sendEvent(window,&edit);
-        if (address->property("text").toString()==before || model->property("busy").toBool() || model->property("location").toString()!=qEnvironmentVariable("HOME")) { QCoreApplication::exit(148); return; }
+        if (address->property("text").toString()==before || model->property("busy").toBool() || model->property("location").toString()!=qEnvironmentVariable("HOME")) { finishSmoke(148); return; }
         address->setProperty("text",before);
         view->forceActiveFocus();
     }
@@ -6650,7 +6662,7 @@ void SmokeProbe::check() {
             QMouseEvent release(QEvent::MouseButtonRelease,point,point,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);
             QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);return true;
         };
-        if (!dialog || !job || !destination) { QCoreApplication::exit(270);return; }
+        if (!dialog || !job || !destination) { finishSmoke(270);return; }
         if (m_spaceStage==0) {
             connect(job,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(destination,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);
@@ -6660,7 +6672,7 @@ void SmokeProbe::check() {
         if (m_spaceStage==6) return;
         if (m_spaceStage==1) {
             QMetaObject::invokeMethod(model,"selectAll");m_spaceStage=2;
-            if (!click("copyToButton")) QCoreApplication::exit(271);
+            if (!click("copyToButton")) finishSmoke(271);
             QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);return;
         }
         if (destination->property("busy").toBool() || job->property("busy").toBool()) return;
@@ -6669,7 +6681,7 @@ void SmokeProbe::check() {
             connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this] { m_copyJobGrab.clear();m_spaceStage=3;check(); });return;
         }
         if (m_spaceStage==3) {
-            m_spaceStage=4;if (!click("copyStart")) QCoreApplication::exit(272);return;
+            m_spaceStage=4;if (!click("copyStart")) finishSmoke(272);return;
         }
         if (m_spaceStage==4) {
             const auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
@@ -6677,10 +6689,10 @@ void SmokeProbe::check() {
             const auto required=report["requiredBytes"].toString().toULongLong(&requiredOk);
             const auto available=report["availableBytes"].toString().toULongLong(&availableOk);
             auto* path=root->findChild<QQuickItem*>("copyDestinationPath");
-            if (job->property("hasReport").toBool() || report["phase"].toInt()!=6 || report["processed"].toInt()!=0 || !requiredOk || !availableOk || required<=available || !path || path->isEnabled()) { qWarning()<<"space warning failed"<<report;QCoreApplication::exit(273);return; }
+            if (job->property("hasReport").toBool() || report["phase"].toInt()!=6 || report["processed"].toInt()!=0 || !requiredOk || !availableOk || required<=available || !path || path->isEnabled()) { qWarning()<<"space warning failed"<<report;finishSmoke(273);return; }
             m_spaceStage=6;m_copyJobGrab=window->contentItem()->grabToImage();
             connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this] {
-                if (!m_copyJobGrab->saveToFile(m_output+".space.png")) { QCoreApplication::exit(274);return; }
+                if (!m_copyJobGrab->saveToFile(m_output+".space.png")) { finishSmoke(274);return; }
                 m_copyJobGrab.clear();m_spaceStage=7;check();
             });return;
         }
@@ -6690,7 +6702,7 @@ void SmokeProbe::check() {
             if (!warning || !warning->isVisible() || !proceed || !proceed->isVisible()
                 || !proceed->isEnabled() || proceed->property("text").toString()
                     != QCoreApplication::translate("CopyDialog", "Continue")) {
-                QCoreApplication::exit(275); return;
+                finishSmoke(275); return;
             }
             const auto live = QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
             const auto required = live["requiredBytes"].toString();
@@ -6700,31 +6712,31 @@ void SmokeProbe::check() {
                 || live["phase"].toInt() != 6 || live["processed"].toInt(-1) != 0
                 || available.isEmpty() || required.toULongLong() <= available.toULongLong()) {
                 qWarning() << "invalid preflight totals" << required << available;
-                QCoreApplication::exit(276); return;
+                finishSmoke(276); return;
             }
             const auto pair = FormatHelper().spacePair(required, available);
             if (pair.size() != 2 || pair.first() == pair.last()) {
-                QCoreApplication::exit(277); return;
+                finishSmoke(277); return;
             }
             const auto expected = QCoreApplication::translate("CopyDialog",
                 "Safe copy requires %1, available space is %2. Direct writing can use the safety margin but does not reduce the file size. An interruption may leave an incomplete file. Continue?")
                 .arg(pair.first(), pair.last());
             if (warning->property("text").toString() != expected) {
                 qWarning() << "space warning mismatch" << expected << warning->property("text");
-                QCoreApplication::exit(278); return;
+                finishSmoke(278); return;
             }
             std::fprintf(stderr, "PASS: the copy dialog names the direct mode, the numbers and the consequence before starting\n");
             m_spaceStage=8;connect(dialog,SIGNAL(closed()),this,SLOT(check()),Qt::QueuedConnection);
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW")==1) {
                 QKeyEvent escape(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);
                 QCoreApplication::sendEvent(window,&escape);
-            } else if (!click("copyCancel")) QCoreApplication::exit(276);
+            } else if (!click("copyCancel")) finishSmoke(276);
             return;
         }
         if (m_spaceStage==8) {
             if (dialog->property("visible").toBool()) return;
             auto* view=root->findChild<QQuickItem*>("folderView");
-            if (!view || !view->hasActiveFocus()) { QCoreApplication::exit(277);return; }
+            if (!view || !view->hasActiveFocus()) { finishSmoke(277);return; }
             m_spaceStage=5;
         }
     }
@@ -6733,7 +6745,7 @@ void SmokeProbe::check() {
             auto* closed=root->findChild<QObject*>("copyDialog");
             if (!closed || closed->property("visible").toBool()) return;
             auto* view=root->findChild<QQuickItem*>("folderView");
-            if (!view || !view->hasActiveFocus()) { QCoreApplication::exit(260);return; }
+            if (!view || !view->hasActiveFocus()) { finishSmoke(260);return; }
             m_copyJobStage=6;QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);return;
         }
         auto* dialog=root->findChild<QObject*>("copyDialog");
@@ -6759,7 +6771,7 @@ void SmokeProbe::check() {
             if (!down) qWarning()<<"copy job click did not press target"<<targetName;
             return down;
         };
-        if (!dialog || !job || !destination) { QCoreApplication::exit(250);return; }
+        if (!dialog || !job || !destination) { finishSmoke(250);return; }
         if (!m_copyJobStage) {
             if (!m_copyJobPrimed) {
                 if (m_copyJobGrab) return;
@@ -6775,13 +6787,13 @@ void SmokeProbe::check() {
             connect(dialog,SIGNAL(closed()),this,SLOT(check()),Qt::QueuedConnection);
             connect(dialog,SIGNAL(opened()),this,SLOT(check()),Qt::QueuedConnection);
             connect(destination,SIGNAL(creatingDirectoryChanged()),this,SLOT(check()),Qt::QueuedConnection);
-            if (!QMetaObject::invokeMethod(model,"selectAll")) { QCoreApplication::exit(251);return; }
+            if (!QMetaObject::invokeMethod(model,"selectAll")) { finishSmoke(251);return; }
             m_copyJobStage=1;
-            if (!click(root->findChild<QQuickItem*>("copyToButton")) || !dialog->property("visible").toBool()) { QCoreApplication::exit(251);return; }
+            if (!click(root->findChild<QQuickItem*>("copyToButton")) || !dialog->property("visible").toBool()) { finishSmoke(251);return; }
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_TREE")==1) {
                 auto sources=QJsonDocument::fromJson(dialog->property("sourcesJson").toString().toUtf8()).array();
                 const auto extra=QJsonDocument::fromJson(qEnvironmentVariable("HICS_FM_TEST_TREE_SOURCES").toUtf8()).array();
-                if(extra.size()!=2){QCoreApplication::exit(410);return;}
+                if(extra.size()!=2){finishSmoke(410);return;}
                 for(const auto& source:extra)sources.append(source);
                 dialog->setProperty("sourcesJson",QString::fromUtf8(QJsonDocument(sources).toJson(QJsonDocument::Compact)));
             }
@@ -6799,14 +6811,14 @@ void SmokeProbe::check() {
         }
         if (m_copyJobStage == 18) {
             if (model->property("location").toString() != QDir::homePath() + "/.navigation") return;
-            if (!job->property("busy").toBool()) { QCoreApplication::exit(918); return; }
+            if (!job->property("busy").toBool()) { finishSmoke(918); return; }
             m_copyJobStage = 19;
-            if (!click(root->findChild<QQuickItem*>("homeButton"))) QCoreApplication::exit(919);
+            if (!click(root->findChild<QQuickItem*>("homeButton"))) finishSmoke(919);
             return;
         }
         if (m_copyJobStage == 19) {
             if (model->property("location").toString() != QDir::homePath()) return;
-            if (!job->property("busy").toBool()) { QCoreApplication::exit(920); return; }
+            if (!job->property("busy").toBool()) { finishSmoke(920); return; }
             const auto state = QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
             if (state["copied"].toInt() < 1 || backgroundTime.elapsed() < 1500) return;
             std::fprintf(stderr, "PASS: live background navigation %lld ms, copied %d\n",
@@ -6838,12 +6850,12 @@ void SmokeProbe::check() {
         if (m_copyJobStage == 16) {
             if (m_copyJobGrab) return;
             m_copyJobStage = 17;
-            if (!click(root->findChild<QQuickItem*>("copyRestore"))) QCoreApplication::exit(916);
+            if (!click(root->findChild<QQuickItem*>("copyRestore"))) finishSmoke(916);
             return;
         }
         if (m_copyJobStage == 17) {
             if (!dialog->property("opened").toBool()) return;
-            if (longCopy && !job->property("busy").toBool()) { QCoreApplication::exit(921); return; }
+            if (longCopy && !job->property("busy").toBool()) { finishSmoke(921); return; }
             m_copyJobStage = 3;
             std::fprintf(stderr, "PASS: reopened background copy\n");
         }
@@ -6853,8 +6865,8 @@ void SmokeProbe::check() {
         if (m_copyJobStage==8) {
             auto* name=root->findChild<QQuickItem*>("copyNewFolderName");
             auto* start=root->findChild<QQuickItem*>("copyStart");
-            if (!name || !start || !dialog->property("creatingTarget").toBool() || destination->property("creationError").toString().isEmpty() || start->isEnabled()) { QCoreApplication::exit(267);return; }
-            if (!name->hasActiveFocus() || !QMetaObject::invokeMethod(name,"selectAll")) { QCoreApplication::exit(267);return; }
+            if (!name || !start || !dialog->property("creatingTarget").toBool() || destination->property("creationError").toString().isEmpty() || start->isEnabled()) { finishSmoke(267);return; }
+            if (!name->hasActiveFocus() || !QMetaObject::invokeMethod(name,"selectAll")) { finishSmoke(267);return; }
             QInputMethodEvent valid;valid.setCommitString(QStringLiteral("Новая папка"));QCoreApplication::sendEvent(window,&valid);
             m_copyJobStage=9;
             QKeyEvent enter(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier);QCoreApplication::sendEvent(window,&enter);return;
@@ -6863,7 +6875,7 @@ void SmokeProbe::check() {
             const auto expected=QDir::homePath()+"/folder/Новая папка";
             const auto location=destination->property("location").toString();
             if (location!=expected && location!=QUrl::fromLocalFile(expected).toString(QUrl::FullyEncoded)) return;
-            if (dialog->property("creatingTarget").toBool() || !destination->property("creationError").toString().isEmpty()) { QCoreApplication::exit(261);return; }
+            if (dialog->property("creatingTarget").toBool() || !destination->property("creationError").toString().isEmpty()) { finishSmoke(261);return; }
             if (m_copyJobGrab) return;
             m_copyJobStage=10;
             m_copyJobGrab=window->contentItem()->grabToImage();
@@ -6872,67 +6884,67 @@ void SmokeProbe::check() {
         if (m_copyJobStage==10 || m_copyJobStage==12) return;
         if (m_copyJobStage==11) {
             m_copyJobStage=3;
-            if (!click(root->findChild<QQuickItem*>("copyStart"))) QCoreApplication::exit(262);
+            if (!click(root->findChild<QQuickItem*>("copyStart"))) finishSmoke(262);
             return;
         }
         if (m_copyJobStage==1) {
             if (!dialog->property("opened").toBool()) return;
             auto* list=root->findChild<QQuickItem*>("copyFolderList");
-            if (!list || !list->isVisible()) { QCoreApplication::exit(252);return; }
+            if (!list || !list->isVisible()) { finishSmoke(252);return; }
             const auto rawExpected=qEnvironmentVariable("HICS_FM_TEST_DESTINATION_URI");
             const auto expected=rawExpected.isEmpty() ? QUrl::fromLocalFile(QDir::homePath()+"/folder").toString(QUrl::FullyEncoded) : rawExpected;
             int targetRow=-1;
             for (int row=0;row<destination->property("count").toInt();++row) {
                 QString uri;
-                if (!QMetaObject::invokeMethod(destination,"rowUri",Q_RETURN_ARG(QString,uri),Q_ARG(int,row))) { QCoreApplication::exit(252);return; }
+                if (!QMetaObject::invokeMethod(destination,"rowUri",Q_RETURN_ARG(QString,uri),Q_ARG(int,row))) { finishSmoke(252);return; }
                 if (uri==expected) { targetRow=row;break; }
             }
-            if (targetRow<0) { qWarning()<<"copy picker target missing"<<expected;QCoreApplication::exit(252);return; }
+            if (targetRow<0) { qWarning()<<"copy picker target missing"<<expected;finishSmoke(252);return; }
             if (!m_copyJobTargetPrimed) {
                 if (m_copyJobGrab) return;
                 // Materialize the actual target row and observe a polished frame after Popup.opened.
                 QQmlExpression position(qmlContext(list),list,QStringLiteral("positionViewAtIndex(%1, ListView.Contain); forceLayout()").arg(targetRow));
                 position.evaluate();
-                if (position.hasError()) { qWarning()<<position.error();QCoreApplication::exit(252);return; }
+                if (position.hasError()) { qWarning()<<position.error();finishSmoke(252);return; }
                 m_copyJobGrab=window->contentItem()->grabToImage();
                 connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this] { m_copyJobGrab->saveToFile(m_output+".target.png");m_copyJobTargetPrimed=true;m_copyJobGrab.clear();check(); });return;
             }
             QQuickItem* target=nullptr;
             if (!QMetaObject::invokeMethod(list,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,target),Q_ARG(int,targetRow))
                 || !target || target->property("entryUri").toString()!=expected || !target->property("isDirectory").toBool()) {
-                QCoreApplication::exit(252);return;
+                finishSmoke(252);return;
             }
             m_copyJobStage=2;
-            if (!click(target)) { QCoreApplication::exit(252);return; }
+            if (!click(target)) { finishSmoke(252);return; }
             QTimer::singleShot(0,this,&SmokeProbe::check);return;
         }
         if (m_copyJobStage==2) {
             const auto location=destination->property("location").toString();
             const auto rawExpected=qEnvironmentVariable("HICS_FM_TEST_DESTINATION_URI");
             const bool matches=rawExpected.isEmpty() ? (location==QDir::homePath()+"/folder" || location==QUrl::fromLocalFile(QDir::homePath()+"/folder").toString(QUrl::FullyEncoded)) : location==rawExpected;
-            if (!matches) { qWarning()<<"copy picker did not navigate"<<location;QCoreApplication::exit(253);return; }
+            if (!matches) { qWarning()<<"copy picker did not navigate"<<location;finishSmoke(253);return; }
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_MKDIR")==1) {
                 // Seed this conflict only now: earlier navigation probes exercise an empty folder.
                 QFile occupied(QDir::homePath()+"/folder/occupied");
-                if (!occupied.open(QIODevice::WriteOnly | QIODevice::NewOnly) || occupied.write("existing target")!=15) { QCoreApplication::exit(268);return; }
+                if (!occupied.open(QIODevice::WriteOnly | QIODevice::NewOnly) || occupied.write("existing target")!=15) { finishSmoke(268);return; }
                 occupied.close();
                 auto* name=root->findChild<QQuickItem*>("copyNewFolderName");
-                if (!name || !click(root->findChild<QQuickItem*>("copyNewFolder")) || !name->hasActiveFocus()) { QCoreApplication::exit(263);return; }
+                if (!name || !click(root->findChild<QQuickItem*>("copyNewFolder")) || !name->hasActiveFocus()) { finishSmoke(263);return; }
                 QInputMethodEvent invalid;invalid.setCommitString("..");QCoreApplication::sendEvent(window,&invalid);
                 QKeyEvent enter(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier);QCoreApplication::sendEvent(window,&enter);
-                if (destination->property("creationError").toString().isEmpty() || destination->property("creatingDirectory").toBool()) { QCoreApplication::exit(264);return; }
+                if (destination->property("creationError").toString().isEmpty() || destination->property("creatingDirectory").toBool()) { finishSmoke(264);return; }
                 QKeyEvent escape(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);QCoreApplication::sendEvent(window,&escape);
-                if (!dialog->property("visible").toBool() || dialog->property("creatingTarget").toBool()) { QCoreApplication::exit(265);return; }
-                if (!click(root->findChild<QQuickItem*>("copyNewFolder")) || !name->hasActiveFocus()) { QCoreApplication::exit(266);return; }
+                if (!dialog->property("visible").toBool() || dialog->property("creatingTarget").toBool()) { finishSmoke(265);return; }
+                if (!click(root->findChild<QQuickItem*>("copyNewFolder")) || !name->hasActiveFocus()) { finishSmoke(266);return; }
                 QInputMethodEvent conflict;conflict.setCommitString("occupied");QCoreApplication::sendEvent(window,&conflict);
                 m_copyJobStage=8;
                 QCoreApplication::sendEvent(window,&enter);return;
             }
             const bool hide = qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_BACKGROUND") == 1;
             m_copyJobStage = hide ? 15 : 3;
-            if (!click(root->findChild<QQuickItem*>("copyStart"))) { QCoreApplication::exit(254); return; }
+            if (!click(root->findChild<QQuickItem*>("copyStart"))) { finishSmoke(254); return; }
             if (hide) {
-                if (!job->property("busy").toBool()) { QCoreApplication::exit(917); return; }
+                if (!job->property("busy").toBool()) { finishSmoke(917); return; }
                 QKeyEvent press(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
                 QKeyEvent release(QEvent::KeyRelease, Qt::Key_Escape, Qt::NoModifier);
                 QCoreApplication::sendEvent(window, &press);
@@ -6944,7 +6956,7 @@ void SmokeProbe::check() {
         const int total=m_expected+(qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_TREE")==1 ? 2 : 0);
         const int copied=m_copyJobStage==3 || m_copyRenameChecked ? total-1 : 0;
         if (report["phase"].toInt()!=3 || report["copied"].toInt()!=copied || report["failed"].toInt()!=total-copied || report["processed"].toInt()!=total) {
-            qWarning()<<"copy job stage"<<m_copyJobStage<<report;QCoreApplication::exit(255);return;
+            qWarning()<<"copy job stage"<<m_copyJobStage<<report;finishSmoke(255);return;
         }
         if (longCopy && m_copyJobStage == 3) {
             std::fprintf(stderr, "PASS: long copy finished %d files in %lld ms\n", copied,
@@ -6954,7 +6966,7 @@ void SmokeProbe::check() {
             return;
         }
         if (report["unprocessed"].toInt(-1) != total-report["processed"].toInt()) {
-            qWarning()<<"unprocessed counter mismatch";QCoreApplication::exit(255);return;
+            qWarning()<<"unprocessed counter mismatch";finishSmoke(255);return;
         }
         if (m_copyJobStage==3 && qEnvironmentVariableIsSet("HICS_FM_TEST_CONFLICTS")) {
             static bool requested = false;
@@ -6967,14 +6979,14 @@ void SmokeProbe::check() {
             if (dialog->property("conflictsLeft").toInt() < 0) return;
             if (dialog->property("conflictsLeft").toInt()!=copied) {
                 qWarning()<<"wrong conflict count"<<dialog->property("conflictsLeft")<<copied;
-                QCoreApplication::exit(255);return;
+                finishSmoke(255);return;
             }
             static int comparisonStage = 0;
             auto* action = root->findChild<QQuickItem*>("copyCompare");
             if (comparisonStage == 0) {
                 comparisonStage = -1;
                 m_copyJobGrab = window->contentItem()->grabToImage();
-                if (!m_copyJobGrab) { QCoreApplication::exit(255); return; }
+                if (!m_copyJobGrab) { finishSmoke(255); return; }
                 connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
                     m_copyJobGrab.clear();
                     comparisonStage = -2;
@@ -6986,7 +6998,7 @@ void SmokeProbe::check() {
             if (comparisonStage == -2) {
                 comparisonStage = 1;
                 connect(job,SIGNAL(conflictDetailChanged()),this,SLOT(check()),Qt::QueuedConnection);
-                if (!action || !click(action)) { qWarning()<<"compare click failed"; QCoreApplication::exit(255); }
+                if (!action || !click(action)) { qWarning()<<"compare click failed"; finishSmoke(255); }
                 return;
             }
             if (comparisonStage == 1) {
@@ -6999,7 +7011,7 @@ void SmokeProbe::check() {
                     || left.value("size") != right.value("size") || left.value("kind") != right.value("kind")
                     || left.value("seconds").toString().isEmpty() || right.value("seconds").toString().isEmpty()
                     || !pair.value("candidate").toString().contains("(2)")) {
-                    qWarning()<<"invalid conflict facts"<<pair.keys(); QCoreApplication::exit(255); return;
+                    qWarning()<<"invalid conflict facts"<<pair.keys(); finishSmoke(255); return;
                 }
                 if (qEnvironmentVariableIsSet("HICS_FM_CONFLICT_IMAGES")) {
                     const auto state = dialog->property("comparisonState").toString();
@@ -7012,9 +7024,9 @@ void SmokeProbe::check() {
                 }
                 comparisonStage = 2;
                 m_copyJobGrab = window->contentItem()->grabToImage();
-                if (!m_copyJobGrab) { QCoreApplication::exit(255); return; }
+                if (!m_copyJobGrab) { finishSmoke(255); return; }
                 connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
-                    if (!m_copyJobGrab->saveToFile(m_output+".comparison.png")) { QCoreApplication::exit(255); return; }
+                    if (!m_copyJobGrab->saveToFile(m_output+".comparison.png")) { finishSmoke(255); return; }
                     m_copyJobGrab.clear();
                     comparisonStage = 3;
                     check();
@@ -7023,38 +7035,38 @@ void SmokeProbe::check() {
             }
             if (comparisonStage == 2) return;
             if (comparisonStage == 3) {
-                if (!action) { QCoreApplication::exit(255); return; }
+                if (!action) { finishSmoke(255); return; }
                 action->forceActiveFocus();
                 QKeyEvent press(QEvent::KeyPress,Qt::Key_Space,Qt::NoModifier);
                 QKeyEvent release(QEvent::KeyRelease,Qt::Key_Space,Qt::NoModifier);
                 QCoreApplication::sendEvent(window,&press);
                 QCoreApplication::sendEvent(window,&release);
                 if (dialog->property("comparing").toBool()) {
-                    qWarning()<<"comparison did not close on Space"; QCoreApplication::exit(255); return;
+                    qWarning()<<"comparison did not close on Space"; finishSmoke(255); return;
                 }
                 comparisonStage = 4;
                 qInfo()<<"PASS conflict comparison, pointer open and keyboard close";
             }
             qInfo()<<"PASS recounted conflicts before second copy"<<copied;
         }
-        if (m_copyJobStage==3) { m_copyJobStage=4;if (!click(root->findChild<QQuickItem*>("copyStart"))) QCoreApplication::exit(254);return; }
+        if (m_copyJobStage==3) { m_copyJobStage=4;if (!click(root->findChild<QQuickItem*>("copyStart"))) finishSmoke(254);return; }
         if (m_copyJobStage==14) m_copyJobStage=4;
         if (m_copyJobStage==4) {
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_RENAME")==1 && !m_copyRenameChecked) {
                 const auto path=destination->property("location").toString();
                 const auto directory=path.startsWith("file:") ? QByteArray::fromPercentEncoding(QUrl(path).path(QUrl::FullyEncoded).toUtf8()) : QFile::encodeName(path);
-                if (::mkdir((directory+"/file2 (2).txt").constData(),0700)!=0) { QCoreApplication::exit(280);return; }
+                if (::mkdir((directory+"/file2 (2).txt").constData(),0700)!=0) { finishSmoke(280);return; }
                 auto* keep=root->findChild<QQuickItem*>("copyKeepBoth");
-                if (!keep) { QCoreApplication::exit(281);return; }
+                if (!keep) { finishSmoke(281);return; }
                 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW")==1) {
                     keep->forceActiveFocus();
                     QKeyEvent press(QEvent::KeyPress,Qt::Key_Space,Qt::NoModifier);
                     QKeyEvent release(QEvent::KeyRelease,Qt::Key_Space,Qt::NoModifier);
                     QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);
-                } else if (!click(keep)) { QCoreApplication::exit(281);return; }
-                if (!keep->property("checked").toBool()) { QCoreApplication::exit(281);return; }
+                } else if (!click(keep)) { finishSmoke(281);return; }
+                if (!keep->property("checked").toBool()) { finishSmoke(281);return; }
                 m_copyRenameChecked=true;m_copyJobStage=14;
-                if (!click(root->findChild<QQuickItem*>("copyStart"))) QCoreApplication::exit(282);
+                if (!click(root->findChild<QQuickItem*>("copyStart"))) finishSmoke(282);
                 return;
             }
             // Let the final report replace the picker and polish its layout before wheel input.
@@ -7065,11 +7077,11 @@ void SmokeProbe::check() {
         if (m_copyJobStage==13) {
             m_copyJobStage=5;
             QKeyEvent blocked(QEvent::KeyPress,Qt::Key_Up,Qt::AltModifier);QCoreApplication::sendEvent(window,&blocked);
-            if (model->property("busy").toBool()) { QCoreApplication::exit(256);return; }
+            if (model->property("busy").toBool()) { finishSmoke(256);return; }
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW")==1) {
                 auto* scroll=root->findChild<QQuickItem*>("copyScroll");
                 auto* content=scroll ? scroll->property("contentItem").value<QObject*>() : nullptr;
-                if (!scroll || !content) { QCoreApplication::exit(257);return; }
+                if (!scroll || !content) { finishSmoke(257);return; }
                 connect(content,SIGNAL(movementEnded()),this,SLOT(check()),Qt::QueuedConnection);
                 // Wheel over outer content, not the nested results ListView.
                 const auto point=scroll->mapToScene(QPointF(scroll->width()-10,8));
@@ -7084,19 +7096,19 @@ void SmokeProbe::check() {
         if (m_copyJobStage==5) {
             auto* scroll=root->findChild<QQuickItem*>("copyScroll");
             auto* content=scroll ? scroll->property("contentItem").value<QObject*>() : nullptr;
-            if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW")==1 && !content) { QCoreApplication::exit(257);return; }
+            if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW")==1 && !content) { finishSmoke(257);return; }
             if (content && content->property("moving").toBool()) {
                 if (m_copyJobFinalFrameReady) { m_copyJobFinalFrameReady=false;m_copyJobGrab.clear(); }
                 return;
             }
             // A signal may wake the probe while either grab is still pending.
             if (m_copyJobGrab && !m_copyJobFinalFrameReady) return;
-            if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW")==1 && content->property("contentY").toReal()<=0) { QCoreApplication::exit(257);return; }
+            if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW")==1 && content->property("contentY").toReal()<=0) { finishSmoke(257);return; }
             if (!m_copyJobFinalFrameReady) {
                 m_copyJobGrab=window->contentItem()->grabToImage();
                 connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this] { m_copyJobFinalFrameReady=true;check(); });return;
             }
-            if (!m_copyJobGrab || !m_copyJobGrab->saveToFile(m_output+".copy.png")) { QCoreApplication::exit(258);return; }
+            if (!m_copyJobGrab || !m_copyJobGrab->saveToFile(m_output+".copy.png")) { finishSmoke(258);return; }
             m_copyJobStage=7;
             connect(dialog,SIGNAL(closed()),this,SLOT(check()),Qt::QueuedConnection);
             QKeyEvent escape(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);QCoreApplication::sendEvent(window,&escape);
@@ -7105,7 +7117,7 @@ void SmokeProbe::check() {
     }
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_REPORT")==1 && m_copyJobStage==6 && m_copyReportStage!=6) {
         auto* report=root->findChild<QObject*>("copyReportDialog");auto* recovery=root->findChild<QObject*>("recoveryDialog");auto* job=root->findChild<QObject*>("copyJob");
-        if(!report || !recovery || !job || !job->property("hasReport").toBool()){QCoreApplication::exit(378);return;}
+        if(!report || !recovery || !job || !job->property("hasReport").toBool()){finishSmoke(378);return;}
         auto findVisible=[&](const char* name){
             std::function<QQuickItem*(QQuickItem*)> find=[&](QQuickItem* item)->QQuickItem* {
                 if(item->objectName()==QString::fromLatin1(name) && item->isVisible())return item;
@@ -7154,29 +7166,29 @@ void SmokeProbe::check() {
         auto bottom=[&]{auto* scroll=root->findChild<QObject*>("copyReportScroll");auto* content=scroll ? scroll->property("contentItem").value<QObject*>() : nullptr;if(content)content->setProperty("contentY",qMax(0.0,content->property("contentHeight").toDouble()-content->property("height").toDouble()));};
         if(!m_copyReportStage) {
             connect(report,SIGNAL(opened()),this,SLOT(check()),Qt::QueuedConnection);connect(report,SIGNAL(closed()),this,SLOT(check()),Qt::QueuedConnection);connect(recovery,SIGNAL(opened()),this,SLOT(check()),Qt::QueuedConnection);connect(job,SIGNAL(savingReportChanged()),this,SLOT(check()),Qt::QueuedConnection);connect(job,SIGNAL(reportUriChanged()),this,SLOT(check()),Qt::QueuedConnection);connect(job,SIGNAL(reportLoadingChanged()),this,SLOT(check()),Qt::QueuedConnection);connect(job,SIGNAL(reportPageChanged()),this,SLOT(check()),Qt::QueuedConnection);
-            m_copyReportStage=1;if(!click("recoveryButton")){QCoreApplication::exit(379);return;}return;
+            m_copyReportStage=1;if(!click("recoveryButton")){finishSmoke(379);return;}return;
         }
-        if(m_copyReportStage==1) {if(!recovery->property("opened").toBool())return;m_copyReportStage=2;if(!click("lastCopyReportButton")){QCoreApplication::exit(380);return;}return;}
+        if(m_copyReportStage==1) {if(!recovery->property("opened").toBool())return;m_copyReportStage=2;if(!click("lastCopyReportButton")){finishSmoke(380);return;}return;}
         if(m_copyReportStage==2) {
             if(!report->property("opened").toBool())return;
             if (!m_copyReportPagesChecked && qEnvironmentVariableIntValue("HICS_FM_SMOKE_ERROR_EXPORT") == 1) {
-                if (!click("copyReportErrors")) { QCoreApplication::exit(922); return; }
+                if (!click("copyReportErrors")) { finishSmoke(922); return; }
                 const auto text = QGuiApplication::clipboard()->text();
                 if (text.isEmpty() || text != job->property("reportErrors").toString()
                     || !text.contains("file2.txt") || !text.contains("file10.txt") || !text.contains("/folder")) {
-                    QCoreApplication::exit(923); return;
+                    finishSmoke(923); return;
                 }
                 std::fprintf(stderr, "PASS: full error list copied from report\n");
             }
-            if(!m_copyReportPagesChecked){m_copyReportStage=20;if(!click("viewCopyReportResults")){QCoreApplication::exit(393);return;}return;}
+            if(!m_copyReportPagesChecked){m_copyReportStage=20;if(!click("viewCopyReportResults")){finishSmoke(393);return;}return;}
             const auto path=qEnvironmentVariable("HICS_FM_TEST_REPORT_DIRECTORY");
-            if(path.isEmpty() || !QDir().mkpath(path) || ::chmod(QFile::encodeName(path).constData(),0755)!=0){QCoreApplication::exit(387);return;}
-            bottom();m_copyReportStage=3;if(!click("saveCopyReport")){QCoreApplication::exit(381);return;}return;
+            if(path.isEmpty() || !QDir().mkpath(path) || ::chmod(QFile::encodeName(path).constData(),0755)!=0){finishSmoke(387);return;}
+            bottom();m_copyReportStage=3;if(!click("saveCopyReport")){finishSmoke(381);return;}return;
         }
         if(m_copyReportStage==20 || m_copyReportStage==21) {
             if(job->property("reportLoading").toBool() || job->property("reportPage").toString().isEmpty())return;
             const auto page=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();
-            if(page["problems"].toBool() || !job->property("reportPageError").toString().isEmpty() || page["count"].toInt()!=m_expected){QCoreApplication::exit(394);return;}
+            if(page["problems"].toBool() || !job->property("reportPageError").toString().isEmpty() || page["count"].toInt()!=m_expected){finishSmoke(394);return;}
             for (const auto& value : page["rows"].toArray()) {
                 const auto row = value.toObject();
                 if (row["holeBytes"].toString().toULongLong() == 0) continue;
@@ -7187,23 +7199,23 @@ void SmokeProbe::check() {
                         Q_ARG(QVariant,QVariant(row.toVariantMap())))
                     || !detail.toString().contains(format.dataSizeText(row["dataBytes"].toString()))
                     || !detail.toString().contains(format.dataSizeText(row["holeBytes"].toString()))) {
-                    QCoreApplication::exit(924);
+                    finishSmoke(924);
                     return;
                 }
                 std::fprintf(stderr, "PASS sparse ranges rendered in report details\n");
             }
-            if(m_copyReportStage==20 && page["pages"].toInt()>1){m_reportFirstUri=page["rows"].toArray().at(0).toObject()["uri"].toString();m_copyReportStage=21;if(!click("copyReportNext")){QCoreApplication::exit(395);return;}return;}
-            if(m_copyReportStage==21 && (page["page"].toInt()!=1 || page["rows"].toArray().at(0).toObject()["uri"].toString()==m_reportFirstUri)){QCoreApplication::exit(396);return;}
+            if(m_copyReportStage==20 && page["pages"].toInt()>1){m_reportFirstUri=page["rows"].toArray().at(0).toObject()["uri"].toString();m_copyReportStage=21;if(!click("copyReportNext")){finishSmoke(395);return;}return;}
+            if(m_copyReportStage==21 && (page["page"].toInt()!=1 || page["rows"].toArray().at(0).toObject()["uri"].toString()==m_reportFirstUri)){finishSmoke(396);return;}
             m_copyReportStage=22;QMetaObject::invokeMethod(job,"loadReportPage",Q_ARG(int,0),Q_ARG(bool,false));
-            if(!click("copyReportProblems")){QCoreApplication::exit(397);return;}
+            if(!click("copyReportProblems")){finishSmoke(397);return;}
             QMetaObject::invokeMethod(job,"loadReportPage",Q_ARG(int,0),Q_ARG(bool,false));QMetaObject::invokeMethod(job,"loadReportPage",Q_ARG(int,0),Q_ARG(bool,true));return;
         }
         if(m_copyReportStage==22) {
             const auto published=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();
-            if(!published.isEmpty() && !published["problems"].toBool()){QCoreApplication::exit(402);return;}
+            if(!published.isEmpty() && !published["problems"].toBool()){finishSmoke(402);return;}
             if(job->property("reportLoading").toBool() || job->property("reportPage").toString().isEmpty())return;
             const auto page=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();const auto summary=QJsonDocument::fromJson(job->property("reportSummary").toString().toUtf8()).object();
-            if(!page["problems"].toBool() || page["count"].toInt()!=summary["total"].toInt()-summary["copied"].toInt()+summary["warnings"].toInt()){QCoreApplication::exit(398);return;}
+            if(!page["problems"].toBool() || page["count"].toInt()!=summary["total"].toInt()-summary["copied"].toInt()+summary["warnings"].toInt()){finishSmoke(398);return;}
             m_copyReportStage=23;m_copyJobGrab=window->contentItem()->grabToImage();connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{m_copyJobGrab->saveToFile(m_output+".report-results.png");m_copyJobGrab.clear();check();});return;
         }
         if(m_copyReportStage==23) {
@@ -7214,80 +7226,80 @@ void SmokeProbe::check() {
         }
         if(m_copyReportStage==230) {
             if(m_copyJobGrab)return;
-            m_copyReportStage=24;if(!click("copyReportDetails")){QCoreApplication::exit(399);return;}
+            m_copyReportStage=24;if(!click("copyReportDetails")){finishSmoke(399);return;}
             m_copyJobGrab=window->contentItem()->grabToImage();connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{m_copyJobGrab.clear();check();});return;
         }
         if(m_copyReportStage==24) {
             if(m_copyJobGrab)return;
             auto* list=root->findChild<QQuickItem*>("copyReportResults");auto* detail=findVisible("copyReportFullDetail");
             const auto page=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();
-            if(!list || !detail || !detail->isVisible() || !detail->property("text").toString().contains(FormatHelper().displayPath(detailSource))){QCoreApplication::exit(400);return;}
+            if(!list || !detail || !detail->isVisible() || !detail->property("text").toString().contains(FormatHelper().displayPath(detailSource))){finishSmoke(400);return;}
             list->setProperty("contentY",qMax(0.0,list->property("contentHeight").toDouble()-list->height()));
             m_copyReportStage=25;m_copyJobGrab=window->contentItem()->grabToImage();connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{m_copyJobGrab->saveToFile(m_output+".report-details.png");m_copyJobGrab.clear();check();});return;
         }
         if(m_copyReportStage==25) {
             if(m_copyJobGrab)return;
             if(!m_copyReportSearchChecked) {
-                m_copyReportStage=26;if(!click("copyReportProblems")){QCoreApplication::exit(403);return;}
+                m_copyReportStage=26;if(!click("copyReportProblems")){finishSmoke(403);return;}
                 QMetaObject::invokeMethod(job,"searchReportPage",Q_ARG(int,0),Q_ARG(bool,false),Q_ARG(QString,QString("FILE10.TXT")));
                 const QString query=m_expected>25 ? "REPORT-0099.TXT" : "FILE2.TXT";
-                if(!enterSearch(query)){QCoreApplication::exit(404);return;}
+                if(!enterSearch(query)){finishSmoke(404);return;}
                 QMetaObject::invokeMethod(job,"searchReportPage",Q_ARG(int,0),Q_ARG(bool,false),Q_ARG(QString,QString("NO-SUCH-RECORD-QUERY")));
                 QMetaObject::invokeMethod(job,"searchReportPage",Q_ARG(int,0),Q_ARG(bool,false),Q_ARG(QString,query));return;
             }
-            m_copyReportPagesChecked=true;m_copyReportStage=2;if(!click("viewCopyReportResults")){QCoreApplication::exit(401);return;}QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);return;
+            m_copyReportPagesChecked=true;m_copyReportStage=2;if(!click("viewCopyReportResults")){finishSmoke(401);return;}QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);return;
         }
         if(m_copyReportStage==26) {
             if(job->property("reportLoading").toBool() || job->property("reportPage").toString().isEmpty())return;
             const auto page=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();const QString query=m_expected>25 ? "REPORT-0099.TXT" : "FILE2.TXT";
-            if(page["query"].toString()!=query || page["count"].toInt()!=1 || !page["rows"].toArray().at(0).toObject()["uri"].toString().toUpper().contains(query) || !job->property("reportPageError").toString().isEmpty()){QCoreApplication::exit(405);return;}
+            if(page["query"].toString()!=query || page["count"].toInt()!=1 || !page["rows"].toArray().at(0).toObject()["uri"].toString().toUpper().contains(query) || !job->property("reportPageError").toString().isEmpty()){finishSmoke(405);return;}
             m_copyReportStage=27;m_copyJobGrab=window->contentItem()->grabToImage();connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{m_copyJobGrab->saveToFile(m_output+".report-search.png");m_copyJobGrab.clear();check();});return;
         }
-        if(m_copyReportStage==27) {if(m_copyJobGrab)return;m_copyReportStage=28;if(!enterSearch("NO-SUCH-RECORD-QUERY")){QCoreApplication::exit(406);return;}return;}
+        if(m_copyReportStage==27) {if(m_copyJobGrab)return;m_copyReportStage=28;if(!enterSearch("NO-SUCH-RECORD-QUERY")){finishSmoke(406);return;}return;}
         if(m_copyReportStage==28) {
             if(job->property("reportLoading").toBool() || job->property("reportPage").toString().isEmpty())return;
-            const auto page=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();if(page["query"]!="NO-SUCH-RECORD-QUERY" || page["count"].toInt()!=0){QCoreApplication::exit(407);return;}
-            m_copyReportStage=29;if(!click("copyReportClearSearch")){QCoreApplication::exit(408);return;}return;
+            const auto page=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();if(page["query"]!="NO-SUCH-RECORD-QUERY" || page["count"].toInt()!=0){finishSmoke(407);return;}
+            m_copyReportStage=29;if(!click("copyReportClearSearch")){finishSmoke(408);return;}return;
         }
         if(m_copyReportStage==29) {
             if(job->property("reportLoading").toBool() || job->property("reportPage").toString().isEmpty())return;
-            const auto page=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();if(!page["query"].toString().isEmpty() || page["count"].toInt()!=m_expected){QCoreApplication::exit(409);return;}
+            const auto page=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();if(!page["query"].toString().isEmpty() || page["count"].toInt()!=m_expected){finishSmoke(409);return;}
             m_copyReportSearchChecked=true;m_copyReportStage=25;QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);return;
         }
         if(m_copyReportStage==3) {
             if(job->property("savingReport").toBool())return;
             if(!m_copyReportFailureChecked) {
-                if(!job->property("reportError").toBool() || !job->property("reportUri").toString().isEmpty()){QCoreApplication::exit(388);return;}
+                if(!job->property("reportError").toBool() || !job->property("reportUri").toString().isEmpty()){finishSmoke(388);return;}
                 bottom();m_copyReportStage=7;m_copyJobGrab=window->contentItem()->grabToImage();
                 connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{
                     m_copyJobGrab->saveToFile(m_output+".report-error.png");m_copyJobGrab.clear();
-                    const auto path=qEnvironmentVariable("HICS_FM_TEST_REPORT_DIRECTORY");if(::chmod(QFile::encodeName(path).constData(),0700)!=0){QCoreApplication::exit(389);return;}
+                    const auto path=qEnvironmentVariable("HICS_FM_TEST_REPORT_DIRECTORY");if(::chmod(QFile::encodeName(path).constData(),0700)!=0){finishSmoke(389);return;}
                     m_copyReportFailureChecked=true;m_copyReportStage=2;
                     // Re-enter save stage without recreating the deliberately unsafe permissions.
                     auto* root=m_engine.rootObjects().value(0);auto* job=root ? root->findChild<QObject*>("copyJob") : nullptr;
-                    m_copyReportStage=3;if(job)QMetaObject::invokeMethod(job,"saveReport");else QCoreApplication::exit(390);
+                    m_copyReportStage=3;if(job)QMetaObject::invokeMethod(job,"saveReport");else finishSmoke(390);
                 });return;
             }
-            const auto uri=job->property("reportUri").toString();if(uri.isEmpty() || job->property("reportError").toBool()){qWarning()<<job->property("reportStatus");QCoreApplication::exit(382);return;}
-            QFile file(QUrl(uri).toLocalFile());if(!file.open(QIODevice::ReadOnly)){QCoreApplication::exit(383);return;}
+            const auto uri=job->property("reportUri").toString();if(uri.isEmpty() || job->property("reportError").toBool()){qWarning()<<job->property("reportStatus");finishSmoke(382);return;}
+            QFile file(QUrl(uri).toLocalFile());if(!file.open(QIODevice::ReadOnly)){finishSmoke(383);return;}
             const auto archive=QJsonDocument::fromJson(file.readAll()).object();const auto summary=QJsonDocument::fromJson(job->property("reportSummary").toString().toUtf8()).object();
-            if(archive["format"]!="hics-copy-report" || !archive["resultsComplete"].toBool() || archive["results"].toArray().size()!=summary["processed"].toInt() || archive["requestedSources"].toArray().size()!=summary["total"].toInt()){QCoreApplication::exit(384);return;}
-            bottom();m_copyReportStage=4;m_copyJobGrab=window->contentItem()->grabToImage();connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{if(!m_copyJobGrab->saveToFile(m_output+".report.png")){QCoreApplication::exit(385);return;}m_copyJobGrab.clear();m_copyReportStage=5;
+            if(archive["format"]!="hics-copy-report" || !archive["resultsComplete"].toBool() || archive["results"].toArray().size()!=summary["processed"].toInt() || archive["requestedSources"].toArray().size()!=summary["total"].toInt()){finishSmoke(384);return;}
+            bottom();m_copyReportStage=4;m_copyJobGrab=window->contentItem()->grabToImage();connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{if(!m_copyJobGrab->saveToFile(m_output+".report.png")){finishSmoke(385);return;}m_copyJobGrab.clear();m_copyReportStage=5;
                 auto* root=m_engine.rootObjects().value(0);auto* window=qobject_cast<QQuickWindow*>(root);auto* button=root ? root->findChild<QQuickItem*>("showCopyReportDirectory") : nullptr;
-                if(!window || !button){QCoreApplication::exit(391);return;}
+                if(!window || !button){finishSmoke(391);return;}
                 const auto point=button->mapToScene(QPointF(button->width()/2,button->height()/2));QMouseEvent press(QEvent::MouseButtonPress,point,point,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QMouseEvent release(QEvent::MouseButtonRelease,point,point,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);check();});return;
         }
         if(m_copyReportStage==5) {
             if(report->property("visible").toBool())return;
             const auto directory=QFileInfo(QUrl(job->property("reportUri").toString()).toLocalFile()).absolutePath();
             if(model->property("location").toString()!=directory)return;
-            if(model->property("count").toInt()!=1){QCoreApplication::exit(392);return;}
+            if(model->property("count").toInt()!=1){finishSmoke(392);return;}
             m_copyReportStage=8;QMetaObject::invokeMethod(model,"openDirectory",Q_ARG(QString,QDir::homePath()));return;
         }
         if(m_copyReportStage==8) {
             if(model->property("location").toString()!=QDir::homePath() || model->property("count").toInt()!=m_expected)return;
             const auto summary=job->property("reportSummary").toString();QMetaObject::invokeMethod(job,"reset");
-            if(!job->property("hasReport").toBool() || job->property("reportSummary").toString()!=summary){QCoreApplication::exit(386);return;}
+            if(!job->property("hasReport").toBool() || job->property("reportSummary").toString()!=summary){finishSmoke(386);return;}
             if(auto* view=root->findChild<QQuickItem*>("folderView")) { view->forceActiveFocus(); }
             m_copyReportStage=6;
         } else return;
@@ -7304,7 +7316,7 @@ void SmokeProbe::check() {
         : m_expected;
     if (model->property("count").toInt()!=expectedRows) {
         qWarning() << "smoke: row count" << model->property("count").toInt() << "expected" << expectedRows;
-        QCoreApplication::exit(3); return;
+        finishSmoke(3); return;
     }
     // REQ-META-005/046/047/048: change permissions from the dialog, by mouse, and prove the
     // result on disk. The fixture is the probe's own (`gui-smoke.py` sets file10.txt to 4755
@@ -7315,7 +7327,7 @@ void SmokeProbe::check() {
         auto* dialog = root->findChild<QObject*>("propertiesDialog");
         auto* view = root->findChild<QQuickItem*>("folderView");
         QQuickWindow* window = qobject_cast<QQuickWindow*>(root);
-        if (!metadata || !dialog || !view || !window) { QCoreApplication::exit(540); return; }
+        if (!metadata || !dialog || !view || !window) { finishSmoke(540); return; }
         // Threading::qt_thread queues the completion back to the GUI thread's event loop, so
         // a value checked in the same turn that reports `saving == false` can still be the
         // value from *before* the change: the setters run after this function returns. The
@@ -7410,13 +7422,13 @@ void SmokeProbe::check() {
         auto openProperties = [&](const QString& name) {
             auto* projection = qobject_cast<QAbstractItemModel*>(model);
             const int row = rowOf(name);
-            if (!projection || row < 0) { QCoreApplication::exit(543); return false; }
+            if (!projection || row < 0) { finishSmoke(543); return false; }
             const int uriRole = projection->roleNames().key("entryUri");
             const QString uri = projection->data(projection->index(row, 0), uriRole).toString();
-            if (uri.isEmpty()) { QCoreApplication::exit(543); return false; }
+            if (uri.isEmpty()) { finishSmoke(543); return false; }
             view->setProperty("currentIndex", row);
             QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, uri), Q_ARG(QString, name));
-            if (!click(root->findChild<QQuickItem*>("propertiesButton"))) { QCoreApplication::exit(544); return false; }
+            if (!click(root->findChild<QQuickItem*>("propertiesButton"))) { finishSmoke(544); return false; }
             return true;
         };
         static bool wired = false;
@@ -7444,15 +7456,15 @@ void SmokeProbe::check() {
             // The fixture arrives with its set-user-ID bit, so a probe that cannot see it
             // fails instead of proving a file that never had one.
             std::fprintf(stderr, "permissions: file10 mode=%04o special=%d editable=%d\n", mode, special, editable);
-            if (mode != 04755u || !special || !editable || !modeError.isEmpty()) { QCoreApplication::exit(545); return; }
+            if (mode != 04755u || !special || !editable || !modeError.isEmpty()) { finishSmoke(545); return; }
             auto* bit = findItem(root->findChild<QQuickItem*>("permissionsEditor"), QStringLiteral("permissionBit2"));
             // The editor makes the panel taller than the dialog, so the grid is below the fold
             // when the dialog opens. Reaching it is a scroll, as it is for a person.
             if (!scrollTo(bit) || !reachable(bit)) {
-                QCoreApplication::exit(546); return;
+                finishSmoke(546); return;
             }
             m_propertiesStage = 2;
-            if (!QMetaObject::invokeMethod(metadata, "togglePermission", Q_ARG(int, 2))) { QCoreApplication::exit(547); return; }
+            if (!QMetaObject::invokeMethod(metadata, "togglePermission", Q_ARG(int, 2))) { finishSmoke(547); return; }
             settle();
             return;
         }
@@ -7460,16 +7472,16 @@ void SmokeProbe::check() {
         if (m_propertiesStage == 2) {
             // One toggle of Others-write on 4755: the nine bits follow the click and the
             // set-user-ID bit nobody touched must still be there.
-            if (!modeError.isEmpty()) { QCoreApplication::exit(548); return; }
+            if (!modeError.isEmpty()) { finishSmoke(548); return; }
             auto* clear = findItem(root->findChild<QQuickItem*>("permissionsEditor"), QStringLiteral("clearSpecialBitsButton"));
             std::fprintf(stderr, "permissions: clear found=%d visible=%d enabled=%d reachable=%d error=%s w=%.0f h=%.0f scene=%.0f,%.0f content=%.0fx%.0f\n",
                 clear != nullptr, clear && clear->isVisible(), clear && clear->isEnabled(), reachable(clear), qPrintable(modeError),
                 clear ? clear->width() : -1.0, clear ? clear->height() : -1.0,
                 clear ? clear->mapToScene(QPointF(0, 0)).x() : -1.0, clear ? clear->mapToScene(QPointF(0, 0)).y() : -1.0,
                 window->contentItem()->width(), window->contentItem()->height());
-            if (!scrollTo(clear) || !reachable(clear) || !modeError.isEmpty()) { QCoreApplication::exit(549); return; }
+            if (!scrollTo(clear) || !reachable(clear) || !modeError.isEmpty()) { finishSmoke(549); return; }
             m_propertiesStage = 3;
-            if (!QMetaObject::invokeMethod(clear, "clicked")) { QCoreApplication::exit(549); return; }
+            if (!QMetaObject::invokeMethod(clear, "clicked")) { finishSmoke(549); return; }
             settle();
             return;
         }
@@ -7479,7 +7491,7 @@ void SmokeProbe::check() {
         if (m_propertiesStage == 3) {
             // The explicit action drops all three special bits and says nothing else changed.
             std::fprintf(stderr, "permissions: after removing special bits mode=%04o\n", mode);
-            if (special || !modeError.isEmpty()) { QCoreApplication::exit(550); return; }
+            if (special || !modeError.isEmpty()) { finishSmoke(550); return; }
             auto* octal = findItem(root->findChild<QQuickItem*>("permissionsEditor"), QStringLiteral("octalField"));
             auto* apply = findItem(root->findChild<QQuickItem*>("permissionsEditor"), QStringLiteral("applyOctalButton"));
             describe("octal", octal);
@@ -7492,17 +7504,17 @@ void SmokeProbe::check() {
                     applyScene.left(), applyScene.right(), applyContent.left(), applyContent.right(),
                     content->width(), content->width(), qPrintable(apply->parentItem() ? apply->parentItem()->metaObject()->className() : ""));
             }
-            if (!scrollTo(octal) || !reachable(octal)) { QCoreApplication::exit(551); return; }
+            if (!scrollTo(octal) || !reachable(octal)) { finishSmoke(551); return; }
             // The button is disabled until the field has text, which is the state a person
             // finds it in; setting the text is what a keyboard leaves behind.
-            if (apply->isEnabled()) { QCoreApplication::exit(552); return; }
+            if (apply->isEnabled()) { finishSmoke(552); return; }
             octal->forceActiveFocus();
             QInputMethodEvent typedMode;
             typedMode.setCommitString(QStringLiteral("640"));
             QCoreApplication::sendEvent(window, &typedMode);
-            if (!scrollTo(apply) || !reachable(apply)) { QCoreApplication::exit(553); return; }
+            if (!scrollTo(apply) || !reachable(apply)) { finishSmoke(553); return; }
             m_propertiesStage = 4;
-            if (!QMetaObject::invokeMethod(apply, "clicked")) { QCoreApplication::exit(553); return; }
+            if (!QMetaObject::invokeMethod(apply, "clicked")) { finishSmoke(553); return; }
             settle();
             return;
         }
@@ -7512,13 +7524,13 @@ void SmokeProbe::check() {
             && metadata->property("permissions").toString().startsWith(QStringLiteral("rw-r-----")))) { return; }
         if (m_propertiesStage == 4) {
             // A typed mode is applied as the nine bits.
-            if (!metadata->property("permissions").toString().startsWith(QStringLiteral("rw-r-----"))) { QCoreApplication::exit(554); return; }
+            if (!metadata->property("permissions").toString().startsWith(QStringLiteral("rw-r-----"))) { finishSmoke(554); return; }
             auto* octal = findItem(root->findChild<QQuickItem*>("permissionsEditor"), QStringLiteral("octalField"));
             auto* apply = findItem(root->findChild<QQuickItem*>("permissionsEditor"), QStringLiteral("applyOctalButton"));
-            if (!octal || !apply) { QCoreApplication::exit(555); return; }
+            if (!octal || !apply) { finishSmoke(555); return; }
             octal->setProperty("text", QStringLiteral("999"));
             m_propertiesStage = 5;
-            if (!QMetaObject::invokeMethod(apply, "clicked")) { QCoreApplication::exit(555); return; }
+            if (!QMetaObject::invokeMethod(apply, "clicked")) { finishSmoke(555); return; }
             settle();
             return;
         }
@@ -7526,8 +7538,8 @@ void SmokeProbe::check() {
             // REQ-META-048: a mode the field cannot parse is refused with a sentence, and the
             // file keeps the mode it had.
             std::fprintf(stderr, "permissions: invalid input error=%s mode=%04o\n", qPrintable(modeError), mode);
-            if (!modeError.contains("640")) { QCoreApplication::exit(556); return; }
-            if (root->findChild<QQuickItem*>("symlinkPermissionsNote")->isVisible()) { QCoreApplication::exit(557); return; }
+            if (!modeError.contains("640")) { finishSmoke(556); return; }
+            if (root->findChild<QQuickItem*>("symlinkPermissionsNote")->isVisible()) { finishSmoke(557); return; }
             m_propertiesStage = 6;
             QMetaObject::invokeMethod(dialog, "close");
             return;
@@ -7547,22 +7559,22 @@ void SmokeProbe::check() {
             const int kind = metadata->property("kind").toInt();
             std::fprintf(stderr, "permissions: link kind=%d editable=%d note=%d editor=%d\n",
                 kind, editable, note && note->isVisible(), editor && editor->isVisible());
-            if (kind != 3 || editable) { QCoreApplication::exit(558); return; }
-            if (!note || !note->isVisible() || note->property("text").toString().isEmpty()) { QCoreApplication::exit(559); return; }
-            if (editor && editor->isVisible()) { QCoreApplication::exit(560); return; }
-            if (!scrollTo(note) || !reachable(note)) { QCoreApplication::exit(559); return; }
+            if (kind != 3 || editable) { finishSmoke(558); return; }
+            if (!note || !note->isVisible() || note->property("text").toString().isEmpty()) { finishSmoke(559); return; }
+            if (editor && editor->isVisible()) { finishSmoke(560); return; }
+            if (!scrollTo(note) || !reachable(note)) { finishSmoke(559); return; }
             // An ineligible target is a no-op, not a failed chmod. Require
             // no saving transition, including during synchronous dispatch.
             m_propertiesStage = 8;
             if (!QMetaObject::invokeMethod(metadata, "togglePermission", Q_ARG(int, 0))
-                || metadata->property("saving").toBool()) { QCoreApplication::exit(561); return; }
+                || metadata->property("saving").toBool()) { finishSmoke(561); return; }
             QTimer::singleShot(0,this,&SmokeProbe::check);
             return;
         }
         if (m_propertiesStage == 8) {
-            if (!modeError.isEmpty()) { QCoreApplication::exit(561); return; }
-            if (!metadata->property("error").toString().isEmpty()) { QCoreApplication::exit(562); return; }
-            if (metadata->property("kind").toInt() != 3) { QCoreApplication::exit(563); return; }
+            if (!modeError.isEmpty()) { finishSmoke(561); return; }
+            if (!metadata->property("error").toString().isEmpty()) { finishSmoke(562); return; }
+            if (metadata->property("kind").toInt() != 3) { finishSmoke(563); return; }
             m_propertiesStage = 9;
             m_propertiesReady = true;
         } else return;
@@ -7571,14 +7583,14 @@ void SmokeProbe::check() {
         auto* metadata = root->findChild<QObject*>("propertiesModel");
         auto* dialog = root->findChild<QObject*>("propertiesDialog");
         auto* view = root->findChild<QObject*>("folderView");
-        if (!metadata || !dialog || !view) { QCoreApplication::exit(40); return; }
+        if (!metadata || !dialog || !view) { finishSmoke(40); return; }
         if (qEnvironmentVariableIntValue("HICS_FM_TEST_PROPERTIES_ERRORS") == 1 && m_propertiesStage <= 0) {
             if (metadata->property("busy").toBool()) return;
             const auto request = [&](const QString& address, int stage) {
                 m_propertiesStage = stage;
                 const QString name("fixture");
                 if (!QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, address), Q_ARG(QString, name)))
-                    QCoreApplication::exit(675);
+                    finishSmoke(675);
             };
             const QString error = metadata->property("error").toString();
             if (m_propertiesStage == 0) {
@@ -7591,7 +7603,7 @@ void SmokeProbe::check() {
                 : QCoreApplication::translate("hics", "You do not have permission to read these properties.");
             if (error != expected || !error.contains(QChar(0x043e))) {
                 qWarning()<<"unexpected properties error"<<error<<expected;
-                QCoreApplication::exit(676); return;
+                finishSmoke(676); return;
             }
             if (m_propertiesStage == -2) {
                 request(qEnvironmentVariable("HICS_FM_TEST_DENIED_URI"), -1);
@@ -7607,14 +7619,14 @@ void SmokeProbe::check() {
             view->setProperty("currentIndex", 1);
             const QString invalid("invalid-uri"), name("invalid");
             QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, invalid), Q_ARG(QString, name));
-            if (metadata->property("error").toString() != QCoreApplication::translate("hics", "Cannot show properties for this address.")) { QCoreApplication::exit(41); return; }
+            if (metadata->property("error").toString() != QCoreApplication::translate("hics", "Cannot show properties for this address.")) { finishSmoke(41); return; }
             auto* projection = qobject_cast<QAbstractItemModel*>(model);
             const int uriRole = projection->roleNames().key("entryUri");
             const QString previousUri = projection->data(projection->index(2, 0), uriRole).toString();
             const QString previousName("file10.txt");
             QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, previousUri), Q_ARG(QString, previousName));
             auto* button = root->findChild<QQuickItem*>("propertiesButton");
-            if (!button) { QCoreApplication::exit(42); return; }
+            if (!button) { finishSmoke(42); return; }
             const auto position = button->mapToScene(QPointF(button->width()/2, button->height()/2));
             QMouseEvent press(QEvent::MouseButtonPress, position, position, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
             QMouseEvent release(QEvent::MouseButtonRelease, position, position, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
@@ -7629,23 +7641,23 @@ void SmokeProbe::check() {
             auto* tip = root->findChild<QObject*>("propertiesPermissionsTip");
             if (!tip || tip->property("text").toString() != QCoreApplication::translate("PropertiesDialog",
                     "%1\nDefault ACLs apply only to newly created items. Existing items keep their permissions.").arg(metadata->property("permissions").toString())) {
-                QCoreApplication::exit(45); return;
+                finishSmoke(45); return;
             }
             if (!items || !items->isVisible() || items->property("value").toString() != "4"
                 || metadata->property("kind").toInt()!=1) {
                 qWarning() << "unexpected folder count" << metadata->property("itemCount");
-                QCoreApplication::exit(45); return;
+                finishSmoke(45); return;
             }
             std::fprintf(stderr, "PASS: folder properties include hidden and dangling entries\n");
             auto* button = root->findChild<QQuickItem*>("folderMeasure");
             if (!button || !button->isVisible() || !button->isEnabled() || !metadata->property("usage").toString().isEmpty()) {
-                QCoreApplication::exit(45); return;
+                finishSmoke(45); return;
             }
             m_propertiesStage = 5;
             for (bool active : {true, false, true}) {
                 if (!QMetaObject::invokeMethod(button, "click") || metadata->property("measuring").toBool() != active) {
                     qWarning() << "folder calculation did not transition" << active;
-                    QCoreApplication::exit(45); return;
+                    finishSmoke(45); return;
                 }
             }
             connect(metadata,SIGNAL(measuringChanged()),this,SLOT(check()),Qt::QueuedConnection);
@@ -7656,7 +7668,7 @@ void SmokeProbe::check() {
             // Geometry is meaningful after the label has been laid out and drawn.
             m_propertiesStage = 6;
             m_grab = window->contentItem()->grabToImage();
-            if (!m_grab) { QCoreApplication::exit(45); return; }
+            if (!m_grab) { finishSmoke(45); return; }
             connect(m_grab.data(), &QQuickItemGrabResult::ready, this, [this] {
                 m_grab.clear();
                 m_propertiesStage = 7;
@@ -7671,7 +7683,7 @@ void SmokeProbe::check() {
             if (usage != qEnvironmentVariable("HICS_FM_EXPECT_USAGE") || !value || !value->isVisible()
                 || !value->property("text").toString().contains(QLocale().toString(usage.toULongLong()))) {
                 qWarning() << "bad unique size" << usage << qEnvironmentVariable("HICS_FM_EXPECT_USAGE");
-                QCoreApplication::exit(45); return;
+                finishSmoke(45); return;
             }
             std::fprintf(stderr, "PASS: folder usage cancelled, restarted, deduplicated and localized\n");
             const auto image = window->grabWindow();
@@ -7681,7 +7693,7 @@ void SmokeProbe::check() {
             if (!viewport || value->height() <= 0 || top < -0.5 || top + value->height() > viewport->height()+0.5
                 || !image.save(m_output + ".usage.png")) {
                 qWarning() << "usage label clipped" << top << value->height() << viewport;
-                QCoreApplication::exit(45); return;
+                finishSmoke(45); return;
             }
             m_propertiesStage = 3;
             QMetaObject::invokeMethod(dialog, "close");
@@ -7690,7 +7702,7 @@ void SmokeProbe::check() {
         if (!metadata->property("error").toString().isEmpty()
             || metadata->property("displayName").toString() != "file2.txt"
             || metadata->property("size").toString() != (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PROPERTIES_EXACT") ? "1234567" : "11")
-            || metadata->property("kind").toInt() != 2) { QCoreApplication::exit(43); return; }
+            || metadata->property("kind").toInt() != 2) { finishSmoke(43); return; }
         if (m_propertiesStage == 1 && !m_propertiesMetaChecked) {
             if (qEnvironmentVariableIntValue("HICS_FM_TEST_OWN_META") == 1) {
                 const auto own = QJsonDocument::fromJson(metadata->property("inspection").toString().toUtf8())
@@ -7704,17 +7716,17 @@ void SmokeProbe::check() {
                     || !rating->property("value").toString().contains('4')
                     || !tags || !tags->isVisible() || own.value("tagColors").toArray().at(0).toString() != "blue") {
                     qWarning() << "missing local metadata in properties";
-                    QCoreApplication::exit(85); return;
+                    finishSmoke(85); return;
                 }
             }
             auto* sizeField = root->findChild<QQuickItem*>("propertiesSizeField");
             const auto exact = QLocale().toString(metadata->property("size").toLongLong());
             if (!sizeField || !sizeField->isVisible() || !sizeField->property("value").toString().contains(exact)) {
-                qWarning()<<"missing exact bytes"<<exact; QCoreApplication::exit(670); return;
+                qWarning()<<"missing exact bytes"<<exact; finishSmoke(670); return;
             }
             if (qEnvironmentVariableIntValue("HICS_FM_TEST_EXTENDED_PROPERTIES") == 1) {
                 auto* dialog = root->findChild<QObject*>("propertiesDialog");
-                if (!dialog || !dialog->setProperty("showRegions", true)) { QCoreApplication::exit(671); return; }
+                if (!dialog || !dialog->setProperty("showRegions", true)) { finishSmoke(671); return; }
                 for (auto name : {"propertiesAccessedField", "propertiesAllocationField", "propertiesAttributesField", "propertiesRegionsField"}) {
                     auto* field = root->findChild<QQuickItem*>(name);
                     const auto value = field ? field->property("value").toString() : QString();
@@ -7725,7 +7737,7 @@ void SmokeProbe::check() {
                             && (value.count('\n') != 200 || !value.section('\n', -1).contains("3")
                                 || value.contains("user.zz-fixture-attribute-201")))
                         || value.contains("private-content")) {
-                        qWarning()<<"invalid inspection field"<<name<<value; QCoreApplication::exit(672); return;
+                        qWarning()<<"invalid inspection field"<<name<<value; finishSmoke(672); return;
                     }
                 }
             }
@@ -7738,26 +7750,26 @@ void SmokeProbe::check() {
                 qPrintable(owner));
             auto* permissionField = root->findChild<QQuickItem*>("propertiesPermissionsField");
             if (!permissionField || !permissionField->isVisible() || permissionField->property("value") != perms) {
-                QCoreApplication::exit(44); return;
+                finishSmoke(44); return;
             }
             if (!perms.contains(QStringLiteral("rw")) || !perms.contains(QLatin1Char('('))) {
                 std::fprintf(stderr, "properties probe: the mode is not symbolic (%s)\n",
                     qPrintable(perms));
-                QCoreApplication::exit(44); return;
+                finishSmoke(44); return;
             }
             auto* typeField = root->findChild<QQuickItem*>("propertiesTypeField");
             const auto fileType = metadata->property("fileType").toString();
             if (!typeField || !typeField->isVisible() || fileType.isEmpty() || fileType.contains('/')
                 || typeField->property("value").toString() != fileType) {
                 qWarning() << "missing localized file type" << fileType;
-                QCoreApplication::exit(45); return;
+                finishSmoke(45); return;
             }
             auto* ownerField = root->findChild<QQuickItem*>("propertiesOwnerField");
             if (!ownerField || !ownerField->isVisible() || ownerField->property("value").toString()!=owner
                 || owner != qEnvironmentVariable("HICS_FM_EXPECT_OWNER") || owner.isEmpty()) {
                 std::fprintf(stderr, "properties probe: the owner is not resolved (%s)\n",
                     qPrintable(owner));
-                QCoreApplication::exit(45); return;
+                finishSmoke(45); return;
             }
             // REQ-META-009/010/011: modified is always present, changed follows it, and
             // created is either present with a value or absent entirely — never a dash.
@@ -7770,7 +7782,7 @@ void SmokeProbe::check() {
                 || modified.toLongLong()*1000000000LL + metadata->property("modifiedNsec").toUInt()
                     != qEnvironmentVariable("HICS_FM_EXPECT_MODIFIED").toLongLong()) {
                 std::fprintf(stderr, "properties probe: a date is missing\n");
-                QCoreApplication::exit(46); return;
+                finishSmoke(46); return;
             }
             std::fprintf(stderr, "properties: itemCount=%s kind=%d\n",
                 qPrintable(metadata->property("itemCount").toString()),
@@ -7782,7 +7794,7 @@ void SmokeProbe::check() {
             // needs UTF-16, not an escape the C++ lexer reads as a multi-character constant.
             if (created.contains(QStringLiteral("\u2014"))) {
                 std::fprintf(stderr, "properties probe: created is a dash instead of absent\n");
-                QCoreApplication::exit(47); return;
+                finishSmoke(47); return;
             }
             // REQ-META-013: the link count of a file with a single name is one, not absent.
             // The row exists for every kind, so an empty value would mean the field is not
@@ -7792,7 +7804,7 @@ void SmokeProbe::check() {
             if (links != QStringLiteral("1")) {
                 std::fprintf(stderr, "properties probe: a single-name file reports links=%s\n",
                     qPrintable(links));
-                QCoreApplication::exit(68); return;
+                finishSmoke(68); return;
             }
             // REQ-META-118: the fixture file has no ACL, so the permissions line must carry
             // no `+` and the ACL row must stay empty. The positive case is exercised by
@@ -7807,18 +7819,18 @@ void SmokeProbe::check() {
                 if (!perms.contains(QStringLiteral("+ ("))) {
                     std::fprintf(stderr, "properties probe: an extended ACL shows no + (%s)\n",
                         qPrintable(perms));
-                    QCoreApplication::exit(69); return;
+                    finishSmoke(69); return;
                 }
                 if (!acl.contains(QStringLiteral("user::")) || !acl.contains(QStringLiteral("mask::"))
                     || !acl.contains(QStringLiteral("other::"))) {
                     std::fprintf(stderr, "properties probe: the ACL is not listed (%s)\n",
                         qPrintable(acl));
-                    QCoreApplication::exit(67); return;
+                    finishSmoke(67); return;
                 }
             } else if (perms.contains(QStringLiteral("+ (")) || !acl.isEmpty()) {
                 std::fprintf(stderr, "properties probe: a mode-only file reports an ACL (%s / %s)\n",
                     qPrintable(perms), qPrintable(acl));
-                QCoreApplication::exit(79); return;
+                finishSmoke(79); return;
             }
         }
         if (m_propertiesStage == 2) {
@@ -7826,7 +7838,7 @@ void SmokeProbe::check() {
             QString folder;
             if (!QMetaObject::invokeMethod(model, "rowUri", Q_RETURN_ARG(QString, folder), Q_ARG(int, 0))
                 || !QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, folder), Q_ARG(QString, QStringLiteral("folder")))) {
-                QCoreApplication::exit(45);
+                finishSmoke(45);
             }
             return;
         }
@@ -7836,8 +7848,8 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PERMISSIONS") == 1 && !m_propertiesReady) return;
     if (m_grab) return;
     m_grab=window->contentItem()->grabToImage();
-    if (!m_grab) { QCoreApplication::exit(4); return; }
-    if (!root->property("fontsReady").toBool()) { QCoreApplication::exit(7); return; }
+    if (!m_grab) { finishSmoke(4); return; }
+    if (!root->property("fontsReady").toBool()) { finishSmoke(7); return; }
     auto defaults = hicsFallbackColours();
     if (m_focusRowStage == 6 && qEnvironmentVariableIsSet("HICS_FM_SMOKE_THEME_FOCUS"))
         defaults.insert("primary", "#90cef4");
@@ -7852,32 +7864,32 @@ void SmokeProbe::check() {
             std::fprintf(stderr, "Theme role mismatch %s: %s / %s; %s; %s\n",
                 qPrintable(it.key()), qPrintable(colour.name()), qPrintable(mapped.name()),
                 qPrintable(canonical.error().toString()), qPrintable(prefixed.error().toString()));
-            QCoreApplication::exit(172); return;
+            finishSmoke(172); return;
         }
     }
 
-    if (qEnvironmentVariableIntValue("HICS_FM_REDUCED_MOTION") == 1 && root->property("motionDuration").toInt() != 0) { QCoreApplication::exit(8); return; }
+    if (qEnvironmentVariableIntValue("HICS_FM_REDUCED_MOTION") == 1 && root->property("motionDuration").toInt() != 0) { finishSmoke(8); return; }
     connect(m_grab.data(), &QQuickItemGrabResult::ready, this, [this] {
-        if (!m_grab->saveToFile(m_output)) { QCoreApplication::exit(5); return; }
+        if (!m_grab->saveToFile(m_output)) { finishSmoke(5); return; }
         if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PROPERTIES") == 1) {
             auto* root = m_engine.rootObjects().value(0);
             auto* dialog = root ? root->findChild<QObject*>("propertiesDialog") : nullptr;
             auto* window = qobject_cast<QQuickWindow*>(root);
-            if (!dialog || !window) { QCoreApplication::exit(44); return; }
+            if (!dialog || !window) { finishSmoke(44); return; }
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FOCUS") == 1) {
                 auto* before=window->activeFocusItem();
                 QKeyEvent forward(QEvent::KeyPress,Qt::Key_F6,Qt::NoModifier);
                 QKeyEvent reverse(QEvent::KeyPress,Qt::Key_F6,Qt::ShiftModifier);
                 QCoreApplication::sendEvent(window,&forward); QCoreApplication::sendEvent(window,&reverse);
-                if (!before || window->activeFocusItem()!=before) { QCoreApplication::exit(167); return; }
+                if (!before || window->activeFocusItem()!=before) { finishSmoke(167); return; }
             }
             if (qEnvironmentVariableIntValue("HICS_FM_TEST_EXTENDED_PROPERTIES") == 1) {
                 auto* scroll = root->findChild<QObject*>("propertiesScroll");
                 auto* flick = scroll ? scroll->property("contentItem").value<QObject*>() : nullptr;
-                if (!flick) { QCoreApplication::exit(673); return; }
+                if (!flick) { finishSmoke(673); return; }
                 flick->setProperty("contentY", qMax(0., flick->property("contentHeight").toDouble()
                     - flick->property("height").toDouble()));
-                if (!window->grabWindow().save(m_output + ".details.png")) { QCoreApplication::exit(674); return; }
+                if (!window->grabWindow().save(m_output + ".details.png")) { finishSmoke(674); return; }
             }
             connect(dialog, SIGNAL(closed()), this, SLOT(properties_closed()));
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW") == 1) {
@@ -7885,7 +7897,7 @@ void SmokeProbe::check() {
                 auto* flick = scroll ? scroll->property("contentItem").value<QObject*>() : nullptr;
                 auto* viewport = qobject_cast<QQuickItem*>(flick);
                 if (!viewport || flick->property("contentHeight").toDouble() <= viewport->height()) {
-                    QCoreApplication::exit(47); return;
+                    finishSmoke(47); return;
                 }
                 connect(flick, SIGNAL(contentYChanged()), this, SLOT(properties_scrolled()));
                 const auto position = viewport->mapToScene(QPointF(viewport->width()/2, viewport->height()/2));
@@ -7899,7 +7911,7 @@ void SmokeProbe::check() {
             QCoreApplication::sendEvent(window, &escape);
             return;
         }
-        QCoreApplication::exit(0);
+        finishSmoke(0);
     });
 }
 void SmokeProbe::properties_scrolled() {
@@ -7917,7 +7929,7 @@ void SmokeProbe::properties_closed() {
     auto* metadata = root ? root->findChild<QObject*>("propertiesModel") : nullptr;
     auto* view = root ? root->findChild<QQuickItem*>("folderView") : nullptr;
     if (!metadata || metadata->property("busy").toBool() || !view || !view->hasActiveFocus()) {
-        QCoreApplication::exit(45); return;
+        finishSmoke(45); return;
     }
     if (m_propertiesStage == 1) {
         m_propertiesStage = 2;
@@ -7926,7 +7938,7 @@ void SmokeProbe::properties_closed() {
         QCoreApplication::sendEvent(window, &open);
         return;
     }
-    QCoreApplication::exit(m_propertiesStage == 3 ? 0 : 46);
+    finishSmoke(m_propertiesStage == 3 ? 0 : 46);
 }
 void SmokeProbe::click_activated(int row) {
     // Observe the actual signal time: a poll after the interval cannot detect an
@@ -7934,7 +7946,7 @@ void SmokeProbe::click_activated(int row) {
     if (m_clickStage == 3
         && m_clickDeadline.elapsed() < QGuiApplication::styleHints()->mouseDoubleClickInterval()) {
         std::fprintf(stderr, "clickopen: activation before the double-click interval\n");
-        QCoreApplication::exit(841);
+        finishSmoke(841);
     }
     ++m_clickActivations;
     std::fprintf(stderr, "clickopen: activation of row %d\n", row);
@@ -7961,7 +7973,7 @@ void SmokeProbe::cancel_reentrant_typeahead() {
 void SmokeProbe::timed_out() {
     if (auto* owner = m_engine.rootObjects().value(0)) {
         if (auto* peer = owner->findChild<QProcess*>("foreignPastePeer"); peer && peer->state() != QProcess::NotRunning) {
-            QObject::connect(peer, &QProcess::finished, this, [] { QCoreApplication::exit(6); });
+            QObject::connect(peer, &QProcess::finished, this, [] { finishSmoke(6); });
             peer->kill();
             return;
         }
@@ -8039,15 +8051,15 @@ void SmokeProbe::timed_out() {
     std::fprintf(stderr, "hics-fm-smoke: timeout activation=%d sort=%d views=%d navigation=%d properties=%d busy=%d sorting=%d viewFocus=%d\n",
         m_activationStage, m_sortStage, m_viewStage, m_navigationStage, m_propertiesStage,
         model && model->property("busy").toBool(), model && model->property("sorting").toBool(), view && view->hasActiveFocus());
-    QCoreApplication::exit(6);
+    finishSmoke(6);
 }
 int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expected) {
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CLIPBOARD_READER") == 1) {
-        if (!clipboard_cut_contract()) return 247;
+        if (!clipboard_cut_contract()) return smokeResult(247);
         std::fprintf(stderr, "PASS Cut receipt, Escape copy downgrade, owner replacement and exact consume contracts\n");
     }
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CLIPBOARD_READER") == 1
-        && (!clipboard_intent_contract() || !clipboard_barrier_contract() || !clipboard_pipe_contract() || !clipboard_snapshot_contract())) return 245;
+        && (!clipboard_intent_contract() || !clipboard_barrier_contract() || !clipboard_pipe_contract() || !clipboard_snapshot_contract())) return smokeResult(245);
     SmokeProbe probe(engine, output, expected);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated, &probe, [&probe] { probe.check(); });
     QTimer::singleShot(0, &probe, &SmokeProbe::check);
@@ -8156,7 +8168,7 @@ void SmokeProbe::checkAccessibility() {
     if (folder->property("busy").toBool() || folder->property("sorting").toBool()) return;
     auto fail = [this](int code, const char* reason) {
         std::fprintf(stderr, "a11y probe: %s\n", reason);
-        QCoreApplication::exit(code);
+        finishSmoke(code);
     };
     // Stages: 0/1 the Details tree, 2 the icon grid, 3 the modal, 4 the copy milestones,
     // 5 the error politeness, 6/7 the real paste, 8 done. `m_a11yStage` is awaited.
@@ -8355,7 +8367,7 @@ void SmokeProbe::checkAccessibility() {
                     if (parent->inherits("QQuickPopupItem") || parent == quickViewItem(quickView)) { inside = true; break; }
                 if (!focused || !inside) {
                     std::fprintf(stderr, "a11y probe: the keyboard focus is not inside the dialog\n");
-                    QCoreApplication::exit(734);
+                    finishSmoke(734);
                     return;
                 }
             }
@@ -8513,7 +8525,7 @@ void SmokeProbe::startA11yCopyProgress() {
     auto* root = m_engine.rootObjects().value(0);
     auto* progress = root ? root->findChild<QObject*>("a11yProgress") : nullptr;
     auto* failure = root ? root->findChild<QObject*>("a11yFailure") : nullptr;
-    if (!progress || !failure) { QCoreApplication::exit(720); return; }
+    if (!progress || !failure) { finishSmoke(720); return; }
     m_a11yProgress = A11yProgress{};
     m_a11yBaseline = spokenSoFar(m_announceBridge).first.size();
     connect(progress, SIGNAL(stepChanged()), this, SLOT(check()), Qt::QueuedConnection);

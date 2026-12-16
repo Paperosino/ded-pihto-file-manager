@@ -49,7 +49,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")) {
                 ).arg(literal));
                 qWarning() << "columns stress failure state" << diagnostic.evaluate() << diagnostic.error();
             }
-            QCoreApplication::exit(code);
+            finishSmoke(code);
         };
         if (!stress.elapsed.isValid()) stress.elapsed.start();
         if (stress.elapsed.elapsed() > 20000) { fail(800, "20 second readiness bound"); return; }

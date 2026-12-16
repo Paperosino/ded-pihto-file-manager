@@ -119,6 +119,29 @@ result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).he
     language=a.language, narrow=a.narrow, reduced=a.reduced, pointer=a.pointer,
     unproved=['physical compositor input', 'multiple windows', 'sidebar config persistence', 'VFS symlink canonicalization'])
 try:
+    initial_bookmarks = bookmark_path.read_bytes()
+    if a.xdg:
+        # A controlled rejection proves that the binary contains the native
+        # diagnostic, even if a stale build otherwise passes the positive run.
+        phase = "missing-marker"
+        marker = output / "places-fixture"
+        marker.rename(output / "marker-disabled")
+        try:
+            rejected = subprocess.run([str(binary), '--smoke-test'],
+                env=env | dict(HICS_FM_SMOKE_PLACES='xdg', HICS_FM_SMOKE_OUTPUT=str(output / phase)),
+                capture_output=True, text=True, timeout=25)
+        finally:
+            (output / "marker-disabled").rename(marker)
+        (output / (phase + '.log')).write_text(rejected.stderr)
+        assert rejected.returncode != 0, (phase, rejected.returncode, rejected.stderr)
+        fixture_check("not a private XDG fixture", "in", rejected.stderr)
+        diagnostic = next((line for line in rejected.stderr.splitlines() if line.startswith("FAIL gui ")), "")
+        fixture_check("input=PLACES", "in", diagnostic)
+        fixture_check("fixtureRows=" + env["HICS_FM_EXPECTED_ROWS"] + " ", "in", diagnostic)
+        fixture_check("expected=0 actual=892 at=smoke_places.inc:", "in", diagnostic)
+        assert str(output) not in diagnostic and "xdg" not in diagnostic, diagnostic
+        fixture_check(inventory(home), "==", before_inventory)
+        fixture_check(bookmark_path.read_bytes(), "==", initial_bookmarks)
     saved_id = None
     phases = ('xdg',) if a.xdg else ('pointer-write', 'pointer-read') if a.pointer else ('write', 'read')
     if a.import_places:
@@ -133,7 +156,6 @@ try:
                        '<bookmark href="sftp://user:secret@example.invalid"><title>Secret</title></bookmark></xbel>')
         original_gtk = gtk.read_bytes()
         original_kde = kde.read_bytes()
-    initial_bookmarks = bookmark_path.read_bytes()
     for phase in phases:
         if phase == 'import-bad':
             # A new valid GTK entry must not leak through a failed KDE parse.
@@ -141,8 +163,9 @@ try:
             gtk.write_bytes(original_gtk)
             original_kde = b'<xbel><bookmark href="file:///truncated">'
             kde.write_bytes(original_kde)
+        # Native long-flow watchdog is 45 s. Allow it to emit diagnostics before the outer deadline.
         completed = subprocess.run([str(binary), '--smoke-test'], env=env | dict(HICS_FM_SMOKE_PLACES=phase,
-            HICS_FM_SMOKE_OUTPUT=str(output / phase)), capture_output=True, text=True, timeout=25)
+            HICS_FM_SMOKE_OUTPUT=str(output / phase)), capture_output=True, text=True, timeout=55)
         log = completed.stdout + completed.stderr
         (output / (phase + '.log')).write_text(log)
         assert completed.returncode == 0, (phase, completed.returncode, log[-8000:])
@@ -151,7 +174,7 @@ try:
         fixture_check((output / (phase + '.png')).read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
         if a.xdg:
             fixture_check('PASS XDG defaults', 'in', log)
-            assert inventory(home) == before_inventory, 'XDG settings created or changed a directory'
+            fixture_check(inventory(home) == before_inventory, invariant='XDG settings created or changed a directory')
             fixture_check((output / "state/hics/scheme.json").read_bytes(), '==', expected)
             fixture_check(bookmark_path.read_bytes(), '==', initial_bookmarks)
             snapshot = json.loads((output / (phase + '.json')).read_text())
@@ -193,9 +216,9 @@ try:
             fixture_check(all(row['icon'] == 'folder' for row in rows))
             fixture_check(rows[0]['uri'] == uri(home / 'Pointer B') and rows[1]['uri'] == uri(home / 'Pointer A'))
             fixture_check(rows[2]['unknown'] == 42 and rows[2]['label'] == 'Missing fixture')
-            assert inventory(home) == before_inventory, 'pointer reorder mutated filesystem leaves'
+            fixture_check(inventory(home) == before_inventory, invariant='pointer reorder mutated filesystem leaves')
             journal = output / 'state/hics-fm/undo.jsonl'
-            assert not journal.exists() or not journal.read_bytes().strip(), 'bookmark reorder created a filesystem undo transaction'
+            fixture_check(not journal.exists() or not journal.read_bytes().strip(), invariant='bookmark reorder created a filesystem undo transaction')
             snapshot = json.loads((output / (phase + '.json')).read_text())
             for key, index in (('fixture-b', 0), ('fixture-a', 1)):
                 row = next(row for row in snapshot if row['id'] == key)

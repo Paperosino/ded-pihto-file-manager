@@ -23,14 +23,15 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
     auto fail = [&](const char* text) {
         std::fprintf(stderr, "places stage=%d: %s\n", p.stage, text);
         p.stage = -1;
+        if (window->contentItem()->size().isEmpty()) { finishSmoke(892); return; }
         m_copyJobGrab = window->contentItem()->grabToImage();
-        if (!m_copyJobGrab) { QCoreApplication::exit(892); return; }
+        if (!m_copyJobGrab) { finishSmoke(892); return; }
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".failure.png");
             std::fprintf(stderr, "places failure screenshot saved=%d\n", saved);
-            m_copyJobGrab.clear(); QCoreApplication::exit(892);
+            m_copyJobGrab.clear(); finishSmoke(892);
         });
-        QTimer::singleShot(1000, this, [] { QCoreApplication::exit(892); });
+        QTimer::singleShot(1000, this, [] { finishSmoke(892); });
     };
     if (p.deadline.elapsed() > 14000) { fail("deadline"); return; }
     const QString phase = qEnvironmentVariable("HICS_FM_SMOKE_PLACES");
@@ -428,9 +429,9 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, phase] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".png");
             m_copyJobGrab.clear();
-            if (!saved) { QCoreApplication::exit(893); return; }
+            if (!saved) { finishSmoke(893); return; }
             std::fprintf(stderr, "PASS: places %s real-root input and committed state\n", qPrintable(phase));
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
     }
     return;

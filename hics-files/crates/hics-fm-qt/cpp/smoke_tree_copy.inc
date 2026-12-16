@@ -15,7 +15,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_COPY") == 1) {
     if (!m_treeCopyDone) {
         auto fail = [&](int code, const char* reason) {
             std::fprintf(stderr, "tree-copy stage=%d: %s\n", treeCopy.stage, reason);
-            QCoreApplication::exit(code);
+            finishSmoke(code);
         };
         if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREEREAL") != 1) {
             fail(760, "requires HICS_FM_SMOKE_TREEREAL=1"); return;

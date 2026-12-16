@@ -45,8 +45,8 @@ def refused(entries, reason, *args):
     journal_before = journal.read_bytes()
     rows = invoke(root / "unused", *args, expected=3)
     assert reason in rows[-1]["reason"], (reason, rows[-1])
-    assert journal.read_bytes() == journal_before, "rejected before writing but mutated history"
-    assert set(root.rglob("*")) == before, "preflight created output"
+    fixture_check(journal.read_bytes() == journal_before, invariant="rejected before writing but mutated history")
+    fixture_check(set(root.rglob("*")) == before, invariant="preflight created output")
 
 
 def special(name, mode):
@@ -101,7 +101,7 @@ with tempfile.TemporaryDirectory(prefix="fm-extract-") as work:
     for i in range(10):
         for name in (f"../outside-{i}", f"x/../../outside-{i}", f"{victim}-{i}", f"X:/item-{i}"):
             refused([(name, b"sentinel")], "unsafe archive entry")
-    assert victim.read_bytes() == b"untouched", "external sentinel changed"
+    fixture_check(victim.read_bytes() == b"untouched", invariant="external sentinel changed")
     write(((str(i), b"") for i in range(100_001)))
     rows = invoke(root / "oversized", expected=3)
     assert "configured limit of 100000 entries" in rows[-1]["reason"] and not (root / "oversized").exists(), rows

@@ -3,7 +3,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
     struct PasteSmoke { bool clearSynced = false; bool retainedOfferRead = false; QPointer<hics::WaylandClipboardReader> retainedReader; QPointer<hics::ClipboardBarrier> clearBarrier; int stage = 0; QElapsedTimer elapsed; QSharedPointer<QQuickItemGrabResult> grab; };
     static PasteSmoke paste;
     if (!paste.elapsed.isValid()) paste.elapsed.start();
-    const auto fail = [&](const char* why) { qWarning() << "FAIL actual GUI Paste stage" << paste.stage << why; QCoreApplication::exit(880); };
+    const auto fail = [&](const char* why) { qWarning() << "FAIL actual GUI Paste stage" << paste.stage << why; finishSmoke(880); };
     const auto tick = [&] { QTimer::singleShot(30, this, &SmokeProbe::check); };
     if (paste.elapsed.elapsed() > 20000) { fail("bounded clipboard/operation readiness"); return; }
     if (!window->property("pasteInputObserver").toBool()) {
@@ -134,7 +134,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
                     if (!native || !native->display()) { fail("no native clear acknowledgement"); return; }
                     paste.clearBarrier = new hics::ClipboardBarrier(window);
                     connect(paste.clearBarrier, &hics::ClipboardBarrier::finished, window, [](bool success) {
-                        if (!success) { QCoreApplication::exit(882); return; }
+                        if (!success) { finishSmoke(882); return; }
                         paste.clearSynced = true;
                     });
                     if (!paste.clearBarrier->start(native->display())) { fail("clear barrier start"); return; }
@@ -151,12 +151,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
                 if (!paste.retainedReader) {
                     paste.retainedReader = new hics::WaylandClipboardReader(window);
                     connect(paste.retainedReader, &hics::WaylandClipboardReader::ready, window, [source](const QStringList& uris, bool isCut) {
-                        if (isCut || uris != QStringList{source}) { QCoreApplication::exit(883); return; }
+                        if (isCut || uris != QStringList{source}) { finishSmoke(883); return; }
                         paste.retainedOfferRead = true;
                         std::fprintf(stderr, "PASS clipboard manager retained URI as Copy after own Cut clear\n");
                     });
                     connect(paste.retainedReader, &hics::WaylandClipboardReader::failed, window, [](const QString& error) {
-                        qWarning() << "FAIL retained clipboard offer" << error; QCoreApplication::exit(884);
+                        qWarning() << "FAIL retained clipboard offer" << error; finishSmoke(884);
                     });
                     if (!paste.retainedReader->read()) { fail("retained clipboard offer read start"); return; }
                 }
@@ -185,9 +185,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
         paste.grab = window->contentItem()->grabToImage();
         if (!paste.grab) { fail("visual capture"); return; }
         connect(paste.grab.data(), &QQuickItemGrabResult::ready, this, [this] {
-            if (!paste.grab->image().save(m_output)) { QCoreApplication::exit(881); return; }
+            if (!paste.grab->image().save(m_output)) { finishSmoke(881); return; }
             std::fprintf(stderr, "PASS actual GUI Paste pointer publication, native reader, destination action and projection\n");
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
         paste.stage = 6; return;
     }

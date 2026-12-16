@@ -39,7 +39,7 @@ def check(root, env):
             import select
 
             def committed():
-                assert select.select([proc.stdout], [], [], 14)[0], 'commit deadline'
+                fixture_check(select.select([proc.stdout], [], [], 14)[0], invariant='commit deadline')
                 fixture_check(proc.stdout.readline().strip(), '==', b'committed')
 
             try:

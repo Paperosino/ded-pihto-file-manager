@@ -6,9 +6,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FOREIGN_PASTE") == 1) {
     const auto fail = [&](const char* why) {
         qWarning() << "FAIL foreign GUI Paste stage" << paste.stage << why;
         if (paste.peer && paste.peer->state() != QProcess::NotRunning) {
-            QObject::connect(paste.peer, &QProcess::finished, this, [] { QCoreApplication::exit(880); });
+            QObject::connect(paste.peer, &QProcess::finished, this, [] { finishSmoke(880); });
             paste.peer->kill();
-        } else QCoreApplication::exit(880);
+        } else finishSmoke(880);
     };
     const auto tick = [&] { QTimer::singleShot(30, this, &SmokeProbe::check); };
     if (paste.elapsed.elapsed() > 20000) { fail("bounded clipboard/operation readiness"); return; }
@@ -136,15 +136,15 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FOREIGN_PASTE") == 1) {
             qWarning().noquote() << "foreign paste peer stderr:" << paste.peer->readAllStandardError();
         });
         QObject::connect(paste.peer, &QProcess::errorOccurred, this, [](QProcess::ProcessError error) {
-            if (error == QProcess::FailedToStart) QCoreApplication::exit(884);
+            if (error == QProcess::FailedToStart) finishSmoke(884);
         });
         QObject::connect(paste.peer, &QProcess::finished, this, [](int status, QProcess::ExitStatus exit) {
-            if (!paste.quitting || status || exit != QProcess::NormalExit) QCoreApplication::exit(885);
+            if (!paste.quitting || status || exit != QProcess::NormalExit) finishSmoke(885);
             else {
                 std::fprintf(stderr, "%s\n", qEnvironmentVariableIsSet("HICS_TEST_UNSUPPORTED_PASTE")
                     ? "PASS foreign GUI unsupported runtime visibly rejected"
                     : "PASS foreign GUI Paste stock peer, real native offer, user action and projection");
-                QCoreApplication::exit(0);
+                finishSmoke(0);
             }
         });
         paste.peer->setProgram(qEnvironmentVariable("HICS_FM_FOREIGN_PASTE_PEER"));

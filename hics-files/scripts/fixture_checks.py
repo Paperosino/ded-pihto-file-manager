@@ -62,7 +62,7 @@ def _fixture_inputs(frame):
     return f"{label} invariant {invariant} input ({', '.join(inputs)})"
 
 
-def fixture_check(actual, relation=None, expected=True):
+def fixture_check(actual, relation=None, expected=True, *, invariant=None):
     """A fixture invariant that still runs under python -O. No second read or stat."""
     import operator
     import sys
@@ -78,4 +78,7 @@ def fixture_check(actual, relation=None, expected=True):
         if matches[relation](actual, expected):
             return
         detail = f"expected {relation} {describe(expected)}, actual {describe(actual)}"
-    raise AssertionError(f"{_fixture_inputs(sys._getframe(1))}: {detail}")
+    context = _fixture_inputs(sys._getframe(1))
+    if invariant:
+        context = f"{invariant} ({context})"
+    raise AssertionError(f"{context}: {detail}")

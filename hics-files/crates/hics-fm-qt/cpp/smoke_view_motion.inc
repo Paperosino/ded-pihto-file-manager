@@ -19,7 +19,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
                 actual->property("visible").toBool(), actual->property("opened").toBool(),
                 actual->property("opacity").toDouble(), actual->property("scale").toDouble(),
                 actual->property("focus").toBool(), actual->property("activeFocus").toBool());
-        QCoreApplication::exit(920);
+        finishSmoke(920);
     };
     if (deadline.elapsed() > 20000) { fail("deadline waiting for observed popup state"); return; }
     if (!connected) {
@@ -153,9 +153,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_INTERRUPT") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
             m_copyJobGrab.clear();
-            if (!saved) { QCoreApplication::exit(921); return; }
+            if (!saved) { finishSmoke(921); return; }
             std::fprintf(stderr, "PASS: observed popup open-close-open phases 0/25/50/75/100, continuity, native actions and final focus\n");
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
     }
     return;
@@ -180,7 +180,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1) {
     QTimer::singleShot(8, this, &SmokeProbe::check);
     auto fail = [&](const char* why) {
         std::fprintf(stderr, "view-motion stage=%d bursts=%d: %s\n", stage, bursts, why);
-        QCoreApplication::exit(922);
+        finishSmoke(922);
     };
     if (deadline.elapsed() > 20000) { fail("deadline waiting for actual view/render state"); return; }
     if (stage == -1) return; // One owned asynchronous diagnostic grab.
@@ -227,7 +227,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1) {
                 std::fprintf(stderr, "view-motion incoming pixels differ from original: %d\n", static_cast<int>(identityMatches));
             }
             m_copyJobGrab.clear();
-            if (!saved || !identityMatches) { QCoreApplication::exit(924); return; }
+            if (!saved || !identityMatches) { finishSmoke(924); return; }
             stage = next;
             check();
         });
@@ -403,9 +403,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MOTION") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
             m_copyJobGrab.clear();
-            if (!saved) { QCoreApplication::exit(923); return; }
+            if (!saved) { finishSmoke(923); return; }
             std::fprintf(stderr, "PASS: M06 actual frozen/live layers, immediate keys, rapid last target, selection/cursor/focus and capture cleanup\n");
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
     }
     return;

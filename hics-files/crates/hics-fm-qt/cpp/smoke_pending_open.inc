@@ -13,7 +13,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PENDING_OPEN") == 1) {
         auto* viewport = root->findChild<QQuickItem*>("listViewport");
         auto fail = [&](const char* why) {
             std::fprintf(stderr, "pending-open: stage %d: %s\n", stage, why);
-            QCoreApplication::exit(850);
+            finishSmoke(850);
         };
         if (!view) { fail("missing real view"); return; }
         const int interval = QGuiApplication::styleHints()->mouseDoubleClickInterval();

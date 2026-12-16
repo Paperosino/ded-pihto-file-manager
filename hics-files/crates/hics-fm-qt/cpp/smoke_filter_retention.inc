@@ -12,7 +12,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILTER_RETAIN") == 1) {
         observingRefresh = true;
         connect(qobject_cast<QAbstractItemModel*>(model), &QAbstractItemModel::modelReset, this, [] {
             qCritical("unexpected modelReset in filter workflow");
-            QCoreApplication::exit(882);
+            finishSmoke(882);
         });
         connect(model, SIGNAL(refreshApplied()), this, SLOT(watch_applied()));
     }
@@ -35,10 +35,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILTER_RETAIN") == 1) {
             << "editing" << (failedView ? failedView->property("newFolderEditing") : QVariant())
             << "focus" << (window->activeFocusItem() ? window->activeFocusItem()->objectName() : QString());
         stage = -1;
-        QCoreApplication::exit(893);
+        finishSmoke(893);
     };
     if (stage == -1) return;
-    if (stage == 12) { QCoreApplication::exit(0); return; }
+    if (stage == 12) { finishSmoke(0); return; }
     if (lifetime.elapsed() > 20000) { fail("timeout"); return; }
     auto* view = root->findChild<QQuickItem*>("folderView");
     auto* bar = root->findChild<QObject*>("filterBar");
@@ -206,7 +206,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILTER_RETAIN") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
             m_copyJobGrab.clear();
-            if (!saved) { QCoreApplication::exit(894); return; }
+            if (!saved) { finishSmoke(894); return; }
             std::fprintf(stderr, "PASS: filter retains hidden selection, visible-only snapshot/Rename, clear restores roles, refresh preserves filter and prunes deleted hidden source\n");
             stage = 12; check();
         });

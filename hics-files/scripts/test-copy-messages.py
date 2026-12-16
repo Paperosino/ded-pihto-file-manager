@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Round-trip batch-copy messages through the actual Qt dispatcher and compiled catalogs."""
+from fixture_checks import fixture_check
 from pathlib import Path
 import re
 import subprocess
@@ -8,7 +9,7 @@ import xml.etree.ElementTree as ET
 
 qt = Path("crates/hics-fm-qt")
 rust = (qt / "src/copy_batch.rs").read_text()
-assert not re.search("[А-Яа-яЁё]", rust), "batch copy contains a literal Russian message"
+fixture_check(not re.search("[А-Яа-яЁё]", rust), invariant="batch copy contains a literal Russian message")
 keys = set(re.findall(r'"(copy_[a-z_]+)"', rust))
 messages = dict(re.findall(r'QLatin1String\("(copy_[a-z_]+)"\)\) return tr\("([^"]+)"\)',
                            (qt / "cpp/messages.cpp").read_text()))

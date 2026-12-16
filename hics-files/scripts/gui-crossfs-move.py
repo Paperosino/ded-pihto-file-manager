@@ -112,7 +112,7 @@ try:
         fixture_check(any(e.get('kind')=='hardlink' for e in events))
         record['injected'] = 'EOPNOTSUPP on destination hardlink'
     else:
-        assert source.exists() == args.restore, 'source claim/restore did not match the explicit request'
+        fixture_check(source.exists() == args.restore, invariant='source claim/restore did not match the explicit request')
         begins = [e for e in events if e.get('retirement')=='retained_source']
         fixture_check(len(begins), '==', 1)
         observations = [e for e in events if e['op']==begins[0]['op'] and e['k']=='step.done']
@@ -135,7 +135,7 @@ try:
             copies = [e for e in events if e['k']=='op.begin' and e.get('kind')=='copy']
             expect_equal(len(copies), 1, case=args.output.name)
             commit, = [e for e in events if e['k']=='op.commit' and e['op']==copies[0]['op']]
-            assert events.index(commit) < events.index(begins[0]), 'no claim before durable publication'
+            fixture_check(events.index(commit) < events.index(begins[0]), invariant='no claim before durable publication')
         elif args.kind=='directory':
             fixture_check((data/'body').read_bytes()==expected==(target/'body').read_bytes())
             fixture_check((data/'body').stat().st_ino, '==', (data/'alias').stat().st_ino)

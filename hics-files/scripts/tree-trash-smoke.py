@@ -42,7 +42,7 @@ def identity_matches(record, path):
 
 def verify_journal(journal, prefix, receipts):
     data = journal.read_bytes()
-    assert data.startswith(prefix), 'existing journal changed'
+    fixture_check(data.startswith(prefix), invariant='existing journal changed')
     rows = [json.loads(line) for line in data[len(prefix):].splitlines()]
     assert len(rows) == 3 * len(receipts), (journal, rows)
     remaining = dict(receipts)
@@ -155,7 +155,7 @@ try:
             assert inventory(home) == expected, (name, expected, inventory(home))
             assert inventory(external) == outside_before, (name, 'symlink referent changed')
             after = inventory(trash)
-            assert all(after.get(path) == entry for path, entry in trash_before.items()), 'existing Trash changed'
+            fixture_check(all(after.get(path) == entry for path, entry in trash_before.items()), invariant='existing Trash changed')
             added = set(after) - set(trash_before)
             info_paths = {path for path in added if path.startswith(b'info/')}
             assert len(info_paths) == len(sources), (name, added)

@@ -18,7 +18,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     auto fail = [&](const char* why) {
         std::fprintf(stderr, "tree-rename stage=%d: %s; error=%s\n", stage, why,
             qPrintable(model->property("creationError").toString()));
-        stage = -1; QCoreApplication::exit(903);
+        stage = -1; finishSmoke(903);
     };
     if (stage == -1) return;
     if (deadline.elapsed() > 35000) { fail("own deadline"); return; }
@@ -99,7 +99,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, path, nextStage] {
             const bool saved = m_copyJobGrab->saveToFile(path);
             m_copyJobGrab.clear();
-            if (!saved) { stage = -1; QCoreApplication::exit(904); return; }
+            if (!saved) { stage = -1; finishSmoke(904); return; }
             stage = nextStage;
         });
     };
@@ -409,7 +409,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_RENAME") == 1) {
     if (stage == 12) {
         stage = -1;
         std::fprintf(stderr, "PASS: Tree rename real input case=%s route=%s; persistent name-anchored editor, settled selection/cursor checked for success\n", qPrintable(mode), mouseRename ? "menu" : "F2");
-        QCoreApplication::exit(0); return;
+        finishSmoke(0); return;
     }
     return;
 }

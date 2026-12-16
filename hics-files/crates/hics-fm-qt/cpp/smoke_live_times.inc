@@ -16,7 +16,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_LIVE_TIMES") == 1) {
         if (!live.bound.isValid()) live.bound.start();
         auto fail = [&](const char* reason) {
             qWarning() << "live times stage" << live.stage << reason;
-            QCoreApplication::exit(860);
+            finishSmoke(860);
         };
         if (live.bound.elapsed() > 55000) { fail("55s readiness/clock/activation bound"); return; }
         // Poll only UI readiness/current wall-clock conditions, never filesystem metadata.

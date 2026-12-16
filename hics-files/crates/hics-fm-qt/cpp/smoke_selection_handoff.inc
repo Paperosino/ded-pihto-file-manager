@@ -17,11 +17,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HANDOFF") == 1) {
     QTimer::singleShot(32, this, &SmokeProbe::check);
     auto fail = [&](const char* why) {
         std::fprintf(stderr, "selection-handoff stage=%d projection=%d: %s\n", stage, projection, why);
-        QCoreApplication::exit(890);
+        finishSmoke(890);
     };
     if (lifetime.elapsed() > 20000) { fail("timeout waiting for actual projection"); return; }
     if (stage == -1) return;
-    if (stage == 10) { QCoreApplication::exit(0); return; }
+    if (stage == 10) { finishSmoke(0); return; }
     auto* view = root->findChild<QQuickItem*>("folderView");
     const bool far = qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_FAR") == 1;
     const int childCount = far ? 102 : 2;
@@ -187,7 +187,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HANDOFF") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
             m_copyJobGrab.clear();
-            if (!saved) { QCoreApplication::exit(891); return; }
+            if (!saved) { finishSmoke(891); return; }
             std::fprintf(stderr, "PASS: Columns child -> Tree -> List -> Icons -> Tree -> Columns preserves actual view identity selection and cursor\n");
             stage = 10;
             check();

@@ -54,7 +54,7 @@ try:
             (bundle / 'dangling-link').symlink_to('missing-target')
             (folder / 'keep.txt').write_bytes(b'unselected ' + pane.encode())
         (case / 'split-job-fixture').write_text('owned pending GUI completion fixture\n')
-        assert home.stat().st_dev == data.stat().st_dev, 'home trash must remain on fixture filesystem'
+        fixture_check(home.stat().st_dev == data.stat().st_dev, invariant='home trash must remain on fixture filesystem')
         before = inventory(home)
         for pane in (b'primary', b'secondary'):
             fixture_check(stat.S_ISDIR(before[pane + b'/bundle'][0]))
@@ -93,18 +93,18 @@ try:
             after = inventory(home)
             saved = {prefix + b'.saved' + key[len(prefix):]: value for key, value in before.items()
                      if key == prefix or key.startswith(prefix + b'/')}
-            assert {key: value for key, value in after.items() if key in saved} == saved, 'original source identity/payload lost'
+            fixture_check({key: value for key, value in after.items() if key in saved} == saved, invariant='original source identity/payload lost')
             replacement_keys = {prefix, prefix + b'/replacement.txt'}
-            assert set(after) == set(expected_home) | set(saved) | replacement_keys, 'unexpected namespace mutation'
-            assert {key: after[key] for key in expected_home} == expected_home, 'unselected objects changed'
+            fixture_check(set(after) == set(expected_home) | set(saved) | replacement_keys, invariant='unexpected namespace mutation')
+            fixture_check({key: after[key] for key in expected_home} == expected_home, invariant='unselected objects changed')
             fixture_check(stat.S_ISDIR(after[prefix][0]) and after[prefix][1:3] != before[prefix][1:3])
             fixture_check(stat.S_ISREG(after[prefix + b'/replacement.txt'][0]))
             fixture_check(after[prefix + b'/replacement.txt'][3], '==', b'replacement must stay\n')
             for directory in (data / 'Trash/files', data / 'Trash/info'):
-                assert not directory.exists() or not os.listdir(directory), 'refused source published trash data'
+                fixture_check(not directory.exists() or not os.listdir(directory), invariant='refused source published trash data')
         else:
-            assert inventory(home) == expected_home, 'source/unselected namespace changed unexpectedly'
-            assert inventory(data / 'Trash/files') == expected_trash, 'trash identity, bytes, links or inventory differ'
+            fixture_check(inventory(home) == expected_home, invariant='source/unselected namespace changed unexpectedly')
+            fixture_check(inventory(data / 'Trash/files') == expected_trash, invariant='trash identity, bytes, links or inventory differ')
             info_dir = data / 'Trash/info'
             fixture_check(sorted(os.listdir(info_dir)), '==', ['bundle.trashinfo'])
             info = configparser.ConfigParser(interpolation=None)
@@ -113,7 +113,7 @@ try:
             fixture_check(unquote_to_bytes(info['Trash Info']['Path']), '==', os.fsencode(source))
             fixture_check(re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}', info['Trash Info']['DeletionDate']))
         journal = case / 'state/hics-fm/undo.jsonl'
-        assert not journal.exists() or not journal.read_bytes(), 'direct trash unexpectedly wrote journal'
+        fixture_check(not journal.exists() or not journal.read_bytes(), invariant='direct trash unexpectedly wrote journal')
         hashes = {key.hex(): hashlib.sha256(value[3]).hexdigest()
                   for key, value in expected_trash.items() if stat.S_ISREG(value[0])}
         manifest['cases'].append(dict(owner=owner, passed=True, preservedFileSha256=hashes, journal='unchanged/absent'))

@@ -6,7 +6,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_VIEW_FLUSH")) {
     auto fail = [&](const char* why) {
         std::fprintf(stderr, "view-flush: %s\n", why);
         done = true;
-        QCoreApplication::exit(892);
+        finishSmoke(892);
     };
     if (!QDir::homePath().startsWith("/var/tmp/dpfm/")
         || !QFile::exists(QDir::homePath() + "/../view-state-fixture")) {

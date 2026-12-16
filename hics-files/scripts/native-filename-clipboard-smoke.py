@@ -54,12 +54,12 @@ if a.backend == 'labwc':
     pointer_binary = a.virtual_pointer.resolve(strict=True)
     keyboard_binary = a.virtual_keyboard.resolve(strict=True)
     manifest = json.loads(a.labwc_manifest.read_text())
-    assert manifest.get('schema') == 1 and manifest.get('features', {}).get('xwayland') is False, 'unproved no-Xwayland build'
-    assert manifest.get('mesonOptions', {}).get('xwayland') == 'disabled', 'Xwayland must be disabled at build time'
+    fixture_check(manifest.get('schema') == 1 and manifest.get('features', {}).get('xwayland') is False, invariant='unproved no-Xwayland build')
+    fixture_check(manifest.get('mesonOptions', {}).get('xwayland') == 'disabled', invariant='Xwayland must be disabled at build time')
     source = manifest.get('source', {})
-    assert source.get('version') == '0.20.3' and source.get('url') == 'https://github.com/labwc/labwc', 'unexpected labwc source'
-    assert source.get('commit') == 'e0a3970b0c70e321814e8004ff7c6dbc7aeaf884', 'unexpected labwc 0.20.3 source commit'
-    assert manifest.get('binarySha256') == sha(labwc), 'labwc manifest hash mismatch'
+    fixture_check(source.get('version') == '0.20.3' and source.get('url') == 'https://github.com/labwc/labwc', invariant='unexpected labwc source')
+    fixture_check(source.get('commit') == 'e0a3970b0c70e321814e8004ff7c6dbc7aeaf884', invariant='unexpected labwc 0.20.3 source commit')
+    fixture_check(manifest.get('binarySha256') == sha(labwc), invariant='labwc manifest hash mismatch')
 qt = validate_runtime(a.qt_wayland_runtime.resolve(strict=True))
 run = out/'run'; control=run/'input'; client=run/'driver'
 if max(len(str(x).encode()) for x in (control,client)) >= 108:
@@ -84,7 +84,7 @@ else:
         (out/'config'/name).write_text('')
     (out/'config'/'rc.xml').write_text('<labwc_config><core><primarySelection>yes</primarySelection></core></labwc_config>')
     version=subprocess.run([str(labwc), '--version'], env=env, capture_output=True, text=True, check=True, timeout=5)
-    assert 'labwc 0.20.3 (-xwayland ' in version.stdout, 'labwc does not report compiled-out Xwayland'
+    fixture_check('labwc 0.20.3 (-xwayland ' in version.stdout, invariant='labwc does not report compiled-out Xwayland')
 processes=[]; logs=[]; endpoints={}; sock=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM)
 stopped_peers = set()
 readiness_watch = None
@@ -202,8 +202,8 @@ def stop_peer():
                 result['events'].append(dict(endpoint='peer', event=dict(stopped=True, pid=pid)))
                 return
             remaining = deadline - time.monotonic()
-            assert remaining > 0, 'peer stop acknowledgement deadline'
-            assert signal.sigtimedwait({signal.SIGCHLD}, remaining), 'peer stop acknowledgement deadline'
+            fixture_check(remaining > 0, invariant='peer stop acknowledgement deadline')
+            fixture_check(signal.sigtimedwait({signal.SIGCHLD}, remaining), invariant='peer stop acknowledgement deadline')
     finally:
         signal.pthread_sigmask(signal.SIG_SETMASK, previous)
 
@@ -346,12 +346,12 @@ try:
     weston_pidfd = os.pidfd_open(weston.pid)
     deadline=time.monotonic()+8
     while ((not (run/'private-filename').is_socket() or not control.is_socket()) if a.backend=='weston' else not any(x.is_socket() for x in run.glob('wayland-*'))):
-        assert weston.poll() is None, 'Weston exited before readiness'
+        fixture_check(weston.poll() is None, invariant='Weston exited before readiness')
         remaining = deadline-time.monotonic()
-        assert remaining > 0, 'Weston readiness deadline'
+        fixture_check(remaining > 0, invariant='Weston readiness deadline')
         events, _, _ = select.select([readiness_watch, weston_pidfd], [], [], remaining)
-        assert events, 'Weston readiness deadline'
-        assert weston_pidfd not in events, 'Weston exited before readiness'
+        fixture_check(events, invariant='Weston readiness deadline')
+        fixture_check(weston_pidfd not in events, invariant='Weston exited before readiness')
         if readiness_watch in events:
             os.read(readiness_watch, 65536)
     os.close(readiness_watch); readiness_watch = None

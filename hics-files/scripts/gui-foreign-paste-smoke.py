@@ -118,9 +118,9 @@ try:
     assert "PASS foreign GUI prelude actual own Cut exact source and visible cut state" in log, log[-5000:]
     assert "PASS foreign GUI real compositor owner loss cleared own Cut before Paste" in log, log[-5000:]
     result["actualOwnCutOwnerLoss"] = True
-    assert '"hicsClipboardExtension":false' in log, "peer did not attest stock Qt"
-    assert '"pointerEntered":true' in log, "peer did not receive native pointer Enter"
-    assert '"published":true' in log, "peer did not publish"
+    fixture_check('"hicsClipboardExtension":false' in log, invariant="peer did not attest stock Qt")
+    fixture_check('"pointerEntered":true' in log, invariant="peer did not receive native pointer Enter")
+    fixture_check('"published":true' in log, invariant="peer did not publish")
     if args.profile:
         marker = next(line for line in log.splitlines() if '"offerProfile"' in line)
         offer = json.loads(marker[marker.index('{'):])
@@ -146,12 +146,12 @@ try:
         fixture_check(decoy.read_bytes(), '==', b"must stay")
         events = [json.loads(line) for line in (output / "state/hics-fm/undo.jsonl").read_text().splitlines()]
         begins = [event for event in events if event.get("k") == "op.begin" and event.get("kind") == ("rename" if args.cut else "copy")]
-        assert begins, "actual Paste did not journal the requested operation"
+        fixture_check(begins, invariant="actual Paste did not journal the requested operation")
         operation = begins[-1]["op"]
-        assert any(event.get("k") == "op.commit" and event.get("op") == operation for event in events), "Paste was not committed"
+        fixture_check(any(event.get("k") == "op.commit" and event.get("op") == operation for event in events), invariant="Paste was not committed")
         if args.cut:
-            assert not source.exists(), "committed Cut Paste left the original path"
-            assert (target.stat().st_dev, target.stat().st_ino) == source_identity, "same-filesystem move lost identity"
+            fixture_check(not source.exists(), invariant="committed Cut Paste left the original path")
+            fixture_check((target.stat().st_dev, target.stat().st_ino) == source_identity, invariant="same-filesystem move lost identity")
         else:
             fixture_check(source.read_bytes(), '==', expected)
             fixture_check((source.stat().st_dev, source.stat().st_ino), '==', source_identity)

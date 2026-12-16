@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Real menu -> shared policy -> atomic config -> new-process reload, private disk only."""
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -87,12 +88,12 @@ try:
     run('write', False)
     document = tomllib.loads(config.read_text())
     assert document['view']['single_click_open'] is True and document['future']['option'] == 'untouched', document
-    assert '# preserve my comment' in config.read_text(), 'saving click policy removed fixture comment'
+    fixture_check('# preserve my comment' in config.read_text(), invariant='saving click policy removed fixture comment')
     committed = config.read_bytes()
     run('read', True)
-    assert config.read_bytes() == committed, 'read-only new process changed config'
+    fixture_check(config.read_bytes() == committed, invariant='read-only new process changed config')
     run('keyboard', True)
-    assert tomllib.loads(config.read_text())['view']['single_click_open'] is False, 'keyboard toggle did not disable single-click opening'
+    fixture_check(tomllib.loads(config.read_text())['view']['single_click_open'] is False, invariant='keyboard toggle did not disable single-click opening')
     run('read', False, 'read-after-keyboard')
     for unit, phase in [('iec', 'write'), ('bytes', 'keyboard'), ('si', 'write')]:
         run(phase, False, 'units-' + unit, unit=unit)
@@ -115,10 +116,10 @@ try:
         assert config.read_bytes() == contents, f"{label}: read-only startup rewrote invalid input"
     config.write_bytes(malformed)
     run('read', False, 'unsupported-version', 'version')
-    assert config.read_bytes() == config.with_suffix('.toml.bak').read_bytes() == malformed, "unsupported config must survive in backup byte-for-byte"
+    fixture_check(config.read_bytes() == config.with_suffix('.toml.bak').read_bytes() == malformed, invariant="unsupported config must survive in backup byte-for-byte")
     run('write', False, 'repair', 'version')
-    assert config.with_suffix('.toml.bak').read_bytes() == malformed, "unsupported config must survive in backup byte-for-byte"
-    assert tomllib.loads(config.read_text())['view']['single_click_open'] is True, 'explicit repair did not enable single-click opening'
+    fixture_check(config.with_suffix('.toml.bak').read_bytes() == malformed, invariant="unsupported config must survive in backup byte-for-byte")
+    fixture_check(tomllib.loads(config.read_text())['view']['single_click_open'] is True, invariant='explicit repair did not enable single-click opening')
     # Unreadable-as-TOML destination cannot be silently replaced by a save.
     config.unlink()
     config.mkdir()
@@ -127,9 +128,9 @@ try:
     backup = config.with_suffix('.toml.bak').read_bytes()
     run('failure', False)
     run('failure', False, 'unit-failure', unit='bytes')
-    assert config.is_dir() and not list(config.iterdir()), 'failed save mutated the foreign destination'
-    assert config.with_suffix('.toml.bak').read_bytes() == backup, "failed save changed the existing backup"
-    assert {p.name for p in config.parent.iterdir()} == before_failure, 'failed save leaked temporary/backup files'
+    fixture_check(config.is_dir() and not list(config.iterdir()), invariant='failed save mutated the foreign destination')
+    fixture_check(config.with_suffix('.toml.bak').read_bytes() == backup, invariant="failed save changed the existing backup")
+    fixture_check({p.name for p in config.parent.iterdir()} == before_failure, invariant='failed save leaked temporary/backup files')
     result['status'] = 'passed'
     print('PASS: real menu persistence, split policy, restart reload and visible failed-save state; language='+a.language)
 except BaseException as error:

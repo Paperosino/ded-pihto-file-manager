@@ -30,7 +30,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                    << (batch ? batch->property("error") : QVariant())
                    << (batch ? batch->property("previewJson") : QVariant());
         p.stage = -1;
-        QCoreApplication::exit(915);
+        finishSmoke(915);
     };
     if (p.deadline.elapsed() > 30000) { fail("deadline"); return; }
     if (!view || !batch || !dialog || !field || !applyButton) { fail("missing controls"); return; }
@@ -97,7 +97,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 !service->property("failure").toString().isEmpty()) {fail("SFTP stale result");return;}
             p.stage=-1;
             std::fprintf(stderr,"PASS: SFTP leave\n");
-            QCoreApplication::exit(0);
+            finishSmoke(0);
             return;
         }
         if (scenario=="sftp" && p.folderOpen.isValid() && p.frame > p.folderFrame &&
@@ -199,7 +199,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             case 12:
                 if (popup->property("visible").toBool()) return;
                 if (!service->property("gvfsRows").toString().isEmpty()) {fail("GVfs stale rows");return;}
-                fprintf(stderr,"PASS: GVfs challenge and mount\n");p.stage=-1;QCoreApplication::exit(0);return;
+                fprintf(stderr,"PASS: GVfs challenge and mount\n");p.stage=-1;finishSmoke(0);return;
             }
             return;
         }
@@ -322,7 +322,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 click(button("serverConnect"));return;
             case 12:
                 if (error!="notSaved") {fail("S3 stale keyring entry");return;}
-                p.stage=-1;std::fprintf(stderr,"PASS: S3 browse and read\n");QCoreApplication::exit(0);return;
+                p.stage=-1;std::fprintf(stderr,"PASS: S3 browse and read\n");finishSmoke(0);return;
             }
             return;
         }
@@ -352,7 +352,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 ++p.stage;return;
             case 7:
                 if (command) {fail("stale NFS command");return;}
-                fprintf(stderr,"PASS: NFS mount plan\n");p.stage=-1;QCoreApplication::exit(0);return;
+                fprintf(stderr,"PASS: NFS mount plan\n");p.stage=-1;finishSmoke(0);return;
             }
             return;
         }
@@ -396,7 +396,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                     if (error!="bridgeUnavailable" || !button("remoteItem-0")) {fail("SFTP bridge fallback");return;}
                 } else if (!error.isEmpty() || !QFileInfo(path).isAbsolute()) {fail("SFTP bridge path");return;}
                 if (!window->grabWindow().save(m_output+".bridge.png")) {fail("SFTP bridge snapshot");return;}
-                p.stage=-1;std::fprintf(stderr,"PASS: SFTP trust and quota\n");QCoreApplication::exit(0);return;
+                p.stage=-1;std::fprintf(stderr,"PASS: SFTP trust and quota\n");finishSmoke(0);return;
             }
             }
             return;
@@ -445,7 +445,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 if (qEnvironmentVariableIsSet("HICS_TEST_REFUSAL")) {
                     if (error!=(tls?"ftpTls":"unsupported") || !rows.isEmpty() || !button("storageError") ||
                         !window->grabWindow().save(m_output+".refusal.png")) {qWarning()<<error;fail("protocol rejection");return;}
-                    p.stage=-1;std::fprintf(stderr,"PASS: protocol transfer rejected\n");QCoreApplication::exit(0);return;
+                    p.stage=-1;std::fprintf(stderr,"PASS: protocol transfer rejected\n");finishSmoke(0);return;
                 }
                 if (qEnvironmentVariableIsSet("HICS_SMB_RESTART")) {
                     if (!error.isEmpty() || listing["recovery"]!="reconciled" || rows.size()!=1 ||
@@ -543,7 +543,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 if (!error.isEmpty() || rows.size()!=2 || service->property("notice").toString()!="deleted") {qWarning()<<error;fail("SMB delete");return;}
                 p.stage=16;return;
             case 16:
-                p.stage=-1;std::fprintf(stderr,"PASS: protocol transfer\n");QCoreApplication::exit(0);return;
+                p.stage=-1;std::fprintf(stderr,"PASS: protocol transfer\n");finishSmoke(0);return;
             }
             return;
         }
@@ -715,7 +715,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             case 78: click(button("removePlace-0"));return;
             case 79:
                 if (button("savedPlace-0") || !service->property("places").toString().contains("[]")) {fail("remove saved place");return;}
-                p.stage=-1; std::fprintf(stderr,"PASS: local DAV\n"); QCoreApplication::exit(0);return;
+                p.stage=-1; std::fprintf(stderr,"PASS: local DAV\n"); finishSmoke(0);return;
             }
             return;
         }
@@ -890,7 +890,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             click(button("remoteCancelChange"));return;
         case 194:
             if (button("remoteApplyChange") || !button("renameObject-0") || !error.isEmpty()) {fail("SFTP replace cancelled");return;}
-            p.stage=-1; std::fprintf(stderr,"PASS: private storage lifecycle\n"); QCoreApplication::exit(0); return;
+            p.stage=-1; std::fprintf(stderr,"PASS: private storage lifecycle\n"); finishSmoke(0); return;
         }
         return;
     }
@@ -976,7 +976,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             }
             if (menu->property("visible").toBool()) return;
             std::fprintf(stderr,"PASS: selection mode %d order %s\n",mode,qPrintable(uris.join(",")));
-            p.stage=-1;QCoreApplication::exit(0);return;
+            p.stage=-1;finishSmoke(0);return;
         }
         const auto& step=steps[p.stage-1];
         // A narrow ribbon can show only two of the three cards. Bring the
@@ -1029,7 +1029,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             if (model->property("selectionLeadUri").toString()!=QUrl::fromLocalFile(home + "/b.txt").toString(QUrl::FullyEncoded)) {
                 fail("wrong recent selection"); return;
             }
-            p.stage=-1; std::fprintf(stderr,"PASS: recent reveal\n"); QCoreApplication::exit(0); return;
+            p.stage=-1; std::fprintf(stderr,"PASS: recent reveal\n"); finishSmoke(0); return;
         }
         return;
     }
@@ -1066,7 +1066,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 }
                 if (!window->grabWindow().save(m_output + ".fallback.png")) {fail("fallback frame");return;}
                 p.stage=-1; std::fprintf(stderr,"PASS: visible search fallback\n");
-                QCoreApplication::exit(0); return;
+                finishSmoke(0); return;
             }
             auto* notice = root->findChild<QQuickItem*>("searchIncomplete");
             if (scenario == "limit") {
@@ -1078,7 +1078,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                     }
                     if (!window->grabWindow().save(m_output + ".disabled.png")) {fail("disabled frame");return;}
                     p.stage=-1; std::fprintf(stderr,"PASS: search limit and disabled content prompt\n");
-                    QCoreApplication::exit(0); return;
+                    finishSmoke(0); return;
                 }
                 auto* walkWarning = root->findChild<QQuickItem*>("searchFallback");
                 if (!result["partial"].toBool() || result["indexed"].toBool() || !walkWarning
@@ -1101,7 +1101,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             }
             if (!window->grabWindow().save(m_output + ".denied.png")) { fail("denied frame"); return; }
             p.stage=-1; std::fprintf(stderr,"PASS: partial search with access notice\n");
-            QCoreApplication::exit(0); return;
+            finishSmoke(0); return;
         }
         switch (p.stage) {
         case 0:
@@ -1242,7 +1242,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             if (!result["cleared"].toBool()) return;
             p.stage=12; return;
         case 12:
-            p.stage=-1; std::fprintf(stderr,"PASS: search and reveal\n"); QCoreApplication::exit(0); return;
+            p.stage=-1; std::fprintf(stderr,"PASS: search and reveal\n"); finishSmoke(0); return;
         }
         return;
     }
@@ -1367,7 +1367,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                     fail("missing source prevented partial paste"); return;
                 }
             }
-            p.stage = -1; std::fprintf(stderr, "PASS: empty actions\n"); QCoreApplication::exit(0); return;
+            p.stage = -1; std::fprintf(stderr, "PASS: empty actions\n"); finishSmoke(0); return;
         }
         return;
     }
@@ -1380,7 +1380,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         const int size = view->property("iconSize").toInt();
         const int count = model->property("count").toInt();
         const auto loc = view->property("zoomFolder").toString();
-        auto done = [&] { p.stage = -1; std::fprintf(stderr, "PASS: folder state\n"); QCoreApplication::exit(0); };
+        auto done = [&] { p.stage = -1; std::fprintf(stderr, "PASS: folder state\n"); finishSmoke(0); };
         auto checkSize = [&](int expected) {
             if (size == expected) return true;
             qWarning() << loc << "expected" << expected << "actual" << size;
@@ -1506,7 +1506,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         case 6:
             if (view->property("newFolderEditing").toBool()) return;
             p.stage=-1;std::fprintf(stderr,"PASS: validation and cancellation\n");
-            QCoreApplication::exit(0);return;
+            finishSmoke(0);return;
         }
         return;
     }
@@ -1561,7 +1561,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 qWarning() << "preset locale" << dialog->property("transformLocale") << qEnvironmentVariable("HICS_BATCH_LOCALE");
                 fail("portable preset settings");return;
             }
-            p.stage=-1;std::fprintf(stderr,"PASS: portable preset\n");QCoreApplication::exit(0);return;
+            p.stage=-1;std::fprintf(stderr,"PASS: portable preset\n");finishSmoke(0);return;
         }
         }
         return;
@@ -1598,7 +1598,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
     case 6:
         if (report["outcome"].toString() != "applied") { fail("apply outcome"); return; }
         if (!checkpoint(".applied")) return;
-        if (scenario == "restartUndo") { p.stage=-1; QCoreApplication::exit(0); return; }
+        if (scenario == "restartUndo") { p.stage=-1; finishSmoke(0); return; }
         if (!scenario.isEmpty() || qEnvironmentVariableIntValue("HICS_FM_TEST_BATCH_KEY_UNDO") == 1) {
             if (!pointer(root->findChild<QQuickItem*>("batchRenameClose"), Qt::LeftButton)) {
                 fail("close"); return;
@@ -1646,14 +1646,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         if (!observation.isValid()) observation.start();
         if (observation.elapsed() < 10500) return;
         if (!window->grabWindow().save(m_output + ".error.png")) { fail("error frame"); return; }
-        p.stage = -1; std::fprintf(stderr, "PASS: preserved failed undo\n"); QCoreApplication::exit(0); return;
+        p.stage = -1; std::fprintf(stderr, "PASS: preserved failed undo\n"); finishSmoke(0); return;
     case 7:
         if (report["outcome"].toString() != "undone" || batch->property("canUndo").toBool()) {
             fail("undo outcome"); return;
         }
         p.stage = -1;
         std::fprintf(stderr, "PASS: batch rename and undo\n");
-        QCoreApplication::exit(0); return;
+        finishSmoke(0); return;
     }
     return;
 }

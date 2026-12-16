@@ -3,7 +3,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CUT_VISUALS") == 1) {
     struct CutVisualSmoke { int stage = 0; int mode = 0; bool probesStarted = false; bool probesDone = false; QPointer<hics::WaylandClipboardReader> reader; int readyCount = 0; QString selection; qint64 selectionDeadline = 0; QPointF stablePoint; bool pointSeen = false; QElapsedTimer elapsed; QSharedPointer<QQuickItemGrabResult> grab; };
     static CutVisualSmoke cut;
     if (!cut.elapsed.isValid()) cut.elapsed.start();
-    const auto fail = [&](const char* why) { qWarning() << "FAIL actual GUI Cut visuals" << cut.mode << cut.stage << why; QCoreApplication::exit(890); };
+    const auto fail = [&](const char* why) { qWarning() << "FAIL actual GUI Cut visuals" << cut.mode << cut.stage << why; finishSmoke(890); };
     const auto tick = [&] { QTimer::singleShot(30, this, &SmokeProbe::check); };
     if (cut.elapsed.elapsed() > 20000) { fail("bounded readiness"); return; }
     if (!window->property("cutVisualObserver").toBool()) {
@@ -112,11 +112,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CUT_VISUALS") == 1) {
                 connect(cut.reader, &hics::WaylandClipboardReader::readReceiptChanged, window, [] {
                     if (!cut.reader || cut.reader->lastReadReceipt().isEmpty() || cut.reader->property("nestedStarted").toBool()) return;
                     cut.reader->setProperty("nestedStarted", true);
-                    if (!cut.reader->read()) QCoreApplication::exit(892);
+                    if (!cut.reader->read()) finishSmoke(892);
                 });
-                connect(cut.reader, &hics::WaylandClipboardReader::failed, window, [](const QString& error) { qWarning() << "FAIL Cut reader probe" << error; QCoreApplication::exit(893); });
+                connect(cut.reader, &hics::WaylandClipboardReader::failed, window, [](const QString& error) { qWarning() << "FAIL Cut reader probe" << error; finishSmoke(893); });
                 connect(cut.reader, &hics::WaylandClipboardReader::ready, window, [source](const QStringList& uris, bool isCut) {
-                    if (++cut.readyCount != 1 || !isCut || uris != QStringList{source} || !cut.reader->property("nestedStarted").toBool()) { QCoreApplication::exit(894); return; }
+                    if (++cut.readyCount != 1 || !isCut || uris != QStringList{source} || !cut.reader->property("nestedStarted").toBool()) { finishSmoke(894); return; }
                     cut.probesDone = true;
                 });
                 if (!cut.reader->read()) { fail("native reader probe start"); return; }
@@ -126,7 +126,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CUT_VISUALS") == 1) {
         if (cut.reader) { delete cut.reader.data(); cut.reader = nullptr; }
         if (qEnvironmentVariable("HICS_TEST_CUT_PHASE") == QStringLiteral("seed")) {
             std::fprintf(stderr, "PASS exit with active Cut\n");
-            QCoreApplication::exit(0);
+            finishSmoke(0);
             return;
         }
         cut.grab = window->contentItem()->grabToImage();
@@ -134,7 +134,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CUT_VISUALS") == 1) {
         cut.stage = 5;
         connect(cut.grab.data(), &QQuickItemGrabResult::ready, this, [this, window] {
             const auto path = qEnvironmentVariable("HICS_FM_TEST_CUT_FRAMES") + QStringLiteral("/cut-%1.png").arg(cut.mode);
-            if (!cut.grab->image().save(path)) { QCoreApplication::exit(891); return; }
+            if (!cut.grab->image().save(path)) { finishSmoke(891); return; }
             QKeyEvent press(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier); QCoreApplication::sendEvent(window, &press);
             QKeyEvent release(QEvent::KeyRelease, Qt::Key_Escape, Qt::NoModifier); QCoreApplication::sendEvent(window, &release);
             cut.selectionDeadline = cut.elapsed.elapsed()+500; cut.stage = 6; QTimer::singleShot(30, this, &SmokeProbe::check);
@@ -153,7 +153,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CUT_VISUALS") == 1) {
         }
         if (view->property("selectionCount").toInt() != 1 || selection() != cut.selection || receipt->payload[0] != source.toUtf8() + "\r\n" || receipt->payload[1] != "copy\n" + source.toUtf8() || receipt->payload[2] != "0") { fail("Escape selection/exact copy downgrade"); return; }
         std::fprintf(stderr, "PASS actual GUI Cut visuals mode %d name opacity badge Escape selection exact URI downgrade\n", cut.mode);
-        if (++cut.mode == 5) { QCoreApplication::exit(0); return; }
+        if (++cut.mode == 5) { finishSmoke(0); return; }
         cut.stage = 0; tick(); return;
     }
     return;

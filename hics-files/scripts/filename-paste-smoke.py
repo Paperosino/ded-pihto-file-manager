@@ -129,8 +129,8 @@ try:
                         time.sleep(0.02)  # Bounded fixture gate observation, never production synchronization.
                 if precommit is None:
                     raise app_failure('external precommit gate deadline', process.poll())
-                assert inventory(home) == before, 'namespace changed before actual Enter confirmation'
-                assert not journal.exists() or not journal.read_text().strip(), 'journal mutation before actual confirmation'
+                fixture_check(inventory(home) == before, invariant='namespace changed before actual Enter confirmation')
+                fixture_check(not journal.exists() or not journal.read_text().strip(), invariant='journal mutation before actual confirmation')
                 assert precommit['view'] == a.view and precommit['mode'] == ('icons' if a.view == 'icons' else 'list'), precommit
                 receipt = precommit['sourceReceipt']
                 assert len(receipt) == 1 and receipt[0]['uri'] == uri(source) and receipt[0]['identity'], precommit
@@ -183,7 +183,7 @@ try:
         expected[target] = expected.pop(source)
         after = inventory(home)
         save_inventory(case / 'inventory-after.json', after)
-        assert after == expected, 'full byte-preserving no-follow namespace differs after confirmation'
+        fixture_check(after == expected, invariant='full byte-preserving no-follow namespace differs after confirmation')
         records = [json.loads(line) for line in journal.read_text().splitlines()]
         assert [record['k'] for record in records] == ['op.begin', 'step.done', 'op.commit'], records
         assert len({record['op'] for record in records}) == 1 and records[0]['kind'] == 'rename', records

@@ -132,9 +132,9 @@ try:
             '--socket=private-native-background', '--modules='+str(module), '--', str(binary), '--smoke-test'],
             env=env, stdout=log, stderr=log, start_new_session=True)
         ready = wait_state(lambda s: s['selectedCount'] == 0 and s['pendingOpenRow'] < 0)
-        assert ready['singleClickOpen'] == a.single_click_open, 'app fixture mode differs from driver mode'
-        assert ready['viewMode'] == a.view_mode, 'app projection differs from requested projection'
-        assert control.is_socket(), 'custom input module socket absent'
+        fixture_check(ready['singleClickOpen'] == a.single_click_open, invariant='app fixture mode differs from driver mode')
+        fixture_check(ready['viewMode'] == a.view_mode, invariant='app projection differs from requested projection')
+        fixture_check(control.is_socket(), invariant='custom input module socket absent')
         if a.split_band:
             result.update(mode='split-band', assertions=['two panes', 'three selected in source', 'band still active'])
             ready = wait_state(lambda s: s['backgroundX'] < 550)
@@ -249,7 +249,7 @@ try:
             command('button 0')
             wait_state(lambda s: not s['dropUri'] and not s['dropReason'])
             if a.drop == 'external':
-                assert peer.wait(timeout=4)==0, 'external receiver failed'
+                fixture_check(peer.wait(timeout=4)==0, invariant='external receiver failed')
                 fixture_check((output/'received').read_bytes().splitlines(), '==', [src.as_uri().encode()])
             if a.drop in ('folder','multiple','split'):
                 wait_state(lambda s: dst.is_file() and dst.read_bytes() == b'second file')
@@ -275,9 +275,9 @@ try:
         assert status == 0, f'Weston exit {status}'
     text = (output/'session.log').read_text()
     fixture_check('PASS: controlled native background input fixture completed', 'in', text)
-    assert 'wl_pointer' in text and '.button(' in text, 'missing actual pointer protocol trace'
+    fixture_check('wl_pointer' in text and '.button(' in text, invariant='missing actual pointer protocol trace')
     fixture_check('hics-fm-qml:' not in text and 'hics-fm-app: GUI exited' not in text)
-    assert (output/'frame.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'), 'missing actual app PNG frame'
+    fixture_check((output/'frame.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'), invariant='missing actual app PNG frame')
     result['frameSha256'] = sha(output/'frame.png')
     result['status'] = 'passed'
     if a.split_band:
@@ -287,10 +287,10 @@ try:
         fixture_check('.start_drag(', 'not in', text)
         print('PASS native band scrolling', a.view_mode, a.scroll, fast['selectedCount'])
     elif a.drop:
-        assert re.search(r'wl_data_device#\d+\.start_drag\(wl_data_source#\d+, wl_surface#\d+, wl_surface#\d+,', text), 'missing native drag icon surface'
-        assert '.offer("text/uri-list")' in text, 'missing file URI offer'
+        fixture_check(re.search(r'wl_data_device#\d+\.start_drag\(wl_data_source#\d+, wl_surface#\d+, wl_surface#\d+,', text), invariant='missing native drag icon surface')
+        fixture_check('.offer("text/uri-list")' in text, invariant='missing file URI offer')
         if a.drop == 'external':
-            assert '.receive("text/uri-list",' in text, 'GTK did not request the URI list'
+            fixture_check('.receive("text/uri-list",' in text, invariant='GTK did not request the URI list')
         fixture_check(sorted(p.name for p in home.iterdir()), '==', ['file10.txt','file2.txt','folder'])
         fixture_check(sorted(p.name for p in (home/'folder').iterdir()), '==', ['file10.txt','file2.txt'] if a.drop=='multiple' else ['file2.txt'] if a.drop in ('folder','split') else [])
         if a.drop == 'replaced':

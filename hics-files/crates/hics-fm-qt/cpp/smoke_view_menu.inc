@@ -19,13 +19,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
     if (!lifetime.isValid()) lifetime.start();
     if (lifetime.elapsed() > 20000) {
         std::fprintf(stderr, "view-menu timeout stage=%d choice=%d\n", stage, choice);
-        QCoreApplication::exit(870); return;
+        finishSmoke(870); return;
     }
     if (dispatching) return;
     QScopedValueRollback<bool> guard(dispatching, true);
     QTimer::singleShot(16, this, &SmokeProbe::check);
     if (stage == -1) return;
-    if (stage == 11) { QCoreApplication::exit(0); return; }
+    if (stage == 11) { finishSmoke(0); return; }
     const QStringList modes{"icons", "list", "columns", "gallery", "tree", "list"};
     const QStringList symbols{"grid_view", "view_list", "view_column", "gallery_thumbnail", "account_tree", "view_list"};
     auto* view = root->findChild<QQuickItem*>("folderView");
@@ -34,7 +34,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
     auto* item = root->findChild<QQuickItem*>(("viewMode-" + modes[choice]).toUtf8().constData());
     auto fail = [&](const char* why) {
         std::fprintf(stderr, "view-menu stage %d choice %d: %s\n", stage, choice, why);
-        QCoreApplication::exit(871);
+        finishSmoke(871);
     };
     if (!view || !menu || !button || !item) { fail("missing actual menu control"); return; }
     if (!contractChecked) {
@@ -97,7 +97,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + captureSuffix);
             m_copyJobGrab.clear();
-            if (!saved) { QCoreApplication::exit(872); return; }
+            if (!saved) { finishSmoke(872); return; }
             stage = captureNext;
         });
         return;

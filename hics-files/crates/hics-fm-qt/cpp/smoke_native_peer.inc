@@ -40,14 +40,14 @@ bool nativeClipboardPeerSmoke(QQuickWindow* window, hics::WaylandClipboardReader
         if (*terminal != -1) return;
         *terminal = code;
         deadline->stop();
-        if (peer->state() == QProcess::NotRunning) { QCoreApplication::exit(code); return; }
+        if (peer->state() == QProcess::NotRunning) { finishSmoke(code); return; }
         // Observe QProcess::finished before exiting the test's event loop. Never use
         // waitForFinished in the GUI thread or leave a running child to its destructor.
         peer->write("{\"op\":\"quit\"}\n");
         QTimer::singleShot(500, peer, [peer] { if (peer->state() != QProcess::NotRunning) peer->kill(); });
         QTimer::singleShot(1500, peer, [terminal] {
             qWarning("FAIL: native clipboard peer did not terminate after kill");
-            QCoreApplication::exit(*terminal ? *terminal : 258);
+            finishSmoke(*terminal ? *terminal : 258);
         });
     };
     QObject::connect(deadline, &QTimer::timeout, peer, [finish] {
@@ -193,8 +193,8 @@ bool nativeClipboardPeerSmoke(QQuickWindow* window, hics::WaylandClipboardReader
     QObject::connect(peer, &QProcess::finished, peer, [window, peer, terminal, finish, resume](int status, QProcess::ExitStatus exit) {
         qInfo() << "native clipboard peer terminal:" << status << exit;
         if (*terminal == -1) { finish(257); return; }
-        if (*terminal) { QCoreApplication::exit(*terminal); return; }
-        if (status || exit != QProcess::NormalExit) { QCoreApplication::exit(257); return; }
+        if (*terminal) { finishSmoke(*terminal); return; }
+        if (status || exit != QProcess::NormalExit) { finishSmoke(257); return; }
         window->setProperty("nativePeerPassed", true);
         std::fprintf(stderr, "PASS: independent native Wayland peer -> exact raw URI cut/copy receive cycles\n");
         QMetaObject::invokeMethod(window, resume, Qt::QueuedConnection);

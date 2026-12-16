@@ -12,7 +12,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RECOVERY_NAV") == 1) {
         if (!navigation.deadline.isValid()) navigation.deadline.start();
         auto fail = [&](const char* why) {
             qWarning() << "recovery navigation" << navigation.stage << why;
-            QCoreApplication::exit(850);
+            finishSmoke(850);
         };
         if (navigation.deadline.elapsed() > 10000) { fail("readiness deadline"); return; }
         auto tick = [&] { QTimer::singleShot(25, this, &SmokeProbe::check); };

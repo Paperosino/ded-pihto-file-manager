@@ -110,13 +110,13 @@ try:
     fixture_check(decoy.read_bytes(), '==', b"must stay")
     events = [json.loads(line) for line in (output / "state/hics-fm/undo.jsonl").read_text().splitlines()]
     begins = [event for event in events if event.get("k") == "op.begin" and event.get("kind") == ("rename" if args.cut else "copy")]
-    assert begins, "actual Paste did not journal the requested operation"
+    fixture_check(begins, invariant="actual Paste did not journal the requested operation")
     operation = begins[-1]["op"]
-    assert any(event.get("k") == "op.commit" and event.get("op") == operation for event in events), "Paste was not committed"
+    fixture_check(any(event.get("k") == "op.commit" and event.get("op") == operation for event in events), invariant="Paste was not committed")
     if args.cut:
         assert "PASS committed own Cut consumed exact clipboard receipt" in log, log[-3000:]
-        assert not source.exists(), "committed Cut Paste left the original path"
-        assert (target.stat().st_dev, target.stat().st_ino) == source_identity, "same-filesystem move lost identity"
+        fixture_check(not source.exists(), invariant="committed Cut Paste left the original path")
+        fixture_check((target.stat().st_dev, target.stat().st_ino) == source_identity, invariant="same-filesystem move lost identity")
     else:
         fixture_check(source.read_bytes(), '==', expected)
         fixture_check((source.stat().st_dev, source.stat().st_ino), '==', source_identity)

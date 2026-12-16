@@ -81,7 +81,7 @@ def run_batch():
                 actual = inventory(home)
                 assert actual == expected, (stage, actual, expected)
                 if stage == 'preview':
-                    assert not journal.exists() or not journal.read_bytes(), 'preview wrote journal'
+                    fixture_check(not journal.exists() or not journal.read_bytes(), invariant='preview wrote journal')
                 else:
                     forward = [json.loads(line) for line in journal.read_bytes().splitlines()]
                     original = check_batch(forward, None)
@@ -329,7 +329,7 @@ try:
         original_mode = blocked.stat().st_mode & 0o777
         blocked.chmod(0)
         try:
-            assert not os.access(blocked, os.R_OK), 'requires an unprivileged user'
+            fixture_check(not os.access(blocked, os.R_OK), invariant='requires an unprivileged user')
             run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=35, check=False)
         finally:
             blocked.chmod(original_mode)
@@ -373,7 +373,7 @@ try:
         (case / 'warm.log').write_bytes(warm.stderr)
         assert warm.returncode == 0 and b'PASS: search and reveal' in warm.stderr, warm.stderr[-2500:]
         assert b'hics-fm-qml:' not in warm.stderr and inventory(home) == before, warm.stderr
-        assert not list(cache.iterdir()), 'delete index left files behind'
+        fixture_check(not list(cache.iterdir()), invariant='delete index left files behind')
         print('PASS: name and content search, two processes, reveal, exclusion and deletion')
         result['status'] = 'passed'
     elif a.flow == 'empty':

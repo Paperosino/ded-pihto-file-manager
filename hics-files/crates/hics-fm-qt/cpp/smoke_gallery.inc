@@ -11,7 +11,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_GALLERY") == 1 && !m_galleryDone
     if (!deadline.isValid()) deadline.start();
     auto fail = [&](const char* reason) {
         qWarning() << "gallery smoke stage" << stage << reason;
-        QCoreApplication::exit(590);
+        finishSmoke(590);
     };
     if (deadline.elapsed() > 15000) { fail("15s deadline"); return; }
     auto tick = [&] { QTimer::singleShot(25, this, &SmokeProbe::check); };
@@ -249,7 +249,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_GALLERY") == 1 && !m_galleryDone
         stage=13; frame=window->contentItem()->grabToImage();
         if(!frame) { fail("grab"); return; }
         connect(frame.data(),&QQuickItemGrabResult::ready,this,[this] {
-            if(!frame->saveToFile(m_output+".gallery.png")) { QCoreApplication::exit(591); return; }
+            if(!frame->saveToFile(m_output+".gallery.png")) { finishSmoke(591); return; }
             frame.clear(); stage=14; check();
         }); return;
     }

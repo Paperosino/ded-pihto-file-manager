@@ -13,7 +13,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PATTERN") == 1) {
         std::fprintf(stderr, "pattern stage=%d count=%d failure=%d: %s\n", stage,
             model->property("selectedCount").toInt(), dialog ? dialog->property("failure").toInt() : -1, why);
         qWarning() << "pattern focus" << window->activeFocusItem() << "modal" << root->property("anyModalOpen") << "dialog" << dialog->property("visible") << "action" << dialog->property("action");
-        QCoreApplication::exit(76);
+        finishSmoke(76);
     };
     if (deadline.elapsed() > 9000) { fail("timeout"); return; }
     QTimer::singleShot(35, this, &SmokeProbe::check);
@@ -89,7 +89,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PATTERN") == 1) {
         if(!selected(5)) { fail("Escape changed selection"); return; }
         std::fprintf(stderr,"PASS pattern menu keyboard invalid replace add subtract cancel\n");
         stage=-1;
-        QCoreApplication::exit(0);
+        finishSmoke(0);
     }
     return;
 }

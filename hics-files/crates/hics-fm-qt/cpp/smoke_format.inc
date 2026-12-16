@@ -17,7 +17,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
         auto fail = [&](int code, const char* reason) {
             std::fprintf(stderr, "synthetic format stage=%d sample=%d: %s\n", formatSmoke.stage, formatSmoke.sample, reason);
             QLocale::setDefault(formatSmoke.previousLocale);
-            QCoreApplication::exit(code);
+            finishSmoke(code);
         };
         if (formatSmoke.deadline.elapsed() > 10000) { fail(830, "10 second readiness bound"); return; }
         auto tick = [&] { QTimer::singleShot(25, this, &SmokeProbe::check); };

@@ -4,10 +4,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
     static bool initialized = false;
     static QElapsedTimer lifetime;
     const QString statePath = qEnvironmentVariable("HICS_FM_NATIVE_INPUT_STATE");
-    if (!statePath.startsWith(QStringLiteral("/var/tmp/dpfm/"))) { QCoreApplication::exit(850); return; }
+    if (!statePath.startsWith(QStringLiteral("/var/tmp/dpfm/"))) { finishSmoke(850); return; }
     auto* view = root->findChild<QQuickItem*>("folderView");
     const QString viewMode = qEnvironmentVariable("HICS_FM_NATIVE_VIEW_MODE", "list");
-    if (viewMode != QStringLiteral("list") && viewMode != QStringLiteral("icons")) { QCoreApplication::exit(859); return; }
+    if (viewMode != QStringLiteral("list") && viewMode != QStringLiteral("icons")) { finishSmoke(859); return; }
     if (view && view->property("mode").toString() != viewMode) {
         view->setProperty("mode", viewMode);
         QTimer::singleShot(10, this, &SmokeProbe::check);
@@ -16,27 +16,27 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
     auto* viewport = root->findChild<QQuickItem*>(viewMode == QStringLiteral("icons") ? "gridViewport" : "listViewport");
     auto* projection = qobject_cast<QAbstractItemModel*>(model);
     if (!initialized) { lifetime.start(); initialized = true; }
-    if (lifetime.elapsed() > 15000) { QCoreApplication::exit(851); return; }
+    if (lifetime.elapsed() > 15000) { finishSmoke(851); return; }
     if (QFile::exists(statePath + QStringLiteral(".finish"))) {
         static bool capturing = false;
         if (capturing) return;
         if (m_copyJobGrab) { QTimer::singleShot(10, this, &SmokeProbe::check); return; }
         capturing = true;
         const QString framePath = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT");
-        if (!framePath.startsWith(QStringLiteral("/var/tmp/dpfm/"))) { QCoreApplication::exit(855); return; }
+        if (!framePath.startsWith(QStringLiteral("/var/tmp/dpfm/"))) { finishSmoke(855); return; }
         // The probe owns this asynchronous grab; receiver lifetime disconnects ready,
         // and the member releases the image on probe destruction or completion.
         m_copyJobGrab = window->contentItem()->grabToImage();
-        if (!m_copyJobGrab) { QCoreApplication::exit(856); return; }
+        if (!m_copyJobGrab) { finishSmoke(856); return; }
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, framePath] {
             const bool saved = m_copyJobGrab->saveToFile(framePath);
             m_copyJobGrab.clear();
-            if (!saved) { QCoreApplication::exit(857); return; }
+            if (!saved) { finishSmoke(857); return; }
             std::fprintf(stderr, "PASS: controlled native background input fixture completed; external driver owns assertions\n");
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
         QTimer::singleShot(2000, this, [this] {
-            if (m_copyJobGrab) { m_copyJobGrab.clear(); QCoreApplication::exit(858); }
+            if (m_copyJobGrab) { m_copyJobGrab.clear(); finishSmoke(858); }
         });
         return;
     }
@@ -57,7 +57,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
                 const int role = Qt::UserRole + 1 + i;
                 if (roles.value(role) != baseline.at(i) || roles.values().count(baseline.at(i)) != 1) {
                     qWarning() << "folder role changed" << role << baseline.at(i) << roles.value(role);
-                    QCoreApplication::exit(859);
+                    finishSmoke(859);
                     return;
                 }
             }
@@ -76,7 +76,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
                 QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, candidate), Q_ARG(int, index));
                 if (candidate && candidate->mapRectToScene(candidate->boundingRect()).contains(background)) hitsRow = true;
             }
-            if (hitsRow) { QCoreApplication::exit(853); return; }
+            if (hitsRow) { finishSmoke(853); return; }
             QQuickItem* fileRow = nullptr;
             QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, fileRow), Q_ARG(int, 1));
             const auto source = fileRow ? fileRow->mapToScene(fileRow->boundingRect().center()) : QPointF();
@@ -86,14 +86,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
                 && (!receiver->property("destination").toString().isEmpty()
                     || !receiver->property("reason").toString().isEmpty())) {
                 const auto frame = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".drag.png";
-                if (!frame.startsWith(QStringLiteral("/var/tmp/dpfm/"))) { QCoreApplication::exit(855); return; }
+                if (!frame.startsWith(QStringLiteral("/var/tmp/dpfm/"))) { finishSmoke(855); return; }
                 capturedTarget = true;
                 m_copyJobGrab = window->contentItem()->grabToImage();
-                if (!m_copyJobGrab) { QCoreApplication::exit(856); return; }
+                if (!m_copyJobGrab) { finishSmoke(856); return; }
                 connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, frame] {
                     const bool saved = m_copyJobGrab->saveToFile(frame);
                     m_copyJobGrab.clear();
-                    if (!saved) QCoreApplication::exit(857);
+                    if (!saved) finishSmoke(857);
                 });
             }
             const QJsonObject state{
@@ -117,7 +117,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
                 {"elapsed", lifetime.elapsed()}
             };
             QSaveFile output(statePath);
-            if (!output.open(QIODevice::WriteOnly) || output.write(QJsonDocument(state).toJson()) < 0 || !output.commit()) { QCoreApplication::exit(854); return; }
+            if (!output.open(QIODevice::WriteOnly) || output.write(QJsonDocument(state).toJson()) < 0 || !output.commit()) { finishSmoke(854); return; }
         }
     }
     QTimer::singleShot(10, this, &SmokeProbe::check);

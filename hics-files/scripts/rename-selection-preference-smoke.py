@@ -93,9 +93,9 @@ def run(case, env, label, marker):
     return frame
 
 def unchanged(case, home, before):
-    assert inventory(home) == before, 'selection changed raw filename/inode/payload inventory'
+    fixture_check(inventory(home) == before, invariant='selection changed raw filename/inode/payload inventory')
     journal = case/'state/hics-fm/undo.jsonl'
-    assert not journal.exists() or not journal.read_bytes().strip(), 'selection-only test wrote undo journal'
+    fixture_check(not journal.exists() or not journal.read_bytes().strip(), invariant='selection-only test wrote undo journal')
 
 try:
     menu = output/'menu'

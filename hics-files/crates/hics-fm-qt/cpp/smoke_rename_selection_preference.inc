@@ -14,7 +14,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RENAME_SELECTION_MENU")) {
         connect(window, &QQuickWindow::frameSwapped, this, [] { ++frames; }, Qt::QueuedConnection);
     }
     if (!lifetime.isValid()) lifetime.start();
-    if (lifetime.elapsed() > 12000) { QCoreApplication::exit(860); return; }
+    if (lifetime.elapsed() > 12000) { finishSmoke(860); return; }
     QTimer::singleShot(25, this, &SmokeProbe::check);
     if (dispatching || stage < 0) return;
     QScopedValueRollback<bool> dispatchGuard(dispatching, true);
@@ -31,15 +31,15 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RENAME_SELECTION_MENU")) {
             qWarning() << "rename-selection-menu failure JSON unavailable" << evidence.fileName() << evidence.errorString();
         evidence.close();
         m_copyJobGrab = window->contentItem()->grabToImage();
-        if (!m_copyJobGrab) { qWarning() << "rename-selection-menu failure capture unavailable" << prefix; QCoreApplication::exit(861); return; }
+        if (!m_copyJobGrab) { qWarning() << "rename-selection-menu failure capture unavailable" << prefix; finishSmoke(861); return; }
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, prefix] {
             const auto path = prefix + ".png";
             qWarning() << "rename-selection-menu failure PNG" << path << "saved" << m_copyJobGrab->saveToFile(path);
-            m_copyJobGrab.clear(); QCoreApplication::exit(861);
+            m_copyJobGrab.clear(); finishSmoke(861);
         });
         // Bounds failure diagnostics only, never readiness or event synchronization.
         QTimer::singleShot(1000, this, [this] {
-            if (m_copyJobGrab) { qWarning() << "rename-selection-menu failure PNG capture deadline"; QCoreApplication::exit(861); }
+            if (m_copyJobGrab) { qWarning() << "rename-selection-menu failure PNG capture deadline"; finishSmoke(861); }
         });
     };
     const QString phase = qEnvironmentVariable("HICS_FM_SMOKE_RENAME_SELECTION_MENU");
@@ -207,12 +207,12 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RENAME_SELECTION_MENU")) {
                     {"path", path}, {"fallbackPath", failurePath}, {"fallbackSaved", failureSaved}};
                 if (!evidence.open(QIODevice::WriteOnly) || evidence.write(QJsonDocument(state).toJson()) < 0)
                     qWarning() << "rename-selection-menu failure JSON unavailable" << evidence.fileName() << evidence.errorString();
-                m_copyJobGrab.clear(); QCoreApplication::exit(862); return;
+                m_copyJobGrab.clear(); finishSmoke(862); return;
             }
             qInfo() << "rename-selection-menu PNG saved" << path;
             m_copyJobGrab.clear();
             std::fprintf(stderr, "PASS: rename-selection-menu %s through real menu\n", qPrintable(phase));
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
     }
     return;
@@ -255,7 +255,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_SELECTION") == 1) {
             << root->property("fontsReady") << "frame/barrier" << p.frame << p.barrier << p.barrierStage
             << "preferences" << (prefs ? prefs->property("ready") : QVariant())
             << (prefs ? prefs->property("busy") : QVariant());
-        QCoreApplication::exit(865);
+        finishSmoke(865);
     };
     if (p.deadline.elapsed() > 14000) { fail("deadline"); return; }
     auto* view = root->findChild<QQuickItem*>("folderView");
@@ -403,9 +403,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_SELECTION") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
             const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".png");
             m_copyJobGrab.clear();
-            if (!saved) { QCoreApplication::exit(866); return; }
+            if (!saved) { finishSmoke(866); return; }
             std::fprintf(stderr, "PASS: rename-selection selection and Escape through real keys\n");
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
     }
     return;

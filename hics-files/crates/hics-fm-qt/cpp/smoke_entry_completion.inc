@@ -31,7 +31,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ENTRY_COMPLETION") == 1) {
         qWarning() << "entry-completion stage" << p.stage << reason << "focus" << window->activeFocusItem()
             << "busy" << model->property("creatingDirectory") << "error" << model->property("creationError");
         p.stage = -1;
-        QCoreApplication::exit(908);
+        finishSmoke(908);
     };
     if (p.deadline.elapsed() > 30000) { fail("deadline"); return; }
     if (!view || !field || !filter) { fail("missing real controls"); return; }
@@ -140,10 +140,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ENTRY_COMPLETION") == 1) {
         p.grab = window->contentItem()->grabToImage();
         if (!p.grab) { fail("result grab unavailable"); return; }
         connect(p.grab.data(), &QQuickItemGrabResult::ready, this, [this] {
-            if (!p.grab->saveToFile(m_output + ".png")) { QCoreApplication::exit(908); return; }
+            if (!p.grab->saveToFile(m_output + ".png")) { finishSmoke(908); return; }
             p.grab.clear(); p.stage = -1;
             std::fprintf(stderr, "PASS: mkdir entry completion real Enter preserves intended focus and published identity\n");
-            QCoreApplication::exit(0);
+            finishSmoke(0);
         });
         return;
     }

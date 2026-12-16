@@ -32,7 +32,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CREATE_FILE") == 1) {
             << "focus" << window->activeFocusItem() << "busy" << model->property("busy")
             << "creating" << model->property("creatingDirectory") << "error" << model->property("creationError")
             << "newFileMode" << (view ? view->property("newFileMode") : QVariant());
-        p.stage = -1; QCoreApplication::exit(914);
+        p.stage = -1; finishSmoke(914);
     };
     if (p.deadline.elapsed() > 30000) { fail("deadline"); return; }
     if (!view || !editor || !field) { fail("missing real editor controls"); return; }
@@ -169,9 +169,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CREATE_FILE") == 1) {
         p.grab = window->contentItem()->grabToImage();
         if (!p.grab) { fail("capture unavailable"); return; }
         connect(p.grab.data(), &QQuickItemGrabResult::ready, this, [this] {
-            if (!p.grab->saveToFile(m_output + ".png")) { QCoreApplication::exit(914); return; }
+            if (!p.grab->saveToFile(m_output + ".png")) { finishSmoke(914); return; }
             p.grab.clear(); p.stage = -1;
-            std::fprintf(stderr, "PASS: create-file actual input and fresh selected identity\n"); QCoreApplication::exit(0);
+            std::fprintf(stderr, "PASS: create-file actual input and fresh selected identity\n"); finishSmoke(0);
         });
         return;
     }

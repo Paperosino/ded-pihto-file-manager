@@ -105,12 +105,12 @@ try:
         assert f"PASS actual GUI Cut visuals mode {mode} " in log, log[-5000:]
         fixture_check((frames / f"cut-{mode}.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
     assert "hics-fm-qml:" not in log and "hics-fm-app: GUI exited" not in log, log[-5000:]
-    assert source.read_bytes() == expected, "Cut/Escape changed source bytes"
-    assert (source.stat().st_dev, source.stat().st_ino) == source_identity, "Cut/Escape replaced source"
+    fixture_check(source.read_bytes() == expected, invariant="Cut/Escape changed source bytes")
+    fixture_check((source.stat().st_dev, source.stat().st_ino) == source_identity, invariant="Cut/Escape replaced source")
     journal = output / "state/hics-fm/undo.jsonl"
     if journal.exists():
         events = [json.loads(line) for line in journal.read_text().splitlines()]
-        assert not any(event.get("k") == "op.begin" for event in events), "Cut/Escape unexpectedly began a file operation"
+        fixture_check(not any(event.get("k") == "op.begin" for event in events), invariant="Cut/Escape unexpectedly began a file operation")
     result["status"] = "passed"
     print("PASS actual GUI Cut visuals five modes, Escape, exact URI downgrade and untouched source")
 except BaseException:

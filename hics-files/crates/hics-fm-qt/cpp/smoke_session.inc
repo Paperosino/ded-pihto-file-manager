@@ -15,7 +15,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETURN_MODE")) {
                    << model->property("location") << model->property("selectionLeadUri")
                    << (pane ? pane->property("currentIndex") : QVariant())
                    << (pane ? pane->property(horizontal ? "contentX" : "contentY") : QVariant());
-        QCoreApplication::exit(422);
+        finishSmoke(422);
     };
     if (!QDir::homePath().startsWith("/var/tmp/dpfm/") || !QFile::exists(QDir::homePath() + "/../view-state-fixture")) {
         fail("uncontrolled fixture"); return;
@@ -87,7 +87,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETURN_MODE")) {
             fail("selection, cursor or scroll offset"); return;
         }
         qInfo() << "PASS 16-directory return" << mode << anchorRow << offset << lead;
-        if (mode != "icons") { QCoreApplication::exit(0); return; }
+        if (mode != "icons") { finishSmoke(0); return; }
         initialZoom = view->property("zoomLevel").toInt();
         const auto position = pane->mapToScene(QPointF(36,36));
         pointerRow = eval("indexAt(contentX+36,contentY+36)").toInt();
@@ -106,7 +106,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RETURN_MODE")) {
         fail("pointer anchor lost during grid zoom"); return;
     }
     qInfo() << "PASS grid pointer anchor" << pointerRow << "keyboard cursor 8";
-    QCoreApplication::exit(0);
+    finishSmoke(0);
     return;
 }
 if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RESTORE_PATHS")) {
@@ -122,7 +122,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RESTORE_PATHS")) {
         qWarning() << "restore paths" << phase << stage << reason << model->property("location")
                    << (right ? right->property("location") : QVariant())
                    << (notice ? notice->property("text") : QVariant());
-        QCoreApplication::exit(420);
+        finishSmoke(420);
     };
     if (!QDir::homePath().startsWith("/var/tmp/dpfm/") || !QFile::exists(QDir::homePath() + "/../view-state-fixture")) {
         fail("uncontrolled fixture"); return;
@@ -159,7 +159,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_RESTORE_PATHS")) {
     if (!m_grab) { fail("capture"); return; }
     connect(m_grab.data(), &QQuickItemGrabResult::ready, this, [this] {
         qInfo() << "PASS restored pane locations";
-        QCoreApplication::exit(m_grab->saveToFile(m_output) ? 0 : 421);
+        finishSmoke(m_grab->saveToFile(m_output) ? 0 : 421);
     });
     return;
 }
@@ -169,7 +169,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_WINDOW_SIZE")) {
     const auto fail = [&](const char* reason) {
         qWarning() << "window size" << phase << stage << reason << window->size()
                    << window->visibility() << window->screen()->availableSize();
-        QCoreApplication::exit(419);
+        finishSmoke(419);
     };
     if (!QDir::homePath().startsWith("/var/tmp/dpfm/") || !QFile::exists(QDir::homePath() + "/../view-state-fixture")) {
         fail("uncontrolled fixture"); return;
@@ -206,7 +206,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_WINDOW_SIZE")) {
         }
     }
     qInfo() << "PASS client dimensions" << phase << window->size() << window->visibility();
-    QCoreApplication::exit(0);
+    finishSmoke(0);
     return;
 }
 if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_DEGRADED")) {
@@ -220,14 +220,14 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_DEGRADED")) {
     const auto expected = qEnvironmentVariable("HICS_FM_SMOKE_DEGRADED");
     if (model->property("location").toString() != expected || !model->property("error").toString().isEmpty()) {
         qWarning() << "bad startup directory" << model->property("location") << model->property("error");
-        QCoreApplication::exit(416);
+        finishSmoke(416);
         return;
     }
     capturing = true;
     m_grab = window->contentItem()->grabToImage();
-    if (!m_grab) { QCoreApplication::exit(417); return; }
+    if (!m_grab) { finishSmoke(417); return; }
     connect(m_grab.data(), &QQuickItemGrabResult::ready, this, [this] {
-        QCoreApplication::exit(m_grab->saveToFile(m_output) ? 0 : 418);
+        finishSmoke(m_grab->saveToFile(m_output) ? 0 : 418);
     });
     return;
 }
@@ -245,7 +245,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_SESSION")) {
                    << (view ? view->property("mode") : QVariant())
                    << (right ? right->property("location") : QVariant())
                    << (other ? other->property("mode") : QVariant());
-        QCoreApplication::exit(412); return;
+        finishSmoke(412); return;
     }
     QTimer::singleShot(35, this, &SmokeProbe::check);
     if (!view || model->property("busy").toBool() || model->property("count").toInt() != 3) return;
@@ -257,7 +257,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_SESSION")) {
             && QMetaObject::invokeMethod(item, "triggered");
     };
     if (!restore && stage == 0) {
-        if (!choose(view, "tree", "defaultViewAction")) { QCoreApplication::exit(413); return; }
+        if (!choose(view, "tree", "defaultViewAction")) { finishSmoke(413); return; }
         root->setProperty("splitOpen", true);
         stage = 1; return;
     }
@@ -272,7 +272,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_SESSION")) {
     if (!tree || view->property("mode").toString() != "tree") return;
     if (!restore && stage == 2) {
         root->setProperty("secondaryActive", true);
-        if (!choose(other, "icons", "folderViewAction")) { QCoreApplication::exit(414); return; }
+        if (!choose(other, "icons", "folderViewAction")) { finishSmoke(414); return; }
         root->setProperty("secondaryActive", false);
         view->forceActiveFocus();
         QQuickItem* row = nullptr;
@@ -295,11 +295,11 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_SESSION")) {
     stage = 9;
     m_grab = window->contentItem()->grabToImage();
     connect(m_grab.data(), &QQuickItemGrabResult::ready, this, [this,root,restore] {
-        if (!m_grab->saveToFile(m_output)) { QCoreApplication::exit(415);return; }
+        if (!m_grab->saveToFile(m_output)) { finishSmoke(415);return; }
         if (restore) root->setProperty("splitOpen",false);
         qInfo() << "PASS pane session" << restore;
         if (!restore && qEnvironmentVariableIsSet("HICS_FM_SMOKE_WAIT_SIGNAL")) return;
-        QCoreApplication::exit(0);
+        finishSmoke(0);
     });
     return;
 }

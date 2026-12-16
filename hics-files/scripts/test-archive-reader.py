@@ -98,7 +98,7 @@ with tempfile.TemporaryDirectory(prefix="fm-archives-") as temp:
     print("PASS archive reader rejects traversal in member names and decoded URIs")
     before = Path("/proc/self/mountinfo").read_bytes()
     path.write_bytes(archive([]))
-    assert listing(base) == [], "empty ZIP"
+    fixture_check(listing(base) == [], invariant="empty ZIP")
     path.write_bytes(archive(((f"n{i}", PAYLOAD) for i in range(10_000)),
                              b"x" * 65000 + b"PK\x05\x06" + b"y" * 531))
     rows = listing(base)
@@ -133,7 +133,7 @@ with tempfile.TemporaryDirectory(prefix="fm-archives-") as temp:
     with zipfile.ZipFile(path, "w", allowZip64=True) as writer:
         for i in range(65_536):
             writer.writestr(str(i), b"")
-    assert len(invoke("list", base).splitlines()) == 65_536, "ZIP64 count"
+    fixture_check(len(invoke("list", base).splitlines()) == 65_536, invariant="ZIP64 count")
     with path.open("wb") as disk, zipfile.ZipFile(disk, "w", allowZip64=True) as writer:
         writer.writestr("first", b"")
         writer.start_dir = (1 << 32) + 32

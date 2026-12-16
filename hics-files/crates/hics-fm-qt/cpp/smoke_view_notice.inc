@@ -12,7 +12,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_NOTICE") == 1) {
     QTimer::singleShot(16, this, &SmokeProbe::check);
     auto fail = [&](const char* why) {
         std::fprintf(stderr, "view-notice stage=%d: %s\n", stage, why);
-        stage = -2; QCoreApplication::exit(895);
+        stage = -2; finishSmoke(895);
     };
     if (stage == -2) return;
     if (lifetime.elapsed() > 20000) { fail("20s deadline"); return; }
@@ -23,7 +23,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_NOTICE") == 1) {
     if (stage == -1) return; // One outstanding grab, shared SmokeProbe owner.
     if (stage == 12) {
         std::fprintf(stderr, "PASS: view-notice details and active-pane folder navigation\n");
-        stage = -2; QCoreApplication::exit(0); return;
+        stage = -2; finishSmoke(0); return;
     }
     const QString home = QDir::cleanPath(qEnvironmentVariable("HOME"));
     if (!home.startsWith("/var/tmp/dpfm/") || !QFileInfo::exists(home + "/../view-state-fixture")) {
@@ -124,7 +124,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_NOTICE") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, suffix, next] {
             const bool ok = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + suffix);
             m_copyJobGrab.clear();
-            if (!ok) { stage = -2; QCoreApplication::exit(896); return; }
+            if (!ok) { stage = -2; finishSmoke(896); return; }
             stage = next;
         });
     };

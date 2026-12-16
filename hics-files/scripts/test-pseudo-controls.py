@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory() as work:
     rcc = Path(QLibraryInfo.path(QLibraryInfo.LibraryExecutablesPath)) / "rcc"
     asset = base / "fonts.rcc"
     subprocess.run([rcc, "--binary", qrc, "-o", asset], check=True)
-    assert QResource.registerResource(str(asset)), "cannot load the product fonts"
+    fixture_check(QResource.registerResource(str(asset)), invariant="cannot load the product fonts")
     engine = QQmlApplicationEngine()
     issues = []
     engine.warnings.connect(lambda warnings: issues.extend(w.toString() for w in warnings))
@@ -96,12 +96,12 @@ Window {
             assert expanded and expanded != source, (context, source)
             window.setProperty("caption", expanded)
             app.processEvents()
-            assert not window.grabWindow().isNull(), "no rendered frame"
+            fixture_check(not window.grabWindow().isNull(), invariant="no rendered frame")
             assert window.property("rendered"), (context, source, "label missing or not laid out")
             assert not window.property("clipped"), (context, source, expanded, width, size)
     # Negative control: a clipped wrapped button must not produce a false pass.
     window.setHeight(1)
     app.processEvents()
-    assert window.property("clipped"), "one-pixel viewport incorrectly accepted"
+    fixture_check(window.property("clipped"), invariant="one-pixel viewport incorrectly accepted")
     assert not issues, issues
     print("PASS", len(labels), "pseudolocalized button captions at two font sizes")

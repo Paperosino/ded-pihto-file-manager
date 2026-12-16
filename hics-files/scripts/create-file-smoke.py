@@ -90,10 +90,10 @@ try:
                     checkpoint = case / 'frame.cancel-ready'
                     while not checkpoint.exists() and process.poll() is None and time.monotonic() < deadline:
                         time.sleep(0.02)  # Bounded observation tick; the file is the synchronization barrier.
-                    assert checkpoint.exists(), 'application did not publish cancellation checkpoint'
-                    assert inventory(home) == before, 'Escape changed namespace, bytes or identity'
+                    fixture_check(checkpoint.exists(), invariant='application did not publish cancellation checkpoint')
+                    fixture_check(inventory(home) == before, invariant='Escape changed namespace, bytes or identity')
                     journal = private['state'] / 'hics-fm/undo.jsonl'
-                    assert not journal.exists() or journal.read_bytes() == b'', 'Escape wrote undo records'
+                    fixture_check(not journal.exists() or journal.read_bytes() == b'', invariant='Escape wrote undo records')
                     (case / 'frame.cancel-continue').write_text('independent cancellation oracle passed\n')
                 returncode = process.wait(timeout=40)
             finally:

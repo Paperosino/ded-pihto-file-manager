@@ -143,7 +143,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             expect_equal(victim.stat().st_nlink, 2, case="hardlink setup")
         else:
             subprocess.run(["cp", "--reflink=always", "--", victim, survivor], check=True, timeout=10)
-            assert not victim.samefile(survivor), "clone must have its own inode"
+            fixture_check(not victim.samefile(survivor), invariant="clone must have its own inode")
     undo_move = os.environ.get("HICS_FM_TEST_MOVE_UNDO", "")
     move_probe = os.environ.get("HICS_FM_SMOKE_MOVE") == "1"
     report_probe = os.environ.get("HICS_FM_SMOKE_COPY_REPORT") == "1"
@@ -815,15 +815,15 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert status == 0, f"Weston failed ({status}): {native_log[-4000:]}"
         assert app_result.exists() and json.loads(app_result.read_text())["returncode"] == 0, native_log[-4000:]
         if args.standalone:
-            assert not (private / "state/hics/scheme.json").exists(), "unexpected shell palette"
-            assert not (private / "config/hics").exists(), "unexpected shell settings"
+            fixture_check(not (private / "state/hics/scheme.json").exists(), invariant="unexpected shell palette")
+            fixture_check(not (private / "config/hics").exists(), invariant="unexpected shell settings")
             fixture_check(not (private / "absent-session-bus").exists())
             print("PASS standalone Wayland with no shell configuration, session bus or X11 display")
         else:
             for marker in ("PASS real pointer hover:", "PASS live timer:", "PASS live resume:"):
                 assert marker in native_log, native_log[-4000:]
         assert "hics-fm-qml:" not in native_log and "hics-fm-app: GUI exited" not in native_log, native_log[-4000:]
-        assert output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "native app did not save PNG"
+        fixture_check(output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), invariant="native app did not save PNG")
         result = subprocess.CompletedProcess([], 0, "", native_log)
     else:
         if environment.get("HICS_FM_SMOKE_COLLATION") == "ties":
@@ -873,7 +873,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert actual == [("0", "1024"), ("1024", "1024"), ("2048", "257")], actual
         print("PASS: ordered GUI thread publication 1024 + 1024 + 257 and missing directory sizes")
     if environment.get("HICS_FM_SMOKE_HEADER_HORIZONTAL") == "1":
-        assert environment.get("HICS_FM_SMOKE_HEADER_GEOMETRY") == "1", "horizontal probe requires header geometry"
+        fixture_check(environment.get("HICS_FM_SMOKE_HEADER_GEOMETRY") == "1", invariant="horizontal probe requires header geometry")
         assert "PASS: narrow split640 retains live filenames; real horizontal scrollbar mouse drag" in result.stderr, result.stderr
         assert "PASS: narrow scrolled split header corner plates" in result.stderr, result.stderr
         fixture_check(Path(str(output) + ".horizontal.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
@@ -959,9 +959,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             target = home / target_relative
             source = home / 'file2.txt' if from_primary else home / folder_name / 'right' / 'right-note.txt'
             copied = actual_inventory.pop(target_relative)
-            assert actual_inventory == original_selection_inventory, 'copy changed original fixture objects'
+            fixture_check(actual_inventory == original_selection_inventory, invariant='copy changed original fixture objects')
             fixture_check(copied[1] == source.read_bytes() == (b'second file' if from_primary else b'right pane data'))
-            assert copied[0] != source.stat().st_ino, 'copy must not move or hard-link its source'
+            fixture_check(copied[0] != source.stat().st_ino, invariant='copy must not move or hard-link its source')
             records = [json.loads(line) for line in journal.read_text().splitlines()]
             expect_equal([r['k'] for r in records], ['op.begin', 'step.done', 'op.commit'], case=args.output.name)
             expect_equal(len({r['op'] for r in records}), 1, case=args.output.name)
@@ -972,8 +972,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             expect_equal(records[2]['items'], 1, case=args.output.name)
             print('PASS: active-pane copy preserves every original byte/inode; new target and terminal journal match disk')
         else:
-            assert actual_inventory == original_selection_inventory, 'selection/dialog scenario mutated fixture files'
-            assert not journal.exists() or not journal.read_bytes(), 'selection/dialog scenario started a namespace job'
+            fixture_check(actual_inventory == original_selection_inventory, invariant='selection/dialog scenario mutated fixture files')
+            fixture_check(not journal.exists() or not journal.read_bytes(), invariant='selection/dialog scenario started a namespace job')
             print('PASS: shared selection disk inventory, file bytes/inodes and empty mutation journal')
     if selection_context_probe:
         for suffix in ('.retained.png', '.filter-menu.png'):
@@ -984,10 +984,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         for state in ('icons', 'list', 'columns', 'gallery', 'tree', 'hover', 'focus', 'pressed'):
             fixture_check(Path(str(args.output) + '.menu-' + state + '.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
     if environment.get("HICS_FM_SMOKE_COLUMNS_CLOSE") == "1" or environment.get("HICS_FM_SMOKE_COLUMNS_CLOSE_LOADING") == "1":
-        assert columns_stress, "controlled close requires the depth fixture"
+        fixture_check(columns_stress, invariant="controlled close requires the depth fixture")
         journal = private / "state/hics-fm/undo.jsonl"
         fixture_check(not journal.exists() or not journal.read_bytes())
-        assert not output.exists(), "controlled close must precede generic capture"
+        fixture_check(not output.exists(), invariant="controlled close must precede generic capture")
         print("PASS: real window close, clean process shutdown and no namespace job; loading=" + str(environment.get("HICS_FM_SMOKE_COLUMNS_CLOSE_LOADING") == "1"))
         raise SystemExit(0)
     if transfer_figure:
@@ -1021,9 +1021,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert modes == expected_modes, f"properties journal expected {expected_modes}, got {modes}"
 
         assert changed == "640", f"the file is {changed}, the typed mode was 640"
-        assert symbolic(home / "file10.txt")[3] != "s", "set-user-ID survived the explicit removal"
+        fixture_check(symbolic(home / "file10.txt")[3] != "s", invariant="set-user-ID survived the explicit removal")
         # REQ-META-047: the link was offered a bit and the change must not have reached it.
-        assert octal(home / "link.txt") == "777", "the symlink's own mode changed"
+        fixture_check(octal(home / "link.txt") == "777", invariant="the symlink's own mode changed")
         fixture_check((home / "link.txt").is_symlink() and os.readlink(home / "link.txt") == "file10.txt")
         print("PASS: permissions editor changed file10.txt to 0640 and removed the special bit, "
               "left the symbolic link at 0777 and still pointing at file10.txt")
@@ -1101,6 +1101,17 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print("PASS: malformed saved report shows GUI error, preserves empty state and permits actual retry after private fixture repair")
 
         print("PASS: actual saved complete report accessible after copy dialog close/reset, private mode and schema")
+    if os.environ.get("HICS_FM_SMOKE_SPLIT") == "1":
+        fixture_check("PASS: a second panel opens independently", "in", result.stderr)
+        payloads = {"file2.txt": b"second file", "file10.txt": b"#!/bin/sh\n"}
+        children = list((home / "folder").iterdir())
+        expect_equal(len(children), 1, case="split destination count")
+        moved = children[0]
+        assert moved.name in payloads and not moved.is_symlink(), moved
+        expect_equal(moved.read_bytes(), payloads.pop(moved.name), case="split moved bytes")
+        fixture_check(moved.name, "not in", os.listdir(home))
+        for name, data in payloads.items():
+            expect_equal((home / name).read_bytes(), data, case="split preserved sibling")
     if "hics-fm-qml:" in result.stderr:
         raise SystemExit(f"QML warnings in GUI smoke:\n{result.stderr}")
     if not output.exists() or output.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
@@ -1108,7 +1119,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if journal_before is not None:
         if retained_probe:
             after = journal_path.read_bytes()
-            assert after.startswith(journal_before), "retained journal prefix changed"
+            fixture_check(after.startswith(journal_before), invariant="retained journal prefix changed")
             appended = [json.loads(line) for line in after[len(journal_before):].splitlines()]
             assert len(appended) == 1 and appended[0]["k"] == "op.reviewed" and appended[0]["op"] == environment["HICS_FM_TEST_RETAINED_OP"], appended
             for payload, identity, sentinel, contents, sentinel_identity in retained_payloads:
@@ -1120,12 +1131,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             fixture_check(all(not path.exists() for path in retained_absent))
             print("PASS: synthetic retained journal GUI review appends exactly one review; all 51 real payloads remain intact")
         elif args.journal_fixture in ("reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings"):
-            assert journal_path.read_bytes().startswith(journal_before), "reviewed history was rewritten"
+            fixture_check(journal_path.read_bytes().startswith(journal_before), invariant="reviewed history was rewritten")
             print("PASS: journal history preserved and subsequent actual GUI mutations allowed")
         else:
-            assert journal_path.read_bytes() == journal_before, "recovery evidence was changed"
+            fixture_check(journal_path.read_bytes() == journal_before, invariant="recovery evidence was changed")
             print(f"PASS: {args.journal_fixture} journal blocked GUI mutation and preserved original bytes")
-        assert not (home / "must-not-exist").exists(), "review changed the uncertain filesystem target"
+        fixture_check(not (home / "must-not-exist").exists(), invariant="review changed the uncertain filesystem target")
         if environment.get("HICS_FM_TEST_HISTORY_TITLE"):
             reviewed_records = [json.loads(line) for line in journal_path.read_text().splitlines()]
             fixture_check(reviewed_records[1]["k"] == "op.reviewed" and reviewed_records[1]["op"] == seed["op"])
@@ -1156,13 +1167,13 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             expect_equal((inspected / "kept").read_bytes(), expected_contents, case=args.output.name)
             print("PASS: directory metadata recovery/warning UI preserves existing directory attributes and contents")
         elif args.journal_fixture == "warnings":
-            assert warning_target.read_bytes() == warning_source.read_bytes() == b"complete copy data", "warning inspection changed copied data"
+            fixture_check(warning_target.read_bytes() == warning_source.read_bytes() == b"complete copy data", invariant="warning inspection changed copied data")
     if environment.get("HICS_FM_SMOKE_MKDIR") == "1" or environment.get("HICS_FM_SMOKE_RENAME") == "1" or environment.get("HICS_FM_SMOKE_COPY_JOB") == "1" or raw_rename:
         if environment.get("HICS_FM_SMOKE_MKDIR") == "1" and environment.get("HICS_FM_SMOKE_MKDIR_BACKGROUND") == "1":
             log = result.stdout + result.stderr
             assert "PASS: background menu Create folder real early draft survives exit and next frame, Escape submits nothing" in log, log
             assert "mkdir background baseline during visible menu exit" in log, log
-            assert not os.path.lexists(home / "background-draft"), "canceled background draft created a namespace entry"
+            fixture_check(not os.path.lexists(home / "background-draft"), invariant="canceled background draft created a namespace entry")
         journal = private / "state/hics-fm/undo.jsonl"
         records = [json.loads(line) for line in journal.read_text().splitlines()]
         pending = set()
@@ -1171,12 +1182,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
                 fixture_check(event["op"], 'not in', pending)
                 pending.add(event["op"])
                 if event["kind"] == "rename":
-                    assert event.get("observed"), "rename begin lacks source observation"
+                    fixture_check(event.get("observed"), invariant="rename begin lacks source observation")
             elif event["k"] == "step.done":
-                assert event.get("observed"), "successful step lacks target observation"
+                fixture_check(event.get("observed"), invariant="successful step lacks target observation")
             elif event["k"] in ("op.commit", "op.abort", "op.reviewed"):
                 pending.remove(event["op"])
-        assert not pending, "GUI exit left an unconfirmed mutation"
+        fixture_check(not pending, invariant="GUI exit left an unconfirmed mutation")
         expected = (5 if environment.get("HICS_FM_SMOKE_MKDIR") == "1" else 0) + (8 if environment.get("HICS_FM_SMOKE_RENAME") == "1" else 0)
         if raw_rename:
             expected += 3
@@ -1223,9 +1234,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             conflicts = {event["op"] for event in records if event["k"] == "op.begin" and event["kind"] == "mkdir" and event["target"] == (home / "folder/occupied").as_uri()}
             expect_equal(len(conflicts), 1, case=args.output.name)
             expect_equal(sum(event["k"] == "op.abort" and event["op"] in conflicts for event in records), 1, case=args.output.name)
-            assert len(mkdir_ids) == 1, "destination mkdir did not persist exactly one operation"
+            fixture_check(len(mkdir_ids) == 1, invariant="destination mkdir did not persist exactly one operation")
             expect_equal(sum(event["k"] == "op.commit" and event["op"] in mkdir_ids for event in records), 1, case=args.output.name)
-            assert all(".." not in event.get("target", "").split("/") for event in records if event["k"] == "op.begin" and event["kind"] == "mkdir"), "invalid '..' input started a mutation"
+            fixture_check(all(".." not in event.get("target", "").split("/") for event in records if event["k"] == "op.begin" and event["kind"] == "mkdir"), invariant="invalid '..' input started a mutation")
         copy_ids = {event["op"] for event in records if event["k"] == "op.begin" and event["kind"] == "copy" and event["source"] in sources}
         rename_copy = environment.get("HICS_FM_SMOKE_COPY_RENAME") == "1"
         expect_equal(sum(event["k"] == "op.commit" and event["op"] in copy_ids for event in records), (500 if long_copy else len(sources) * (2 if rename_copy else 1)), case=args.output.name)
@@ -1259,9 +1270,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             print("PASS: real QML copy job recursively copies injected captured directory/link fixtures, preserves new hardlink group, refuses existing roots")
         if args.copy_reflink:
             begins = [e for e in records if e["k"] == "op.begin" and e["kind"] == "copy"]
-            assert len(begins) >= 2, "expected at least two journaled file copies"
+            fixture_check(len(begins) >= 2, invariant="expected at least two journaled file copies")
             if tree_probe:
-                assert any(e in tree_begins for e in begins), "missing recursive copy policy"
+                fixture_check(any(e in tree_begins for e in begins), invariant="missing recursive copy policy")
             for event in begins:
                 expect_equal(event["copy"]["reflink"], args.copy_reflink == "true", case=event["op"])
             (copy_target / "file2.txt").write_bytes(b"edited")
@@ -1306,7 +1317,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print("PASS: occupied original preserved and alternative restored after explicit action")
     removed = -1 if restore_probe else 2 if trash_probe and not trash_undo else 1 if move_probe or os.environ.get("HICS_FM_SMOKE_FILTER_RETAIN") == "1" else 0
     if os.environ.get("HICS_FM_SMOKE_FILTER_RETAIN") == "1":
-        assert not (home / "file2.txt").exists(), "the owned hidden-deletion fixture must be removed"
+        fixture_check(not (home / "file2.txt").exists(), invariant="the owned hidden-deletion fixture must be removed")
         fixture_check((home / "file10.txt").is_file() and (home / folder_name).is_dir())
     if undo_move:
         original = home / "file2.txt"
@@ -1326,7 +1337,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         expected_links = "2" if hardlink_move else os.environ.get("HICS_FM_TEST_MOVE_EXPECT_LINKS", "").strip()
         if expected_links:
             # The whole directory left the home: it must not be there any more.
-            assert not (home / folder_name).exists(), "the moved directory must leave the home"
+            fixture_check(not (home / folder_name).exists(), invariant="the moved directory must leave the home")
         else:
             moved = sorted(p.name for p in (home / folder_name).iterdir())
             assert moved, f"the moved object must exist in the destination, found {moved}"
@@ -1345,7 +1356,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             )
         if not expected_links:
             # The file-move fixture moves one of the two files out of the home.
-            assert not (home / "file10.txt").exists() or not (home / "file2.txt").exists(), "one file must have left"
+            fixture_check(not (home / "file10.txt").exists() or not (home / "file2.txt").exists(), invariant="one file must have left")
     # The trash probe must leave the freedesktop trash exactly as the flow describes:
     # one file inside Trash/files with a matching .trashinfo, and nothing else removed.
     if trash_probe and not trash_undo:
@@ -1363,8 +1374,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             body = (trash_root / "info" / "file2.txt.trashinfo").read_text()
             assert body.startswith("[Trash Info]\n"), body
             assert f"Path={home}/file2.txt" in body, body
-        assert not (home / "file2.txt").exists(), "trashed file must no longer be in the fixture home"
-        assert not (home / "file10.txt").exists(), "permanently deleted file must be gone"
+        fixture_check(not (home / "file2.txt").exists(), invariant="trashed file must no longer be in the fixture home")
+        fixture_check(not (home / "file10.txt").exists(), invariant="permanently deleted file must be gone")
         journal = private / "state/hics-fm/undo.jsonl"
         events = [json.loads(line) for line in journal.read_bytes().splitlines()]
         deletes = [e for e in events if e.get("kind") == "delete_permanent"]
@@ -1388,21 +1399,21 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             expect_equal(sequence[-1]["bytes"], 0, case="no credited reclaimed bytes")
             print("PASS retained shared file after deletion", args.shared_delete)
         print("PASS: confirmed permanent deletion recorded without inverse authority")
-        assert (home / folder_name).is_dir(), "the folder must be untouched"
+        fixture_check((home / folder_name).is_dir(), invariant="the folder must be untouched")
     if environment.get("HICS_FM_SMOKE_COLUMNS") == "1":
         expect_equal((home / folder_name / "nested/leaf.txt").read_text(), "column leaf", case=args.output.name)
         journal = private / "state/hics-fm/undo.jsonl"
-        assert not journal.exists() or not journal.read_bytes(), "navigation/selection/cancel created mutation records"
+        fixture_check(not journal.exists() or not journal.read_bytes(), invariant="navigation/selection/cancel created mutation records")
         expect_equal(Path(str(output) + ".columns.png").read_bytes()[:8], b"\x89PNG\r\n\x1a\n", case=args.output.name)
         print("PASS: real Miller column navigation, active-source copy dialog/cancel, cached return and selection-preserving view switch")
     if mime_probe:
         # Independent oracle: the fixture really is an extensionless PNG on disk, so the
         # row type the application printed cannot have come from a name suffix.
         fixture = home / "hdr"
-        assert fixture.name.find(".") < 0, "MIME fixture name must have no extension"
-        assert fixture.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", "MIME fixture is not a PNG"
+        fixture_check(fixture.name.find(".") < 0, invariant="MIME fixture name must have no extension")
+        fixture_check(fixture.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", invariant="MIME fixture is not a PNG")
         frame = Path(str(output) + ".mime.png")
-        assert frame.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", "MIME probe did not save its frame"
+        fixture_check(frame.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", invariant="MIME probe did not save its frame")
         print(f"PASS: extensionless PNG shows content MIME image/png in the Type column; frame {frame}")
     print(f"PASS: actual QML root, {int(environment['HICS_FM_EXPECTED_ROWS']) + int(refresh_probe) - removed} directory rows, frame saved to {output}")
     if copy_guard_probe:
@@ -1410,13 +1421,13 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         fixture_check(not (home / "copy-guard-original.saved").exists())
         expect_equal(list((home / "folder").iterdir()), [], case=args.output.name)
         journal = private / "state/hics-fm/undo.jsonl"
-        assert not journal.exists() or journal.read_bytes() == b"", "stale source copy wrote mutation records"
+        fixture_check(not journal.exists() or journal.read_bytes() == b"", invariant="stale source copy wrote mutation records")
         print("PASS: frozen selection identity rejects replacement with main watcher stopped; no target/mutation records and both objects preserved")
     if guard_probe:
         expect_equal((home / "file2.txt").read_bytes(), b"second file", case=args.output.name)
         fixture_check(not (home / "guard-original.saved").exists() and not (home / "guard-denied.txt").exists())
         journal = private / "state/hics-fm/undo.jsonl"
-        assert not journal.exists() or journal.read_bytes() == b"", "stale selection wrote journal mutation records"
+        fixture_check(not journal.exists() or journal.read_bytes() == b"", invariant="stale selection wrote journal mutation records")
         print("PASS: stale captured rename source refused with watcher stopped; draft/focus/data preserved and no mutation records")
     if raw_rename:
         original = os.fsencode(home) + b"/raw-\xff.txt"
@@ -1434,7 +1445,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             expect_equal(source.read(11), b"second file", case=args.output.name)
         fixture_check(not list((home / "folder").iterdir()))
         journal = private / "state/hics-fm/undo.jsonl"
-        assert not journal.exists() or journal.read_bytes() == b"", "space confirmation started a mutation"
+        fixture_check(not journal.exists() or journal.read_bytes() == b"", invariant="space confirmation started a mutation")
         print("PASS: actual sparse-file space warning, cancellation without mutation/source changes")
     for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_ACL", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_BAND", "HICS_FM_SMOKE_PERMISSIONS", "HICS_FM_SMOKE_A11Y"):
         if environment.get(flag) == "1":

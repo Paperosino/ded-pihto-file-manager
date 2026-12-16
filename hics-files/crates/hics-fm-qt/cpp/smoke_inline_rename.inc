@@ -17,7 +17,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
     QTimer::singleShot(24, this, &SmokeProbe::check);
     auto fail = [&](const char* why) {
         std::fprintf(stderr, "inline-rename stage=%d wheels=%d: %s\n", stage, wheels, why);
-        stage = -1; QCoreApplication::exit(905);
+        stage = -1; finishSmoke(905);
     };
     if (stage < 0) return;
     if (deadline.elapsed() > 35000) { fail("own deadline"); return; }
@@ -43,7 +43,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, path, nextStage] {
             const bool saved = m_copyJobGrab->saveToFile(path);
             m_copyJobGrab.clear();
-            if (!saved) { stage = -1; QCoreApplication::exit(906); return; }
+            if (!saved) { stage = -1; finishSmoke(906); return; }
             stage = nextStage;
         });
     };
@@ -359,7 +359,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         stage = -1;
         std::fprintf(stderr, "PASS: persistent inline rename view=%s real F2/wheel/refresh/return/%s\n",
             qPrintable(mode), mode == "tree" ? "mouse-confirm" : "Enter");
-        QCoreApplication::exit(0); return;
+        finishSmoke(0); return;
     }
     return;
 }

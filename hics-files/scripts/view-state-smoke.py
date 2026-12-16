@@ -152,7 +152,7 @@ if a.degraded:
             env.pop(key)
     try:
         subprocess.run([binary, '--smoke-test'], env=env, check=True, timeout=15)
-        assert (output/'launch.png').stat().st_size > 1000, 'missing startup frame'
+        fixture_check((output/'launch.png').stat().st_size > 1000, invariant='missing startup frame')
         print('PASS degraded', a.degraded)
     finally:
         home.chmod(0o700)
@@ -259,12 +259,12 @@ try:
     assert document['views'][home.as_uri()]['widths'][1] == 137, document
     committed = config.read_bytes()
     run('read', 'read-new-process')
-    assert config.read_bytes() == committed, 'read-only process rewrote preferences'
+    fixture_check(config.read_bytes() == committed, invariant='read-only process rewrote preferences')
     corrupt = b'{this must remain byte-identical\n'
     config.write_bytes(corrupt)
     log = run('write', 'corrupt-source-exit', notice=True)
     assert 'preference persistence disabled' in log, log
-    assert config.read_bytes() == corrupt, 'failed initialization overwrote original file'
+    fixture_check(config.read_bytes() == corrupt, invariant='failed initialization overwrote original file')
     config.write_bytes(committed)  # fixture recovery only; never a product repair claim
     run('read', 'read-after-fixture-recovery')
     expect_equal(config.read_bytes(), committed, case=a.output.name)
@@ -280,14 +280,14 @@ try:
         config.write_bytes(source)
         log = run('write', label, notice=True)
         assert 'preference persistence disabled' in log, (label, log)
-        assert 'private-config-value' not in log, 'startup diagnostic exposed configuration content'
+        fixture_check('private-config-value' not in log, invariant='startup diagnostic exposed configuration content')
         assert config.read_bytes() == source, label+' was overwritten after failed initialization'
-        assert sorted(p.name for p in config.parent.iterdir()) == ['views.json'], 'rejected source left extra files'
+        fixture_check(sorted(p.name for p in config.parent.iterdir()) == ['views.json'], invariant='rejected source left extra files')
     preserved = config.read_bytes()
     run_notice('notice-primary')
-    assert config.read_bytes() == preserved, 'notice interaction changed original config'
+    fixture_check(config.read_bytes() == preserved, invariant='notice interaction changed original config')
     run_notice('notice-secondary', split=True)
-    assert config.read_bytes() == preserved, 'secondary notice action changed original config'
+    fixture_check(config.read_bytes() == preserved, invariant='secondary notice action changed original config')
     unknown_root = {'array': [1, None, {'x': True}], 'text': 'future value', 'counter': (1 << 100) + 1}
     unknown_state = {'widths': [0, 190, 0, 0], 'zoom': 16, 'mode': 'future-nested-mode'}
     document['future-root'] = unknown_root

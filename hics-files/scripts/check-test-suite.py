@@ -205,6 +205,19 @@ def ambiguous_absence(text: str):
         yield code.count("\n", 0, match.start()) + 1
 
 
+def native_exit_errors(path: pathlib.Path, source: str) -> list[str]:
+    """A raw Qt exit loses the call site when several probes reuse one code."""
+    if path.name == "application.cpp":
+        prefix, marker, source = source.partition("void SmokeProbe::check()")
+        if not marker:
+            return [f"{path.name}: missing SmokeProbe::check boundary"]
+        offset = prefix.count("\n")
+    else:
+        offset = 0
+    return [f"{path.name}:{offset + source.count(chr(10), 0, match.start()) + 1}: use finishSmoke"
+            for match in re.finditer(r"QCoreApplication\s*::\s*exit\s*\(", source)]
+
+
 def check_assertion_messages() -> list[str]:
     """Require failure context at every assert! site, including new files."""
     count = 0
@@ -219,9 +232,12 @@ def check_assertion_messages() -> list[str]:
                 problems.append(f"{path.relative_to(ROOT)}:{line}: assert! needs a nonempty failure message")
     for path in (ROOT / "scripts").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_bytes(), filename=str(path))):
-            if isinstance(node, ast.Assert) and node.msg is None:
+            if isinstance(node, ast.Assert) and (node.msg is None or isinstance(node.msg, ast.Constant)):
                 count += 1
-                problems.append(f"{path.name}:{node.lineno}: supply failure context or use fixture_check")
+                problems.append(f"{path.name}:{node.lineno}: supply dynamic failure context or use fixture_check")
+    native = CRATES / "hics-fm-qt/cpp"
+    for path in [native / "application.cpp", *native.glob("smoke*.inc")]:
+        problems.extend(native_exit_errors(path, path.read_text()))
     print(f"INFO REQ-TEST-006 {count} bare assertions")
     return problems
 

@@ -13,7 +13,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_RETAINED_HISTORY") == 1) {
     static RetainedHistoryProbe probe;
     if (probe.stage < 12) {
         if (!probe.deadline.isValid()) probe.deadline.start();
-        auto fail = [&](const char* reason) { qWarning() << "retained history" << probe.stage << reason << "last click:" << probe.lastClickDiagnostic; QCoreApplication::exit(860); };
+        auto fail = [&](const char* reason) { qWarning() << "retained history" << probe.stage << reason << "last click:" << probe.lastClickDiagnostic; finishSmoke(860); };
         auto tick = [&] { QTimer::singleShot(25, this, &SmokeProbe::check); };
         if (probe.deadline.elapsed() > 45000) { fail("readiness deadline"); return; }
         auto* dialog = root->findChild<QObject*>("recoveryDialog");

@@ -22,6 +22,15 @@ def result(passed=2, failed=0, ignored=0):
 
 
 class AuditTests(unittest.TestCase):
+    def test_native_smoke_exit_context(self):
+        path = Path("smoke_sample.inc")
+        self.assertEqual(audit.native_exit_errors(path, "finishSmoke(892);"), [])
+        self.assertEqual(audit.native_exit_errors(path, "if (bad)\n QCoreApplication::exit (892);"),
+                         ["smoke_sample.inc:2: use finishSmoke"])
+        app = Path("application.cpp")
+        self.assertEqual(audit.native_exit_errors(app, "QCoreApplication::exit(1);\n"
+                                                  "void SmokeProbe::check() {finishSmoke(3);}"), [])
+
     def test_uri_corpus_requires_provenance(self):
         reader = runpy.run_path(str(Path(__file__).with_name("check-uri-properties.py")))["seeds"]
         with tempfile.TemporaryDirectory() as directory:

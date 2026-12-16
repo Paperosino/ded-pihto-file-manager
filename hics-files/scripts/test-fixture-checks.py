@@ -13,6 +13,16 @@ class Diagnostics(unittest.TestCase):
         self.assertIn("expected <= 137, actual 149", str(failure.exception))
         self.assertEqual(next(values), 151)
 
+    def test_named_predicate_keeps_dynamic_context_without_payloads(self):
+        token = b"private-marker"
+        with self.assertRaises(AssertionError) as failure:
+            fixture_check(token.endswith(b"suffix"), invariant="fixture trailer")
+        report = str(failure.exception)
+        for expected in ("fixture trailer", "token=redacted", "expected truthy, actual false"):
+            self.assertIn(expected, report)
+        self.assertNotIn("private-marker", report)
+        self.assertNotIn("suffix", report)
+
     def test_private_predicate(self):
         secret = b"do-not-log"
         with self.assertRaises(AssertionError) as failure:

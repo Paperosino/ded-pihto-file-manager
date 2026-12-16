@@ -26,7 +26,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
         qWarning() << "split-retention stage" << p.stage << why << "elapsed" << p.deadline.elapsed()
                    << "split" << root->property("splitOpen") << "secondary" << root->property("secondaryActive")
                    << "focus" << window->activeFocusItem();
-        p.stage = -1; QCoreApplication::exit(899);
+        p.stage = -1; finishSmoke(899);
     };
     if (p.stage < 0) return;
     if (p.deadline.elapsed() > 35000) { fail("own readiness deadline"); return; }
@@ -397,7 +397,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
         if (!accessibleTree(p.stage == 22, true)) return;
         if (p.stage == 20) { p.stage = 21; key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); return; }
         std::fprintf(stderr, "PASS split-retention: physical split/close/reopen; QPointer FileView/projection/model identity; history, mode, draft, selection, cursor, scroll, hidden input admission, native QAccessible hidden state isolation/exposure and kept focus after close/reopen (pane=%s mode=%s). LIMIT: no hidden-node omission, job completion, AT-SPI D-Bus/Orca or natural debounce race claim.\n", primaryVariant ? "primary" : "secondary", qPrintable(p.mode));
-        p.stage = -1; QCoreApplication::exit(0); return;
+        p.stage = -1; finishSmoke(0); return;
     }
     return;
 }
