@@ -1,5 +1,6 @@
 """Isolated protocol acceptance. No configured shares, secrets or system mounts."""
 
+from fixture_checks import fixture_check
 import json
 import os
 import re
@@ -30,7 +31,7 @@ def launch(env, binary, case, port, secret, unlock=None, swap=None):
                     if time.monotonic() > deadline:
                         raise TimeoutError("missing sharing violation")
                     time.sleep(0.025)
-                assert not (case / "home/test.txt").exists()
+                fixture_check(not (case / "home/test.txt").exists())
                 unlock()
                 (case / "frame.released").touch()
                 while (
@@ -47,51 +48,51 @@ def launch(env, binary, case, port, secret, unlock=None, swap=None):
             if client.poll() is None:
                 client.kill()
                 client.wait()
-    assert secret.encode() not in output
+    fixture_check(secret.encode(), 'not in', output)
     events = [
         json.loads(line) for line in output.splitlines() if line.startswith(b'{"connection":')
     ]
-    assert events
+    fixture_check(events)
     from net_metrics import acceptance, samples
 
     metrics = list(samples(output.splitlines()))
     (case / "metrics.json").write_text(json.dumps(acceptance(metrics), sort_keys=True))
     complete = [v for v in metrics if "net_op_duration_us" in v]
-    assert complete and max(v["net_inflight"] for v in metrics) <= 1
+    fixture_check(complete and max(v["net_inflight"] for v in metrics) <= 1)
     assert max(v["net_poll_max_us"] for v in complete) <= 10000, complete
-    assert all(0 <= v["net_list_batches"] <= 10000 for v in complete if "net_list_batches" in v)
+    fixture_check(all(0 <= v["net_list_batches"] <= 10000 for v in complete if "net_list_batches" in v))
     if env.get("HICS_TEST_REFUSAL"):
-        assert any(v.get("net_errors") for v in complete)
-        assert not any("net_list_batches" in v for v in complete)
+        fixture_check(any(v.get("net_errors") for v in complete))
+        fixture_check(not any("net_list_batches" in v for v in complete))
     else:
-        assert any(v.get("net_list_batches", 0) for v in complete)
+        fixture_check(any(v.get("net_list_batches", 0) for v in complete))
         if not env.get("HICS_SMB_RESTART"):
-            assert any(v.get("dir") == "in" and v.get("net_bytes", 0) > 0 for v in complete)
-    assert all(v["net_inflight"] == 0 and 0 <= v["net_op_duration_us"] <= 300_000_000
-               for v in complete)
+            fixture_check(any(v.get("dir") == "in" and v.get("net_bytes", 0) > 0 for v in complete))
+    fixture_check(all(v["net_inflight"] == 0 and 0 <= v["net_op_duration_us"] <= 300_000_000
+               for v in complete))
     opened = set()
     closed = set()
     for event in events:
-        assert set(event) == {
+        fixture_check(set(event) == {
             "connection", "scheme", "event", "net_connection_active", "lifetime_ms"
-        }
+        })
         key = event["connection"]
-        assert re.fullmatch("[0-7][0-9A-HJKMNP-TV-Z]{25}", key)
-        assert event["scheme"] in {"smb", "ftp", "ftps"}
-        assert event["lifetime_ms"] >= 0
+        fixture_check(re.fullmatch("[0-7][0-9A-HJKMNP-TV-Z]{25}", key))
+        fixture_check(event["scheme"], 'in', {"smb", "ftp", "ftps"})
+        fixture_check(event["lifetime_ms"], '>=', 0)
         if event["event"] == "open":
-            assert key not in opened and event["net_connection_active"] == 1
+            fixture_check(key not in opened and event["net_connection_active"] == 1)
             opened.add(key)
         else:
-            assert event["event"] == "close" and event["net_connection_active"] == 0
-            assert key in opened and key not in closed
+            fixture_check(event["event"] == "close" and event["net_connection_active"] == 0)
+            fixture_check(key in opened and key not in closed)
             closed.add(key)
-    assert closed
+    fixture_check(closed)
     (case / "protocol.log").write_bytes(output)
     assert client.returncode == 0 and b"PASS: protocol transfer" in output, output[
         -1000:
     ]
-    assert b"hics-fm-qml:" not in output
+    fixture_check(b"hics-fm-qml:", 'not in', output)
 
 
 def docker(*args):
@@ -151,9 +152,9 @@ exec smbd --foreground --no-process-group""".replace(
                 if time.monotonic() > deadline:
                     raise TimeoutError("NT1 server")
                 time.sleep(0.1)
-            assert "server max protocol = NT1" in docker(
+            fixture_check("server max protocol = NT1" in docker(
                 "exec", cid, "cat", "/etc/samba/smb.conf"
-            )
+            ))
             launch(dict(env, HICS_TEST_REFUSAL="1"), binary, case, port, secret)
             return
 
@@ -187,8 +188,8 @@ exec smbd --foreground --no-process-group""".replace(
             timeout=10,
             check=False,
         )
-        assert enumeration.returncode != 0
-        assert b"NT_STATUS_ACCESS_DENIED" in enumeration.stdout + enumeration.stderr
+        fixture_check(enumeration.returncode, '!=', 0)
+        fixture_check(b"NT_STATUS_ACCESS_DENIED", 'in', enumeration.stdout + enumeration.stderr)
         # Check the same worker with a stale listing and interrupted input.
         import json
         from pathlib import Path
@@ -203,9 +204,9 @@ exec smbd --foreground --no-process-group""".replace(
         policy = param.get_context()
         policy.load_default()
         runpy.run_path(str(worker))["configure"](policy, port)
-        assert policy.get("client min protocol") == "SMB2_02"
-        assert policy.get("client NTLMv2 auth") and not policy.get("client lanman auth")
-        assert policy.get("client signing") in {"required", "mandatory"}
+        fixture_check(policy.get("client min protocol"), '==', "SMB2_02")
+        fixture_check(policy.get("client NTLMv2 auth") and not policy.get("client lanman auth"))
+        fixture_check(policy.get("client signing"), 'in', {"required", "mandatory"})
 
         def send(name, size, content, mode=None):
             header = json.dumps(
@@ -229,7 +230,7 @@ exec smbd --foreground --no-process-group""".replace(
                 capture_output=True,
                 timeout=55,
             )
-            assert secret.encode() not in completed.stdout + completed.stderr
+            fixture_check(secret.encode(), 'not in', completed.stdout + completed.stderr)
             return completed
 
         def crash(name, mode):
@@ -237,44 +238,44 @@ exec smbd --foreground --no-process-group""".replace(
             result = send(name, {"replace": token, "length": 4}, b"data!", mode)
             assert result.returncode == 73, result.stderr[-300:]
             records = list(Path(env["XDG_STATE_HOME"]).glob("hics-files-smb-*/*.json"))
-            assert len(records) == 1 and secret.encode() not in records[0].read_bytes()
-            assert records[0].stat().st_mode & 0o077 == 0
+            fixture_check(len(records) == 1 and secret.encode() not in records[0].read_bytes())
+            fixture_check(records[0].stat().st_mode & 0o077, '==', 0)
             return records[0]
 
         # A full app launch must recover the operation of an already dead worker.
         record = crash("test.txt", "crash-before")
         launch(dict(env, HICS_SMB_RESTART="1"), binary, case, port, secret)
-        assert (case / "frame.restart.png").exists()
-        assert conn.loadfile("test.txt") == b"hello\n" and not record.exists()
-        assert json.loads(send("", "list", b"").stdout)[1] == ""
+        fixture_check((case / "frame.restart.png").exists())
+        fixture_check(conn.loadfile("test.txt") == b"hello\n" and not record.exists())
+        fixture_check(json.loads(send("", "list", b"").stdout)[1], '==', "")
 
         payload = bytes(range(256)) * 8193 + b"tail"
         sent = send("credit-window", len(payload), payload + b"!")
         assert sent.returncode == 0, sent.stderr[-300:]
-        assert conn.loadfile("credit-window") == payload
+        fixture_check(conn.loadfile("credit-window"), '==', payload)
         received = send("credit-window", "download", b"")
         assert received.returncode == 0, received.stderr[-300:]
-        assert received.stdout == len(payload).to_bytes(8, "big") + payload
+        fixture_check(received.stdout, '==', len(payload).to_bytes(8, "big") + payload)
         conn.unlink("credit-window")
 
         conn.savefile("restart", b"first")
         record = crash("restart", "crash-after")
-        assert json.loads(send("", "list", b"").stdout)[1] == "reconciled"
-        assert conn.loadfile("restart") == b"data" and not record.exists()
+        fixture_check(json.loads(send("", "list", b"").stdout)[1], '==', "reconciled")
+        fixture_check(conn.loadfile("restart") == b"data" and not record.exists())
         record = crash("restart", "crash-before")
         saved = record.read_bytes()
         record.write_bytes(saved[:-2])
-        assert json.loads(send("", "list", b"").stdout)[1] == "pending"
-        assert record.exists()
+        fixture_check(json.loads(send("", "list", b"").stdout)[1], '==', "pending")
+        fixture_check(record.exists())
         record.write_bytes(saved)
         conn.savefile("restart", b"other")
-        assert json.loads(send("", "list", b"").stdout)[1] == "pending"
-        assert conn.loadfile("restart") == b"other" and record.exists()
+        fixture_check(json.loads(send("", "list", b"").stdout)[1], '==', "pending")
+        fixture_check(conn.loadfile("restart") == b"other" and record.exists())
         conn.unlink("restart")
-        assert json.loads(send("", "list", b"").stdout)[1] == "reconciled"
-        assert conn.loadfile("restart") == b"data" and not record.exists()
+        fixture_check(json.loads(send("", "list", b"").stdout)[1], '==', "reconciled")
+        fixture_check(conn.loadfile("restart") == b"data" and not record.exists())
         conn.unlink("restart")
-        assert [e["name"] for e in conn.list("")] == ["test.txt"]
+        fixture_check([e["name"] for e in conn.list("")], '==', ["test.txt"])
 
         handle = conn.create(
             "test.txt",
@@ -285,12 +286,12 @@ exec smbd --foreground --no-process-group""".replace(
         try:
             connect().loadfile("test.txt")
         except NTSTATUSError as err:
-            assert err.args[0] == ntstatus.NT_STATUS_SHARING_VIOLATION
+            fixture_check(err.args[0], '==', ntstatus.NT_STATUS_SHARING_VIOLATION)
         else:
             raise AssertionError("server did not enforce the exclusive open")
 
         def swap():
-            assert conn.loadfile("test.txt") == b"a.txt\x00\xff"
+            fixture_check(conn.loadfile("test.txt"), '==', b"a.txt\x00\xff")
             conn.rename("test.txt", "folder\\previous")
             conn.savefile("test.txt", b"changed")
 
@@ -314,14 +315,14 @@ exec smbd --foreground --no-process-group""".replace(
             )
         launch(env, binary, case, port, secret, lambda: conn.close(handle), swap)
         if env["LANGUAGE"] == "en":
-            assert (case / "cut").exists() and (case / "frame.restored.png").exists()
-        assert (case / "frame.stale.png").exists()
-        assert {entry["name"] for entry in conn.list("")} == {
+            fixture_check((case / "cut").exists() and (case / "frame.restored.png").exists())
+        fixture_check((case / "frame.stale.png").exists())
+        fixture_check({entry["name"] for entry in conn.list("")} == {
             "a.txt",
             "folder",
-        }
-        assert conn.loadfile("a.txt") == b"a.txt\x00\xff"
-        assert conn.chkpath("folder")
+        })
+        fixture_check(conn.loadfile("a.txt"), '==', b"a.txt\x00\xff")
+        fixture_check(conn.chkpath("folder"))
         for mode, result in (
             ("normal", "published"),
             ("empty", "published"),
@@ -340,15 +341,15 @@ exec smbd --foreground --no-process-group""".replace(
                 body[:-1] if mode == "short" else body + b"!",
                 mode,
             )
-            assert secret.encode() not in outcome.stdout + outcome.stderr
+            fixture_check(secret.encode(), 'not in', outcome.stdout + outcome.stderr)
             assert (
                 outcome.returncode == 0 and outcome.stdout.strip() == result.encode()
             ), (mode, outcome.stdout, outcome.stderr[-400:])
-            assert conn.loadfile(name) == (
+            fixture_check(conn.loadfile(name) == (
                 body if result == "published" else b"initial"
-            )
+            ))
             conn.unlink(name)
-            assert {e["name"] for e in conn.list("")} == {"folder", "a.txt"}
+            fixture_check({e["name"] for e in conn.list("")}, '==', {"folder", "a.txt"})
         conn.savefile("modified", b"original")
         previous = json.loads(send("modified", "inspect", b"").stdout)
         edited = send(
@@ -357,20 +358,20 @@ exec smbd --foreground --no-process-group""".replace(
         assert edited.returncode == 0 and edited.stdout.strip() == b"recovery", (
             edited.stderr[-500:]
         )
-        assert conn.loadfile("modified") == b"Zata"
+        fixture_check(conn.loadfile("modified"), '==', b"Zata")
         backups = [
             entry["name"]
             for entry in conn.list("")
             if entry["name"].startswith("hics-backup-")
         ]
-        assert len(backups) == 1 and conn.loadfile(backups[0]) == b"original"
+        fixture_check(len(backups) == 1 and conn.loadfile(backups[0]) == b"original")
         conn.unlink(backups[0])
         conn.unlink("modified")
         version = json.loads(send("a.txt", "inspect", b"").stdout)
         attempt = {"replace": version, "length": 4}
-        assert send("a.txt", attempt, b"bad").stderr.strip().endswith(b"changed")
-        assert send("a.txt", attempt, b"data").stderr.strip().endswith(b"changed")
-        assert conn.loadfile("a.txt") == b"a.txt\x00\xff"
+        fixture_check(send("a.txt", attempt, b"bad").stderr.strip().endswith(b"changed"))
+        fixture_check(send("a.txt", attempt, b"data").stderr.strip().endswith(b"changed"))
+        fixture_check(conn.loadfile("a.txt"), '==', b"a.txt\x00\xff")
         held = conn.create(
             "a.txt",
             DesiredAccess=security.SEC_FILE_READ_DATA,
@@ -378,19 +379,19 @@ exec smbd --foreground --no-process-group""".replace(
             CreateDisposition=smb.FILE_OPEN,
         )
         try:
-            assert send("a.txt", attempt, b"data!").stderr.strip().endswith(b"locked")
-            assert (
+            fixture_check(send("a.txt", attempt, b"data!").stderr.strip().endswith(b"locked"))
+            fixture_check((
                 send("a.txt", {"delete": version}, b"")
                 .stderr.strip()
                 .endswith(b"locked")
-            )
+            ))
         finally:
             conn.close(held)
-        assert {entry["name"] for entry in conn.list("")} == {
+        fixture_check({entry["name"] for entry in conn.list("")} == {
             "a.txt",
             "folder",
-        }
-        assert send("folder", "inspect", b"").returncode != 0
+        })
+        fixture_check(send("folder", "inspect", b"").returncode, '!=', 0)
         nested = "folder\\nested"
         conn.savefile(nested, b"initial")
         token = json.loads(send(nested, "inspect", b"").stdout)
@@ -401,34 +402,34 @@ exec smbd --foreground --no-process-group""".replace(
             ShareAccess=0,
         )
         try:
-            assert conn.write(handle, b"changed", 0) == 7
+            fixture_check(conn.write(handle, b"changed", 0), '==', 7)
         finally:
             conn.close(handle)
         fresh = json.loads(send(nested, "inspect", b"").stdout)
-        assert fresh[0] == token[0] and fresh[-1] == token[-1] and fresh != token
-        assert (
+        fixture_check(fresh[0] == token[0] and fresh[-1] == token[-1] and fresh != token)
+        fixture_check((
             send(nested, {"replace": token, "length": 4}, b"data!")
             .stderr.strip()
             .endswith(b"changed")
-        )
-        assert send(nested, {"delete": token}, b"").stderr.strip().endswith(b"changed")
-        assert conn.loadfile(nested) == b"changed"
-        assert send(nested, {"replace": fresh, "length": 0}, b"!").returncode == 0
-        assert conn.loadfile(nested) == b""
+        ))
+        fixture_check(send(nested, {"delete": token}, b"").stderr.strip().endswith(b"changed"))
+        fixture_check(conn.loadfile(nested), '==', b"changed")
+        fixture_check(send(nested, {"replace": fresh, "length": 0}, b"!").returncode, '==', 0)
+        fixture_check(conn.loadfile(nested), '==', b"")
         fresh = json.loads(send(nested, "inspect", b"").stdout)
-        assert send(nested, {"delete": fresh}, b"").returncode == 0
-        assert {e["name"] for e in conn.list("folder")} == {"previous"}
-        assert send("a.txt", 3, b"bad!").stderr.strip().endswith(b"exists")
-        assert send("A.txt", 3, b"bad!").stderr.strip().endswith(b"exists")
-        assert conn.loadfile("a.txt") == b"a.txt\x00\xff"
-        assert send("partial", 4096, b"short").stderr.strip().endswith(b"changed")
-        assert all(entry["name"] != "partial" for entry in conn.list(""))
+        fixture_check(send(nested, {"delete": fresh}, b"").returncode, '==', 0)
+        fixture_check({e["name"] for e in conn.list("folder")}, '==', {"previous"})
+        fixture_check(send("a.txt", 3, b"bad!").stderr.strip().endswith(b"exists"))
+        fixture_check(send("A.txt", 3, b"bad!").stderr.strip().endswith(b"exists"))
+        fixture_check(conn.loadfile("a.txt"), '==', b"a.txt\x00\xff")
+        fixture_check(send("partial", 4096, b"short").stderr.strip().endswith(b"changed"))
+        fixture_check(all(entry["name"] != "partial" for entry in conn.list("")))
         content = bytes(range(256)) * 1025
-        assert send("large", len(content), content + b"!", "normal").returncode == 0
-        assert conn.loadfile("large") == content
-        assert send("empty", 0, b"!", "empty").returncode == 0
-        assert conn.loadfile("empty") == b""
-        assert conn.loadfile("folder\\previous") == b"a.txt\x00\xff"
+        fixture_check(send("large", len(content), content + b"!", "normal").returncode, '==', 0)
+        fixture_check(conn.loadfile("large"), '==', content)
+        fixture_check(send("empty", 0, b"!", "empty").returncode, '==', 0)
+        fixture_check(conn.loadfile("empty"), '==', b"")
+        fixture_check(conn.loadfile("folder\\previous"), '==', b"a.txt\x00\xff")
         check_publication(
             conn, connect, send, runpy.run_path(str(worker)), security, smb
         )
@@ -489,20 +490,20 @@ def check_publication(conn, connect, send, worker, security, smb):
                     Interpose(), path, {"replace": token}, security, smb, stage
                 )
             except OSError as exc:
-                assert not race and str(exc) == "publication interrupted"
+                fixture_check(not race and str(exc) == "publication interrupted")
             else:
-                assert race and result == "recovery"
+                fixture_check(race and result == "recovery")
         finally:
             conn.close(stage)
         names = [e["name"] for e in conn.list("folder")]
         backups = [n for n in names if n.startswith("hics-backup-")]
         if race:
-            assert len(backups) == 1
-            assert conn.loadfile("folder\\" + backups[0]) == b"original"
-            assert conn.loadfile(path) == b"other"
+            fixture_check(len(backups), '==', 1)
+            fixture_check(conn.loadfile("folder\\" + backups[0]), '==', b"original")
+            fixture_check(conn.loadfile(path), '==', b"other")
         else:
-            assert conn.loadfile(path) == b"original"
-            assert not backups and "stage" not in names
+            fixture_check(conn.loadfile(path), '==', b"original")
+            fixture_check(not backups and "stage" not in names)
 
 
 def self_signed(case, env, tls, ip="127.0.0.1"):
@@ -561,7 +562,7 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
     partial = {}
     files = {"test.txt": b"hello\n"}
     if benchmark:
-        assert protocol == "ftp"
+        fixture_check(protocol, '==', "ftp")
         files = {f"file-{i:04}.txt": b"x" * (65536 if not i else 1) for i in range(1000)}
     commands = []
     legacy = env["LANGUAGE"] == "en"
@@ -593,7 +594,7 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
                     op, _, arg = line.decode().rstrip("\r\n").partition(" ")
                     commands.append(op)
                     if tls and op == "AUTH":
-                        assert arg == "TLS"
+                        fixture_check(arg, '==', "TLS")
                         self.reply("234 Ready")
                         try:
                             self.connection = tls.wrap_socket(
@@ -605,10 +606,10 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
                         self.wfile = self.connection.makefile("wb", buffering=0)
                         return self.commands()
                     if tls:
-                        assert isinstance(self.connection, ssl.SSLSocket)
+                        fixture_check(isinstance(self.connection, ssl.SSLSocket))
                         check_tls(self.connection, env)
                     if op in ("PBSZ", "PROT"):
-                        assert arg == ("0" if op == "PBSZ" else "P")
+                        fixture_check(arg, '==', "0" if op == "PBSZ" else "P")
                         self.reply("200 OK")
                     elif op == "USER":
                         self.reply("331 Password")
@@ -640,7 +641,7 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
                                 f"227 Entering Passive Mode (127,0,0,1,{port // 256},{port % 256})"
                             )
                     elif op == "SIZE":
-                        assert binary_mode
+                        fixture_check(binary_mode)
                         self.reply(f"213 {len(files[arg])}")
                     elif op in ("LIST", "MLSD", "STOR", "RETR"):
                         self.reply("150 Start")
@@ -660,14 +661,14 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
                                     )
                                     data.sendall((record + "\r\n").encode())
                             elif op == "RETR":
-                                assert binary_mode
+                                fixture_check(binary_mode)
                                 data.sendall(files[arg])
                             else:
-                                assert (
+                                fixture_check((
                                     binary_mode
                                     and arg not in files
                                     and arg not in partial
-                                )
+                                ))
                                 uploads.append(arg)
                                 if len(uploads) == 1 and not benchmark:
                                     partial[arg] = data.makefile("rb").read(2)
@@ -697,7 +698,7 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
                     check=True,
                     timeout=120,
                 )
-                assert len(uploads) == 1 and len(files[uploads[0]]) == 100000000
+                fixture_check(len(uploads) == 1 and len(files[uploads[0]]) == 100000000)
                 return
             if tls:
                 launch(
@@ -707,7 +708,7 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
                     server.server_address[1],
                     secrets.token_hex(10),
                 )
-                assert commands == ([] if implicit else ["AUTH"])
+                fixture_check(commands, '==', [] if implicit else ["AUTH"])
                 if legacy:
                     self_signed(case, env.copy(), tls, "127.0.0.2")
                     launch(
@@ -717,7 +718,7 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
                         server.server_address[1],
                         secrets.token_hex(10),
                     )
-                    assert not commands
+                    fixture_check(not commands)
                     self_signed(case, env, tls)
                 else:
                     env["SSL_CERT_FILE"] = str(ca)
@@ -730,7 +731,7 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
                         server.server_address[1],
                         secrets.token_hex(10),
                     )
-                    assert commands == ["AUTH", "AUTH"]
+                    fixture_check(commands, '==', ["AUTH", "AUTH"])
                     tls.set_ciphers("ECDHE-RSA-AES128-GCM-SHA256")
             launch(env, binary, case, server.server_address[1], secrets.token_hex(10))
         finally:
@@ -738,12 +739,12 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
             thread.join()
             (case / "commands.log").write_text(" ".join(commands))
     if tls:
-        assert commands.count("AUTH") == (0 if implicit else commands.count("USER") + 2)
+        fixture_check(commands.count("AUTH"), '==', 0 if implicit else commands.count("USER") + 2)
         for i, command in enumerate(commands):
             if command == "USER":
-                assert commands[i - 2 : i] == ["PBSZ", "PROT"]
-    assert len(uploads) == 2 and uploads[0] != uploads[1]
-    assert partial[uploads[0]] == b"a." and files[uploads[1]] == b"a.txt\x00\xff"
-    assert not set(commands).intersection({"REST", "APPE", "PORT", "EPRT"})
-    assert ("LIST" if legacy else "MLSD") in commands
-    assert "EPSV" in commands and ("PASV" in commands) == legacy
+                fixture_check(commands[i - 2 : i], '==', ["PBSZ", "PROT"])
+    fixture_check(len(uploads) == 2 and uploads[0] != uploads[1])
+    fixture_check(partial[uploads[0]] == b"a." and files[uploads[1]] == b"a.txt\x00\xff")
+    fixture_check(not set(commands).intersection({"REST", "APPE", "PORT", "EPRT"}))
+    fixture_check("LIST" if legacy else "MLSD", 'in', commands)
+    fixture_check("EPSV" in commands and ("PASV" in commands) == legacy)
