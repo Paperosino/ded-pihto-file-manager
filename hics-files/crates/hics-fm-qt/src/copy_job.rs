@@ -466,12 +466,14 @@ impl qobject::CopyJob {
         // Keep phase boundaries observable to the engine even for tiny batches.
         // Only presentation is rate limited. The terminal callback bypasses this gate.
         let mut presentation = ProgressClock::new();
+        let mut batch_estimate = TransferEstimate::default();
         runtime.spawn(async move {
             let mut progress = move |state: &Report| {
                 if !presentation.take(Instant::now()) || updates.swap(true, Ordering::AcqRel) {
                     return;
                 }
-                let snapshot = state.encode(false);
+                let snapshot =
+                    state.progress_snapshot(&mut batch_estimate, Instant::now()).to_string();
                 let updates = updates.clone();
                 let _ = progress_qt.queue(move |mut job| {
                     crate::require_gui_thread();
@@ -695,6 +697,36 @@ impl Report {
     }
     fn encode(&self, rows: bool) -> String {
         self.snapshot_value(rows).to_string()
+    }
+    // Each selected root contributes one unit. Fractional coverage is logical,
+    // independent of sparse data throughput and of the previous file's size.
+    fn batch_sample(&self) -> CopyProgressSnapshot {
+        const UNIT: u64 = 1_000_000;
+        if self.phase != 2 || self.pause != PauseStatus::Running || self.total == 0 {
+            return CopyProgressSnapshot::default();
+        }
+        let fraction = self.transfer.total_bytes.filter(|&n| n > 0).map_or(0, |total| {
+            let scaled = u128::from(self.transfer.logical_bytes.min(total)) * u128::from(UNIT)
+                / u128::from(total);
+            u64::try_from(scaled).unwrap_or_default()
+        });
+        let total = (self.total as u64).saturating_mul(UNIT);
+        let done = (self.processed as u64).saturating_mul(UNIT).saturating_add(fraction).min(total);
+        CopyProgressSnapshot {
+            attempt: 1,
+            logical_bytes: done,
+            total_bytes: Some(total),
+            data_bytes: None,
+            stage: CopyStage::Data,
+        }
+    }
+    fn progress_snapshot(&self, estimate: &mut TransferEstimate, now: Instant) -> Value {
+        let mut snapshot = self.snapshot_value(false);
+        let eta = estimate.observe(self.batch_sample(), now).eta_seconds;
+        if self.total > 1 && self.processed > 0 {
+            snapshot["batchEtaSeconds"] = json!(eta);
+        }
+        snapshot
     }
     fn snapshot_value(&self, rows: bool) -> Value {
         json!({"bytesTotal":self.bytes_total.map(|n|n.to_string()),"uncertainDirect":self.uncertain_direct.as_ref().map(|(uri,count)|json!({"uri":uri,"bytes":count.to_string()})),"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"directCopies":self.direct_copies,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"unprocessed":self.total.saturating_sub(self.processed),"copied":self.copied,"failed":self.failed,"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})

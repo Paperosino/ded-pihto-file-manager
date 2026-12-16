@@ -17,6 +17,15 @@ Dialog {
     property Item returnFocusItem
     property string sourcesJson: "[]"
     property bool cancelling: false
+    readonly property string phaseText: phaseLabel.text
+    readonly property real fraction: {
+        const total = Number(report.total || 0)
+        if (!total) return 0
+        if (report.phase === 1) return Math.min(1, Number(report.checkedSources || 0) / total)
+        const size = Number(report.currentTotalBytes || 0)
+        const part = report.phase === 2 && size > 0 ? Math.min(1, Number(report.currentBytes || 0) / size) : 0
+        return Math.min(1, (Number(report.processed || 0) + part) / total)
+    }
     property alias reportJob: job
     signal reportRequested()
     signal directoryChanged(string directory)
@@ -369,6 +378,7 @@ Dialog {
             Label {
                 Layout.fillWidth: true
                 visible: dialog.report.phase > 0
+                id: phaseLabel
                 objectName: "copyPhaseLabel"
                 text: dialog.cancelling && job.busy ? qsTr("Cancelling…") : job.busy && job.pauseRequested ? (dialog.report.pauseStatus === "paused" ? qsTr("Paused") : qsTr("Pausing… The current step is finishing.")) : ["", qsTr("Checking sources and destination…"), qsTr("Copying…"), dialog.report.failed > 0 ? qsTr("Finished with errors") : qsTr("Copy finished"), qsTr("Cancelled. Completed copies are kept."), qsTr("Operations stopped"), qsTr("Waiting for confirmation")][dialog.report.phase]
                 color: dialog.report.failed > 0 || dialog.report.phase === 5 ? Theme.error : Theme.mOnSurface
@@ -378,10 +388,19 @@ Dialog {
             Rectangle {
                 Layout.fillWidth: true; height: 4; radius: 2; color: Theme.surfaceContainer
                 visible: job.busy
-                Rectangle { height: parent.height; radius: 2; color: Theme.primary; width: parent.width * (dialog.report.phase === 1 ? (dialog.report.checkedSources || 0) : dialog.report.processed) / Math.max(1, dialog.report.total)
+                Rectangle { height: parent.height; radius: 2; color: Theme.primary; width: parent.width * dialog.fraction
                     objectName: "copyBatchFill"
                     x: Qt.application.layoutDirection === Qt.RightToLeft ? parent.width - width : 0
                 }
+            }
+            Label {
+                objectName: "copyBatchEta"
+                Layout.fillWidth: true
+                visible: job.busy && !dialog.cancelling && !job.pauseRequested && dialog.report.phase === 2 && dialog.report.batchEtaSeconds > 0
+                //: %1 is the estimated remaining time for all selected entries in seconds.
+                text: qsTr("All items: about %1 s left").arg(Format.number(dialog.report.batchEtaSeconds || 0))
+                color: Theme.mOnSurfaceVariant
+                wrapMode: Text.Wrap
             }
             Label { objectName: "copyPreflightProgress"; Layout.fillWidth: true; visible: job.busy && dialog.report.phase === 1; text:
                 //: %1 is the current count or position, %Ln the total number of entries.

@@ -234,6 +234,12 @@ void AnnounceBridge::nativeAnnounce(const QString& text, bool assertive) {
     // The one place the window's text reaches AT, and what the probe reads back.
     if (text.trimmed().isEmpty()) return;
     announceToAccessibility(text, assertive);
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_LONG") == 1) {
+        if (text == QCoreApplication::translate("HicsFileManager","Copying started"))
+            std::fprintf(stderr,"PASS copy announcement start\n");
+        if (text.startsWith("Copying finished") || text.startsWith(QStringLiteral("Копирование завершено")))
+            std::fprintf(stderr,"PASS copy announcement finish\n");
+    }
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_A11Y") || qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPEECH"))
         record(text, assertive);
 }
@@ -6783,6 +6789,14 @@ void SmokeProbe::check() {
         }
         const bool longCopy = qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_LONG") == 1;
         static QElapsedTimer backgroundTime;
+        if (longCopy && job->property("busy").toBool()) {
+            const auto state = QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
+            static bool etaSeen = false;
+            if (!etaSeen && state["batchEtaSeconds"].toDouble()>0) {
+                etaSeen = true;
+                std::fprintf(stderr, "PASS aggregate ETA after %d entries\n",state["processed"].toInt());
+            }
+        }
         if (m_copyJobStage == 18) {
             if (model->property("location").toString() != QDir::homePath() + "/.navigation") return;
             if (!job->property("busy").toBool()) { QCoreApplication::exit(918); return; }

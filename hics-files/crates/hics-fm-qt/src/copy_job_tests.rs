@@ -1430,3 +1430,33 @@ fn sparse_progress_uses_whole_range_for_the_bar_and_only_data_for_speed() {
     assert_eq!(report.snapshot_value(false)["currentStage"], "finalizing");
     assert_eq!(report.copied, 0, "preparation must not count as publication");
 }
+
+#[test]
+fn aggregate_eta_counts_partial_sparse_files_without_claiming_commit() {
+    let mut estimate = TransferEstimate::default();
+    let mut r = Report { phase: 2, total: 10, ..Report::default() };
+    let t = Instant::now();
+    let start = r.progress_snapshot(&mut estimate, t);
+    assert!(start["batchEtaSeconds"].is_null(), "ETA during warmup {start}");
+    r.processed = 2;
+    r.transfer = CopyProgressSnapshot {
+        attempt: 2,
+        logical_bytes: 50,
+        total_bytes: Some(100),
+        data_bytes: Some(1),
+        stage: CopyStage::Data,
+    };
+    let next = r.progress_snapshot(&mut estimate, t + Duration::from_secs(2));
+    assert_eq!(next["batchEtaSeconds"], 6.0);
+    assert_eq!(next["processed"], 2);
+    assert_eq!(next["currentBytes"], "50");
+    r.pause = PauseStatus::Paused;
+    let paused = r.progress_snapshot(&mut estimate, t + Duration::from_secs(3));
+    assert!(paused["batchEtaSeconds"].is_null(), "paused ETA {paused}");
+    r.pause = PauseStatus::Running;
+    let resumed = r.progress_snapshot(&mut estimate, t + Duration::from_secs(4));
+    assert!(resumed["batchEtaSeconds"].is_null(), "ETA reused after pause {resumed}");
+    r.phase = 4;
+    let cancelled = r.progress_snapshot(&mut estimate, t + Duration::from_secs(5));
+    assert!(cancelled["batchEtaSeconds"].is_null(), "cancelled ETA {cancelled}");
+}

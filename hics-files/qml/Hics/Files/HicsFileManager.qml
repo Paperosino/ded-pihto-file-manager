@@ -283,16 +283,36 @@ ApplicationWindow {
         const total = Number(report.total || 0)
         let fraction = 0
         if (total > 0 && report.phase === 2) {
-            const size = Number(report.currentTotalBytes || 0)
-            const portion = size > 0 ? Math.min(1, Number(report.currentBytes || 0) / size) : 0
-            fraction = (Number(report.processed || 0) + portion) / total
+            fraction = copying ? copyDialog.fraction : Number(report.processed || 0) / total
         }
         desktopProgress.update(active, fraction, window.title, qsTr("File operations"))
     }
     Connections {
         target: copyDialog.reportJob
-        function onBusyChanged() { Qt.callLater(window.publishDesktopProgress) }
-        function onSnapshotChanged() { Qt.callLater(window.publishDesktopProgress) }
+        property string spoken: ""
+        function onBusyChanged() {
+            Qt.callLater(window.publishDesktopProgress)
+            const report = copyDialog.report
+            if (copyDialog.reportJob.busy) {
+                spoken = "start"
+                window.announce(window.progressMessage("start", 0, report.total, 0, ""), false)
+            } else if (spoken.length) {
+                spoken = ""
+                const completed = report.phase === 3
+                const message = completed ? window.progressMessage("done", report.processed, report.total, report.failed, report.error) : copyDialog.phaseText
+                window.announce(message, report.phase === 5 || report.failed > 0)
+            }
+        }
+        function onSnapshotChanged() {
+            Qt.callLater(window.publishDesktopProgress)
+            if (!window.verboseProgress || !spoken.length || !copyDialog.reportJob.busy) return
+            const report = copyDialog.report
+            const stage = window.progressMilestone(report.processed, report.total)
+            if (report.phase === 2 && stage.length && stage !== spoken) {
+                spoken = stage
+                window.announce(window.progressMessage(stage, report.processed, report.total, 0, ""), false)
+            }
+        }
     }
     /// Advance the announcement to the state of the real paste job (REQ-A11Y-025). The
     /// job reports its snapshot on every file; the milestone only moves at a boundary, so

@@ -294,6 +294,11 @@
             <source>Waiting for confirmation</source>
             <translation>Waiting for confirmation</translation>
         </message>
+        <message>
+            <source>All items: about %1 s left</source>
+            <extracomment>%1 is the estimated remaining time for all selected entries in seconds.</extracomment>
+            <translation>All items: about %1 s left</translation>
+        </message>
         <message numerus="yes">
             <source>Sources checked: %1 of %Ln</source>
             <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
