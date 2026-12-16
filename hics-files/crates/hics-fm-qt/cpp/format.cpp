@@ -28,6 +28,23 @@ FormatHelper::FormatHelper(QObject* parent)
 }
 
 namespace {
+// Keep Qt's rounding, numeric locale and prefix choice. Qt supplies Latin
+// IEC symbols even in ru_RU. Normalize only the terminal unit symbol.
+QString localizedSize(const QLocale& locale, qint64 bytes, bool iec)
+{
+    auto text = locale.formattedDataSize(bytes, 2, iec ? QLocale::DataSizeIecFormat : QLocale::DataSizeSIFormat);
+    if (locale.language() != QLocale::Russian) return text;
+    const auto suffix = iec ? QStringLiteral("iB") : QStringLiteral("B");
+    if (!text.endsWith(suffix) || text.size() < suffix.size() + 2) return text;
+    const auto position = text.size() - suffix.size() - 1;
+    if (!text.at(position - 1).isSpace()) return text;
+    const auto index = (iec ? QStringLiteral("KMGTPE") : QStringLiteral("kMGTPE")).indexOf(text.at(position));
+    if (index < 0) return text; // already localized
+    text.truncate(position);
+    text += (iec ? QStringLiteral("КМГТПЭ") : QStringLiteral("кМГТПЭ")).at(index);
+    return text + (iec ? QStringLiteral("иБ") : QStringLiteral("Б"));
+}
+
 enum class SizeUnits { Si, Iec, Bytes };
 SizeUnits sizeUnits(const QString& preference) {
     const auto value = preference.isEmpty() ? qEnvironmentVariable("HICS_FM_SIZE_UNITS") : preference;
@@ -69,8 +86,7 @@ QString FormatHelper::dataSize(qint64 bytes) const
     // plural word here (e.g. Russian "11 байты"), unsuitable for a numeric label.
     if (units == SizeUnits::Bytes || bytes < (iec ? 1024 : 1000))
         return QLocale().toString(bytes) + QChar(0x00a0) + tr("B");
-    return QLocale().formattedDataSize(
-        bytes, 2, iec ? QLocale::DataSizeIecFormat : QLocale::DataSizeSIFormat);
+    return localizedSize(QLocale(), bytes, iec);
 }
 
 QString FormatHelper::exactBytes(qint64 bytes) const
@@ -100,7 +116,7 @@ QString asciiDecimal(ByteCount value) {
     return result;
 }
 QString qtUnit(const QLocale& locale, qint64 oneUnit, bool iec) {
-    const auto example = locale.formattedDataSize(oneUnit, 2, iec ? QLocale::DataSizeIecFormat : QLocale::DataSizeSIFormat);
+    const auto example = localizedSize(locale, oneUnit, iec);
     for (qsizetype i = 0; i < example.size(); ++i)
         if (example.at(i).isSpace()) return example.mid(i).trimmed();
     return {}; // Never invent or silently substitute an unlocalized unit.

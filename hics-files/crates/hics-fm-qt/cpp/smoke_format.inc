@@ -79,9 +79,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
                     && !format.dataSizeText(QStringLiteral("18446744073709551616")).isEmpty()
                     && format.dataRate(1000000) == QCoreApplication::translate("FormatHelper", "%1/s").arg(locale.formattedDataSize(1000000, 2, QLocale::DataSizeSIFormat))
                     && format.dataRate(-1).isEmpty();
+                if (locale.language() == QLocale::Russian) {
+                    helpersCorrect = helpersCorrect && format.dataSize(1000).endsWith(QStringLiteral(" кБ"))
+                        && format.dataSize(1000000).endsWith(QStringLiteral(" МБ"));
+                }
                 qputenv("HICS_FM_SIZE_UNITS", "iec");
+                if (locale.language() == QLocale::Russian) {
+                    helpersCorrect = helpersCorrect && format.dataRate(1024).contains(QStringLiteral("КиБ"))
+                        && format.spacePair("2097152", "1048576").value(0).endsWith(QStringLiteral(" МиБ"))
+                        && format.dataSizeText(u128Max).endsWith(QStringLiteral(" ЭиБ"));
+                }
                 for (const qint64 value : {qint64(1024), qint64(1048576)}) {
-                    const auto expected = locale.formattedDataSize(value, 2, QLocale::DataSizeIecFormat);
+                    const auto expected = locale.language() == QLocale::Russian
+                        ? locale.toString(1.0, 'f', 2) + (value == 1024 ? QStringLiteral(" КиБ") : QStringLiteral(" МиБ"))
+                        : locale.formattedDataSize(value, 2, QLocale::DataSizeIecFormat);
                     helpersCorrect = helpersCorrect && format.dataSize(value) == expected && format.dataSizeText(QString::number(value)) == expected
                         && expected != locale.formattedDataSize(value, 2, QLocale::DataSizeTraditionalFormat);
                 }

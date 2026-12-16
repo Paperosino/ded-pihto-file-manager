@@ -15,9 +15,9 @@ use std::os::unix::fs::MetadataExt;
 /// Which unit system sizes are shown in (§13.1 `view.size_units`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SizeUnit {
-    /// Powers of 1024, the default because the file managers we are compared with use it.
+    /// Powers of 1024, explicitly selected IEC units.
     Iec,
-    /// Powers of 1000.
+    /// Powers of 1000, the default for new configurations.
     Si,
     /// Plain bytes.
     Bytes,
@@ -34,7 +34,7 @@ pub struct SizeFormat {
 
 impl Default for SizeFormat {
     fn default() -> Self {
-        Self { unit: SizeUnit::Iec, decimal_comma: false }
+        Self { unit: SizeUnit::Si, decimal_comma: false }
     }
 }
 
@@ -204,6 +204,15 @@ mod tests {
             assert!(text.contains('\u{00A0}'), "{text:?} must use a non-breaking space");
             assert!(!text.contains(' '), "{text:?} must not use a plain space");
         }
+    }
+
+    #[test]
+    fn default_decimal_and_explicit_binary_units_have_distinct_thresholds() {
+        let si = SizeFormat { decimal_comma: true, ..SizeFormat::default() };
+        assert_eq!(localized(si, 1000), "1\u{a0}кБ");
+        assert_eq!(localized(si, 1_000_000), "1\u{a0}МБ");
+        assert_eq!(localized(IEC_RU, 1024), "1\u{a0}КиБ");
+        assert_eq!(localized(IEC_RU, 1_048_576), "1\u{a0}МиБ");
     }
 
     #[test]
