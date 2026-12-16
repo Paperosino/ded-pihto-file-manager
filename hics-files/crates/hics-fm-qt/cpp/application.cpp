@@ -1873,6 +1873,14 @@ void SmokeProbe::check() {
                 qWarning() << "trash probe: confirmation dialog did not open";
                 finishSmoke(465); return;
             }
+            auto* warning = dialog->findChild<QQuickItem*>("permanentDeleteLinkWarning");
+            const bool linked = qEnvironmentVariableIsSet("HICS_FM_TEST_HARDLINK_DELETE");
+            if (!warning || warning->isVisible() != linked
+                || (linked && (warning->property("text").toString().isEmpty()
+                    || !dialog->property("accessibleName").toString().contains(warning->property("text").toString())))) {
+                qWarning() << "hardlink warning expected" << linked << "actual" << (warning && warning->isVisible());
+                finishSmoke(472); return;
+            }
             auto* summary=dialog->findChild<QQuickItem*>("permanentDeleteSummary");
             if (!summary || !summary->isVisible() || !summary->property("text").toString().contains("file10.txt")) {
                 qWarning()<<"missing permanent deletion name"<<dialog->property("summary");

@@ -2053,6 +2053,15 @@
             <translation>Ĥíĉš Fíĺéš: Đéĺéţé ṕéŕmáńéńţĺý?······</translation>
         </message>
         <message>
+            <source>This selection includes hard links. Unselected links will still give access to the file data.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš šéĺéĉţíóń íńĉĺúđéš ĥáŕđ ĺíńķš. Úńšéĺéĉţéđ ĺíńķš ŵíĺĺ šţíĺĺ ĝíṽé áĉĉéšš ţó ţĥé ƒíĺé đáţá.································</translation>
+        </message>
+        <message>
+            <source>Delete permanently? %1</source>
+            <extracomment>%1 explains that unselected hard links still reference the data.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Đéĺéţé ṕéŕmáńéńţĺý? %1·······</translation>
+        </message>
+        <message>
             <source>Files will be deleted, bypassing the trash. They cannot be restored.</source>
             <translation>Ĥíĉš Fíĺéš: Ƒíĺéš ŵíĺĺ ƀé đéĺéţéđ, ƀýṕáššíńĝ ţĥé ţŕášĥ. Ţĥéý ĉáńńóţ ƀé ŕéšţóŕéđ.·······················</translation>
         </message>

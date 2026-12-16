@@ -51,6 +51,7 @@ pub(super) async fn list_tree_children(
                     "directory": directory,
                     "sourceSnapshot": snapshot,
                     "sizeBytes":entry.size,
+                    "otherLinks":hics_fm_core::has_other_links(entry.nlink, directory),
                     "modified":entry.modified.map(|time|time.sec),
                 });
                 rows.push((directory, entry.name, data));

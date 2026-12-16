@@ -12,7 +12,10 @@ Dialog {
     id: dialog
     objectName: "permanentDeleteDialog"
     // REQ-A11Y-016/026: destructive confirmation is announced as an alert.
-    readonly property string accessibleName: qsTr("Delete permanently?")
+    property bool otherLinks: false
+    readonly property string linkWarning: qsTr("This selection includes hard links. Unselected links will still give access to the file data.")
+    //: %1 explains that unselected hard links still reference the data.
+    readonly property string accessibleName: otherLinks ? qsTr("Delete permanently? %1").arg(linkWarning) : qsTr("Delete permanently?")
     property var names: []
     // Captured before open; confirmation must never read the live selection.
     property string sourcesJson: ""
@@ -56,6 +59,16 @@ Dialog {
             Layout.fillWidth: true
             text: qsTr("Files will be deleted, bypassing the trash. They cannot be restored.")
             color: Theme.mOnSurfaceVariant
+            wrapMode: Text.Wrap
+        }
+        Label {
+            objectName: "permanentDeleteLinkWarning"
+            Layout.fillWidth: true
+            visible: dialog.otherLinks
+            text: dialog.linkWarning
+            color: Theme.mOnErrorContainer
+            background: Rectangle { radius: Theme.radiusMedium; color: Theme.mErrorContainer }
+            padding: Theme.spaceM
             wrapMode: Text.Wrap
         }
         Label {

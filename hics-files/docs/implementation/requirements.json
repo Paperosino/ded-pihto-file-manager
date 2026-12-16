@@ -9648,9 +9648,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1384,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "PermanentDeleteDialog freezes a hard-link warning and accessible announcement with the selection. FolderModel uses has_other_links from cached DirEntry and tree snapshots. Directories do not trigger it. No reclaimed space promised."
+   ],
+   "verification_evidence": [
+    "scripts/gui-smoke.py HICS_FM_SMOKE_TRASH=1 --shared-delete hardlink and reflink checked real dialog visibility, surviving bytes, single remaining link and zero credited bytes. scripts/tree-destructive-smoke.py mixed-parent confirmations checked in narrow Russian and reduced-motion English with an outside link and without. See TRASH_AND_VIEW_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-META-095",

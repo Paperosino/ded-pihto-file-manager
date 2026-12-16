@@ -4,6 +4,7 @@ use super::*;
 /// Never resolve a row by path on the accessibility thread.
 pub(super) struct Observation {
     snapshot: String,
+    other_links: bool,
     bytes: Option<u64>,
     modified: Option<i64>,
 }
@@ -115,6 +116,25 @@ impl qobject::FolderModel {
     pub fn tree_clear_selection(self: Pin<&mut Self>) {
         self.clear_selection();
     }
+    /// Advisory snapshot only. Never use a cached link count to authorize removal.
+    pub fn selection_has_other_links(&self, tree: bool) -> bool {
+        if tree {
+            let selected = self.tree_selected_receipts();
+            let sources =
+                self.rust().tree_sources.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            return selected.iter().any(|(uri, _)| sources.get(uri).is_some_and(|s| s.other_links));
+        }
+        let state = self.rust();
+        state
+            .selection
+            .ids()
+            .filter_map(|id| state.row_by_id.get(&id))
+            .filter_map(|row| self.entry_at_row(*row))
+            .any(|entry| {
+                hics_fm_core::has_other_links(entry.nlink, entry.kind == EntryKind::Directory)
+            })
+    }
+
     pub fn tree_selected_sources_json(&self) -> QString {
         let sources: Vec<_> = self
             .tree_selected_receipts()
@@ -191,6 +211,10 @@ impl qobject::FolderModel {
                         uri.to_string(),
                         Observation {
                             snapshot,
+                            other_links: hics_fm_core::has_other_links(
+                                entry.nlink,
+                                entry.kind == EntryKind::Directory,
+                            ),
                             bytes: entry.size,
                             modified: entry.modified.map(|time| time.sec),
                         },
@@ -323,6 +347,7 @@ impl qobject::FolderModel {
                             decoded[0].uri.to_string(),
                             Observation {
                                 snapshot: snapshot.to_string(),
+                                other_links: value["otherLinks"] == true,
                                 bytes: value["sizeBytes"].as_u64(),
                                 modified: value["modified"].as_i64(),
                             },

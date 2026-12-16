@@ -2028,6 +2028,15 @@
             <translation>Delete permanently?</translation>
         </message>
         <message>
+            <source>This selection includes hard links. Unselected links will still give access to the file data.</source>
+            <translation>This selection includes hard links. Unselected links will still give access to the file data.</translation>
+        </message>
+        <message>
+            <source>Delete permanently? %1</source>
+            <extracomment>%1 explains that unselected hard links still reference the data.</extracomment>
+            <translation>Delete permanently? %1</translation>
+        </message>
+        <message>
             <source>Files will be deleted, bypassing the trash. They cannot be restored.</source>
             <translation>Files will be deleted, bypassing the trash. They cannot be restored.</translation>
         </message>

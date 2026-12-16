@@ -342,6 +342,9 @@ pub(crate) mod qobject {
         #[cxx_name = "selectedSourcesJson"]
         fn selected_sources_json(self: &FolderModel) -> QString;
         #[qinvokable]
+        #[cxx_name = "selectionHasOtherLinks"]
+        fn selection_has_other_links(self: &FolderModel, tree: bool) -> bool;
+        #[qinvokable]
         #[cxx_name = "sourceNamesJson"]
         fn source_names_json(self: &FolderModel, sources_json: &QString) -> QString;
         #[qinvokable]

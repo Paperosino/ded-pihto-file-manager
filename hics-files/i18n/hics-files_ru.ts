@@ -2053,6 +2053,15 @@
             <translation>Удалить безвозвратно?</translation>
         </message>
         <message>
+            <source>This selection includes hard links. Unselected links will still give access to the file data.</source>
+            <translation>В выборке есть жёсткие ссылки. Через невыбранные ссылки по-прежнему можно будет открыть файл.</translation>
+        </message>
+        <message>
+            <source>Delete permanently? %1</source>
+            <extracomment>%1 explains that unselected hard links still reference the data.</extracomment>
+            <translation>Удалить безвозвратно? %1</translation>
+        </message>
+        <message>
             <source>Files will be deleted, bypassing the trash. They cannot be restored.</source>
             <translation>Файлы будут удалены, минуя корзину. Восстановить их будет нельзя.</translation>
         </message>

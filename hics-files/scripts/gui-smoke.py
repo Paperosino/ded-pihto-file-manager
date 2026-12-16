@@ -353,6 +353,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         (trash / "info/file2.txt.trashinfo").write_text(
             f"[Trash Info]\nPath={home}/file2.txt\nDeletionDate=2026-01-01T10:00:00\n")
     environment = dict(os.environ)
+    if args.shared_delete == "hardlink":
+        environment["HICS_FM_TEST_HARDLINK_DELETE"] = "1"
     if os.environ.get("HICS_FM_TEST_OWN_META") == "1":
         cfg = private / "config/hics-fm"
         cfg.mkdir(parents=True, exist_ok=True)

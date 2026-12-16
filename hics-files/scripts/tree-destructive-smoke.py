@@ -41,6 +41,11 @@ try:
         # inode and raw link target, rather than following them or touching referents.
         (home / 'one/dangling').symlink_to('missing')
         (home / 'two/keep-link').symlink_to('keep.txt')
+        other_name = case / "unselected-hardlink"
+        linked = kind == "delete" and mouse
+        if linked:
+            os.link(home / "two/b.txt", other_name)
+            fixture_check(other_name.stat().st_nlink, "==", 2)
         before = inventory(home)
         fixture_check(before[b'one/a.txt'][-1], '==', b'first nested source')
         fixture_check(before[b'two/b.txt'][-1], '==', b'second nested source')
@@ -83,22 +88,31 @@ try:
             if kind == 'move':
                 expected[b'destination/' + source.rsplit(b'/', 1)[-1]] = captured
         assert inventory(home) == expected, (name, before, inventory(home))
+        if linked:
+            fixture_check(other_name.read_bytes(), "==", b"second nested source")
+            fixture_check(other_name.stat().st_nlink, "==", 1)
         journal = case / 'state/hics-fm/undo.jsonl'
         records = [json.loads(line) for line in journal.read_text().splitlines()] if journal.exists() else []
-        if kind == 'delete':
-            assert not records, records
-        else:
-            groups = {}
-            for record in records:
-                groups.setdefault(record['op'], []).append(record)
-            assert len(groups) == 2, records
-            observed = set()
-            for group in groups.values():
-                assert [record['k'] for record in group] == ['op.begin', 'step.done', 'op.commit'], group
-                begin = group[0]
-                observed.add((begin['source'], begin['target']))
-            assert observed == {((home / source).as_uri(), (home / 'destination' / Path(source).name).as_uri())
-                                for source in ('one/a.txt', 'two/b.txt')}, observed
+        groups = {}
+        for record in records:
+            groups.setdefault(record['op'], []).append(record)
+        fixture_check(len(groups), '==', 2)
+        observed = set()
+        for group in groups.values():
+            fixture_check([record['k'] for record in group], '==', ['op.begin', 'step.done', 'op.commit'])
+            begin, step, commit = group
+            if kind == 'delete':
+                fixture_check(begin['kind'], '==', 'delete_permanent')
+                fixture_check(begin['observed'] and 'move_parents' not in begin)
+                fixture_check(step.get('created') is None and step.get('observed') is None)
+                fixture_check(commit['bytes'], '==', 0)
+                fixture_check(commit['items'], '==', 1)
+            observed.add((begin['source'], begin['target']))
+        expected_pairs = set()
+        for source in ('one/a.txt', 'two/b.txt'):
+            target = home / source if kind == 'delete' else home / 'destination' / Path(source).name
+            expected_pairs.add(((home / source).as_uri(), target.as_uri()))
+        fixture_check(observed, '==', expected_pairs)
         result['cases'].append(dict(name=name, passed=True))
         print('PASS independent link-safe inventory/inode/journal:', name, flush=True)
     result['status'] = 'passed'

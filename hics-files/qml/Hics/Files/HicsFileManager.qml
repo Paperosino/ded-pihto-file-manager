@@ -711,6 +711,7 @@ ApplicationWindow {
         permanentDelete.returnFocusItem = sourceView
         permanentDelete.sourcesJson = sources
         permanentDelete.names = JSON.parse(namesJson)
+        permanentDelete.otherLinks = folder.selectionHasOtherLinks(sourceView.treeActive)
         permanentDelete.open()
     }
     function showMoveDialog() { showMoveDialogFor(activeFileView) }
