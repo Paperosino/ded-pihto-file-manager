@@ -2243,6 +2243,30 @@
             <source>Close</source>
             <translation>Закрыть</translation>
         </message>
+        <message>
+            <source>Local metadata does not travel with the file.</source>
+            <translation>Локальные метаданные не переносятся вместе с файлом.</translation>
+        </message>
+        <message>
+            <source>Rating</source>
+            <translation>Рейтинг</translation>
+        </message>
+        <message>
+            <source>XDG rating</source>
+            <translation>Рейтинг XDG</translation>
+        </message>
+        <message>
+            <source>%1 of 5</source>
+            <translation>%1 из 5</translation>
+        </message>
+        <message>
+            <source>%1 of 10</source>
+            <translation>%1 из 10</translation>
+        </message>
+        <message>
+            <source>Comment</source>
+            <translation>Комментарий</translation>
+        </message>
     </context>
     <context>
         <name>QuickView</name>

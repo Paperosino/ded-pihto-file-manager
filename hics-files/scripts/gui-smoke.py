@@ -320,6 +320,17 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         (trash / "info/file2.txt.trashinfo").write_text(
             f"[Trash Info]\nPath={home}/file2.txt\nDeletionDate=2026-01-01T10:00:00\n")
     environment = dict(os.environ)
+    if os.environ.get("HICS_FM_TEST_OWN_META") == "1":
+        cfg = private / "config/hics-fm"
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "tags.toml").write_text('[tags]\n"work" = { color = "blue" }\n')
+        item = home / "file2.txt"
+        os.setxattr(item, "user.xdg.tags", b"Work,Archive")
+        os.setxattr(item, "user.hics.rating", b"4")
+        os.setxattr(item, "user.hics.comment", b"Local note")
+        subprocess.run([args.binary.resolve().with_name("hics-fm-cli"), "--meta", item],
+                       env=dict(environment, XDG_CACHE_HOME=str(private / "cache")), check=True)
+        os.removexattr(item, "user.hics.comment")
     if os.environ.get("HICS_FM_TEST_SYNTHETIC_LABEL") == "1":
         if os.environ.get("HICS_FM_TEST_EXTENDED_PROPERTIES") != "1":
             raise SystemExit("Synthetic label requires the extended properties fixture")

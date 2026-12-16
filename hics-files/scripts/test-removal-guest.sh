@@ -10,7 +10,7 @@ flock -w 900 9
 export TMPDIR=$base/tmp CARGO_TARGET_DIR=$base/target-base
 work=$(mktemp -d "$base/removal.XXXXXXXX")
 echo "Guest output in $work/boot.log"
-trap 'rm -rf -- "$work/root" "$work/root.img" "$work/cache.img"' EXIT
+trap 'rm -rf -- "$work/root" "$work/root.img" "$work/cache.img" "$work/meta.img"' EXIT
 mkdir -p "$work/root"/{usr/{lib,bin},proc,dev,mnt,tmp}
 # Install the exact Cargo-reported test binaries. Never pick stale hashes by glob.
 install_guest_test() {
@@ -36,6 +36,22 @@ touch "$work/root/removal-guest"
 mkdir "$work/root"/{data,data/Trash}
 chmod 755 "$work/root"/{data,data/Trash}
 cd "$work"
+extra=()
+if [[ ${HICS_FM_TEST_META_VFAT:-0} == 1 ]]; then
+    mkfs.fat -C meta.img 16384
+    extra=(-drive file=meta.img,if=virtio,format=raw)
+    mkdir root/vfat
+    cp -L /usr/bin/insmod root/usr/bin/
+    for module in fat vfat nls_cp437 nls_iso8859-1; do
+        source=$(modinfo -n "$module")
+        case "$source" in
+            '(builtin)') ;;
+            *.zst) zstd -dc "$source" >"root/$module.ko";;
+            *.ko) cp "$source" "root/$module.ko";;
+            *) exit 1;;
+        esac
+    done
+fi
 cp "$binary" root/usr/bin/check
 strip root/usr/bin/check
 for i in bash mkdir mount chmod touch setpriv chattr dd ln truncate stat sync rm; do cp -L "/usr/bin/$i" root/usr/bin/; done
@@ -75,6 +91,27 @@ printf replacement >/mnt/reuse/newneedle
 after=$(lookup)
 [[ $after == *newneedle* && $after != *oldneedle* && $after == *'"refreshed":1'* && $after == *'"partial":false'* ]]
 echo "PASS guest ext4 inode reuse"
+if [[ -d /vfat ]]; then
+    for module in fat vfat nls_cp437 nls_iso8859-1; do
+        if [[ -f /$module.ko ]]; then insmod "/$module.ko"; fi
+    done
+    mount -t vfat -o codepage=437,iocharset=iso8859-1 /dev/vdc /vfat
+    meta() { HOME=/catalog XDG_CACHE_HOME=/catalog/cache /usr/bin/hics-fm-cli --meta "$@"; }
+    for target in /vfat/item /mnt/item; do
+        printf original >"$target"
+        meta "$target" tag-add alpha
+        meta "$target" comment note
+        meta "$target" rating 4
+        report=$(meta "$target")
+        [[ $report == *alpha* && $report == *note* && $report == *'"rating":4'* ]]
+        if [[ $target == /vfat/* ]]; then
+            [[ $report == *database-only* && $report == *'"portable":false'* ]]
+        else
+            [[ $report == *'"storage":"xattr"'* && $report == *'"portable":true'* ]]
+        fi
+    done
+    echo "PASS guest VFAT and ext4 metadata"
+fi
 touch /mnt/foreign-mode
 chmod 0644 /mnt/foreign-mode
 setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/check chmod
@@ -109,7 +146,7 @@ mkfs.ext4 -q -F -d root root.img 256M
 mkfs.ext4 -q -I 128 -b 4096 -m 0 -F cache.img 24M
 timeout 35 qemu-system-x86_64 -accel kvm -cpu host -m 384 -smp 2 -kernel "/lib/modules/$(uname -r)/vmlinuz" \
     -drive file=root.img,if=virtio,format=raw -drive file=cache.img,if=virtio,format=raw \
-    -net none -display none -serial stdio -no-reboot -append 'root=/dev/vda rw init=/init console=ttyS0 quiet panic=1' >boot.log 2>&1
+    "${extra[@]}" -net none -display none -serial stdio -no-reboot -append 'root=/dev/vda rw init=/init console=ttyS0 quiet panic=1' >boot.log 2>&1
 if ! grep -q '^PASS guest ext4 inode reuse' boot.log || ! grep -q '^PASS guest chmod foreign owner' boot.log || ! grep -q 'observed ENOSPC after publishing' boot.log || grep -q SKIPPED boot.log || [[ $(grep -c 'test result: ok. 1 passed' boot.log) != 6 ]] ||
    ! grep -q '^PASS guest protected foreign payload' boot.log; then
     tail -50 boot.log
@@ -119,4 +156,5 @@ grep -E 'test result:|observed ENOSPC' boot.log
 for scenario in shared private access immutable busy readonly; do
     grep -q "PASS guest $scenario retained source" boot.log || { tail -25 boot.log; exit 1; }
 done
+if (( ${#extra[@]} )); then grep -q '^PASS guest VFAT and ext4 metadata' boot.log; fi
 grep "PASS guest" boot.log

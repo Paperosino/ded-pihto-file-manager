@@ -11,6 +11,8 @@ Dialog {
     readonly property string accessibleName: qsTr("Properties")
     property Item returnFocusItem
     readonly property var extra: metadata.inspection.length ? JSON.parse(metadata.inspection) : ({})
+    readonly property var own: extra.own || ({})
+    readonly property var annotations: own.values || ({})
     property bool showRegions: false
     property bool showNameBytes: false
 
@@ -62,6 +64,94 @@ Dialog {
                 Layout.fillWidth: true
                 label: qsTr("Name")
                 value: metadata.displayName
+            }
+            Label {
+                Layout.fillWidth: true
+                objectName: "metadataLocalNotice"
+                visible: dialog.own.portable === false
+                text: qsTr("Local metadata does not travel with the file.")
+                font.family: Theme.fontFamily
+                color: Theme.onSecondaryContainer
+                padding: Theme.medium
+                wrapMode: Text.Wrap
+                background: Rectangle {
+                    color: Theme.secondaryContainer
+                    radius: Theme.radiusSmall
+                }
+            }
+            Flow {
+                id: tagFlow
+
+                Layout.fillWidth: true
+                Layout.preferredHeight: childrenRect.height
+                visible: tags.count > 0
+                spacing: Theme.small
+                objectName: "propertiesTagFlow"
+
+                Repeater {
+                    id: tags
+
+                    model: dialog.annotations.tags || []
+
+                    delegate: Rectangle {
+                        id: tagChip
+
+                        required property string modelData
+                        required property int index
+                        readonly property string tone: (dialog.own.tagColors || [])[index] || ""
+
+                        width: Math.min(tagFlow.width, tagLabel.implicitWidth + Theme.medium * 2 + (tone ? Theme.medium * 2 : 0))
+                        height: tagLabel.implicitHeight + Theme.small * 2
+                        color: Theme.primaryContainer
+                        radius: Theme.radiusFull
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.leftMargin: Theme.medium
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Theme.medium
+                            height: width
+                            radius: width / 2
+                            visible: tagChip.tone.length > 0
+                            color: tagChip.tone || "transparent"
+                            border.color: Theme.onPrimaryContainer
+                        }
+                        Label {
+                            id: tagLabel
+
+                            anchors.left: parent.left
+                            anchors.leftMargin: Theme.medium + (tagChip.tone ? Theme.medium * 2 : 0)
+                            anchors.right: parent.right
+                            anchors.rightMargin: Theme.medium
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: tagChip.modelData
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            font.family: Theme.fontFamily
+                            color: Theme.onPrimaryContainer
+                        }
+                    }
+                }
+            }
+            PropertyField {
+                Layout.fillWidth: true
+                objectName: "propertiesRating"
+                visible: value.length > 0
+                label: qsTr("Rating")
+                value: dialog.annotations.rating ? qsTr("%1 of 5").arg(dialog.annotations.rating) : ""
+            }
+            PropertyField {
+                Layout.fillWidth: true
+                visible: value.length > 0
+                label: qsTr("XDG rating")
+                value: dialog.annotations["xdg-rating"] ? qsTr("%1 of 10").arg(dialog.annotations["xdg-rating"]) : ""
+            }
+            PropertyField {
+                Layout.fillWidth: true
+                objectName: "propertiesComment"
+                visible: value.length > 0
+                label: qsTr("Comment")
+                value: dialog.annotations.comment || dialog.annotations["xdg-comment"] || ""
             }
             PropertyField {
                 Layout.fillWidth: true

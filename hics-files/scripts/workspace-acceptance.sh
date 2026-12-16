@@ -22,6 +22,7 @@ cargo build --offline --locked -p hics-fm-cli
 python3 -B scripts/test-archive-reader.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
 python3 -B scripts/test-archive-extract.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
 python3 -B scripts/test-headless-cli.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
+python3 -B scripts/test-own-metadata.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
 python3 -B scripts/check-uri-properties.py
 python3 -Bu scripts/check-test-suite.py --ci
 python3 -B scripts/check-workspace-build.py
@@ -44,6 +45,7 @@ HICS_FM_SMOKE_FOCUS=1 python3 -B scripts/gui-smoke.py --binary "$CARGO_TARGET_DI
 HICS_FM_SMOKE_PERMISSIONS=1 python3 -B scripts/gui-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/permissions.png"
 bash scripts/test-command-palette.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out/palette" functional
 bash scripts/test-accessible-rows.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out/accessibility"
+HICS_FM_SMOKE_PROPERTIES=1 HICS_FM_TEST_OWN_META=1 HICS_FM_UI_LANGUAGE=ru python3 -B scripts/gui-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/metadata.png"
 export HICS_FM_SMOKE_PROPERTIES=1 HICS_FM_SMOKE_PROPERTIES_EXACT=1 HICS_FM_TEST_EXTENDED_PROPERTIES=1
 HICS_FM_UI_LANGUAGE=ru HICS_FM_TEST_PROPERTIES_ERRORS=1 HICS_FM_TEST_SYNTHETIC_LABEL=1 \
   python3 -B scripts/gui-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/label.png"

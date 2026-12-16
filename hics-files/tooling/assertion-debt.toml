@@ -51,7 +51,6 @@
 "crates/hics-fm-core/src/thumbnail_io.rs" = 13
 "crates/hics-fm-core/src/thumbnail_runtime.rs" = 12
 "crates/hics-fm-core/src/type_ahead.rs" = 8
-"crates/hics-fm-ops/src/journal.rs" = 9
 "crates/hics-fm-ops/src/retirement_tests.rs" = 66
 "crates/hics-fm-ops/tests/batch_rename.rs" = 33
 "crates/hics-fm-ops/tests/create_file.rs" = 18

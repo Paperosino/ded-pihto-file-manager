@@ -450,6 +450,22 @@ fn populate_listing_metadata(
                 entry.local_identity = meta.local_identity;
             },
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            // Keep the dirent, never invent a size or identity. Device and I/O
+            // errors still terminate the scan. Mutation plans stay strict.
+            Err(error)
+                if options.allow_missing_metadata
+                    && maintenance.is_none()
+                    && options.expected_directory.is_none()
+                    && matches!(
+                        error.raw_os_error(),
+                        Some(
+                            libc::EACCES
+                                | libc::EPERM
+                                | libc::EOVERFLOW
+                                | libc::ENODATA
+                                | libc::EOPNOTSUPP
+                        )
+                    ) => {},
             Err(error) => return Err(VfsError::from_io(error, uri)),
         }
     }

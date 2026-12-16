@@ -11,6 +11,7 @@ build = "build.rs"
 [dependencies]
 hics-fm-backend-gvfs = { path = "../hics-fm-backend-gvfs", optional = true }
 hics-fm-search = { path = "../hics-fm-search" }
+hics-fm-meta = { path = "../hics-fm-meta" }
 hics-fm-storage = { default-features = false, path = "../hics-fm-storage" }
 hics-fm-unicode = { path = "../hics-fm-unicode" }
 hics-fm-core.workspace = true

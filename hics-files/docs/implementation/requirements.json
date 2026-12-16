@@ -9054,27 +9054,39 @@
    "source": "docs/spec/08-metadata.md",
    "line": 727,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Local properties inspection.rs caches EOPNOTSUPP for 256 unique mount identities. Missing unique mount identity bypasses caching. Other errors and results are not cached."
+   ],
+   "verification_evidence": [
+    "unsupported_attribute_listing_is_scoped_to_one_mount uses a real STATX_MNT_ID_UNIQUE, an injected EOPNOTSUPP and 1000 lookups with exactly one probe, then checks a different ID and EACCES. Actual VFAT fallback tested separately in scripts/test-removal-guest.sh."
+   ]
   },
   {
    "id": "REQ-META-064",
    "source": "docs/spec/08-metadata.md",
    "line": 749,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. file.rs chooses XATTR_CREATE or XATTR_REPLACE after rereading the precondition."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-meta writer_before_or_after_publication_is_detected — Create first, replace existing and reject a stale create. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-META-065",
    "source": "docs/spec/08-metadata.md",
    "line": 750,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. After writing, read the owned descriptor again and compare values. A failed check is a post-write error."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-meta writer_before_or_after_publication_is_detected — A second thread replaces the value between publication and verification. Conflict detected, external value retained. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-META-066",
@@ -9090,54 +9102,78 @@
    "source": "docs/spec/08-metadata.md",
    "line": 924,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. Independent XDG decimal scale 0..10. Bad foreign values are reported and clamped without modifying the attribute."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-meta foreign_ratings_are_bounded_without_wrapping and scripts/test-own-metadata.py — Checked 131073 signed integer inputs plus external 998, CLI warning and unchanged raw bytes. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-META-068",
    "source": "docs/spec/08-metadata.md",
    "line": 925,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. All seven supported own attributes are mirrored by device, inode and key in private SQLite."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py — Compared indexed values with file bytes, deleted database, verified complete reconstruction. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-META-069",
    "source": "docs/spec/08-metadata.md",
    "line": 926,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. Unsupported xattrs select database-only storage. PropertiesDialog shows a localized notice for nonportable data."
+   ],
+   "verification_evidence": [
+    "HICS_FM_TEST_META_VFAT=1 scripts/test-removal-guest.sh and HICS_FM_TEST_OWN_META=1 scripts/gui-smoke.py — Real VFAT retained all three fields through independent invocations. Separate Qt probe checked the notice with a detached comment in Russian and English. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-META-070",
    "source": "docs/spec/08-metadata.md",
    "line": 927,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. A live attribute overrides cached values even if timestamps match."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py — Out-of-process comment and XDG rating changes supersede the old indexed values. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-META-071",
    "source": "docs/spec/08-metadata.md",
    "line": 928,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. Missing former attributes are detached, never automatically recreated."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py — External removal leaves cached text visible and the attribute absent on disk. Qt properties displays the notice. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-META-072",
    "source": "docs/spec/08-metadata.md",
    "line": 929,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. Validate a JSON string map, lowercase ASCII key alphabet and length, and 8192-byte document bound before publication."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py — Rejected 9 KiB, uppercase key and numeric value. Rebuilt database contains the original valid JSON. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-META-073",
@@ -9758,9 +9794,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1765,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "ListOptions.allow_missing_metadata is opt-in for Qt collection and CLI detail listing. Permission failures leave the dirent intact. No relaxation for expected-directory and maintenance jobs."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py uses tests/listing-denied.c to inject a single EACCES on relative statx of row-042. Before: vfs.permission_denied and exit 3. After: all 100 names, 99 exact sizes and one unknown."
+   ]
   },
   {
    "id": "REQ-META-124",
@@ -9795,9 +9835,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1768,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. Reject inputs above 64 KiB before syscalls. Oversized reads produce errors instead of truncated data."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py — 65537 byte input rejected with explicit 64 KiB reason. Previous values survived. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-META-127",
@@ -12494,9 +12538,10 @@
     "TRASH_AND_VIEW_ACCEPTANCE.md, permanent.rs and test-model-publication.sh cover restart, substitutions, Delete + Ctrl+Z and alternate restore.",
     "hics-fm-ops/tests/permissions.rs, hics-fm-vfs/tests/contracts.rs c47 and HICS_FM_SMOKE_PERMISSIONS check stale mode, replacement, cancellation, symlink, insufficient journal capacity, malformed replay, reopen and the on-disk 04755 → 04751 → 0751 → 0640 sequence.",
     "scripts/test-archive-extract.py checks op.begin/op.commit and cancellation after first created event.",
-    "scripts/test-headless-cli.py verifies a partial batch and four committed IDs against undo.jsonl. Cancellation latency not measured."
+    "scripts/test-headless-cli.py verifies a partial batch and four committed IDs against undo.jsonl. Cancellation latency not measured.",
+    "inherited_descriptor_does_not_extend_journal_ownership reproduced WouldBlock with a duplicated FD before the explicit owner unlock. The regression verifies both reader and writer handoff and protection of a subsequent writer."
    ],
-   "remaining": "Check storage, remote and remaining metadata mutations outside OperationEngine. Mode edits through Properties are journaled."
+   "remaining": "Check storage, remote and remaining metadata mutations outside OperationEngine. Mode edits through Properties are journaled. New CLI --meta edits are not journaled for general Undo."
   },
   {
    "id": "REQ-OPS-081",
@@ -18476,63 +18521,91 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 138,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. user.xdg.tags stores UTF-8 comma-separated tags with backslash escaping."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py — Verified raw bytes and re-read spelling after additions and removal. Synthetic legacy sample only, not the separate Dolphin integration gate. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-SRC-061",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 139,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. user.hics.rating uses the 0..5 decimal scale, distinct from XDG."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py — 4 persisted alongside XDG 7. Invalid 6 rejected. Qt properties displayed 4 of 5. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-SRC-062",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 140,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. user.hics.comment stores single-line UTF-8 up to 4096 bytes."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py — 2048 two-byte characters round-tripped. A 4097-byte value failed without truncation. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-SRC-063",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 141,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. XDG_CACHE_HOME/hics-fm/meta.sqlite indexes tags, comment and rating along with other supported fields."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py — Compared SQLite rows with original attributes and rebuilt the index after cache deletion. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-SRC-064",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 142,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. Fresh xattrs win before SQLite is updated regardless of file mtime."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py — Changed attributes externally and observed updated comment in the database on next read. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-SRC-065",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 143,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. The Qt properties view consumes portable=false from the shared metadata reader."
+   ],
+   "verification_evidence": [
+    "HICS_FM_TEST_META_VFAT=1 scripts/test-removal-guest.sh and HICS_FM_TEST_OWN_META=1 scripts/gui-smoke.py — Checked database-only flag and retained values on VFAT. The same warning branch was exercised with a detached field in Qt. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-SRC-066",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 144,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. tags.toml maps normalized names to eight allowed colors, resolved in the properties worker. Chips retain the name even without a color."
+   ],
+   "verification_evidence": [
+    "HICS_FM_TEST_OWN_META=1 scripts/gui-smoke.py — Configured lowercase work as blue, verified Work resolved to blue, inspected chips in two window sizes. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-SRC-067",
@@ -18548,18 +18621,26 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 146,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. tag-remove edits only the tag list through a pinned file descriptor."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py — Removed a Cyrillic tag with different casing. Other tags, unrelated binary attribute, original file and content survived. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-SRC-069",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 147,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. Added tags require UTF-8, no surrounding whitespace or commas and a 64-byte maximum."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py — Rejected invalid bytes, empty string, edge spaces, newline, comma and 66-byte Cyrillic input. See docs/implementation/OWN_METADATA.md."
+   ]
   },
   {
    "id": "REQ-SRC-080",
@@ -18826,9 +18907,10 @@
     "test_assertions_distinguish_nested_commas_and_multiline_messages. The expanded lexical scan reports 1181 assert! calls without explicit context. This is a different measurement from the former line heuristic.",
     "[3f3fec8] ['check-test-suite.py reports 607 bare assertions remaining — measured, not assumed, and reported rather than enforced.']",
     "scripts/test-check-test-suite.py tests a late 80 KB output flood, a new file, offsetting regressions and Rust debug formatting. Current scan: 1205 unannotated assert! calls across 150 files, down from 1245.",
-    "scripts/check-test-suite.py --ci reports 1163 remaining bare assertions in 120 files after contextualizing 42 checks in 30 files and removing those allowances."
+    "scripts/check-test-suite.py --ci reports 1163 remaining bare assertions in 120 files after contextualizing 42 checks in 30 files and removing those allowances.",
+    "Journal writer, sync and snapshot regressions now carry context in journal/tests.rs. scripts/check-test-suite.py reports 1154 remaining bare assertions in 119 files."
    ],
-   "remaining": "1163 bare assertions remain in the Rust inventory. Manual assessment of actual/expected values and inputs for all frameworks is still outstanding. The per-file count cannot detect exchanges inside one file."
+   "remaining": "1154 bare assertions remain in the Rust inventory. Manual assessment of actual/expected values and inputs for all frameworks is still outstanding. The per-file count cannot detect exchanges inside one file."
   },
   {
    "id": "REQ-TEST-007",

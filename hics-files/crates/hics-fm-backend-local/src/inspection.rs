@@ -37,7 +37,85 @@ pub struct FileInspection {
     pub regions: Option<Vec<FileRegion>>,
 }
 
+// Cache only a filesystem rejection, not permission errors. Never reuse
+// ordinary mount IDs across an unmount. Calls without a unique ID bypass it.
+#[derive(Default)]
+struct UnsupportedNames(std::sync::Mutex<std::collections::VecDeque<u64>>);
+impl UnsupportedNames {
+    fn probe<T>(&self, mount: Option<u64>, read: impl FnOnce() -> io::Result<T>) -> io::Result<T> {
+        let Some(id) = mount else {
+            return read();
+        };
+        if self.0.lock().is_ok_and(|set| set.contains(&id)) {
+            return Err(io::Error::from_raw_os_error(libc::EOPNOTSUPP));
+        }
+        let result = read();
+        if result.as_ref().is_err_and(|e| e.raw_os_error() == Some(libc::EOPNOTSUPP)) {
+            if let Ok(mut set) = self.0.lock() {
+                if !set.contains(&id) {
+                    if set.len() >= 256 {
+                        set.pop_front();
+                    }
+                    set.push_back(id);
+                }
+            }
+        }
+        result
+    }
+}
+fn unique_mount(file: &File) -> Option<u64> {
+    use rustix::fs::{AtFlags, StatxFlags, statx};
+    let mask = linux_raw_sys::general::STATX_MNT_ID_UNIQUE;
+    let stat = statx(
+        file,
+        "",
+        AtFlags::EMPTY_PATH | AtFlags::STATX_DONT_SYNC,
+        StatxFlags::from_bits_retain(mask),
+    )
+    .ok()?;
+    (stat.stx_mask & mask != 0).then_some(stat.stx_mnt_id)
+}
 fn names(file: &File) -> io::Result<Vec<Vec<u8>>> {
+    static UNSUPPORTED: std::sync::LazyLock<UnsupportedNames> =
+        std::sync::LazyLock::new(UnsupportedNames::default);
+    UNSUPPORTED.probe(unique_mount(file), || read_names(file))
+}
+#[test]
+fn unsupported_attribute_listing_is_scoped_to_one_mount() -> io::Result<()> {
+    let file = tempfile::tempfile()?;
+    let mount =
+        unique_mount(&file).ok_or_else(|| io::Error::other("expected unique disk mount ID"))?;
+    let cache = UnsupportedNames::default();
+    let mut calls = 0;
+    for _ in 0..1000 {
+        let result = cache.probe(Some(mount), || {
+            calls += 1;
+            Err::<(), _>(io::Error::from_raw_os_error(libc::EOPNOTSUPP))
+        });
+        assert_eq!(
+            result.err().and_then(|e| e.raw_os_error()),
+            Some(libc::EOPNOTSUPP),
+            "unsupported mount {mount} must retain diagnosis"
+        );
+    }
+    assert_eq!(calls, 1, "1000 sequential attribute lookups on unsupported mount {mount}");
+    for other in [Some(mount.wrapping_add(1)), None] {
+        let denied =
+            cache.probe(other, || Err::<(), _>(io::Error::from_raw_os_error(libc::EACCES)));
+        assert_eq!(
+            denied.err().and_then(|e| e.raw_os_error()),
+            Some(libc::EACCES),
+            "independent mount {other:?}"
+        );
+        assert_eq!(
+            cache.probe(other, || Ok(42))?,
+            42,
+            "access denial is not a permanent mount property"
+        );
+    }
+    Ok(())
+}
+fn read_names(file: &File) -> io::Result<Vec<Vec<u8>>> {
     let mut buffer = vec![0; 4096];
     loop {
         match sys::access::list(file, &mut buffer) {

@@ -7479,6 +7479,21 @@ void SmokeProbe::check() {
             || metadata->property("size").toString() != (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PROPERTIES_EXACT") ? "1234567" : "11")
             || metadata->property("kind").toInt() != 2) { QCoreApplication::exit(43); return; }
         if (m_propertiesStage == 1 && !m_propertiesMetaChecked) {
+            if (qEnvironmentVariableIntValue("HICS_FM_TEST_OWN_META") == 1) {
+                const auto own = QJsonDocument::fromJson(metadata->property("inspection").toString().toUtf8())
+                    .object().value("own").toObject();
+                auto *note = root->findChild<QQuickItem*>("propertiesComment");
+                auto *notice = root->findChild<QQuickItem*>("metadataLocalNotice");
+                auto *rating = root->findChild<QQuickItem*>("propertiesRating");
+                auto *tags = root->findChild<QQuickItem*>("propertiesTagFlow");
+                if (!note || !note->isVisible() || note->property("value").toString() != "Local note"
+                    || !notice || !notice->isVisible() || !rating || !rating->isVisible()
+                    || !rating->property("value").toString().contains('4')
+                    || !tags || !tags->isVisible() || own.value("tagColors").toArray().at(0).toString() != "blue") {
+                    qWarning() << "missing local metadata in properties";
+                    QCoreApplication::exit(85); return;
+                }
+            }
             auto* sizeField = root->findChild<QQuickItem*>("propertiesSizeField");
             const auto exact = QLocale().toString(metadata->property("size").toLongLong());
             if (!sizeField || !sizeField->isVisible() || !sizeField->property("value").toString().contains(exact)) {

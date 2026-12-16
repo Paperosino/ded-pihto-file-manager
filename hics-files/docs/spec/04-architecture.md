@@ -110,7 +110,7 @@ graph TD
 | `hics-fm-backend-archive` | ZIP и ZIP64, чтение через CLI | нет | `Archive`, `Address` |
 | `hics-fm-backend-search` | виртуальная ФС результатов | нет | `SearchBackend` |
 | `hics-fm-ops` | планировщик, задания, прогресс, undo, конфликты | да | `OperationEngine`, `Job`, `JobHandle`, `Progress`, `ConflictPolicy` |
-| `hics-fm-meta` | MIME, иконки, xattr/ACL, миниатюры | да | `MimeDb`, `IconResolver`, `Thumbnailer`, `Metadata` |
+| `hics-fm-meta` | Пользовательские xattr и SQLite-индекс, CLI. Остальные провайдеры запланированы | да | `own` |
 | `hics-fm-index` | индексация и поиск | да | `Indexer`, `SearchProvider`, `SearchQuery` |
 | `hics-fm-trash` | корзина по trash-spec 1.0 | да | `Trash`, `TrashInfo`, `RestorePlan` |
 | `hics-fm-config` | настройки, миграции, per-folder view props | да | `Settings`, `ConfigView`, `ViewProps` |

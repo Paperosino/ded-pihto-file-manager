@@ -393,6 +393,7 @@ pub enum JournalError {
 /// A torn final line remains byte-for-byte intact. Append is blocked until a future
 /// recovery/segment-rotation layer reconciles it. Drop releases the flock.
 pub struct Journal {
+    owner_pid: u32,
     directory: File,
     path: PathBuf,
     file: File,
@@ -405,6 +406,17 @@ pub struct Journal {
     poisoned: bool,
     read_only: bool,
     reservations: BTreeMap<OpId, (usize, usize)>,
+}
+impl Drop for Journal {
+    fn drop(&mut self) {
+        // A fork before exec can keep a duplicate alive after close. Release
+        // the lock in the owning process only, never from an inherited copy.
+        if self.owner_pid == std::process::id() {
+            if let Err(error) = rustix::fs::flock(&self.file, rustix::fs::FlockOperation::Unlock) {
+                let _ = writeln!(std::io::stderr().lock(), "journal unlock failed: {error}");
+            }
+        }
+    }
 }
 impl Journal {
     /// Open an existing parent directory and an owner-only, no-follow journal file.
@@ -495,6 +507,7 @@ impl Journal {
             return Err(JournalError::Capacity);
         }
         let mut journal = Self {
+            owner_pid: std::process::id(),
             directory,
             path: pinned,
             file,
@@ -1392,105 +1405,7 @@ fn format_timestamp(now: std::time::Duration) -> Result<String, JournalError> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn failed_write_poisoning_prevents_further_append() -> Result<(), Box<dyn std::error::Error>> {
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("undo.jsonl");
-        let mut journal = Journal::open(&path, Limits::default())?;
-        // Fault injection: replace only this private test writer with a read-only FD.
-        journal.file = File::open(&path)?;
-        let event = Event::new(
-            OpId::new()?,
-            EventKind::Begin {
-                symlink: None,
-                directory_metadata: None,
-                hardlink: None,
-                mkdir: None,
-                create_file: None,
-                copy: None,
-                observed: None,
-                kind: MutationKind::Mkdir,
-                source: None,
-                target: "file:///tmp/new".into(),
-            },
-        )?;
-        assert!(matches!(journal.append(event.clone()), Err(JournalError::Io(_))));
-        assert!(matches!(journal.append(event), Err(JournalError::Poisoned)));
-        assert!(journal.events().is_empty());
-        assert_eq!(std::fs::metadata(path)?.len(), 0);
-        Ok(())
-    }
-}
-
-#[cfg(test)]
-mod sync_failure_tests {
-    use super::*;
-    #[test]
-    fn boundary_sync_failure_after_write_poisoning_is_not_reported_as_success()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("undo.jsonl");
-        let mut journal = Journal::open(&path, Limits::default())?;
-        use rustix::pipe::{PipeFlags, pipe_with};
-        let (input, output) = pipe_with(PipeFlags::CLOEXEC | PipeFlags::NONBLOCK)?;
-        let mut reader = File::from(input);
-        journal.file = File::from(output);
-        let event = Event::new(
-            OpId::new()?,
-            EventKind::Begin {
-                symlink: None,
-                directory_metadata: None,
-                hardlink: None,
-                mkdir: None,
-                create_file: None,
-                copy: None,
-                observed: None,
-                kind: MutationKind::Mkdir,
-                source: None,
-                target: "file:///tmp/new".into(),
-            },
-        )?;
-        assert!(matches!(journal.append(event.clone()), Err(JournalError::Io(_))));
-        let mut bytes = [0; 4096];
-        assert!(reader.read(&mut bytes)? > 0); // write succeeded; fsync on the pipe failed.
-        assert!(matches!(journal.append(event), Err(JournalError::Poisoned)));
-        assert!(journal.events().is_empty());
-        Ok(())
-    }
-}
-
-#[cfg(test)]
-mod snapshot_tests {
-    use super::*;
-    #[test]
-    fn snapshot_is_not_an_append_capability() -> Result<(), Box<dyn std::error::Error>> {
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("undo.jsonl");
-        drop(Journal::open(&path, Limits::default())?);
-        let mut snapshot = Journal::open_snapshot(&path, Limits::default())?;
-        let event = Event::new(
-            OpId::new()?,
-            EventKind::Begin {
-                symlink: None,
-                directory_metadata: None,
-                hardlink: None,
-                mkdir: None,
-                create_file: None,
-                copy: None,
-                observed: None,
-                kind: MutationKind::Mkdir,
-                source: None,
-                target: "file:///tmp/never-touched".into(),
-            },
-        )?;
-        assert!(matches!(snapshot.append(event), Err(JournalError::ReadOnly)));
-        assert!(matches!(snapshot.sync_for_recovery(), Err(JournalError::ReadOnly)));
-        assert_eq!(std::fs::metadata(path)?.len(), 0);
-        Ok(())
-    }
-}
+mod tests;
 
 #[cfg(test)]
 mod unsafe_direct_tests;

@@ -2243,6 +2243,30 @@
             <source>Close</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
         </message>
+        <message>
+            <source>Local metadata does not travel with the file.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóĉáĺ méţáđáţá đóéš ńóţ ţŕáṽéĺ ŵíţĥ ţĥé ƒíĺé.···············</translation>
+        </message>
+        <message>
+            <source>Rating</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕáţíńĝ··</translation>
+        </message>
+        <message>
+            <source>XDG rating</source>
+            <translation>Ĥíĉš Fíĺéš: ẊĐĜ ŕáţíńĝ···</translation>
+        </message>
+        <message>
+            <source>%1 of 5</source>
+            <translation>Ĥíĉš Fíĺéš: %1 óƒ 5··</translation>
+        </message>
+        <message>
+            <source>%1 of 10</source>
+            <translation>Ĥíĉš Fíĺéš: %1 óƒ 10··</translation>
+        </message>
+        <message>
+            <source>Comment</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómméńţ··</translation>
+        </message>
     </context>
     <context>
         <name>QuickView</name>

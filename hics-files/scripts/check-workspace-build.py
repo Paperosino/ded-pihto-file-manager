@@ -53,7 +53,7 @@ def main():
     for name in ("hics-fm-app", "hics-fm-cli"):
         result = subprocess.run(["setarch", "--uname-2.6", target / name, "--help"],
                                 capture_output=True, text=True, timeout=10)
-        require(result.returncode == 1 and "Linux 6.18" in result.stderr and old in result.stderr,
+        require(result.returncode == (3 if name == "hics-fm-cli" else 1) and "Linux 6.18" in result.stderr and old in result.stderr,
                 f"{name}: expected rejection of {old}, got {result}")
     print("PASS standalone packages, core isolation, manifest policy and kernel startup refusal")
 

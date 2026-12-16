@@ -282,7 +282,13 @@ impl qobject::PropertiesModel {
                 extra.deadline = Some(Instant::now() + Duration::from_secs(5));
                 match hics_fm_backend_local::inspect_file(parsed.clone(), expected, extra).await {
                     Ok(snapshot) => {
-                        inspection = encode_inspection(&snapshot);
+                        let uri=parsed.clone();
+                        let token=cancellation.clone();
+                        let own=tokio::task::spawn_blocking(move||{
+                            if token.is_cancelled(){return None;}
+                            read_user_fields(&uri,expected)
+                        }).await.ok().flatten();
+                        inspection = encode_inspection(&snapshot,own);
                         acl = snapshot.acl;
                         result = Ok(snapshot.stat);
                     },
@@ -830,7 +836,50 @@ fn escaped_attribute(raw: &[u8]) -> String {
     out
 }
 
-fn encode_inspection(snapshot: &hics_fm_backend_local::FileInspection) -> String {
+fn read_user_fields(uri: &Uri, id: hics_fm_vfs::LocalIdentity) -> Option<serde_json::Value> {
+    use std::{
+        env,
+        ffi::OsStr,
+        os::unix::ffi::OsStrExt,
+        path::{Path, PathBuf},
+    };
+    let cache = env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| {
+            env::var_os("HOME")
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .map(|p| p.join(".cache"))
+        })?;
+    let path = Path::new(OsStr::from_bytes(uri.local_bytes()));
+    let mut own = hics_fm_meta::own::inspect(
+        &cache.join("hics-fm"),
+        path,
+        (id.device_major, id.device_minor, id.inode),
+    )
+    .ok()?;
+    if own["warnings"].as_array().is_some_and(|fields| !fields.is_empty()) {
+        use std::io::Write;
+        let _ = writeln!(
+            std::io::stderr().lock(),
+            "hics-fm: invalid metadata, check rating or custom fields"
+        );
+    }
+    if let (Some(tags), Some(config)) =
+        (own["values"]["tags"].as_array(), crate::view_store::views_path())
+    {
+        if let Ok(colors) = hics_fm_meta::own::tag_colors(&config.with_file_name("tags.toml"), tags)
+        {
+            own["tagColors"] = serde_json::Value::Array(colors);
+        }
+    }
+    Some(own)
+}
+fn encode_inspection(
+    snapshot: &hics_fm_backend_local::FileInspection,
+    own: Option<serde_json::Value>,
+) -> String {
     let names = snapshot
         .attributes
         .as_ref()
@@ -844,7 +893,7 @@ fn encode_inspection(snapshot: &hics_fm_backend_local::FileInspection) -> String
             .collect::<Vec<_>>()
     });
     serde_json::json!({
-        "attributes":names,
+        "attributes":names, "own":own,
         "label":snapshot.selinux.as_deref().map(escaped_attribute),
         "flags":snapshot.flags,
         "project":snapshot.project,

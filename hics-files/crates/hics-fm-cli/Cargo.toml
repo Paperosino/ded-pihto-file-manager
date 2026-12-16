@@ -12,6 +12,7 @@ path = "src/main.rs"
 [dependencies]
 hics-fm-backend-archive = { path = "../hics-fm-backend-archive" }
 hics-fm-search = { path = "../hics-fm-search" }
+hics-fm-meta = { path = "../hics-fm-meta" }
 hics-fm-core.workspace = true
 hics-fm-ops.workspace = true
 hics-fm-vfs.workspace = true

@@ -5,6 +5,7 @@ mod commands;
 mod extract;
 #[cfg(feature = "gvfs")]
 mod gvfs;
+mod meta;
 mod watch;
 
 use hics_fm_backend_local::LocalBackend;
@@ -41,6 +42,9 @@ fn main() -> ExitCode {
     }
     let mut op = env::args_os().skip(1);
     if let Some(command) = op.next() {
+        if command == "--meta" {
+            return meta::run(op.collect());
+        }
         if command == "--op"
             || command == "--search"
             || command == "--bench"
@@ -73,11 +77,11 @@ fn run() -> Result<(), Box<dyn Error>> {
     if command == "--help" || command == "-h" {
         writeln!(
             io::stdout().lock(),
-            "Usage: hics-fm-cli watch ABSOLUTE_PATH [--depth N [--max-dirs N]]\n       hics-fm-cli list ABSOLUTE_PATH [--json] [--hidden]\n       hics-fm-cli stat ABSOLUTE_PATH [--json] [--follow] [--refresh]\n       hics-fm-cli journal ABSOLUTE_JOURNAL_PATH [--json] [--ack-reviewed ULID]"
+            "Usage: hics-fm-cli watch ABSOLUTE_PATH [--depth N [--max-dirs N]]\n       hics-fm-cli list ABSOLUTE_PATH [--json] [--hidden] [--details]\n       hics-fm-cli stat ABSOLUTE_PATH [--json] [--follow] [--refresh]\n       hics-fm-cli journal ABSOLUTE_JOURNAL_PATH [--json] [--ack-reviewed ULID]"
         )?;
         writeln!(
             io::stdout().lock(),
-            "       hics-fm-cli --op copy|move SRC... DST [--dry-run] [--json]\n       hics-fm-cli --op rename SRC NEWNAME [--dry-run] [--json]\n       hics-fm-cli --op delete SRC... --trash [--dry-run] [--json]\n       hics-fm-cli --search QUERY --path DIR [--walk] [--json]\n       hics-fm-cli --saved list|add ID NAME QUERY DIR|export ID|import FILE|open ID|file FILE|remove ID\n       hics-fm-cli --bench archive ZIP [--iterations N] [--json]\n       hics-fm-cli --op extract SRC DST|--beside [--raw-names] [--confirm-ratio] [--json]\n       hics-fm-cli list|stat archive:///PATH.zip!/DIR/ [--hidden] [--json] [--encoding=cp866|cp1251] [--archive.max_chain_depth=2]\n       hics-fm-cli read archive:///PATH.zip!/FILE [--archive.max_chain_depth=2] [--archive.io_chunk_bytes=262144]"
+            "       hics-fm-cli --meta PATH [names | tag-add|tag-remove|rating|xdg-rating|comment|xdg-comment|fields|color VALUE] [--json]\n       hics-fm-cli --op copy|move SRC... DST [--dry-run] [--json]\n       hics-fm-cli --op rename SRC NEWNAME [--dry-run] [--json]\n       hics-fm-cli --op delete SRC... --trash [--dry-run] [--json]\n       hics-fm-cli --search QUERY --path DIR [--walk] [--json]\n       hics-fm-cli --saved list|add ID NAME QUERY DIR|export ID|import FILE|open ID|file FILE|remove ID\n       hics-fm-cli --bench archive ZIP [--iterations N] [--json]\n       hics-fm-cli --op extract SRC DST|--beside [--raw-names] [--confirm-ratio] [--json]\n       hics-fm-cli list|stat archive:///PATH.zip!/DIR/ [--hidden] [--json] [--encoding=cp866|cp1251] [--archive.max_chain_depth=2]\n       hics-fm-cli read archive:///PATH.zip!/FILE [--archive.max_chain_depth=2] [--archive.io_chunk_bytes=262144]"
         )?;
         #[cfg(feature = "gvfs")]
         writeln!(
@@ -105,16 +109,21 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
     let mut json = false;
     let mut hidden = false;
+    let mut details = false;
     let mut follow = Follow::NoFollow;
     let mut sync = StatSync::Cached;
     for arg in args {
         match arg.to_str() {
             Some("--json") => json = true,
             Some("--hidden") if command == "list" => hidden = true,
+            Some("--details") if command == "list" => details = true,
             Some("--follow") if command == "stat" => follow = Follow::Follow,
             Some("--refresh") if command == "stat" => sync = StatSync::Refresh,
             _ => return Err(crate::Usage("unknown option").into()),
         }
+    }
+    if details && !json {
+        return Err(Usage("--details requires --json").into());
     }
     let uri = if path.as_bytes().starts_with(b"file://") {
         Uri::parse(path.to_str().ok_or(crate::Usage("URI must be valid UTF-8"))?)?
@@ -148,6 +157,8 @@ fn run() -> Result<(), Box<dyn Error>> {
     let entries = runtime.block_on(async {
         let mut options = ListOptions::default();
         options.include_hidden = hidden;
+        options.stat_all = details;
+        options.allow_missing_metadata = details;
         let mut stream = LocalBackend.list(&uri, options, OpContext::new(DirGeneration(1)))?;
         let mut entries = Vec::new();
         let mut complete = false;
@@ -172,9 +183,15 @@ fn run() -> Result<(), Box<dyn Error>> {
     })?;
     let mut out = io::BufWriter::new(io::stdout().lock());
     if json {
-        let rows: Vec<_> = entries.iter().map(|entry| serde_json::json!({
+        let rows: Vec<_> = entries.iter().map(|entry| {let mut row=serde_json::json!({
             "name": entry.name.display(), "name_bytes": entry.name.as_bytes(), "kind": format!("{:?}",entry.kind), "id":entry.id.0,
-        })).collect();
+        });
+            if details{
+                row["size"]=serde_json::json!(entry.size.filter(|_|entry.kind==EntryKind::File));
+                row["metadata_available"]=serde_json::json!(entry.local_identity.is_some());
+            }
+            row
+        }).collect();
         serde_json::to_writer(&mut out, &rows)?;
         writeln!(out)?;
     } else {

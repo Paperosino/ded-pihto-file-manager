@@ -2215,6 +2215,30 @@
             <source>Close</source>
             <translation>Close</translation>
         </message>
+        <message>
+            <source>Local metadata does not travel with the file.</source>
+            <translation>Local metadata does not travel with the file.</translation>
+        </message>
+        <message>
+            <source>Rating</source>
+            <translation>Rating</translation>
+        </message>
+        <message>
+            <source>XDG rating</source>
+            <translation>XDG rating</translation>
+        </message>
+        <message>
+            <source>%1 of 5</source>
+            <translation>%1 of 5</translation>
+        </message>
+        <message>
+            <source>%1 of 10</source>
+            <translation>%1 of 10</translation>
+        </message>
+        <message>
+            <source>Comment</source>
+            <translation>Comment</translation>
+        </message>
     </context>
     <context>
         <name>QuickView</name>

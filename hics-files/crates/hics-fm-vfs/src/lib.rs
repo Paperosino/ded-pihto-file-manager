@@ -332,6 +332,9 @@ pub struct ListOptions {
     pub include_hidden: bool,
     /// Query metadata for all entries; otherwise only DT_UNKNOWN needs a stat.
     pub stat_all: bool,
+    /// Presentation only. Keep a name without metadata if the per-entry lookup is denied.
+    /// Strict by default for operations and maintenance scans.
+    pub allow_missing_metadata: bool,
     /// Attribute synchronization policy when metadata is requested.
     pub stat_sync: StatSync,
 }
@@ -344,6 +347,7 @@ impl Default for ListOptions {
             batch_max: 1024,
             include_hidden: true,
             stat_all: false,
+            allow_missing_metadata: false,
             stat_sync: StatSync::Cached,
         }
     }
