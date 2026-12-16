@@ -78,16 +78,19 @@ async fn observe(uri: Uri, context: &OpContext, directory: bool) -> Result<Sourc
         .await
         .map_err(|e| e.to_string())?;
     if directory && metadata.kind != EntryKind::Directory {
-        return Err("Назначение должно быть папкой, а не ссылкой или файлом.".into());
+        return Err(crate::model::message("paste_folder", &[]).to_string());
     }
-    let expected = metadata.local_identity.ok_or("Не удалось подтвердить идентичность объекта.")?;
+    let expected = metadata
+        .local_identity
+        .ok_or_else(|| crate::model::message("paste_identity", &[]).to_string())?;
     Ok(Source { uri, expected: Some(expected) })
 }
 fn parse_uris(text: &str) -> Result<Vec<Uri>, String> {
     if text.len() > copy_sources::MAX_BYTES {
-        return Err("Список файлов слишком велик.".into());
+        return Err(crate::model::message("paste_size", &[]).to_string());
     }
-    let raw: Vec<String> = serde_json::from_str(text).map_err(|_| "Некорректный список файлов.")?;
+    let raw: Vec<String> = serde_json::from_str(text)
+        .map_err(|_| crate::model::message("paste_list", &[]).to_string())?;
     let uris = raw
         .into_iter()
         .map(|uri| hics_fm_vfs::transfer_uri(&uri).map_err(|e| e.to_string()))
@@ -115,7 +118,9 @@ impl qobject::PasteJob {
             return;
         }
         let Some(runtime) = crate::RUNTIME.get() else {
-            self.as_mut().set_snapshot(QString::from(&failure("Среда выполнения недоступна.")));
+            self.as_mut().set_snapshot(QString::from(&failure(
+                crate::model::message("paste_runtime", &[]).to_string(),
+            )));
             return;
         };
         let Some(serial) = self.rust().serial.checked_add(1) else {
@@ -131,7 +136,7 @@ impl qobject::PasteJob {
         runtime.spawn(async move {
             let result = async {
                 if target.len() > 12_288 {
-                    return Err("Путь назначения слишком велик.".into());
+                    return Err(crate::model::message("paste_path", &[]).to_string());
                 }
                 let uri = hics_fm_vfs::transfer_uri(&target).map_err(|e| e.to_string())?;
                 observe(uri, &context, true).await
@@ -184,7 +189,7 @@ impl qobject::PasteJob {
                 requested=uris.len();
                 let fresh_target = observe(target.uri.clone(), &context, true).await?;
                 if !target.expected.zip(fresh_target.expected).is_some_and(|(expected, actual)|expected.matches_observation(actual)) {
-                    return Err("Папка назначения изменилась. Вставка остановлена.".into());
+                    return Err(crate::model::message("copy_paste_changed", &[]).to_string());
                 }
                 let mut sources = Vec::with_capacity(uris.len());
                 // Freeze every source before the first namespace mutation.
@@ -275,7 +280,7 @@ impl qobject::PasteJob {
                                 | hics_fm_ops::OperationError::Worker(_)
                                 | hics_fm_ops::OperationError::Journal(_)
                                 | hics_fm_ops::OperationError::RecoveryRequired);
-                            ("error", error.to_string(), stop)
+                            ("error", crate::model::message("paste_failed", &[&error.to_string()]).to_string(), stop)
                         },
                     };
                     rows.push(json!({"name":display_name,"uri":source.uri.to_string(),"status":status,"detail":detail}));

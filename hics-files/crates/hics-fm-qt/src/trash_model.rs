@@ -130,7 +130,7 @@ fn trash_total_size() -> String {
 fn read_trash() -> Result<(serde_json::Value, serde_json::Value), String> {
     let locations = visible_trashes();
     if locations.is_empty() && trash::home_trash().is_none() {
-        return Err("Не удалось определить домашнюю корзину (нет XDG_DATA_HOME и HOME).".to_owned());
+        return Err(crate::model::message("trash_home_missing", &[]).to_string());
     }
     let mut rows = Vec::new();
     let mut problems = Vec::new();

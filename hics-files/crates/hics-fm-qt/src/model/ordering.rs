@@ -114,7 +114,10 @@ impl qobject::FolderModel {
                     let _ = qt.queue(move |mut model| {
                         crate::require_gui_thread();
                         if !cancellation.is_cancelled() && model.rust().generation == generation {
-                            model.as_mut().set_error(QString::from(&error.to_string()));
+                            model.as_mut().set_error(crate::model::message(
+                                "action_sort",
+                                &[&error.to_string()],
+                            ));
                             model.as_mut().set_sorting(false);
                         }
                     });
@@ -188,10 +191,12 @@ impl qobject::FolderModel {
                             model.as_mut().set_error(internal_state("sort_projection"));
                         }
                     },
-                    Ok(Some((_, Err(error), _))) => {
-                        model.as_mut().set_error(QString::from(&error.to_string()))
-                    },
-                    Err(error) => model.as_mut().set_error(QString::from(&error.to_string())),
+                    Ok(Some((_, Err(error), _))) => model
+                        .as_mut()
+                        .set_error(crate::model::message("action_sort", &[&error.to_string()])),
+                    Err(error) => model
+                        .as_mut()
+                        .set_error(crate::model::message("action_sort", &[&error.to_string()])),
                     Ok(None) => {},
                 }
                 model.as_mut().set_sorting(false);
@@ -496,14 +501,14 @@ impl qobject::FolderModel {
         let by_id = match by_id {
             Ok(map) => map,
             Err(error) => {
-                self.set_error(QString::from(&error.to_string()));
+                self.set_error(crate::model::message("action_hidden", &[&error.to_string()]));
                 return current;
             },
         };
         let count = match i32::try_from(visible.len()) {
             Ok(count) => count,
             Err(error) => {
-                self.set_error(QString::from(&error.to_string()));
+                self.set_error(crate::model::message("action_hidden", &[&error.to_string()]));
                 return current;
             },
         };
@@ -518,7 +523,7 @@ impl qobject::FolderModel {
         let removed = match removed {
             Ok(rows) => rows,
             Err(error) => {
-                self.set_error(QString::from(&error.to_string()));
+                self.set_error(crate::model::message("action_hidden", &[&error.to_string()]));
                 return current;
             },
         };
@@ -538,7 +543,7 @@ impl qobject::FolderModel {
         let inserted = match inserted {
             Ok(rows) => rows,
             Err(error) => {
-                self.set_error(QString::from(&error.to_string()));
+                self.set_error(crate::model::message("action_hidden", &[&error.to_string()]));
                 return current;
             },
         };

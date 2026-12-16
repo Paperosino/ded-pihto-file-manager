@@ -144,14 +144,14 @@ impl qobject::FolderModel {
             return;
         }
         let Some(serial) = self.rust().refresh_serial.checked_add(1) else {
-            self.set_error(QString::from("Refresh serial exhausted"));
+            self.set_error(crate::model::message("refresh_limit", &[]));
             return;
         };
         let Some(uri) = self.rust().uri.clone() else {
             return;
         };
         let Some(generation) = self.rust().generation.checked_add(1) else {
-            self.set_error(QString::from("Directory generation exhausted"));
+            self.set_error(crate::model::message("refresh_generation", &[]));
             return;
         };
         self.as_mut().rust_mut().generation = generation;
@@ -302,9 +302,8 @@ impl qobject::FolderModel {
                             if let Some(uri) = uri {
                                 model.as_mut().start_listing(uri);
                             }
-                            model.as_mut().set_error(QString::from(
-                                "Ошибка согласования модели. Папка перечитывается.",
-                            ));
+                            model.as_mut().set_error(crate::model::message("refresh_model", &[]));
+
                             return;
                         }
                         // The worker's reconciler preserves an EntryId across a rename only
@@ -356,17 +355,16 @@ impl qobject::FolderModel {
                             if let Some(uri) = model.rust().uri.clone() {
                                 model.as_mut().start_listing(uri);
                             }
-                            model.as_mut().set_error(QString::from(
-                                "Ошибка обновления строк. Папка перечитывается.",
-                            ));
+                            model.as_mut().set_error(crate::model::message("refresh_rows", &[]));
+
                             return;
                         }
                         model.rust().type_ahead_cancellation.cancel();
                         model.as_mut().rust_mut().type_ahead_pending = None;
                         if *model.type_ahead_searching() {
-                            model.as_mut().set_type_ahead_error(QString::from(
-                                "Список обновлён; F3 повторит поиск.",
-                            ));
+                            model
+                                .as_mut()
+                                .set_type_ahead_error(crate::model::message("refresh_search", &[]));
                         }
                         if model.rust().type_ahead_identity.is_some_and(|id| {
                             !present.contains(&id)
@@ -374,9 +372,9 @@ impl qobject::FolderModel {
                         }) {
                             model.as_mut().rust_mut().type_ahead_identity = None;
                             model.as_mut().set_type_ahead_match(QString::default());
-                            model.as_mut().set_type_ahead_error(QString::from(
-                                "Результат изменился; F3 повторит поиск.",
-                            ));
+                            model
+                                .as_mut()
+                                .set_type_ahead_error(crate::model::message("refresh_result", &[]));
                         }
                         if !model.rust().filter.needle().is_empty() {
                             model.as_mut().apply_filter();
@@ -393,9 +391,10 @@ impl qobject::FolderModel {
                         model
                             .as_mut()
                             .set_listing_failure(QString::from(listing_failure_kind(&error)));
-                        model.as_mut().set_error(QString::from(&format!(
-                            "Не удалось обновить папку; показан предыдущий снимок: {error}"
-                        )));
+                        model.as_mut().set_error(crate::model::message(
+                            "refresh_previous",
+                            &[&error.to_string()],
+                        ));
                     },
                 }
                 if token.is_cancelled() || model.rust().generation != generation {

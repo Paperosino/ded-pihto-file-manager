@@ -791,7 +791,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         result = subprocess.run(
             command, env=environment,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-            timeout=65 if live_times or long_copy else 60 if (trash_probe or move_probe or language_probe or keys_probe or structure_probe or view_probes) else 20,
+            timeout=65 if live_times or long_copy else 60 if (report_pages_probe or trash_probe or move_probe or language_probe or keys_probe or structure_probe or view_probes) else 20,
         )
         if readonly_thumbnails and result.returncode == 0:
             assert not list(cache_root.iterdir())

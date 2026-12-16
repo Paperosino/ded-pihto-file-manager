@@ -39,6 +39,7 @@ out=$(mktemp -d "$TMPDIR/file-locales.XXXXXXXX")
 trap 'rm -rf -- "$out"' EXIT
 bash scripts/test-file-locales.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out"
 bash scripts/test-model-publication.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out/model"
+bash scripts/test-localized-transfers.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out/transfers"
 for lang in en ru; do
   HICS_FM_UI_LANGUAGE=$lang HICS_FM_SMOKE_RECOVERY_NAV=1 python3 -B scripts/gui-smoke.py \
     --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --journal-fixture pending --output "$out/$lang-pending.png"

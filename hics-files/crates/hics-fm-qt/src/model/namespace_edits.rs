@@ -174,7 +174,10 @@ impl qobject::FolderModel {
         let target = match child_uri(&parent, &name) {
             Ok(uri) => uri,
             Err(error) => {
-                self.set_creation_error(QString::from(&error.to_string()));
+                self.set_creation_error(crate::model::message(
+                    "action_create",
+                    &[&error.to_string()],
+                ));
                 return;
             },
         };

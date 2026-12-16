@@ -2060,8 +2060,10 @@
             <translation>Вычисляется занятое место…</translation>
         </message>
         <message>
-            <source>Default ACLs apply only to newly created items. Existing items keep their permissions.</source>
-            <translation>Списки доступа по умолчанию действуют только для новых объектов. Права существующих объектов сохраняются.</translation>
+            <source>%1
+Default ACLs apply only to newly created items. Existing items keep their permissions.</source>
+            <translation>%1
+Списки доступа по умолчанию действуют только для новых объектов. Права существующих объектов сохраняются.</translation>
         </message>
         <message>
             <source>write</source>
@@ -2701,6 +2703,450 @@
     </context>
     <context>
         <name>hics</name>
+        <message>
+            <source>Could not measure the available destination space. %1</source>
+            <translation>Не удалось определить свободное место в папке назначения. %1</translation>
+        </message>
+        <message>
+            <source>Could not construct the destination address. %1</source>
+            <translation>Не удалось составить адрес назначения. %1</translation>
+        </message>
+        <message>
+            <source>Could not check the source. %1</source>
+            <translation>Не удалось проверить источник. %1</translation>
+        </message>
+        <message>
+            <source>Could not complete the copy. %1</source>
+            <translation>Не удалось завершить копирование. %1</translation>
+        </message>
+        <message>
+            <source>Could not open this item. %1</source>
+            <translation>Не удалось открыть объект. %1</translation>
+        </message>
+        <message>
+            <source>Could not open this location. %1</source>
+            <translation>Не удалось открыть это расположение. %1</translation>
+        </message>
+        <message>
+            <source>Could not sort the folder. %1</source>
+            <translation>Не удалось отсортировать содержимое папки. %1</translation>
+        </message>
+        <message>
+            <source>Could not change hidden file visibility. %1</source>
+            <translation>Не удалось изменить видимость скрытых файлов. %1</translation>
+        </message>
+        <message>
+            <source>Could not find a matching name. %1</source>
+            <translation>Не удалось выполнить поиск по имени. %1</translation>
+        </message>
+        <message>
+            <source>Could not prepare the new folder’s address. %1</source>
+            <translation>Не удалось подготовить адрес новой папки. %1</translation>
+        </message>
+        <message>
+            <source>Too many activation requests. Restart the application.</source>
+            <translation>Исчерпан лимит запросов на открытие. Перезапустите приложение.</translation>
+        </message>
+        <message>
+            <source>Too many refresh requests. Restart the application.</source>
+            <translation>Исчерпан лимит запросов обновления. Перезапустите приложение.</translation>
+        </message>
+        <message>
+            <source>The folder update limit has been reached. Restart the application.</source>
+            <translation>Исчерпан лимит обновлений папки. Перезапустите приложение.</translation>
+        </message>
+        <message>
+            <source>The parent folder is missing.</source>
+            <translation>Родительская папка отсутствует.</translation>
+        </message>
+        <message>
+            <source>Cannot verify the parent folder’s identity.</source>
+            <translation>Не удалось подтвердить идентичность родительской папки.</translation>
+        </message>
+        <message>
+            <source>The new name is missing.</source>
+            <translation>Отсутствует новое имя.</translation>
+        </message>
+        <message>
+            <source>The selected file changed. Refresh and select it again.</source>
+            <translation>Выбранный файл изменился. Обновите папку и выберите его заново.</translation>
+        </message>
+        <message>
+            <source>The rename settings exceed the size limit.</source>
+            <translation>Превышен допустимый размер настроек переименования.</translation>
+        </message>
+        <message>
+            <source>There is no batch operation to undo.</source>
+            <translation>Нет пакетной операции для отмены.</translation>
+        </message>
+        <message>
+            <source>The move receipt is missing.</source>
+            <translation>Отсутствует подтверждение перемещения.</translation>
+        </message>
+        <message>
+            <source>Could not reconcile the folder model. Reloading the folder.</source>
+            <translation>Ошибка согласования модели. Папка перечитывается.</translation>
+        </message>
+        <message>
+            <source>Could not update the rows. Reloading the folder.</source>
+            <translation>Ошибка обновления строк. Папка перечитывается.</translation>
+        </message>
+        <message>
+            <source>The list was refreshed. Press F3 to repeat the search.</source>
+            <translation>Список обновлён; F3 повторит поиск.</translation>
+        </message>
+        <message>
+            <source>The result changed. Press F3 to repeat the search.</source>
+            <translation>Результат изменился; F3 повторит поиск.</translation>
+        </message>
+        <message>
+            <source>Could not refresh the folder. Showing the previous listing. %1</source>
+            <translation>Не удалось обновить папку; показан предыдущий снимок: %1</translation>
+        </message>
+        <message>
+            <source>Watch limit reached. Refresh the folder manually.</source>
+            <translation>Исчерпан счётчик наблюдения. Обновляйте папку вручную.</translation>
+        </message>
+        <message>
+            <source>Automatic refresh is unavailable. Press F5 to refresh manually. %1</source>
+            <translation>Автообновление недоступно: %1. Обновляйте папку вручную (F5).</translation>
+        </message>
+        <message>
+            <source>Automatic refresh stopped. Reopen the folder. %1</source>
+            <translation>Автообновление остановлено: %1. Откройте папку заново.</translation>
+        </message>
+        <message>
+            <source>The watched folder was moved, deleted or disconnected. Reopen it.</source>
+            <translation>Наблюдаемая папка перемещена, удалена или отключена. Откройте её заново.</translation>
+        </message>
+        <message>
+            <source>Duplicate source in selection snapshot.</source>
+            <translation>Повторяющийся источник в снимке выделения.</translation>
+        </message>
+        <message>
+            <source>Move folders to the Trash. Permanent folder deletion is not supported yet.</source>
+            <translation>Папки удаляются только через корзину: безвозвратное удаление папок пока не поддерживается.</translation>
+        </message>
+        <message>
+            <source>Cannot locate your Trash. Neither XDG_DATA_HOME nor HOME is set.</source>
+            <translation>Не удалось определить домашнюю корзину (нет XDG_DATA_HOME и HOME).</translation>
+        </message>
+        <message>
+            <source>Invalid operation ID.</source>
+            <translation>Некорректный ID операции</translation>
+        </message>
+        <message>
+            <source>Cannot acknowledge an incomplete journal tail. The original data was preserved.</source>
+            <translation>Оборванный хвост журнала: подтверждение недоступно. Исходные данные сохранены.</translation>
+        </message>
+        <message>
+            <source>The report exceeds 64 MiB. The previous file is unchanged.</source>
+            <translation>Отчёт превышает лимит 64 МиБ; предыдущий файл не изменён.</translation>
+        </message>
+        <message>
+            <source>Use a private directory for reports, not a symbolic link. The existing file is unchanged.</source>
+            <translation>Для отчётов нужна обычная приватная папка, а не ссылка. Существующий файл не изменён.</translation>
+        </message>
+        <message>
+            <source>The saved report folder must be private and belong to you.</source>
+            <translation>Папка сохранённого отчёта должна принадлежать пользователю и быть приватной.</translation>
+        </message>
+        <message>
+            <source>The saved report must be a private regular file that belongs to you.</source>
+            <translation>Сохранённый отчёт должен быть приватным обычным файлом пользователя.</translation>
+        </message>
+        <message>
+            <source>The saved report exceeds 64 MiB.</source>
+            <translation>Сохранённый отчёт превышает 64 МиБ.</translation>
+        </message>
+        <message>
+            <source>The saved report format is unsupported or incomplete.</source>
+            <translation>Неподдерживаемый или неполный формат сохранённого отчёта.</translation>
+        </message>
+        <message>
+            <source>The list of sources is missing.</source>
+            <translation>Нет списка источников.</translation>
+        </message>
+        <message>
+            <source>The list of results is missing.</source>
+            <translation>Нет списка результатов.</translation>
+        </message>
+        <message>
+            <source>The report contains too many entries.</source>
+            <translation>Слишком много записей в отчёте.</translation>
+        </message>
+        <message>
+            <source>The URI must be a string.</source>
+            <translation>URI должен быть строкой.</translation>
+        </message>
+        <message>
+            <source>The report contains an invalid URI.</source>
+            <translation>Некорректный URI отчёта.</translation>
+        </message>
+        <message>
+            <source>The report URI is not in canonical form.</source>
+            <translation>URI отчёта не канонический.</translation>
+        </message>
+        <message>
+            <source>The report contains a duplicate source.</source>
+            <translation>Повторный источник отчёта.</translation>
+        </message>
+        <message>
+            <source>The result does not match the sources.</source>
+            <translation>Результат не соответствует источникам.</translation>
+        </message>
+        <message>
+            <source>A result contains an invalid text field.</source>
+            <translation>Некорректное текстовое поле результата.</translation>
+        </message>
+        <message>
+            <source>Unknown result status.</source>
+            <translation>Неизвестный исход результата.</translation>
+        </message>
+        <message>
+            <source>Invalid operation data.</source>
+            <translation>Некорректные данные операции.</translation>
+        </message>
+        <message>
+            <source>Invalid data size.</source>
+            <translation>Некорректный объём данных.</translation>
+        </message>
+        <message>
+            <source>Invalid indeterminate outcome flag.</source>
+            <translation>Некорректный признак неопределённого исхода.</translation>
+        </message>
+        <message>
+            <source>Invalid list of folder copy steps.</source>
+            <translation>Некорректный список шагов дерева.</translation>
+        </message>
+        <message>
+            <source>Too many steps in the folder copy.</source>
+            <translation>Слишком много шагов дерева.</translation>
+        </message>
+        <message>
+            <source>A folder copy step is missing its ID.</source>
+            <translation>Нет ID шага дерева.</translation>
+        </message>
+        <message>
+            <source>Invalid folder copy step ID.</source>
+            <translation>Некорректный ID шага дерева.</translation>
+        </message>
+        <message>
+            <source>Invalid metadata warnings.</source>
+            <translation>Некорректные предупреждения метаданных.</translation>
+        </message>
+        <message>
+            <source>Report totals do not match the results.</source>
+            <translation>Счётчики отчёта не соответствуют результатам.</translation>
+        </message>
+        <message>
+            <source>The report does not contain a finished job.</source>
+            <translation>Отчёт не содержит завершённого задания.</translation>
+        </message>
+        <message>
+            <source>Invalid completion reason.</source>
+            <translation>Некорректная причина завершения.</translation>
+        </message>
+        <message>
+            <source>%1… See the JSON report for the full explanation.</source>
+            <translation>%1… Полная причина сохранена в JSON-отчёте.</translation>
+        </message>
+        <message>
+            <source>Too many sources.</source>
+            <translation>Слишком много источников.</translation>
+        </message>
+        <message>
+            <source>Could not save the selection.</source>
+            <translation>Не удалось сохранить выделение.</translation>
+        </message>
+        <message>
+            <source>The selection snapshot is too large.</source>
+            <translation>Снимок выделения слишком велик.</translation>
+        </message>
+        <message>
+            <source>Invalid source snapshot fields.</source>
+            <translation>Некорректные поля снимка источника.</translation>
+        </message>
+        <message>
+            <source>The identifier must be a decimal string.</source>
+            <translation>Идентификатор должен быть десятичной строкой.</translation>
+        </message>
+        <message>
+            <source>Invalid identifier.</source>
+            <translation>Некорректный идентификатор.</translation>
+        </message>
+        <message>
+            <source>Identifier out of range.</source>
+            <translation>Идентификатор вне диапазона.</translation>
+        </message>
+        <message>
+            <source>Invalid source identity.</source>
+            <translation>Некорректная идентичность источника.</translation>
+        </message>
+        <message>
+            <source>Invalid source device.</source>
+            <translation>Некорректное устройство источника.</translation>
+        </message>
+        <message>
+            <source>Invalid creation time.</source>
+            <translation>Некорректное время создания.</translation>
+        </message>
+        <message>
+            <source>Invalid creation time in seconds.</source>
+            <translation>Некорректные секунды создания.</translation>
+        </message>
+        <message>
+            <source>Creation time seconds out of range.</source>
+            <translation>Секунды создания вне диапазона.</translation>
+        </message>
+        <message>
+            <source>Creation time nanoseconds out of range.</source>
+            <translation>Наносекунды создания вне диапазона.</translation>
+        </message>
+        <message>
+            <source>Invalid selection snapshot.</source>
+            <translation>Некорректный снимок выделения.</translation>
+        </message>
+        <message>
+            <source>Invalid number of sources.</source>
+            <translation>Недопустимое число источников.</translation>
+        </message>
+        <message>
+            <source>Invalid source URI.</source>
+            <translation>Некорректный URI источника.</translation>
+        </message>
+        <message>
+            <source>Conflicting snapshots for the same source.</source>
+            <translation>Противоречивые снимки одного источника.</translation>
+        </message>
+        <message>
+            <source>Search cancelled.</source>
+            <translation>Запрос поиска отменён.</translation>
+        </message>
+        <message>
+            <source>Could not prepare the search query. %1</source>
+            <translation>Не удалось подготовить запрос: %1</translation>
+        </message>
+        <message>
+            <source>Could not prepare the report field. %1</source>
+            <translation>Не удалось подготовить поле отчёта: %1</translation>
+        </message>
+        <message>
+            <source>The job ended before this item was processed.</source>
+            <translation>Задание завершилось до обработки этого объекта.</translation>
+        </message>
+        <message>
+            <source>Invalid page number.</source>
+            <translation>Некорректный номер страницы.</translation>
+        </message>
+        <message>
+            <source>This report page is no longer available.</source>
+            <translation>Страница отчёта больше недоступна.</translation>
+        </message>
+        <message>
+            <source>Choose a folder as the destination, not a link or file.</source>
+            <translation>Назначение должно быть папкой, а не ссылкой или файлом.</translation>
+        </message>
+        <message>
+            <source>Could not verify the item’s identity.</source>
+            <translation>Не удалось подтвердить идентичность объекта.</translation>
+        </message>
+        <message>
+            <source>The file list is too large.</source>
+            <translation>Список файлов слишком велик.</translation>
+        </message>
+        <message>
+            <source>Invalid file list.</source>
+            <translation>Некорректный список файлов.</translation>
+        </message>
+        <message>
+            <source>The runtime is unavailable.</source>
+            <translation>Среда выполнения недоступна.</translation>
+        </message>
+        <message>
+            <source>The destination path is too long.</source>
+            <translation>Путь назначения слишком велик.</translation>
+        </message>
+        <message>
+            <source>Reading the saved report…</source>
+            <translation>Чтение сохранённого отчёта…</translation>
+        </message>
+        <message>
+            <source>Could not find the application state folder.</source>
+            <translation>Не найдена папка состояния приложения.</translation>
+        </message>
+        <message>
+            <source>Loaded a saved report. It may be from an earlier session.</source>
+            <translation>Загружен ранее сохранённый отчёт. Он может относиться к предыдущему запуску приложения.</translation>
+        </message>
+        <message>
+            <source>No saved report yet. Save one from the report window after copying.</source>
+            <translation>Сохранённого отчёта пока нет. Сохраните его из окна отчёта после копирования.</translation>
+        </message>
+        <message>
+            <source>Could not load the saved report. %1</source>
+            <translation>Не удалось загрузить сохранённый отчёт: %1</translation>
+        </message>
+        <message>
+            <source>Saving the report…</source>
+            <translation>Сохранение отчёта…</translation>
+        </message>
+        <message>
+            <source>The report was written, but it might not survive a power failure. %1</source>
+            <translation>Отчёт записан, но сохранность после сбоя питания не подтверждена: %1</translation>
+        </message>
+        <message>
+            <source>Report saved.</source>
+            <translation>Отчёт сохранён.</translation>
+        </message>
+        <message>
+            <source>Could not save the report. %1</source>
+            <translation>Не удалось сохранить отчёт: %1</translation>
+        </message>
+        <message>
+            <source>Request limit reached. Restart the application.</source>
+            <translation>Счётчик запросов исчерпан. Перезапустите приложение.</translation>
+        </message>
+        <message>
+            <source>Failed to read the report page. %1</source>
+            <translation>Не удалось прочитать страницу отчёта: %1</translation>
+        </message>
+        <message>
+            <source>Invalid destination snapshot.</source>
+            <translation>Некорректный снимок назначения.</translation>
+        </message>
+        <message>
+            <source>Destination identity is missing.</source>
+            <translation>Нет идентичности назначения.</translation>
+        </message>
+        <message>
+            <source>The destination changed.</source>
+            <translation>Назначение изменилось.</translation>
+        </message>
+        <message>
+            <source>The runtime is unavailable. Restart the application.</source>
+            <translation>Среда выполнения недоступна. Перезапустите приложение.</translation>
+        </message>
+        <message>
+            <source>Operation limit reached. Restart the application.</source>
+            <translation>Счётчик операций исчерпан. Перезапустите приложение.</translation>
+        </message>
+        <message>
+            <source>The list or path is too large.</source>
+            <translation>Список или путь слишком велик.</translation>
+        </message>
+        <message>
+            <source>Choose an absolute path to a local folder.</source>
+            <translation>Выберите абсолютный путь к локальной папке.</translation>
+        </message>
+        <message>
+            <source>Paths containing “..” are unsupported. Choose the folder directly.</source>
+            <translation>Путь с «..» не поддерживается. Выберите папку напрямую.</translation>
+        </message>
+        <message>
+            <source>%1 Completed steps: %2. Part of the folder tree was created and will not be rolled back automatically.</source>
+            <translation>%1 Выполнено шагов: %2. Часть дерева уже создана; автоматического отката нет.</translation>
+        </message>
         <message>
             <source>Cannot verify the destination folder’s identity.</source>
             <translation>Не удалось подтвердить идентичность папки назначения.</translation>
@@ -3881,8 +4327,8 @@ Details: %2</source>
             <translation>Поиск недоступен.</translation>
         </message>
         <message>
-            <source>Show in folder</source>
-            <translation>Показать в папке</translation>
+            <source>%1 · Show in folder</source>
+            <translation>%1 · Показать в папке</translation>
         </message>
         <message>
             <source>Searching the index…</source>

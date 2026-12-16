@@ -155,7 +155,8 @@ impl qobject::FolderModel {
                 true
             },
             Err(error) => {
-                self.as_mut().set_error(QString::from(&error.to_string()));
+                self.as_mut()
+                    .set_error(crate::model::message("action_location", &[&error.to_string()]));
                 false
             },
         }

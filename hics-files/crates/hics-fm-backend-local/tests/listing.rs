@@ -171,6 +171,7 @@ async fn cached_listing_does_not_weaken_a_refreshed_persistent_identity()
         let mut options = ListOptions::default();
         options.stat_all = true;
         options.stat_sync = sync;
+        options.persistent_identity = true;
         let mut stream = LocalBackend.list(uri, options, OpContext::new(DirGeneration(10)))?;
         let mut rows = Vec::new();
         while let Some(batch) = stream.next().await {
@@ -193,6 +194,25 @@ async fn cached_listing_does_not_weaken_a_refreshed_persistent_identity()
             cached.iter().find(|entry| entry.name == before.name).ok_or("entry disappeared")?;
         let expected = before.local_identity.ok_or("fresh identity missing")?;
         let actual = after.local_identity.ok_or("cached identity missing")?;
+        let child = uri.join(before.name.as_bytes())?;
+        let direct = LocalBackend
+            .stat(
+                &child,
+                hics_fm_vfs::Follow::NoFollow,
+                StatSync::Refresh,
+                OpContext::new(DirGeneration(11)),
+            )
+            .await?;
+        assert_eq!(
+            direct.local_identity,
+            Some(actual),
+            "listing lost publication identity for {child}"
+        );
+        assert_eq!(
+            direct.local_identity,
+            Some(expected),
+            "refresh lost publication identity for {child}"
+        );
         assert!(
             expected.matches_observation(actual),
             "Cached listing weakened identity for {:?}: {expected:?} -> {actual:?}",

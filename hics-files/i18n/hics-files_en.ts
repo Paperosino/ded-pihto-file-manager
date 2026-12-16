@@ -2032,8 +2032,10 @@
             <translation>Calculating space used…</translation>
         </message>
         <message>
-            <source>Default ACLs apply only to newly created items. Existing items keep their permissions.</source>
-            <translation>Default ACLs apply only to newly created items. Existing items keep their permissions.</translation>
+            <source>%1
+Default ACLs apply only to newly created items. Existing items keep their permissions.</source>
+            <translation>%1
+Default ACLs apply only to newly created items. Existing items keep their permissions.</translation>
         </message>
         <message>
             <source>write</source>
@@ -2668,6 +2670,450 @@
     </context>
     <context>
         <name>hics</name>
+        <message>
+            <source>Could not measure the available destination space. %1</source>
+            <translation>Could not measure the available destination space. %1</translation>
+        </message>
+        <message>
+            <source>Could not construct the destination address. %1</source>
+            <translation>Could not construct the destination address. %1</translation>
+        </message>
+        <message>
+            <source>Could not check the source. %1</source>
+            <translation>Could not check the source. %1</translation>
+        </message>
+        <message>
+            <source>Could not complete the copy. %1</source>
+            <translation>Could not complete the copy. %1</translation>
+        </message>
+        <message>
+            <source>Could not open this item. %1</source>
+            <translation>Could not open this item. %1</translation>
+        </message>
+        <message>
+            <source>Could not open this location. %1</source>
+            <translation>Could not open this location. %1</translation>
+        </message>
+        <message>
+            <source>Could not sort the folder. %1</source>
+            <translation>Could not sort the folder. %1</translation>
+        </message>
+        <message>
+            <source>Could not change hidden file visibility. %1</source>
+            <translation>Could not change hidden file visibility. %1</translation>
+        </message>
+        <message>
+            <source>Could not find a matching name. %1</source>
+            <translation>Could not find a matching name. %1</translation>
+        </message>
+        <message>
+            <source>Could not prepare the new folder’s address. %1</source>
+            <translation>Could not prepare the new folder’s address. %1</translation>
+        </message>
+        <message>
+            <source>Too many activation requests. Restart the application.</source>
+            <translation>Too many activation requests. Restart the application.</translation>
+        </message>
+        <message>
+            <source>Too many refresh requests. Restart the application.</source>
+            <translation>Too many refresh requests. Restart the application.</translation>
+        </message>
+        <message>
+            <source>The folder update limit has been reached. Restart the application.</source>
+            <translation>The folder update limit has been reached. Restart the application.</translation>
+        </message>
+        <message>
+            <source>The parent folder is missing.</source>
+            <translation>The parent folder is missing.</translation>
+        </message>
+        <message>
+            <source>Cannot verify the parent folder’s identity.</source>
+            <translation>Cannot verify the parent folder’s identity.</translation>
+        </message>
+        <message>
+            <source>The new name is missing.</source>
+            <translation>The new name is missing.</translation>
+        </message>
+        <message>
+            <source>The selected file changed. Refresh and select it again.</source>
+            <translation>The selected file changed. Refresh and select it again.</translation>
+        </message>
+        <message>
+            <source>The rename settings exceed the size limit.</source>
+            <translation>The rename settings exceed the size limit.</translation>
+        </message>
+        <message>
+            <source>There is no batch operation to undo.</source>
+            <translation>There is no batch operation to undo.</translation>
+        </message>
+        <message>
+            <source>The move receipt is missing.</source>
+            <translation>The move receipt is missing.</translation>
+        </message>
+        <message>
+            <source>Could not reconcile the folder model. Reloading the folder.</source>
+            <translation>Could not reconcile the folder model. Reloading the folder.</translation>
+        </message>
+        <message>
+            <source>Could not update the rows. Reloading the folder.</source>
+            <translation>Could not update the rows. Reloading the folder.</translation>
+        </message>
+        <message>
+            <source>The list was refreshed. Press F3 to repeat the search.</source>
+            <translation>The list was refreshed. Press F3 to repeat the search.</translation>
+        </message>
+        <message>
+            <source>The result changed. Press F3 to repeat the search.</source>
+            <translation>The result changed. Press F3 to repeat the search.</translation>
+        </message>
+        <message>
+            <source>Could not refresh the folder. Showing the previous listing. %1</source>
+            <translation>Could not refresh the folder. Showing the previous listing. %1</translation>
+        </message>
+        <message>
+            <source>Watch limit reached. Refresh the folder manually.</source>
+            <translation>Watch limit reached. Refresh the folder manually.</translation>
+        </message>
+        <message>
+            <source>Automatic refresh is unavailable. Press F5 to refresh manually. %1</source>
+            <translation>Automatic refresh is unavailable. Press F5 to refresh manually. %1</translation>
+        </message>
+        <message>
+            <source>Automatic refresh stopped. Reopen the folder. %1</source>
+            <translation>Automatic refresh stopped. Reopen the folder. %1</translation>
+        </message>
+        <message>
+            <source>The watched folder was moved, deleted or disconnected. Reopen it.</source>
+            <translation>The watched folder was moved, deleted or disconnected. Reopen it.</translation>
+        </message>
+        <message>
+            <source>Duplicate source in selection snapshot.</source>
+            <translation>Duplicate source in selection snapshot.</translation>
+        </message>
+        <message>
+            <source>Move folders to the Trash. Permanent folder deletion is not supported yet.</source>
+            <translation>Move folders to the Trash. Permanent folder deletion is not supported yet.</translation>
+        </message>
+        <message>
+            <source>Cannot locate your Trash. Neither XDG_DATA_HOME nor HOME is set.</source>
+            <translation>Cannot locate your Trash. Neither XDG_DATA_HOME nor HOME is set.</translation>
+        </message>
+        <message>
+            <source>Invalid operation ID.</source>
+            <translation>Invalid operation ID.</translation>
+        </message>
+        <message>
+            <source>Cannot acknowledge an incomplete journal tail. The original data was preserved.</source>
+            <translation>Cannot acknowledge an incomplete journal tail. The original data was preserved.</translation>
+        </message>
+        <message>
+            <source>The report exceeds 64 MiB. The previous file is unchanged.</source>
+            <translation>The report exceeds 64 MiB. The previous file is unchanged.</translation>
+        </message>
+        <message>
+            <source>Use a private directory for reports, not a symbolic link. The existing file is unchanged.</source>
+            <translation>Use a private directory for reports, not a symbolic link. The existing file is unchanged.</translation>
+        </message>
+        <message>
+            <source>The saved report folder must be private and belong to you.</source>
+            <translation>The saved report folder must be private and belong to you.</translation>
+        </message>
+        <message>
+            <source>The saved report must be a private regular file that belongs to you.</source>
+            <translation>The saved report must be a private regular file that belongs to you.</translation>
+        </message>
+        <message>
+            <source>The saved report exceeds 64 MiB.</source>
+            <translation>The saved report exceeds 64 MiB.</translation>
+        </message>
+        <message>
+            <source>The saved report format is unsupported or incomplete.</source>
+            <translation>The saved report format is unsupported or incomplete.</translation>
+        </message>
+        <message>
+            <source>The list of sources is missing.</source>
+            <translation>The list of sources is missing.</translation>
+        </message>
+        <message>
+            <source>The list of results is missing.</source>
+            <translation>The list of results is missing.</translation>
+        </message>
+        <message>
+            <source>The report contains too many entries.</source>
+            <translation>The report contains too many entries.</translation>
+        </message>
+        <message>
+            <source>The URI must be a string.</source>
+            <translation>The URI must be a string.</translation>
+        </message>
+        <message>
+            <source>The report contains an invalid URI.</source>
+            <translation>The report contains an invalid URI.</translation>
+        </message>
+        <message>
+            <source>The report URI is not in canonical form.</source>
+            <translation>The report URI is not in canonical form.</translation>
+        </message>
+        <message>
+            <source>The report contains a duplicate source.</source>
+            <translation>The report contains a duplicate source.</translation>
+        </message>
+        <message>
+            <source>The result does not match the sources.</source>
+            <translation>The result does not match the sources.</translation>
+        </message>
+        <message>
+            <source>A result contains an invalid text field.</source>
+            <translation>A result contains an invalid text field.</translation>
+        </message>
+        <message>
+            <source>Unknown result status.</source>
+            <translation>Unknown result status.</translation>
+        </message>
+        <message>
+            <source>Invalid operation data.</source>
+            <translation>Invalid operation data.</translation>
+        </message>
+        <message>
+            <source>Invalid data size.</source>
+            <translation>Invalid data size.</translation>
+        </message>
+        <message>
+            <source>Invalid indeterminate outcome flag.</source>
+            <translation>Invalid indeterminate outcome flag.</translation>
+        </message>
+        <message>
+            <source>Invalid list of folder copy steps.</source>
+            <translation>Invalid list of folder copy steps.</translation>
+        </message>
+        <message>
+            <source>Too many steps in the folder copy.</source>
+            <translation>Too many steps in the folder copy.</translation>
+        </message>
+        <message>
+            <source>A folder copy step is missing its ID.</source>
+            <translation>A folder copy step is missing its ID.</translation>
+        </message>
+        <message>
+            <source>Invalid folder copy step ID.</source>
+            <translation>Invalid folder copy step ID.</translation>
+        </message>
+        <message>
+            <source>Invalid metadata warnings.</source>
+            <translation>Invalid metadata warnings.</translation>
+        </message>
+        <message>
+            <source>Report totals do not match the results.</source>
+            <translation>Report totals do not match the results.</translation>
+        </message>
+        <message>
+            <source>The report does not contain a finished job.</source>
+            <translation>The report does not contain a finished job.</translation>
+        </message>
+        <message>
+            <source>Invalid completion reason.</source>
+            <translation>Invalid completion reason.</translation>
+        </message>
+        <message>
+            <source>%1… See the JSON report for the full explanation.</source>
+            <translation>%1… See the JSON report for the full explanation.</translation>
+        </message>
+        <message>
+            <source>Too many sources.</source>
+            <translation>Too many sources.</translation>
+        </message>
+        <message>
+            <source>Could not save the selection.</source>
+            <translation>Could not save the selection.</translation>
+        </message>
+        <message>
+            <source>The selection snapshot is too large.</source>
+            <translation>The selection snapshot is too large.</translation>
+        </message>
+        <message>
+            <source>Invalid source snapshot fields.</source>
+            <translation>Invalid source snapshot fields.</translation>
+        </message>
+        <message>
+            <source>The identifier must be a decimal string.</source>
+            <translation>The identifier must be a decimal string.</translation>
+        </message>
+        <message>
+            <source>Invalid identifier.</source>
+            <translation>Invalid identifier.</translation>
+        </message>
+        <message>
+            <source>Identifier out of range.</source>
+            <translation>Identifier out of range.</translation>
+        </message>
+        <message>
+            <source>Invalid source identity.</source>
+            <translation>Invalid source identity.</translation>
+        </message>
+        <message>
+            <source>Invalid source device.</source>
+            <translation>Invalid source device.</translation>
+        </message>
+        <message>
+            <source>Invalid creation time.</source>
+            <translation>Invalid creation time.</translation>
+        </message>
+        <message>
+            <source>Invalid creation time in seconds.</source>
+            <translation>Invalid creation time in seconds.</translation>
+        </message>
+        <message>
+            <source>Creation time seconds out of range.</source>
+            <translation>Creation time seconds out of range.</translation>
+        </message>
+        <message>
+            <source>Creation time nanoseconds out of range.</source>
+            <translation>Creation time nanoseconds out of range.</translation>
+        </message>
+        <message>
+            <source>Invalid selection snapshot.</source>
+            <translation>Invalid selection snapshot.</translation>
+        </message>
+        <message>
+            <source>Invalid number of sources.</source>
+            <translation>Invalid number of sources.</translation>
+        </message>
+        <message>
+            <source>Invalid source URI.</source>
+            <translation>Invalid source URI.</translation>
+        </message>
+        <message>
+            <source>Conflicting snapshots for the same source.</source>
+            <translation>Conflicting snapshots for the same source.</translation>
+        </message>
+        <message>
+            <source>Search cancelled.</source>
+            <translation>Search cancelled.</translation>
+        </message>
+        <message>
+            <source>Could not prepare the search query. %1</source>
+            <translation>Could not prepare the search query. %1</translation>
+        </message>
+        <message>
+            <source>Could not prepare the report field. %1</source>
+            <translation>Could not prepare the report field. %1</translation>
+        </message>
+        <message>
+            <source>The job ended before this item was processed.</source>
+            <translation>The job ended before this item was processed.</translation>
+        </message>
+        <message>
+            <source>Invalid page number.</source>
+            <translation>Invalid page number.</translation>
+        </message>
+        <message>
+            <source>This report page is no longer available.</source>
+            <translation>This report page is no longer available.</translation>
+        </message>
+        <message>
+            <source>Choose a folder as the destination, not a link or file.</source>
+            <translation>Choose a folder as the destination, not a link or file.</translation>
+        </message>
+        <message>
+            <source>Could not verify the item’s identity.</source>
+            <translation>Could not verify the item’s identity.</translation>
+        </message>
+        <message>
+            <source>The file list is too large.</source>
+            <translation>The file list is too large.</translation>
+        </message>
+        <message>
+            <source>Invalid file list.</source>
+            <translation>Invalid file list.</translation>
+        </message>
+        <message>
+            <source>The runtime is unavailable.</source>
+            <translation>The runtime is unavailable.</translation>
+        </message>
+        <message>
+            <source>The destination path is too long.</source>
+            <translation>The destination path is too long.</translation>
+        </message>
+        <message>
+            <source>Reading the saved report…</source>
+            <translation>Reading the saved report…</translation>
+        </message>
+        <message>
+            <source>Could not find the application state folder.</source>
+            <translation>Could not find the application state folder.</translation>
+        </message>
+        <message>
+            <source>Loaded a saved report. It may be from an earlier session.</source>
+            <translation>Loaded a saved report. It may be from an earlier session.</translation>
+        </message>
+        <message>
+            <source>No saved report yet. Save one from the report window after copying.</source>
+            <translation>No saved report yet. Save one from the report window after copying.</translation>
+        </message>
+        <message>
+            <source>Could not load the saved report. %1</source>
+            <translation>Could not load the saved report. %1</translation>
+        </message>
+        <message>
+            <source>Saving the report…</source>
+            <translation>Saving the report…</translation>
+        </message>
+        <message>
+            <source>The report was written, but it might not survive a power failure. %1</source>
+            <translation>The report was written, but it might not survive a power failure. %1</translation>
+        </message>
+        <message>
+            <source>Report saved.</source>
+            <translation>Report saved.</translation>
+        </message>
+        <message>
+            <source>Could not save the report. %1</source>
+            <translation>Could not save the report. %1</translation>
+        </message>
+        <message>
+            <source>Request limit reached. Restart the application.</source>
+            <translation>Request limit reached. Restart the application.</translation>
+        </message>
+        <message>
+            <source>Failed to read the report page. %1</source>
+            <translation>Failed to read the report page. %1</translation>
+        </message>
+        <message>
+            <source>Invalid destination snapshot.</source>
+            <translation>Invalid destination snapshot.</translation>
+        </message>
+        <message>
+            <source>Destination identity is missing.</source>
+            <translation>Destination identity is missing.</translation>
+        </message>
+        <message>
+            <source>The destination changed.</source>
+            <translation>The destination changed.</translation>
+        </message>
+        <message>
+            <source>The runtime is unavailable. Restart the application.</source>
+            <translation>The runtime is unavailable. Restart the application.</translation>
+        </message>
+        <message>
+            <source>Operation limit reached. Restart the application.</source>
+            <translation>Operation limit reached. Restart the application.</translation>
+        </message>
+        <message>
+            <source>The list or path is too large.</source>
+            <translation>The list or path is too large.</translation>
+        </message>
+        <message>
+            <source>Choose an absolute path to a local folder.</source>
+            <translation>Choose an absolute path to a local folder.</translation>
+        </message>
+        <message>
+            <source>Paths containing “..” are unsupported. Choose the folder directly.</source>
+            <translation>Paths containing “..” are unsupported. Choose the folder directly.</translation>
+        </message>
+        <message>
+            <source>%1 Completed steps: %2. Part of the folder tree was created and will not be rolled back automatically.</source>
+            <translation>%1 Completed steps: %2. Part of the folder tree was created and will not be rolled back automatically.</translation>
+        </message>
         <message>
             <source>Cannot verify the destination folder’s identity.</source>
             <translation>Cannot verify the destination folder’s identity.</translation>
@@ -3843,8 +4289,8 @@ Details: %2</translation>
             <translation>Search is unavailable.</translation>
         </message>
         <message>
-            <source>Show in folder</source>
-            <translation>Show in folder</translation>
+            <source>%1 · Show in folder</source>
+            <translation>%1 · Show in folder</translation>
         </message>
         <message>
             <source>Searching the index…</source>

@@ -98,12 +98,13 @@ impl qobject::FolderModel {
                             }
                         },
                         Ok(Ok(None)) => {},
-                        Ok(Err(error)) => {
-                            model.as_mut().set_type_ahead_error(QString::from(&error.to_string()))
-                        },
-                        Err(error) => {
-                            model.as_mut().set_type_ahead_error(QString::from(&error.to_string()))
-                        },
+                        Ok(Err(error)) => model.as_mut().set_type_ahead_error(
+                            crate::model::message("action_find", &[&error.to_string()]),
+                        ),
+                        Err(error) => model.as_mut().set_type_ahead_error(crate::model::message(
+                            "action_find",
+                            &[&error.to_string()],
+                        )),
                     }
                 }
                 // Always release admission, including cancelled/old-generation completions.

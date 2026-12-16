@@ -14,16 +14,16 @@ pub(crate) struct Source {
 }
 pub(crate) fn encode(sources: &[Source]) -> Result<String, String> {
     if sources.len() > MAX_ITEMS {
-        return Err("Слишком много источников.".into());
+        return Err(crate::model::message("source_limit", &[]).to_string());
     }
     let mut output = String::from("[");
     for (index, source) in sources.iter().enumerate() {
         let identity=source.expected.map(|id|json!({"deviceMajor":id.device_major,"deviceMinor":id.device_minor,"inode":id.inode.to_string(),"mount":id.mount_id.map(|value|value.to_string()),"birth":id.birth.map(|(sec,nsec)|json!({"sec":sec.to_string(),"nsec":nsec}))}));
         let record =
             serde_json::to_string(&json!({"uri":source.uri.to_string(),"identity":identity}))
-                .map_err(|_| "Не удалось сохранить выделение.")?;
+                .map_err(|_| crate::model::message("source_save", &[]).to_string())?;
         if output.len() + record.len() + usize::from(index > 0) + 1 > MAX_BYTES {
-            return Err("Снимок выделения слишком велик.".into());
+            return Err(crate::model::message("source_size", &[]).to_string());
         }
         if index > 0 {
             output.push(',');
@@ -35,28 +35,28 @@ pub(crate) fn encode(sources: &[Source]) -> Result<String, String> {
 }
 fn schema(object: &BTreeMap<String, Box<RawValue>>, fields: &[&str]) -> Result<(), String> {
     if object.len() != fields.len() || fields.iter().any(|field| !object.contains_key(*field)) {
-        return Err("Некорректные поля снимка источника.".into());
+        return Err(crate::model::message("source_fields", &[]).to_string());
     }
     Ok(())
 }
 fn unsigned(value: &RawValue) -> Result<u64, String> {
     let text: String = serde_json::from_str(value.get())
-        .map_err(|_| "Идентификатор должен быть десятичной строкой.")?;
+        .map_err(|_| crate::model::message("source_decimal", &[]).to_string())?;
     if text.is_empty() || text.len() > 20 || !text.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err("Некорректный идентификатор.".into());
+        return Err(crate::model::message("source_id", &[]).to_string());
     }
-    text.parse().map_err(|_| "Идентификатор вне диапазона.".into())
+    text.parse().map_err(|_| crate::model::message("source_id_range", &[]).to_string())
 }
 fn identity(value: &RawValue) -> Result<Option<LocalIdentity>, String> {
     if value.get() == "null" {
         return Ok(None);
     }
-    let object: BTreeMap<String, Box<RawValue>> =
-        serde_json::from_str(value.get()).map_err(|_| "Некорректная идентичность источника.")?;
+    let object: BTreeMap<String, Box<RawValue>> = serde_json::from_str(value.get())
+        .map_err(|_| crate::model::message("source_identity_invalid", &[]).to_string())?;
     schema(&object, &["deviceMajor", "deviceMinor", "inode", "mount", "birth"])?;
     let device = |field: &str| {
         serde_json::from_str::<u32>(object[field].get())
-            .map_err(|_| "Некорректное устройство источника.".to_string())
+            .map_err(|_| crate::model::message("source_device", &[]).to_string())
     };
     let mount_id =
         if object["mount"].get() == "null" { None } else { Some(unsigned(&object["mount"])?) };
@@ -64,18 +64,20 @@ fn identity(value: &RawValue) -> Result<Option<LocalIdentity>, String> {
         None
     } else {
         let birth: BTreeMap<String, Box<RawValue>> = serde_json::from_str(object["birth"].get())
-            .map_err(|_| "Некорректное время создания.")?;
+            .map_err(|_| crate::model::message("source_birth", &[]).to_string())?;
         schema(&birth, &["sec", "nsec"])?;
         let text: String = serde_json::from_str(birth["sec"].get())
-            .map_err(|_| "Некорректные секунды создания.")?;
+            .map_err(|_| crate::model::message("source_seconds", &[]).to_string())?;
         if text.is_empty() || text.len() > 20 {
-            return Err("Некорректные секунды создания.".into());
+            return Err(crate::model::message("source_seconds", &[]).to_string());
         }
-        let sec = text.parse::<i64>().map_err(|_| "Секунды создания вне диапазона.")?;
+        let sec = text
+            .parse::<i64>()
+            .map_err(|_| crate::model::message("source_seconds_range", &[]).to_string())?;
         let nsec = serde_json::from_str::<u32>(birth["nsec"].get())
             .ok()
             .filter(|nsec| *nsec < 1_000_000_000)
-            .ok_or("Наносекунды создания вне диапазона.")?;
+            .ok_or_else(|| crate::model::message("source_nanos", &[]).to_string())?;
         Some((sec, nsec))
     };
     Ok(Some(LocalIdentity {
@@ -88,26 +90,26 @@ fn identity(value: &RawValue) -> Result<Option<LocalIdentity>, String> {
 }
 pub(crate) fn decode(text: &str) -> Result<Vec<Source>, String> {
     if text.len() > MAX_BYTES {
-        return Err("Снимок выделения слишком велик.".into());
+        return Err(crate::model::message("source_size", &[]).to_string());
     }
     // Raw object fields keep serde_json's private RawValue marker ordinary input.
-    let values: Vec<BTreeMap<String, Box<RawValue>>> =
-        serde_json::from_str(text).map_err(|_| "Некорректный снимок выделения.")?;
+    let values: Vec<BTreeMap<String, Box<RawValue>>> = serde_json::from_str(text)
+        .map_err(|_| crate::model::message("source_snapshot", &[]).to_string())?;
     if values.is_empty() || values.len() > MAX_ITEMS {
-        return Err("Недопустимое число источников.".into());
+        return Err(crate::model::message("source_count", &[]).to_string());
     }
     let mut expected = BTreeMap::new();
     let mut uris = Vec::with_capacity(values.len());
     for record in values {
         schema(&record, &["uri", "identity"])?;
-        let uri_text: String =
-            serde_json::from_str(record["uri"].get()).map_err(|_| "Некорректный URI источника.")?;
-        let uri =
-            hics_fm_vfs::transfer_uri(&uri_text).map_err(|_| "Некорректный URI источника.")?;
+        let uri_text: String = serde_json::from_str(record["uri"].get())
+            .map_err(|_| crate::model::message("source_uri", &[]).to_string())?;
+        let uri = hics_fm_vfs::transfer_uri(&uri_text)
+            .map_err(|_| crate::model::message("source_uri", &[]).to_string())?;
         let captured = identity(&record["identity"])?;
         if let Some(previous) = expected.insert(uri.to_string(), captured) {
             if previous != captured {
-                return Err("Противоречивые снимки одного источника.".into());
+                return Err(crate::model::message("source_conflict", &[]).to_string());
             }
         }
         uris.push(uri);

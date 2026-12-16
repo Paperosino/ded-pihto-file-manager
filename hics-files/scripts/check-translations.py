@@ -237,10 +237,32 @@ def lookup_keys(path: Path):
             if message.find("translation") is None or message.find("translation").get("type") not in ("vanished", "obsolete")}
 
 
+def check_message_construction(root: Path, problems: list[str]) -> None:
+    """Catch the fragment and raw diagnostic paths that bypass lupdate."""
+    qml = root / "qml/Hics/Files"
+    rust = root / "crates/hics-fm-qt/src"
+    rules = [
+        (qml, "*.qml", r'\+\s*qsTr\s*\(|\bqsTr\s*\("(?:[^"\\]|\\.)*"\)\s*\+'),
+        (rust, "*.rs", r'\bset_\w*(?:error|status)\(\s*QString::from\(\s*(?:&error\.to_string\(\)|"[^"\n]*\s[^"\n]*")'),
+        (rust, "*.rs", r'(?:Err|invalid|ok_or|failure|format!)\(\s*"[^"\n]*[А-Яа-яЁё]'),
+    ]
+    for directory, pattern, rule in rules:
+        for path in sorted(directory.rglob(pattern)):
+            text = path.read_text(encoding="utf-8")
+            if path.suffix == ".rs":
+                # Keep line offsets and any production items after an inline test module.
+                text = re.sub(r"(?ms)^#\[cfg\(test\)\]\s*mod tests\s*\{.*?^\}",
+                              lambda m: "\n" * m[0].count("\n"), text)
+            for match in re.finditer(rule, text):
+                line = text.count("\n", 0, match.start()) + 1
+                problems.append(f"{path}:{line}: use one translated template with parameters (REQ-I18N-003)")
+
+
 def check_qml_contexts(directory: Path, problems: list[str]) -> None:
     qml = directory.parent / "qml/Hics/Files"
     if not qml.is_dir():  # isolated catalog checker fixtures
         return
+    check_message_construction(directory.parent, problems)
     tool = shutil.which("lupdate6") or shutil.which("lupdate", path="/usr/lib/qt6/bin")
     if not tool:
         problems.append("Qt 6 lupdate is required for QML context verification")

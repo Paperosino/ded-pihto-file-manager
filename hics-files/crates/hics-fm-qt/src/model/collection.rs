@@ -8,6 +8,7 @@ pub(super) async fn list_tree_children(
     let mut options = ListOptions::default();
     options.include_hidden = show_hidden;
     options.stat_all = true;
+    options.persistent_identity = true;
     options.allow_missing_metadata = true;
     options.stat_sync = StatSync::Refresh;
     let mut stream = LocalBackend.list(uri, options, context.child())?;
@@ -149,6 +150,7 @@ async fn collect_once(
     // Size and modification-time columns need the metadata for every entry, not only when
     // sorting by one of those fields.
     options.stat_all = true;
+    options.persistent_identity = true;
     options.allow_missing_metadata = true;
     options.stat_sync = if refresh { StatSync::Refresh } else { StatSync::Cached };
     let mut stream = LocalBackend.list(uri, options, context.child())?;

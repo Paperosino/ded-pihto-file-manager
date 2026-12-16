@@ -13,6 +13,7 @@ enum Row {
     Unprocessed(usize),
 }
 struct QueryCache {
+    unprocessed: String,
     needle: String,
     problems: bool,
     rows: Vec<Row>,
@@ -52,7 +53,13 @@ impl ReportPages {
     }
     pub(crate) fn page(&self, page: i32, only_problems: bool) -> Result<String, String> {
         let indices = if only_problems { &self.problems } else { &self.all };
-        self.render(page, only_problems, "", indices)
+        self.render(
+            page,
+            only_problems,
+            "",
+            indices,
+            &crate::model::message("report_unprocessed", &[]).to_string(),
+        )
     }
     pub(crate) fn search(
         &self,
@@ -62,55 +69,68 @@ impl ReportPages {
         cancellation: &CancellationToken,
     ) -> Result<String, String> {
         if cancellation.is_cancelled() {
-            return Err("Запрос поиска отменён.".into());
+            return Err(crate::model::message("report_cancelled", &[]).to_string());
         }
         let needle = crate::search_text::prepare(query)
-            .map_err(|error| format!("Не удалось подготовить запрос: {error}"))?
+            .map_err(|error| {
+                crate::model::message("report_query", &[&error.to_string()]).to_string()
+            })?
             .folded;
+        let unprocessed = crate::model::message("report_unprocessed", &[]).to_string();
         let cached = self
             .cache
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .as_ref()
-            .filter(|cache| cache.problems == only_problems && cache.needle == needle)
+            .filter(|cache| {
+                cache.unprocessed == unprocessed
+                    && cache.problems == only_problems
+                    && cache.needle == needle
+            })
             .map(|cache| cache.rows.clone());
         if let Some(rows) = cached {
             if cancellation.is_cancelled() {
-                return Err("Запрос поиска отменён.".into());
+                return Err(crate::model::message("report_cancelled", &[]).to_string());
             }
-            return self.render(page, only_problems, query, &rows);
+            return self.render(page, only_problems, query, &rows, &unprocessed);
         }
         let candidates = if only_problems { &self.problems } else { &self.all };
         let mut matches = Vec::new();
         for &row in candidates {
             if cancellation.is_cancelled() {
-                return Err("Запрос поиска отменён.".into());
+                return Err(crate::model::message("report_cancelled", &[]).to_string());
             }
-            if self.matches(row, &needle, cancellation)? {
+            if self.matches(row, &unprocessed, &needle, cancellation)? {
                 matches.push(row);
             }
         }
         if cancellation.is_cancelled() {
-            return Err("Запрос поиска отменён.".into());
+            return Err(crate::model::message("report_cancelled", &[]).to_string());
         }
-        *self.cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
-            Some(QueryCache { needle, problems: only_problems, rows: matches.clone() });
-        self.render(page, only_problems, query, &matches)
+        *self.cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(QueryCache {
+            unprocessed: unprocessed.clone(),
+            needle,
+            problems: only_problems,
+            rows: matches.clone(),
+        });
+        self.render(page, only_problems, query, &matches, &unprocessed)
     }
     fn matches(
         &self,
         row: Row,
+        unprocessed: &str,
         needle: &str,
         cancellation: &CancellationToken,
     ) -> Result<bool, String> {
         let contains = |text: &str| -> Result<bool, String> {
             if cancellation.is_cancelled() {
-                return Err("Запрос поиска отменён.".into());
+                return Err(crate::model::message("report_cancelled", &[]).to_string());
             }
-            let prepared = crate::search_text::prepare_report_field(text)
-                .map_err(|error| format!("Не удалось подготовить поле отчёта: {error}"))?;
+            let prepared = crate::search_text::prepare_report_field(text).map_err(|error| {
+                crate::model::message("report_field", &[&error.to_string()]).to_string()
+            })?;
             if cancellation.is_cancelled() {
-                return Err("Запрос поиска отменён.".into());
+                return Err(crate::model::message("report_cancelled", &[]).to_string());
             }
             Ok(prepared.folded.contains(needle))
         };
@@ -172,9 +192,7 @@ impl ReportPages {
             },
             Row::Unprocessed(index) => {
                 let uri = self.archive["requestedSources"][index].as_str().unwrap_or_default();
-                Ok(uri_matches(uri)?
-                    || contains(&unprocessed_name(uri))?
-                    || contains("Задание завершилось до обработки этого объекта.")?)
+                Ok(uri_matches(uri)? || contains(&unprocessed_name(uri))? || contains(unprocessed)?)
             },
         }
     }
@@ -184,28 +202,46 @@ impl ReportPages {
         only_problems: bool,
         query: &str,
         indices: &[Row],
+        unprocessed: &str,
     ) -> Result<String, String> {
-        let page = usize::try_from(page).map_err(|_| "Некорректный номер страницы.")?;
+        let page = usize::try_from(page)
+            .map_err(|_| crate::model::message("report_number", &[]).to_string())?;
         let pages = indices.len().div_ceil(PAGE_SIZE).max(1);
         if page >= pages {
-            return Err("Страница отчёта больше недоступна.".into());
+            return Err(crate::model::message("report_unavailable", &[]).to_string());
         }
-        let rows: Vec<Value> = indices.iter().skip(page * PAGE_SIZE).take(PAGE_SIZE).map(|row| match row {
-            Row::Result(index) => {
-                let original = &self.archive["results"][*index];
-                let mut row = original.as_object().map(|o| o.iter().filter(|(k, _)| k.as_str() != "completedSteps").map(|(k,v)| (k.clone(), v.clone())).collect::<serde_json::Map<String, Value>>()).unwrap_or_default();
-                if let Some(steps) = original["completedSteps"].as_array() {
-                    row.insert("completedStepCount".into(), json!(steps.len()));
-                    row.insert("completedSteps".into(), json!(steps.iter().take(25).cloned().collect::<Vec<_>>()));
-                }
-                Value::Object(row)
-            },
-            Row::Unprocessed(index) => {
-                let uri = self.archive["requestedSources"][*index].as_str().unwrap_or_default();
-                let name = unprocessed_name(uri);
-                json!({"uri":uri,"name":name,"status":"unprocessed","detail":"Задание завершилось до обработки этого объекта."})
-            },
-        }).collect();
+        let rows: Vec<Value> = indices
+            .iter()
+            .skip(page * PAGE_SIZE)
+            .take(PAGE_SIZE)
+            .map(|row| match row {
+                Row::Result(index) => {
+                    let original = &self.archive["results"][*index];
+                    let mut row = original
+                        .as_object()
+                        .map(|o| {
+                            o.iter()
+                                .filter(|(k, _)| k.as_str() != "completedSteps")
+                                .map(|(k, v)| (k.clone(), v.clone()))
+                                .collect::<serde_json::Map<String, Value>>()
+                        })
+                        .unwrap_or_default();
+                    if let Some(steps) = original["completedSteps"].as_array() {
+                        row.insert("completedStepCount".into(), json!(steps.len()));
+                        row.insert(
+                            "completedSteps".into(),
+                            json!(steps.iter().take(25).cloned().collect::<Vec<_>>()),
+                        );
+                    }
+                    Value::Object(row)
+                },
+                Row::Unprocessed(index) => {
+                    let uri = self.archive["requestedSources"][*index].as_str().unwrap_or_default();
+                    let name = unprocessed_name(uri);
+                    json!({"uri":uri,"name":name,"status":"unprocessed","detail":unprocessed})
+                },
+            })
+            .collect();
         Ok(json!({"page":page,"pages":pages,"count":indices.len(),"problems":only_problems,"query":query,"rows":rows}).to_string())
     }
 }
@@ -244,6 +280,20 @@ mod tests {
         assert_eq!(last["rows"].as_array().ok_or("rows")?.len(), 1);
         assert_eq!(last["rows"][0]["uri"], "file:///source/raw-%FF%0A");
         assert_eq!(last["rows"][0]["status"], "unprocessed");
+        let text = crate::model::message("report_unprocessed", &[]).to_string();
+        assert_eq!(last["rows"][0]["detail"], text, "unprocessed row must use the active language");
+        for _ in 0..2 {
+            let found: Value =
+                serde_json::from_str(&pages.search(0, true, &text, &CancellationToken::new())?)?;
+            assert_eq!(
+                found["count"], 1,
+                "search for {text:?} must return exactly the pending row"
+            );
+            assert_eq!(
+                found["rows"][0], last["rows"][0],
+                "search and display must agree for {text:?}"
+            );
+        }
         let filtered: Value = serde_json::from_str(&pages.page(0, true)?)?;
         assert_eq!(filtered["count"], 6);
         assert_eq!(filtered["pages"], 1);

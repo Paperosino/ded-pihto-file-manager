@@ -1191,7 +1191,10 @@ async fn recursive_partial_failure_is_explicit_and_refreshes_destination()
     );
     assert_eq!(report.rows[0]["completedSteps"].as_array().ok_or("steps missing")?.len(), 1);
     assert!(
-        report.rows[0]["detail"].as_str().ok_or("detail")?.contains("Часть дерева уже создана"),
+        report.rows[0]["detail"]
+            .as_str()
+            .ok_or("detail")?
+            .ends_with(&crate::model::message("job_partial", &["1", ""]).to_string()),
         "partial tree warning missing from {}",
         report.rows[0]["detail"]
     );

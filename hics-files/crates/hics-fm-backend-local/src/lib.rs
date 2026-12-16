@@ -451,9 +451,9 @@ fn observe_entries(
         scan.checkpoint(context)?;
     }
     context.blocking_copy_step()?;
-    let mut replies = batch
-        .observe(fd, &names, options.stat_sync, sys::LISTING_MASK, context)
-        .map(Vec::into_iter);
+    let mask = if options.persistent_identity { sys::LAZY_MASK } else { sys::LISTING_MASK };
+    let mut replies =
+        batch.observe(fd, &names, options.stat_sync, mask, context).map(Vec::into_iter);
     let mut keep = Vec::with_capacity(entries.len());
     for entry in entries {
         context.blocking_copy_step()?;
@@ -465,6 +465,12 @@ fn observe_entries(
             Some(rows) => {
                 rows.next().ok_or_else(|| VfsError::InvalidInput("missing statx result".into()))?
             },
+            None if options.persistent_identity => sys::stat_at(
+                fd,
+                entry.name.as_bytes(),
+                hics_fm_vfs::Follow::NoFollow,
+                options.stat_sync,
+            ),
             None => sys::stat_listing_at(fd, entry.name.as_bytes(), options.stat_sync),
         };
         match reply {

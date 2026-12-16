@@ -62,7 +62,7 @@ impl qobject::RecoveryModel {
         }
         match hics_fm_ops::OpId::try_from(id.to_string()) {
             Ok(op) => self.request(Some(op), None),
-            Err(_) => self.as_mut().set_error(QString::from("Некорректный ID операции")),
+            Err(_) => self.as_mut().set_error(crate::model::message("recovery_invalid", &[])),
         }
     }
     pub fn restore_retained(mut self: Pin<&mut Self>, id: &QString) {

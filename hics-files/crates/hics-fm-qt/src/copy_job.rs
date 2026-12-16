@@ -156,23 +156,37 @@ impl qobject::CopyJob {
         let serial = self.rust().serial;
         self.as_mut().set_restoring_report(true);
         self.as_mut().set_report_error(false);
-        self.as_mut().set_report_status(QString::from("Чтение сохранённого отчёта…"));
+        self.as_mut().set_report_status(crate::model::message("report_loading", &[]));
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let result = tokio::task::spawn_blocking(move || -> Result<_, String> {
                 let journal = crate::operations::journal_path().map_err(|e| e.to_string())?;
-                let parent = journal.parent().ok_or("Не найдена папка состояния приложения.")?;
-                let Some(loaded) = crate::report_store::load(&parent.join("reports")).map_err(|e| e.to_string())? else { return Ok(None); };
+                let parent = journal
+                    .parent()
+                    .ok_or_else(|| crate::model::message("report_state", &[]).to_string())?;
+                let Some(loaded) = crate::report_store::load(&parent.join("reports"))
+                    .map_err(|e| e.to_string())?
+                else {
+                    return Ok(None);
+                };
                 use std::os::unix::ffi::OsStrExt;
-                let uri = Uri::from_absolute_bytes(loaded.path.as_os_str().as_bytes()).map_err(|e| e.to_string())?.to_string();
+                let uri = Uri::from_absolute_bytes(loaded.path.as_os_str().as_bytes())
+                    .map_err(|e| e.to_string())?
+                    .to_string();
                 let archive = Arc::new(loaded.report);
                 let pages = Arc::new(crate::report_pages::ReportPages::new(archive.clone()));
                 let errors = report_errors(&archive);
                 Ok(Some((archive, pages, loaded.summary, uri, errors)))
-            }).await.map_err(|e| e.to_string()).and_then(|result| result);
-            let _ = qt.queue(move |mut job| { crate::require_gui_thread();
+            })
+            .await
+            .map_err(|e| e.to_string())
+            .and_then(|result| result);
+            let _ = qt.queue(move |mut job| {
+                crate::require_gui_thread();
                 job.as_mut().set_restoring_report(false);
-                if job.rust().serial != serial || *job.has_report() { return; }
+                if job.rust().serial != serial || *job.has_report() {
+                    return;
+                }
                 match result {
                     Ok(Some((archive, pages, summary, uri, errors))) => {
                         job.as_mut().set_report_errors(QString::from(&errors));
@@ -180,13 +194,18 @@ impl qobject::CopyJob {
                         job.as_mut().rust_mut().report_pages = Some(pages);
                         job.as_mut().set_report_summary(QString::from(&summary));
                         job.as_mut().set_report_uri(QString::from(&uri));
-                        job.as_mut().set_report_status(QString::from("Загружен ранее сохранённый отчёт. Он может относиться к предыдущему запуску приложения."));
+                        job.as_mut().set_report_status(crate::model::message("report_loaded", &[]));
                         job.as_mut().set_has_report(true);
                     },
-                    Ok(None) => job.as_mut().set_report_status(QString::from("Сохранённого отчёта пока нет. Сохраните его из окна отчёта после копирования.")),
+                    Ok(None) => {
+                        job.as_mut().set_report_status(crate::model::message("report_absent", &[]))
+                    },
                     Err(error) => {
                         job.as_mut().set_report_error(true);
-                        job.as_mut().set_report_status(QString::from(&format!("Не удалось загрузить сохранённый отчёт: {error}")));
+                        job.as_mut().set_report_status(crate::model::message(
+                            "report_load_failed",
+                            &[&error.to_string()],
+                        ));
                     },
                 }
             });
@@ -205,31 +224,50 @@ impl qobject::CopyJob {
         let serial = self.rust().report_serial;
         self.as_mut().set_report_error(false);
         self.as_mut().set_saving_report(true);
-        self.as_mut().set_report_status(QString::from("Сохранение отчёта…"));
+        self.as_mut().set_report_status(crate::model::message("report_saving", &[]));
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let result = tokio::task::spawn_blocking(move || -> Result<_, String> {
-                let journal = crate::operations::journal_path().map_err(|error| error.to_string())?;
-                let parent = journal.parent().ok_or("Не найдена папка состояния приложения.")?;
-                let saved = crate::report_store::save(&report, &parent.join("reports")).map_err(|error| error.to_string())?;
+                let journal =
+                    crate::operations::journal_path().map_err(|error| error.to_string())?;
+                let parent = journal
+                    .parent()
+                    .ok_or_else(|| crate::model::message("report_state", &[]).to_string())?;
+                let saved = crate::report_store::save(&report, &parent.join("reports"))
+                    .map_err(|error| error.to_string())?;
                 use std::os::unix::ffi::OsStrExt;
-                let uri = Uri::from_absolute_bytes(saved.path.as_os_str().as_bytes()).map_err(|error| error.to_string())?;
+                let uri = Uri::from_absolute_bytes(saved.path.as_os_str().as_bytes())
+                    .map_err(|error| error.to_string())?;
                 Ok((uri.to_string(), saved.durability_warning))
-            }).await.map_err(|error| error.to_string()).and_then(|result| result);
-            let _ = qt.queue(move |mut job| { crate::require_gui_thread();
+            })
+            .await
+            .map_err(|error| error.to_string())
+            .and_then(|result| result);
+            let _ = qt.queue(move |mut job| {
+                crate::require_gui_thread();
                 job.as_mut().set_saving_report(false);
-                if job.rust().report_serial != serial { return; }
+                if job.rust().report_serial != serial {
+                    return;
+                }
                 match result {
                     Ok((uri, warning)) => {
                         job.as_mut().set_report_error(warning.is_some());
                         job.as_mut().set_report_uri(QString::from(&uri));
-                        job.as_mut().set_report_status(QString::from(&if let Some(warning) = warning {
-                            format!("Отчёт записан, но сохранность после сбоя питания не подтверждена: {warning}")
-                        } else { "Отчёт сохранён.".into() }));
+                        job.as_mut().set_report_status(QString::from(
+                            &if let Some(warning) = warning {
+                                crate::model::message("report_durability", &[&warning.to_string()])
+                                    .to_string()
+                            } else {
+                                crate::model::message("report_saved", &[]).to_string()
+                            },
+                        ));
                     },
                     Err(error) => {
                         job.as_mut().set_report_error(true);
-                        job.as_mut().set_report_status(QString::from(&format!("Не удалось сохранить отчёт: {error}")));
+                        job.as_mut().set_report_status(crate::model::message(
+                            "report_save_failed",
+                            &[&error.to_string()],
+                        ));
                     },
                 }
             });
@@ -244,7 +282,7 @@ impl qobject::CopyJob {
     fn request_report_page(mut self: Pin<&mut Self>, page: i32, problems: bool, query: String) {
         let Some(serial) = self.rust().page_serial.checked_add(1) else {
             self.as_mut().set_report_page_error(QString::from(
-                "Счётчик запросов исчерпан. Перезапустите приложение.",
+                &crate::model::message("report_requests", &[]).to_string(),
             ));
             return;
         };
@@ -284,7 +322,9 @@ impl qobject::CopyJob {
                 }
             })
             .await
-            .unwrap_or_else(|error| Err(format!("Не удалось прочитать страницу отчёта: {error}")));
+            .unwrap_or_else(|error| {
+                Err(crate::model::message("report_read", &[&error.to_string()]).to_string())
+            });
             let _ = qt.queue(move |mut job| {
                 crate::require_gui_thread();
                 job.as_mut().set_report_loading(false);
@@ -324,12 +364,14 @@ impl qobject::CopyJob {
         let guard =
             crate::copy_sources::decode(&target_snapshot.to_string()).and_then(|mut sources| {
                 if sources.len() != 1 {
-                    return Err("Некорректный снимок назначения.".into());
+                    return Err(crate::model::message("job_snapshot", &[]).to_string());
                 }
                 let source = sources.remove(0);
-                let identity = source.expected.ok_or("Нет идентичности назначения.")?;
+                let identity = source
+                    .expected
+                    .ok_or_else(|| crate::model::message("job_identity", &[]).to_string())?;
                 if source.uri.to_string() != target.to_string() {
-                    return Err("Назначение изменилось.".into());
+                    return Err(crate::model::message("job_changed", &[]).to_string());
                 }
                 Ok((source.uri, identity))
             });
@@ -364,15 +406,14 @@ impl qobject::CopyJob {
         }
         let Some(runtime) = crate::RUNTIME.get() else {
             self.as_mut().set_snapshot(QString::from(
-                &Report::failure("Среда выполнения недоступна. Перезапустите приложение.".into())
+                &Report::failure(crate::model::message("job_runtime", &[]).to_string())
                     .encode(true),
             ));
             return;
         };
         let Some(serial) = self.rust().serial.checked_add(1) else {
             self.as_mut().set_snapshot(QString::from(
-                &Report::failure("Счётчик операций исчерпан. Перезапустите приложение.".into())
-                    .encode(true),
+                &Report::failure(crate::model::message("job_limit", &[]).to_string()).encode(true),
             ));
             return;
         };
@@ -538,7 +579,7 @@ fn archive_report(report: Report, requested: Vec<Value>, target: String) -> Valu
 }
 fn parse_request(sources: &str, target: &str) -> Result<(Vec<Source>, Uri), String> {
     if sources.len() > 4 * 1024 * 1024 || target.len() > 12_288 {
-        return Err("Список или путь слишком велик.".into());
+        return Err(crate::model::message("job_size", &[]).to_string());
     }
     let uris = copy_sources::decode(sources)?;
     let target = if target.starts_with('/') {
@@ -546,9 +587,9 @@ fn parse_request(sources: &str, target: &str) -> Result<(Vec<Source>, Uri), Stri
     } else {
         Uri::parse(target)
     }
-    .map_err(|_| "Выберите абсолютный путь к локальной папке.")?;
+    .map_err(|_| crate::model::message("job_absolute", &[]).to_string())?;
     if target.local_bytes().split(|b| *b == b'/').any(|part| part == b"..") {
-        return Err("Путь с «..» не поддерживается. Выберите папку напрямую.".into());
+        return Err(crate::model::message("job_parent", &[]).to_string());
     }
     Ok((uris, target))
 }
@@ -670,7 +711,16 @@ impl Report {
 
             if matches!(row["status"].as_str(), Some("error" | "cancelled")) {
                 let detail = row["detail"].as_str().unwrap_or_default();
-                row.insert("detail".into(), json!(format!("{detail} Выполнено шагов: {}. Часть дерева уже создана; автоматического отката нет.", receipts.len())));
+                row.insert(
+                    "detail".into(),
+                    json!(
+                        crate::model::message(
+                            "job_partial",
+                            &[&receipts.len().to_string(), detail]
+                        )
+                        .to_string()
+                    ),
+                );
             }
             row.insert("completedSteps".into(), json!(receipts.iter().map(|r| json!({"operationId":r.op.to_string(),"targetUri":r.target.as_str()})).collect::<Vec<_>>()));
         }

@@ -1014,7 +1014,7 @@ async fn preflight_tree_trash(
             return Err(message(codes::SOURCE_CHANGED, &[]).to_string());
         }
         if cancellation.is_cancelled() {
-            return Err("Операция отменена".into());
+            return Err(crate::model::message("operation_cancelled", &[]).to_string());
         }
         let metadata = LocalBackend
             .stat(
@@ -1039,7 +1039,7 @@ async fn preflight_tree_trash(
                 *kind
             } else {
                 if cancellation.is_cancelled() {
-                    return Err("Операция отменена".into());
+                    return Err(crate::model::message("operation_cancelled", &[]).to_string());
                 }
                 let uri = Uri::from_absolute_bytes(parent.as_os_str().as_bytes())
                     .map_err(|error| error.to_string())?;
@@ -1064,7 +1064,7 @@ async fn preflight_tree_trash(
         }
     }
     if cancellation.is_cancelled() {
-        return Err("Операция отменена".into());
+        return Err(crate::model::message("operation_cancelled", &[]).to_string());
     }
     Ok(())
 }
@@ -1095,7 +1095,7 @@ fn strict_tree_sources(text: &str) -> Result<Vec<crate::copy_sources::Source>, S
     let records: Vec<serde_json::Value> =
         serde_json::from_str(text).map_err(|error| error.to_string())?;
     if records.len() != sources.len() {
-        return Err("Повторяющийся источник в снимке выделения.".into());
+        return Err(crate::model::message("selection_duplicate", &[]).to_string());
     }
     Ok(sources)
 }

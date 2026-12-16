@@ -252,7 +252,7 @@ Dialog {
                 MetadataTip {
                     visible: modeHover.hovered && metadata.permissions.length > 0 && dialog.opened
                     objectName: "propertiesPermissionsTip"
-                    text: metadata.kind === 1 ? metadata.permissions + "\n" + qsTr("Default ACLs apply only to newly created items. Existing items keep their permissions.") : metadata.permissions
+                    text: metadata.kind === 1 ? qsTr("%1\nDefault ACLs apply only to newly created items. Existing items keep their permissions.").arg(metadata.permissions) : metadata.permissions
                 }
                 value: metadata.permissions || qsTr("Unavailable")
                 visible: !metadata.busy && !metadata.error.length

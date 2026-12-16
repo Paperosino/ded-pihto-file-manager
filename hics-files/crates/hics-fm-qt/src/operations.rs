@@ -329,7 +329,7 @@ pub(crate) async fn review(
         }
         match hics_fm_ops::inspect_recovery_file(&path, Limits::default()) {
             Ok(report) if report.torn_tail_offset.is_none() => Ok(report),
-            Ok(_) => Err("Оборванный хвост журнала: подтверждение недоступно. Исходные данные сохранены.".into()),
+            Ok(_) => Err(crate::model::message("journal_incomplete", &[]).to_string()),
             Err(e) => {
                 if matches!(&e, JournalError::Io(error) if error.kind() == std::io::ErrorKind::NotFound) { Ok(hics_fm_ops::RecoveryReport { pending: Vec::new(), warnings: Vec::new(), torn_tail_offset: None }) }
                 else { Err(e.to_string()) }

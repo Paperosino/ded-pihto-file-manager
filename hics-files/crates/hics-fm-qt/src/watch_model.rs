@@ -107,9 +107,8 @@ impl qobject::FolderModel {
         self.rust().watch_cancellation.cancel();
         self.as_mut().rust_mut().watch_gate = WatchGate::default();
         let Some(serial) = self.rust().watch_serial.checked_add(1) else {
-            self.set_watch_error(QString::from(
-                "Исчерпан счётчик наблюдения. Обновляйте папку вручную.",
-            ));
+            self.set_watch_error(crate::model::message("watch_limit", &[]));
+
             return;
         };
         let Some(runtime) = crate::RUNTIME.get() else {
@@ -127,42 +126,56 @@ impl qobject::FolderModel {
         self.as_mut().set_watch_error(QString::default());
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result=LocalBackend.observe(&uri,WatchMode::DirtyOnly,context).await;
-            let mut stream=match result {
-                Ok(stream)=>stream,
-                Err(error)=>{
-                    let message=format!("Автообновление недоступно: {error}. Обновляйте папку вручную (F5).");
-                    let _=qt.queue(move |mut model| { crate::require_gui_thread();
-                        if !token.is_cancelled() && model.rust().watch_serial==serial {
+            let result = LocalBackend.observe(&uri, WatchMode::DirtyOnly, context).await;
+            let mut stream = match result {
+                Ok(stream) => stream,
+                Err(error) => {
+                    let message = crate::model::message("watch_unavailable", &[&error.to_string()])
+                        .to_string();
+                    let _ = qt.queue(move |mut model| {
+                        crate::require_gui_thread();
+                        if !token.is_cancelled() && model.rust().watch_serial == serial {
                             model.as_mut().set_watch_error(QString::from(&message));
                         }
-                    });return;
-                }
+                    });
+                    return;
+                },
             };
-            let account=token.child_token();
-            let _stop=account.clone().drop_guard();
+            let account = token.child_token();
+            let _stop = account.clone().drop_guard();
             if hics_fm_storage::cloud_mount(uri.local_bytes()) {
                 use std::os::unix::ffi::OsStringExt;
-                let path=std::ffi::OsString::from_vec(uri.local_bytes().to_vec());
-                tokio::spawn(hics_fm_storage::goa::watch(path.into(),account));
+                let path = std::ffi::OsString::from_vec(uri.local_bytes().to_vec());
+                tokio::spawn(hics_fm_storage::goa::watch(path.into(), account));
             }
-            let mechanism=stream.mechanism();
-            let (mut state,mut access)=*activity.borrow_and_update();
+            let mechanism = stream.mechanism();
+            let (mut state, mut access) = *activity.borrow_and_update();
             stream.set_poll_state(state);
             // Registration and the initial listing may race; request a post-registration read.
-            let started=token.clone();
-            let (ack,received)=tokio::sync::oneshot::channel();
-            if qt.queue(move |mut model| { crate::require_gui_thread();
-                if !started.is_cancelled() && model.rust().watch_serial==serial {
-                    model.as_mut().set_watch_mechanism(QString::from(match mechanism {WatchMechanism::Inotify=>"inotify",WatchMechanism::Polling=>"polling"}));
-                    model.as_mut().set_watching(true);
-                    if !started.is_cancelled() && model.rust().watch_serial==serial {model.as_mut().watch_hint();}
-                }
-                let _=ack.send(());
-            }).is_err() {return;}
-            tokio::select!{biased;_=token.cancelled()=>return,_=received=>{}}
+            let started = token.clone();
+            let (ack, received) = tokio::sync::oneshot::channel();
+            if qt
+                .queue(move |mut model| {
+                    crate::require_gui_thread();
+                    if !started.is_cancelled() && model.rust().watch_serial == serial {
+                        model.as_mut().set_watch_mechanism(QString::from(match mechanism {
+                            WatchMechanism::Inotify => "inotify",
+                            WatchMechanism::Polling => "polling",
+                        }));
+                        model.as_mut().set_watching(true);
+                        if !started.is_cancelled() && model.rust().watch_serial == serial {
+                            model.as_mut().watch_hint();
+                        }
+                    }
+                    let _ = ack.send(());
+                })
+                .is_err()
+            {
+                return;
+            }
+            tokio::select! {biased;_=token.cancelled()=>return,_=received=>{}}
             loop {
-                let next=tokio::select! {
+                let next = tokio::select! {
                     biased;
                     _=token.cancelled()=>return,
                     changed=activity.changed()=>{
@@ -174,33 +187,65 @@ impl qobject::FolderModel {
                     },
                     event=stream.next_event()=>event,
                 };
-                let event=match next {
-                    Ok(Some(event))=>Ok(event),Ok(None)=>return,Err(VfsError::Cancelled)=>return,Err(error)=>Err(error.to_string()),
+                let event = match next {
+                    Ok(Some(event)) => Ok(event),
+                    Ok(None) => return,
+                    Err(VfsError::Cancelled) => return,
+                    Err(error) => Err(error.to_string()),
                 };
                 // Every overflow has a mandatory follow-up rescan or terminal
                 // invalidation. Consume it once, including the new mechanism.
-                if matches!(event, Ok(WatchEvent::Overflow)) {continue;}
-                let current_mechanism=stream.mechanism();
-                let ended=event.is_err() || (current_mechanism!=WatchMechanism::Polling && matches!(&event,Ok(WatchEvent::Unmounted|WatchEvent::Rescan{reason:RescanReason::Invalidated})));
-                let active=token.clone();let (ack,received)=tokio::sync::oneshot::channel();
-                if qt.queue(move |mut model| { crate::require_gui_thread();
-                    if !active.is_cancelled() && model.rust().watch_serial==serial {
-                        model.as_mut().set_watch_mechanism(QString::from(match current_mechanism {WatchMechanism::Inotify=>"inotify",WatchMechanism::Polling=>"polling"}));
-                        model.as_mut().watch_hint();
-                        if ended && !active.is_cancelled() && model.rust().watch_serial==serial {
-                            model.as_mut().set_watching(false);
-                            model.as_mut().set_watch_mechanism(QString::default());
-                            let message=match event {
-                                Err(detail)=>format!("Автообновление остановлено: {detail}. Откройте папку заново."),
-                                _=>"Наблюдаемая папка перемещена, удалена или отключена. Откройте её заново.".into(),
-                            };
-                            model.as_mut().set_watch_error(QString::from(&message));
+                if matches!(event, Ok(WatchEvent::Overflow)) {
+                    continue;
+                }
+                let current_mechanism = stream.mechanism();
+                let ended = event.is_err()
+                    || (current_mechanism != WatchMechanism::Polling
+                        && matches!(
+                            &event,
+                            Ok(WatchEvent::Unmounted
+                                | WatchEvent::Rescan { reason: RescanReason::Invalidated })
+                        ));
+                let active = token.clone();
+                let (ack, received) = tokio::sync::oneshot::channel();
+                if qt
+                    .queue(move |mut model| {
+                        crate::require_gui_thread();
+                        if !active.is_cancelled() && model.rust().watch_serial == serial {
+                            model.as_mut().set_watch_mechanism(QString::from(
+                                match current_mechanism {
+                                    WatchMechanism::Inotify => "inotify",
+                                    WatchMechanism::Polling => "polling",
+                                },
+                            ));
+                            model.as_mut().watch_hint();
+                            if ended
+                                && !active.is_cancelled()
+                                && model.rust().watch_serial == serial
+                            {
+                                model.as_mut().set_watching(false);
+                                model.as_mut().set_watch_mechanism(QString::default());
+                                let message = match event {
+                                    Err(detail) => crate::model::message(
+                                        "watch_stopped",
+                                        &[&detail.to_string()],
+                                    )
+                                    .to_string(),
+                                    _ => crate::model::message("watch_gone", &[]).to_string(),
+                                };
+                                model.as_mut().set_watch_error(QString::from(&message));
+                            }
                         }
-                    }
-                    let _=ack.send(());
-                }).is_err(){return;}
-                tokio::select!{biased;_=token.cancelled()=>return,_=received=>{}}
-                if ended{return;}
+                        let _ = ack.send(());
+                    })
+                    .is_err()
+                {
+                    return;
+                }
+                tokio::select! {biased;_=token.cancelled()=>return,_=received=>{}}
+                if ended {
+                    return;
+                }
             }
         });
     }

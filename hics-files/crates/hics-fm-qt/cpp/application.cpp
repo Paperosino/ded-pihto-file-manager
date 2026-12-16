@@ -897,6 +897,8 @@ void SmokeProbe::check() {
             connect(recovery,SIGNAL(opened()),this,SLOT(check()),Qt::QueuedConnection);
             connect(report,SIGNAL(opened()),this,SLOT(check()),Qt::QueuedConnection);
             connect(job,SIGNAL(restoringReportChanged()),this,SLOT(check()),Qt::QueuedConnection);
+            connect(job,SIGNAL(reportLoadingChanged()),this,SLOT(check()),Qt::QueuedConnection);
+            connect(job,SIGNAL(reportPageErrorChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(job,SIGNAL(reportPageChanged()),this,SLOT(check()),Qt::QueuedConnection);
             m_restoreReportStage=1;if(!click("recoveryButton")){QCoreApplication::exit(412);return;}return;
         }
@@ -942,6 +944,11 @@ void SmokeProbe::check() {
             m_restoreReportStage=4;if(!click("viewCopyReportResults")){QCoreApplication::exit(417);return;}return;
         }
         if(m_restoreReportStage==4) {
+            if (!job->property("reportPageError").toString().isEmpty()) {
+                qWarning() << "restored report page failed" << job->property("reportPageError");
+                QCoreApplication::exit(418);
+                return;
+            }
             if(job->property("reportLoading").toBool() || job->property("reportPage").toString().isEmpty())return;
             const auto page=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();
             if(page["count"].toInt()!=m_expected || page["rows"].toArray().isEmpty() || !job->property("reportPageError").toString().isEmpty()){QCoreApplication::exit(418);return;}
@@ -1127,7 +1134,7 @@ void SmokeProbe::check() {
             if(job->property("busy").toBool())return;
             const auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
             if(report["phase"].toInt()!=3 || report["total"].toInt()!=1 || report["processed"].toInt()!=1 || report["copied"].toInt()!=0 || report["failed"].toInt()!=1
-                || !report["rows"].toArray()[0].toObject()["detail"].toString().contains(QStringLiteral("идентичность")) || dialog->property("sourcesJson").toString()!=m_copyGuardSources
+                || report["rows"].toArray()[0].toObject()["detail"].toString()!=hics_message(QStringLiteral("copy_source_identity")) || dialog->property("sourcesJson").toString()!=m_copyGuardSources
                 || !QDir(target).entryList(QDir::AllEntries|QDir::Hidden|QDir::NoDotAndDotDot).isEmpty() || contents(source)!="replacement" || contents(saved)!="second file" || model->property("watching").toBool()){QCoreApplication::exit(357);return;}
             frame(4);return;
         }
@@ -1167,7 +1174,7 @@ void SmokeProbe::check() {
         }
         if(m_renameGuardStage==2) {
             if(model->property("creatingDirectory").toBool())return;
-            if(!view->property("newFolderEditing").toBool() || !model->property("creationError").toString().contains(QStringLiteral("идентичность"))
+            if(!view->property("newFolderEditing").toBool() || model->property("creationError").toString()!=hics_message(QStringLiteral("rename_source_changed"))
                 || field->property("text").toString()!="guard-denied.txt" || contents(source)!="replacement" || contents(saved)!="second file" || QFileInfo::exists(target) || model->property("watching").toBool()){QCoreApplication::exit(345);return;}
             if(!field->hasActiveFocus())return;
             m_renameGuardStage=3;m_renameGrab=window->contentItem()->grabToImage();
@@ -7008,7 +7015,7 @@ void SmokeProbe::check() {
             if(m_copyJobGrab)return;
             auto* list=root->findChild<QQuickItem*>("copyReportResults");auto* detail=findVisible("copyReportFullDetail");
             const auto page=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();
-            if(!list || !detail || !detail->isVisible() || !detail->property("text").toString().contains(detailSource)){QCoreApplication::exit(400);return;}
+            if(!list || !detail || !detail->isVisible() || !detail->property("text").toString().contains(FormatHelper().displayPath(detailSource))){QCoreApplication::exit(400);return;}
             list->setProperty("contentY",qMax(0.0,list->property("contentHeight").toDouble()-list->height()));
             m_copyReportStage=25;m_copyJobGrab=window->contentItem()->grabToImage();connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{m_copyJobGrab->saveToFile(m_output+".report-details.png");m_copyJobGrab.clear();check();});return;
         }
@@ -7414,8 +7421,8 @@ void SmokeProbe::check() {
         if (m_propertiesStage == 4) {
             auto* items = root->findChild<QQuickItem*>("propertiesCountField");
             auto* tip = root->findChild<QObject*>("propertiesPermissionsTip");
-            if (!tip || !tip->property("text").toString().endsWith(QCoreApplication::translate("PropertiesDialog",
-                    "Default ACLs apply only to newly created items. Existing items keep their permissions."))) {
+            if (!tip || tip->property("text").toString() != QCoreApplication::translate("PropertiesDialog",
+                    "%1\nDefault ACLs apply only to newly created items. Existing items keep their permissions.").arg(metadata->property("permissions").toString())) {
                 QCoreApplication::exit(45); return;
             }
             if (!items || !items->isVisible() || items->property("value").toString() != "4"
@@ -7802,7 +7809,7 @@ void SmokeProbe::timed_out() {
     if (m_copyJobStage) {
         auto* destination=root ? root->findChild<QObject*>("copyDestinationModel") : nullptr;
         auto* job=root ? root->findChild<QObject*>("copyJob") : nullptr;
-        qWarning()<<"copy job timeout stage"<<m_copyJobStage<<(destination ? destination->property("location") : QVariant())<<(job ? job->property("snapshot") : QVariant());
+        qWarning()<<"copy job timeout stage"<<m_copyJobStage<<"report stage"<<m_copyReportStage<<(destination ? destination->property("location") : QVariant())<<(job ? job->property("snapshot") : QVariant());
     }
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_RESTORE_REPORT")==1) {
         auto* job=root ? root->findChild<QObject*>("copyJob") : nullptr;
@@ -7871,6 +7878,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_GALLERY")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_MIME")
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_COLUMNS_STRESS")
+        // The paged fixture performs two real 103-item passes with durable journaling.
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_REPORT_PAGES") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_TREE_COPY")
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_BAND") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_PENDING_OPEN") == 1

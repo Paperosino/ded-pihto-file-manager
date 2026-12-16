@@ -138,6 +138,138 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("copy_renamed_metadata")) return tr("Copied as ⁨%1⁩. Some metadata could not be copied. Check the log.").arg(arguments);
     if (key == QLatin1String("copy_done_attributes")) return tr("Copied. Some extended attributes were lost. Check the log.");
     if (key == QLatin1String("copy_renamed_attributes")) return tr("Copied as ⁨%1⁩. Some extended attributes were lost. Check the log.").arg(arguments);
+    if (key == QLatin1String("report_limit")) return tr("The report exceeds 64 MiB. The previous file is unchanged.");
+    if (key == QLatin1String("report_private")) return tr("Use a private directory for reports, not a symbolic link. The existing file is unchanged.");
+    if (key == QLatin1String("report_owner")) return tr("The saved report folder must be private and belong to you.");
+    if (key == QLatin1String("report_file")) return tr("The saved report must be a private regular file that belongs to you.");
+    if (key == QLatin1String("report_size")) return tr("The saved report exceeds 64 MiB.");
+    if (key == QLatin1String("report_format")) return tr("The saved report format is unsupported or incomplete.");
+    if (key == QLatin1String("report_sources_missing")) return tr("The list of sources is missing.");
+    if (key == QLatin1String("report_results_missing")) return tr("The list of results is missing.");
+    if (key == QLatin1String("report_entries")) return tr("The report contains too many entries.");
+    if (key == QLatin1String("report_uri_type")) return tr("The URI must be a string.");
+    if (key == QLatin1String("report_uri")) return tr("The report contains an invalid URI.");
+    if (key == QLatin1String("report_canonical")) return tr("The report URI is not in canonical form.");
+    if (key == QLatin1String("report_duplicate")) return tr("The report contains a duplicate source.");
+    if (key == QLatin1String("report_mismatch")) return tr("The result does not match the sources.");
+    if (key == QLatin1String("report_text")) return tr("A result contains an invalid text field.");
+    if (key == QLatin1String("report_outcome")) return tr("Unknown result status.");
+    if (key == QLatin1String("report_operation")) return tr("Invalid operation data.");
+    if (key == QLatin1String("report_bytes")) return tr("Invalid data size.");
+    if (key == QLatin1String("report_uncertain")) return tr("Invalid indeterminate outcome flag.");
+    if (key == QLatin1String("report_steps")) return tr("Invalid list of folder copy steps.");
+    if (key == QLatin1String("report_many_steps")) return tr("Too many steps in the folder copy.");
+    if (key == QLatin1String("report_missing_id")) return tr("A folder copy step is missing its ID.");
+    if (key == QLatin1String("report_step_id")) return tr("Invalid folder copy step ID.");
+    if (key == QLatin1String("report_warnings")) return tr("Invalid metadata warnings.");
+    if (key == QLatin1String("report_counters")) return tr("Report totals do not match the results.");
+    if (key == QLatin1String("report_incomplete")) return tr("The report does not contain a finished job.");
+    if (key == QLatin1String("report_reason")) return tr("Invalid completion reason.");
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("report_truncated")) return tr("%1… See the JSON report for the full explanation.").arg(arguments);
+    if (key == QLatin1String("source_limit")) return tr("Too many sources.");
+    if (key == QLatin1String("source_save")) return tr("Could not save the selection.");
+    if (key == QLatin1String("source_size")) return tr("The selection snapshot is too large.");
+    if (key == QLatin1String("source_fields")) return tr("Invalid source snapshot fields.");
+    if (key == QLatin1String("source_decimal")) return tr("The identifier must be a decimal string.");
+    if (key == QLatin1String("source_id")) return tr("Invalid identifier.");
+    if (key == QLatin1String("source_id_range")) return tr("Identifier out of range.");
+    if (key == QLatin1String("source_identity_invalid")) return tr("Invalid source identity.");
+    if (key == QLatin1String("source_device")) return tr("Invalid source device.");
+    if (key == QLatin1String("source_birth")) return tr("Invalid creation time.");
+    if (key == QLatin1String("source_seconds")) return tr("Invalid creation time in seconds.");
+    if (key == QLatin1String("source_seconds_range")) return tr("Creation time seconds out of range.");
+    if (key == QLatin1String("source_nanos")) return tr("Creation time nanoseconds out of range.");
+    if (key == QLatin1String("source_snapshot")) return tr("Invalid selection snapshot.");
+    if (key == QLatin1String("source_count")) return tr("Invalid number of sources.");
+    if (key == QLatin1String("source_uri")) return tr("Invalid source URI.");
+    if (key == QLatin1String("source_conflict")) return tr("Conflicting snapshots for the same source.");
+    if (key == QLatin1String("report_cancelled")) return tr("Search cancelled.");
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("report_query")) return tr("Could not prepare the search query. %1").arg(arguments);
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("report_field")) return tr("Could not prepare the report field. %1").arg(arguments);
+    if (key == QLatin1String("report_unprocessed")) return tr("The job ended before this item was processed.");
+    if (key == QLatin1String("report_number")) return tr("Invalid page number.");
+    if (key == QLatin1String("report_unavailable")) return tr("This report page is no longer available.");
+    if (key == QLatin1String("paste_folder")) return tr("Choose a folder as the destination, not a link or file.");
+    if (key == QLatin1String("paste_identity")) return tr("Could not verify the item’s identity.");
+    if (key == QLatin1String("paste_size")) return tr("The file list is too large.");
+    if (key == QLatin1String("paste_list")) return tr("Invalid file list.");
+    if (key == QLatin1String("paste_runtime")) return tr("The runtime is unavailable.");
+    if (key == QLatin1String("paste_path")) return tr("The destination path is too long.");
+    if (key == QLatin1String("report_loading")) return tr("Reading the saved report…");
+    if (key == QLatin1String("report_state")) return tr("Could not find the application state folder.");
+    if (key == QLatin1String("report_loaded")) return tr("Loaded a saved report. It may be from an earlier session.");
+    if (key == QLatin1String("report_absent")) return tr("No saved report yet. Save one from the report window after copying.");
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("report_load_failed")) return tr("Could not load the saved report. %1").arg(arguments);
+    if (key == QLatin1String("report_saving")) return tr("Saving the report…");
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("report_durability")) return tr("The report was written, but it might not survive a power failure. %1").arg(arguments);
+    if (key == QLatin1String("report_saved")) return tr("Report saved.");
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("report_save_failed")) return tr("Could not save the report. %1").arg(arguments);
+    if (key == QLatin1String("report_requests")) return tr("Request limit reached. Restart the application.");
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("report_read")) return tr("Failed to read the report page. %1").arg(arguments);
+    if (key == QLatin1String("job_snapshot")) return tr("Invalid destination snapshot.");
+    if (key == QLatin1String("job_identity")) return tr("Destination identity is missing.");
+    if (key == QLatin1String("job_changed")) return tr("The destination changed.");
+    if (key == QLatin1String("job_runtime")) return tr("The runtime is unavailable. Restart the application.");
+    if (key == QLatin1String("job_limit")) return tr("Operation limit reached. Restart the application.");
+    if (key == QLatin1String("job_size")) return tr("The list or path is too large.");
+    if (key == QLatin1String("job_absolute")) return tr("Choose an absolute path to a local folder.");
+    if (key == QLatin1String("job_parent")) return tr("Paths containing “..” are unsupported. Choose the folder directly.");
+    //: %1 is the failure description, %2 is the number of completed steps.
+    if (key == QLatin1String("job_partial")) return tr("%1 Completed steps: %2. Part of the folder tree was created and will not be rolled back automatically.").arg(arguments.section(QChar(0x1f), 1), parts.value(0));
+    if (key == QLatin1String("refresh_model")) return tr("Could not reconcile the folder model. Reloading the folder.");
+    if (key == QLatin1String("refresh_rows")) return tr("Could not update the rows. Reloading the folder.");
+    if (key == QLatin1String("refresh_search")) return tr("The list was refreshed. Press F3 to repeat the search.");
+    if (key == QLatin1String("refresh_result")) return tr("The result changed. Press F3 to repeat the search.");
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("refresh_previous")) return tr("Could not refresh the folder. Showing the previous listing. %1").arg(arguments);
+    if (key == QLatin1String("watch_limit")) return tr("Watch limit reached. Refresh the folder manually.");
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("watch_unavailable")) return tr("Automatic refresh is unavailable. Press F5 to refresh manually. %1").arg(arguments);
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("watch_stopped")) return tr("Automatic refresh stopped. Reopen the folder. %1").arg(arguments);
+    if (key == QLatin1String("watch_gone")) return tr("The watched folder was moved, deleted or disconnected. Reopen it.");
+    if (key == QLatin1String("selection_duplicate")) return tr("Duplicate source in selection snapshot.");
+    if (key == QLatin1String("folder_trash_only")) return tr("Move folders to the Trash. Permanent folder deletion is not supported yet.");
+    if (key == QLatin1String("trash_home_missing")) return tr("Cannot locate your Trash. Neither XDG_DATA_HOME nor HOME is set.");
+    if (key == QLatin1String("recovery_invalid")) return tr("Invalid operation ID.");
+    if (key == QLatin1String("journal_incomplete")) return tr("Cannot acknowledge an incomplete journal tail. The original data was preserved.");
+    if (key == QLatin1String("activation_limit")) return tr("Too many activation requests. Restart the application.");
+    if (key == QLatin1String("refresh_limit")) return tr("Too many refresh requests. Restart the application.");
+    if (key == QLatin1String("refresh_generation")) return tr("The folder update limit has been reached. Restart the application.");
+    if (key == QLatin1String("batch_parent_missing")) return tr("The parent folder is missing.");
+    if (key == QLatin1String("batch_parent_identity")) return tr("Cannot verify the parent folder’s identity.");
+    if (key == QLatin1String("batch_name_missing")) return tr("The new name is missing.");
+    if (key == QLatin1String("batch_selection_changed")) return tr("The selected file changed. Refresh and select it again.");
+    if (key == QLatin1String("batch_settings_limit")) return tr("The rename settings exceed the size limit.");
+    if (key == QLatin1String("batch_no_undo")) return tr("There is no batch operation to undo.");
+    if (key == QLatin1String("batch_no_receipt")) return tr("The move receipt is missing.");
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("action_open")) return tr("Could not open this item. %1").arg(arguments);
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("action_location")) return tr("Could not open this location. %1").arg(arguments);
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("action_sort")) return tr("Could not sort the folder. %1").arg(arguments);
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("action_hidden")) return tr("Could not change hidden file visibility. %1").arg(arguments);
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("action_find")) return tr("Could not find a matching name. %1").arg(arguments);
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("action_create")) return tr("Could not prepare the new folder’s address. %1").arg(arguments);
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("copy_space_failed")) return tr("Could not measure the available destination space. %1").arg(arguments);
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("copy_address_failed")) return tr("Could not construct the destination address. %1").arg(arguments);
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("copy_source_failed")) return tr("Could not check the source. %1").arg(arguments);
+    //: %1 is the diagnostic returned by the operation.
+    if (key == QLatin1String("copy_operation_failed")) return tr("Could not complete the copy. %1").arg(arguments);
     if (key == QLatin1String("properties_gone")) return tr("The item no longer exists. Refresh the folder.");
     if (key == QLatin1String("properties_denied")) return tr("You do not have permission to read these properties.");
     if (key == QLatin1String("properties_timeout")) return tr("Reading properties took too long. Try again.");

@@ -329,7 +329,7 @@ pub(super) async fn run_batch(
             // REQ-OPS-953: an unmeasured filesystem is reported, not assumed to be roomy.
             report.space_warning_kind = "unreadable".into();
             report.phase = 5;
-            report.error = error.to_string();
+            report.error = copy_text("copy_space_failed", &[&error.to_string()]);
             return report;
         },
     }
@@ -415,7 +415,7 @@ pub(super) async fn run_batch(
             Err(error) => {
                 report.phase = 5;
                 report.space_warning_kind = "unreadable".into();
-                report.error = error.to_string();
+                report.error = copy_text("copy_space_failed", &[&error.to_string()]);
                 return report;
             },
             Ok(space) if space.read_only => {
@@ -486,7 +486,11 @@ pub(super) async fn run_batch(
             Ok(uri) => uri,
             Err(error) => {
                 report.failed += 1;
-                report.item(&source, "error", error.to_string());
+                report.item(
+                    &source,
+                    "error",
+                    copy_text("copy_address_failed", &[&error.to_string()]),
+                );
                 continue;
             },
         };
@@ -962,7 +966,7 @@ pub(super) fn estimate_bytes(
 fn source_error(error: &VfsError) -> String {
     match error {
         VfsError::SourceChanged { .. } => copy_text("copy_source_identity", &[]),
-        _ => error.to_string(),
+        _ => copy_text("copy_source_failed", &[&error.to_string()]),
     }
 }
 pub(super) fn error_message(error: &OperationError) -> String {
@@ -981,7 +985,7 @@ pub(super) fn error_message(error: &OperationError) -> String {
         },
         OperationError::Backend(VfsError::SourceChanged { .. }) => copy_text("copy_changed", &[]),
         OperationError::Backend(VfsError::Cancelled) => copy_text("copy_cancelled", &[]),
-        _ => error.to_string(),
+        _ => copy_text("copy_operation_failed", &[&error.to_string()]),
     }
 }
 

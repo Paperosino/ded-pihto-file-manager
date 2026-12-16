@@ -105,7 +105,7 @@ impl qobject::FolderModel {
             };
             for group in groups {
                 if cancellation.is_cancelled() {
-                    failures.push(String::from("Операция отменена"));
+                    failures.push(crate::model::message("operation_cancelled", &[]).to_string());
                     break;
                 }
                 let Some((source, path, expected)) = group.first() else { continue };
@@ -293,16 +293,24 @@ impl qobject::FolderModel {
             let backend = hics_fm_backend_local::LocalBackend;
             let mut has_directory = false;
             for source in &targets {
-                if cancellation.is_cancelled(){break;}
+                if cancellation.is_cancelled() {
+                    break;
+                }
                 let mut context = OpContext::new(DirGeneration(generation));
-                context.cancellation=cancellation.child_token();
-                if let Ok(metadata) = backend.stat(&source.uri, hics_fm_vfs::Follow::NoFollow,
-                    hics_fm_vfs::StatSync::Refresh, context).await
+                context.cancellation = cancellation.child_token();
+                if let Ok(metadata) = backend
+                    .stat(
+                        &source.uri,
+                        hics_fm_vfs::Follow::NoFollow,
+                        hics_fm_vfs::StatSync::Refresh,
+                        context,
+                    )
+                    .await
                 {
                     if metadata.kind == EntryKind::Directory {
                         has_directory = true;
                         processed = 1;
-                        failures.push(String::from("Папки удаляются только через корзину: безвозвратное удаление папок пока не поддерживается."));
+                        failures.push(crate::model::message("folder_trash_only", &[]).to_string());
                         break;
                     }
                 }
@@ -310,7 +318,7 @@ impl qobject::FolderModel {
             for source in targets.into_iter().filter(|_| !has_directory) {
                 let uri = source.uri;
                 if cancellation.is_cancelled() {
-                    failures.push(String::from("Операция отменена"));
+                    failures.push(crate::model::message("operation_cancelled", &[]).to_string());
                     break;
                 }
                 processed += 1;
@@ -319,12 +327,20 @@ impl qobject::FolderModel {
                     failures.push(message(codes::MISSING_SOURCE_IDENTITY, &[]).to_string());
                     break;
                 };
-                let mut context=OpContext::new(DirGeneration(generation));
-                context.cancellation=cancellation.child_token();
+                let mut context = OpContext::new(DirGeneration(generation));
+                context.cancellation = cancellation.child_token();
                 let outcome = match crate::operations::engine().await {
-                    Ok(engine) => engine.execute(hics_fm_ops::Mutation::DeletePermanent {
-                        source: attempt, expected,
-                    }, context).await,
+                    Ok(engine) => {
+                        engine
+                            .execute(
+                                hics_fm_ops::Mutation::DeletePermanent {
+                                    source: attempt,
+                                    expected,
+                                },
+                                context,
+                            )
+                            .await
+                    },
                     Err(error) => Err(error),
                 };
                 match outcome {
@@ -332,29 +348,49 @@ impl qobject::FolderModel {
                         done += 1;
                         removed.push((uri.to_string(), expected));
                     },
-                    Err(hics_fm_ops::OperationError::Backend(error)) if crate::busy::is_busy(&error) => {
+                    Err(hics_fm_ops::OperationError::Backend(error))
+                        if crate::busy::is_busy(&error) =>
+                    {
                         let detail = crate::busy::detail(expected).await;
                         failures.push(format!("{uri}: {detail}"));
                     },
-                    Err(hics_fm_ops::OperationError::Backend(error)) => failures.push(format!("{uri}: {}", describe_move_error(&error))),
+                    Err(hics_fm_ops::OperationError::Backend(error)) => {
+                        failures.push(format!("{uri}: {}", describe_move_error(&error)))
+                    },
                     Err(error) => {
-                        failures.push(message(codes::NAMESPACE_JOURNAL_FAILED, &[&error.to_string()]).to_string());
+                        failures.push(
+                            message(codes::NAMESPACE_JOURNAL_FAILED, &[&error.to_string()])
+                                .to_string(),
+                        );
                         break;
                     },
                 }
             }
             let mut successor = None;
             if !cancellation.is_cancelled()
-                && intent.lead.as_ref().is_some_and(|lead| removed.iter().any(|(uri, _)| uri == lead))
+                && intent
+                    .lead
+                    .as_ref()
+                    .is_some_and(|lead| removed.iter().any(|(uri, _)| uri == lead))
             {
                 for (uri, expected) in candidates {
-                    if cancellation.is_cancelled() { break; }
+                    if cancellation.is_cancelled() {
+                        break;
+                    }
                     let Ok(parsed) = Uri::parse(&uri) else { continue };
                     let context = OpContext::new(DirGeneration(generation));
-                    if let Ok(metadata) = backend.stat(&parsed, hics_fm_vfs::Follow::NoFollow,
-                        hics_fm_vfs::StatSync::Refresh, context).await
+                    if let Ok(metadata) = backend
+                        .stat(
+                            &parsed,
+                            hics_fm_vfs::Follow::NoFollow,
+                            hics_fm_vfs::StatSync::Refresh,
+                            context,
+                        )
+                        .await
                     {
-                        if let Some(receipt) = validated_tree_successor((uri, expected), metadata.local_identity) {
+                        if let Some(receipt) =
+                            validated_tree_successor((uri, expected), metadata.local_identity)
+                        {
                             successor = Some(receipt);
                             break;
                         }
@@ -362,12 +398,18 @@ impl qobject::FolderModel {
                 }
             }
             let summary = failures.join("\n");
-            let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| { crate::require_gui_thread();
+            let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
+                crate::require_gui_thread();
                 if model.rust().trash_serial != serial {
                     return;
                 }
-                intent.apply(&model.rust().selection_context, model.rust().generation,
-                    &removed, successor, cancellation.is_cancelled());
+                intent.apply(
+                    &model.rust().selection_context,
+                    model.rust().generation,
+                    &removed,
+                    successor,
+                    cancellation.is_cancelled(),
+                );
                 model.as_mut().sync_selection_context();
                 model.as_mut().set_trash_done(done);
                 model.as_mut().set_trash_processed(processed);

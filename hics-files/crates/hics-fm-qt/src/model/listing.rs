@@ -169,7 +169,8 @@ impl qobject::FolderModel {
                 },
                 Err(error) => {
                     let failure = listing_failure_kind(&error);
-                    let message = error.to_string();
+                    let message =
+                        crate::model::message("action_location", &[&error.to_string()]).to_string();
                     let _ = qt_thread.queue(move |mut model| {
                         crate::require_gui_thread();
                         if model.rust().generation == generation {

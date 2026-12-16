@@ -351,12 +351,12 @@ impl qobject::BatchRenameModel {
             let result = async {
                 let engine = crate::operations::engine().await?;
                 if moving {
-                    let id=op.ok_or_else(||hics_fm_ops::OperationError::Worker("missing move receipt".into()))?;
+                    let id=op.ok_or_else(||hics_fm_ops::OperationError::Worker(crate::model::message("batch_no_receipt", &[]).to_string()))?;
                     let (receipt,source)=engine.undo_move(id,context).await?;
                     return Ok((receipt.op,vec![source,receipt.target]));
                 }
                 let receipt=if undo {
-                    let id=op.ok_or_else(||hics_fm_ops::OperationError::Worker("No batch operation to undo".into()))?;
+                    let id=op.ok_or_else(||hics_fm_ops::OperationError::Worker(crate::model::message("batch_no_undo", &[]).to_string()))?;
                     let (tx,mut rx)=tokio::sync::watch::channel(hics_fm_ops::BatchProgress::default());
                     let work=engine.undo_batch_observed(id,context,tx);
                     tokio::pin!(work);
@@ -448,7 +448,10 @@ impl qobject::BatchRenameModel {
 }
 fn split(uri: &Uri) -> Result<(Uri, EntryName), String> {
     let bytes = uri.local_bytes();
-    let index = bytes.iter().rposition(|byte| *byte == b'/').ok_or("Missing parent")?;
+    let index = bytes
+        .iter()
+        .rposition(|byte| *byte == b'/')
+        .ok_or_else(|| crate::model::message("batch_parent_missing", &[]).to_string())?;
     Ok((
         Uri::from_absolute_bytes(if index == 0 { b"/" } else { &bytes[..index] })
             .map_err(|e| e.to_string())?,
@@ -475,13 +478,15 @@ async fn prepare(
             .await
             .map_err(|e| e.to_string())?;
         if !meta.local_identity.is_some_and(|actual| expected.matches_observation(actual)) {
-            return Err("The selected file changed. Refresh and select it again.".into());
+            return Err(crate::model::message("batch_selection_changed", &[]).to_string());
         }
         let parent_meta = LocalBackend
             .stat(&parent, Follow::Follow, StatSync::Refresh, context.child())
             .await
             .map_err(|e| e.to_string())?;
-        let parent_identity = parent_meta.local_identity.ok_or("Parent identity unavailable")?;
+        let parent_identity = parent_meta
+            .local_identity
+            .ok_or_else(|| crate::model::message("batch_parent_identity", &[]).to_string())?;
         let parent_name =
             parent.local_bytes().rsplit(|byte| *byte == b'/').next().unwrap_or_default().to_vec();
         let max_name_bytes = if let Some(&value) = limits.get(&parent) {
@@ -528,7 +533,7 @@ fn plan(
                     .map_err(|e| e.to_string())?
             {
                 if cancel.is_cancelled() {
-                    return Err("Cancelled".into());
+                    return Err(crate::model::message("operation_cancelled", &[]).to_string());
                 }
                 if occupied.len() >= 200_000 {
                     return Err(
@@ -546,7 +551,7 @@ fn plan(
     let preview = preview_batch_rename(&items, spec, &occupied)
         .map_err(|e| message(&e.0, &[]).to_string())?;
     if cancel.is_cancelled() {
-        return Err("Cancelled".into());
+        return Err(crate::model::message("operation_cancelled", &[]).to_string());
     }
     let mut entries = Vec::new();
     let mut rows = Vec::new();
@@ -570,7 +575,12 @@ fn plan(
             if !bytes.ends_with(b"/") {
                 bytes.push(b'/');
             }
-            bytes.extend_from_slice(row.new.as_ref().ok_or("Missing target name")?.as_bytes());
+            bytes.extend_from_slice(
+                row.new
+                    .as_ref()
+                    .ok_or_else(|| crate::model::message("batch_name_missing", &[]).to_string())?
+                    .as_bytes(),
+            );
             entries.push(BatchRenameEntry {
                 source: source.source.clone(),
                 target: Uri::from_absolute_bytes(&bytes).map_err(|e| e.to_string())?,
@@ -583,7 +593,7 @@ fn plan(
 }
 fn parse_spec(text: &str) -> Result<BatchRenameSpec, String> {
     if text.len() > 65536 {
-        return Err("Rename settings are too large".into());
+        return Err(crate::model::message("batch_settings_limit", &[]).to_string());
     }
     let value: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let string = |key: &str| value[key].as_str().unwrap_or("").to_owned();

@@ -337,6 +337,9 @@ pub struct ListOptions {
     pub include_hidden: bool,
     /// Query metadata for all entries; otherwise only DT_UNKNOWN needs a stat.
     pub stat_all: bool,
+    /// Request birth time and unique mount identity on observed entries for
+    /// persistent selection across refreshes. Does not force a stat by itself.
+    pub persistent_identity: bool,
     /// Presentation only. Keep a name without metadata if the per-entry lookup is denied.
     /// Strict by default for operations and maintenance scans.
     pub allow_missing_metadata: bool,
@@ -352,6 +355,7 @@ impl Default for ListOptions {
             batch_max: 1024,
             include_hidden: true,
             stat_all: false,
+            persistent_identity: false,
             allow_missing_metadata: false,
             stat_sync: StatSync::Cached,
         }

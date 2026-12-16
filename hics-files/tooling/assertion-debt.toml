@@ -72,7 +72,7 @@
 "crates/hics-fm-qt/src/preview.rs" = 16
 "crates/hics-fm-qt/src/refresh.rs" = 8
 "crates/hics-fm-qt/src/report_pages.rs" = 6
-"crates/hics-fm-qt/src/report_store.rs" = 17
+"crates/hics-fm-qt/src/report_store.rs" = 16
 "crates/hics-fm-qt/src/search_text.rs" = 5
 "crates/hics-fm-qt/src/thumbnail_jobs.rs" = 6
 "crates/hics-fm-qt/src/thumbnail_runtime.rs" = 15

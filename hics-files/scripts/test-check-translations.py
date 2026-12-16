@@ -23,6 +23,24 @@ def forms(count, text="%n files"):
 
 
 class CatalogGateTests(unittest.TestCase):
+    def test_untranslated_diagnostics_and_fragments(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            qml = root / "qml/Hics/Files"
+            rust = root / "crates/hics-fm-qt/src"
+            for path in (qml, rust):
+                path.mkdir(parents=True)
+            (qml / "Example.qml").write_text(
+                'text: name + qsTr("Copy")\ntext: qsTr("Copy") + name\ntext: qsTr("Copy %1").arg(name)\n')
+            (rust / "example.rs").write_text(
+                '#[cfg(test)]\nmod tests {\n    format!("тест");\n}\n'
+                'Err("Ошибка".into());\nself.set_error(QString::from(&error.to_string()));\n'
+                'self.set_error(QString::from("Bad location"));\n')
+            problems = []
+            gate.check_message_construction(root, problems)
+            self.assertEqual(len(problems), 5, problems)
+            self.assertTrue(all("REQ-I18N-003" in problem for problem in problems))
+
     def test_pseudo_preserves_all_qt_placeholders(self):
         spec = importlib.util.spec_from_file_location("make_pseudo", Path(__file__).with_name("make-pseudolocale.py"))
         generator = importlib.util.module_from_spec(spec)

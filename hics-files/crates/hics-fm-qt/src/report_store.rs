@@ -19,9 +19,7 @@ struct Limited<W> {
 impl<W: Write> Write for Limited<W> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         if bytes.len() > self.remaining {
-            return Err(io::Error::other(
-                "Отчёт превышает лимит 64 МиБ; предыдущий файл не изменён.",
-            ));
+            return Err(io::Error::other(crate::model::message("report_limit", &[]).to_string()));
         }
         let written = self.writer.write(bytes)?;
         self.remaining -= written;
@@ -44,7 +42,7 @@ pub(crate) fn save(report: &Value, directory: &Path) -> io::Result<Saved> {
     {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "Для отчётов нужна обычная приватная папка, а не ссылка. Существующий файл не изменён.",
+            crate::model::message("report_private", &[]).to_string(),
         ));
     }
     let mut temporary = tempfile::NamedTempFile::new_in(directory)?;
@@ -89,9 +87,7 @@ pub(crate) fn load(directory: &Path) -> io::Result<Option<Loaded>> {
     let uid = hics_fm_backend_local::linux::effective_uid();
     let metadata = dir.metadata()?;
     if metadata.uid() != uid || metadata.permissions().mode() & 0o077 != 0 {
-        return Err(invalid(
-            "Папка сохранённого отчёта должна принадлежать пользователю и быть приватной.",
-        ));
+        return Err(invalid(&crate::model::message("report_owner", &[]).to_string()));
     }
     let file = match hics_fm_backend_local::linux::open_report(&dir, c"last-copy-report.json") {
         Ok(file) => file,
@@ -100,17 +96,15 @@ pub(crate) fn load(directory: &Path) -> io::Result<Option<Loaded>> {
     };
     let metadata = file.metadata()?;
     if !metadata.is_file() || metadata.uid() != uid || metadata.permissions().mode() & 0o077 != 0 {
-        return Err(invalid(
-            "Сохранённый отчёт должен быть приватным обычным файлом пользователя.",
-        ));
+        return Err(invalid(&crate::model::message("report_file", &[]).to_string()));
     }
     if metadata.len() > MAX_BYTES as u64 {
-        return Err(invalid("Сохранённый отчёт превышает 64 МиБ."));
+        return Err(invalid(&crate::model::message("report_size", &[]).to_string()));
     }
     let mut bytes = Vec::new();
     file.take(MAX_BYTES as u64 + 1).read_to_end(&mut bytes)?;
     if bytes.len() > MAX_BYTES {
-        return Err(invalid("Сохранённый отчёт превышает 64 МиБ."));
+        return Err(invalid(&crate::model::message("report_size", &[]).to_string()));
     }
     let report: Value = serde_json::from_slice(&bytes).map_err(io::Error::other)?;
     let summary = validate(&report)?;
@@ -123,26 +117,32 @@ fn validate(report: &Value) -> io::Result<String> {
         || report["version"].as_u64() != Some(1)
         || report["resultsComplete"] != true
     {
-        return Err(invalid("Неподдерживаемый или неполный формат сохранённого отчёта."));
+        return Err(invalid(&crate::model::message("report_format", &[]).to_string()));
     }
-    let requested =
-        report["requestedSources"].as_array().ok_or_else(|| invalid("Нет списка источников."))?;
-    let rows = report["results"].as_array().ok_or_else(|| invalid("Нет списка результатов."))?;
+    let requested = report["requestedSources"].as_array().ok_or_else(|| {
+        invalid(&crate::model::message("report_sources_missing", &[]).to_string())
+    })?;
+    let rows = report["results"].as_array().ok_or_else(|| {
+        invalid(&crate::model::message("report_results_missing", &[]).to_string())
+    })?;
     if requested.len() > 10_000 || rows.len() > requested.len() {
-        return Err(invalid("Слишком много записей в отчёте."));
+        return Err(invalid(&crate::model::message("report_entries", &[]).to_string()));
     }
     let canonical = |value: &Value| -> io::Result<String> {
-        let text = value.as_str().ok_or_else(|| invalid("URI должен быть строкой."))?;
-        let uri = Uri::parse(text).map_err(|_| invalid("Некорректный URI отчёта."))?;
+        let text = value
+            .as_str()
+            .ok_or_else(|| invalid(&crate::model::message("report_uri_type", &[]).to_string()))?;
+        let uri = Uri::parse(text)
+            .map_err(|_| invalid(&crate::model::message("report_uri", &[]).to_string()))?;
         if text != uri.as_str() {
-            return Err(invalid("URI отчёта не канонический."));
+            return Err(invalid(&crate::model::message("report_canonical", &[]).to_string()));
         }
         Ok(text.to_owned())
     };
     let mut sources = HashSet::new();
     for source in requested {
         if !sources.insert(canonical(source)?) {
-            return Err(invalid("Повторный источник отчёта."));
+            return Err(invalid(&crate::model::message("report_duplicate", &[]).to_string()));
         }
     }
     let mut processed = HashSet::new();
@@ -151,11 +151,11 @@ fn validate(report: &Value) -> io::Result<String> {
     for row in rows {
         let uri = canonical(&row["uri"])?;
         if !sources.contains(&uri) || !processed.insert(uri) {
-            return Err(invalid("Результат не соответствует источникам."));
+            return Err(invalid(&crate::model::message("report_mismatch", &[]).to_string()));
         }
         for key in ["name", "detail"] {
             if !row[key].is_string() {
-                return Err(invalid("Некорректное текстовое поле результата."));
+                return Err(invalid(&crate::model::message("report_text", &[]).to_string()));
             }
         }
         match row["status"].as_str() {
@@ -166,40 +166,43 @@ fn validate(report: &Value) -> io::Result<String> {
             },
             Some("error") => failed += 1,
             Some("cancelled") => {},
-            _ => return Err(invalid("Неизвестный исход результата.")),
+            _ => return Err(invalid(&crate::model::message("report_outcome", &[]).to_string())),
         }
         if let Some(target) = row.get("targetUri") {
             canonical(target)?;
         }
         for key in ["operationId", "logicalBytes"] {
             if let Some(value) = row.get(key) {
-                let text =
-                    value.as_str().ok_or_else(|| invalid("Некорректные данные операции."))?;
+                let text = value.as_str().ok_or_else(|| {
+                    invalid(&crate::model::message("report_operation", &[]).to_string())
+                })?;
                 if key == "logicalBytes" && text.parse::<u64>().is_err() {
-                    return Err(invalid("Некорректный объём данных."));
+                    return Err(invalid(&crate::model::message("report_bytes", &[]).to_string()));
                 }
             }
         }
         if row.get("uncertain").is_some_and(|v| !v.is_boolean()) {
-            return Err(invalid("Некорректный признак неопределённого исхода."));
+            return Err(invalid(&crate::model::message("report_uncertain", &[]).to_string()));
         }
         if let Some(steps) = row.get("completedSteps") {
-            let steps =
-                steps.as_array().ok_or_else(|| invalid("Некорректный список шагов дерева."))?;
-            step_count = step_count
-                .checked_add(steps.len())
-                .ok_or_else(|| invalid("Слишком много шагов дерева."))?;
+            let steps = steps
+                .as_array()
+                .ok_or_else(|| invalid(&crate::model::message("report_steps", &[]).to_string()))?;
+            step_count = step_count.checked_add(steps.len()).ok_or_else(|| {
+                invalid(&crate::model::message("report_many_steps", &[]).to_string())
+            })?;
             if step_count > 200_000 {
-                return Err(invalid("Слишком много шагов дерева."));
+                return Err(invalid(&crate::model::message("report_many_steps", &[]).to_string()));
             }
             for step in steps {
                 canonical(&step["targetUri"])?;
-                let id =
-                    step["operationId"].as_str().ok_or_else(|| invalid("Нет ID шага дерева."))?;
+                let id = step["operationId"].as_str().ok_or_else(|| {
+                    invalid(&crate::model::message("report_missing_id", &[]).to_string())
+                })?;
                 if id.len() != 26
                     || !id.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
                 {
-                    return Err(invalid("Некорректный ID шага дерева."));
+                    return Err(invalid(&crate::model::message("report_step_id", &[]).to_string()));
                 }
             }
         }
@@ -209,7 +212,7 @@ fn validate(report: &Value) -> io::Result<String> {
                     .iter()
                     .any(|key| !flags[*key].is_boolean())
             {
-                return Err(invalid("Некорректные предупреждения метаданных."));
+                return Err(invalid(&crate::model::message("report_warnings", &[]).to_string()));
             }
         }
     }
@@ -223,19 +226,20 @@ fn validate(report: &Value) -> io::Result<String> {
         ("unprocessed", (requested.len() - rows.len()) as u64),
     ] {
         if summary[key].as_u64() != Some(expected) {
-            return Err(invalid("Счётчики отчёта не соответствуют результатам."));
+            return Err(invalid(&crate::model::message("report_counters", &[]).to_string()));
         }
     }
     if !matches!(summary["phase"].as_u64(), Some(3..=5)) || !summary["error"].is_string() {
-        return Err(invalid("Отчёт не содержит завершённого задания."));
+        return Err(invalid(&crate::model::message("report_incomplete", &[]).to_string()));
     }
     // Bound GUI transport separately from the preserved diagnostic archive.
-    let error =
-        summary["error"].as_str().ok_or_else(|| invalid("Некорректная причина завершения."))?;
+    let error = summary["error"]
+        .as_str()
+        .ok_or_else(|| invalid(&crate::model::message("report_reason", &[]).to_string()))?;
     let truncated = error.chars().nth(4096).is_some();
     let mut visible_error: String = error.chars().take(4096).collect();
     if truncated {
-        visible_error.push_str("\n… Полная причина сохранена в JSON-отчёте.");
+        visible_error = crate::model::message("report_truncated", &[&visible_error]).to_string();
     }
     Ok(serde_json::json!({"phase":summary["phase"],"total":requested.len(),"processed":rows.len(),
         "copied":copied,"failed":failed,"warnings":warnings,"error":visible_error,"errorTruncated":truncated})
@@ -283,7 +287,15 @@ mod tests {
             assert_eq!(summary["errorTruncated"], true);
             let visible = summary["error"].as_str().ok_or("error")?;
             assert!(visible.starts_with(&text.chars().take(4096).collect::<String>()));
-            assert!(visible.ends_with("JSON-отчёте."));
+            assert_eq!(
+                visible,
+                crate::model::message(
+                    "report_truncated",
+                    &[&text.chars().take(4096).collect::<String>()]
+                )
+                .to_string(),
+                "truncation must preserve the prefix and include the localized JSON notice"
+            );
             assert_eq!(report["summary"]["error"], text);
         }
         let mut report = valid_report();

@@ -96,16 +96,19 @@ impl qobject::FileActivation {
         let uri = match Uri::parse(&uri.to_string()) {
             Ok(uri) => uri,
             Err(error) => {
-                self.set_preparation_error(QString::from(&error.to_string()));
+                self.set_preparation_error(crate::model::message(
+                    "action_open",
+                    &[&error.to_string()],
+                ));
                 return;
             },
         };
         let Some(runtime) = crate::RUNTIME.get() else {
-            self.set_preparation_error(QString::from("Runtime not initialized"));
+            self.set_preparation_error(crate::model::message("job_runtime", &[]));
             return;
         };
         let Some(generation) = self.rust().generation.checked_add(1) else {
-            self.set_preparation_error(QString::from("Activation generation exhausted"));
+            self.set_preparation_error(crate::model::message("activation_limit", &[]));
             return;
         };
         let mut context = OpContext::new(DirGeneration(generation));
@@ -142,7 +145,10 @@ impl qobject::FileActivation {
                             model.start_portal(file.file.as_raw_fd(), ask, file.writable);
                         }
                     },
-                    Err(error) => model.set_preparation_error(QString::from(&error.to_string())),
+                    Err(error) => model.set_preparation_error(crate::model::message(
+                        "action_open",
+                        &[&error.to_string()],
+                    )),
                 }
             });
         });

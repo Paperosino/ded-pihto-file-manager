@@ -2060,8 +2060,10 @@
             <translation>Ĥíĉš Fíĺéš: Ĉáĺĉúĺáţíńĝ šṕáĉé úšéđ…········</translation>
         </message>
         <message>
-            <source>Default ACLs apply only to newly created items. Existing items keep their permissions.</source>
-            <translation>Ĥíĉš Fíĺéš: Đéƒáúĺţ ÁĈĹš áṕṕĺý óńĺý ţó ńéŵĺý ĉŕéáţéđ íţémš. Éẋíšţíńĝ íţémš ķééṕ ţĥéíŕ ṕéŕmíššíóńš.······························</translation>
+            <source>%1
+Default ACLs apply only to newly created items. Existing items keep their permissions.</source>
+            <translation>Ĥíĉš Fíĺéš: %1
+Đéƒáúĺţ ÁĈĹš áṕṕĺý óńĺý ţó ńéŵĺý ĉŕéáţéđ íţémš. Éẋíšţíńĝ íţémš ķééṕ ţĥéíŕ ṕéŕmíššíóńš.·······························</translation>
         </message>
         <message>
             <source>write</source>
@@ -2701,6 +2703,450 @@
     </context>
     <context>
         <name>hics</name>
+        <message>
+            <source>Could not measure the available destination space. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ méášúŕé ţĥé áṽáíĺáƀĺé đéšţíńáţíóń šṕáĉé. %1··················</translation>
+        </message>
+        <message>
+            <source>Could not construct the destination address. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĉóńšţŕúĉţ ţĥé đéšţíńáţíóń áđđŕéšš. %1················</translation>
+        </message>
+        <message>
+            <source>Could not check the source. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĉĥéĉķ ţĥé šóúŕĉé. %1··········</translation>
+        </message>
+        <message>
+            <source>Could not complete the copy. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĉómṕĺéţé ţĥé ĉóṕý. %1··········</translation>
+        </message>
+        <message>
+            <source>Could not open this item. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ óṕéń ţĥíš íţém. %1·········</translation>
+        </message>
+        <message>
+            <source>Could not open this location. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ óṕéń ţĥíš ĺóĉáţíóń. %1···········</translation>
+        </message>
+        <message>
+            <source>Could not sort the folder. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šóŕţ ţĥé ƒóĺđéŕ. %1··········</translation>
+        </message>
+        <message>
+            <source>Could not change hidden file visibility. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĉĥáńĝé ĥíđđéń ƒíĺé ṽíšíƀíĺíţý. %1···············</translation>
+        </message>
+        <message>
+            <source>Could not find a matching name. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ƒíńđ á máţĉĥíńĝ ńámé. %1···········</translation>
+        </message>
+        <message>
+            <source>Could not prepare the new folder’s address. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ṕŕéṕáŕé ţĥé ńéŵ ƒóĺđéŕ’š áđđŕéšš. %1················</translation>
+        </message>
+        <message>
+            <source>Too many activation requests. Restart the application.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóó máńý áĉţíṽáţíóń ŕéqúéšţš. Ŕéšţáŕţ ţĥé áṕṕĺíĉáţíóń.··················</translation>
+        </message>
+        <message>
+            <source>Too many refresh requests. Restart the application.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóó máńý ŕéƒŕéšĥ ŕéqúéšţš. Ŕéšţáŕţ ţĥé áṕṕĺíĉáţíóń.·················</translation>
+        </message>
+        <message>
+            <source>The folder update limit has been reached. Restart the application.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ƒóĺđéŕ úṕđáţé ĺímíţ ĥáš ƀééń ŕéáĉĥéđ. Ŕéšţáŕţ ţĥé áṕṕĺíĉáţíóń.·······················</translation>
+        </message>
+        <message>
+            <source>The parent folder is missing.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ṕáŕéńţ ƒóĺđéŕ íš míššíńĝ.··········</translation>
+        </message>
+        <message>
+            <source>Cannot verify the parent folder’s identity.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ṽéŕíƒý ţĥé ṕáŕéńţ ƒóĺđéŕ’š íđéńţíţý.···············</translation>
+        </message>
+        <message>
+            <source>The new name is missing.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ńéŵ ńámé íš míššíńĝ.········</translation>
+        </message>
+        <message>
+            <source>The selected file changed. Refresh and select it again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šéĺéĉţéđ ƒíĺé ĉĥáńĝéđ. Ŕéƒŕéšĥ áńđ šéĺéĉţ íţ áĝáíń.···················</translation>
+        </message>
+        <message>
+            <source>The rename settings exceed the size limit.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéńámé šéţţíńĝš éẋĉééđ ţĥé šížé ĺímíţ.··············</translation>
+        </message>
+        <message>
+            <source>There is no batch operation to undo.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥéŕé íš ńó ƀáţĉĥ óṕéŕáţíóń ţó úńđó.············</translation>
+        </message>
+        <message>
+            <source>The move receipt is missing.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé móṽé ŕéĉéíṕţ íš míššíńĝ.·········</translation>
+        </message>
+        <message>
+            <source>Could not reconcile the folder model. Reloading the folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ŕéĉóńĉíĺé ţĥé ƒóĺđéŕ móđéĺ. Ŕéĺóáđíńĝ ţĥé ƒóĺđéŕ.····················</translation>
+        </message>
+        <message>
+            <source>Could not update the rows. Reloading the folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ úṕđáţé ţĥé ŕóŵš. Ŕéĺóáđíńĝ ţĥé ƒóĺđéŕ.················</translation>
+        </message>
+        <message>
+            <source>The list was refreshed. Press F3 to repeat the search.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ĺíšţ ŵáš ŕéƒŕéšĥéđ. Ṕŕéšš Ƒ3 ţó ŕéṕéáţ ţĥé šéáŕĉĥ.··················</translation>
+        </message>
+        <message>
+            <source>The result changed. Press F3 to repeat the search.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéšúĺţ ĉĥáńĝéđ. Ṕŕéšš Ƒ3 ţó ŕéṕéáţ ţĥé šéáŕĉĥ.·················</translation>
+        </message>
+        <message>
+            <source>Could not refresh the folder. Showing the previous listing. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ŕéƒŕéšĥ ţĥé ƒóĺđéŕ. Šĥóŵíńĝ ţĥé ṕŕéṽíóúš ĺíšţíńĝ. %1·····················</translation>
+        </message>
+        <message>
+            <source>Watch limit reached. Refresh the folder manually.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵáţĉĥ ĺímíţ ŕéáĉĥéđ. Ŕéƒŕéšĥ ţĥé ƒóĺđéŕ máńúáĺĺý.·················</translation>
+        </message>
+        <message>
+            <source>Automatic refresh is unavailable. Press F5 to refresh manually. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Áúţómáţíĉ ŕéƒŕéšĥ íš úńáṽáíĺáƀĺé. Ṕŕéšš Ƒ5 ţó ŕéƒŕéšĥ máńúáĺĺý. %1·······················</translation>
+        </message>
+        <message>
+            <source>Automatic refresh stopped. Reopen the folder. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Áúţómáţíĉ ŕéƒŕéšĥ šţóṕṕéđ. Ŕéóṕéń ţĥé ƒóĺđéŕ. %1················</translation>
+        </message>
+        <message>
+            <source>The watched folder was moved, deleted or disconnected. Reopen it.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŵáţĉĥéđ ƒóĺđéŕ ŵáš móṽéđ, đéĺéţéđ óŕ đíšĉóńńéĉţéđ. Ŕéóṕéń íţ.······················</translation>
+        </message>
+        <message>
+            <source>Duplicate source in selection snapshot.</source>
+            <translation>Ĥíĉš Fíĺéš: Đúṕĺíĉáţé šóúŕĉé íń šéĺéĉţíóń šńáṕšĥóţ.·············</translation>
+        </message>
+        <message>
+            <source>Move folders to the Trash. Permanent folder deletion is not supported yet.</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé ƒóĺđéŕš ţó ţĥé Ţŕášĥ. Ṕéŕmáńéńţ ƒóĺđéŕ đéĺéţíóń íš ńóţ šúṕṕóŕţéđ ýéţ.·························</translation>
+        </message>
+        <message>
+            <source>Cannot locate your Trash. Neither XDG_DATA_HOME nor HOME is set.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ĺóĉáţé ýóúŕ Ţŕášĥ. Ńéíţĥéŕ ẊĐĜ_ĐÁŢÁ_ĤÓMÉ ńóŕ ĤÓMÉ íš šéţ.······················</translation>
+        </message>
+        <message>
+            <source>Invalid operation ID.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ óṕéŕáţíóń ÍĐ.·······</translation>
+        </message>
+        <message>
+            <source>Cannot acknowledge an incomplete journal tail. The original data was preserved.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ áĉķńóŵĺéđĝé áń íńĉómṕĺéţé ĵóúŕńáĺ ţáíĺ. Ţĥé óŕíĝíńáĺ đáţá ŵáš ṕŕéšéŕṽéđ.···························</translation>
+        </message>
+        <message>
+            <source>The report exceeds 64 MiB. The previous file is unchanged.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéṕóŕţ éẋĉééđš 64 MíƁ. Ţĥé ṕŕéṽíóúš ƒíĺé íš úńĉĥáńĝéđ.····················</translation>
+        </message>
+        <message>
+            <source>Use a private directory for reports, not a symbolic link. The existing file is unchanged.</source>
+            <translation>Ĥíĉš Fíĺéš: Úšé á ṕŕíṽáţé đíŕéĉţóŕý ƒóŕ ŕéṕóŕţš, ńóţ á šýmƀóĺíĉ ĺíńķ. Ţĥé éẋíšţíńĝ ƒíĺé íš úńĉĥáńĝéđ.·······························</translation>
+        </message>
+        <message>
+            <source>The saved report folder must be private and belong to you.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šáṽéđ ŕéṕóŕţ ƒóĺđéŕ múšţ ƀé ṕŕíṽáţé áńđ ƀéĺóńĝ ţó ýóú.····················</translation>
+        </message>
+        <message>
+            <source>The saved report must be a private regular file that belongs to you.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šáṽéđ ŕéṕóŕţ múšţ ƀé á ṕŕíṽáţé ŕéĝúĺáŕ ƒíĺé ţĥáţ ƀéĺóńĝš ţó ýóú.·······················</translation>
+        </message>
+        <message>
+            <source>The saved report exceeds 64 MiB.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šáṽéđ ŕéṕóŕţ éẋĉééđš 64 MíƁ.···········</translation>
+        </message>
+        <message>
+            <source>The saved report format is unsupported or incomplete.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šáṽéđ ŕéṕóŕţ ƒóŕmáţ íš úńšúṕṕóŕţéđ óŕ íńĉómṕĺéţé.··················</translation>
+        </message>
+        <message>
+            <source>The list of sources is missing.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ĺíšţ óƒ šóúŕĉéš íš míššíńĝ.··········</translation>
+        </message>
+        <message>
+            <source>The list of results is missing.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ĺíšţ óƒ ŕéšúĺţš íš míššíńĝ.··········</translation>
+        </message>
+        <message>
+            <source>The report contains too many entries.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéṕóŕţ ĉóńţáíńš ţóó máńý éńţŕíéš.············</translation>
+        </message>
+        <message>
+            <source>The URI must be a string.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ÚŔÍ múšţ ƀé á šţŕíńĝ.········</translation>
+        </message>
+        <message>
+            <source>The report contains an invalid URI.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéṕóŕţ ĉóńţáíńš áń íńṽáĺíđ ÚŔÍ.············</translation>
+        </message>
+        <message>
+            <source>The report URI is not in canonical form.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéṕóŕţ ÚŔÍ íš ńóţ íń ĉáńóńíĉáĺ ƒóŕm.··············</translation>
+        </message>
+        <message>
+            <source>The report contains a duplicate source.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéṕóŕţ ĉóńţáíńš á đúṕĺíĉáţé šóúŕĉé.·············</translation>
+        </message>
+        <message>
+            <source>The result does not match the sources.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéšúĺţ đóéš ńóţ máţĉĥ ţĥé šóúŕĉéš.·············</translation>
+        </message>
+        <message>
+            <source>A result contains an invalid text field.</source>
+            <translation>Ĥíĉš Fíĺéš: Á ŕéšúĺţ ĉóńţáíńš áń íńṽáĺíđ ţéẋţ ƒíéĺđ.··············</translation>
+        </message>
+        <message>
+            <source>Unknown result status.</source>
+            <translation>Ĥíĉš Fíĺéš: Úńķńóŵń ŕéšúĺţ šţáţúš.·······</translation>
+        </message>
+        <message>
+            <source>Invalid operation data.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ óṕéŕáţíóń đáţá.········</translation>
+        </message>
+        <message>
+            <source>Invalid data size.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ đáţá šížé.······</translation>
+        </message>
+        <message>
+            <source>Invalid indeterminate outcome flag.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ íńđéţéŕmíńáţé óúţĉómé ƒĺáĝ.············</translation>
+        </message>
+        <message>
+            <source>Invalid list of folder copy steps.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ ĺíšţ óƒ ƒóĺđéŕ ĉóṕý šţéṕš.···········</translation>
+        </message>
+        <message>
+            <source>Too many steps in the folder copy.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóó máńý šţéṕš íń ţĥé ƒóĺđéŕ ĉóṕý.···········</translation>
+        </message>
+        <message>
+            <source>A folder copy step is missing its ID.</source>
+            <translation>Ĥíĉš Fíĺéš: Á ƒóĺđéŕ ĉóṕý šţéṕ íš míššíńĝ íţš ÍĐ.············</translation>
+        </message>
+        <message>
+            <source>Invalid folder copy step ID.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ ƒóĺđéŕ ĉóṕý šţéṕ ÍĐ.·········</translation>
+        </message>
+        <message>
+            <source>Invalid metadata warnings.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ méţáđáţá ŵáŕńíńĝš.·········</translation>
+        </message>
+        <message>
+            <source>Report totals do not match the results.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕóŕţ ţóţáĺš đó ńóţ máţĉĥ ţĥé ŕéšúĺţš.·············</translation>
+        </message>
+        <message>
+            <source>The report does not contain a finished job.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéṕóŕţ đóéš ńóţ ĉóńţáíń á ƒíńíšĥéđ ĵóƀ.···············</translation>
+        </message>
+        <message>
+            <source>Invalid completion reason.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ ĉómṕĺéţíóń ŕéášóń.·········</translation>
+        </message>
+        <message>
+            <source>%1… See the JSON report for the full explanation.</source>
+            <translation>Ĥíĉš Fíĺéš: %1… Šéé ţĥé ĴŠÓŃ ŕéṕóŕţ ƒóŕ ţĥé ƒúĺĺ éẋṕĺáńáţíóń.·················</translation>
+        </message>
+        <message>
+            <source>Too many sources.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóó máńý šóúŕĉéš.·····</translation>
+        </message>
+        <message>
+            <source>Could not save the selection.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šáṽé ţĥé šéĺéĉţíóń.··········</translation>
+        </message>
+        <message>
+            <source>The selection snapshot is too large.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šéĺéĉţíóń šńáṕšĥóţ íš ţóó ĺáŕĝé.············</translation>
+        </message>
+        <message>
+            <source>Invalid source snapshot fields.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ šóúŕĉé šńáṕšĥóţ ƒíéĺđš.··········</translation>
+        </message>
+        <message>
+            <source>The identifier must be a decimal string.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé íđéńţíƒíéŕ múšţ ƀé á đéĉímáĺ šţŕíńĝ.··············</translation>
+        </message>
+        <message>
+            <source>Invalid identifier.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ íđéńţíƒíéŕ.······</translation>
+        </message>
+        <message>
+            <source>Identifier out of range.</source>
+            <translation>Ĥíĉš Fíĺéš: Íđéńţíƒíéŕ óúţ óƒ ŕáńĝé.········</translation>
+        </message>
+        <message>
+            <source>Invalid source identity.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ šóúŕĉé íđéńţíţý.········</translation>
+        </message>
+        <message>
+            <source>Invalid source device.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ šóúŕĉé đéṽíĉé.·······</translation>
+        </message>
+        <message>
+            <source>Invalid creation time.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ ĉŕéáţíóń ţímé.·······</translation>
+        </message>
+        <message>
+            <source>Invalid creation time in seconds.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ ĉŕéáţíóń ţímé íń šéĉóńđš.···········</translation>
+        </message>
+        <message>
+            <source>Creation time seconds out of range.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţíóń ţímé šéĉóńđš óúţ óƒ ŕáńĝé.············</translation>
+        </message>
+        <message>
+            <source>Creation time nanoseconds out of range.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţíóń ţímé ńáńóšéĉóńđš óúţ óƒ ŕáńĝé.·············</translation>
+        </message>
+        <message>
+            <source>Invalid selection snapshot.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ šéĺéĉţíóń šńáṕšĥóţ.·········</translation>
+        </message>
+        <message>
+            <source>Invalid number of sources.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ ńúmƀéŕ óƒ šóúŕĉéš.·········</translation>
+        </message>
+        <message>
+            <source>Invalid source URI.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ šóúŕĉé ÚŔÍ.······</translation>
+        </message>
+        <message>
+            <source>Conflicting snapshots for the same source.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńƒĺíĉţíńĝ šńáṕšĥóţš ƒóŕ ţĥé šámé šóúŕĉé.··············</translation>
+        </message>
+        <message>
+            <source>Search cancelled.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ ĉáńĉéĺĺéđ.·····</translation>
+        </message>
+        <message>
+            <source>Could not prepare the search query. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ṕŕéṕáŕé ţĥé šéáŕĉĥ qúéŕý. %1·············</translation>
+        </message>
+        <message>
+            <source>Could not prepare the report field. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ṕŕéṕáŕé ţĥé ŕéṕóŕţ ƒíéĺđ. %1·············</translation>
+        </message>
+        <message>
+            <source>The job ended before this item was processed.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ĵóƀ éńđéđ ƀéƒóŕé ţĥíš íţém ŵáš ṕŕóĉéššéđ.···············</translation>
+        </message>
+        <message>
+            <source>Invalid page number.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ ṕáĝé ńúmƀéŕ.·······</translation>
+        </message>
+        <message>
+            <source>This report page is no longer available.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ŕéṕóŕţ ṕáĝé íš ńó ĺóńĝéŕ áṽáíĺáƀĺé.··············</translation>
+        </message>
+        <message>
+            <source>Choose a folder as the destination, not a link or file.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé á ƒóĺđéŕ áš ţĥé đéšţíńáţíóń, ńóţ á ĺíńķ óŕ ƒíĺé.···················</translation>
+        </message>
+        <message>
+            <source>Could not verify the item’s identity.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ṽéŕíƒý ţĥé íţém’š íđéńţíţý.············</translation>
+        </message>
+        <message>
+            <source>The file list is too large.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ƒíĺé ĺíšţ íš ţóó ĺáŕĝé.·········</translation>
+        </message>
+        <message>
+            <source>Invalid file list.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ ƒíĺé ĺíšţ.······</translation>
+        </message>
+        <message>
+            <source>The runtime is unavailable.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕúńţímé íš úńáṽáíĺáƀĺé.·········</translation>
+        </message>
+        <message>
+            <source>The destination path is too long.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń ṕáţĥ íš ţóó ĺóńĝ.···········</translation>
+        </message>
+        <message>
+            <source>Reading the saved report…</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđíńĝ ţĥé šáṽéđ ŕéṕóŕţ…········</translation>
+        </message>
+        <message>
+            <source>Could not find the application state folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ƒíńđ ţĥé áṕṕĺíĉáţíóń šţáţé ƒóĺđéŕ.···············</translation>
+        </message>
+        <message>
+            <source>Loaded a saved report. It may be from an earlier session.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóáđéđ á šáṽéđ ŕéṕóŕţ. Íţ máý ƀé ƒŕóm áń éáŕĺíéŕ šéššíóń.···················</translation>
+        </message>
+        <message>
+            <source>No saved report yet. Save one from the report window after copying.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó šáṽéđ ŕéṕóŕţ ýéţ. Šáṽé óńé ƒŕóm ţĥé ŕéṕóŕţ ŵíńđóŵ áƒţéŕ ĉóṕýíńĝ.·······················</translation>
+        </message>
+        <message>
+            <source>Could not load the saved report. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĺóáđ ţĥé šáṽéđ ŕéṕóŕţ. %1············</translation>
+        </message>
+        <message>
+            <source>Saving the report…</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽíńĝ ţĥé ŕéṕóŕţ…······</translation>
+        </message>
+        <message>
+            <source>The report was written, but it might not survive a power failure. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéṕóŕţ ŵáš ŵŕíţţéń, ƀúţ íţ míĝĥţ ńóţ šúŕṽíṽé á ṕóŵéŕ ƒáíĺúŕé. %1·······················</translation>
+        </message>
+        <message>
+            <source>Report saved.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕóŕţ šáṽéđ.····</translation>
+        </message>
+        <message>
+            <source>Could not save the report. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šáṽé ţĥé ŕéṕóŕţ. %1··········</translation>
+        </message>
+        <message>
+            <source>Request limit reached. Restart the application.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéqúéšţ ĺímíţ ŕéáĉĥéđ. Ŕéšţáŕţ ţĥé áṕṕĺíĉáţíóń.················</translation>
+        </message>
+        <message>
+            <source>Failed to read the report page. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒáíĺéđ ţó ŕéáđ ţĥé ŕéṕóŕţ ṕáĝé. %1···········</translation>
+        </message>
+        <message>
+            <source>Invalid destination snapshot.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ đéšţíńáţíóń šńáṕšĥóţ.··········</translation>
+        </message>
+        <message>
+            <source>Destination identity is missing.</source>
+            <translation>Ĥíĉš Fíĺéš: Đéšţíńáţíóń íđéńţíţý íš míššíńĝ.···········</translation>
+        </message>
+        <message>
+            <source>The destination changed.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń ĉĥáńĝéđ.········</translation>
+        </message>
+        <message>
+            <source>The runtime is unavailable. Restart the application.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕúńţímé íš úńáṽáíĺáƀĺé. Ŕéšţáŕţ ţĥé áṕṕĺíĉáţíóń.··················</translation>
+        </message>
+        <message>
+            <source>Operation limit reached. Restart the application.</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéŕáţíóń ĺímíţ ŕéáĉĥéđ. Ŕéšţáŕţ ţĥé áṕṕĺíĉáţíóń.·················</translation>
+        </message>
+        <message>
+            <source>The list or path is too large.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ĺíšţ óŕ ṕáţĥ íš ţóó ĺáŕĝé.··········</translation>
+        </message>
+        <message>
+            <source>Choose an absolute path to a local folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé áń áƀšóĺúţé ṕáţĥ ţó á ĺóĉáĺ ƒóĺđéŕ.··············</translation>
+        </message>
+        <message>
+            <source>Paths containing “..” are unsupported. Choose the folder directly.</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕáţĥš ĉóńţáíńíńĝ “..” áŕé úńšúṕṕóŕţéđ. Ĉĥóóšé ţĥé ƒóĺđéŕ đíŕéĉţĺý.·······················</translation>
+        </message>
+        <message>
+            <source>%1 Completed steps: %2. Part of the folder tree was created and will not be rolled back automatically.</source>
+            <translation>Ĥíĉš Fíĺéš: %1 Ĉómṕĺéţéđ šţéṕš: %2. Ṕáŕţ óƒ ţĥé ƒóĺđéŕ ţŕéé ŵáš ĉŕéáţéđ áńđ ŵíĺĺ ńóţ ƀé ŕóĺĺéđ ƀáĉķ áúţómáţíĉáĺĺý.···································</translation>
+        </message>
         <message>
             <source>Cannot verify the destination folder’s identity.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ṽéŕíƒý ţĥé đéšţíńáţíóń ƒóĺđéŕ’š íđéńţíţý.················</translation>
@@ -3881,8 +4327,8 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ íš úńáṽáíĺáƀĺé.·······</translation>
         </message>
         <message>
-            <source>Show in folder</source>
-            <translation>Ĥíĉš Fíĺéš: Šĥóŵ íń ƒóĺđéŕ····</translation>
+            <source>%1 · Show in folder</source>
+            <translation>Ĥíĉš Fíĺéš: %1 · Šĥóŵ íń ƒóĺđéŕ······</translation>
         </message>
         <message>
             <source>Searching the index…</source>

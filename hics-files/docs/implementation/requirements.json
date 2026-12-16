@@ -4485,15 +4485,17 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 393,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "model/namespace_edits.rs uses INVALID_ENTRY_NAME. copy_batch.rs sends batch copy messages to cpp/messages.cpp, including separate complete sentences for renamed copies with metadata or xattr warnings.",
     "properties.rs now uses extracted messages for inspection, runtime and generation errors.",
-    "scripts/check-translations.py checks lupdate for QML and C++ units. It cannot certify free text created in Rust."
+    "crates/hics-fm-qt/cpp/messages.cpp owns the lupdate templates for reports, copy sources, paste, refresh, sorting, activation, batch rename, trash and recovery. Technical diagnostics and persisted values are arguments. report_pages.rs uses one translated label for display and matching, with cache invalidation.",
+    "PropertiesDialog.qml and SearchDialog.qml use complete templates. scripts/check-translations.py checks Qt extraction against en and ru catalogs and rejects fragment and raw diagnostic regressions."
    ],
    "verification_evidence": [
-    "Static inspection of these user entrypoints contradicts all-strings coverage",
-    "scripts/test-copy-messages.py runs the real Qt dispatcher against 32 keys in each of en, ru and qps-ploc. scripts/gui-smoke.py HICS_FM_SMOKE_COPY_JOB=1 with HICS_FM_UI_LANGUAGE=ru and en verifies the copy and conflict routes."
+    "scripts/check-translations.py and scripts/test-check-translations.py verify lupdate keys, compiled catalogs, placeholders and negative fixtures for concatenation and raw errors.",
+    "scripts/test-copy-messages.py dispatches 144 IDs in ru, en, qps-ploc using compiled QM files and checks argument integrity, including separator and placeholder-like input.",
+    "GUI checks with HICS_FM_UI_LANGUAGE=ru and en cover source replacement, rename, folder creation, refresh, properties with ACL, copy conflict, report pagination and recovery. See docs/implementation/I18N.md."
    ],
    "previous_evidence": {
     "status": "met",
@@ -4502,17 +4504,16 @@
     ],
     "verification_evidence": [
      "[8602e7a] scripts/check-translations.py flags fragment sources (REQ-I18N-003) and passes."
-    ]
-   },
-   "review": {
-    "date": "2026-11-28",
-    "report": "docs/implementation/audits/met-shard-3.json",
-    "reason": "Not every displayed string is extractable: create_directory still emits a literal Russian sentence, and Properties displays raw backend messages.",
-    "missing_assertions": [
-     "lupdate source/catalog completeness gate; error paths and all dynamically constructed messages"
-    ]
-   },
-   "remaining": "Rust-generated text remains in copy_job.rs, copy_sources.rs, report_store.rs, report_pages.rs and paste_job.rs. Audit other dynamic diagnostics and remaining fragments."
+    ],
+    "audit": {
+     "date": "2026-11-28",
+     "report": "docs/implementation/audits/met-shard-3.json",
+     "reason": "Not every displayed string is extractable: create_directory still emits a literal Russian sentence, and Properties displays raw backend messages.",
+     "missing_assertions": [
+      "lupdate source/catalog completeness gate; error paths and all dynamically constructed messages"
+     ]
+    }
+   }
   },
   {
    "id": "REQ-I18N-004",
@@ -16323,7 +16324,8 @@
     "The selection context reconciles receipts back to projected EntryIds and checks URI plus identity across listing generations."
    ],
    "verification_evidence": [
-    "REFRESH checks stable selection and recovery. SELECTION_HANDOFF checks cross-projection identity and cursor. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+    "REFRESH checks stable selection and recovery. SELECTION_HANDOFF checks cross-projection identity and cursor. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md.",
+    "scripts/test-localized-transfers.sh checks refresh and mkdir in both locales plus synchronous fallback. tests/listing.rs compares persistent listing identities against independent nofollow stat."
    ]
   },
   {
@@ -16413,7 +16415,8 @@
    "verification_evidence": [
     "folders checks selectedText before any key, directly replaces the default with Child via IME commit and verifies the resulting directory after restart. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
     "[Historical] HICS_FM_SMOKE_MKDIR: real private filesystem creation, invalid/conflict handling, cancellation, selection; normal+narrow combined initial PASS",
-    "[Historical] Final combined GUI normal and narrow/reduced-motion+MKDIR_HIDDEN PASS: Ctrl+Shift+N/F7, pointer toolbar, Escape, invalid/conflict, synthetic IME Return isolation, actual hidden creation and selected row; draft/success frames visually checked"
+    "[Historical] Final combined GUI normal and narrow/reduced-motion+MKDIR_HIDDEN PASS: Ctrl+Shift+N/F7, pointer toolbar, Escape, invalid/conflict, synthetic IME Return isolation, actual hidden creation and selected row; draft/success frames visually checked",
+    "scripts/test-localized-transfers.sh checks refresh and mkdir in both locales plus synchronous fallback. tests/listing.rs compares persistent listing identities against independent nofollow stat."
    ]
   },
   {
@@ -18949,9 +18952,10 @@
     "scripts/check-test-suite.py --ci reports 1163 remaining bare assertions in 120 files after contextualizing 42 checks in 30 files and removing those allowances.",
     "Journal writer, sync and snapshot regressions now carry context in journal/tests.rs. scripts/check-test-suite.py reports 1154 remaining bare assertions in 119 files.",
     "scripts/check-test-suite.py --ci reports 1109 bare assertions in 115 files after retiring 45 across local listing, metadata and VFS batch tests.",
-    "scripts/check-test-suite.py --ci counted 1039 bare assertions in 109 files after adding context to 70 checks across copy_job_tests.rs and five backend-local test modules."
+    "scripts/check-test-suite.py --ci counted 1039 bare assertions in 109 files after adding context to 70 checks across copy_job_tests.rs and five backend-local test modules.",
+    "report_store.rs verifies the complete localized truncation message. scripts/check-test-suite.py --ci counted 1038 bare assertions in 109 files."
    ],
-   "remaining": "1039 bare assertions remain in the Rust inventory. Manual assessment of actual/expected values and inputs for all frameworks is still outstanding. The per-file count cannot detect exchanges inside one file."
+   "remaining": "1038 bare assertions remain in the Rust inventory. Manual assessment of actual/expected values and inputs for all frameworks is still outstanding. The per-file count cannot detect exchanges inside one file."
   },
   {
    "id": "REQ-TEST-007",

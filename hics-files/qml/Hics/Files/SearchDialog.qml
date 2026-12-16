@@ -225,7 +225,7 @@ Dialog {
                     Accessible.name: modelData.name + " — " + modelData.folder
                     readonly property string origin: dialog.recentMode ? qsTr("Recent files")
                         : dialog.report.indexed ? qsTr("Index") : qsTr("Folder scan")
-                    Accessible.description: origin + " · " + qsTr("Show in folder")
+                    Accessible.description: qsTr("%1 · Show in folder").arg(origin)
                     onClicked: dialog.pick(modelData)
                     background: Rectangle {
                         radius: hit.down ? Theme.radiusSmall : Theme.radiusMedium
