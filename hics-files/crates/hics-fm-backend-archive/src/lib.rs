@@ -1,10 +1,11 @@
-//! Read-only ZIP directories, bounded entry decoding and byte-exact archive URIs.
+//! Read-only ZIP and TAR directories, bounded entry decoding and byte-exact archive URIs.
 mod address;
 mod extract;
 pub use extract::{Extraction, ExtractionOptions, Step};
 use hics_fm_vfs::OpContext;
 mod index;
 mod names;
+mod tar_index;
 
 pub use address::Address;
 use hics_fm_core::EntryName;
@@ -25,7 +26,7 @@ use std::{
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     /// Index of the rejected member, counted from one.
-    #[error("ZIP member {index}: {source}")]
+    #[error("archive member {index}: {source}")]
     Member {
         /// Entry in the central directory.
         index: usize,
@@ -249,7 +250,7 @@ impl Archive {
                 directory,
                 modified: if implied { None } else { record.modified },
                 size: (!directory).then_some(record.size),
-                method: (!directory).then_some(record.method),
+                method: (!directory && record.crc.is_some()).then_some(record.method),
                 encrypted: !directory && record.flags & 1 != 0,
             };
             if let Some(old) = rows.insert(name, entry) {
@@ -295,6 +296,38 @@ impl Archive {
         Ok(Cursor::new(bytes))
     }
 
+    fn payload_offset(reader: &mut dyn Input, r: &Record, boundary: u64) -> Result<u64> {
+        if r.dir || r.special {
+            return invalid("only regular archive entries can be read");
+        }
+        if r.flags & 1 != 0 {
+            return invalid("encrypted ZIP entry unsupported");
+        }
+        if r.size > 64 << 20 || r.compressed > 80 << 20 {
+            return invalid("archive member exceeds snapshot limit");
+        }
+        let start = if r.crc.is_none() {
+            r.offset
+        } else {
+            let header = read_at(reader, r.offset, 30)?;
+            if !header.starts_with(b"PK\x03\x04")
+                || word(&header, 8)? != r.method
+                || word(&header, 6)? != r.flags
+            {
+                return invalid("local header mismatch");
+            }
+            let len = usize::from(word(&header, 26)?);
+            if len != r.raw.len() || read_at(reader, r.offset + 30, len)? != r.raw {
+                return invalid("local name mismatch");
+            }
+            r.offset + 30 + u64::try_from(len)? + u64::from(word(&header, 28)?)
+        };
+        if start.checked_add(r.compressed).is_none_or(|end| end > boundary) {
+            return invalid("archive data outside payload");
+        }
+        Ok(start)
+    }
+
     // Only private, unpublished sinks may receive bytes before the final CRC.
     fn stream(
         reader: &mut dyn Input,
@@ -304,30 +337,7 @@ impl Archive {
         ctx: Option<&OpContext>,
         sink: &mut impl io::Write,
     ) -> Result<()> {
-        if r.dir || r.special {
-            return invalid("only regular ZIP entries can be read");
-        }
-        if r.flags & 1 != 0 {
-            return invalid("encrypted ZIP entry unsupported");
-        }
-        if r.size > 64 << 20 || r.compressed > 80 << 20 {
-            return invalid("ZIP member exceeds snapshot limit");
-        }
-        let header = read_at(reader, r.offset, 30)?;
-        if !header.starts_with(b"PK\x03\x04")
-            || word(&header, 8)? != r.method
-            || word(&header, 6)? != r.flags
-        {
-            return invalid("local header mismatch");
-        }
-        let len = usize::from(word(&header, 26)?);
-        if len != r.raw.len() || read_at(reader, r.offset + 30, len)? != r.raw {
-            return invalid("local name mismatch");
-        }
-        let start = r.offset + 30 + u64::try_from(len)? + u64::from(word(&header, 28)?);
-        if start.checked_add(r.compressed).is_none_or(|end| end > boundary) {
-            return invalid("ZIP data outside payload");
-        }
+        let start = Self::payload_offset(reader, r, boundary)?;
         reader.seek(SeekFrom::Start(start))?;
         let mut crc = crc32fast::Hasher::new();
         let mut emit = |bytes: &[u8]| -> Result<()> {
@@ -356,7 +366,7 @@ impl Archive {
             8 => inflate(reader, r, chunk, ctx, &mut emit)?,
             method => return Err(Error::Method(method)),
         }
-        if crc.finalize() != r.crc {
+        if r.crc.is_some_and(|expected| crc.finalize() != expected) {
             return invalid("ZIP entry size or CRC mismatch");
         }
         Ok(())
@@ -385,7 +395,7 @@ mod stream_tests {
             size: u64::try_from(data.len())?,
             compressed: u64::try_from(compressed.len())?,
             offset: 0,
-            crc: crc32fast::hash(&data),
+            crc: Some(crc32fast::hash(&data)),
             special: false,
             modified: None,
         };
@@ -399,7 +409,7 @@ mod stream_tests {
         })?;
         assert!(count >= 4, "expected four or more writes for three MiB plus tail, got {count}");
         assert_eq!(observed.len(), data.len());
-        assert_eq!(crc32fast::hash(&observed), record.crc);
+        assert_eq!(Some(crc32fast::hash(&observed)), record.crc);
         record.size -= 1;
         let result = inflate(&mut Cursor::new(compressed), &record, 4096, None, &mut |_| Ok(()));
         assert!(

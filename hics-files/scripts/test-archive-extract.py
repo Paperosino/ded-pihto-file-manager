@@ -104,7 +104,7 @@ with tempfile.TemporaryDirectory(prefix="fm-extract-") as work:
     assert victim.read_bytes() == b"untouched", "external sentinel changed"
     write(((str(i), b"") for i in range(100_001)))
     rows = invoke(root / "oversized", expected=3)
-    assert "directory" in rows[-1]["reason"] and not (root / "oversized").exists(), rows
+    assert "configured limit of 100000 entries" in rows[-1]["reason"] and not (root / "oversized").exists(), rows
     print("PASS links, special entries, depth, component length and size limits")
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", message="Duplicate name")

@@ -1,4 +1,4 @@
-//! Preflight ZIP members before writing to a private, descriptor-pinned staging directory.
+//! Preflight archive members before writing to a private, descriptor-pinned staging directory.
 use super::{Archive, Error, Legacy, Result, address::sanitize, invalid, names};
 use hics_fm_core::EntryName;
 use hics_fm_vfs::OpContext;
@@ -156,7 +156,7 @@ impl Archive {
                     return invalid("directory entry carries data");
                 }
                 if r.size > 64 << 20 || r.compressed > 80 << 20 {
-                    return invalid("ZIP member exceeds snapshot limit");
+                    return invalid("archive member exceeds snapshot limit");
                 }
                 total = total.checked_add(r.size).ok_or(Error::Invalid("size overflow"))?;
                 packed = packed
@@ -279,20 +279,13 @@ impl Extraction {
             let (file, named) = match fs::openat2(
                 &parent,
                 ".",
-                OFlags::TMPFILE | OFlags::WRONLY | OFlags::CLOEXEC,
+                OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC,
                 Mode::from_raw_mode(0o644),
                 RESOLVE,
             ) {
                 Ok(fd) => {
                     let mut file = File::from(fd);
-                    Archive::stream(
-                        &mut *self.archive.input,
-                        r,
-                        self.archive.boundary,
-                        self.archive.chunk,
-                        Some(ctx),
-                        &mut file,
-                    )?;
+                    self.archive.write_unpublished(index, &mut file, ctx)?;
                     (file, None)
                 },
                 Err(
@@ -379,6 +372,59 @@ impl Extraction {
         }
         parent.sync_all()?;
         Ok(())
+    }
+}
+
+impl Archive {
+    fn write_unpublished(&mut self, index: usize, file: &mut File, ctx: &OpContext) -> Result<()> {
+        use std::os::unix::fs::FileExt;
+        let r = &self.records[index];
+        // Nested offsets refer to the in-memory container, never the outer fd.
+        if self.address.chain.is_empty() && r.method == 0 && r.size == r.compressed {
+            let mut offset = Self::payload_offset(&mut *self.input, r, self.boundary)?;
+            let mut left = usize::try_from(r.size)?;
+            while left > 0 {
+                ctx.check()?;
+                match fs::sendfile(
+                    &*file,
+                    &self.file,
+                    Some(&mut offset),
+                    left.min(super::OUTPUT_BLOCK),
+                ) {
+                    Ok(0) => return invalid("short stored archive member"),
+                    Ok(n) => left -= n,
+                    Err(rustix::io::Errno::INTR) => continue,
+                    Err(
+                        rustix::io::Errno::NOSYS
+                        | rustix::io::Errno::OPNOTSUPP
+                        | rustix::io::Errno::INVAL
+                        | rustix::io::Errno::XDEV,
+                    ) if left == usize::try_from(r.size)? => break,
+                    Err(error) => return Err(error.into()),
+                }
+            }
+            if left == 0 {
+                // Verify the exact destination bytes before linking. No second
+                // source read and no userspace write for the transfer.
+                if let Some(expected) = r.crc {
+                    let mut crc = crc32fast::Hasher::new();
+                    let mut block = vec![0; self.chunk.min(usize::try_from(r.size)?)];
+                    let mut at = 0;
+                    while at < r.size {
+                        ctx.check()?;
+                        let n = block.len().min(usize::try_from(r.size - at)?);
+                        file.read_exact_at(&mut block[..n], at)?;
+                        crc.update(&block[..n]);
+                        at += u64::try_from(n)?;
+                    }
+                    if crc.finalize() != expected {
+                        return invalid("ZIP entry size or CRC mismatch");
+                    }
+                }
+                return Ok(());
+            }
+        }
+        Self::stream(&mut *self.input, r, self.boundary, self.chunk, Some(ctx), file)
     }
 }
 

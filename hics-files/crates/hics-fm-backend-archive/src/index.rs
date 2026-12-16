@@ -43,6 +43,7 @@ fn locate(source: &mut dyn Input) -> Result<Directory> {
     }
     let start = len.saturating_sub(65557);
     let tail = read_at(source, start, usize::try_from(len - start)?)?;
+    let mut excessive = None;
     for pos in (0..=tail.len() - 22).rev() {
         let record = &tail[pos..];
         if !record.starts_with(b"PK\x05\x06") || 22 + usize::from(word(record, 20)?) != record.len()
@@ -89,14 +90,18 @@ fn locate(source: &mut dyn Input) -> Result<Directory> {
             Directory { count: count.into(), size: size.into(), offset: offset.into(), end }
         };
         if directory.offset.checked_add(directory.size) == Some(directory.end)
-            && directory.count <= 100_000
-            && directory.size <= 32 << 20
-            && directory.count * 46 <= directory.size
+            && directory.count <= directory.size / 46
         {
-            return Ok(directory);
+            if directory.count > 1_000_000 {
+                excessive = Some("ZIP index exceeds hard limit of 1000000 entries");
+            } else if directory.count > 100_000 {
+                excessive = Some("ZIP index exceeds configured limit of 100000 entries");
+            } else if directory.size <= 32 << 20 {
+                return Ok(directory);
+            }
         }
     }
-    invalid("missing, oversized or inconsistent ZIP directory")
+    invalid(excessive.unwrap_or("missing, oversized or inconsistent ZIP directory"))
 }
 
 pub(super) struct Record {
@@ -109,7 +114,8 @@ pub(super) struct Record {
     pub size: u64,
     pub compressed: u64,
     pub offset: u64,
-    pub crc: u32,
+    /// TAR headers are checksummed, but TAR has no member CRC.
+    pub crc: Option<u32>,
     pub special: bool,
     pub modified: Option<i64>,
 }
@@ -199,7 +205,7 @@ fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
             dir,
             method: word(bytes, 10)?,
             flags: word(bytes, 8)?,
-            crc: dword(bytes, 16)?,
+            crc: Some(dword(bytes, 16)?),
             compressed,
             size,
             offset,
@@ -210,6 +216,16 @@ fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
     ))
 }
 pub(super) fn load(source: &mut dyn Input) -> Result<(Vec<Record>, u64)> {
+    let len = source.seek(SeekFrom::End(0))?;
+    if len >= 512 {
+        let header = read_at(source, 0, 512)?;
+        if !matches!(&header[..4], b"PK\x03\x04" | b"PK\x05\x06" | b"PK\x06\x06")
+            && (&header[257..262] == b"ustar" || header.iter().all(|b| *b == 0))
+        {
+            let records = super::tar_index::load(source, len)?;
+            return validated(records, len);
+        }
+    }
     let directory = locate(source)?;
     let data = read_at(source, directory.offset, usize::try_from(directory.size)?)?;
     let mut remaining = data.as_slice();
@@ -227,6 +243,10 @@ pub(super) fn load(source: &mut dyn Input) -> Result<(Vec<Record>, u64)> {
     if !remaining.is_empty() {
         return invalid("directory entry count mismatch");
     }
+    validated(records, directory.offset)
+}
+
+fn validated(records: Vec<Record>, boundary: u64) -> Result<(Vec<Record>, u64)> {
     // Aliases such as DOS and POSIX spellings must never select different payloads.
     let mut paths = std::collections::BTreeMap::new();
     for record in &records {
@@ -253,7 +273,7 @@ pub(super) fn load(source: &mut dyn Input) -> Result<(Vec<Record>, u64)> {
             }
         }
     }
-    Ok((records, directory.offset))
+    Ok((records, boundary))
 }
 
 #[cfg(test)]
