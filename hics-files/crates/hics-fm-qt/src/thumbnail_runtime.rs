@@ -222,12 +222,20 @@ fn prepare_at(
             }
         }
     };
+    // Serialize short local cache sections on blocking workers. Otherwise a
+    // sibling decoding another image can make a successful refresh skip its
+    // disk publication. Other processes still get nonblocking admission.
+    static LOCAL_CACHE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let admit = || {
-        private.as_ref().filter(|_| precise).and_then(|cache| {
-            cache_result("private", cache.private_session(1024, budget)).flatten()
-        })
+        let cache = private.as_ref().filter(|_| precise)?;
+        let guard = LOCAL_CACHE.lock().ok()?;
+        if cancel.is_cancelled() || Instant::now() >= deadline {
+            return None;
+        }
+        let session = cache_result("private", cache.private_session(1024, budget))??;
+        Some((guard, session))
     };
-    if let Some(session) = admit() {
+    if let Some((guard, session)) = admit() {
         let shared = roots.map(|(shared, _)| ThumbnailCache::new(shared));
         let local = session.read(SizeClass::Large, uri.as_str(), &meta).ok().flatten();
         if local.is_some() {
@@ -236,7 +244,8 @@ fn prepare_at(
         let cached = local.or_else(|| {
             shared.as_ref()?.read(SizeClass::Large, uri.as_str(), &meta).ok().flatten()
         });
-        drop(session); // A sandbox decode must not hold the cross-process admission lock.
+        drop(session);
+        drop(guard); // Never hold either lock during sandbox decode.
         if let Some(bytes) = cached {
             if let Some((stored_identity, width, height)) = runtime_metadata(&bytes) {
                 if stored_identity == identity && fits_source(&bytes, (width, height)) {
@@ -281,7 +290,7 @@ fn prepare_at(
     let blocked = shared.as_ref().is_some_and(|cache| {
         cache.failed_before(uri.as_str(), meta.mtime, policy, now).ok().flatten().is_some()
     });
-    let recent = admit().is_some_and(|entry| {
+    let recent = admit().is_some_and(|(_guard, entry)| {
         entry.failed_recently(&meta, &identity, now, policy.ttl_seconds()).unwrap_or(false)
     });
     #[cfg(debug_assertions)]
@@ -319,7 +328,7 @@ fn prepare_at(
     if payload.starts_with(b"E:") {
         let prepared = parse_reply(payload.to_vec());
         if matches!(prepared, Err("unsupported" | "decode_failed")) {
-            if let Some(session) = admit() {
+            if let Some((_guard, session)) = admit() {
                 let usage = roots
                     .and_then(|(_, root)| hics_fm_meta::thumbs::recency(root).ok())
                     .unwrap_or_default();
@@ -341,7 +350,7 @@ fn prepare_at(
     if let Some(cache) = &shared {
         let _ = cache.clear_failure(uri.as_str());
     }
-    if let Some(session) = admit() {
+    if let Some((_guard, session)) = admit() {
         let _ = session.clear_failure(uri.as_str());
         if let Some(annotated) = annotate_thumbnail(png, &meta, &identity, source.0, source.1) {
             check_current(file, uri, before, cancel, deadline)?;

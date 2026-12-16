@@ -93,7 +93,10 @@ Shared entries without the stronger identity are conservatively regenerated.
 entry deletion. Stale shared entries remain untouched. The application-private
 `hics-fm/thumbs` fallback keeps the same URI-MD5 filenames and can
 refresh its own stale entries. A nonblocking descriptor lock serializes admission
-across cooperating processes; Busy immediately falls back to source decoding.
+across cooperating processes. Busy in another process falls back to decoding.
+Within the application a worker mutex serializes only cache access and publication.
+Both locks are released before waiting for a sandbox decoder. This prevents a second
+thumbnail worker from silently skipping a refresh while a sibling updates SQLite.
 Pinned owner-0700 directories admit up to 1024 success/failure files together.
 The default private raster budget is 512 MiB. Set `thumbs.cache_limit_mib`
 in version 1 TOML (64 through 8192) or use the quoted fully qualified
