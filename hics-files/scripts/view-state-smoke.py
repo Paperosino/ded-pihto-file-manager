@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Actual header input -> immediate normal exit -> independent disk read -> new UI."""
 import argparse
+from fixture_checks import expect_equal
 import hashlib
 import json
 import os
@@ -211,7 +212,7 @@ if a.session:
         assert session['trees'][home.as_uri()] == [child.as_uri()], session
         assert state['views'][child.as_uri()]['mode'] == 'icons', state
         assert session['split'] == (child.as_uri() if phase == 'save' else ''), session
-        assert (child/'leaf').read_bytes() == b'child'
+        expect_equal((child/'leaf').read_bytes(), b'child', case=a.output.name)
     print('PASS: persisted split, URI expansion, default mode and override, then closed split')
     raise SystemExit(0)
 
@@ -250,7 +251,7 @@ def run_notice(label, split=False):
 try:
     if not a.raw_config:
         run('debounce', 'coalesced-header-edits')
-        assert json.loads(config.read_bytes())['views'][home.as_uri()]['widths'][1] == 137
+        expect_equal(json.loads(config.read_bytes())['views'][home.as_uri()]['widths'][1], 137, case=a.output.name)
         config.unlink()  # Private fixture. The next process must start with default widths.
     run('write', 'write-immediate-exit')
     document = json.loads(config.read_bytes())
@@ -265,7 +266,7 @@ try:
     assert config.read_bytes() == corrupt, 'failed initialization overwrote original file'
     config.write_bytes(committed)  # fixture recovery only; never a product repair claim
     run('read', 'read-after-fixture-recovery')
-    assert config.read_bytes() == committed
+    expect_equal(config.read_bytes(), committed, case=a.output.name)
     malformed = [
         ('wrong-schema', {'global': [], 'views': []}),
         ('mixed-record-types', dict(document, views=dict(document['views'], **{(home/'folder').as_uri(): []}))),
@@ -294,13 +295,13 @@ try:
     config.write_text(json.dumps(document, ensure_ascii=False, indent=2)+'\n')
     before = config.read_bytes()
     run('read', 'nested-fields-do-not-shadow')
-    assert config.read_bytes() == before
+    expect_equal(config.read_bytes(), before, case=a.output.name)
     run('write', 'preserve-unknown-on-edit', initial=137, target=184)
     edited = json.loads(config.read_bytes())
-    assert edited['future-root'] == unknown_root
-    assert edited['global']['a-future-global'] == unknown_state
-    assert edited['views'][home.as_uri()]['a-future-folder'] == unknown_state
-    assert edited['views'][home.as_uri()]['widths'][1] == 184
+    expect_equal(edited['future-root'], unknown_root, case=a.output.name)
+    expect_equal(edited['global']['a-future-global'], unknown_state, case=a.output.name)
+    expect_equal(edited['views'][home.as_uri()]['a-future-folder'], unknown_state, case=a.output.name)
+    expect_equal(edited['views'][home.as_uri()]['widths'][1], 184, case=a.output.name)
     run('read', 'read-edited-unknown-document', target=184)
     # Import more than the real limit with monotonically ordered ages. Force a
     # real UI write, then open a fresh process against the compacted document.

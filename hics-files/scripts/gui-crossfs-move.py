@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Drive the real Move picker across filesystems; only private synthetic files are touched."""
 import argparse
+from fixture_checks import expect_equal
 import hashlib
 import json
 import os
@@ -96,7 +97,7 @@ try:
     log = (output/'session.log').read_text()
     assert status == 0 and 'PASS crossfs actual pointer' in log, log[-5000:]
     assert (output/'frame.png.partial.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
-    assert decoy.read_bytes() == b'decoy must stay'
+    expect_equal(decoy.read_bytes(), b'decoy must stay', case=args.output.name)
     target = destination/source.name
     events = [json.loads(line) for line in (private/'state/hics-fm/undo.jsonl').read_text().splitlines()]
     if args.deny_hardlink:
@@ -131,7 +132,7 @@ try:
         if args.kind == 'file':
             assert data.read_bytes() == expected == target.read_bytes()
             copies = [e for e in events if e['k']=='op.begin' and e.get('kind')=='copy']
-            assert len(copies) == 1
+            expect_equal(len(copies), 1, case=args.output.name)
             commit, = [e for e in events if e['k']=='op.commit' and e['op']==copies[0]['op']]
             assert events.index(commit) < events.index(begins[0]), 'no claim before durable publication'
         elif args.kind=='directory':
@@ -139,7 +140,7 @@ try:
             assert (data/'body').stat().st_ino==(data/'alias').stat().st_ino
             assert (target/'body').stat().st_ino==(target/'alias').stat().st_ino
             for folder in (data,target):
-                assert (folder/'body').stat().st_nlink == 2
+                expect_equal((folder/'body').stat().st_nlink, 2, case=args.output.name)
                 assert os.readlink(folder/'link')=='body'
                 assert Path(os.fsdecode(os.fsencode(folder)+b'/sub/raw-\xff')).read_bytes()==b'raw child'
         else: assert not list(data.iterdir()) and not list(target.iterdir())

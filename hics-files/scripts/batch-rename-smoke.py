@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Real batch rename and undo acceptance with independent raw-byte disk oracle."""
 import argparse
+from fixture_checks import expect_equal
 import hashlib
 import json
 import os
@@ -209,23 +210,23 @@ try:
         else:
             check_runtime(transcript, case, 'sftp')
         trusted = private['data'] / 'hics-files/known_hosts'
-        assert trusted.stat().st_mode & 0o077 == 0
+        expect_equal(trusted.stat().st_mode & 0o077, 0, case=a.output.name)
         assert env['HICS_SFTP_PUBLIC'] in trusted.read_text()
         result['status'] = 'passed'
         print(marker.decode())
     elif a.flow in ('ftp', 'ftps', 'smb'):
         from protocol_fixture import exercise
         exercise(env, binary, case, a.flow)
-        assert (home / 'test.txt').read_bytes() == b'hello\n'
+        expect_equal((home / 'test.txt').read_bytes(), b'hello\n', case=a.output.name)
         final = inventory(home)
-        assert final.pop(b'test.txt')[-1] == b'hello\n'
-        assert final == before
+        expect_equal(final.pop(b'test.txt')[-1], b'hello\n', case=a.output.name)
+        expect_equal(final, before, case=a.output.name)
         result['status'] = 'passed'
         print('PASS: protocol transfer', a.flow)
     elif a.flow == 'dav':
         from dav_fixture import exercise
         exercise(env, binary, case)
-        assert inventory(home) == before
+        expect_equal(inventory(home), before, case=a.output.name)
         result['status'] = 'passed'
         print('PASS: loopback HTTPS DAV authentication, navigation, preview and disconnect')
     elif a.flow == 'storage':
@@ -234,7 +235,7 @@ try:
         (home / 'Volume/test.txt').write_bytes(b'fixture')
         before = inventory(home)
         run_storage(env, binary, case)
-        assert inventory(home) == before
+        expect_equal(inventory(home), before, case=a.output.name)
         result['status'] = 'passed'
         print('PASS: private storage lifecycle')
     elif a.flow == 'selection':
@@ -269,8 +270,8 @@ try:
             config = (private['config'] / 'hics-fm/config.toml').read_bytes()
             saved = tomllib.loads(config.decode())['ops']['rename_presets']
             assert len(saved) == 1 and saved[0]['name'] == 'Portable'
-            assert saved[0]['spec']['pattern'] == 'portable-{nn}'
-            assert saved[0]['spec']['locale'] == env['HICS_BATCH_LOCALE']
+            expect_equal(saved[0]['spec']['pattern'], 'portable-{nn}', case=a.output.name)
+            expect_equal(saved[0]['spec']['locale'], env['HICS_BATCH_LOCALE'], case=a.output.name)
             assert os.fsencode(home) not in config
             other = output / 'imported'
             other.mkdir(mode=0o700)
@@ -290,8 +291,8 @@ try:
             second.update(HICS_BATCH_IMPORT='1', HICS_FM_SMOKE_OUTPUT=str(other / 'frame'),
                           HICS_FM_UI_LANGUAGE=lang, LANGUAGE=lang, LANG=locale_name, LC_ALL=locale_name)
             verify_dialog(second, other, b'PASS: portable preset')
-            assert inventory(other / 'home') == snapshot
-        assert inventory(home) == before
+            expect_equal(inventory(other / 'home'), snapshot, case=a.output.name)
+        expect_equal(inventory(home), before, case=a.output.name)
         print('PASS:', a.flow)
         result['status'] = 'passed'
     elif a.flow == 'limit':
@@ -351,7 +352,7 @@ try:
         (case / 'search.log').write_bytes(run.stderr)
         assert run.returncode == 0 and b'PASS: search and reveal' in run.stderr, run.stderr[-2500:]
         assert b'hics-fm-qml:' not in run.stderr and inventory(home) == before, run.stderr
-        assert (private['cache'] / 'hics-fm/index').stat().st_mode & 0o777 == 0o700
+        expect_equal((private['cache'] / 'hics-fm/index').stat().st_mode & 0o777, 0o700, case=a.output.name)
         cache = private['cache'] / 'hics-fm/index'
         for slot in ('catalog-v3', 'text-v3'):
             assert (cache / slot / 'meta.json').is_file()

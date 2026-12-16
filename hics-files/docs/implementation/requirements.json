@@ -19092,7 +19092,8 @@
     "[3f3fec8] ['Assertions carry their invariant where it was touched: the eleven \"nothing may be published\" checks in copy.rs now name the invariant.']",
     "Updated 40 assertions in permanent.rs, VFS contracts, GVfs and ACL tests since 279a133. check-test-suite.py rejects per-file increases against tooling/assertion-debt.toml and preserves up to 12 bounded failure excerpts as well as the final log tail.",
     "Dev-only hics-fm-test-fs asserts ENOENT on the directory entry without following the last symlink. scripts/check-test-suite.py rejects ambiguous negative exists assertions. Added context to all remaining bare assertions in 22 files.",
-    "Removed the legacy per-file allowance. scripts/check-test-suite.py now reports each unannotated assert! by path/line, rejects blank messages and following try_exists absence checks, and retains late panic diagnostics after verbose setup."
+    "Removed the legacy per-file allowance. scripts/check-test-suite.py now reports each unannotated assert! by path/line, rejects blank messages and following try_exists absence checks, and retains late panic diagnostics after verbose setup.",
+    "scripts/fixture_checks.py adds non-elidable equality checks at 119 GUI fixture sites with case, expected and actual. Binary payloads are compared directly and reported by length and digest."
    ],
    "verification_evidence": [
     "test_assertions_distinguish_nested_commas_and_multiline_messages. The expanded lexical scan reports 1181 assert! calls without explicit context. This is a different measurement from the former line heuristic.",
@@ -19106,9 +19107,10 @@
     "only_a_missing_entry_counts_as_absent exercises a dangling link, regular file, directory and ENOTDIR. scripts/test-check-test-suite.py covers the negative source gate. The tracked inventory fell from 1029 to 908.",
     "tooling/assertion-debt.toml reduced by 185 assertions across 35 files. scripts/check-test-suite.py guards per-file counts.",
     "199 additional bare assertions addressed across 22 files. scripts/test-check-test-suite.py rejects ambiguous symlink_metadata().is_err() as proof of absence. Five affected assertions in four test files now require nonfollowing absence.",
-    "524 previously inventoried sites in 28 Rust files now have context or direct comparisons. 13 additional false-absence tests detected by the new gate were corrected. scripts/test-check-test-suite.py verifies raw byte literals and truncated logs. Real negative rustc --test fixture retained both a dangling-link path with NotFound mismatch and failed byte-count comparison."
+    "524 previously inventoried sites in 28 Rust files now have context or direct comparisons. 13 additional false-absence tests detected by the new gate were corrected. scripts/test-check-test-suite.py verifies raw byte literals and truncated logs. Real negative rustc --test fixture retained both a dangling-link path with NotFound mismatch and failed byte-count comparison.",
+    "scripts/test-fixture-checks.py, AST comparison of operands, and GUI runs for selection, copy, trash, cross-device file move, batch rename, raw configuration and pane session. Remaining bare Python assertions 724 → 605."
    ],
-   "remaining": "Zero bare assert! calls in scanned Rust test modules. This does not prove complete diagnostics for every failure. An AST audit found 724 Python assertions without explicit messages across 49 scripts. Dynamic inputs and actual values still need review in Rust, Python and GUI probes."
+   "remaining": "Zero bare assert! calls in scanned Rust test modules. This does not prove complete diagnostics for every failure. An AST audit found 605 Python assertions without explicit messages. Dynamic inputs and actual values still need review in Rust, Python and GUI probes."
   },
   {
    "id": "REQ-TEST-007",

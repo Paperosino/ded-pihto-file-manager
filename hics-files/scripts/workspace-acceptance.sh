@@ -13,6 +13,7 @@ flock -w 900 9
 bash .githooks/pre-commit
 bash scripts/update-translations.sh --check
 python3 -B scripts/test-check-translations.py
+python3 -B scripts/test-fixture-checks.py
 cargo clippy --workspace --all-targets --all-features --offline --locked -- -D warnings
 cargo test --locked --offline -p hics-fm-vfs --example registry
 cargo test --locked --offline -p hics-fm-vfs --doc

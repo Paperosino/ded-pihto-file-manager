@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run the compiled real QML root against a private fixture home, never the host UI."""
 import argparse
+from fixture_checks import expect_equal
 import json
 import os
 import struct
@@ -99,7 +100,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     (home / "file10.txt").write_text("#!/bin/sh\n")
     if os.environ.get("HICS_FM_SMOKE_HEADER") == "1":
         (home / "file10.txt").write_bytes(b"same length")
-        assert (home / "file2.txt").stat().st_size == (home / "file10.txt").stat().st_size
+        expect_equal((home / "file2.txt").stat().st_size, (home / "file10.txt").stat().st_size, case=args.output.name)
     # REQ-META-004: the sparse probe needs a file whose holes make it far bigger than it
     # occupies. `truncate` creates one without writing a gigabyte of zeros.
     # REQ-META-001: a name that is not valid UTF-8 must still render and keep its bytes.
@@ -695,7 +696,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         reviewed = subprocess.run([str(args.cli_binary.resolve()), "journal", str(journal_path), "--json", "--ack-reviewed", "01D39ZY06FGSCTVN4T2V9PKHFZ"], env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=10)
         if reviewed.returncode:
             raise SystemExit(f"CLI review failed: {reviewed.stderr}")
-        assert json.loads(reviewed.stdout)["pending"] == []
+        expect_equal(json.loads(reviewed.stdout)["pending"], [], case=args.output.name)
         journal_before = journal_path.read_bytes()
     if os.environ.get("HICS_FM_SMOKE_VERBOSE") == "1":
         print("probe flags:", {k: v for k, v in environment.items() if k.startswith("HICS_FM_SMOKE_")})
@@ -815,7 +816,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if environment.get("HICS_FM_TEST_EXTENDED_PROPERTIES") == "1":
         if environment.get("HICS_FM_SMOKE_PROPERTIES") != "1":
             raise SystemExit("Extended properties require HICS_FM_SMOKE_PROPERTIES=1")
-        assert os.getxattr(home / "file2.txt", b"user.test-\xff") == b"private-content"
+        expect_equal(os.getxattr(home / "file2.txt", b"user.test-\xff"), b"private-content", case=args.output.name)
         assert Path(str(output) + ".details.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
         if environment.get("HICS_FM_TEST_SYNTHETIC_LABEL") == "1":
             assert "fixture: returned synthetic SELinux context" in result.stderr
@@ -842,7 +843,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if thumbnail_gate:
         assert "thumbnail admission foreign_or_shared=true" in result.stderr, result.stderr[-2000:]
         assert "thumbnail probe source generation" not in result.stderr, result.stderr[-2000:]
-        assert foreign.read_bytes() == original_failure
+        expect_equal(foreign.read_bytes(), original_failure, case=args.output.name)
         source = home / "image-a.bmp"
         latest = source.stat()
         assert original_image.st_mtime_ns != latest.st_mtime_ns
@@ -859,7 +860,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
                 length, kind = struct.unpack_from(">I4s", png, offset)
                 end = offset + 8 + length
                 data = png[offset + 8:end]
-                assert struct.unpack_from(">I", png, end)[0] == zlib.crc32(kind + data)
+                expect_equal(struct.unpack_from(">I", png, end)[0], zlib.crc32(kind + data), case=args.output.name)
                 assert kind in (b"IHDR", b"sRGB", b"tEXt", b"IDAT", b"IEND"), kind
                 chunks.append(kind)
                 if kind == b"tEXt":
@@ -869,17 +870,17 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
                 offset = end + 4
             assert chunks[:2] == [b"IHDR", b"sRGB"] and chunks[-1] == b"IEND"
             assert chunks.count(b"sRGB") == 1 and b"IDAT" in chunks
-            assert tags[b"Thumb::URI"] == source.as_uri().encode()
-            assert tags[b"Thumb::MTime"] == str(expected.st_mtime_ns // 10**9).encode()
-            assert tags[b"Thumb::Size"] == str(expected.st_size).encode()
-            assert tags[b"Hics::SourceIdentity"] == ":".join(map(str, (expected.st_dev, expected.st_ino, expected.st_size, *divmod(expected.st_mtime_ns, 10**9), *divmod(expected.st_ctime_ns, 10**9)))).encode()
-            assert tags[b"Thumb::Mimetype"] == b"image/bmp"
-            assert tags[b"Software"] == b"HICS Files"
-            assert struct.unpack(">II", png[16:24]) == (edge, edge * 3 // 4)
-            assert (cached.stat().st_mode & 0o777) == 0o600
+            expect_equal(tags[b"Thumb::URI"], source.as_uri().encode(), case=args.output.name)
+            expect_equal(tags[b"Thumb::MTime"], str(expected.st_mtime_ns // 10**9).encode(), case=args.output.name)
+            expect_equal(tags[b"Thumb::Size"], str(expected.st_size).encode(), case=args.output.name)
+            expect_equal(tags[b"Hics::SourceIdentity"], ":".join(map(str, (expected.st_dev, expected.st_ino, expected.st_size, *divmod(expected.st_mtime_ns, 10**9), *divmod(expected.st_ctime_ns, 10**9)))).encode(), case=args.output.name)
+            expect_equal(tags[b"Thumb::Mimetype"], b"image/bmp", case=args.output.name)
+            expect_equal(tags[b"Software"], b"HICS Files", case=args.output.name)
+            expect_equal(struct.unpack(">II", png[16:24]), (edge, edge * 3 // 4), case=args.output.name)
+            expect_equal((cached.stat().st_mode & 0o777), 0o600, case=args.output.name)
         print("PASS gallery foreign failure suppresses source generation, both URI-MD5 classes published")
     if broken_views:
-        assert broken_views_path.read_bytes() == broken_views_body
+        expect_equal(broken_views_path.read_bytes(), broken_views_body, case=args.output.name)
         assert "preference persistence disabled; original file preserved:" in result.stderr
         print("PASS: corrupt preference file preserved; GUI starts with memory defaults and diagnostic")
     if shared_selection_probe:
@@ -909,13 +910,13 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             assert copied[1] == source.read_bytes() == (b'second file' if from_primary else b'right pane data')
             assert copied[0] != source.stat().st_ino, 'copy must not move or hard-link its source'
             records = [json.loads(line) for line in journal.read_text().splitlines()]
-            assert [r['k'] for r in records] == ['op.begin', 'step.done', 'op.commit']
-            assert len({r['op'] for r in records}) == 1
+            expect_equal([r['k'] for r in records], ['op.begin', 'step.done', 'op.commit'], case=args.output.name)
+            expect_equal(len({r['op'] for r in records}), 1, case=args.output.name)
             assert records[0]['kind'] == 'copy' and records[0]['source'] == source.as_uri()
-            assert records[0]['target'] == target.as_uri()
-            assert records[1]['created'] == target.as_uri()
-            assert int(records[1]['observed']['inode']) == target.stat().st_ino
-            assert records[2]['items'] == 1
+            expect_equal(records[0]['target'], target.as_uri(), case=args.output.name)
+            expect_equal(records[1]['created'], target.as_uri(), case=args.output.name)
+            expect_equal(int(records[1]['observed']['inode']), target.stat().st_ino, case=args.output.name)
+            expect_equal(records[2]['items'], 1, case=args.output.name)
             print('PASS: active-pane copy preserves every original byte/inode; new target and terminal journal match disk')
         else:
             assert actual_inventory == original_selection_inventory, 'selection/dialog scenario mutated fixture files'
@@ -938,7 +939,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         raise SystemExit(0)
     if transfer_figure:
         for suffix in (".transfer-3.png", ".transfer-4.png", ".transfer-7.png", ".transfer-8.png", ".transfer-9.png", ".transfer-10.png", ".transfer-11.png", ".transfer-12.png", ".transfer-13.png", ".transfer-14.png"):
-            assert Path(str(output)+suffix).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+            expect_equal(Path(str(output)+suffix).read_bytes()[:8], b"\x89PNG\r\n\x1a\n", case=args.output.name)
         journal = private / "state/hics-fm/undo.jsonl"
         assert not journal.exists() or not journal.read_bytes()
         assert not list((home / folder_name).iterdir())
@@ -978,30 +979,30 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         saved_report = json.loads(report_path.read_text())
         assert saved_report["format"] == "hics-copy-report" and saved_report["version"] == 1
         assert saved_report["resultsComplete"]
-        assert len(saved_report["results"]) == saved_report["summary"]["processed"]
-        assert len(saved_report["requestedSources"]) == saved_report["summary"]["total"]
+        expect_equal(len(saved_report["results"]), saved_report["summary"]["processed"], case=args.output.name)
+        expect_equal(len(saved_report["requestedSources"]), saved_report["summary"]["total"], case=args.output.name)
         failures = [row for row in saved_report["results"] if row["status"] == "error"]
         successes = [row for row in saved_report["results"] if row["status"] in ("ok", "warning")]
-        assert len(failures) == saved_report["summary"]["failed"]
-        assert len(successes) == saved_report["summary"]["copied"]
+        expect_equal(len(failures), saved_report["summary"]["failed"], case=args.output.name)
+        expect_equal(len(successes), saved_report["summary"]["copied"], case=args.output.name)
         assert all(row["detail"].strip() and row["uri"] for row in failures)
         if export_errors:
-            assert len(failures) == 3
+            expect_equal(len(failures), 3, case=args.output.name)
             assert "PASS: full error list copied from report" in result.stderr
-        assert report_path.stat().st_mode & 0o777 == 0o600
+        expect_equal(report_path.stat().st_mode & 0o777, 0o600, case=args.output.name)
         journal = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
         begins = {record["op"]: record for record in journal if record["k"] == "op.begin"}
         for record in saved_report["results"]:
             if record["status"] in ("ok", "warning"):
-                assert begins[record["operationId"]]["target"] == record["targetUri"]
-                assert begins[record["operationId"]]["source"] == record["uri"]
-        assert Path(str(output)+".report-search.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-        assert Path(str(output)+".report-error.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-        assert Path(str(output)+".report.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+                expect_equal(begins[record["operationId"]]["target"], record["targetUri"], case=args.output.name)
+                expect_equal(begins[record["operationId"]]["source"], record["uri"], case=args.output.name)
+        expect_equal(Path(str(output)+".report-search.png").read_bytes()[:8], b"\x89PNG\r\n\x1a\n", case=args.output.name)
+        expect_equal(Path(str(output)+".report-error.png").read_bytes()[:8], b"\x89PNG\r\n\x1a\n", case=args.output.name)
+        expect_equal(Path(str(output)+".report.png").read_bytes()[:8], b"\x89PNG\r\n\x1a\n", case=args.output.name)
         if report_pages_probe:
-            assert len(saved_report["results"]) == 103
+            expect_equal(len(saved_report["results"]), 103, case=args.output.name)
             for suffix in (".report-results.png", ".report-details.png"):
-                assert Path(str(output)+suffix).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+                expect_equal(Path(str(output)+suffix).read_bytes()[:8], b"\x89PNG\r\n\x1a\n", case=args.output.name)
         before_report = report_path.read_bytes()
         before_journal = (private / "state/hics-fm/undo.jsonl").read_bytes()
         restored_environment = environment.copy()
@@ -1015,9 +1016,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=20)
         if restored.returncode or "hics-fm-qml:" in restored.stderr:
             raise SystemExit(f"Restored-report GUI failed ({restored.returncode}):\n{restored.stderr}")
-        assert restored_output.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-        assert report_path.read_bytes() == before_report
-        assert (private / "state/hics-fm/undo.jsonl").read_bytes() == before_journal
+        expect_equal(restored_output.read_bytes()[:8], b"\x89PNG\r\n\x1a\n", case=args.output.name)
+        expect_equal(report_path.read_bytes(), before_report, case=args.output.name)
+        expect_equal((private / "state/hics-fm/undo.jsonl").read_bytes(), before_journal, case=args.output.name)
         print("PASS: second application process loads saved report via journal button and renders full results without journal/file mutation")
         backup = Path(str(report_path) + ".retry-fixture")
         backup.write_bytes(before_report)
@@ -1031,10 +1032,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=20)
         if retry.returncode or "hics-fm-qml:" in retry.stderr:
             raise SystemExit(f"Report restore retry GUI failed ({retry.returncode}):\n{retry.stderr}")
-        assert retry_output.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-        assert Path(str(retry_output) + ".load-error.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-        assert report_path.read_bytes() == before_report
-        assert (private / "state/hics-fm/undo.jsonl").read_bytes() == before_journal
+        expect_equal(retry_output.read_bytes()[:8], b"\x89PNG\r\n\x1a\n", case=args.output.name)
+        expect_equal(Path(str(retry_output) + ".load-error.png").read_bytes()[:8], b"\x89PNG\r\n\x1a\n", case=args.output.name)
+        expect_equal(report_path.read_bytes(), before_report, case=args.output.name)
+        expect_equal((private / "state/hics-fm/undo.jsonl").read_bytes(), before_journal, case=args.output.name)
         backup.unlink()
         print("PASS: malformed saved report shows GUI error, preserves empty state and permits actual retry after private fixture repair")
 
@@ -1050,11 +1051,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             appended = [json.loads(line) for line in after[len(journal_before):].splitlines()]
             assert len(appended) == 1 and appended[0]["k"] == "op.reviewed" and appended[0]["op"] == environment["HICS_FM_TEST_RETAINED_OP"], appended
             for payload, identity, sentinel, contents, sentinel_identity in retained_payloads:
-                assert object_identity(payload.stat()) == identity
-                assert object_identity(sentinel.stat()) == sentinel_identity
-                assert sentinel.read_bytes() == contents
-                assert list(payload.iterdir()) == [sentinel]
-                assert list(payload.parent.iterdir()) == [payload]
+                expect_equal(object_identity(payload.stat()), identity, case=args.output.name)
+                expect_equal(object_identity(sentinel.stat()), sentinel_identity, case=args.output.name)
+                expect_equal(sentinel.read_bytes(), contents, case=args.output.name)
+                expect_equal(list(payload.iterdir()), [sentinel], case=args.output.name)
+                expect_equal(list(payload.parent.iterdir()), [payload], case=args.output.name)
             assert all(not path.exists() for path in retained_absent)
             print("PASS: synthetic retained journal GUI review appends exactly one review; all 51 real payloads remain intact")
         elif args.journal_fixture in ("reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings"):
@@ -1067,22 +1068,22 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         if environment.get("HICS_FM_TEST_HISTORY_TITLE"):
             reviewed_records = [json.loads(line) for line in journal_path.read_text().splitlines()]
             assert reviewed_records[1]["k"] == "op.reviewed" and reviewed_records[1]["op"] == seed["op"]
-            assert (annotation_file.read_bytes(), annotation_file.stat().st_ctime_ns) == annotation_before
-            assert os.getxattr(annotation_file, "user.hics.comment") == b"review without replay"
+            expect_equal((annotation_file.read_bytes(), annotation_file.stat().st_ctime_ns), annotation_before, case=args.output.name)
+            expect_equal(os.getxattr(annotation_file, "user.hics.comment"), b"review without replay", case=args.output.name)
             print("PASS metadata review preserved content, ctime and annotation")
         if environment.get("HICS_FM_SMOKE_HARDLINK_RECOVERY") == "1":
             seed_after = json.loads(journal_path.read_text().splitlines()[0])
             assert seed_after["kind"] == "hardlink" and seed_after["hardlink"]["strict_durability"]
-            assert (home / "file2.txt").stat().st_nlink == 1
+            expect_equal((home / "file2.txt").stat().st_nlink, 1, case=args.output.name)
             print("PASS: uncertain hardlink reviewed through GUI without creating/removing any link")
 
         if symlink_probe:
             victim_after = symlink_victim.stat()
-            assert (victim_after.st_mode, victim_after.st_ctime_ns, victim_after.st_atime_ns, victim_after.st_mtime_ns) == (victim_before.st_mode, victim_before.st_ctime_ns, victim_before.st_atime_ns, victim_before.st_mtime_ns)
-            assert symlink_victim.read_bytes() == b"untouched symlink referent"
-            assert os.readlink(symlink_source) == str(symlink_victim)
+            expect_equal((victim_after.st_mode, victim_after.st_ctime_ns, victim_after.st_atime_ns, victim_after.st_mtime_ns), (victim_before.st_mode, victim_before.st_ctime_ns, victim_before.st_atime_ns, victim_before.st_mtime_ns), case=args.output.name)
+            expect_equal(symlink_victim.read_bytes(), b"untouched symlink referent", case=args.output.name)
+            expect_equal(os.readlink(symlink_source), str(symlink_victim), case=args.output.name)
             if args.journal_fixture == "warnings":
-                assert os.readlink(symlink_target) == str(symlink_victim)
+                expect_equal(os.readlink(symlink_target), str(symlink_victim), case=args.output.name)
             else:
                 assert not symlink_target.exists() and not symlink_target.is_symlink()
             print("PASS: symlink recovery/warning inspection preserves literal links and referent mode/timestamps/payload")
@@ -1091,7 +1092,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             after_metadata = inspected.stat()
             assert after_metadata.st_mode == metadata_before.st_mode and after_metadata.st_ctime_ns == metadata_before.st_ctime_ns
             expected_contents = b"preserve metadata warning contents" if args.journal_fixture == "warnings" else b"preserve metadata target contents"
-            assert (inspected / "kept").read_bytes() == expected_contents
+            expect_equal((inspected / "kept").read_bytes(), expected_contents, case=args.output.name)
             print("PASS: directory metadata recovery/warning UI preserves existing directory attributes and contents")
         elif args.journal_fixture == "warnings":
             assert warning_target.read_bytes() == warning_source.read_bytes() == b"complete copy data", "warning inspection changed copied data"
@@ -1138,10 +1139,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         if environment.get("HICS_FM_SMOKE_COPY_MKDIR") == "1":
             copy_target /= "Новая папка"
             assert copy_target.is_dir()
-            assert (home / "folder/occupied").read_bytes() == b"existing target"
-        assert (copy_target / "file2.txt").read_bytes() == b"second file"
-        assert (copy_target / "file10.txt").read_bytes() == b"#!/bin/sh\n"
-        assert (home / "file2.txt").read_bytes() == b"second file"
+            expect_equal((home / "folder/occupied").read_bytes(), b"existing target", case=args.output.name)
+        expect_equal((copy_target / "file2.txt").read_bytes(), b"second file", case=args.output.name)
+        expect_equal((copy_target / "file10.txt").read_bytes(), b"#!/bin/sh\n", case=args.output.name)
+        expect_equal((home / "file2.txt").read_bytes(), b"second file", case=args.output.name)
         records = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
         sources = {(home / "file2.txt").as_uri(), (home / "file10.txt").as_uri()}
         if long_copy:
@@ -1153,55 +1154,55 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
                 sources.add((home / name).as_uri())
         if raw_clipboard:
             raw_target = Path(os.fsdecode(os.fsencode(copy_target) + b"/raw-\xff.txt"))
-            assert raw_target.read_bytes() == b""
-            assert (copy_target / "line\nbreak.txt").read_bytes() == b"newline name"
+            expect_equal(raw_target.read_bytes(), b"", case=args.output.name)
+            expect_equal((copy_target / "line\nbreak.txt").read_bytes(), b"newline name", case=args.output.name)
             sources.update({Path(os.fsdecode(os.fsencode(home) + b"/raw-\xff.txt")).as_uri(), (home / "line\nbreak.txt").as_uri()})
         if environment.get("HICS_FM_SMOKE_COPY_MKDIR") == "1":
             mkdir_ids = {event["op"] for event in records if event["k"] == "op.begin" and event["kind"] == "mkdir" and event["target"] == copy_target.as_uri()}
             conflicts = {event["op"] for event in records if event["k"] == "op.begin" and event["kind"] == "mkdir" and event["target"] == (home / "folder/occupied").as_uri()}
-            assert len(conflicts) == 1
-            assert sum(event["k"] == "op.abort" and event["op"] in conflicts for event in records) == 1
+            expect_equal(len(conflicts), 1, case=args.output.name)
+            expect_equal(sum(event["k"] == "op.abort" and event["op"] in conflicts for event in records), 1, case=args.output.name)
             assert len(mkdir_ids) == 1, "destination mkdir did not persist exactly one operation"
-            assert sum(event["k"] == "op.commit" and event["op"] in mkdir_ids for event in records) == 1
+            expect_equal(sum(event["k"] == "op.commit" and event["op"] in mkdir_ids for event in records), 1, case=args.output.name)
             assert all(".." not in event.get("target", "").split("/") for event in records if event["k"] == "op.begin" and event["kind"] == "mkdir"), "invalid '..' input started a mutation"
         copy_ids = {event["op"] for event in records if event["k"] == "op.begin" and event["kind"] == "copy" and event["source"] in sources}
         rename_copy = environment.get("HICS_FM_SMOKE_COPY_RENAME") == "1"
-        assert sum(event["k"] == "op.commit" and event["op"] in copy_ids for event in records) == (500 if long_copy else len(sources) * (2 if rename_copy else 1))
+        expect_equal(sum(event["k"] == "op.commit" and event["op"] in copy_ids for event in records), (500 if long_copy else len(sources) * (2 if rename_copy else 1)), case=args.output.name)
         if rename_copy:
             assert (copy_target / "file2 (2).txt").is_dir()
-            assert (copy_target / "file2 (3).txt").read_bytes() == b"second file"
-            assert (copy_target / "file10 (2).txt").read_bytes() == b"#!/bin/sh\n"
+            expect_equal((copy_target / "file2 (3).txt").read_bytes(), b"second file", case=args.output.name)
+            expect_equal((copy_target / "file10 (2).txt").read_bytes(), b"#!/bin/sh\n", case=args.output.name)
             if raw_clipboard:
                 renamed_raw = Path(os.fsdecode(os.fsencode(copy_target) + b"/raw-\xff (2).txt"))
-                assert renamed_raw.read_bytes() == b""
-                assert (copy_target / "line\nbreak (2).txt").read_bytes() == b"newline name"
-        assert sum(event["k"] == "op.abort" and event["op"] in copy_ids for event in records) == (0 if long_copy else len(sources))
+                expect_equal(renamed_raw.read_bytes(), b"", case=args.output.name)
+                expect_equal((copy_target / "line\nbreak (2).txt").read_bytes(), b"newline name", case=args.output.name)
+        expect_equal(sum(event["k"] == "op.abort" and event["op"] in copy_ids for event in records), (0 if long_copy else len(sources)), case=args.output.name)
         if tree_probe:
             copied_tree = copy_target / "tree-source"
             source_file = tree_source / "a"
             copied_file = copied_tree / "a"
-            assert copied_file.read_bytes() == source_file.read_bytes()
+            expect_equal(copied_file.read_bytes(), source_file.read_bytes(), case=args.output.name)
             assert copied_file.stat().st_blocks * 512 < copied_file.stat().st_size // 2
-            assert copied_file.stat().st_mode & 0o777 == 0o640
-            assert copied_file.stat().st_mtime_ns == source_file.stat().st_mtime_ns
-            assert copied_file.stat().st_nlink == 2
+            expect_equal(copied_file.stat().st_mode & 0o777, 0o640, case=args.output.name)
+            expect_equal(copied_file.stat().st_mtime_ns, source_file.stat().st_mtime_ns, case=args.output.name)
+            expect_equal(copied_file.stat().st_nlink, 2, case=args.output.name)
             for attr in (b"user.hics.fixture", b"system.posix_acl_access"):
                 assert os.getxattr(copied_file, attr) == os.getxattr(source_file, attr), attr
-            assert (copied_tree / "a").stat().st_ino == (copied_tree / "sub/b").stat().st_ino
+            expect_equal((copied_tree / "a").stat().st_ino, (copied_tree / "sub/b").stat().st_ino, case=args.output.name)
             assert (copied_tree / "a").stat().st_ino != (tree_source / "a").stat().st_ino
-            assert os.readlink(copied_tree / "sub/link") == "../missing"
-            assert os.readlink(copy_target / "literal-link") == "missing-referent"
+            expect_equal(os.readlink(copied_tree / "sub/link"), "../missing", case=args.output.name)
+            expect_equal(os.readlink(copy_target / "literal-link"), "missing-referent", case=args.output.name)
             tree_begins = [r for r in records if r["k"] == "op.begin" and r.get("source", "") and r["source"].startswith(tree_source.as_uri())]
             assert any(r["kind"] == "hardlink" for r in records if r["k"] == "op.begin")
-            assert sum(r["kind"] == "directory_metadata" for r in tree_begins) == 2
+            expect_equal(sum(r["kind"] == "directory_metadata" for r in tree_begins), 2, case=args.output.name)
             print("PASS: real QML copy job recursively copies injected captured directory/link fixtures, preserves new hardlink group, refuses existing roots")
         print("PASS: actual copy files, source/conflict preservation and durable copy terminals")
     if refresh_probe and os.environ.get("HICS_FM_SMOKE_SORT_ANCHOR") == "1":
         assert (home / "item-0090.txt").exists() and not (home / "!inserted.txt").exists()
     elif refresh_probe:
-        assert (home / "!inserted.txt").read_bytes() == b"inserted"
+        expect_equal((home / "!inserted.txt").read_bytes(), b"inserted", case=args.output.name)
         assert not (home / "item-0090.txt").exists()
-        assert (home / "item-0060.txt").read_bytes() == b"replacement"
+        expect_equal((home / "item-0060.txt").read_bytes(), b"replacement", case=args.output.name)
         assert not (home / "draft-in-progress.txt").exists()
         assert (home / "file2.txt").read_bytes() == (home / "file2 (2).txt").read_bytes() == b"second file"
         events = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
@@ -1216,20 +1217,20 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             begin, = [e for e in events if e.get("kind") == kind]
             steps = [e for e in events if e["op"] == begin["op"]]
             assert [e["k"] for e in steps] == ["op.begin", "step.done", "op.commit"], steps
-            assert steps[1]["observed"] == begin["observed"]
+            expect_equal(steps[1]["observed"], begin["observed"], case=args.output.name)
             if kind == "trash":
                 assert steps[1]["created"].endswith("/Trash/files/file2.txt")
-                assert len(steps[1]["trash_anchors"]) == 3
+                expect_equal(len(steps[1]["trash_anchors"]), 3, case=args.output.name)
             else:
-                assert steps[1]["created"] == begin["target"]
+                expect_equal(steps[1]["created"], begin["target"], case=args.output.name)
     if trash_undo:
         assert "PASS Delete and Ctrl+Z" in result.stderr
-        assert (home / "file2.txt").read_bytes() == b"second file"
+        expect_equal((home / "file2.txt").read_bytes(), b"second file", case=args.output.name)
         trash_root = Path(environment["XDG_DATA_HOME"]) / "Trash"
         assert not list((trash_root / "files").iterdir()) and not list((trash_root / "info").iterdir())
     if restore_probe:
-        assert (home / "file2.txt").read_bytes() == b"second file"
-        assert (home / "file2 (restored).txt").read_bytes() == b"recovered bytes"
+        expect_equal((home / "file2.txt").read_bytes(), b"second file", case=args.output.name)
+        expect_equal((home / "file2 (restored).txt").read_bytes(), b"recovered bytes", case=args.output.name)
         assert not list((trash / "files").iterdir()) and not list((trash / "info").iterdir())
         print("PASS: occupied original preserved and alternative restored after explicit action")
     removed = -1 if restore_probe else 2 if trash_probe and not trash_undo else 1 if move_probe or os.environ.get("HICS_FM_SMOKE_FILTER_RETAIN") == "1" else 0
@@ -1241,7 +1242,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         moved = home / folder_name / "file2.txt"
         records = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
         commits = [event["op"] for event in records if event["k"] == "op.commit"]
-        assert len(records[0]["move_parents"]) == 2
+        expect_equal(len(records[0]["move_parents"]), 2, case=args.output.name)
         if undo_move == "conflict":
             assert original.read_bytes() == b"foreign" and moved.read_bytes() == b"second file"
             assert moved.stat().st_ino == original_move_inode and len(commits) == 1
@@ -1285,7 +1286,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         if purge:
             assert not files and not infos, (files, infos)
         else:
-            assert (trash_root / "files/file2.txt").read_bytes() == b"second file"
+            expect_equal((trash_root / "files/file2.txt").read_bytes(), b"second file", case=args.output.name)
             assert files == ["file2.txt"], f"trash content must be the trashed file, got {files}"
             assert infos == ["file2.txt.trashinfo"], f"trashinfo must keep the object name, got {infos}"
             body = (trash_root / "info" / "file2.txt.trashinfo").read_text()
@@ -1301,7 +1302,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             cleared = deletes[1]
             assert cleared["source"].endswith("/Trash/files/file2.txt")
             cleared_steps = [e for e in events if e["op"] == cleared["op"]]
-            assert [e["k"] for e in cleared_steps] == ["op.begin", "step.done", "op.commit"]
+            expect_equal([e["k"] for e in cleared_steps], ["op.begin", "step.done", "op.commit"], case=args.output.name)
             assert cleared_steps[1].get("created") is None
             print("PASS: confirmed purge removed the pair with a separate irreversible record")
         begin = deletes[0]
@@ -1313,10 +1314,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print("PASS: confirmed permanent deletion recorded without inverse authority")
         assert (home / folder_name).is_dir(), "the folder must be untouched"
     if environment.get("HICS_FM_SMOKE_COLUMNS") == "1":
-        assert (home / folder_name / "nested/leaf.txt").read_text() == "column leaf"
+        expect_equal((home / folder_name / "nested/leaf.txt").read_text(), "column leaf", case=args.output.name)
         journal = private / "state/hics-fm/undo.jsonl"
         assert not journal.exists() or not journal.read_bytes(), "navigation/selection/cancel created mutation records"
-        assert Path(str(output) + ".columns.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+        expect_equal(Path(str(output) + ".columns.png").read_bytes()[:8], b"\x89PNG\r\n\x1a\n", case=args.output.name)
         print("PASS: real Miller column navigation, active-source copy dialog/cancel, cached return and selection-preserving view switch")
     if mime_probe:
         # Independent oracle: the fixture really is an extensionless PNG on disk, so the
@@ -1329,14 +1330,14 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print(f"PASS: extensionless PNG shows content MIME image/png in the Type column; frame {frame}")
     print(f"PASS: actual QML root, {int(environment['HICS_FM_EXPECTED_ROWS']) + int(refresh_probe) - removed} directory rows, frame saved to {output}")
     if copy_guard_probe:
-        assert (home / "file2.txt").read_bytes() == b"second file"
+        expect_equal((home / "file2.txt").read_bytes(), b"second file", case=args.output.name)
         assert not (home / "copy-guard-original.saved").exists()
-        assert list((home / "folder").iterdir()) == []
+        expect_equal(list((home / "folder").iterdir()), [], case=args.output.name)
         journal = private / "state/hics-fm/undo.jsonl"
         assert not journal.exists() or journal.read_bytes() == b"", "stale source copy wrote mutation records"
         print("PASS: frozen selection identity rejects replacement with main watcher stopped; no target/mutation records and both objects preserved")
     if guard_probe:
-        assert (home / "file2.txt").read_bytes() == b"second file"
+        expect_equal((home / "file2.txt").read_bytes(), b"second file", case=args.output.name)
         assert not (home / "guard-original.saved").exists() and not (home / "guard-denied.txt").exists()
         journal = private / "state/hics-fm/undo.jsonl"
         assert not journal.exists() or journal.read_bytes() == b"", "stale selection wrote journal mutation records"
@@ -1346,15 +1347,15 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         renamed = os.fsencode(home) + b"/new-\xff.txt"
         assert not os.path.lexists(original)
         with open(renamed, "rb") as source:
-            assert source.read() == b"raw rename contents"
-        assert (home / "line\nbreak.txt").read_bytes() == b"newline name"
+            expect_equal(source.read(), b"raw rename contents", case=args.output.name)
+        expect_equal((home / "line\nbreak.txt").read_bytes(), b"newline name", case=args.output.name)
         events = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
         assert len(events) == 3 and events[0]["source"].endswith("/raw-%FF.txt") and events[0]["target"].endswith("/new-%FF.txt")
         print("PASS: no-op/invalid escape/bidi refusal without journal mutations; actual raw-byte rename and hex properties")
     if space_warning:
-        assert (home / "file2.txt").stat().st_size == space_source_size
+        expect_equal((home / "file2.txt").stat().st_size, space_source_size, case=args.output.name)
         with (home / "file2.txt").open("rb") as source:
-            assert source.read(11) == b"second file"
+            expect_equal(source.read(11), b"second file", case=args.output.name)
         assert not list((home / "folder").iterdir())
         journal = private / "state/hics-fm/undo.jsonl"
         assert not journal.exists() or journal.read_bytes() == b"", "space confirmation started a mutation"
