@@ -56,6 +56,12 @@ Item {
     Connections {
         target: bar.editedOwner
         function onFilterStateChanged() { bar.loadState() }
+        function onLocationChanged() {
+            // A timer started in the previous directory cannot own this draft.
+            debounce.stop()
+            bar.draftPending = false
+            bar.loadState()
+        }
         function onFilterFlushRequested() {
             if (bar.draftPending) bar.applyNow()
         }

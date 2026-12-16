@@ -466,6 +466,13 @@ void FolderModelShim::append_rows(::rust::Slice<const UiRow> rows) {
             QString::fromUtf8(row.link_badge.data(), static_cast<qsizetype>(row.link_badge.size())),
             QString::fromUtf8(row.type_description.data(), static_cast<qsizetype>(row.type_description.size())), row.modified_available, row.modified_nsec});
     }
+    if (qEnvironmentVariableIntValue("HICS_FM_TEST_LIST_BATCHES") == 1 && objectName() == "folderModel") {
+        qInfo("LIST_BATCH %d %d", first, count() - first);
+        if (first == 0 && (!data(index(0,0), IsDirectoryRole).toBool()
+            || !data(index(0,0), SizeBytesRole).toString().isEmpty()
+            || !data(index(0,0), AllocatedBytesRole).toString().isEmpty()))
+            qFatal("directory size was fabricated");
+    }
     endInsertRows(); emit countChanged();
 }
 }

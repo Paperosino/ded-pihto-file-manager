@@ -77,6 +77,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if os.environ.get("HICS_FM_SMOKE_PENDING_OPEN") == "1":
         (private / "pending-open-fixture").write_text("hics-pending-open-fixture\n")
     (home / "file2.txt").write_text("second file")
+    list_batches = os.environ.get("HICS_FM_TEST_LIST_BATCHES") == "1"
+    large_prefix = os.environ.get("HICS_FM_TEST_PREFIX_10K") == "1"
+    if large_prefix or list_batches:
+        for i in range(9997 if large_prefix else 2302):
+            (home / f"z{i}.txt").touch()
     if os.environ.get("HICS_FM_SMOKE_PROPERTIES_EXACT") == "1":
         with (home / "file2.txt").open("r+b") as source:
             source.truncate(1234567)
@@ -422,7 +427,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent-hics-fm-test-bus",
         HICS_FM_SMOKE_OUTPUT=str(output),
         HICS_FM_EXPECTED_ROWS=(
-            str(payload_count + 3) if long_copy else "6" if mime_probe
+            "10000" if large_prefix else "2305" if list_batches else str(payload_count + 3) if long_copy else "6" if mime_probe
             else "103" if live_times else "5" if gallery_probe else "4" if tree_copy_probe else "103" if report_pages_probe else "123" if refresh_probe
             # The permission fixture adds a symlink beside the usual three entries.
             else "4" if permissions_probe
@@ -777,6 +782,13 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         if environment.get("HICS_FM_TEST_SYNTHETIC_LABEL") == "1":
             assert "fixture: returned synthetic SELinux context" in result.stderr
         print("PASS: properties show sparse runs and byte names without changing the attribute")
+    if large_prefix:
+        assert 'PASS type-ahead prefix and match in status bar "fil" "file2.txt" 10000' in result.stderr, result.stderr[-1500:]
+    if list_batches:
+        import re
+        actual = re.findall(r"LIST_BATCH (\d+) (\d+)", result.stderr)
+        assert actual == [("0", "1024"), ("1024", "1024"), ("2048", "257")], actual
+        print("PASS: ordered GUI thread publication 1024 + 1024 + 257 and missing directory sizes")
     if environment.get("HICS_FM_SMOKE_HEADER_HORIZONTAL") == "1":
         assert environment.get("HICS_FM_SMOKE_HEADER_GEOMETRY") == "1", "horizontal probe requires header geometry"
         assert "PASS: narrow split640 retains live filenames; real horizontal scrollbar mouse drag" in result.stderr, result.stderr
@@ -1203,19 +1215,30 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         trash_root = Path(environment.get("XDG_DATA_HOME", str(private / "data"))) / "Trash"
         files = sorted(p.name for p in (trash_root / "files").iterdir()) if (trash_root / "files").is_dir() else []
         infos = sorted(p.name for p in (trash_root / "info").iterdir()) if (trash_root / "info").is_dir() else []
-        assert (trash_root / "files/file2.txt").read_bytes() == b"second file"
-        assert files == ["file2.txt"], f"trash content must be the trashed file, got {files}"
-        assert infos == ["file2.txt.trashinfo"], f"trashinfo must keep the object name, got {infos}"
-        body = (trash_root / "info" / "file2.txt.trashinfo").read_text()
-        assert body.startswith("[Trash Info]\n"), body
-        assert f"Path={home}/file2.txt" in body, body
+        purge = os.environ.get("HICS_FM_TEST_PURGE") == "1"
+        if purge:
+            assert not files and not infos, (files, infos)
+        else:
+            assert (trash_root / "files/file2.txt").read_bytes() == b"second file"
+            assert files == ["file2.txt"], f"trash content must be the trashed file, got {files}"
+            assert infos == ["file2.txt.trashinfo"], f"trashinfo must keep the object name, got {infos}"
+            body = (trash_root / "info" / "file2.txt.trashinfo").read_text()
+            assert body.startswith("[Trash Info]\n"), body
+            assert f"Path={home}/file2.txt" in body, body
         assert not (home / "file2.txt").exists(), "trashed file must no longer be in the fixture home"
         assert not (home / "file10.txt").exists(), "permanently deleted file must be gone"
         journal = private / "state/hics-fm/undo.jsonl"
         events = [json.loads(line) for line in journal.read_bytes().splitlines()]
         deletes = [e for e in events if e.get("kind") == "delete_permanent"]
-        assert len(deletes) == 1, deletes
-        begin, = deletes
+        assert len(deletes) == (2 if purge else 1), deletes
+        if purge:
+            cleared = deletes[1]
+            assert cleared["source"].endswith("/Trash/files/file2.txt")
+            cleared_steps = [e for e in events if e["op"] == cleared["op"]]
+            assert [e["k"] for e in cleared_steps] == ["op.begin", "step.done", "op.commit"]
+            assert cleared_steps[1].get("created") is None
+            print("PASS: confirmed purge removed the pair with a separate irreversible record")
+        begin = deletes[0]
         assert begin["source"] == begin["target"] and begin["source"].endswith("/file10.txt")
         assert begin["observed"] and "move_parents" not in begin
         sequence = [e for e in events if e["op"] == begin["op"]]

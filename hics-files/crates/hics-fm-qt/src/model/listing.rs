@@ -51,6 +51,8 @@ impl qobject::FolderModel {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .begin_observation(uri.as_str());
         self.as_mut().rust_mut().selection_observation = Some(observation);
+        let changed_folder = !self.rust().loading_projection
+            && self.rust().uri.as_ref().is_some_and(|old| old != &uri);
         self.as_mut().rust_mut().uri = Some(uri.clone());
         self.as_mut().rust_mut().entries = Arc::new(Vec::new());
         self.as_mut().rust_mut().visible.clear();
@@ -59,6 +61,15 @@ impl qobject::FolderModel {
         self.as_mut().set_total_count(0);
         self.as_mut().clear_rows();
         self.as_mut().set_busy(true);
+        if changed_folder {
+            // The old rows are already gone. Reapplying a filter here would
+            // incorrectly publish an empty selection for the incoming folder.
+            self.as_mut().rust_mut().filter.clear();
+            self.as_mut().set_filter_error(QString::default());
+            self.as_mut().set_filter_error_span(None);
+            self.as_mut().set_filter_candidate_count(0);
+            self.as_mut().filter_state_changed();
+        }
         self.as_mut().set_location(QString::from(location_text(&uri)));
         self.as_mut().set_error(QString::default());
         self.as_mut().set_listing_failure(QString::default());

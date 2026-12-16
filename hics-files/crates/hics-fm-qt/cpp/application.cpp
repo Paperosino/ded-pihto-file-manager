@@ -1831,6 +1831,21 @@ void SmokeProbe::check() {
             auto* button = root->findChild<QQuickItem*>("trashButton");
             if (!button || !QMetaObject::invokeMethod(button, "click")) { QCoreApplication::exit(470); return; }
         }
+        if (m_trashStage == -1) {
+            auto* trash = root->findChild<QObject*>("trashModel");
+            if (!trash) { QCoreApplication::exit(680); return; }
+            if (trash->property("busy").toBool()) {
+                QTimer::singleShot(40, this, &SmokeProbe::check);
+                return;
+            }
+            if (!trash->property("error").toString().isEmpty() || trash->property("count").toInt() != 0) {
+                qWarning()<<"purge failed"<<trash->property("error")<<trash->property("count");
+                QCoreApplication::exit(681); return;
+            }
+            m_trashStage = 5;
+            QMetaObject::invokeMethod(this, &SmokeProbe::check, Qt::QueuedConnection);
+            return;
+        }
         if (m_trashStage == 4) {
             auto* panel = root->findChild<QObject*>("trashPanel");
             auto* empty = root->findChild<QQuickItem*>("trashEmptyButton");
@@ -1872,6 +1887,10 @@ void SmokeProbe::check() {
             if (!confirm->property("opened").toBool()) { QCoreApplication::exit(479);return; }
             m_trashStage = 5;
             qInfo() << "PASS: empty trash requires confirmation with safe default focus";
+            if (qEnvironmentVariableIntValue("HICS_FM_TEST_PURGE") == 1) {
+                m_trashStage = -1;
+                if (!QMetaObject::invokeMethod(clear, "click")) { QCoreApplication::exit(682); return; }
+            }
             QMetaObject::invokeMethod(this, &SmokeProbe::check, Qt::QueuedConnection);
             return;
         }
@@ -3096,6 +3115,12 @@ void SmokeProbe::check() {
             return !folder->property("busy").toBool() && !folder->property("sorting").toBool()
                 && !folder->property("refreshing").toBool();
         };
+        auto* view = root->findChild<QQuickItem*>("folderView");
+        if (!view) { QCoreApplication::exit(683); return; }
+        auto zoom = [&](int level) {
+            return QMetaObject::invokeMethod(view, "setZoom", Q_ARG(QVariant, QVariant(level)))
+                && view->property("zoomLevel").toInt() == level;
+        };
         switch (m_viewStateStage) {
         case 0:
             if (!quiet() || folder->property("count").toInt() < 2) return;
@@ -3120,10 +3145,28 @@ void SmokeProbe::check() {
                 QCoreApplication::exit(561); return;
             }
             m_viewStateRetries = 0;
+            if (!zoom(3)) { QCoreApplication::exit(684); return; }
+            if (!QMetaObject::invokeMethod(folder, "setFilter",
+                    Q_ARG(QString, QStringLiteral("file2")), Q_ARG(int, 0), Q_ARG(bool, false))
+                || folder->property("count").toInt() != 1) { QCoreApplication::exit(685); return; }
+            m_viewStateStage = 2;
             QMetaObject::invokeMethod(folder, "openDirectory",
                 Q_ARG(QString, QStringLiteral("file://") + m_viewStateHome + QStringLiteral("/folder")));
-            m_viewStateStage = 2;
             QTimer::singleShot(80, this, &SmokeProbe::check);
+            return;
+        case 3:
+            if (!quiet() || folder->property("location").toString() != m_viewStateHome) {
+                if (++m_viewStateRetries > 200) { QCoreApplication::exit(686); return; }
+                QTimer::singleShot(50, this, &SmokeProbe::check);
+                return;
+            }
+            if (view->property("zoomLevel").toInt()!=3 || folder->property("count").toInt()!=m_expected) {
+                qWarning()<<"zoom/filter on return"<<view->property("zoomLevel")<<folder->property("count");
+                QCoreApplication::exit(687); return;
+            }
+            qInfo()<<"PASS per-folder zoom and navigation filter reset";
+            m_viewStateChecked=true;
+            QMetaObject::invokeMethod(this, &SmokeProbe::check, Qt::QueuedConnection);
             return;
         default:
             // The fixture subfolder is empty: an empty listing is a loaded one.
@@ -3143,10 +3186,18 @@ void SmokeProbe::check() {
                 QCoreApplication::exit(562); return;
             }
             std::fprintf(stderr, "PASS: view state is remembered and inherited\n");
-            // Leave the fixture where the rest of the run expects it before finishing.
+            {
+                QString state;
+                if (!QMetaObject::invokeMethod(folder,"filterStateJson",Q_RETURN_ARG(QString,state))
+                    || !state.contains(QStringLiteral("\"text\":\"\"")) || !zoom(1)) {
+                    qWarning()<<"child filter/zoom"<<state<<view->property("zoomLevel");
+                    QCoreApplication::exit(688);return;
+                }
+            }
+            m_viewStateStage = 3;
             QMetaObject::invokeMethod(folder, "openDirectory",
                 Q_ARG(QString, QStringLiteral("file://") + m_viewStateHome));
-            m_viewStateChecked = true;
+            QTimer::singleShot(50,this,&SmokeProbe::check);
             return;
         }
     }
@@ -4414,7 +4465,8 @@ void SmokeProbe::check() {
         auto* view=root->findChild<QQuickItem*>("folderView");
         auto* input=root->findChild<QQuickItem*>("typeAheadInput");
         auto* projection=qobject_cast<QAbstractItemModel*>(model);
-        if (!view || !input || projection->rowCount()!=3) { QCoreApplication::exit(112); return; }
+        const bool largePrefix = qEnvironmentVariableIntValue("HICS_FM_TEST_PREFIX_10K") == 1;
+        if (!view || !input || !projection || projection->rowCount()!=(largePrefix ? 10000 : 3)) { QCoreApplication::exit(112); return; }
         auto text = [&] { return view->property("typeAheadText").toString(); };
         auto commit = [&](const QString& value) { QInputMethodEvent event; event.setCommitString(value); QCoreApplication::sendEvent(window,&event); };
         auto clear = [&] { QMetaObject::invokeMethod(view,"clearTypeAhead"); };
@@ -4432,15 +4484,33 @@ void SmokeProbe::check() {
             view->forceActiveFocus();
             m_typeAheadStage=1;
             key(Qt::Key_F,Qt::NoModifier,"f");
+            if (largePrefix) {
+                key(Qt::Key_I,Qt::NoModifier,"i");
+                key(Qt::Key_L,Qt::NoModifier,"l");
+            }
             return;
         }
         if (model->property("typeAheadSearching").toBool()) return;
         const auto match=model->property("typeAheadMatch").toString();
         const int cursor=view->property("currentIndex").toInt();
         if (m_typeAheadStage==1) {
-            if (text()!="f" || match!="file2.txt") return;
+            if (text()!=(largePrefix ? "fil" : "f") || match!="file2.txt") return;
             if (projection->rowCount()!=m_expected) { QCoreApplication::exit(113); return; }
             if (cursor!=1 || model->property("selectedCount").toInt()!=1 || !projection->data(projection->index(0,0),projection->roleNames().key("isSelected")).toBool()) { QCoreApplication::exit(113); return; }
+            auto* status = root->findChild<QQuickItem*>("statusLabel");
+            if (!status || !status->isVisible() || !status->property("text").toString().contains(match)
+                || status->property("text").toString().count(text())<2) {
+                qWarning()<<"type-ahead status"<<(status ? status->property("text") : QVariant());
+                QCoreApplication::exit(689); return;
+            }
+            qInfo()<<"PASS type-ahead prefix and match in status bar"<<text()<<match<<projection->rowCount();
+            if (largePrefix) {
+                m_typeAheadStage=10;
+                if (!window->grabWindow().save(m_output+".prefix.png")) {QCoreApplication::exit(690); return;}
+                clear();
+                QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);
+                return;
+            }
             m_typeAheadStage=2;
             key(Qt::Key_F3);
             QMetaObject::invokeMethod(model,"refresh");

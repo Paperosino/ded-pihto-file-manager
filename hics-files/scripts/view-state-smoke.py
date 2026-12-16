@@ -216,6 +216,20 @@ try:
     assert edited['views'][home.as_uri()]['a-future-folder'] == unknown_state
     assert edited['views'][home.as_uri()]['widths'][1] == 184
     run('read', 'read-edited-unknown-document', target=184)
+    # Import more than the real limit with monotonically ordered ages. Force a
+    # real UI write, then open a fresh process against the compacted document.
+    if not a.raw_config:
+        views = edited['views']
+        for index in range(5005):
+            views[f'file:///lru-{index:04}'] = dict(zoom=24, used=index+1)
+        config.write_text(json.dumps(edited))
+        run('write', 'evict-oldest-views', initial=184, target=137)
+        compacted = json.loads(config.read_bytes())['views']
+        assert len(compacted) == 5000, len(compacted)
+        assert not any(f'file:///lru-{index:04}' in compacted for index in range(5))
+        assert 'file:///lru-5004' in compacted and home.as_uri() in compacted
+        run('read', 'read-compacted-views', target=137)
+        print('PASS: 5000 folder LRU limit with protected Home, oldest evicted and newest retained')
     result['status'] = 'passed'
     print('PASS: immediate-exit persistence, new-process UI, schema/version refusal, unknown-field preservation')
 except BaseException as error:
