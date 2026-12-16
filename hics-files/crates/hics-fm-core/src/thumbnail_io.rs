@@ -145,7 +145,10 @@ impl CacheDir {
                 }
                 Ok((
                     name,
-                    u64::try_from(stat.st_size).map_err(|_| invalid("cache.size_overflow"))?,
+                    u64::try_from(stat.st_blocks)
+                        .ok()
+                        .and_then(|b| b.checked_mul(512))
+                        .ok_or_else(|| invalid("cache.size_overflow"))?,
                     stat.st_mtime,
                     stat.st_mtime_nsec,
                 ))
@@ -342,6 +345,21 @@ mod tests {
         CacheDir::open(root, &[], true)?.ok_or_else(|| io::Error::other("missing directory"))
     }
 
+    #[test]
+    fn sparse_cache_usage_counts_allocated_sectors() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let file = std::fs::File::create(root.path().join("sparse"))?;
+        file.set_len(1 << 28)?;
+        let m = file.metadata()?;
+        let entries = directory(root.path())?.entries()?;
+        assert_eq!(
+            entries[0].1,
+            std::os::unix::fs::MetadataExt::blocks(&m) * 512,
+            "sparse allocation"
+        );
+        assert!(entries[0].1 < m.len(), "fixture must be sparse, allocated {}", entries[0].1);
+        Ok(())
+    }
     #[test]
     fn pinned_parent_survives_path_substitution() -> io::Result<()> {
         let root = tempfile::tempdir()?;

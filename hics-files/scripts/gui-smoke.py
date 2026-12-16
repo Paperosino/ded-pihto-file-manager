@@ -876,10 +876,19 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         source = home / "image-a.bmp"
         latest = source.stat()
         assert original_image.st_mtime_ns != latest.st_mtime_ns
+        import sqlite3
+        index = private / "cache/hics-fm/thumbs/index.sqlite3"
+        db = sqlite3.connect(index.as_uri() + "?mode=ro", uri=True)
+        try:
+            expect_equal(db.execute("PRAGMA journal_mode").fetchone(), ("wal",), case=args.output.name)
+            expect_equal(db.execute("PRAGMA quick_check").fetchone(), ("ok",), case=args.output.name)
+        finally:
+            db.close()
+        expect_equal(list(shared.rglob("index.sqlite3*")), [], case=args.output.name)
         for directory, edge, expected in [
             (shared / "normal", 128, original_image),
             (shared / "large", 256, original_image),
-            (private / "cache/hics-files/thumbnail-runtime/large", 256, latest),
+            (private / "cache/hics-fm/thumbs/large", 256, latest),
         ]:
             cached = directory / cache_name(source)
             png = cached.read_bytes()

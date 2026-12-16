@@ -4,6 +4,7 @@ mod cache;
 mod codec;
 mod file;
 pub mod own;
+pub mod thumbs;
 
 /// Failure of a metadata request.
 #[derive(Debug, thiserror::Error)]

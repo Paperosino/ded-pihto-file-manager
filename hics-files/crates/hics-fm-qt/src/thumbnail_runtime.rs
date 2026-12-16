@@ -51,7 +51,7 @@ static ROOTS: LazyLock<Option<(PathBuf, PathBuf)>> = LazyLock::new(|| {
                 .filter(|home| home.is_absolute())
                 .map(|home| home.join(".cache"))
         })?;
-    Some((base.join("thumbnails"), base.join("hics-files/thumbnail-runtime")))
+    Some((base.join("thumbnails"), base.join("hics-fm/thumbs")))
 });
 #[derive(Default)]
 struct RuntimeStats {
@@ -208,17 +208,34 @@ fn prepare_at(
     // Busy or inaccessible disk cache is a direct-decode fallback, never a UI-thread wait.
     // Zero nanoseconds can indicate a coarse timestamp filesystem. Do not persist/reuse there.
     let precise = before.mtime_nsec() != 0 && before.ctime_nsec() != 0;
+    let budget = crate::preferences::thumbnail_budget(config);
+    let touch = || {
+        if let (Some((_, root)), Some(cache)) = (roots, &private) {
+            let path = cache.path_for(SizeClass::Large, uri.as_str());
+            if let Some(name) = path.file_name().and_then(|s| s.to_str()) {
+                if let Err(e) = hics_fm_meta::thumbs::touch(root, name) {
+                    if matches!(e,hics_fm_meta::Error::Io(ref err) if err.raw_os_error()==Some(libc::ENOSPC))
+                    {
+                        report_full("private/index");
+                    }
+                }
+            }
+        }
+    };
     let admit = || {
         private.as_ref().filter(|_| precise).and_then(|cache| {
-            cache_result("private", cache.private_session(DISK_ENTRIES, DISK_BYTES)).flatten()
+            cache_result("private", cache.private_session(1024, budget)).flatten()
         })
     };
     if let Some(session) = admit() {
         let shared = roots.map(|(shared, _)| ThumbnailCache::new(shared));
-        let cached =
-            session.read(SizeClass::Large, uri.as_str(), &meta).ok().flatten().or_else(|| {
-                shared.as_ref()?.read(SizeClass::Large, uri.as_str(), &meta).ok().flatten()
-            });
+        let local = session.read(SizeClass::Large, uri.as_str(), &meta).ok().flatten();
+        if local.is_some() {
+            touch();
+        }
+        let cached = local.or_else(|| {
+            shared.as_ref()?.read(SizeClass::Large, uri.as_str(), &meta).ok().flatten()
+        });
         drop(session); // A sandbox decode must not hold the cross-process admission lock.
         if let Some(bytes) = cached {
             if let Some((stored_identity, width, height)) = runtime_metadata(&bytes) {
@@ -324,9 +341,14 @@ fn prepare_at(
         let _ = session.clear_failure(uri.as_str());
         if let Some(annotated) = annotate_thumbnail(png, &meta, &identity, source.0, source.1) {
             check_current(file, uri, before, cancel, deadline)?;
+            let usage = roots
+                .and_then(|(_, root)| hics_fm_meta::thumbs::recency(root).ok())
+                .unwrap_or_default();
+            let session = session.with_usage(usage);
             if cache_result("private/large", session.replace(SizeClass::Large, &annotated, &meta))
                 .is_some()
             {
+                touch();
                 if let Some(cache) = &shared {
                     publish_shared(cache, SizeClass::Large, &annotated, &meta);
                     let small = normal.unwrap_or(png);

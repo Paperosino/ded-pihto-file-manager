@@ -113,6 +113,7 @@ pub struct PrivateThumbnailSession {
     large: CacheDir,
     fail: CacheDir,
     _lock: File,
+    usage: std::collections::BTreeMap<String, i64>,
     entries: usize,
     bytes: u64,
 }
@@ -136,7 +137,15 @@ impl ThumbnailCache {
         fail.require_private()?;
         let index = root.ensure_child(OsStr::new("managed-v1"))?;
         index.require_private()?;
-        Ok(Some(PrivateThumbnailSession { index, large, fail, _lock: lock, entries, bytes }))
+        Ok(Some(PrivateThumbnailSession {
+            index,
+            large,
+            fail,
+            _lock: lock,
+            usage: Default::default(),
+            entries,
+            bytes,
+        }))
     }
     /// Best-effort shared publication with bounded admission and NOREPLACE, no shared eviction.
     pub fn store_bounded(
@@ -177,6 +186,12 @@ impl ThumbnailCache {
     }
 }
 impl PrivateThumbnailSession {
+    /// Use the private recency index only for ordering. Ownership checks remain mandatory.
+    pub fn with_usage(mut self, usage: std::collections::BTreeMap<String, i64>) -> Self {
+        self.usage = usage;
+        self
+    }
+
     /// Read from pinned private directories; no path returned by cache APIs is reopened.
     pub fn read(
         &self,
@@ -263,7 +278,15 @@ impl PrivateThumbnailSession {
         files.retain(|(_, _, which, entry, _)| {
             !((std::ptr::eq(directory, &self.fail) == *which) && entry == name)
         });
-        files.sort_by_key(|(seconds, nanos, _, _, _)| (*seconds, *nanos));
+        files.sort_by_key(|(seconds, nanos, failure, name, _)| {
+            let modified = i128::from(*seconds) * 1_000_000_000 + i128::from(*nanos);
+            if *failure {
+                return modified;
+            }
+            name.to_str()
+                .and_then(|n| self.usage.get(n))
+                .map_or(modified, |v| modified.max(i128::from(*v)))
+        });
         let mut size = files
             .iter()
             .try_fold(0u64, |sum, (_, _, _, _, bytes)| sum.checked_add(*bytes))
@@ -436,6 +459,28 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn recency_keeps_old_but_hot_raster() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(dir.path().join("cache"));
+        let session = cache.private_session(2, 65536)?.ok_or("cache busy")?;
+        let a = facts("file:///old");
+        let b = facts("file:///new");
+        let c = facts("file:///third");
+        session.replace(SizeClass::Large, &image(&a, "a")?, &a)?;
+        session.replace(SizeClass::Large, &image(&b, "b")?, &b)?;
+        let session = session.with_usage([(thumbnail_name(&a.uri), i64::MAX)].into());
+        session.replace(SizeClass::Large, &image(&c, "c")?, &c)?;
+        for (item, expected) in [(&a, true), (&b, false), (&c, true)] {
+            assert_eq!(
+                session.read(SizeClass::Large, &item.uri, item)?.is_some(),
+                expected,
+                "retention {}",
+                item.uri
+            );
+        }
+        Ok(())
+    }
     #[test]
     fn private_admission_refresh_eviction_and_fail_ttl() -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;

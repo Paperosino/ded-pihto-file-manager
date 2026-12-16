@@ -407,6 +407,18 @@ pub(crate) fn allow_reflink() -> bool {
         .unwrap_or(true)
 }
 
+pub(crate) fn thumbnail_budget(path: Option<&Path>) -> u64 {
+    let value = path
+        .and_then(|p| read(p).ok().flatten())
+        .and_then(|bytes| decode(&bytes).ok())
+        .and_then(|doc| {
+            doc.get("org.hics.files.thumbs.cache_limit_mib")
+                .or_else(|| doc.get("thumbs")?.get("cache_limit_mib"))?
+                .as_integer()
+        });
+    hics_fm_meta::thumbs::budget(value)
+}
+
 /// Called on a preview worker on a cache miss. Never open the user's file in tests.
 pub(crate) fn thumbnail_policy(path: Option<&Path>) -> hics_fm_core::FailPolicy {
     let mut policy = hics_fm_core::FailPolicy::default();
@@ -504,6 +516,18 @@ fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
         return Err(Failure::new(
             "invalid",
             "thumbnail failure lifetime must be an unsigned day count",
+        ));
+    }
+    let namespaced = document.get("org.hics.files.thumbs.cache_limit_mib");
+    let nested = document.get("thumbs").and_then(|table| table.get("cache_limit_mib"));
+    if (namespaced.is_some() && nested.is_some())
+        || namespaced
+            .or(nested)
+            .is_some_and(|item| !item.as_integer().is_some_and(|n| (64..=8192).contains(&n)))
+    {
+        return Err(Failure::new(
+            "invalid",
+            "thumbnail cache budget must be specified once in 64..8192 MiB",
         ));
     }
     if document.get(WRITE_ALL).is_some_and(|v| v.as_bool().is_none()) {
@@ -816,6 +840,25 @@ mod tests {
     use super::*;
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+    #[test]
+    fn thumbnail_budget_validates_both_config_spellings() -> TestResult {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("prefs.toml");
+        for key in ["thumbs.cache_limit_mib", r#""org.hics.files.thumbs.cache_limit_mib""#] {
+            for n in [32, 64, 768, 8192, 9000] {
+                let body = format!("version=1\n{key}={n}\n");
+                let valid = (64..=8192).contains(&n);
+                assert_eq!(decode(body.as_bytes()).is_ok(), valid, "config {body}");
+                std::fs::write(&path, body)?;
+                assert_eq!(
+                    thumbnail_budget(Some(&path)),
+                    if valid { n << 20 } else { 512 << 20 },
+                    "budget {key} {n}"
+                );
+            }
+        }
+        Ok(())
+    }
     #[test]
     fn folder_zoom_preserves_fields_and_respects_inheritance_and_capacity() {
         use hics_fm_core::{FolderKey, ViewState, ViewStore};

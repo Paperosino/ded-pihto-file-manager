@@ -20813,9 +20813,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 432,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "docs/implementation/THUMBNAIL_CACHE.md: Qt preview worker uses XDG_CACHE_HOME/hics-fm/thumbs independently of shared thumbnails."
+   ],
+   "verification_evidence": [
+    "gui-smoke.py gallery with HICS_FM_TEST_THUMBNAILS checks separate private and shared generations, SQLite location and unchanged foreign failure."
+   ]
   },
   {
    "id": "REQ-THM-016",
@@ -20831,18 +20835,26 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 434,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "docs/implementation/THUMBNAIL_CACHE.md: hics-fm-meta/src/thumbs.rs opens the recency index with WAL and synchronous NORMAL under private admission."
+   ],
+   "verification_evidence": [
+    "batches_by_count_and_time_and_recovers_truncated_index queries both PRAGMAs. Gallery reopens the production database read-only and runs quick_check."
+   ]
   },
   {
    "id": "REQ-THM-018",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 435,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "docs/implementation/THUMBNAIL_CACHE.md: preferences.rs validates thumbs.cache_limit_mib and its namespaced spelling. Private admission uses 512 MiB by default and accepts 64..8192. Independent file-count bound remains."
+   ],
+   "verification_evidence": [
+    "thumbnail_budget_validates_both_config_spellings checks 32,64,768,8192,9000. budget_rejects_outliers_and_preserves_endpoints checks defaults."
+   ]
   },
   {
    "id": "REQ-THM-019",
@@ -20858,27 +20870,39 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 437,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "docs/implementation/THUMBNAIL_CACHE.md: thumbs::Batch coalesces recency by hashed name. Commit after 256 distinct names or on first access after five seconds. Pending times participate in replacement."
+   ],
+   "verification_evidence": [
+    "batches_by_count_and_time_and_recovers_truncated_index checks 1000 names with controlled timestamps, 768 persisted before final timed flush. recency_keeps_old_but_hot_raster verifies actual eviction order."
+   ]
   },
   {
    "id": "REQ-THM-021",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 438,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "docs/implementation/THUMBNAIL_CACHE.md: thumbnail_io.rs CacheDir::entries charges allocated sectors times 512 on disk. Incoming size remains an estimate until the next scan."
+   ],
+   "verification_evidence": [
+    "sparse_cache_usage_counts_allocated_sectors compares 256 MiB sparse file charge against independent MetadataExt::blocks."
+   ]
   },
   {
    "id": "REQ-THM-022",
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 439,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "docs/implementation/THUMBNAIL_CACHE.md: thumbs::database rebuilds standalone corrupt SQLite files. Sidecar ambiguity or unavailable database falls back to timestamp ordering without touching shared TMS."
+   ],
+   "verification_evidence": [
+    "batches_by_count_and_time_and_recovers_truncated_index truncates a populated SQLite database to 71 bytes, checks rebuild and unrelated bytes."
+   ]
   },
   {
    "id": "REQ-THM-023",

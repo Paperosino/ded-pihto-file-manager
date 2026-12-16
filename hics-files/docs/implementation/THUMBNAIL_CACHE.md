@@ -91,13 +91,24 @@ Shared entries without the stronger identity are conservatively regenerated.
 `$XDG_CACHE_HOME` (fallback `$HOME/.cache`) is fixed on first runtime use. Shared
 `thumbnails/large` publication uses NOREPLACE and bounded admission, never shared
 entry deletion. Stale shared entries remain untouched. The application-private
-`hics-files/thumbnail-runtime` fallback keeps the same URI-MD5 filenames and can
+`hics-fm/thumbs` fallback keeps the same URI-MD5 filenames and can
 refresh its own stale entries. A nonblocking descriptor lock serializes admission
 across cooperating processes; Busy immediately falls back to source decoding.
-Pinned owner-0700 private directories are limited to 256 success/failure entries
-and 64 MiB together; scans stop at 1024 entries, and oldest filesystem timestamps
-are evicted before publication. This is bounded age-based eviction, not the spec's
-SQLite/LRU index. Shared export independently stops admitting entries at its scan,
+Pinned owner-0700 directories admit up to 1024 success/failure files together.
+The default private raster budget is 512 MiB. Set `thumbs.cache_limit_mib`
+in version 1 TOML (64 through 8192) or use the quoted fully qualified
+`"org.hics.files.thumbs.cache_limit_mib"` spelling. Duplicate settings are invalid.
+Scans charge allocated 512-byte sectors. Admission estimates incoming PNG length
+before publication, so allocation rounding is visible on the next scan.
+SQLite index and ownership markers are outside the raster budget.
+The advisory index stores only hashed names and nanosecond recency, WAL/NORMAL.
+Pending recency participates immediately in eviction, flushing on 256 distinct
+names or the next access after five seconds. The final short batch can be lost on exit.
+Without an index the worker uses modification time. A corrupt standalone index
+is rebuilt under private admission. With ambiguous sidecars the worker leaves
+the database alone. Old cache directories are left untouched.
+The 90% sweep and 30-second cooldown remain open.
+Shared export independently stops admitting entries at its scan,
 entry, or byte limit; other applications' shared writes are outside this budget.
 Failures persist only for unsupported/decode failure, use full source identity and
 a configurable lifetime (30 days by default), and share the private budget. Cancellation, timeouts and cache I/O
