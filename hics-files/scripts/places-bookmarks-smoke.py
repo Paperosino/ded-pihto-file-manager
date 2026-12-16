@@ -20,7 +20,10 @@ parser.add_argument('--reduced', action='store_true')
 parser.add_argument('--xdg', action='store_true', help='Live XDG directories, locale and palette replacement')
 parser.add_argument('--pointer', action='store_true', help='native pointer reorder, Escape cancellation and restart')
 parser.add_argument('--alternate-keys', action='store_true', help='Use Ctrl+Alt+P instead of F9')
+parser.add_argument('--import-places', action='store_true', help='Import GTK/KDE, repeat, reject corrupt XBEL')
 a = parser.parse_args()
+if a.import_places and (a.pointer or a.xdg):
+    parser.error('import requires separate fixtures')
 if a.pointer and a.xdg:
     parser.error('pointer and XDG fixtures are separate')
 
@@ -117,8 +120,26 @@ result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).he
 try:
     saved_id = None
     phases = ('xdg',) if a.xdg else ('pointer-write', 'pointer-read') if a.pointer else ('write', 'read')
+    if a.import_places:
+        phases = ('import', 'import-again', 'import-bad')
+        gtk = config / 'gtk-3.0/bookmarks'
+        kde = output / 'data/user-places.xbel'
+        gtk.parent.mkdir()
+        kde.parent.mkdir(exist_ok=True)
+        gtk.write_text('file:///raw-%FF Метка GTK\n' + uri(home / 'Documents') + '/ Duplicate\n')
+        kde.write_text('<!DOCTYPE xbel><xbel version="1.0"><bookmark href="file:///raw-%FF"><title>Duplicate</title></bookmark>'
+                       '<bookmark href="file:///New%20Folder"><title>Music &amp; Video</title></bookmark>'
+                       '<bookmark href="sftp://user:secret@example.invalid"><title>Secret</title></bookmark></xbel>')
+        original_gtk = gtk.read_bytes()
+        original_kde = kde.read_bytes()
     initial_bookmarks = bookmark_path.read_bytes()
     for phase in phases:
+        if phase == 'import-bad':
+            # A new valid GTK entry must not leak through a failed KDE parse.
+            original_gtk += b'file:///must-not-appear New\n'
+            gtk.write_bytes(original_gtk)
+            original_kde = b'<xbel><bookmark href="file:///truncated">'
+            kde.write_bytes(original_kde)
         completed = subprocess.run([str(binary), '--smoke-test'], env=env | dict(HICS_FM_SMOKE_PLACES=phase,
             HICS_FM_SMOKE_OUTPUT=str(output / phase)), capture_output=True, text=True, timeout=25)
         log = completed.stdout + completed.stderr
@@ -140,6 +161,18 @@ try:
         doc = tomllib.loads(bookmark_path.read_text())
         assert doc['version'] == 1 and doc['future'] == 'preserved'
         rows = sorted(doc['bookmark'], key=lambda row: (row['order'], row['id']))
+        if a.import_places:
+            assert gtk.read_bytes() == original_gtk and kde.read_bytes() == original_kde, phase
+            assert rows[0]['unknown'] == 42 and rows[1]['label'] == 'Documents fixture', phase
+            assert [(r['uri'], r['label']) for r in rows[2:]] == [
+                ('file:///raw-%FF', 'Метка GTK'), ('file:///New%20Folder', 'Music & Video')
+            ], (phase, rows)
+            if phase == 'import':
+                imported = bookmark_path.read_bytes()
+            else:
+                assert bookmark_path.read_bytes() == imported, phase
+            assert inventory(home) == before_inventory, phase
+            continue
         if a.pointer:
             assert [row['id'] for row in rows] == ['fixture-b', 'fixture-a', 'fixture-missing', 'fixture-docs'], rows
             assert rows[0]['order'] < rows[1]['order']

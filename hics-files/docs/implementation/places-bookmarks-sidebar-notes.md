@@ -42,4 +42,28 @@ Authored pure storage tests cover CRUD/order/reload, stable generated ids, unkno
 
 The dedicated `scripts/places-bookmarks-smoke.py` requires a fresh `/var/tmp/dpfm` output and disk-backed binary. It drives actual root controls in two fresh processes and independently inspects TOML/files, snapshots and PNGs. It supports en/ru, narrow and reduced motion. Offscreen Qt input is controlled synthetic input, not physical Wayland evidence. Review each PNG using view_image after functional fixes. No runtime or visual PASS is claimed by this implementation note.
 
-Still partial: spec 15's UDisks, Trash/Recent destinations, imported GTK/KDE bookmarks, tags, smart folders, new-tab/new-window modifiers, folder-source DnD, group hiding and target-path watchers are absent. No placeholders advertise them. Spec 12's adjustable/persisted sidebar width, collapsed/group persistence remain open. Spec 15 §5.2 asks for VFS canonicalize, but the existing VFS has no such API: this slice uses canonical local URI encoding/trailing-slash normalization and does not resolve symlink aliases. These omissions must remain explicit in requirement statuses.
+Still partial: spec 15's UDisks, Trash/Recent destinations, tags, smart folders, new-tab/new-window modifiers, folder-source DnD, group hiding and target-path watchers are absent. No placeholders advertise them. Spec 12's adjustable/persisted sidebar width, collapsed/group persistence remain open. Spec 15 §5.2 asks for VFS canonicalize, but the existing VFS has no such API: this slice uses canonical local URI encoding/trailing-slash normalization and does not resolve symlink aliases. These omissions must remain explicit in requirement statuses.
+
+
+## Importing bookmarks (SRC-044/045)
+
+The download button in Places imports GTK 3 bookmarks followed by top-level
+KDE XBEL bookmarks. It uses XDG_CONFIG_HOME/gtk-3.0/bookmarks and
+XDG_DATA_HOME/user-places.xbel, with the usual home-directory defaults.
+Existing destinations win, then the first imported occurrence wins.
+Local file URI matching preserves non-UTF-8 bytes and ignores trailing slashes.
+Matching does not resolve symlinks. Unsupported virtual entries and remote
+addresses with credentials, query strings or fragments are skipped.
+Remote locations remain subject to the sidebar's existing availability rules.
+
+The sidebar reports added, duplicate and skipped counts. Each input is limited
+to 1 MiB, total candidates to 4096 and the final store to 500 bookmarks.
+A malformed XBEL or invalid GTK encoding stops the whole import before publication.
+The source documents are never edited. Import uses the same exclusive lock,
+version check and atomic TOML replacement as manual edits. No new parser
+version is bundled. quick-xml 0.37.5 is already used by search and storage.
+
+Run scripts/places-bookmarks-smoke.py --import-places with --binary and
+--output. The three fresh processes exercise pointer import, Space to repeat,
+then a malformed KDE file alongside a new GTK entry. The script compares
+the source documents, retained custom TOML fields, labels and raw URIs.

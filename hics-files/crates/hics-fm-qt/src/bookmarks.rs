@@ -2,6 +2,9 @@
 use std::{collections::BTreeSet, fs, io, path::Path};
 use toml_edit::{DocumentMut, Item, Table, value};
 
+#[path = "bookmark_import.rs"]
+mod import;
+
 const MAX_BYTES: usize = 1024 * 1024;
 const MAX_BOOKMARKS: usize = 500;
 
@@ -15,6 +18,7 @@ pub(crate) struct Bookmark {
 }
 
 pub(crate) enum Change {
+    Import,
     Add { uri: String, label: String },
     Rename { id: String, label: String },
     Remove { id: String },
@@ -130,7 +134,7 @@ pub(crate) fn load(path: &Path) -> io::Result<Vec<Bookmark>> {
 
 /// Read the latest document under the application lock, mutate only owned fields,
 /// then atomically publish. Invalid/unknown versions are never repaired implicitly.
-pub(crate) fn change(path: &Path, change: Change) -> io::Result<()> {
+pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> {
     use std::os::unix::fs::OpenOptionsExt;
     let parent = path.parent().ok_or_else(|| invalid("missing bookmark parent"))?;
     fs::create_dir_all(parent)?;
@@ -150,37 +154,56 @@ pub(crate) fn change(path: &Path, change: Change) -> io::Result<()> {
     let rows = entries(&document)?;
     let mut tables =
         document.get("bookmark").and_then(Item::as_array_of_tables).cloned().unwrap_or_default();
+    let mut notice = None;
     match change {
-        Change::Add { uri, label: text } => {
-            if rows.len() >= MAX_BOOKMARKS {
+        Change::Import | Change::Add { .. } => {
+            let importing = matches!(change, Change::Import);
+            let mut candidates = if let Change::Add { uri, label: text } = change {
+                import::Import {
+                    rows: vec![(canonical_uri(&uri)?, label(&text)?.to_owned())],
+                    skipped: 0,
+                }
+            } else {
+                import::read(parent.parent().ok_or_else(|| invalid("missing config root"))?)?
+            };
+            let mut seen: BTreeSet<_> = rows.iter().map(|row| row.uri.clone()).collect();
+            let original = candidates.rows.len();
+            candidates.rows.retain(|(uri, _)| seen.insert(uri.clone()));
+            let added = candidates.rows.len();
+            if seen.len() > MAX_BOOKMARKS {
                 return Err(invalid("bookmark limit exceeded"));
             }
-            let uri = canonical_uri(&uri)?;
-            if rows.iter().any(|row| row.uri == uri) {
+            if importing {
+                notice = Some(format!("{added},{},{}", original - added, candidates.skipped));
+                if added == 0 {
+                    return Ok(notice);
+                }
+            } else if added == 0 {
                 return Err(invalid("bookmark already exists"));
             }
-            let mut table = Table::new();
-            table["id"] = value(hics_fm_ops::OpId::new().map_err(io::Error::other)?.to_string());
-            table["uri"] = value(uri);
-            table["label"] = value(label(&text)?);
-            table["icon"] = value("folder");
-            let order = match rows.last().map_or(0, |row| row.order).checked_add(10) {
-                Some(order) => order,
-                None => {
-                    for (index, row) in rows.iter().enumerate() {
-                        if let Some(existing) = tables
-                            .iter_mut()
-                            .find(|t| t.get("id").and_then(Item::as_str) == Some(row.id.as_str()))
-                        {
-                            existing["order"] =
-                                value(i64::try_from(index).map_err(io::Error::other)? * 10);
-                        }
-                    }
-                    i64::try_from(rows.len()).map_err(io::Error::other)? * 10
-                },
-            };
-            table["order"] = value(order);
-            tables.push(table);
+            let mut order = rows.last().map_or(0, |row| row.order);
+            if order.checked_add(i64::try_from(added).map_err(io::Error::other)? * 10).is_none() {
+                order = 0;
+                for row in &rows {
+                    let existing = tables
+                        .iter_mut()
+                        .find(|t| t.get("id").and_then(Item::as_str) == Some(row.id.as_str()))
+                        .ok_or_else(|| invalid("missing bookmark"))?;
+                    existing["order"] = value(order);
+                    order += 10;
+                }
+            }
+            for (uri, text) in candidates.rows {
+                let mut table = Table::new();
+                table["id"] =
+                    value(hics_fm_ops::OpId::new().map_err(io::Error::other)?.to_string());
+                table["uri"] = value(uri);
+                table["label"] = value(text);
+                table["icon"] = value("folder");
+                order += 10;
+                table["order"] = value(order);
+                tables.push(table);
+            }
         },
         Change::Rename { id, label: text } => {
             let table = tables
@@ -223,7 +246,8 @@ pub(crate) fn change(path: &Path, change: Change) -> io::Result<()> {
         return Err(invalid("bookmark byte limit exceeded"));
     }
     crate::preferences::write_atomic(path, encoded.as_bytes())?;
-    fs::File::open(parent)?.sync_all()
+    fs::File::open(parent)?.sync_all()?;
+    Ok(notice)
 }
 
 #[cfg(test)]

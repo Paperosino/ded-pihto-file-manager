@@ -189,11 +189,40 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         std::fprintf(stderr,"PASS XDG defaults, replace, disable, locale recreation, 74 live Theme role pairs\n");
         p.stage = 30; return;
     }
+    if (p.stage == 80) {
+        if (!ready() || (narrow && !drawer->property("opened").toBool()) || !frameReady()) return;
+        auto* button = sidebar->findChild<QQuickItem*>("importBookmarksButton");
+        if (!button || !button->isVisible()) { fail("missing import action"); return; }
+        p.stage = 81;
+        if (phase == "import-again") {
+            button->forceActiveFocus();
+            key(Qt::Key_Space);
+        } else if (!pointer(button)) fail("import click");
+        return;
+    }
+    if (p.stage == 81) {
+        if (!ready() || !frameReady()) return;
+        if (phase == "import-bad") {
+            if (places->property("error").toString() != "import") { fail("malformed XBEL accepted"); return; }
+        } else {
+            auto* notice = sidebar->findChild<QQuickItem*>("bookmarkImportNotice");
+            const auto counts = places->property("importResult").toString();
+            if (!notice || !notice->isVisible() || notice->property("text").toString().isEmpty()
+                || counts != (phase == "import" ? "2,2,1" : "0,4,1")) { fail("incorrect import counts"); return; }
+        }
+        p.stage = 30;
+        return;
+    }
     if (p.stage == 0) {
         if (!QDir::homePath().startsWith("/var/tmp/dpfm/") || !QFile::exists(QDir::homePath() + "/../places-fixture")) { fail("not a private fixture"); return; }
         if (!ready()) return;
         if (!places->property("error").toString().isEmpty()) { fail("initial places error"); return; }
         if (entry("fixture-missing").isEmpty() || entry("fixture-missing").value("available").toBool()) { fail("missing bookmark was removed or marked available"); return; }
+        if (phase.startsWith("import")) {
+            if (narrow) togglePlacesKey();
+            p.stage = 80;
+            return;
+        }
         if (phase == "pointer-read") {
             if (entry("fixture-b").value("bookmarkIndex").toInt() != 0 || entry("fixture-a").value("bookmarkIndex").toInt() != 1) { fail("pointer restart order/id lost"); return; }
             if (narrow) togglePlacesKey();
@@ -375,7 +404,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
     }
     if (p.stage == 30) {
         if ((narrow && !drawer->property("opened").toBool()) || !frameReady()) return;
-        if (!places->property("error").toString().isEmpty()) { fail("unexpected final places error"); return; }
+        if (phase != "import-bad" && !places->property("error").toString().isEmpty()) { fail("unexpected final places error"); return; }
         const auto rows = entries();
         QFile report(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".json");
         if (!report.open(QIODevice::WriteOnly) || report.write(QJsonDocument(rows).toJson()) < 0) { fail("cannot write oracle snapshot"); return; }

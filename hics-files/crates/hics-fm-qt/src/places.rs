@@ -9,6 +9,7 @@ mod qobject {
     extern "RustQt" {
         #[qobject]
         #[qml_element]
+        #[qproperty(QString, import_result, cxx_name = "importResult", READ, NOTIFY)]
         #[qproperty(QString, entries, READ, NOTIFY)]
         #[qproperty(QString, error, READ, NOTIFY)]
         #[qproperty(QString, watch_error, cxx_name = "watchError", READ, NOTIFY)]
@@ -19,6 +20,9 @@ mod qobject {
         fn initialize(self: Pin<&mut PlacesModel>);
         #[qinvokable]
         fn refresh(self: Pin<&mut PlacesModel>);
+        #[qinvokable]
+        #[cxx_name = "importBookmarks"]
+        fn import_bookmarks(self: Pin<&mut PlacesModel>);
         #[qinvokable]
         #[cxx_name = "addBookmark"]
         fn add_bookmark(self: Pin<&mut PlacesModel>, uri: &QString, label: &QString);
@@ -48,6 +52,7 @@ use tokio_util::sync::CancellationToken;
 /// Qt projection, owned once by the application root rather than each panel.
 #[derive(Default)]
 pub struct PlacesModelRust {
+    import_result: QString,
     entries: QString,
     error: QString,
     watch_error: QString,
@@ -240,6 +245,9 @@ impl qobject::PlacesModel {
         }
         self.as_mut().start(None);
     }
+    fn import_bookmarks(self: Pin<&mut Self>) {
+        self.start(Some(Change::Import));
+    }
     fn add_bookmark(mut self: Pin<&mut Self>, uri: &QString, label: &QString) {
         self.as_mut().start(Some(Change::Add { uri: uri.to_string(), label: label.to_string() }));
     }
@@ -263,6 +271,11 @@ impl qobject::PlacesModel {
         self.as_mut().set_busy(true);
         let qt = self.qt_thread();
         let mutating = change.is_some();
+        let importing = matches!(change, Some(Change::Import));
+        if mutating {
+            self.as_mut().rust_mut().import_result = QString::default();
+            self.as_mut().import_result_changed();
+        }
         let token = self.rust().cancellation.clone().unwrap_or_default();
         runtime.spawn(async move {
             let result = tokio::task::spawn_blocking(move || {
@@ -270,10 +283,11 @@ impl qobject::PlacesModel {
                     return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
                 }
                 let paths = config_paths()?;
-                if let Some(change) = change {
-                    bookmarks::change(&paths[2], change)?;
-                }
-                snapshot(&paths)
+                let notice = match change {
+                    Some(change) => bookmarks::change(&paths[2], change)?,
+                    None => None,
+                };
+                Ok((snapshot(&paths)?, notice))
             })
             .await
             .map_err(io::Error::other)
@@ -281,7 +295,11 @@ impl qobject::PlacesModel {
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 match result {
-                    Ok(entries) => {
+                    Ok((entries, notice)) => {
+                        if let Some(text) = notice {
+                            model.as_mut().rust_mut().import_result = QString::from(&text);
+                            model.as_mut().import_result_changed();
+                        }
                         model.as_mut().set_entries(QString::from(&entries));
                         if mutating || !model.rust().mutation_error {
                             model.as_mut().rust_mut().mutation_error = false;
@@ -294,7 +312,11 @@ impl qobject::PlacesModel {
                         if mutating {
                             model.as_mut().rust_mut().mutation_error = true;
                         }
-                        model.as_mut().set_error(QString::from("request"));
+                        model.as_mut().set_error(QString::from(if importing {
+                            "import"
+                        } else {
+                            "request"
+                        }));
                     },
                 }
                 model.as_mut().set_ready(true);

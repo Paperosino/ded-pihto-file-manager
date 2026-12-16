@@ -3941,6 +3941,19 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ṕĺáĉéš··</translation>
         </message>
         <message>
+            <source>Import bookmarks from GTK and KDE</source>
+            <translation>Ĥíĉš Fíĺéš: Ímṕóŕţ ƀóóķmáŕķš ƒŕóm ĜŢĶ áńđ ĶĐÉ···········</translation>
+        </message>
+        <message>
+            <source>Imported: %1 · Duplicates: %2 · Skipped: %3</source>
+            <extracomment>%1 new bookmarks, %2 duplicates, %3 unsupported entries.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ímṕóŕţéđ: %1 · Đúṕĺíĉáţéš: %2 · Šķíṕṕéđ: %3···············</translation>
+        </message>
+        <message>
+            <source>Import failed. Check GTK and KDE bookmarks and the 500 bookmark limit.</source>
+            <translation>Ĥíĉš Fíĺéš: Ímṕóŕţ ƒáíĺéđ. Ĉĥéĉķ ĜŢĶ áńđ ĶĐÉ ƀóóķmáŕķš áńđ ţĥé 500 ƀóóķmáŕķ ĺímíţ.························</translation>
+        </message>
+        <message>
             <source>Refresh places</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéƒŕéšĥ ṕĺáĉéš····</translation>
         </message>

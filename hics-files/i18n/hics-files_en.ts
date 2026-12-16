@@ -3907,6 +3907,19 @@ Details: %2</translation>
             <translation>Places</translation>
         </message>
         <message>
+            <source>Import bookmarks from GTK and KDE</source>
+            <translation>Import bookmarks from GTK and KDE</translation>
+        </message>
+        <message>
+            <source>Imported: %1 · Duplicates: %2 · Skipped: %3</source>
+            <extracomment>%1 new bookmarks, %2 duplicates, %3 unsupported entries.</extracomment>
+            <translation>Imported: %1 · Duplicates: %2 · Skipped: %3</translation>
+        </message>
+        <message>
+            <source>Import failed. Check GTK and KDE bookmarks and the 500 bookmark limit.</source>
+            <translation>Import failed. Check GTK and KDE bookmarks and the 500 bookmark limit.</translation>
+        </message>
+        <message>
             <source>Refresh places</source>
             <translation>Refresh places</translation>
         </message>

@@ -133,8 +133,17 @@ Rectangle {
         spacing: Theme.spaceS
         RowLayout {
             Layout.fillWidth: true
+            spacing: 0
             Label { Layout.fillWidth: true; text: qsTr("Places"); color: Theme.mOnSurface; font.bold: true; elide: Text.ElideRight }
             ToolbarButton { objectName: "addBookmarkButton"; text: qsTr("Add bookmark"); symbol: "bookmark_add"; compact: true; enabled: sidebar.places.ready && !sidebar.places.busy && sidebar.currentLocation.length > 0; onClicked: sidebar.addCurrent() }
+            ToolbarButton {
+                objectName: "importBookmarksButton"
+                text: qsTr("Import bookmarks from GTK and KDE")
+                symbol: "download"
+                compact: true
+                enabled: sidebar.places.ready && !sidebar.places.busy
+                onClicked: sidebar.places.importBookmarks()
+            }
             ToolbarButton { objectName: "refreshPlacesButton"; text: qsTr("Refresh places"); symbol: "refresh"; compact: true; enabled: !sidebar.places.busy; onClicked: sidebar.places.refresh() }
         }
         TextField {
@@ -158,7 +167,21 @@ Rectangle {
             Keys.onDownPressed: { destinations.currentIndex = Math.min(rows.count - 1, Math.max(0, destinations.currentIndex)); destinations.forceActiveFocus() }
         }
         Label { Layout.fillWidth: true; visible: sidebar.places.busy; text: qsTr("Updating places…"); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
-        Label { Layout.fillWidth: true; visible: sidebar.places.error.length > 0; text: qsTr("Could not update places. Check bookmarks.toml and retry. Your saved bookmarks were not removed."); color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
+        Label {
+            objectName: "bookmarkImportNotice"
+            Layout.fillWidth: true
+            visible: text.length > 0
+            color: Theme.mOnSurfaceVariant
+            font.pointSize: Theme.bodySmallPointSize
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.AlertMessage
+            text: {
+                const counts = sidebar.places.importResult.split(",")
+                //: %1 new bookmarks, %2 duplicates, %3 unsupported entries.
+                return counts.length === 3 ? qsTr("Imported: %1 · Duplicates: %2 · Skipped: %3").arg(counts[0]).arg(counts[1]).arg(counts[2]) : ""
+            }
+        }
+        Label { Layout.fillWidth: true; visible: sidebar.places.error.length > 0; text: sidebar.places.error === "import" ? qsTr("Import failed. Check GTK and KDE bookmarks and the 500 bookmark limit.") : qsTr("Could not update places. Check bookmarks.toml and retry. Your saved bookmarks were not removed."); color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
         Label { Layout.fillWidth: true; visible: sidebar.places.watchError.length > 0; text: qsTr("Automatic updates are unavailable. Use Refresh places."); color: Theme.error; wrapMode: Text.Wrap }
         Label { id: unavailable; Layout.fillWidth: true; visible: text.length > 0; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }
         ToolbarButton {

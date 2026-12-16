@@ -3941,6 +3941,19 @@ Details: %2</source>
             <translation>Места</translation>
         </message>
         <message>
+            <source>Import bookmarks from GTK and KDE</source>
+            <translation>Импортировать закладки из GTK и KDE</translation>
+        </message>
+        <message>
+            <source>Imported: %1 · Duplicates: %2 · Skipped: %3</source>
+            <extracomment>%1 new bookmarks, %2 duplicates, %3 unsupported entries.</extracomment>
+            <translation>Добавлено: %1 · Дубликатов: %2 · Пропущено: %3</translation>
+        </message>
+        <message>
+            <source>Import failed. Check GTK and KDE bookmarks and the 500 bookmark limit.</source>
+            <translation>Не удалось импортировать. Проверьте закладки GTK и KDE и лимит в 500 закладок.</translation>
+        </message>
+        <message>
             <source>Refresh places</source>
             <translation>Обновить места</translation>
         </message>
