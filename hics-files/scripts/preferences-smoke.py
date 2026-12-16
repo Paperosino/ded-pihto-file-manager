@@ -27,6 +27,22 @@ home.mkdir()
 config = output/'config/hics-fm/config.toml'
 config.parent.mkdir(parents=True)
 config.write_text('# preserve my comment\nversion = 1\n[view]\nsingle_click_open = false\n[future]\noption = "untouched"\n')
+# An XDG override must never redirect shell writes into the fallback HOME tree.
+shell_dirs = (output/'state/hics', output/'config/hics', output/'config/hypr/scheme',
+              home/'.config/hics', home/'.config/hypr/scheme', home/'.local/state/hics')
+for folder in shell_dirs:
+    folder.mkdir(parents=True)
+    name = 'current.lua' if folder.name == 'scheme' else 'scheme.json'
+    (folder/name).write_text('-- private marker\n' if name.endswith('.lua') else '{}\n')
+
+
+def shell_snapshot():
+    return {path: (path.lstat().st_ino, path.lstat().st_ctime_ns, path.lstat().st_mode,
+                   path.read_bytes() if path.is_file() and not path.is_symlink() else None)
+            for folder in shell_dirs for path in [folder, *folder.rglob('*')]}
+
+
+original_shell = shell_snapshot()
 binary = a.binary.resolve(strict=True)
 env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(output/'config'),
            XDG_STATE_HOME=str(output/'state'), XDG_DATA_HOME=str(output/'data'),
@@ -49,6 +65,8 @@ def run(phase, expected, label=None, error=""):
         environment['HICS_FM_SMOKE_NARROW'] = '1'
     with (output/(label+'.log')).open('w') as log:
         completed = subprocess.run([str(binary), '--smoke-test'], env=environment, stdout=log, stderr=log, timeout=18)
+    if shell_snapshot() != original_shell or (home/'.config/hics-fm').exists():
+        raise SystemExit(f'{label}: preferences touched the shell or ignored XDG_CONFIG_HOME')
     text = (output/(label+'.log')).read_text()
     assert completed.returncode == 0, (phase, completed.returncode, text[-3000:])
     assert 'PASS: preferences '+phase+' through real menu and shared split views' in text, text

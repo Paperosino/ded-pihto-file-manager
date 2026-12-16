@@ -203,6 +203,7 @@ assert!(false, r#"message with a comma, and brackets )"#);
 
     def test_qml_embedding_ignores_mentions_comments_and_other_resources(self):
         cases = [
+            ('format!("Undo {id:?} rejected {file:#?}");', ".rs"),
             ('format!("SKIPPED {test}: {reason}"); format!("Field{index}\\0value");', ".rs"),
             ("let quote = '\"'; const NAME: &str = \"FileView.qml\";", ".rs"),
             ('/// FileView.qml translates these catalogs.\nconst RU: &str = include_str!("ru.ts");', ".rs"),
@@ -234,6 +235,47 @@ assert!(false, r#"message with a comma, and brackets )"#);
         with patch.object(audit.subprocess, "run", side_effect=responses) as run, contextlib.redirect_stdout(stream):
             measured = audit.measure_suite()
         return measured, run, stream.getvalue()
+
+    def test_standalone_integration_does_not_depend_on_shell_or_x11(self):
+        for file, fragment, rule in [
+            ("drive.rs", 'Command::new("/usr/bin/mount")', "042"),
+            ("drive.cpp", 'QProcess::execute(QStringLiteral("mount"), args)', "042"),
+            ("view.cpp", 'XOpenDisplay(nullptr)', "126"),
+            ("app.cpp", 'atom("_NET_WM_STATE")', "126"),
+            ("D.qml", 'x: parent.mapToGlobal(0,0).x', "124"),
+            ("D.qml", 'import qs.services', "169"),
+            ("D.qml", 'import Quickshell.Io', "169"),
+        ]:
+            with self.subTest(fragment=fragment):
+                errors = audit.process_policy(Path(file), fragment)
+                self.assertIn("REQ-INT-" + rule, str(errors))
+        self.assertEqual(audit.process_policy(Path("D.qml"), 'import Hics.Files 1.0'), [])
+        self.assertEqual(audit.process_policy(Path("nfs.rs"), 'format!("mount --mkdir {args}")'), [])
+
+    def test_model_role_access_is_bounded_to_cached_calls(self):
+        header = "int count() const { return static_cast<int>(m_rows.size()); }"
+        body = "const auto& row=m_rows.at(index.row()); return row.name;"
+        self.assertEqual(audit.model_access_problems(body, header, ""), [])
+        for extra in ["bridge.fetch(row);", "readFile(row);", "q.read(row);"]:
+            with self.subTest(extra=extra):
+                self.assertTrue(audit.model_access_problems(body + extra, header, ""))
+        self.assertTrue(audit.model_access_problems(body, "int count() const;", ""))
+        self.assertTrue(audit.model_access_problems(body, header, "QSortFilterProxyModel proxy;"))
+
+    def test_diagnostics_cannot_be_traded_between_files(self):
+        problems = audit.assertion_regressions({"a": 0, "b": 2, "c": 1}, {"a": 3, "b": 1})
+        self.assertEqual([p.split(":")[0] for p in problems], ["b", "c"])
+        self.assertEqual(audit.assertion_regressions({"a": 2}, {"a": 3}), [])
+
+    def test_first_failed_invariant_survives_large_output(self):
+        log = ("failures:\n\n---- undo stdout ----\nexpected original, got replacement\n"
+               "---- copy stdout ----\nexpected 12 bytes, got 3\n" + "x" * 80000 + "final summary")
+        measured, _, output = self.measure([subprocess.CompletedProcess([], 0, "", ""),
+                                            subprocess.CompletedProcess([], 101, log, "failed")])
+        self.assertIsNone(measured)
+        for marker in ["expected original", "expected 12 bytes", "final summary"]:
+            self.assertIn(marker, output)
+        self.assertLess(len(output), 12000)
 
     def test_prebuild_failure_stops_before_tests(self):
         measured, run, output = self.measure([subprocess.CompletedProcess([], 101, "", "compile failed")])

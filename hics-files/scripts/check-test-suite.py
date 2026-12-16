@@ -182,21 +182,23 @@ def bare_assertions(text: str):
                 break
 
 
+def assertion_regressions(counts, baseline):
+    return [f"{path}: {count} assertions without context, previous limit {baseline.get(path, 0)}"
+            for path, count in sorted(counts.items()) if count > baseline.get(path, 0)]
+
+
 def check_assertion_messages() -> list[str]:
-    """REQ-TEST-006: lexical debt inventory, not a proof of diagnostic quality."""
-    problems: list[str] = []
-    count = 0
+    """Inventory legacy assertions without letting one file offset regressions in another."""
+    baseline = tomllib.loads((ROOT / "tooling/assertion-debt.toml").read_text())
+    counts = {}
     for path in rust_files():
         text = path.read_text(encoding="utf-8", errors="replace")
-        if not is_test_code(path, text):
-            continue
-        for number in bare_assertions(text):
-            count += 1
-            if count <= 5:
-                problems.append(f"{path.relative_to(ROOT)}:{number}")
-    if count:
-        problems.append(f"{count} bare assertions in total")
-    return problems
+        if is_test_code(path, text):
+            lines = list(bare_assertions(text))
+            if lines:
+                counts[str(path.relative_to(ROOT))] = len(lines)
+    print(f"INFO REQ-TEST-006 {sum(counts.values())} bare assertions in {len(counts)} files")
+    return assertion_regressions(counts, baseline)
 
 
 def check_contrast() -> list[str]:
@@ -359,11 +361,16 @@ def source_contract(path: pathlib.Path, text: str) -> list[str]:
 
 def process_policy(path: pathlib.Path, source: str) -> list[str]:
     banned = {
+        "REQ-INT-042": r"""(?:Command::new|QProcess::(?:execute|startDetached)|\.start|execl?p?)\s*\(\s*(?:QStringLiteral\(\s*)?["'](?:/[^"']*/)?mount["']""",
+        "REQ-INT-126": r"(?i)\b(?:xdnd\w*|_NET_WM_\w*|xcb_\w+|XOpenDisplay|QX11\w*|X11/Xlib)\b",
+        "REQ-INT-169": r"(?m)^\s*(?:import\s+(?:qs(?:\.|\s|$)|Quickshell\b)|#include\s*[<\"]quickshell/)",
         "REQ-KBD-086": r"\b(?:GlobalShortcuts|KGlobalAccel|XGrabKey|GrabAccelerator|QHotkey|global_shortcuts)\b",
         "REQ-KBD-087": r"\bApplicationShortcut\b",
         "REQ-I18N-035": r"\bsetlocale\s*\(",
         "REQ-VFS-031": r"\b(?:IORING_SETUP_SQPOLL|setup_sqpoll|io_uring_setup_sqpoll)\b",
     }
+    if path.suffix == ".qml":
+        banned["REQ-INT-124"] = r"\b(?:mapFromGlobal|mapToGlobal|globalPosition)\s*\(|\bScreen\.(?:virtualX|virtualY|desktopAvailableWidth|desktopAvailableHeight)\b"
     if path.name in {"FolderTree.qml", "FileView.qml", "ColumnsView.qml", "GalleryView.qml", "FileDelegate.qml"}:
         banned["REQ-SEL-017"] = r"\b(?:PrimarySelection|pastePrimary)\b"
     return [f"{path}: {rule} forbidden call or flag: {hit[0]}"
@@ -374,8 +381,24 @@ def check_process_policy() -> list[str]:
     sources = [*rust_files(), *sorted((ROOT / "qml").rglob("*.qml"))]
     for suffix in ("*.cpp", "*.h", "*.inc", "*.c"):
         sources.extend(CRATES.rglob(suffix))
+        sources.extend((ROOT / "native").rglob(suffix))
     return [problem for path in sources
             for problem in process_policy(path.relative_to(ROOT), path.read_text(encoding="utf-8"))]
+
+
+def model_access_problems(data: str, header: str, sorting: str) -> list[str]:
+    """Fail closed on new calls in the per-role read path until they are reviewed."""
+    allowed = {"if", "switch", "index.isValid", "index.column", "index.row", "count",
+               "m_rows.at", "QVariant::fromValue", "QString", "QString::number"}
+    calls = set(re.findall(r"([a-zA-Z_][\w.:]*)\s*\(", data))
+    problems = []
+    if not data or "m_rows.at" not in calls or calls - allowed:
+        problems.append(f"PERF-014 uncached data() call or missing row access: {sorted(calls - allowed)}")
+    if not re.search(r"int\s+count\(\)\s*const\s*\{\s*return static_cast<int>\(m_rows.size\(\)\);\s*\}", header):
+        problems.append("PERF-014 recheck data() count helper for FFI and IO")
+    if "QSortFilterProxyModel" in sorting:
+        problems.append("PERF-013 folder sorting must remain in Rust")
+    return problems
 
 
 def check_folder_contract() -> list[str]:
@@ -388,6 +411,11 @@ def check_folder_contract() -> list[str]:
     data = source.partition("QVariant FolderModelShim::data(")[2].partition("\n}")[0]
     if not data or re.search(r"\b(?:QFile|QDir|QFileInfo|rust|stat|open|read|system|QProcess)\b", data):
         problems.append("UI-103 data() must read cached row fields only")
+    header = strip_comments(path.with_suffix(".h").read_text())
+    cpp = path.parent
+    sorting = "\n".join(strip_comments(p.read_text()) for p in cpp.rglob("*")
+                        if p.suffix in {".h", ".hpp", ".cpp", ".cc"} and p.is_file())
+    problems.extend(model_access_problems(data.partition("{")[2], header, sorting))
     return problems
 
 
@@ -470,7 +498,7 @@ def embeds_qml(text: str, suffix: str) -> bool:
             # Rust escaped newlines/quotes do not change whether this is QML.
             token = token.replace('\\n', '\n').replace('\\"', '"')
             if re.search(r"(?:^|\n)\s*import\s+[A-Z][\w.]*", token) or re.search(
-                    r"(?:^|\n)\s*[A-Z][\w.]*\s*\{\s*(?:\}|(?:property\s+\w+\s+)?\w+\s*:)", token):
+                    r"(?:^|\n)\s*[A-Z][\w.]*\s*\{\s*(?:\}|(?:property\s+\w+\s+)?\w+\s*:(?!#?\?\}))", token):
                 return True
         tokens.append((token, is_string))
     for index, token in enumerate(tokens):
@@ -702,6 +730,24 @@ def unexpected_skips(log: str, count: int) -> str:
     return ""
 
 
+def failure_excerpt(log: str) -> str:
+    """Preserve early failures even when later test output fills the log tail."""
+    if len(log) <= 2000:
+        return log
+    blocks = []
+    section = False
+    for marker in re.finditer(r"(?m)^(?:failures:|successes:|---- .+? stdout ----)$", log):
+        if marker[0] in ("failures:", "successes:"):
+            section = marker[0] == "failures:"
+        elif section and marker.start() < len(log) - 2000:
+            body = log[marker.end():marker.end() + 4096]
+            detail = re.split(r"(?m)^(?:---- |failures:|successes:|test result:)", body, maxsplit=1)[0]
+            blocks.append(marker[0] + detail.rstrip())
+            if len(blocks) == 12:
+                break
+    return "\n".join(blocks + [log[-2000:]])
+
+
 def measure_suite() -> tuple[int, float] | None:
     """Measure prebuild separately; retain all cargo-test wall time in the budget."""
     command = ["cargo", "test", "--workspace", "--locked", "--offline"]
@@ -723,7 +769,7 @@ def measure_suite() -> tuple[int, float] | None:
     print(f"INFO REQ-TEST-002 cargo test wall time {elapsed:.1f} s (includes any rebuild)")
     if result.returncode:
         print(f"FAIL REQ-TEST-002 cargo test rc={result.returncode}: {result.stderr[-2000:]}")
-        print(result.stdout[-2000:])
+        print(failure_excerpt(result.stdout))
         return None
     try:
         passed, skipped, failed = summarize(result.stdout)
@@ -770,7 +816,7 @@ def main() -> int:
         ("REQ-TEST-009 skips are counted", check_skip_reporting),
         ("REQ-TEST-053 VFS extensions", check_vfs_contracts),
         ("REQ-TEST-044/065 worker waits", check_integration_waits),
-        ("REQ-TEST-006 assertion messages", check_assertion_messages),
+        ("REQ-TEST-006 no increase by file", check_assertion_messages),
         ("QA-03 contrast (VIS-025/026)", check_contrast),
         ("no silently discarded writes", check_discarded_writes),
         ("REQ-META-031 no owned handles in metadata", check_meta_types),
@@ -787,10 +833,7 @@ def main() -> int:
     failed = False
     for name, check in checks:
         problems = check()
-        if problems and (
-            name.startswith("REQ-TEST-006")
-            or name.startswith("probes have")
-        ):
+        if problems and name.startswith("probes have"):
             # Reported, not enforced: the debt is real and the count is the honest measure.
             print(f"INFO {name}: {problems[-1]}")
             for problem in problems[:-1]:

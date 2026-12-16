@@ -204,6 +204,51 @@ pub async fn forget(address: &str, user: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(feature = "native-sftp")]
+    #[tokio::test]
+    async fn ssh_changed_key_cannot_be_approved_over_existing_trust()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        use keys::ssh_key::public::{Ed25519PublicKey, KeyData};
+        use russh::client::Handler;
+        let key = |n| keys::PublicKey::new(KeyData::Ed25519(Ed25519PublicKey([n; 32])), "");
+        let original = key(1);
+        let replacement = key(2);
+        let fingerprint = replacement.fingerprint(keys::HashAlg::Sha256).to_string();
+        let lease = crate::admission::HostLease::reserve(&Url::parse("sftp://identity.test/")?)?;
+        let mut handler = KnownHost {
+            _parent: None,
+            _transport: lease.ssh()?,
+            known: vec![original.clone()],
+            choice: Some(CertificateChoice::new(fingerprint.clone(), false)),
+            seen: Arc::default(),
+        };
+        assert!(
+            !handler.check_server_key(&replacement).await?,
+            "explicit first-use approval overrode a known different SSH key"
+        );
+        assert!(handler.seen.get().is_none(), "rejected key was pinned");
+        assert!(handler.check_server_key(&original).await?, "known SSH key rejected");
+        handler.known.push(replacement.clone());
+        assert!(
+            !handler.check_server_key(&replacement).await?,
+            "reconnect silently changed a key within an established session"
+        );
+        handler.known.clear();
+        handler.seen = Arc::default();
+        let prompt = CertificateChoice::default();
+        handler.choice = Some(prompt.clone());
+        assert!(
+            !handler.check_server_key(&replacement).await?,
+            "first contact accepted an SSH key without confirmation"
+        );
+        assert_eq!(prompt.fingerprint(), Some(fingerprint.as_str()), "first contact fingerprint");
+        handler.choice = Some(CertificateChoice::new(fingerprint, false));
+        assert!(
+            handler.check_server_key(&replacement).await?,
+            "the explicitly confirmed first-use fingerprint was rejected"
+        );
+        Ok(())
+    }
     #[test]
     #[cfg(feature = "native-sftp")]
     fn ssh_negotiation_excludes_legacy_algorithms() {

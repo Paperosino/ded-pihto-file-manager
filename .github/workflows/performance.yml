@@ -1,4 +1,4 @@
-name: T7 warm CPU budgets
+name: T7 warm CPU and command palette budgets
 on:
   workflow_dispatch:
   push:
@@ -6,6 +6,10 @@ on:
     paths:
       - 'hics-files/crates/hics-fm-core/**'
       - 'hics-files/scripts/*perf*'
+      - 'hics-files/crates/hics-fm-qt/**'
+      - 'hics-files/qml/**'
+      - 'hics-files/scripts/test-command-palette.sh'
+      - 'hics-files/scripts/gui-smoke.py'
       - 'hics-files/perf-allowlist.toml'
       - '.github/workflows/performance.yml'
 permissions:
@@ -36,4 +40,30 @@ jobs:
         with:
           name: warm-t7
           path: ${{ runner.temp }}/t7.json
+          if-no-files-found: error
+
+  palette:
+    needs: compare
+    if: always() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled()
+    runs-on: [self-hosted, linux, x64, hics-performance]
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: hics-files
+    env:
+      TMPDIR: /var/tmp/dpfm/tmp
+      CARGO_TARGET_DIR: /var/tmp/dpfm/target-perf
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p "$TMPDIR"
+          cargo build --offline --locked -p hics-fm-app
+          bash scripts/test-command-palette.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$RUNNER_TEMP/palette" benchmark
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: palette-500
+          path: ${{ runner.temp }}/palette/*.log
           if-no-files-found: error

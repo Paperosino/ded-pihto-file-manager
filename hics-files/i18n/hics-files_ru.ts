@@ -596,6 +596,14 @@
     <context>
         <name>FileDelegate</name>
         <message>
+            <source>Link target: %1</source>
+            <translation>Цель ссылки: %1</translation>
+        </message>
+        <message>
+            <source>Owner: %1</source>
+            <translation>Владелец: %1</translation>
+        </message>
+        <message>
             <source>On disk: %1</source>
             <translation>Занято на диске: %1</translation>
         </message>
@@ -1067,6 +1075,42 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Already at default size</source>
+            <translation>Уже установлен стандартный размер</translation>
+        </message>
+        <message>
+            <source>Minimum icon size</source>
+            <translation>Достигнут минимальный размер значков</translation>
+        </message>
+        <message>
+            <source>Maximum icon size</source>
+            <translation>Достигнут максимальный размер значков</translation>
+        </message>
+        <message>
+            <source>No later folder</source>
+            <translation>Нет следующей папки</translation>
+        </message>
+        <message>
+            <source>No earlier folder</source>
+            <translation>Нет предыдущей папки</translation>
+        </message>
+        <message>
+            <source>Wait for the current operation to finish</source>
+            <translation>Дождитесь завершения текущей операции</translation>
+        </message>
+        <message>
+            <source>Copy name</source>
+            <translation>Копировать имя</translation>
+        </message>
+        <message>
+            <source>Copy path</source>
+            <translation>Копировать путь</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <translation>Вырезать</translation>
+        </message>
         <message>
             <source>Select by pattern…</source>
             <translation>Выделить по шаблону…</translation>

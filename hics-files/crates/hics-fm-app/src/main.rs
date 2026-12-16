@@ -6,6 +6,12 @@ use std::{
     process::ExitCode,
 };
 fn main() -> ExitCode {
+    // Refuse privileged GUI and worker entry points before any runtime or user files.
+    let uid = rustix::process::getuid();
+    if uid.is_root() || uid != rustix::process::geteuid() {
+        let _ = writeln!(io::stderr().lock(), "HICS Files requires an unprivileged user session");
+        return ExitCode::FAILURE;
+    }
     if let Err(release) = hics_fm_vfs::check_linux_release() {
         let _ = writeln!(
             io::stderr().lock(),

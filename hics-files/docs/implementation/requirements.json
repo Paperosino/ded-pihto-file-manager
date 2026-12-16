@@ -98,9 +98,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 171,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileDelegate publishes a single comma-separated description for a row including displayed optional metadata."
+   ],
+   "verification_evidence": [
+    "scripts/test-accessible-rows.sh, QT_ACCESSIBILITY=1, English and Russian offscreen Qt interfaces. The row check rejects multiple sentences while allowing dots in numeric dates."
+   ]
   },
   {
    "id": "REQ-A11Y-011",
@@ -142,9 +146,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 189,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Filtered Details rows are removed from the model projection used by the accessible view."
+   ],
+   "verification_evidence": [
+    "scripts/test-accessible-rows.sh, QT_ACCESSIBILITY=1, English and Russian offscreen Qt interfaces. A real filter reduces the accessible row set to file2.txt. Clearing it restores the original three names with exactly one focused row."
+   ]
   },
   {
    "id": "REQ-A11Y-015",
@@ -201,9 +209,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 231,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The accessible description uses Format.dataSizeText. Exact byte counts remain in the technical tooltip and properties."
+   ],
+   "verification_evidence": [
+    "scripts/test-accessible-rows.sh, QT_ACCESSIBILITY=1, English and Russian offscreen Qt interfaces. A 1,234,567-byte generated file is announced as 1.23 MB or 1,23 МБ. The test checks the rounded unit and rejects the unrounded digit sequence."
+   ]
   },
   {
    "id": "REQ-A11Y-021",
@@ -219,9 +231,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 233,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileDelegate uses localized typeDescription and translated kind fallback instead of a raw MIME string."
+   ],
+   "verification_evidence": [
+    "scripts/test-accessible-rows.sh, QT_ACCESSIBILITY=1, English and Russian offscreen Qt interfaces. The folder label follows locale. Both file descriptions are checked for a nonempty kind without MIME slashes and a localized modification label."
+   ]
   },
   {
    "id": "REQ-A11Y-023",
@@ -406,9 +422,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 351,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/workspace-acceptance.sh runs the accessible row check with QT_ACCESSIBILITY=1. The probe fails on missing toolbar button roles, unnamed actions or missing ListItem roles."
+   ],
+   "verification_evidence": [
+    "scripts/test-accessible-rows.sh, QT_ACCESSIBILITY=1, English and Russian offscreen Qt interfaces. Checks copy, paste, properties, rows and view roles. This checks Qt interfaces, not an external Orca session or every screen."
+   ]
   },
   {
    "id": "REQ-A11Y-042",
@@ -3630,9 +3650,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1093,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Separated the command palette functional test from its timing gate. Reference network measurements run in their own job on hics-performance, serialized with other benchmark jobs."
+   ],
+   "verification_evidence": [
+    "Parsed the GitHub workflow definitions with yaml-cpp and verified runs-on for compare, palette and reference. No remote runner execution claimed."
+   ]
   },
   {
    "id": "REQ-ENG-137",
@@ -5523,9 +5547,13 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 100,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Storage uses UDisks2 Filesystem.Mount over D-Bus. shares/nfs.rs displays a manual plan only. The process policy rejects literal mount command launches."
+   ],
+   "verification_evidence": [
+    "Reviewed storage command sites and ran test_standalone_integration_does_not_depend_on_shell_or_x11 against mount literals, display-only text and the full source scanner."
+   ]
   },
   {
    "id": "REQ-INT-043",
@@ -5764,9 +5792,13 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 149,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Dialogs use parent geometry and Qt Quick overlay coordinates. The QML process audit rejects global position mapping and virtual-screen placement."
+   ],
+   "verification_evidence": [
+    "Reviewed dialog anchors and ran real quick preview focus and narrow palette probes. Negative test covers global coordinate positioning."
+   ]
   },
   {
    "id": "REQ-INT-125",
@@ -5782,9 +5814,13 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 151,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "No X11-specific window property or XDND dependency. Source checks reject XOpenDisplay, XCB calls, XDND and EWMH hints."
+   ],
+   "verification_evidence": [
+    "scripts/test-standalone.sh with private headless Weston 15.0.1 and separate HOME/XDG directories. No DISPLAY or X11 connection supplied. The actual Wayland app opened a folder, sorted and captured a frame."
+   ]
   },
   {
    "id": "REQ-INT-127",
@@ -5951,9 +5987,13 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 187,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The runtime palette reader watches state/hics/scheme.json without writes. Settings and backups are kept in the application directory."
+   ],
+   "verification_evidence": [
+    "scripts/preferences-smoke.py validates sentinel content, inode, ctime, mode and inventory after each process. Protected both XDG and fallback hics and hypr/scheme directories during save, reload, malformed configuration repair and failure."
+   ]
   },
   {
    "id": "REQ-INT-160",
@@ -5987,9 +6027,13 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 201,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Application and bundled QML work with built-in M3 tokens when the external scheme is missing."
+   ],
+   "verification_evidence": [
+    "scripts/test-standalone.sh with private headless Weston 15.0.1 and separate HOME/XDG directories. --standalone launched and sorted without a shell scheme or session bus. Pixel (580,550) in the private Wayland frame matched Theme.mSurface #191114."
+   ]
   },
   {
    "id": "REQ-INT-164",
@@ -6032,18 +6076,26 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 206,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Settings and view state are written under XDG_CONFIG_HOME/hics-fm. Shell files are read-only inputs."
+   ],
+   "verification_evidence": [
+    "scripts/preferences-smoke.py validates sentinel content, inode, ctime, mode and inventory after each process. The test confirms config.toml and backup under the override, no HOME/.config/hics-fm fallthrough, and no shell changes."
+   ]
   },
   {
    "id": "REQ-INT-169",
    "source": "docs/spec/18-system-integration.md",
    "line": 207,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "QML is packaged as Hics.Files and Hics.Blobs without private shell module imports. Added a check for qs.* and Quickshell dependencies."
+   ],
+   "verification_evidence": [
+    "scripts/test-standalone.sh with private headless Weston 15.0.1 and separate HOME/XDG directories. Actual startup without shell modules and regression tests for two forbidden imports and the supported Hics.Files import."
+   ]
   },
   {
    "id": "REQ-INT-191",
@@ -13062,9 +13114,13 @@
    "source": "docs/spec/19-performance.md",
    "line": 237,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The warm CPU, palette and network budget jobs all require the self-hosted hics-performance label. The common workspace runs functional palette checks only."
+   ],
+   "verification_evidence": [
+    "Parsed the GitHub workflow definitions with yaml-cpp and verified runs-on for compare, palette and reference. No remote runner execution claimed."
+   ]
   },
   {
    "id": "REQ-PERF-005",
@@ -13116,18 +13172,26 @@
    "source": "docs/spec/19-performance.md",
    "line": 378,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Rust model/collection.rs sorts directory entries and model/ordering.rs uses row::sort_indices over display order. Qt supplies locale collation, not a proxy model."
+   ],
+   "verification_evidence": [
+    "SORT and SORT_ANCHOR GUI probes preserved identity, offset, persistent index and selection across the projection change. check_folder_contract rejects QSortFilterProxyModel in the bridge."
+   ]
   },
   {
    "id": "REQ-PERF-014",
    "source": "docs/spec/19-performance.md",
    "line": 379,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FolderModelShim::data reads the cached row and count() reads m_rows.size(). check_folder_contract checks calls in data and the count helper."
+   ],
+   "verification_evidence": [
+    "HIDDEN probe measured 80 ns worst role median on the local debug build. test_model_role_access_is_bounded_to_cached_calls rejects mock bridge, file and indirect count calls."
+   ]
   },
   {
    "id": "REQ-PERF-015",
@@ -15043,9 +15107,13 @@
    "source": "docs/spec/20-security.md",
    "line": 156,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-app rejects UID zero and mismatched real/effective UIDs before Qt, workers or file access. The separate diagnostic CLI is outside this GUI startup guard."
+   ],
+   "verification_evidence": [
+    "scripts/test-standalone.sh with private headless Weston 15.0.1 and separate HOME/XDG directories. Isolated namespace UID zero returned failure and left a private HOME empty. UID 1000 launched the installed application successfully."
+   ]
   },
   {
    "id": "REQ-SEC-061",
@@ -15079,9 +15147,13 @@
    "source": "docs/spec/20-security.md",
    "line": 160,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "CMake installs ordinary executables. Mounts are delegated to system services. No privileged setuid helper is installed."
+   ],
+   "verification_evidence": [
+    "scripts/test-standalone.sh with private headless Weston 15.0.1 and separate HOME/XDG directories. DESTDIR install checked executable, non-setuid and non-setgid modes for app, CLI, preview, FUSE and MTP programs."
+   ]
   },
   {
    "id": "REQ-SEC-080",
@@ -15137,9 +15209,13 @@
    "source": "docs/spec/20-security.md",
    "line": 171,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The russh callback compares stored keys before first-use choices, pins the accepted key for reconnects and maps refusal to hostKey in StorageDialog."
+   ],
+   "verification_evidence": [
+    "ssh_changed_key_cannot_be_approved_over_existing_trust exercises the actual handler with two synthetic public keys, including first use, rejected replacement despite explicit confirmation and pin enforcement. No live server rotation claimed."
+   ]
   },
   {
    "id": "REQ-SEC-100",
@@ -15303,14 +15379,16 @@
     "FileView forwards Ctrl+Shift+S from its type-ahead focus target. Selection menu and keyboard open the same dialog with replace/add/subtract semantics.",
     "CopyDialog destination creation reuses FolderModel durable async mkdir: inline name/error editor, IME guard, Escape draft cancellation, mutation/navigation exclusion, error focus restoration and directoryCreated navigation. See docs/implementation/COPY_UI.md. Full operation/interaction scope remains incomplete.",
     "Copy keep-both policy uses the existing StrongFocus checkable ToolbarButton; actual mouse and keyboard Space activation tested normal/narrow. Raw directory address falls back to canonical URI so mouse selection preserves operation bytes; full raw-name presentation/rename/a11y remains incomplete.",
-    "Command palette and keyboard help now reachable from selection menu and shortcuts."
+    "Command palette and keyboard help now reachable from selection menu and shortcuts.",
+    "ActionRegistry now has 34 built-in actions. Added cut, copy name/path, paste, move-to, properties, back/forward/up and three zoom commands. The palette checks transfer activity before dismissal and the paste handler rechecks modal state after dismissal."
    ],
    "verification_evidence": [
     "PATTERN, INPUT, SELECTION_CONTEXT and SELECTION_HANDOFF probes. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md.",
     "27.11.2026: 114 workspace tests PASS; combined 15 offscreen GUI probes normal and narrow/reduced-motion + warnings history PASS with HICS_FM_SMOKE_COPY_MKDIR. Actual pointer opening, invalid name without mutation, conflict Abort/preserved bytes, Unicode creation/Commit, auto-entry, copy/conflict receipts, scroll/Escape/focus and raw-byte target checks PASS. Native IME/a11y, hardware timing and native clipboard interoperability remain unverified/incomplete.",
-    "scripts/test-command-palette.sh covers both opening chords and menu activation. See COMMAND_PALETTE_ACCEPTANCE.md."
+    "scripts/test-command-palette.sh covers both opening chords and menu activation. See COMMAND_PALETTE_ACCEPTANCE.md.",
+    "scripts/test-command-palette.sh covers enabled paste lookup, zoom by Enter, pointer reset and observed zoom levels in en/ru. Narrow RU and five 500-action runs passed. Does not verify every new action through both channels."
    ],
-   "remaining": "Full section 3.7 mouse and keyboard parity is pending, including new tabs/windows and command registration for remaining operations."
+   "remaining": "Full section 3.7 parity including tabs, new windows, redo and distinct mouse/keyboard execution tests for each action remains open."
   },
   {
    "id": "REQ-SEL-002",
@@ -18462,13 +18540,15 @@
    "status": "partial",
    "implementation_evidence": [
     "scripts/check-test-suite.py now scans assert! across line breaks, distinguishes message arguments from nested commas and includes standalone test modules.",
-    "[3f3fec8] ['Assertions carry their invariant where it was touched: the eleven \"nothing may be published\" checks in copy.rs now name the invariant.']"
+    "[3f3fec8] ['Assertions carry their invariant where it was touched: the eleven \"nothing may be published\" checks in copy.rs now name the invariant.']",
+    "Updated 40 assertions in permanent.rs, VFS contracts, GVfs and ACL tests since 279a133. check-test-suite.py rejects per-file increases against tooling/assertion-debt.toml and preserves up to 12 bounded failure excerpts as well as the final log tail."
    ],
    "verification_evidence": [
     "test_assertions_distinguish_nested_commas_and_multiline_messages. The expanded lexical scan reports 1181 assert! calls without explicit context. This is a different measurement from the former line heuristic.",
-    "[3f3fec8] ['check-test-suite.py reports 607 bare assertions remaining — measured, not assumed, and reported rather than enforced.']"
+    "[3f3fec8] ['check-test-suite.py reports 607 bare assertions remaining — measured, not assumed, and reported rather than enforced.']",
+    "scripts/test-check-test-suite.py tests a late 80 KB output flood, a new file, offsetting regressions and Rust debug formatting. Current scan: 1205 unannotated assert! calls across 150 files, down from 1245."
    ],
-   "remaining": "Add case-specific failure messages, including inputs and expected/observed values. The lexical scan does not assess assert_eq! message quality or cover all test frameworks."
+   "remaining": "1205 bare assertions remain in the Rust inventory. Manual assessment of actual/expected values and inputs for all frameworks is still outstanding. The per-file count cannot detect exchanges inside one file."
   },
   {
    "id": "REQ-TEST-007",
@@ -21561,9 +21641,13 @@
    "source": "docs/spec/00-vision.md",
    "line": 188,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Normal GUI, navigation and local operations run with ordinary user access. Device authorization remains delegated to system services."
+   ],
+   "verification_evidence": [
+    "scripts/test-standalone.sh with private headless Weston 15.0.1 and separate HOME/XDG directories. Unprivileged GUI tests for file actions, raw-byte rename, copy, settings and real Wayland interaction. Privileged filesystem fixtures are not a launch dependency."
+   ]
   },
   {
    "id": "REQ-UX-006",

@@ -37,6 +37,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PALETTE")) {
     const bool ru=qEnvironmentVariable("HICS_FM_UI_LANGUAGE")=="ru";
     const auto selected=palette->property("selectedCode").toString();
     const auto query=[&](const QString& text){ key(Qt::Key_A, Qt::ControlModifier);key(Qt::Key_unknown,Qt::NoModifier,text); };
+    static int initialZoom = -1;
     switch(step) {
     case 0: {
         QString folded;
@@ -48,7 +49,9 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PALETTE")) {
             auto* registry=root->findChild<QObject*>("actionRegistry");
             if (!registry) {fail("no registry");return;}
             QVariantList extra;
-            for (int i=0;i<479;++i) {
+            const int base = registry->property("actionCount").toInt();
+            if (base < 33 || base > 500) {fail("unexpected action count");return;}
+            for (int i=base;i<500;++i) {
                 extra.append(QVariantMap{{"code",QString("test%1").arg(i)},{"title",QString("Benchmark %1").arg(i)},
                     {"symbol","folder"},{"keys",QStringList{}},{"reason","fixture"}});
             }
@@ -65,9 +68,40 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PALETTE")) {
             qInfo()<<"palette interactive us"<<started.nsecsElapsed()/1000;
             return;
         }
+        if (qEnvironmentVariableIsSet("HICS_FM_PALETTE_ZOOM")) {
+            initialZoom = view->property("zoomLevel").toInt();
+            view->forceActiveFocus();
+            step=40;key(Qt::Key_K,Qt::ControlModifier);return;
+        }
         address->forceActiveFocus();
         ++step;key(Qt::Key_K,Qt::ControlModifier);return;
     }
+    case 40:
+        if (!input->hasActiveFocus()) return;
+        step=46;query("ctrl+v");return;
+    case 46: {
+        auto *paste=qvariant_cast<QQuickItem*>(list->property("currentItem"));
+        if(selected!="paste" || !paste || !paste->isEnabled()) {fail("palette blocks paste");return;}
+        step=41;query("ctrl+=");return;
+    }
+    case 41:
+        if (selected!="zoomIn") {fail("zoom shortcut search");return;}
+        ++step;key(Qt::Key_Return);return;
+    case 42:
+        if (palette->property("visible").toBool() || view->property("zoomLevel").toInt()!=initialZoom+1) return;
+        ++step;key(Qt::Key_K,Qt::ControlModifier);return;
+    case 43:
+        if (!input->hasActiveFocus()) return;
+        ++step;query("ctrl+0");return;
+    case 44:
+        if (selected!="zoomReset" || !click(qvariant_cast<QQuickItem*>(list->property("currentItem")))) {
+            fail("zoom reset click");return;
+        }
+        ++step;return;
+    case 45:
+        if (palette->property("visible").toBool() || view->property("zoomLevel").toInt()!=initialZoom) return;
+        qInfo()<<"PASS command palette zoom via keyboard and reset via pointer";
+        step=30;return;
     case 1:
         if (!input->hasActiveFocus()) return;
         ++step;query(ru?"КОПИРОВАТЬ":"COPY");return;

@@ -19,10 +19,16 @@ parser.add_argument("--output", type=Path, required=True)
 parser.add_argument("--journal-fixture", choices=("pending", "corrupt", "reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings"))
 parser.add_argument("--cli-binary", type=Path, default=root / "target/debug/hics-fm-cli")
 parser.add_argument("--live-times", action="store_true", help="separate real 30s clock/activation acceptance (up to 60s)")
-parser.add_argument("--weston-prefix", type=Path, help="Private native Weston prefix; only with --live-times")
+parser.add_argument("--weston-prefix", type=Path, help="Private native Weston prefix; use with --live-times or --standalone")
+parser.add_argument("--standalone", action="store_true", help="Native Wayland folder sort without shell, X11 or portal services")
 args = parser.parse_args()
-if args.weston_prefix and not (args.live_times or os.environ.get("HICS_FM_SMOKE_LIVE_TIMES") == "1"):
-    parser.error("--weston-prefix requires --live-times")
+if args.standalone:
+    if not args.weston_prefix or args.live_times or args.journal_fixture or any(
+            key.startswith("HICS_FM_SMOKE_") for key in os.environ):
+        parser.error("--standalone requires a private Weston prefix and an isolated scenario")
+    os.environ["HICS_FM_SMOKE_SORT"] = "1"
+if args.weston_prefix and not (args.standalone or args.live_times or os.environ.get("HICS_FM_SMOKE_LIVE_TIMES") == "1"):
+    parser.error("--weston-prefix requires --live-times or --standalone")
 output = args.output.resolve()
 output.parent.mkdir(parents=True, exist_ok=True)
 def object_identity(metadata):
@@ -271,6 +277,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         space_source_size = space.f_bavail * space.f_frsize + 4 * 1024**3
         with (home / "file2.txt").open("r+b") as source:
             source.truncate(space_source_size)
+
+    if os.getenv("HICS_FM_SMOKE_A11Y") == "1":
+        # A tiny file cannot distinguish exact-byte feedback from rounded sizes.
+        (home / "file10.txt").write_bytes(b"a" * 1_234_567)
 
     os.utime(home / "file2.txt", ns=(1_700_000_000_000_000_100, 1_700_000_000_000_000_100))
     os.utime(home / "file10.txt", ns=(1_700_000_000_000_000_200, 1_700_000_000_000_000_200))
@@ -695,7 +705,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             if key.startswith("HICS_FM_") or key in ("HOME", "LANG", "LANGUAGE", "LC_ALL", "TZ",
                 "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME")}
         native_environment.update(
-            PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=str(runtime),
+            PATH="/usr/bin:/bin", TMPDIR=str(private), XDG_RUNTIME_DIR=str(runtime),
             WAYLAND_DISPLAY="hics-fm-private-live-times", QT_QPA_PLATFORM="wayland",
             QT_QPA_PLATFORMTHEME="", QT_QUICK_BACKEND="software",
             QT_WAYLAND_DISABLE_WINDOWDECORATION="1", QT_FORCE_STDERR_LOGGING="1",
@@ -737,8 +747,14 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         native_log = session_log.read_text()
         assert status == 0, f"Weston failed ({status}): {native_log[-4000:]}"
         assert app_result.exists() and json.loads(app_result.read_text())["returncode"] == 0, native_log[-4000:]
-        for marker in ("PASS real pointer hover:", "PASS live timer:", "PASS live resume:"):
-            assert marker in native_log, native_log[-4000:]
+        if args.standalone:
+            assert not (private / "state/hics/scheme.json").exists(), "unexpected shell palette"
+            assert not (private / "config/hics").exists(), "unexpected shell settings"
+            assert not (private / "absent-session-bus").exists()
+            print("PASS standalone Wayland with no shell configuration, session bus or X11 display")
+        else:
+            for marker in ("PASS real pointer hover:", "PASS live timer:", "PASS live resume:"):
+                assert marker in native_log, native_log[-4000:]
         assert "hics-fm-qml:" not in native_log and "hics-fm-app: GUI exited" not in native_log, native_log[-4000:]
         assert output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "native app did not save PNG"
         result = subprocess.CompletedProcess([], 0, "", native_log)

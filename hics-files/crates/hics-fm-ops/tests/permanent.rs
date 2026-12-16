@@ -29,7 +29,7 @@ async fn unlink_never_becomes_an_inverse_even_after_reopening() -> Test {
     let engine =
         OperationEngine::open(path.clone(), Arc::new(LocalBackend), Limits::default()).await?;
     let op = engine.execute(capture(&leaf).await?, cx()).await?.op;
-    assert!(!leaf.try_exists()?);
+    assert!(!leaf.try_exists()?, "unlink committed but the symlink at {leaf:?} still exists");
     assert_eq!(fs::read(&file)?, b"retained");
     assert_eq!(engine.latest_undo().await?, None);
     drop(engine);
@@ -38,18 +38,26 @@ async fn unlink_never_becomes_an_inverse_even_after_reopening() -> Test {
         let j = Journal::open_existing(&path, Limits::default())?;
         assert_eq!(j.state(op), Some(State::Committed));
         assert_eq!(j.events().len(), 3);
-        assert!(matches!(
-            j.events()[0].kind,
-            EventKind::Begin { kind: MutationKind::DeletePermanent, observed: Some(_), .. }
-        ));
-        assert!(matches!(
-            j.events()[1].kind,
-            EventKind::StepDone { observed: None, created: None, .. }
-        ));
+        assert!(
+            matches!(
+                j.events()[0].kind,
+                EventKind::Begin { kind: MutationKind::DeletePermanent, observed: Some(_), .. }
+            ),
+            "unlink {op:?} missing captured identity: {:?}",
+            j.events()[0].kind
+        );
+        assert!(
+            matches!(j.events()[1].kind, EventKind::StepDone { observed: None, created: None, .. }),
+            "unlink {op:?} incorrectly recorded a created object: {:?}",
+            j.events()[1].kind
+        );
     }
     let engine = OperationEngine::open(path, Arc::new(LocalBackend), Limits::default()).await?;
     assert_eq!(engine.latest_undo().await?, None);
-    assert!(engine.undo_move(op, cx()).await.is_err());
+    assert!(
+        engine.undo_move(op, cx()).await.is_err(),
+        "permanent deletion {op:?} unexpectedly accepted Undo after reopening"
+    );
     assert_eq!(fs::read(leaf)?, b"new owner");
     Ok(())
 }
@@ -65,11 +73,20 @@ async fn replacement_directory_cancellation_and_journal_capacity_prevent_unlink(
     let path = dir.path().join("state/undo.jsonl");
     let engine =
         OperationEngine::open(path.clone(), Arc::new(LocalBackend), Limits::default()).await?;
-    assert!(engine.execute(old, cx()).await.is_err());
-    assert!(engine.execute(capture(dir.path()).await?, cx()).await.is_err());
+    assert!(
+        engine.execute(old, cx()).await.is_err(),
+        "stale capture deleted a replacement at {leaf:?}"
+    );
+    assert!(
+        engine.execute(capture(dir.path()).await?, cx()).await.is_err(),
+        "file-only deletion accepted a directory instead of refusing it"
+    );
     let cancelled = cx();
     cancelled.cancellation.cancel();
-    assert!(engine.execute(capture(&leaf).await?, cancelled).await.is_err());
+    assert!(
+        engine.execute(capture(&leaf).await?, cancelled).await.is_err(),
+        "pre-cancelled unlink at {leaf:?} unexpectedly completed"
+    );
     drop(engine);
     let engine = OperationEngine::open(
         path,
@@ -77,7 +94,10 @@ async fn replacement_directory_cancellation_and_journal_capacity_prevent_unlink(
         Limits { bytes: 64, record_bytes: 64, ..Limits::default() },
     )
     .await?;
-    assert!(engine.execute(capture(&leaf).await?, cx()).await.is_err());
+    assert!(
+        engine.execute(capture(&leaf).await?, cx()).await.is_err(),
+        "unlink at {leaf:?} succeeded without reserved journal capacity"
+    );
     assert_eq!(fs::read(leaf)?, b"replacement");
     assert_eq!(fs::read(dir.path().join("old"))?, b"original");
     Ok(())
@@ -152,25 +172,43 @@ async fn purge_requires_the_original_pair_and_never_follows_a_nested_link() -> T
     let saved = root.path().join("saved");
     fs::rename(&info, &saved)?;
     fs::write(&info, b"replacement")?;
-    assert!(engine.execute(request.clone(), cx()).await.is_err());
+    assert!(
+        engine.execute(request.clone(), cx()).await.is_err(),
+        "purge accepted a replacement sidecar at {info:?}"
+    );
     assert_eq!(fs::read(&info)?, b"replacement");
     assert_eq!(fs::read(object.join("item"))?, b"data");
     fs::rename(&saved, &info)?;
     fs::rename(&object, &saved)?;
     fs::create_dir(&object)?;
-    assert!(engine.execute(request.clone(), cx()).await.is_err());
-    assert!(object.is_dir() && info.is_file());
+    assert!(
+        engine.execute(request.clone(), cx()).await.is_err(),
+        "purge accepted a replacement directory at {object:?}"
+    );
+    assert!(
+        object.is_dir() && info.is_file(),
+        "refused purge lost object {object:?} or sidecar {info:?}"
+    );
     fs::remove_dir(&object)?;
     fs::rename(&saved, &object)?;
     let op = engine.execute(request, cx()).await?.op;
-    assert!(!object.try_exists()? && !info.try_exists()?);
+    assert!(
+        !object.try_exists()? && !info.try_exists()?,
+        "purge committed but object {object:?} or sidecar {info:?} remains"
+    );
     assert_eq!(fs::read(&outside)?, b"survivor");
     assert_eq!(engine.latest_undo().await?, None);
     drop(engine);
     let engine = OperationEngine::open(journal, Arc::new(LocalBackend), Limits::default()).await?;
     assert_eq!(engine.latest_undo().await?, None);
-    assert!(engine.undo_move(op, cx()).await.is_err());
-    assert!(!object.try_exists()? && !info.try_exists()?);
+    assert!(
+        engine.undo_move(op, cx()).await.is_err(),
+        "purge {op:?} unexpectedly supplied an inverse"
+    );
+    assert!(
+        !object.try_exists()? && !info.try_exists()?,
+        "refused inverse of purge {op:?} recreated the trash pair"
+    );
     Ok(())
 }
 
@@ -193,7 +231,7 @@ async fn trash_undo_verifies_both_names_across_restart() -> Test {
             return Err("capture".into());
         };
         let receipt = engine.execute(Mutation::Trash { source, expected }, cx()).await?;
-        assert!(!file.try_exists()?);
+        assert!(!file.try_exists()?, "trash of {body:?} left the original at {file:?}");
         receipts.push(receipt);
     }
     assert_ne!(receipts[0].target, receipts[1].target);
@@ -202,9 +240,15 @@ async fn trash_undo_verifies_both_names_across_restart() -> Test {
     let engine =
         OperationEngine::open(state.clone(), Arc::new(LocalBackend), Limits::default()).await?;
     assert_eq!(engine.latest_undo().await?, Some((id, true)));
-    assert!(engine.undo_move(receipts[0].op, cx()).await.is_err());
+    assert!(
+        engine.undo_move(receipts[0].op, cx()).await.is_err(),
+        "stale Undo accepted while the latest trash operation was {id:?}"
+    );
     fs::write(&file, b"occupied")?;
-    assert!(engine.undo_move(id, cx()).await.is_err());
+    assert!(
+        engine.undo_move(id, cx()).await.is_err(),
+        "Undo {id:?} accepted occupied destination {file:?}"
+    );
     assert_eq!(fs::read(&file)?, b"occupied");
     fs::remove_file(&file)?;
     let loc = hics_fm_backend_local::trash::TrashLocation {
@@ -222,19 +266,29 @@ async fn trash_undo_verifies_both_names_across_restart() -> Test {
         fs::rename(path, &saved)?;
         fs::copy(&saved, path)?;
         assert!(engine.undo_move(id, cx()).await.is_err(), "accepted replacement {path:?}");
-        assert!(!file.try_exists()? && path.try_exists()?);
+        assert!(
+            !file.try_exists()? && path.try_exists()?,
+            "refused swap of {path:?} changed source or published {file:?}"
+        );
         fs::rename(saved, path)?;
     }
     let (restored, from) = engine.undo_move(id, cx()).await?;
     assert_eq!(from, receipts[1].target);
     assert_eq!(fs::read(&file)?, b"second");
-    assert!(!pair.info_path.try_exists()? && !pair.object_path.try_exists()?);
+    assert!(
+        !pair.info_path.try_exists()? && !pair.object_path.try_exists()?,
+        "Undo {id:?} restored the file but left a trash pair for {file:?}"
+    );
     assert_eq!(engine.latest_undo().await?, None);
     drop(engine);
     let journal = Journal::open_existing(&state, Limits::default())?;
     assert_eq!(journal.state(restored.op), Some(State::Committed));
-    assert!(journal.events().iter().any(|e| e.op == restored.op
-        && matches!(e.kind, EventKind::Begin { kind: MutationKind::RestoreTrash, .. })));
+    assert!(
+        journal.events().iter().any(|e| e.op == restored.op
+            && matches!(e.kind, EventKind::Begin { kind: MutationKind::RestoreTrash, .. })),
+        "restore {:?} lacks a RestoreTrash begin record",
+        restored.op
+    );
     let (remaining, _) = hics_fm_backend_local::trash::list(&loc)?;
     assert_eq!(remaining.len(), 1);
     assert_eq!(fs::read(&remaining[0].object_path)?, b"first");
@@ -277,7 +331,10 @@ async fn trash_inverse_checks_parent_and_preserves_raw_leaf_types() -> Test {
         let request = || Mutation::Trash { source: source.clone(), expected };
         let stopped = cx();
         stopped.cancellation.cancel();
-        assert!(engine.execute(request(), stopped).await.is_err());
+        assert!(
+            engine.execute(request(), stopped).await.is_err(),
+            "pre-cancelled trash completed for {leaf:?}"
+        );
         fs::symlink_metadata(&leaf)?;
         let receipt = engine.execute(request(), cx()).await?;
         assert_eq!(
@@ -286,10 +343,16 @@ async fn trash_inverse_checks_parent_and_preserves_raw_leaf_types() -> Test {
         );
         let stopped = cx();
         stopped.cancellation.cancel();
-        assert!(engine.undo_move(receipt.op, stopped).await.is_err());
+        assert!(
+            engine.undo_move(receipt.op, stopped).await.is_err(),
+            "pre-cancelled Undo completed for {leaf:?}"
+        );
         fs::rename(&parent, &saved)?;
         fs::create_dir(&parent)?;
-        assert!(engine.undo_move(receipt.op, cx()).await.is_err());
+        assert!(
+            engine.undo_move(receipt.op, cx()).await.is_err(),
+            "Undo published {leaf:?} in a substituted parent directory"
+        );
         fs::remove_dir(&parent)?;
         fs::rename(&saved, &parent)?;
         engine.undo_move(receipt.op, cx()).await?;

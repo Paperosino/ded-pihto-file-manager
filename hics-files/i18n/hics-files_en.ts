@@ -586,6 +586,14 @@
     <context>
         <name>FileDelegate</name>
         <message>
+            <source>Link target: %1</source>
+            <translation>Link target: %1</translation>
+        </message>
+        <message>
+            <source>Owner: %1</source>
+            <translation>Owner: %1</translation>
+        </message>
+        <message>
             <source>On disk: %1</source>
             <translation>On disk: %1</translation>
         </message>
@@ -1054,6 +1062,42 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Already at default size</source>
+            <translation>Already at default size</translation>
+        </message>
+        <message>
+            <source>Minimum icon size</source>
+            <translation>Minimum icon size</translation>
+        </message>
+        <message>
+            <source>Maximum icon size</source>
+            <translation>Maximum icon size</translation>
+        </message>
+        <message>
+            <source>No later folder</source>
+            <translation>No later folder</translation>
+        </message>
+        <message>
+            <source>No earlier folder</source>
+            <translation>No earlier folder</translation>
+        </message>
+        <message>
+            <source>Wait for the current operation to finish</source>
+            <translation>Wait for the current operation to finish</translation>
+        </message>
+        <message>
+            <source>Copy name</source>
+            <translation>Copy name</translation>
+        </message>
+        <message>
+            <source>Copy path</source>
+            <translation>Copy path</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <translation>Cut</translation>
+        </message>
         <message>
             <source>Select by pattern…</source>
             <translation>Select by pattern…</translation>

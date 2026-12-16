@@ -596,6 +596,14 @@
     <context>
         <name>FileDelegate</name>
         <message>
+            <source>Link target: %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺíńķ ţáŕĝéţ: %1·····</translation>
+        </message>
+        <message>
+            <source>Owner: %1</source>
+            <translation>Ĥíĉš Fíĺéš: Óŵńéŕ: %1···</translation>
+        </message>
+        <message>
             <source>On disk: %1</source>
             <translation>Ĥíĉš Fíĺéš: Óń đíšķ: %1···</translation>
         </message>
@@ -1067,6 +1075,42 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Already at default size</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺŕéáđý áţ đéƒáúĺţ šížé········</translation>
+        </message>
+        <message>
+            <source>Minimum icon size</source>
+            <translation>Ĥíĉš Fíĺéš: Míńímúm íĉóń šížé·····</translation>
+        </message>
+        <message>
+            <source>Maximum icon size</source>
+            <translation>Ĥíĉš Fíĺéš: Máẋímúm íĉóń šížé·····</translation>
+        </message>
+        <message>
+            <source>No later folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ĺáţéŕ ƒóĺđéŕ·····</translation>
+        </message>
+        <message>
+            <source>No earlier folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó éáŕĺíéŕ ƒóĺđéŕ·····</translation>
+        </message>
+        <message>
+            <source>Wait for the current operation to finish</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵáíţ ƒóŕ ţĥé ĉúŕŕéńţ óṕéŕáţíóń ţó ƒíńíšĥ··············</translation>
+        </message>
+        <message>
+            <source>Copy name</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ńámé···</translation>
+        </message>
+        <message>
+            <source>Copy path</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ṕáţĥ···</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúţ·</translation>
+        </message>
         <message>
             <source>Select by pattern…</source>
             <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ ƀý ṕáţţéŕń…······</translation>

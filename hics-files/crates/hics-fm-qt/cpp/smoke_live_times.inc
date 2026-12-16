@@ -2,6 +2,8 @@
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_LIVE_TIMES") == 1) {
     struct LiveTimes {
         int stage = 0, resets = 0, payloadChanges = 0;
+        QPointF hoverPoint;
+        bool hoverSent = false;
         QElapsedTimer bound;
         QPointer<QQuickItem> first, second, focus;
         QPersistentModelIndex selected;
@@ -34,6 +36,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_LIVE_TIMES") == 1) {
             QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, index));
             return item ? item->findChild<QQuickItem*>("fileModified") : nullptr;
         };
+        // The default modification-time sort pushes the two aged fixtures to the
+        // edge of a fresh folder. Request name order before selecting and scrolling.
+        if (live.stage == 0 && model->property("sortField").toInt() != 0) {
+            if (!model->property("sorting").toBool()
+                && !QMetaObject::invokeMethod(model, "sortBy", Q_ARG(int, 0), Q_ARG(bool, false))) {
+                fail("cannot select name order for clock fixtures"); return;
+            }
+            tick(); return;
+        }
+        if (model->property("sorting").toBool()) { tick(); return; }
         const int firstRow = rowFor(QStringLiteral("time-0040.txt"));
         const int secondRow = rowFor(QStringLiteral("time-0041.txt"));
         if (firstRow < 0 || secondRow < 0) { fail("real timestamp fixture absent"); return; }
@@ -42,7 +54,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_LIVE_TIMES") == 1) {
             QMetaObject::invokeMethod(model, "selectRow", Q_ARG(int, firstRow), Q_ARG(int, 0));
             view->forceActiveFocus();
             QQmlExpression scroll(qmlContext(viewport), viewport,
-                "positionViewAtIndex(40, ListView.Beginning); forceLayout(); contentY += 7");
+                QStringLiteral("positionViewAtIndex(%1, ListView.Center); forceLayout(); contentY += 7").arg(firstRow));
             scroll.evaluate();
             if (scroll.hasError()) { fail("cannot position nonzero scroll fixture"); return; }
             live.stage = 1; tick(); return;
@@ -68,13 +80,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_LIVE_TIMES") == 1) {
                 if ((live.stage == 3 || live.stage == 4) && state != Qt::ApplicationActive) live.inactive = true;
                 if (live.inactive && state == Qt::ApplicationActive) live.activeAgain = true;
             });
-            FormatHelper formatter;
+            auto* formatter = qobject_cast<FormatHelper*>(
+                m_engine.rootContext()->contextProperty("Format").value<QObject*>());
+            if (!formatter) { fail("missing application date formatter"); return; }
             const auto index = projection->index(firstRow, 0);
-            live.exact = formatter.exactTimeText(projection->data(index, FolderModelShim::ModifiedTextRole).toString(),
+            live.exact = formatter->exactTimeText(projection->data(index, FolderModelShim::ModifiedTextRole).toString(),
                 projection->data(index, FolderModelShim::ModifiedNsecRole).toUInt());
-            const auto point = live.first->mapToScene(QPointF(live.first->width() / 2, live.first->height() / 2));
-            QMouseEvent move(QEvent::MouseMove, point, point, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
-            QCoreApplication::sendEvent(window, &move);
             live.stage = 10;
             qWarning() << "LIVE_TIMES ready: immutable filesystem timestamps; waiting for actual 30s timer";
             tick(); return;
@@ -89,6 +100,25 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_LIVE_TIMES") == 1) {
         };
         if (!stable()) { fail("timer/activation changed model, selection, cursor or scroll"); return; }
         if (live.stage == 10) {
+            if (!live.first || !window->isExposed()) { tick(); return; }
+            const auto rect = live.first->mapRectToScene(live.first->boundingRect());
+            const auto area = viewport->mapRectToScene(viewport->boundingRect())
+                .intersected(QRectF(0, 0, window->width(), window->height()));
+            const auto visible = rect.intersected(area);
+            if (visible.isEmpty()) {
+                qWarning() << "date cell" << rect << "viewport" << area;
+                fail("date outside viewport"); return;
+            }
+            const auto hoverPointInScene = visible.center();
+            if (!live.hoverSent || live.hoverPoint != hoverPointInScene) {
+                live.hoverSent = true;
+                live.hoverPoint = hoverPointInScene;
+                for (const QPointF pos : {visible.topLeft() + QPointF(1,1), hoverPointInScene}) {
+                    QMouseEvent move(QEvent::MouseMove, pos, window->mapToGlobal(pos.toPoint()),
+                                     Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+                    QCoreApplication::sendEvent(window, &move);
+                }
+            }
             bool found = false;
             QList<QQuickItem*> pending{window->contentItem()};
             while (!pending.isEmpty()) {
@@ -97,7 +127,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_LIVE_TIMES") == 1) {
                     && item->mapRectToScene(item->boundingRect()).intersects(QRectF(0, 0, window->width(), window->height()))) found = true;
                 for (auto* child : item->childItems()) pending.push_back(child);
             }
-            if (!found) { tick(); return; }
+            if (!found) {
+                if (live.bound.elapsed() > 9000) {
+                    qWarning() << "hover at" << hoverPointInScene << "cell" << rect << "expected" << live.exact;
+                    fail("exact time tooltip did not appear"); return;
+                }
+                tick(); return;
+            }
             if (!live.exact.contains(QStringLiteral("123456789")) || !live.exact.contains(QStringLiteral("UTC"))) {
                 fail("real hover tooltip lost nanoseconds/offset"); return;
             }

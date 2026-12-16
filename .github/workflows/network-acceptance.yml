@@ -23,6 +23,15 @@ jobs:
       - name: Network clients, SHA-256 recovery, mounted volumes and virtual USB
         working-directory: hics-files
         run: HICS_NET_FULL=1 make test-net
+  reference:
+    needs: network
+    runs-on: [self-hosted, linux, x64, hics-performance]
+    timeout-minutes: 45
+    concurrency: hics-performance
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Reference latency and throughput
         working-directory: hics-files
         run: HICS_NET_ENFORCE=1 bash scripts/test-net-budget.sh

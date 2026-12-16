@@ -385,7 +385,8 @@ ApplicationWindow {
     property string pasteCutReceipt: ""
     property var pasteView: null
     property string pasteLocation: ""
-    readonly property bool canPasteFiles: !pasteJob.busy && !fileClipboardReader.busy && !copyDialog.reportJob.busy && !window.anyModalOpen
+    readonly property bool pasteJobsIdle: !pasteJob.busy && !fileClipboardReader.busy && !copyDialog.reportJob.busy
+    readonly property bool canPasteFiles: pasteJobsIdle && !window.anyModalOpen
     readonly property var pasteReport: pasteJob.snapshot.length ? JSON.parse(pasteJob.snapshot) : ({processed: 0, total: 0, error: "", rows: []})
     function cancelPasteRead() {
         if (!pasteView) return
@@ -1963,6 +1964,7 @@ ApplicationWindow {
     component ActionRegistry: QtObject {
         objectName: "actionRegistry"
         property var providerActions: []
+        readonly property int actionCount: actions.length
         readonly property string unavailable: qsTr("Wait for the folder to finish loading")
         readonly property string selection: qsTr("Select a file or folder first")
         readonly property string busy: folder.busy || folder.creatingDirectory ? unavailable : ""
@@ -1989,6 +1991,18 @@ ApplicationWindow {
             action("rename", qsTr("Rename"), "edit", ["F2"], needsSelection, () => activeFileView.beginRename()),
             action("copy", qsTr("Copy"), "content_copy", ["Ctrl+C", "Ctrl+Insert"], needsSelection, () => activeFileView.copySelectedFiles()),
             action("copyTo", qsTr("Copy to…"), "file_copy", [], needsSelection, () => window.showCopyDialog()),
+            action("cut", qsTr("Cut"), "content_cut", ["Ctrl+X"], needsSelection, () => activeFileView.cutSelectedFiles()),
+            action("copyPath", qsTr("Copy path"), "link", ["Ctrl+Shift+C"], needsSelection, () => activeFileView.copySelectedText(false)),
+            action("copyName", qsTr("Copy name"), "text_fields", ["Ctrl+Alt+C"], needsSelection, () => activeFileView.copySelectedText(true)),
+            action("paste", qsTr("Paste"), "content_paste", ["Ctrl+V"], busy || (folder.trashing || !window.pasteJobsIdle ? qsTr("Wait for the current operation to finish") : ""), () => activeFileView.requestPaste()),
+            action("moveTo", qsTr("Move to…"), "drive_file_move", [], needsSelection || (folder.trashing ? unavailable : ""), () => window.showMoveDialog()),
+            action("properties", qsTr("Properties"), "info", ["Alt+Enter"], busy || ((activeFileView.treeActive ? activeFileView.treeCurrentUri.length > 0 : activeFileView.currentIndex >= 0 && activeFileView.currentIndex < folder.count) ? "" : selection), () => window.showProperties()),
+            action("back", qsTr("Back"), "arrow_back", ["Alt+Left"], activeFileView.canNavigateBack ? "" : qsTr("No earlier folder"), () => activeFileView.navigateBack()),
+            action("forward", qsTr("Forward"), "arrow_forward", ["Alt+Right"], activeFileView.canNavigateForward ? "" : qsTr("No later folder"), () => activeFileView.navigateForward()),
+            action("up", qsTr("Up"), "arrow_upward", ["Alt+Up", "Backspace"], busy, () => activeFileView.navigateUp()),
+            action("zoomIn", qsTr("Increase icon size"), "zoom_in", ["Ctrl+=", "Ctrl++"], activeFileView.zoomLevel < Theme.iconSizes.length - 1 ? "" : qsTr("Maximum icon size"), () => activeFileView.changeZoom(1)),
+            action("zoomOut", qsTr("Decrease icon size"), "zoom_out", ["Ctrl+-"], activeFileView.zoomLevel > 0 ? "" : qsTr("Minimum icon size"), () => activeFileView.changeZoom(-1)),
+            action("zoomReset", qsTr("Default icon size"), "restart_alt", ["Ctrl+0"], activeFileView.zoomLevel !== Theme.defaultZoom ? "" : qsTr("Already at default size"), () => activeFileView.resetZoom()),
             action("pattern", qsTr("Select by pattern…"), "select_all", ["Ctrl+Shift+S"], busy || (activeFileView.entryCount ? "" : qsTr("Folder is empty")), () => patternDialog.begin()),
             action("all", qsTr("Select all"), "select_all", ["Ctrl+A"], busy, () => activeFileView.selectAllVisible()),
             action("invert", qsTr("Invert selection"), "select_all", ["Ctrl+Shift+A"], busy || (folder.count ? "" : qsTr("Folder is empty")), () => activeFileView.invertVisibleSelection()),

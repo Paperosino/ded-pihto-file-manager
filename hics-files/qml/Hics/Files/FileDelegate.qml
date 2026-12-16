@@ -5,9 +5,6 @@ import QtQuick.Layouts
 import Hics.Files 1.0
 Rectangle {
     id: row
-    // REQ-A11Y-012: the selection plate is a background. Its fill and border are drawn
-    // pixels, never something AT should step onto on the way to the row's content.
-    Accessible.ignored: true
     required property var controller
     required property string name
     readonly property string renameAnchorUri: entryUri
@@ -209,6 +206,7 @@ Rectangle {
         }
         Label {
             id: ownerSlot
+            Accessible.ignored: true
             objectName: "detailowner"
             width: row.controller.ownerWidth
             visible: width > 0
@@ -221,6 +219,7 @@ Rectangle {
         }
         Label {
             id: targetSlot
+            Accessible.ignored: true
             objectName: "detailtarget"
             readonly property Item previous: ownerSlot.visible ? ownerSlot : typeSlot
             width: row.controller.targetWidth
@@ -314,6 +313,12 @@ Rectangle {
         const sizeText = Format.dataSizeText(sizeBytes)
         if (!isDirectory && kindId !== "directory" && sizeText.length) parts.push(sizeText)
         if (modifiedAvailable) parts.push(qsTr("modified %1").arg(Format.relativeTimeText(modifiedText)))
+        if (ownerSlot.visible && detailsLoader.item?.owner)
+            //: %1 is the file owner from the optional owner column.
+            parts.push(qsTr("Owner: %1").arg(detailsLoader.item.owner))
+        if (targetSlot.visible && kindId === "symlink" && detailsLoader.item?.linkTarget)
+            //: %1 is the displayed path from the symbolic link target column.
+            parts.push(qsTr("Link target: %1").arg(targetSlot.text))
         if (cutPending) parts.push(qsTr("cut"))
         return parts.join(", ")
     }

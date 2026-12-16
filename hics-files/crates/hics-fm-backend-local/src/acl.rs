@@ -84,7 +84,7 @@ mod tests {
             AclEntry { tag: 0x04, id: None, permissions: 0o4 },
             AclEntry { tag: 0x20, id: None, permissions: 0o4 },
         ]);
-        assert!(!acl.extended);
+        assert!(!acl.extended, "base owner/group/other entries unexpectedly marked extended");
         assert_eq!(acl.owner, Some(0o6));
         assert_eq!(acl.group, Some(0o4));
         assert_eq!(acl.other, Some(0o4));
@@ -100,7 +100,7 @@ mod tests {
             AclEntry { tag: 0x10, id: None, permissions: 0o4 },
             AclEntry { tag: 0x20, id: None, permissions: 0o4 },
         ]);
-        assert!(acl.extended);
+        assert!(acl.extended, "named ACL user missing from extended classification");
         assert_eq!(acl.entries.len(), 5);
         assert_eq!(acl.entries[1].id, Some(65534));
     }

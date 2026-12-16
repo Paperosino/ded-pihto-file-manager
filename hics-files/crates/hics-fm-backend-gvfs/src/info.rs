@@ -167,7 +167,7 @@ mod tests {
         let row =
             |id: &'static str| vec![("id::filesystem".into(), 0, OwnedValue::from(Str::from(id)))];
         let a = ids.decode(row("alpha"))?.volume;
-        assert!(a.is_some());
+        assert!(a.is_some(), "filesystem alpha decoded without a volume ID");
         assert_ne!(a, ids.decode(row("beta"))?.volume);
         assert_eq!(a, ids.decode(row("alpha"))?.volume);
         assert_eq!(ids.decode(row(""))?.volume, None);

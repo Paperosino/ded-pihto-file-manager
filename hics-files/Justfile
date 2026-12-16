@@ -29,3 +29,8 @@ performance:
     mkdir -p "$TMPDIR"
     python3 -B scripts/test-perf-gate.py
     python3 -B scripts/perf_gate.py --check --baseline "${HICS_PERF_BASELINE:?set HICS_PERF_BASELINE}" > "$TMPDIR/t7.json"
+
+palette-benchmark:
+    mkdir -p "$TMPDIR"
+    cargo build --offline --locked -p hics-fm-app
+    bash scripts/test-command-palette.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$(mktemp -d "$TMPDIR/palette.XXXXXXXX")" benchmark

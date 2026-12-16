@@ -7894,6 +7894,32 @@ void SmokeProbe::checkAccessibility() {
         case 17: fail(731, qPrintable(QStringLiteral("decorative element announced to assistive technology: %1").arg(m_a11yDecorationLeak))); return;
         default: fail(704, "unexpected accessibility tree state"); return;
         }
+        for (const char* name : {"copyFilesButton", "pasteFilesButton", "propertiesButton"}) {
+            auto* control = root->findChild<QQuickItem*>(QString::fromLatin1(name));
+            auto* iface = control ? QAccessible::queryAccessibleInterface(control) : nullptr;
+            if (!iface || iface->role() != QAccessible::Button || iface->text(QAccessible::Name).isEmpty()) {
+                qWarning() << "missing accessible button" << name << (iface ? int(iface->role()) : -1);
+                fail(734, "missing toolbar role or name"); return;
+            }
+        }
+        if (!QMetaObject::invokeMethod(folder, "setFilter",
+                Q_ARG(QString, QStringLiteral("file2")), Q_ARG(int, 0), Q_ARG(bool, false))) {
+            fail(735, "filter was not invoked"); return;
+        }
+        m_a11yStage = 8;
+        m_a11yRetries = 0;
+        QTimer::singleShot(0, this, &SmokeProbe::check);
+        return;
+    }
+    case 8: {
+        const auto rows = accessibilityRows();
+        if (folder->property("count").toInt() != 1 || rows.size() != 1 ||
+            QString(rows.first().name).remove(QChar(0x2068)).remove(QChar(0x2069)) != "file2.txt") {
+            if (++m_a11yRetries < 60) { QTimer::singleShot(20, this, &SmokeProbe::check); return; }
+            fail(736, "filtered accessibility tree should contain only file2.txt"); return;
+        }
+        qInfo() << "PASS accessible filter excludes hidden rows";
+        QMetaObject::invokeMethod(folder, "clearFilter");
         // The cursor row is `focused` only while the file view owns the keyboard, so the
         // focus is taken the way the view's own menu command does it; the tree is read again.
         QMetaObject::invokeMethod(view, "focusContent");
@@ -7904,13 +7930,17 @@ void SmokeProbe::checkAccessibility() {
     }
     case 1: {
         auto* item = qobject_cast<QQuickItem*>(view);
-        if (!item || !item->hasActiveFocus()) {
+        if (!item || !item->hasActiveFocus() || accessibilityRows().size() != 3) {
             if (m_a11yRetries++ < 100) { QTimer::singleShot(20, this, &SmokeProbe::check); return; }
             fail(705, "the file view never took the keyboard focus");
             return;
         }
         const int state = accessibilityTreeState();
-        if (state == 12) { fail(702, "the cursor row is not announced as focused"); return; }
+        if (state == 12) {
+            qWarning() << "cursor" << view->property("cursorRow") << "active" << view->hasActiveFocus();
+            for (const auto& r : accessibilityRows()) qWarning() << r.name << r.focused;
+            fail(702, "the cursor row is not announced as focused"); return;
+        }
         if (state != 1) { fail(706, "the tree changed while the cursor focus was checked"); return; }
         // A settled tree with the cursor focused: read its rows here, so the collected
         // session transcript contains exactly what AT would get for this folder.
@@ -8200,7 +8230,6 @@ void SmokeProbe::startA11yCopyProgress() {
     m_a11yProgress = A11yProgress{};
     m_a11yBaseline = spokenSoFar(m_announceBridge).first.size();
     connect(progress, SIGNAL(stepChanged()), this, SLOT(check()), Qt::QueuedConnection);
-    connect(progress, SIGNAL(done(int)), this, SLOT(check()), Qt::QueuedConnection);
     connect(failure, SIGNAL(stepChanged()), this, SLOT(check()), Qt::QueuedConnection);
     // The QML harness runs the real `pasteProgress` milestones with synthetic numbers,
     // then the real error path of the window.
@@ -8288,7 +8317,7 @@ int SmokeProbe::accessibilityTreeState() {
         modelNames.insert(name);
     }
     int checkedRows = 0;
-    bool focusedHit = true;
+    bool focusedHit = false;
     QSet<QString> seen;
     for (int index = 0; index < iface->childCount(); ++index) {
         QAccessibleInterface* child = iface->child(index);
@@ -8331,9 +8360,14 @@ int SmokeProbe::accessibilityTreeState() {
             if (cursor < 0 || cursor >= count) return 12;
             QString cursorName;
             QMetaObject::invokeMethod(model, "rowName", Q_RETURN_ARG(QString, cursorName), Q_ARG(int, cursor));
-            if (cursorName != bare(rowName)) return 12;
+            // The accessibility children can include a scrollbar and reused delegates
+            // in creation order. Check identity against the actual cursor, not child index.
+            if (focusedHit || cursorName != bare(rowName)) {
+                qWarning() << "a11y unexpected focus" << cursor << cursorName << rowName;
+                return 12;
+            }
+            focusedHit = true;
         }
-        if (index == cursor && !focused) focusedHit = false;
     }
     // REQ-A11Y-012: a type icon, the Cut badge, the size / date / type texts and the
     // delegate background are decoration: they say nothing the row does not already say.
@@ -8348,8 +8382,10 @@ int SmokeProbe::accessibilityTreeState() {
         for (int part = 0; part < row->childCount(); ++part) {
             QAccessibleInterface* element = row->child(part);
             if (!element || !element->isValid()) continue;
-            m_a11yDecorationLeak = QStringLiteral("%1/%2")
-                .arg(row->text(QAccessible::Name), element->text(QAccessible::Description));
+            m_a11yDecorationLeak = QStringLiteral("%1/%2 role=%3 object=%4")
+                .arg(row->text(QAccessible::Name), element->text(QAccessible::Description))
+                .arg(static_cast<int>(element->role()))
+                .arg(element->object() ? element->object()->objectName() : QStringLiteral("virtual"));
             return 17;
         }
     }

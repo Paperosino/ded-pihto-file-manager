@@ -324,15 +324,18 @@ mod tests {
             cx.cancellation.cancel();
             Ok(())
         });
-        assert!(matches!(result, Err(VfsError::Cancelled)));
+        assert!(
+            matches!(result, Err(VfsError::Cancelled)),
+            "expected Cancelled after callback, got {result:?} with deliveries {sizes:?}"
+        );
         assert_eq!(sizes, [200]);
         Ok(())
     }
     #[test]
     fn path_is_a_terminated_byte_string() -> Result<(), VfsError> {
         assert_eq!(wire(b"/raw-\xff")?, b"/raw-\xff\0");
-        assert!(wire(b"/bad\0name").is_err());
-        assert!(wire(b"/one/../two").is_err());
+        assert!(wire(b"/bad\0name").is_err(), "GVfs accepted an embedded NUL in the name");
+        assert!(wire(b"/one/../two").is_err(), "GVfs accepted parent traversal in /one/../two");
         Ok(())
     }
 }

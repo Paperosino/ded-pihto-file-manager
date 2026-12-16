@@ -138,7 +138,10 @@ fn diagnostic_code_preserves_location_and_native_io_cause() -> Test {
             .and_then(io::Error::raw_os_error),
         Some(28)
     );
-    assert!(matches!(error,VfsError::Io{uri: Some(at),..} if at==uri));
+    assert!(
+        matches!(&error,VfsError::Io{uri: Some(at),..} if at==&uri),
+        "expected IO at {uri:?}, got {error:?}"
+    );
     assert_ne!(VfsError::Cancelled.code(), VfsError::Timeout.code());
     Ok(())
 }
@@ -147,11 +150,16 @@ fn diagnostic_code_preserves_location_and_native_io_cause() -> Test {
 fn cancel_maps_to_cancelled() -> Test {
     let path = Uri::from_absolute_bytes(b"/file")?;
     let native = |errno| VfsError::from_io(std::io::Error::from_raw_os_error(errno), &path);
-    assert!(matches!(native(libc::ECANCELED), VfsError::Cancelled));
-    assert!(matches!(native(libc::EINTR), VfsError::Io { .. }));
+    assert_eq!(native(libc::ECANCELED).code(), VfsError::Cancelled.code(), "ECANCELED at {path:?}");
+    let interrupted = native(libc::EINTR);
+    assert!(
+        matches!(interrupted, VfsError::Io { .. }),
+        "EINTR at {path:?} should remain IO, got {interrupted:?}"
+    );
     let job = cx();
     job.cancellation.cancel();
-    assert!(matches!(job.check(), Err(VfsError::Cancelled)));
+    let outcome = job.check();
+    assert!(matches!(outcome, Err(VfsError::Cancelled)), "cancelled job returned {outcome:?}");
     Ok(())
 }
 
@@ -161,13 +169,18 @@ async fn c43_unlink_checked_refuses_unsupported_and_cancelled_requests() -> Test
     let fs = FakeVfs::new(42, || 7, 5);
     let id =
         LocalIdentity { device_major: 0, device_minor: 1, inode: 1, mount_id: None, birth: None };
-    assert!(matches!(
-        fs.unlink_checked(&path, id, cx()).await,
-        Err(VfsError::Unsupported { op: "unlink_checked", .. })
-    ));
+    let failure = fs.unlink_checked(&path, id, cx()).await.err();
+    assert!(
+        matches!(failure, Some(VfsError::Unsupported { op: "unlink_checked", .. })),
+        "FakeVfs seed 42 should refuse unlink_checked, got error {failure:?}"
+    );
     let cancelled = cx();
     cancelled.cancellation.cancel();
-    assert!(matches!(fs.unlink_checked(&path, id, cancelled).await, Err(VfsError::Cancelled)));
+    let outcome = fs.unlink_checked(&path, id, cancelled).await;
+    assert!(
+        matches!(outcome, Err(VfsError::Cancelled)),
+        "cancelled unlink of {path:?} returned {outcome:?}"
+    );
     Ok(())
 }
 
@@ -184,10 +197,11 @@ async fn c44_purge_is_not_simulated_by_unlink() -> Test {
         object_path: "/Trash/files/item".into(),
         info_identity: (1, 2),
     });
-    assert!(matches!(
-        fs.purge_trash_checked(*entry, id, cx()).await,
-        Err(VfsError::Unsupported { op: "purge_trash_checked", .. })
-    ));
+    let failure = fs.purge_trash_checked(*entry, id, cx()).await.err();
+    assert!(
+        matches!(failure, Some(VfsError::Unsupported { op: "purge_trash_checked", .. })),
+        "FakeVfs seed 42 should refuse purge_trash_checked, got error {failure:?}"
+    );
     Ok(())
 }
 
@@ -205,18 +219,21 @@ async fn c45_trash_requires_explicit_backend_support() -> Test {
         object_path: "/Trash/files/item".into(),
         info_identity: (1, 2),
     };
-    assert!(matches!(
-        fs.trash_checked(&path, id, cx()).await,
-        Err(VfsError::Unsupported { op: "trash_checked", .. })
-    ));
-    assert!(matches!(
-        fs.resolve_trashed(&path, &path, id, cx()).await,
-        Err(VfsError::Unsupported { op: "resolve_trashed", .. })
-    ));
-    assert!(matches!(
-        fs.restore_trash_checked(entry, &path, id, cx()).await,
-        Err(VfsError::Unsupported { op: "restore_trash_checked", .. })
-    ));
+    let failure = fs.trash_checked(&path, id, cx()).await.err();
+    assert!(
+        matches!(failure, Some(VfsError::Unsupported { op: "trash_checked", .. })),
+        "FakeVfs seed 42 should refuse trash_checked, got error {failure:?}"
+    );
+    let failure = fs.resolve_trashed(&path, &path, id, cx()).await.err();
+    assert!(
+        matches!(failure, Some(VfsError::Unsupported { op: "resolve_trashed", .. })),
+        "FakeVfs seed 42 should refuse resolve_trashed, got error {failure:?}"
+    );
+    let failure = fs.restore_trash_checked(entry, &path, id, cx()).await.err();
+    assert!(
+        matches!(failure, Some(VfsError::Unsupported { op: "restore_trash_checked", .. })),
+        "FakeVfs seed 42 should refuse restore_trash_checked, got error {failure:?}"
+    );
     Ok(())
 }
 
@@ -224,9 +241,10 @@ async fn c45_trash_requires_explicit_backend_support() -> Test {
 async fn c46_open_read_requires_backend_support() -> Test {
     let fs = FakeVfs::new(42, || 7, 5);
     let root = Uri::from_absolute_bytes(b"/")?;
-    assert!(matches!(
-        fs.open_read(&root, cx()).await,
-        Err(VfsError::Unsupported { op: "open_read", .. })
-    ));
+    let failure = fs.open_read(&root, cx()).await.err();
+    assert!(
+        matches!(failure, Some(VfsError::Unsupported { op: "open_read", .. })),
+        "FakeVfs seed 42 should refuse open_read, got error {failure:?}"
+    );
     Ok(())
 }
