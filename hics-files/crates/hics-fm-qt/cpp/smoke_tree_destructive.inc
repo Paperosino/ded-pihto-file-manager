@@ -5,7 +5,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
     static bool dispatching = false, connected = false;
     static quint64 frame = 0, barrier = 0;
     static QElapsedTimer deadline;
-    static QString captured;
+    static QString captured, expectedSuccessor;
     if (!deadline.isValid()) deadline.start();
     if (!connected) {
         connected = true;
@@ -45,6 +45,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
         if (frame <= barrier) { window->update(); return false; }
         return true;
     };
+    static ulong timestamp = 1800000;
     auto click = [&](QQuickItem* item, Qt::KeyboardModifiers modifiers = Qt::NoModifier,
                      Qt::MouseButton button = Qt::LeftButton) {
         if (!item || !item->isVisible() || !item->isEnabled()) return false;
@@ -54,7 +55,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
             if (parent->clip()) visible = visible.intersected(parent->mapRectToScene(parent->boundingRect()));
         if (visible.isEmpty()) return false;
         const auto point = visible.center();
-        static ulong timestamp = 1800000; timestamp += 1000;
+        timestamp += 1000;
         for (auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
             QMouseEvent event(type, point, point, type == QEvent::MouseMove ? Qt::NoButton : button,
                 type == QEvent::MouseButtonPress ? button : Qt::NoButton, modifiers);
@@ -132,6 +133,24 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
         if (!a || !b || !readyFrame()) return;
         if (view->property("selectionCount").toInt() != 2 || view->property("retainedSelectionCount").toInt() != 2
             || !a->property("selected").toBool() || !b->property("selected").toBool()) { fail("actual mixed-parent selection missing"); return; }
+        // Freeze the actual next sibling before deletion. Collation can put
+        // keep-link before keep.txt even though it was created last.
+        if (!move) {
+            QString rows;
+            if (!QMetaObject::invokeMethod(model, "treeRowsJson", Q_RETURN_ARG(QString, rows))) {
+                fail("cannot capture original order"); return;
+            }
+            const auto entries = QJsonDocument::fromJson(rows.toUtf8()).array();
+            for (qsizetype i = 1; i < entries.size(); ++i) {
+                if (entries.at(i - 1).toObject().value("uri").toString() == secondUri) {
+                    expectedSuccessor = entries.at(i).toObject().value("uri").toString();
+                    break;
+                }
+            }
+            if (expectedSuccessor != uri("/two/keep.txt") && expectedSuccessor != uri("/two/keep-link")) {
+                fail("fixture has no next surviving sibling"); return;
+            }
+        }
         captured = sources();
         const auto receipts = QJsonDocument::fromJson(captured.toUtf8()).array();
         QStringList observed;
@@ -161,8 +180,33 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
     }
     if (stage == 7) {
         if (!menu->property("opened").toBool() || !readyFrame()) return;
+        auto* action = root->findChild<QQuickItem*>(move ? "treeMoveToAction" : "treeDeletePermanentlyAction");
+        auto* list = qobject_cast<QQuickItem*>(object(menu->property("contentItem")));
+        if (!list || !action || !action->isEnabled()) { fail("missing menu action"); return; }
+        if (list->property("moving").toBool()) return;
+        const auto bounds = list->mapRectToScene(list->boundingRect());
+        const auto row = action->mapRectToScene(action->boundingRect());
+        if (!bounds.contains(row.center())) {
+            static int attempts = 0;
+            if (++attempts > 6) { fail("action unreachable after wheel scrolling"); return; }
+            const auto point = bounds.center();
+            const int angle = row.center().y() > bounds.bottom() ? -120 : 120;
+            QMouseEvent motion(QEvent::MouseMove, point, point, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+            motion.setTimestamp(timestamp++);
+            QCoreApplication::sendEvent(window, &motion);
+            QWheelEvent wheel(point, window->mapToGlobal(point.toPoint()), QPoint(), QPoint(0, angle),
+                              Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+            wheel.setTimestamp(timestamp++);
+            const auto prior = list->property("contentY").toDouble();
+            QCoreApplication::sendEvent(window, &wheel);
+            qInfo() << "tree menu wheel" << row << bounds << prior << list->property("contentY")
+                    << list->property("contentHeight") << list->property("interactive");
+            if (list->property("contentY").toDouble() == prior) { fail("context menu did not scroll"); return; }
+
+            return;
+        }
         stage = 8;
-        if (!click(root->findChild<QQuickItem*>(move ? "treeMoveToAction" : "treeDeletePermanentlyAction"))) fail("tree action not mouse reachable");
+        if (!click(action)) fail("tree action not mouse reachable");
         return;
     }
     if (stage == 8) {
@@ -216,16 +260,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_DESTRUCTIVE") == 1) {
     }
     if (stage == 12) {
         if (!readyFrame()) return;
-        auto* successor = rowFor(uri("/two/keep.txt"));
+        auto* successor = rowFor(expectedSuccessor);
         if (!successor || !successor->property("selected").toBool()
             || view->property("selectionCount").toInt() != 1
             || view->property("retainedSelectionCount").toInt() != 1
-            || !tree || tree->property("currentUri").toString() != uri("/two/keep.txt")) {
+            || !tree || tree->property("currentUri").toString() != expectedSuccessor) {
             std::fprintf(stderr, "tree successor selected=%d retained=%d cursor=%s\n", view->property("selectionCount").toInt(),
                 view->property("retainedSelectionCount").toInt(), tree ? qPrintable(tree->property("currentUri").toString()) : "<none>");
             fail("delete did not select the next surviving identity"); return;
         }
-        std::fprintf(stderr, "PASS: Tree deletion selects next surviving keep.txt after settled child listing\n");
+        std::fprintf(stderr, "PASS: Tree deletion selects next surviving sibling after settled child listing\n");
         stage = 13;
     }
     if (stage == 13) {

@@ -70,6 +70,21 @@ MenuControl {
     }
     topPadding: padding + (searchText.length ? queryLabel.implicitHeight + Theme.spaceS : 0)
     contentItem: ListView {
+        id: menuList
+        // Keep wheel input inside a constrained popup, including over menu items.
+        WheelHandler {
+            target: null
+            enabled: menuList.interactive
+            onWheel: event => {
+                const delta = event.pixelDelta.y || event.angleDelta.y * Theme.space4XL / 120
+                if (!delta) return
+                menuList.cancelFlick()
+                const top = menuList.originY
+                const bottom = top + Math.max(0, menuList.contentHeight - menuList.height)
+                menuList.contentY = Math.max(top, Math.min(bottom, menuList.contentY - delta))
+                event.accepted = true
+            }
+        }
         Label {
             id: queryLabel
             parent: control.background

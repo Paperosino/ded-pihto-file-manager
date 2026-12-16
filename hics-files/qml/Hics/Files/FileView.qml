@@ -1276,6 +1276,12 @@ FocusScope {
         HicsMenuItem { text: qsTr("Copy to…"); symbol: "file_copy"; enabled: root.selectionCount > 0; onTriggered: root.copyToRequested() }
         HicsMenuItem { objectName: "treeMoveToAction"; text: qsTr("Move to…"); symbol: "drive_file_move"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.moveToRequested() }
         HicsMenuItem { objectName: "treeTrashAction"; text: qsTr("Move to trash"); symbol: "delete"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.requestTrash() }
+        MenuSeparator {
+            contentItem: Rectangle {
+                implicitHeight: 1
+                color: Theme.mOutlineVariant
+            }
+        }
         HicsMenuItem { objectName: "treeDeletePermanentlyAction"; text: qsTr("Delete permanently…"); symbol: "delete_forever"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.permanentDeleteRequested() }
         HicsMenuItem { text: qsTr("Copy path"); symbol: "link"; enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(false) }
         HicsMenuItem { text: qsTr("Copy name"); symbol: "text_fields"; enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(true) }
@@ -1378,6 +1384,12 @@ FocusScope {
             text: qsTr("Move to trash")
             enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
             onTriggered: root.requestTrash()
+        }
+        MenuSeparator {
+            contentItem: Rectangle {
+                implicitHeight: 1
+                color: Theme.mOutlineVariant
+            }
         }
         MenuItem {
             objectName: "deletePermanentlyAction"

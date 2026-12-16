@@ -354,6 +354,8 @@ Dialog {
             // copied. The text is built here so it is translated like every other string.
             Label {
                 objectName: "copyModeWarning"
+                readonly property var space: dialog.report.spaceWarningKind === "short"
+                    ? Format.spacePair(dialog.report.requiredBytes || "", dialog.report.availableBytes || "") : []
                 Layout.fillWidth: true
                 visible: dialog.report.copySafety === "direct" && dialog.report.spaceWarningKind.length > 0
                 textFormat: Text.PlainText
@@ -362,7 +364,7 @@ Dialog {
                 Accessible.role: Accessible.AlertMessage
                 text: dialog.report.spaceWarningKind === "short"
                     ? qsTr("Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?")
-                        .arg(dialog.sizeText(dialog.report.requiredBytes)).arg(dialog.sizeText(dialog.report.availableBytes))
+                        .arg(space[0] || qsTr("unknown")).arg(space[1] || qsTr("unknown"))
                     : qsTr("The size of every file could not be determined, so free space is no guarantee. Continue?")
             }
             // Only the case the mode label does not cover: the sizes were unknown, so the

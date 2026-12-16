@@ -29,6 +29,8 @@ public:
     /// Human-readable unsigned u128 decimal size. Invalid/missing input stays unknown.
     /// Only the displayed approximation is rounded; the decimal source is never converted by JS.
     Q_INVOKABLE QString dataSizeText(const QString& decimal) const;
+    /// Compare a shortfall in one shared unit, without rounding both values to equality.
+    Q_INVOKABLE QStringList spacePair(const QString& required, const QString& available) const;
 
     /// Approximate telemetry rate, using the same SI/IEC policy and localized size units.
     Q_INVOKABLE QString dataRate(double bytesPerSecond) const;

@@ -100,6 +100,35 @@ QString FormatHelper::dataSizeText(const QString& decimal) const
     const QString number = scaled < 1000000 ? locale.toString(scaled, 'f', 2) : locale.toString(scaled, 'g', 4);
     return number + QLatin1Char(' ') + unit;
 }
+QStringList FormatHelper::spacePair(const QString& required, const QString& available) const
+{
+    ByteCount need, free;
+    if (!parseByteCount(required, need) || !parseByteCount(available, free)) return {};
+    const auto exact = [&]() -> QStringList {
+        const auto suffix = QChar(0x00a0) + tr("B");
+        return {exactBytesText(required) + suffix, exactBytesText(available) + suffix};
+    };
+    const bool iec = useIec();
+    const quint64 base = iec ? 1024 : 1000;
+    quint64 unit = 1;
+    for (int i = 0; i < 6 && std::max(need, free) / unit >= base; ++i) unit *= base;
+    if (unit == 1) return exact();
+    const QLocale locale;
+    const auto suffix = qtUnit(locale, static_cast<qint64>(unit), iec);
+    if (suffix.isEmpty()) return exact();
+    const auto render = [&](ByteCount bytes) {
+        const auto scaled = static_cast<double>(bytes) / static_cast<double>(unit);
+        const auto number = bytes && scaled < 0.005
+            ? QStringLiteral("<") + locale.toString(0.01, 'f', 2)
+            : locale.toString(scaled, 'f', 2);
+        return number + QLatin1Char(' ') + suffix;
+    };
+    const auto a = render(need);
+    const auto b = render(free);
+    if (a == b && need != free) return exact();
+    return {a, b};
+}
+
 QString FormatHelper::dataRate(double bytesPerSecond) const
 {
     if (!std::isfinite(bytesPerSecond) || bytesPerSecond <= 0) return {};

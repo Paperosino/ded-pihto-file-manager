@@ -4763,6 +4763,10 @@ void SmokeProbe::check() {
             view->forceActiveFocus();
             QKeyEvent enter(QEvent::KeyPress,Qt::Key_Return,Qt::NoModifier);
             QCoreApplication::sendEvent(window,&enter);
+            QKeyEvent repeated(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier, QString{}, true, 1);
+            QCoreApplication::sendEvent(window, &repeated);
+            QKeyEvent second(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &second);
             return;
         }
         if (m_activationStage==5) {
@@ -6132,8 +6136,12 @@ void SmokeProbe::check() {
         key(Qt::Key_Minus,Qt::ControlModifier|Qt::KeypadModifier);
         if (!level(2,32,32)) { QCoreApplication::exit(109); return; }
         key(Qt::Key_0);
+        const auto initialScroll = viewport->property("contentY").toDouble();
         wheel(60,Qt::ControlModifier);
         if (!level(2,32,32) || view->property("wheelRemainder").toDouble()!=0.5) { QCoreApplication::exit(101); return; }
+        if (viewport->property("contentY").toDouble() != initialScroll) {
+            qWarning() << "Ctrl-wheel also scrolled the viewport"; QCoreApplication::exit(101); return;
+        }
         wheel(60,Qt::ControlModifier);
         if (!level(3,48,40)) { QCoreApplication::exit(102); return; }
         wheel(120,Qt::NoModifier);
@@ -6293,15 +6301,13 @@ void SmokeProbe::check() {
                 qWarning() << "invalid preflight totals" << required << available;
                 QCoreApplication::exit(276); return;
             }
-            QVariant need, freeSpace;
-            if (!QMetaObject::invokeMethod(dialog, "sizeText", Q_RETURN_ARG(QVariant, need), Q_ARG(QVariant, QVariant(required)))
-                || !QMetaObject::invokeMethod(dialog, "sizeText", Q_RETURN_ARG(QVariant, freeSpace), Q_ARG(QVariant, QVariant(available)))
-                || need.toString().isEmpty() || freeSpace.toString().isEmpty() || need == freeSpace) {
+            const auto pair = FormatHelper().spacePair(required, available);
+            if (pair.size() != 2 || pair.first() == pair.last()) {
                 QCoreApplication::exit(277); return;
             }
             const auto expected = QCoreApplication::translate("CopyDialog",
                 "Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?")
-                .arg(need.toString(), freeSpace.toString());
+                .arg(pair.first(), pair.last());
             if (warning->property("text").toString() != expected) {
                 qWarning() << "space warning mismatch" << expected << warning->property("text");
                 QCoreApplication::exit(278); return;

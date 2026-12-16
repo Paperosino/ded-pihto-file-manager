@@ -60,6 +60,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
                     const auto expected = locale.formattedDataSize(value, 2, QLocale::DataSizeSIFormat);
                     helpersCorrect = helpersCorrect && format.dataSizeText(QString::number(value)) == expected;
                 }
+                const auto pair = format.spacePair("1500000000", "500000000");
+                const auto gb = locale.formattedDataSize(1000000000, 2, QLocale::DataSizeSIFormat).section(' ', -1);
+                helpersCorrect &= pair.size() == 2 && pair.first() == locale.toString(1.5, 'f', 2) + " " + gb
+                    && pair.last() == locale.toString(0.5, 'f', 2) + " " + gb;
+                const auto close = format.spacePair("1000000001", "1000000000");
+                helpersCorrect &= close.size() == 2 && close.first() != close.last()
+                    && format.spacePair("invalid", "0").isEmpty();
                 const QString unsignedMax = QStringLiteral("18446744073709551615");
                 const QString u128Max = QStringLiteral("340282366920938463463374607431768211455");
                 const auto maximumHuman = format.dataSizeText(unsignedMax);
