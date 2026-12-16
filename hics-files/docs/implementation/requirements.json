@@ -901,9 +901,13 @@
    "source": "docs/spec/04-architecture.md",
    "line": 337,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/check-workspace-build.py enumerates all workspace members and builds each with its own default features."
+   ],
+   "verification_evidence": [
+    "11 individual cargo build --offline --locked -p invocations succeeded. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ARC-003",
@@ -955,9 +959,13 @@
    "source": "docs/spec/04-architecture.md",
    "line": 348,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-app/run_gui receives Unix signals through Tokio and a socket peer observed by Qt. Normal exit drains jobs and flushes views."
+   ],
+   "verification_evidence": [
+    "scripts/view-state-smoke.py --session --signal SIGINT and SIGTERM: zero status under 2s and independent pane-session readback after restart. No blocked storage in this test. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ARC-022",
@@ -973,9 +981,13 @@
    "source": "docs/spec/04-architecture.md",
    "line": 350,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The local model and view state operate independently of a session bus."
+   ],
+   "verification_evidence": [
+    "scripts/view-state-smoke.py --degraded absent and readonly show a populated window with missing session and system buses. Session probes also restored two panes without session bus. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ARC-024",
@@ -2425,18 +2437,26 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 419,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Workspace lint inheritance is mandatory. No global allow overrides in member Rust sources."
+   ],
+   "verification_evidence": [
+    "scripts/check-workspace-build.py checks member manifests and scans global allow attributes. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-020",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 420,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/check-workspace-build.py compares workspace allow levels with global rows of docs/spec/29-engineering-guidelines.md."
+   ],
+   "verification_evidence": [
+    "Workspace scan and injected undeclared global allow rejection. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-021",
@@ -3708,9 +3728,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1204,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "All member manifests inherit package.version from workspace.package."
+   ],
+   "verification_evidence": [
+    "scripts/check-workspace-build.py verifies inheritance for all 11 members before building. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-155",
@@ -14788,9 +14812,13 @@
    "source": "docs/spec/20-security.md",
    "line": 169,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-app checks NotDumpable before initializing the runtime. smb_worker.py reapplies the policy before reading stdin after exec."
+   ],
+   "verification_evidence": [
+    "strace restricted to prctl observed successful SET in both and GET=0 in app. Injected EPERM on the first prctl caused status 1 for both processes. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEC-084",
@@ -17920,12 +17948,14 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "scripts/test_level.py times the isolated T0 after prebuild with a 20 second gate, separate from the workspace budget."
+    "scripts/test_level.py times the isolated T0 after prebuild with a 20 second gate, separate from the workspace budget.",
+    "scripts/test_level.py prefers distinct sibling groups before SMT and respects sched_getaffinity."
    ],
    "verification_evidence": [
     "Local AMD Ryzen 5 5600, taskset with eight logical CPUs, scripts/test_level.py T0 325 passed in 0.738 seconds after prebuild.",
     "Local check-test-suite.py exercises both budgets. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md.",
-    "/tmp/hics-next-confirm-tests.log per-binary durations are not an end-to-end reference-hardware T0 measurement"
+    "/tmp/hics-next-confirm-tests.log per-binary durations are not an end-to-end reference-hardware T0 measurement",
+    "328 passed in 0.782s on 8 logical CPUs spanning 6 cores. Topology regression cases pass. Still not an eight-core reference result."
    ],
    "previous_evidence": {
     "status": "met",
@@ -18321,9 +18351,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 464,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "recursive_watch.rs uses timeout around next_event rather than a fixed delay."
+   ],
+   "verification_evidence": [
+    "scripts/check-test-suite.py integration wait scan and workspace recursive watch tests. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-TEST-045",
@@ -18339,18 +18373,26 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 604,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-vfs/tests/support/fake_vfs.rs uses ordered byte keys, seeded event sequence and injected time."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-vfs/tests/contracts.rs replayed identical lists, EOF markers and successful events twice. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-TEST-051",
    "source": "docs/spec/22-testing-qa.md",
    "line": 605,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-vfs/tests/support/fake_vfs.rs takes a clock function and refuses real deadlines. No wall time or timer scheduling in the fixture."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-vfs/tests/contracts.rs injected clock starts at 10 and identical event streams were observed. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-TEST-052",
@@ -18366,36 +18408,52 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 607,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/check-test-suite.py enforces named C-NN contract calls on extensions of VfsBackend, with an explicit grandfathered set."
+   ],
+   "verification_evidence": [
+    "scripts/test-check-test-suite.py rejects missing, commented and unnumbered calls. This syntactic gate still requires semantic review. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-TEST-054",
    "source": "docs/spec/22-testing-qa.md",
    "line": 608,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-vfs/tests/support/fake_vfs.rs supports a nonzero short-response limit independent of failures."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-vfs/tests/contracts.rs reconstructs five bytes over three reads and checks a partial then final listing. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-TEST-055",
    "source": "docs/spec/22-testing-qa.md",
    "line": 609,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-vfs/tests/contracts.rs exercises the public backend, read offsets, directory stream, errors and published event record."
+   ],
+   "verification_evidence": [
+    "Three contract tests passed without inspecting scheduling or internal buffers. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-TEST-056",
    "source": "docs/spec/22-testing-qa.md",
    "line": 610,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-vfs/tests/support/fake_vfs.rs tracks quota and read-only state and reports native ENOSPC and EROFS through VfsError."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-vfs/tests/contracts.rs asserts errno, path, capacity, original contents and event count under failed writes. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-TEST-060",
@@ -18439,17 +18497,25 @@
    "line": 753,
    "level": "SHOULD",
    "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "implementation_evidence": [
+    "workspace-acceptance.yml schedules task_lifetime at 01:30 UTC, with 5% RSS tolerance."
+   ],
+   "verification_evidence": [
+    "Workflow YAML and shell checked. Local task_lifetime passed. Actual scheduled runner execution has not been observed."
+   ]
   },
   {
    "id": "REQ-TEST-065",
    "source": "docs/spec/22-testing-qa.md",
    "line": 754,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "backend-local/tests/metadata.rs uses worker ready and release channels to force queuing."
+   ],
+   "verification_evidence": [
+    "scripts/check-test-suite.py wait scan plus cancellation_and_drop_while_worker_is_queued passed. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-TEST-066",
@@ -18802,9 +18868,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 1270,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/check-workspace-build.py reads actual and simulated releases via uname -r. Kernel-specific guest scripts select /lib/modules by uname."
+   ],
+   "verification_evidence": [
+    "setarch release matches application refusal for both executables. No syscall availability inferred from the number. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-TEST-122",
@@ -20963,9 +21033,13 @@
    "source": "docs/spec/00-vision.md",
    "line": 190,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "HicsFileManager.qml initial navigation falls back to file:/// when HOME is absent. No change to home search scope."
+   ],
+   "verification_evidence": [
+    "scripts/view-state-smoke.py --degraded absent (private XDG) and readonly (0555 HOME, no XDG overrides), nonexistent bus sockets. Correct listing path, rows and frames. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-UX-008",
@@ -20990,9 +21064,13 @@
    "source": "docs/spec/00-vision.md",
    "line": 198,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-core manifest contains no Qt or Tokio dependency."
+   ],
+   "verification_evidence": [
+    "scripts/check-workspace-build.py builds core separately and checks the normal/build dependency tree. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-UX-021",
@@ -21032,9 +21110,13 @@
    "source": "docs/spec/00-vision.md",
    "line": 202,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "CMakeLists.txt, hics-fm-qt/build.rs, workspace.package and hics-fm-vfs/platform.rs enforce build and Linux floors."
+   ],
+   "verification_evidence": [
+    "scripts/check-workspace-build.py passed on Rust 1.85 edition 2024. Release parser boundary cases and both startup refusals passed. CMake and Qt minima inspected in source. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-UX-025",
@@ -22161,9 +22243,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1466,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Both process entry points check rustix uname release before jobs and GUI startup."
+   ],
+   "verification_evidence": [
+    "scripts/check-workspace-build.py setarch --uname-2.6 verifies exit 1, detected release and Linux 6.18 diagnostic. release_floor_is_numeric tests the boundary. See docs/implementation/STARTUP_VFS_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-VFS-101",

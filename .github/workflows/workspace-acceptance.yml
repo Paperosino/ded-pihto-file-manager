@@ -1,5 +1,7 @@
 name: Workspace acceptance
 on:
+  schedule:
+    - cron: '30 1 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -32,7 +34,16 @@ jobs:
           export HICS_FM_TEST_SECOND_FS="$GITHUB_WORKSPACE"
           python3 -B scripts/test-check-test-suite.py
           python3 -Bu scripts/check-test-suite.py --ci
-          cargo build --locked --offline -p hics-fm-app
+          python3 -B scripts/check-workspace-build.py
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            cargo test --offline --locked -p hics-fm-vfs --test task_lifetime -- --nocapture
+          fi
           out=$(mktemp -d "$TMPDIR/file-locales.XXXXXXXX")
           trap 'rm -rf -- "$out"' EXIT
           bash scripts/test-file-locales.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out"
+          for mode in absent readonly; do
+            python3 -B scripts/view-state-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/$mode" --degraded "$mode"
+          done
+          for sig in SIGTERM SIGINT; do
+            python3 -B scripts/view-state-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/$sig" --session --signal "$sig"
+          done

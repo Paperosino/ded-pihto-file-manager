@@ -49,6 +49,36 @@ def strip_comments(text: str) -> str:
     return "\n".join(line for line in text.splitlines() if not line.strip().startswith("//"))
 
 
+def check_vfs_contracts():
+    """Freeze the legacy surface. Every extension needs an executable C-NN contract."""
+    source = (CRATES / "hics-fm-vfs/src/lib.rs").read_text()
+    tests = (CRATES / "hics-fm-vfs/tests/contracts.rs").read_text()
+    return vfs_contract_problems(source, tests)
+
+
+def vfs_contract_problems(source, tests):
+    trait = re.search(r"pub trait VfsBackend\b[^{}]*\{(.*?)^}", strip_comments(source), re.M | re.S)
+    if not trait:
+        return ["cannot locate VfsBackend"]
+    legacy = set("""watcher observe sync_directory check_tree_destination copy_file rename
+                    mkdir copy_symlink set_directory_metadata hard_link mkdir_checked
+                    create_file_checked set_mode""".split())
+    methods = set(re.findall(r"\bfn\s+(\w+)", trait[1]))
+    cases = re.findall(r"#\[(?:tokio::)?test\]\s+(?:async\s+)?fn c[0-9]{2}_\w+.*?^}",
+                       strip_comments(tests), re.M | re.S)
+    return [f"VfsBackend::{name} needs a C-NN test in tests/contracts.rs"
+            for name in sorted(methods - legacy)
+            if not any(re.search(rf"\.\s*{name}\s*\(", case) for case in cases)]
+
+
+def check_integration_waits():
+    problems = []
+    for path in CRATES.glob("*/tests/**/*.rs"):
+        if re.search(r"\bsleep\s*\(", strip_comments(path.read_text())):
+            problems.append(f"{path.relative_to(ROOT)}: use channel or barrier for worker readiness")
+    return problems
+
+
 def check_no_sleeps() -> list[str]:
     """REQ-TEST-008: no `sleep` in test code."""
     problems: list[str] = []
@@ -663,6 +693,8 @@ def main() -> int:
         ("REQ-TEST-003 single command", check_single_command),
         ("REQ-TEST-007 generated fixtures", check_fixtures_generated),
         ("REQ-TEST-009 skips are counted", check_skip_reporting),
+        ("REQ-TEST-053 VFS extensions", check_vfs_contracts),
+        ("REQ-TEST-044/065 worker waits", check_integration_waits),
         ("REQ-TEST-006 assertion messages", check_assertion_messages),
         ("QA-03 contrast (VIS-025/026)", check_contrast),
         ("no silently discarded writes", check_discarded_writes),

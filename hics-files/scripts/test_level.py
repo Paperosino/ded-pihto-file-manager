@@ -82,6 +82,25 @@ def libtest(args, **kwargs):
         proc.check_returncode()
 
 
+def select_cpus(allowed, siblings):
+    """Use one thread per core before any SMT siblings, respecting the job cpuset."""
+    keys = {}
+    primary, extra = [], []
+    for cpu in sorted(allowed):
+        try:
+            key = siblings(cpu).strip() or None
+        except OSError:
+            key = None
+        keys[cpu] = key
+        if key and key not in (keys[n] for n in primary):
+            primary.append(cpu)
+        else:
+            extra.append(cpu)
+    selected = (primary + extra)[:8]
+    physical = len({keys[c] for c in selected if keys[c]})
+    return selected, physical
+
+
 def core(scratch):
     if os.geteuid() == 0:
         raise RuntimeError("T0 requires an unprivileged account")
@@ -89,7 +108,8 @@ def core(scratch):
                 stdout=subprocess.PIPE)
     binary, = [m["executable"] for m in map(json.loads, build.stdout.splitlines()) if
                m.get("executable") and m.get("profile", {}).get("test") and m["target"]["name"] == "hics_fm_core"]
-    cpus = sorted(os.sched_getaffinity(0))[:8]
+    cpus, physical = select_cpus(os.sched_getaffinity(0), lambda cpu:
+        Path(f"/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list").read_text())
     # No host HOME, session bus, sockets, X11 or Wayland directories. Only scratch is writable.
     args = ["taskset", "-c", ",".join(map(str, cpus)), "bwrap", "--unshare-net", "--unshare-pid",
             "--die-with-parent", "--clearenv", "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib",
@@ -102,7 +122,7 @@ def core(scratch):
     start = time.monotonic()
     libtest(args)
     seconds = time.monotonic() - start
-    print(f"T0 execution {seconds:.3f}s, {len(cpus)} logical CPUs, full disk fixture belongs to T4")
+    print(f"T0 execution {seconds:.3f}s, {len(cpus)} logical CPUs, {physical} verified cores, full disk fixture belongs to T4")
     if seconds > 20:
         raise RuntimeError("T0 exceeded 20 s")
 

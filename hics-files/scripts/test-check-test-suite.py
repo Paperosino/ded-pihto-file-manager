@@ -7,6 +7,7 @@ import subprocess
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from test_level import select_cpus
 
 spec = importlib.util.spec_from_file_location("suite_audit", Path(__file__).with_name("check-test-suite.py"))
 audit = importlib.util.module_from_spec(spec)
@@ -18,6 +19,21 @@ def result(passed=2, failed=0, ignored=0):
 
 
 class AuditTests(unittest.TestCase):
+    def test_t0_respects_cpuset_and_distinguishes_smt(self):
+        def topology(n):
+            return str(n // 2)
+        self.assertEqual(select_cpus(range(16), topology), (list(range(0, 16, 2)), 8))
+        self.assertEqual(select_cpus({1, 2, 3}, topology), ([1, 2, 3], 2))
+        self.assertEqual(select_cpus([4, 8], lambda _: ""), ([4, 8], 0))
+
+    def test_backend_extension_requires_contract(self):
+        source = "pub trait VfsBackend {\nfn new_method(&self);\n}"
+        case = "#[test]\nfn c46_extension() {\nbackend.new_method();\n}"
+        self.assertTrue(audit.vfs_contract_problems(source, case.replace("backend.", "// backend.")))
+        self.assertTrue(audit.vfs_contract_problems(source, case.replace("c46_", "")))
+        self.assertEqual(audit.vfs_contract_problems(source, case), [])
+        self.assertEqual(audit.check_vfs_contracts(), [])
+
     def test_release_contract_rejects_git_and_unlocked_cmake(self):
         lock = '[[package]]\nname = "fixture"\n'
         command = 'COMMAND "${CARGO_EXECUTABLE}" build --workspace --locked)'
