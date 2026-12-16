@@ -137,7 +137,10 @@ mod tests {
         let encoded = encode(&[source.clone(), source.clone()])?;
         let parsed = decode(&encoded)?;
         assert_eq!(parsed, vec![source]);
-        assert!(encoded.contains(&format!("\"{}\"", u64::MAX)));
+        assert!(
+            encoded.contains(&format!("\"{}\"", u64::MAX)),
+            "u64 maximum not encoded as a decimal string"
+        );
         let missing = Source {
             uri: Uri::parse("file:///missing").map_err(|error| error.to_string())?,
             expected: None,
@@ -153,7 +156,7 @@ mod tests {
         let record = json!({"uri":"file:///a","identity":identity});
         let wrap = |value: &Value| json!({"$serde_json::private::RawValue":value.to_string()});
         let valid = json!([record]);
-        assert!(decode(&valid.to_string()).is_ok());
+        assert!(decode(&valid.to_string()).is_ok(), "valid copy selection rejected: {valid}");
         let mut wrapped_identity = record.clone();
         wrapped_identity["identity"] = wrap(&identity);
         let mut wrapped_birth = record.clone();
@@ -192,18 +195,24 @@ mod tests {
         ] {
             let mut invalid = base.clone();
             invalid[0]["identity"][field] = value;
-            assert!(decode(&invalid.to_string()).is_err());
+            assert!(
+                decode(&invalid.to_string()).is_err(),
+                "malformed copy selection accepted: {invalid}"
+            );
         }
         for field in ["mount", "birth"] {
             let mut invalid = base.clone();
             invalid[0]["identity"].as_object_mut().ok_or("identity")?.remove(field);
-            assert!(decode(&invalid.to_string()).is_err());
+            assert!(decode(&invalid.to_string()).is_err(), "invalid identity accepted: {invalid}");
         }
         let mut conflict = base.clone();
         let mut other = base[0].clone();
         other["identity"] = Value::Null;
         conflict.as_array_mut().ok_or("array")?.push(other);
-        assert!(decode(&conflict.to_string()).is_err());
+        assert!(
+            decode(&conflict.to_string()).is_err(),
+            "conflicting source selection accepted: {conflict}"
+        );
         for text in [
             "[]",
             "{}",
@@ -211,18 +220,24 @@ mod tests {
             "[{\"uri\":\"file:///a\"}]",
             "[{\"uri\":\"file:///../a\",\"identity\":null}]",
         ] {
-            assert!(decode(text).is_err());
+            assert!(decode(text).is_err(), "invalid source document accepted: {text:?}");
         }
-        assert!(decode(&"x".repeat(MAX_BYTES + 1)).is_err());
+        assert!(
+            decode(&"x".repeat(MAX_BYTES + 1)).is_err(),
+            "oversized selection decoded beyond {MAX_BYTES} bytes"
+        );
         let large = Source {
             uri: Uri::parse(&format!("file:///{}", "a".repeat(500)))
                 .map_err(|error| error.to_string())?,
             expected: None,
         };
-        assert!(encode(&vec![large; MAX_ITEMS]).is_err());
+        assert!(
+            encode(&vec![large; MAX_ITEMS]).is_err(),
+            "encoder bypassed byte cap for {MAX_ITEMS} large sources"
+        );
         let too_many = serde_json::to_string(&vec![base[0].clone(); MAX_ITEMS + 1])
             .map_err(|error| error.to_string())?;
-        assert!(decode(&too_many).is_err());
+        assert!(decode(&too_many).is_err(), "decoder accepted more than {MAX_ITEMS} sources");
         Ok(())
     }
 }

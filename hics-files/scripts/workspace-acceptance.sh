@@ -37,6 +37,7 @@ if [[ ${HICS_FM_TEST_IO_URING:-0} == 1 ]]; then
     HICS_FM_RSS_LISTING=1 cargo test --offline --locked -p hics-fm-backend-local --lib streaming_dirents_retain_only_bounded_batches -- --nocapture
 fi
 python3 -B scripts/test-own-metadata.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
+python3 -B scripts/test-search-exclusions.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
 python3 -B scripts/check-uri-properties.py
 python3 -Bu scripts/check-test-suite.py --ci
 python3 -B scripts/check-workspace-build.py

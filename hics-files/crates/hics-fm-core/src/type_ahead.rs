@@ -194,9 +194,15 @@ mod tests {
             type_ahead_rank(name, same("отчт")),
             Some(MatchRank { kind: MatchKind::Subsequence, score: 39 })
         );
-        assert!(type_ahead_rank(same("report"), same("*")).is_none());
-        assert!(type_ahead_rank(same("report?.txt"), same("?")).is_some());
-        assert!(type_ahead_rank(name, same("")).is_none());
+        assert!(
+            type_ahead_rank(same("report"), same("*")).is_none(),
+            "asterisk matched report as wildcard"
+        );
+        assert!(
+            type_ahead_rank(same("report?.txt"), same("?")).is_some(),
+            "literal question mark missed in report?.txt"
+        );
+        assert!(type_ahead_rank(name, same("")).is_none(), "empty query matched a name");
         for name in ["a rep", "a-rep", "a_rep", "a.rep"] {
             assert_eq!(
                 type_ahead_rank(same(name), same("rep")).map(|rank| rank.kind),
@@ -205,7 +211,8 @@ mod tests {
         }
         assert!(
             type_ahead_rank(same("axbxc"), same("abc"))
-                > type_ahead_rank(same("a___b___c"), same("abc"))
+                > type_ahead_rank(same("a___b___c"), same("abc")),
+            "subsequence abc rank violated gap ordering"
         );
         assert_eq!(
             type_ahead_rank(same("аёбёц"), same("абц")),
@@ -216,11 +223,18 @@ mod tests {
     fn prepared_unicode_keys_support_expansion_and_normalized_text() {
         assert!(
             type_ahead_rank(MatchText { original: "Straße", folded: "strasse" }, same("strasse"))
-                .is_some()
+                .is_some(),
+            "case folding missed Straße for strasse"
         );
-        assert!(type_ahead_rank(MatchText { original: "ЁЖ", folded: "ёж" }, same("ёж")).is_some());
+        assert!(
+            type_ahead_rank(MatchText { original: "ЁЖ", folded: "ёж" }, same("ёж")).is_some(),
+            "Cyrillic case folding missed ЁЖ"
+        );
         // The adapter must normalize decomposed filesystem names before passing these keys.
-        assert!(type_ahead_rank(same("йога"), same("йо")).is_some());
+        assert!(
+            type_ahead_rank(same("йога"), same("йо")).is_some(),
+            "prefix йо did not match йога"
+        );
     }
     #[test]
     fn cyclic_ties_reverse_and_backspace_do_not_reorder_or_filter() {
@@ -242,6 +256,6 @@ mod tests {
         assert_eq!(type_ahead_find(&names, same("rep"), Some(1), false, false), Some(1));
         let low = MatchRank { kind: MatchKind::Subsequence, score: 45 };
         let higher = MatchRank { kind: MatchKind::Substring, score: 60 };
-        assert!(higher > low);
+        assert!(higher > low, "ranking order reversed: higher={higher:?} low={low:?}");
     }
 }

@@ -175,8 +175,15 @@ assert!(source.exists());
 assert_absent!(path);
 // assert!(!path.exists());
 let example = "assert!(!sample.exists())";
+assert!(entry.object_path.symlink_metadata().is_err());
+assert!(
+    fs::symlink_metadata(&link).is_err(), "gone"
+);
+assert!(fs::symlink_metadata(&link).is_err_and(|e| e.kind() == ErrorKind::NotFound));
+assert!(fs::symlink_metadata(&link).is_ok());
+// assert!(target.symlink_metadata().is_err());
 '''
-        self.assertEqual(list(audit.ambiguous_absence(fixture)), [1, 2])
+        self.assertEqual(list(audit.ambiguous_absence(fixture)), [1, 2, 9, 10])
 
     def test_assertions_distinguish_nested_commas_and_multiline_messages(self):
         fixture = r'''assert!(ok(1, "x,y"));

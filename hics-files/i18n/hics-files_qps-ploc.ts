@@ -633,6 +633,11 @@
             <translation>Ĥíĉš Fíĺéš: ĉúţ·</translation>
         </message>
         <message>
+            <source>%1 · on disk: %2</source>
+            <extracomment>%1 is logical size, %2 is disk usage. Both already include their units.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 · óń đíšķ: %2·····</translation>
+        </message>
+        <message>
             <source>%1 (%2 bytes) · on disk: %3 (%4 bytes)</source>
             <extracomment>%1 and %2 are logical size and bytes, %3 and %4 allocated size and bytes.</extracomment>
             <translation>Ĥíĉš Fíĺéš: %1 (%2 ƀýţéš) · óń đíšķ: %3 (%4 ƀýţéš)·············</translation>
@@ -2059,6 +2064,11 @@
         <message>
             <source>Cancel calculation</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ ĉáĺĉúĺáţíóń······</translation>
+        </message>
+        <message>
+            <source>Space used (unique files): %1</source>
+            <extracomment>%1 is the exact total including the localized byte unit.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Šṕáĉé úšéđ (úńíqúé ƒíĺéš): %1··········</translation>
         </message>
         <message>
             <source>Space used (unique files): %1 (%2 bytes)</source>

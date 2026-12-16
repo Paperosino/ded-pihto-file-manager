@@ -33,9 +33,12 @@ async fn exclusive_empty_file_raw_bytes_permissions_conflicts_and_preconditions(
     let target = parent.join(std::ffi::OsStr::from_bytes(b"new-\xfe\n"));
     let observed =
         LocalBackend.create_file_checked(&uri(&target)?, 0o666, expected, context()).await?;
-    assert!(observed.matches_observation(identity(&target).await?));
+    assert!(
+        observed.matches_observation(identity(&target).await?),
+        "created file no longer matches {observed:?}"
+    );
     let meta = fs::metadata(&target)?;
-    assert!(meta.is_file());
+    assert!(meta.is_file(), "created object is not a regular file: {target:?}");
     assert_eq!(meta.len(), 0);
     // Do not change the process-wide umask in parallel tests.
     assert_eq!(meta.permissions().mode() & 0o777 & !0o666, 0);
@@ -58,36 +61,52 @@ async fn exclusive_empty_file_raw_bytes_permissions_conflicts_and_preconditions(
             LocalBackend
                 .create_file_checked(&uri(existing)?, 0o666, expected, context())
                 .await
-                .is_err()
+                .is_err(),
+            "occupied destination accepted: {existing:?}"
         );
-        assert!(before.matches_observation(identity(existing).await?));
+        assert!(
+            before.matches_observation(identity(existing).await?),
+            "existing destination identity changed: {existing:?}"
+        );
     }
     assert_eq!(fs::read(&target)?, b"preserve me");
     assert_eq!(fs::read_link(&link)?, Path::new("missing"));
     let absent = parent.join("absent");
     let mut wrong = expected;
     wrong.inode = wrong.inode.wrapping_add(1);
-    assert!(matches!(
-        LocalBackend.create_file_checked(&uri(&absent)?, 0o666, wrong, context()).await,
-        Err(VfsError::DestinationChanged { .. })
-    ));
+    assert!(
+        matches!(
+            LocalBackend.create_file_checked(&uri(&absent)?, 0o666, wrong, context()).await,
+            Err(VfsError::DestinationChanged { .. })
+        ),
+        "stale creation parent accepted or misclassified"
+    );
     let cancelled = context();
     cancelled.cancellation.cancel();
-    assert!(matches!(
-        LocalBackend.create_file_checked(&uri(&absent)?, 0o666, expected, cancelled).await,
-        Err(VfsError::Cancelled)
-    ));
-    assert!(matches!(
-        LocalBackend.create_file_checked(&uri(&absent)?, 0o4666, expected, context()).await,
-        Err(VfsError::InvalidInput(_))
-    ));
+    assert!(
+        matches!(
+            LocalBackend.create_file_checked(&uri(&absent)?, 0o666, expected, cancelled).await,
+            Err(VfsError::Cancelled)
+        ),
+        "cancelled file creation failed to return Cancelled"
+    );
+    assert!(
+        matches!(
+            LocalBackend.create_file_checked(&uri(&absent)?, 0o4666, expected, context()).await,
+            Err(VfsError::InvalidInput(_))
+        ),
+        "setuid creation mode 04666 not rejected correctly"
+    );
     hics_fm_test_fs::assert_absent!(absent);
     fs::rename(&parent, root.path().join("old"))?;
     fs::create_dir(&parent)?;
-    assert!(matches!(
-        LocalBackend.create_file_checked(&uri(&absent)?, 0o666, expected, context()).await,
-        Err(VfsError::DestinationChanged { .. })
-    ));
+    assert!(
+        matches!(
+            LocalBackend.create_file_checked(&uri(&absent)?, 0o666, expected, context()).await,
+            Err(VfsError::DestinationChanged { .. })
+        ),
+        "replacement parent failed to return DestinationChanged"
+    );
     hics_fm_test_fs::assert_absent!(absent);
     hics_fm_test_fs::assert_absent!(root.path().join("old/absent"));
     Ok(())

@@ -716,7 +716,10 @@ mod tests {
         }
         for pattern in ["[", "[]", "[!]", "[z-a]", "a[2-"] {
             f.set_needle(pattern);
-            assert!(matches!(f.apply(&list), Err(FilterError::InvalidGlob)));
+            assert!(
+                matches!(f.apply(&list), Err(FilterError::InvalidGlob)),
+                "filter failure returned unexpected error"
+            );
         }
         Ok(())
     }
@@ -1010,7 +1013,7 @@ mod range_tests {
             kind: EntryClass::File,
             path: None,
         }];
-        assert!(run(&list, "size:>1M").is_empty());
+        assert!(run(&list, "size:>1M").is_empty(), "size:>1M unexpectedly matched fixture");
         // Without a bound the same entry still matches by name.
         assert_eq!(run(&list, "unknown"), vec!["unknown.bin"]);
     }
@@ -1051,7 +1054,7 @@ mod field_tests {
         assert_eq!(visible(&list, "type:file"), vec!["photo.jpg"]);
         assert_eq!(visible(&list, "type:link"), vec!["shortcut"]);
         // An unknown type name selects nothing rather than everything.
-        assert!(visible(&list, "type:banana").is_empty());
+        assert!(visible(&list, "type:banana").is_empty(), "unknown type banana matched a row");
     }
 
     #[test]
@@ -1077,7 +1080,10 @@ mod field_tests {
     fn a_path_term_without_a_path_matches_nothing() {
         // The caller chose not to supply a path; claiming a match would be a lie.
         let list = [entry("a.txt", EntryClass::File, None)];
-        assert!(visible(&list, "path:anna").is_empty());
+        assert!(
+            visible(&list, "path:anna").is_empty(),
+            "path:anna matched outside supported scope"
+        );
         // The same entry still matches by name.
         assert_eq!(visible(&list, "a.txt"), vec!["a.txt"]);
     }
@@ -1153,7 +1159,7 @@ mod unicode_regressions {
             assert_eq!(filter.apply(&entries)?, &[0]);
         }
         filter.set_needle("-CAFÉ");
-        assert!(filter.apply(&entries)?.is_empty());
+        assert!(filter.apply(&entries)?.is_empty(), "filter matched unexpected rows");
         assert_eq!(entries[0].name, name);
         assert_eq!(entries[0].path, Some(path));
         Ok(())
@@ -1201,8 +1207,8 @@ mod unicode_regressions {
         assert_eq!(filter.apply(&broken), Err(FilterError::NormalizationFailed));
         assert_eq!(filter.visible, vec![0, 1]);
         // set_needle intentionally cleared query; the failed pass must not replace it.
-        assert!(filter.query.is_none());
-        assert!(old_query.is_some());
+        assert!(filter.query.is_none(), "cleared filter retained query");
+        assert!(old_query.is_some(), "previous query lost before refinement");
         filter.set_needle("alpha");
         assert!(filter.refine(&complete).is_none(), "failed pass cannot become a narrowed base");
         assert_eq!(filter.apply(&complete)?, &[0, 1]);
@@ -1210,7 +1216,7 @@ mod unicode_regressions {
         assert_eq!(filter.refine(&broken), Some(Err(FilterError::NormalizationFailed)));
         assert_eq!(filter.visible, vec![0, 1]);
         filter.set_needle("alpha");
-        assert!(filter.refine(&complete).is_none());
+        assert!(filter.refine(&complete).is_none(), "complete result requested refinement");
         assert_eq!(filter.apply(&complete)?, &[0, 1]);
         Ok(())
     }
@@ -1315,7 +1321,10 @@ mod query_error_span_tests {
             let (_, span) = error.span().ok_or(FilterError::InvalidGlob)?;
             assert!(span.end <= needle.len(), "{needle}: span {span:?} past the end");
             assert!(span.start < span.end, "{needle}: empty span {span:?}");
-            assert!(needle.is_char_boundary(span.start) && needle.is_char_boundary(span.end));
+            assert!(
+                needle.is_char_boundary(span.start) && needle.is_char_boundary(span.end),
+                "span {span:?} splits UTF-8 in {needle:?}"
+            );
         }
         Ok(())
     }
@@ -1329,7 +1338,7 @@ mod query_error_span_tests {
         filter.set_needle("one");
         assert_eq!(filter.apply(&list)?, &[0]);
         filter.set_needle("size:>10QQ");
-        assert!(filter.apply(&list).is_err());
+        assert!(filter.apply(&list).is_err(), "invalid filter application succeeded");
         assert_eq!(filter.visible, vec![0]);
         Ok(())
     }

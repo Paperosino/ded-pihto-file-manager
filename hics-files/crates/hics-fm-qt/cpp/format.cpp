@@ -25,19 +25,30 @@ FormatHelper::FormatHelper(QObject* parent)
     }
 }
 
+namespace {
+enum class SizeUnits { Si, Iec, Bytes };
+SizeUnits sizeUnits() {
+    const auto value = qEnvironmentVariable("HICS_FM_SIZE_UNITS");
+    if (value.compare(QLatin1String("iec"), Qt::CaseInsensitive) == 0) return SizeUnits::Iec;
+    if (value.compare(QLatin1String("bytes"), Qt::CaseInsensitive) == 0) return SizeUnits::Bytes;
+    return SizeUnits::Si; // Preserve REQ-I18N-012 for missing or unknown preferences.
+}
+}
+
+bool FormatHelper::usesExactSizes() const
+{
+    return sizeUnits() == SizeUnits::Bytes;
+}
+
 QString FormatHelper::dataSize(qint64 bytes) const
 {
     if (bytes < 0)
         return {};
-    // REQ-I18N-012: an explicit format is required, so the unit system never depends on
-    // an implicit default. SI is the documented default (1 kB = 1000 B), matching what
-    // drive capacities and most desktops show; `iec` (1 KiB = 1024 B) is opt-in.
-    const bool iec = qEnvironmentVariable("HICS_FM_SIZE_UNITS").compare(
-                         QLatin1String("iec"), Qt::CaseInsensitive)
-        == 0;
+    const auto units = sizeUnits();
+    const bool iec = units == SizeUnits::Iec;
     // Use a unit symbol below the first prefix. Qt's locale data supplies a fixed
     // plural word here (e.g. Russian "11 байты"), unsuitable for a numeric label.
-    if (bytes < (iec ? 1024 : 1000))
+    if (units == SizeUnits::Bytes || bytes < (iec ? 1024 : 1000))
         return QLocale().toString(bytes) + QChar(0x00a0) + tr("B");
     return QLocale().formattedDataSize(
         bytes, 2, iec ? QLocale::DataSizeIecFormat : QLocale::DataSizeSIFormat);
@@ -69,9 +80,6 @@ QString asciiDecimal(ByteCount value) {
     while (value) { result.prepend(QChar(static_cast<char16_t>(u'0' + unsigned(value % 10)))); value /= 10; }
     return result;
 }
-bool useIec() {
-    return qEnvironmentVariable("HICS_FM_SIZE_UNITS").compare(QLatin1String("iec"), Qt::CaseInsensitive) == 0;
-}
 QString qtUnit(const QLocale& locale, qint64 oneUnit, bool iec) {
     const auto example = locale.formattedDataSize(oneUnit, 2, iec ? QLocale::DataSizeIecFormat : QLocale::DataSizeSIFormat);
     for (qsizetype i = 0; i < example.size(); ++i)
@@ -85,7 +93,9 @@ QString FormatHelper::dataSizeText(const QString& decimal) const
     if (!parseByteCount(decimal, bytes)) return {};
     if (bytes <= ByteCount(std::numeric_limits<qint64>::max()))
         return dataSize(static_cast<qint64>(bytes));
-    const bool iec = useIec();
+    const auto units = sizeUnits();
+    if (units == SizeUnits::Bytes) return exactBytesText(decimal) + QChar(0x00a0) + tr("B");
+    const bool iec = units == SizeUnits::Iec;
     const quint64 base = iec ? 1024 : 1000;
     // Qt exposes localized units through EB/EiB. Keep those units for larger
     // u128 totals, using a compact localized scientific approximation when needed.
@@ -108,7 +118,9 @@ QStringList FormatHelper::spacePair(const QString& required, const QString& avai
         const auto suffix = QChar(0x00a0) + tr("B");
         return {exactBytesText(required) + suffix, exactBytesText(available) + suffix};
     };
-    const bool iec = useIec();
+    const auto units = sizeUnits();
+    if (units == SizeUnits::Bytes) return exact();
+    const bool iec = units == SizeUnits::Iec;
     const quint64 base = iec ? 1024 : 1000;
     quint64 unit = 1;
     for (int i = 0; i < 6 && std::max(need, free) / unit >= base; ++i) unit *= base;

@@ -86,7 +86,7 @@ pub fn maintain(cancel: impl Fn() -> bool, mut committed: impl FnMut()) -> Resul
                 Err(_) => continue,
             };
             if exclusions().iter().any(|p| root.starts_with(p))
-                || root.ancestors().any(|p| p.join(".hics-noindex").exists())
+                || !indexing_allowed(&root).unwrap_or(false)
             {
                 continue;
             }

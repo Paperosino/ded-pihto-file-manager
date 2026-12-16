@@ -355,7 +355,10 @@ mod tests {
         dir.write(OsStr::new("entry"), b"original")?;
         assert_eq!(stdfs::read(pinned.join("entry"))?, b"original");
         hics_fm_test_fs::assert_absent!(outside.join("entry"));
-        assert!(CacheDir::open(&base, &[], true).is_err());
+        assert!(
+            CacheDir::open(&base, &[], true).is_err(),
+            "cache followed substituted parent {base:?}"
+        );
         Ok(())
     }
 
@@ -393,7 +396,10 @@ mod tests {
             Ok(())
         })?;
         assert_eq!(stdfs::read(victim)?, b"secret");
-        assert!(dir.read(OsStr::new("entry"), 1024).is_err());
+        assert!(
+            dir.read(OsStr::new("entry"), 1024).is_err(),
+            "reopened cache entry followed symlink"
+        );
         Ok(())
     }
 
@@ -408,16 +414,18 @@ mod tests {
             symlink(&victim, root.path().join(temporary))?;
             Ok(())
         });
-        assert!(result.is_err());
+        assert!(result.is_err(), "substituted temporary entry published");
         hics_fm_test_fs::assert_absent!(root.path().join("entry"));
         symlink(&victim, root.path().join("entry"))?;
         assert!(
             dir.write(OsStr::new("entry"), b"cached")
-                .is_err_and(|error| error.raw_os_error() == Some(Errno::LOOP.raw_os_error()))
+                .is_err_and(|error| error.raw_os_error() == Some(Errno::LOOP.raw_os_error())),
+            "cache write did not reject link with ELOOP"
         );
         assert!(
             dir.read(OsStr::new("entry"), 32)
-                .is_err_and(|error| error.raw_os_error() == Some(Errno::LOOP.raw_os_error()))
+                .is_err_and(|error| error.raw_os_error() == Some(Errno::LOOP.raw_os_error())),
+            "cache read did not reject link with ELOOP"
         );
         assert_eq!(stdfs::read(victim)?, b"secret");
         Ok(())
@@ -432,7 +440,10 @@ mod tests {
             hics_fm_test_fs::assert_absent!(root.path().join("entry.png"));
             Err(io::Error::other("injected before publish"))
         });
-        assert!(result.is_err_and(|e| e.to_string() == "injected before publish"));
+        assert!(
+            result.is_err_and(|e| e.to_string() == "injected before publish"),
+            "injected pre-publication error lost"
+        );
         assert_eq!(stdfs::read_dir(root.path())?.count(), 0);
         Ok(())
     }
@@ -471,7 +482,10 @@ mod tests {
             1
         );
         let bytes = stdfs::read(root.path().join("entry"))?;
-        assert!(bytes == b"first" || bytes == b"second");
+        assert!(
+            bytes == b"first" || bytes == b"second",
+            "concurrent cache writes produced torn bytes: {bytes:?}"
+        );
         assert_eq!(stdfs::read_dir(root.path())?.count(), 1, "temporary files cleaned up");
         Ok(())
     }
@@ -481,11 +495,11 @@ mod tests {
         let root = tempfile::tempdir()?;
         let dir = directory(root.path())?;
         fs::mknodat(&dir.fd, "pipe", fs::FileType::Fifo, Mode::from_raw_mode(0o600), 0)?;
-        assert!(dir.read(OsStr::new("pipe"), 1024).is_err());
+        assert!(dir.read(OsStr::new("pipe"), 1024).is_err(), "FIFO accepted as cached image");
         symlink(root.path(), root.path().join("app"))?;
-        assert!(dir.child(OsStr::new("app")).is_err());
+        assert!(dir.child(OsStr::new("app")).is_err(), "symlink accepted as child cache directory");
         stdfs::write(root.path().join("large"), b"12345")?;
-        assert!(dir.read(OsStr::new("large"), 4).is_err());
+        assert!(dir.read(OsStr::new("large"), 4).is_err(), "read exceeded four-byte limit");
         Ok(())
     }
 }

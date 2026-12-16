@@ -825,18 +825,26 @@ mod tests {
                 &context(),
                 |_| {},
             )?;
-            assert!(receipt.sparse_preserved);
-            assert!(receipt.published_identity.is_some());
+            assert!(receipt.sparse_preserved, "sparse copy receipt lost hole preservation");
+            assert!(
+                receipt.published_identity.is_some(),
+                "publication returned no destination identity"
+            );
             assert_eq!(receipt.safety, hics_fm_vfs::CopySafety::Direct);
             Ok(())
         };
         copy()?;
         let meta = std::fs::metadata(&dst)?;
-        assert!(meta.blocks() * 512 < meta.len() / 2);
+        assert!(
+            meta.blocks() * 512 < meta.len() / 2,
+            "sparse copy allocated {} blocks for {} bytes",
+            meta.blocks(),
+            meta.len()
+        );
         assert_eq!(meta.mode() & 0o777, 0o640);
         assert_eq!(std::fs::read(&dst)?, std::fs::read(&src)?);
         std::fs::write(&dst, b"existing")?;
-        assert!(copy().is_err());
+        assert!(copy().is_err(), "direct copy accepted an occupied destination {dst:?}");
         assert_eq!(std::fs::read(dst)?, b"existing");
         Ok(())
     }
@@ -869,8 +877,14 @@ mod tests {
         assert_eq!(progress.direct_path(), Some(uri(&dst)?));
         assert_eq!(progress.snapshot().logical_bytes, 8);
         progress.begin(1);
-        assert!(progress.direct_path().is_none());
-        assert!(matches!(result, Err(VfsError::Published { .. })));
+        assert!(
+            progress.direct_path().is_none(),
+            "failed transfer retained direct publication state"
+        );
+        assert!(
+            matches!(result, Err(VfsError::Published { .. })),
+            "post-publication failure misclassified"
+        );
         assert_eq!(std::fs::read(dst)?, b"other");
         Ok(())
     }
@@ -1140,7 +1154,8 @@ mod tests {
             });
         injected?;
         assert!(
-            matches!(result, Err(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::EEXIST))
+            matches!(result, Err(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::EEXIST)),
+            "publication collision did not report EEXIST"
         );
         assert_eq!(std::fs::read(&sentinel)?, b"keep");
         assert_eq!(std::fs::read_link(&target)?, sentinel);
@@ -1227,7 +1242,8 @@ mod tests {
             target.read_exact_at(&mut actual, 0)?;
             assert_eq!(actual, bytes);
             assert!(
-                matches!(paths.transfer(&source, &target, size, size + 1, &context()), Err(VfsError::Io { ref source, .. }) if source.kind() == io::ErrorKind::UnexpectedEof)
+                matches!(paths.transfer(&source, &target, size, size + 1, &context()), Err(VfsError::Io { ref source, .. }) if source.kind() == io::ErrorKind::UnexpectedEof),
+                "copy beyond source size {size} did not return UnexpectedEof"
             );
         }
         Ok(())

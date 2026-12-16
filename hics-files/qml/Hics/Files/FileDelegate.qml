@@ -286,7 +286,14 @@ Rectangle {
             if (showSize) {
                 const exact = Format.exactBytesText(row.sizeBytes)
                 if (!exact.length) return ""
-                if (row.allocatedBytes.length && row.allocatedBytes !== row.sizeBytes) {
+                const allocated = row.allocatedBytes.length && row.allocatedBytes !== row.sizeBytes
+                if (Format.usesExactSizes()) {
+                    const size = Format.dataSizeText(row.sizeBytes)
+                    if (!allocated) return size
+                    //: %1 is logical size, %2 is disk usage. Both already include their units.
+                    return qsTr("%1 · on disk: %2").arg(size).arg(Format.dataSizeText(row.allocatedBytes))
+                }
+                if (allocated) {
                     //: %1 and %2 are logical size and bytes, %3 and %4 allocated size and bytes.
                     return qsTr("%1 (%2 bytes) · on disk: %3 (%4 bytes)").arg(Format.dataSizeText(row.sizeBytes)).arg(exact)
                         .arg(Format.dataSizeText(row.allocatedBytes)).arg(Format.exactBytesText(row.allocatedBytes))

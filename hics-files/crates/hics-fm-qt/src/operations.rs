@@ -427,18 +427,25 @@ mod move_tests {
                 context()
             )
             .await
-            .is_err()
+            .is_err(),
+            "stale selection was moved from {source_uri:?} to {target_uri:?}"
         );
         assert_eq!(fs::read(&source)?, b"replacement must stay");
         hics_fm_test_fs::assert_absent!(target);
         let current = observed(&source_uri).await?;
-        assert!(matches!(
-            move_entry_with_engine(&engine, source_uri, target_uri, current, context()).await?,
-            MoveResult::Renamed
-        ));
+        assert!(
+            matches!(
+                move_entry_with_engine(&engine, source_uri, target_uri, current, context()).await?,
+                MoveResult::Renamed
+            ),
+            "same-volume move did not return atomic rename"
+        );
         hics_fm_test_fs::assert_absent!(source);
         assert_eq!(fs::read(target)?, b"replacement must stay");
-        assert!(engine.recovery_entries().await?.is_empty());
+        assert!(
+            engine.recovery_entries().await?.is_empty(),
+            "successful rename left recovery work"
+        );
         Ok(())
     }
     #[tokio::test]
@@ -469,22 +476,32 @@ mod move_tests {
         let MoveResult::SourceRetained(receipt) = result else {
             return Err("crossfs claimed completed rename".into());
         };
-        assert!(receipt.copied.is_some());
+        assert!(receipt.copied.is_some(), "cross-volume move missing copy receipt");
         assert_eq!(fs::read(&source)?, b"durable copy leaves source intact");
         assert_eq!(fs::read(&source)?, fs::read(&target)?);
-        assert!(engine.recovery_entries().await?.is_empty());
-        assert!(engine.drain(Duration::from_secs(2)).await);
+        assert!(
+            engine.recovery_entries().await?.is_empty(),
+            "finished cross-volume copy left recovery work"
+        );
+        assert!(
+            engine.drain(Duration::from_secs(2)).await,
+            "move worker did not drain within two seconds"
+        );
         drop(engine);
         let journal = hics_fm_ops::Journal::open_existing(
             &root.path().join("state/undo.jsonl"),
             Limits::default(),
         )?;
         assert_eq!(journal.state(receipt.op), Some(hics_fm_ops::State::Committed));
-        assert!(journal.events().iter().any(|event| event.op == receipt.op
-            && matches!(
-                event.kind,
-                hics_fm_ops::EventKind::Begin { kind: hics_fm_ops::MutationKind::CopyFile, .. }
-            )));
+        assert!(
+            journal.events().iter().any(|event| event.op == receipt.op
+                && matches!(
+                    event.kind,
+                    hics_fm_ops::EventKind::Begin { kind: hics_fm_ops::MutationKind::CopyFile, .. }
+                )),
+            "no copy intent for move operation {:?}",
+            receipt.op
+        );
         Ok(())
     }
 }

@@ -287,14 +287,21 @@ mod tests {
             let result = inspect(&uri, id, &cx, |_| {
                 n.set(n.get() + 1);
                 if n.get() <= edits {
-                    assert!(file.as_file().set_len(n.get()).is_ok());
+                    assert!(
+                        file.as_file().set_len(n.get()).is_ok(),
+                        "could not inject length change to {}",
+                        n.get()
+                    );
                 }
             });
             assert_eq!(n.get(), 2);
             if edits == 1 {
                 assert_eq!(result?.stat.size, Some(1));
             } else {
-                assert!(matches!(result, Err(VfsError::SourceChanged { .. })));
+                assert!(
+                    matches!(result, Err(VfsError::SourceChanged { .. })),
+                    "inspection missed size race"
+                );
             }
         }
         Ok(())
@@ -305,15 +312,24 @@ mod tests {
         let leaf = dir.path().join("leaf");
         File::create(&leaf)?;
         let (uri, id, cx) = fixture(&leaf)?;
-        assert!(matches!(
-            inspect(&uri, id, &cx, |_| {
-                assert!(std::fs::rename(&leaf, dir.path().join("old")).is_ok());
-                assert!(symlink("old", &leaf).is_ok());
-            }),
-            Err(VfsError::SourceChanged { .. })
-        ));
+        assert!(
+            matches!(
+                inspect(&uri, id, &cx, |_| {
+                    assert!(
+                        std::fs::rename(&leaf, dir.path().join("old")).is_ok(),
+                        "could not move original inspection fixture {leaf:?}"
+                    );
+                    assert!(symlink("old", &leaf).is_ok(), "could not substitute link at {leaf:?}");
+                }),
+                Err(VfsError::SourceChanged { .. })
+            ),
+            "inspection missed replacement with symlink"
+        );
         let (_, link, _) = fixture(&leaf)?;
-        assert!(matches!(inspect(&uri, link, &cx, |_| {}), Err(VfsError::SourceChanged { .. })));
+        assert!(
+            matches!(inspect(&uri, link, &cx, |_| {}), Err(VfsError::SourceChanged { .. })),
+            "symlink identity passed regular inspection"
+        );
         Ok(())
     }
     #[test]
@@ -337,19 +353,22 @@ mod tests {
         let (uri, id, cx) = fixture(temp.path())?;
         let result = inspect(&uri, id, &cx, |_| {})?;
         if flag {
-            assert!(result.flags.contains(&"nodump"));
+            assert!(result.flags.contains(&"nodump"), "nodump missing from {:?}", result.flags);
         }
         assert_eq!(result.project, sys::access::project_id(file).ok());
         if supported {
-            assert!(result.attributes.is_some_and(|names| names.contains(&name.to_vec())));
+            assert!(
+                result.attributes.is_some_and(|names| names.contains(&name.to_vec())),
+                "xattr names missing from inspection"
+            );
         }
         if let Some(map) = result.regions {
             assert_eq!(map[0].start, 0);
-            assert!(!map[0].hole);
+            assert!(!map[0].hole, "first data extent reported as hole");
             assert_eq!(map[map.len() - 1].end, 1 << 24);
-            assert!(map.windows(2).all(|p| p[0].end == p[1].start));
+            assert!(map.windows(2).all(|p| p[0].end == p[1].start), "noncontiguous extent map");
             if map.len() > 1 {
-                assert!(map[map.len() - 1].hole);
+                assert!(map[map.len() - 1].hole, "sparse tail not reported as hole");
             }
         }
         Ok(())

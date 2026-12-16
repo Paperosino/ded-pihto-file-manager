@@ -126,7 +126,7 @@ mod tests {
         assert_eq!(pause.status(), PauseStatus::Requested);
         let mut waiting = Box::pin(pause.wait(&context));
         std::future::poll_fn(|cx| {
-            assert!(waiting.as_mut().poll(cx).is_pending());
+            assert!(waiting.as_mut().poll(cx).is_pending(), "pause gate immediately ready");
             Poll::Ready(())
         })
         .await;
@@ -137,12 +137,15 @@ mod tests {
         pause.request(true);
         let mut waiting = Box::pin(pause.wait(&context));
         std::future::poll_fn(|cx| {
-            assert!(waiting.as_mut().poll(cx).is_pending());
+            assert!(waiting.as_mut().poll(cx).is_pending(), "pause gate woke before resume");
             Poll::Ready(())
         })
         .await;
         context.cancellation.cancel();
-        assert!(matches!(waiting.await, Err(VfsError::Cancelled)));
+        assert!(
+            matches!(waiting.await, Err(VfsError::Cancelled)),
+            "cancelled waiter did not report Cancelled"
+        );
         assert_eq!(pause.status(), PauseStatus::Requested);
         Ok(())
     }
@@ -156,18 +159,18 @@ mod tests {
         let mut a = Box::pin(pause.wait(&first));
         let mut b = Box::pin(pause.wait(&second));
         std::future::poll_fn(|cx| {
-            assert!(a.as_mut().poll(cx).is_pending());
-            assert!(b.as_mut().poll(cx).is_pending());
+            assert!(a.as_mut().poll(cx).is_pending(), "first paused waiter immediately ready");
+            assert!(b.as_mut().poll(cx).is_pending(), "second paused waiter immediately ready");
             Poll::Ready(())
         })
         .await;
         first.cancellation.cancel();
-        assert!(matches!(a.await, Err(VfsError::Cancelled)));
+        assert!(matches!(a.await, Err(VfsError::Cancelled)), "first waiter ignored cancellation");
         assert_eq!(pause.status(), PauseStatus::Paused);
         pause.request(false);
         pause.request(true);
         std::future::poll_fn(|cx| {
-            assert!(b.as_mut().poll(cx).is_pending());
+            assert!(b.as_mut().poll(cx).is_pending(), "cancelling first waiter released second");
             Poll::Ready(())
         })
         .await;
@@ -179,7 +182,7 @@ mod tests {
         pause.request(true);
         pause.request(false);
         assert_eq!(pause.status(), PauseStatus::Running);
-        assert!(changes.has_changed()?); // A coalesced short pause remains observable.
+        assert!(changes.has_changed()?, "pause transition lost notification"); // A coalesced short pause remains observable.
         Ok(())
     }
     #[tokio::test]
@@ -189,14 +192,20 @@ mod tests {
         pause.request(true);
         let mut waiting = Box::pin(pause.wait(&context));
         std::future::poll_fn(|cx| {
-            assert!(waiting.as_mut().poll(cx).is_pending());
+            assert!(
+                waiting.as_mut().poll(cx).is_pending(),
+                "paused operation returned before cancellation"
+            );
             Poll::Ready(())
         })
         .await;
         drop(waiting);
         assert_eq!(pause.status(), PauseStatus::Requested);
         context.deadline = Some(Instant::now() + Duration::from_millis(5));
-        assert!(matches!(pause.wait(&context).await, Err(VfsError::Timeout)));
+        assert!(
+            matches!(pause.wait(&context).await, Err(VfsError::Timeout)),
+            "expired pause failed to return Timeout"
+        );
         assert_eq!(pause.status(), PauseStatus::Requested);
     }
 }

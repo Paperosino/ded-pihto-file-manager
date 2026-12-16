@@ -28,6 +28,8 @@ public:
     /// Human-readable size, e.g. `1,5 kB` in `ru` and `1.5 kB` in `en`.
     /// A missing or negative size yields an empty string, never `0 B`.
     Q_INVOKABLE QString dataSize(qint64 bytes) const;
+    /// The displayed size already includes every digit and the localized unit.
+    Q_INVOKABLE bool usesExactSizes() const;
 
     /// Substitute all user strings at once. A filename such as "%2" must
     /// never be reinterpreted as a placeholder for a later argument.

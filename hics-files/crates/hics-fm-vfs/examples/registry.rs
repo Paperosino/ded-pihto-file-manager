@@ -33,8 +33,14 @@ fn main() -> Result<(), VfsError> {
     let second: Arc<dyn VfsBackend> = Arc::new(Offline);
     registry.register("sftp", "fallback", -1, first.clone())?;
     registry.register("SFTP", "native", 10, second.clone())?;
-    assert!(Arc::ptr_eq(&registry.resolve("sftp", None)?, &second));
-    assert!(Arc::ptr_eq(&registry.resolve("Sftp", Some("fallback"))?, &first));
+    assert!(
+        Arc::ptr_eq(&registry.resolve("sftp", None)?, &second),
+        "default resolution returned the wrong backend instance"
+    );
+    assert!(
+        Arc::ptr_eq(&registry.resolve("Sftp", Some("fallback"))?, &first),
+        "explicit fallback ignored for mixed-case Sftp"
+    );
     Ok(())
 }
 
@@ -47,19 +53,32 @@ fn priority_and_override() -> Result<(), VfsError> {
 fn missing_and_ambiguous_routes() -> Result<(), VfsError> {
     let mut registry = BackendRegistry::default();
     assert!(
-        matches!(registry.resolve("FTP", None), Err(VfsError::BackendUnavailable { scheme, reason: "unregistered_scheme" }) if scheme=="ftp")
+        matches!(registry.resolve("FTP", None), Err(VfsError::BackendUnavailable { scheme, reason: "unregistered_scheme" }) if scheme=="ftp"),
+        "unknown FTP scheme did not return backend unavailable"
     );
     for input in ["", "4ftp", "sftp://user:secret@host", "ftp:", "ümlaut"] {
-        assert!(matches!(registry.resolve(input, None), Err(VfsError::InvalidInput(_))));
+        assert!(
+            matches!(registry.resolve(input, None), Err(VfsError::InvalidInput(_))),
+            "invalid scheme misclassified: {input:?}"
+        );
     }
     let chosen: Arc<dyn VfsBackend> = Arc::new(Offline);
     registry.register("sftp", "b", i32::MIN, Arc::new(Offline))?;
     registry.register("sftp", "a", i32::MIN, chosen.clone())?;
-    assert!(registry.register("SFTP", "a", i32::MAX, Arc::new(Offline)).is_err());
-    assert!(matches!(
-        registry.resolve("sftp", Some("absent")),
-        Err(VfsError::BackendUnavailable { reason: "preferred_backend_missing", .. })
-    ));
-    assert!(Arc::ptr_eq(&registry.resolve("sftp", None)?, &chosen));
+    assert!(
+        registry.register("SFTP", "a", i32::MAX, Arc::new(Offline)).is_err(),
+        "duplicate SFTP registration accepted at max priority"
+    );
+    assert!(
+        matches!(
+            registry.resolve("sftp", Some("absent")),
+            Err(VfsError::BackendUnavailable { reason: "preferred_backend_missing", .. })
+        ),
+        "missing named provider silently fell back"
+    );
+    assert!(
+        Arc::ptr_eq(&registry.resolve("sftp", None)?, &chosen),
+        "priority selection lost the expected provider"
+    );
     Ok(())
 }

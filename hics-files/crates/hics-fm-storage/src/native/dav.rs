@@ -246,7 +246,7 @@ mod tests {
             r#"<multistatus xmlns="DAV:"><x:response/></multistatus>"#,
             r#"<multistatus xmlns="DAV:"/><multistatus xmlns="DAV:"/>"#,
         ] {
-            assert!(parse_dav(&base, xml.as_bytes()).is_err());
+            assert!(parse_dav(&base, xml.as_bytes()).is_err(), "invalid DAV multistatus accepted");
         }
         Ok(())
     }
@@ -262,10 +262,14 @@ mod tests {
         drop(tx);
         let (rows, _) = parse_stream(&base, Body::new(rx))?;
         assert_eq!(rows[0].label, "ёж&x");
-        assert!(parse_dav(&base, &xml[..xml.len() - 3]).is_err());
+        assert!(
+            parse_dav(&base, &xml[..xml.len() - 3]).is_err(),
+            "DAV parser accepted truncated closing tag"
+        );
         assert!(
             parse_stream(&base, b"<!--".as_slice().chain(io::repeat(b'x').take(1024 * 1024)))
-                .is_err()
+                .is_err(),
+            "streaming DAV parser accepted oversized comment"
         );
         Ok(())
     }
@@ -327,7 +331,7 @@ mod tests {
             );
             let (rows, _) = parse_dav(&base, xml.as_bytes())?;
             assert_eq!(rows[0].etag.as_deref(), Some("\"v1\""));
-            assert!(!rows[0].directory);
+            assert!(!rows[0].directory, "plain DAV object mistaken for collection");
             assert_eq!(rows[0].change_tag(), None);
         }
         Ok(())
@@ -345,10 +349,10 @@ mod tests {
         <d:response><d:href>/docs/another/child</d:href></d:response>
         </d:multistatus>"#)?;
         assert_eq!(rows.len(), 2);
-        assert!(rows[0].directory);
+        assert!(rows[0].directory, "DAV collection lost directory marker");
         assert_eq!(rows[0].label, "notes one");
         assert_eq!(rows[1].label, "A&B");
-        assert!(!rows[1].directory);
+        assert!(!rows[1].directory, "second DAV file treated as collection");
         for href in [
             "../other",
             "/docs/a%2fb",
@@ -356,11 +360,14 @@ mod tests {
             "//example.invalid:98/docs/other",
             "/docs/f?x=1",
         ] {
-            assert!(dav_child(&base, href, false).is_none());
+            assert!(dav_child(&base, href, false).is_none(), "unsafe DAV child accepted: {href:?}");
         }
-        assert!(parse_dav(&base, b"<wrong/>").is_err());
-        assert!(endpoint("dav://example.invalid/").is_err());
-        assert!(endpoint("sftp://user@example.invalid/").is_err());
+        assert!(parse_dav(&base, b"<wrong/>").is_err(), "wrong DAV root accepted");
+        assert!(endpoint("dav://example.invalid/").is_err(), "unsupported dav endpoint accepted");
+        assert!(
+            endpoint("sftp://user@example.invalid/").is_err(),
+            "SFTP endpoint passed DAV validation"
+        );
         Ok(())
     }
 }

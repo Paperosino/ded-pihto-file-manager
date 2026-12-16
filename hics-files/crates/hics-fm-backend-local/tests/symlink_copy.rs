@@ -80,7 +80,8 @@ async fn preserves_literal_raw_broken_absolute_and_cyclic_link_text_times_withou
         assert_ne!(actual.local_identity, captured.local_identity);
         assert_eq!(std::fs::read_link(&target)?.as_os_str().as_bytes(), text);
         assert!(
-            matches!(LocalBackend.copy_symlink(&uri(&source)?,&uri(&target)?,options,context()).await,Err(VfsError::Io{source,..}) if source.kind()==std::io::ErrorKind::AlreadyExists)
+            matches!(LocalBackend.copy_symlink(&uri(&source)?,&uri(&target)?,options,context()).await,Err(VfsError::Io{source,..}) if source.kind()==std::io::ErrorKind::AlreadyExists),
+            "existing link victim not protected"
         );
     }
     let after = std::fs::metadata(&victim)?;
@@ -108,33 +109,46 @@ async fn source_parent_replacement_existing_victim_and_malformed_policy_never_pu
         SymlinkCopyOptions::from_source(&stat(&source).await?, expected_parent, policy())?;
     let mut invalid = options;
     invalid.mtime = Some(hics_fm_vfs::Timestamp { sec: 0, nsec: 1_000_000_000 });
-    assert!(matches!(
-        LocalBackend.copy_symlink(&uri(&source)?, &uri(&target)?, invalid, context()).await,
-        Err(VfsError::InvalidInput(_))
-    ));
+    assert!(
+        matches!(
+            LocalBackend.copy_symlink(&uri(&source)?, &uri(&target)?, invalid, context()).await,
+            Err(VfsError::InvalidInput(_))
+        ),
+        "mtime with one billion nanoseconds was not rejected as InvalidInput"
+    );
     let cancelled = context();
     cancelled.cancellation.cancel();
-    assert!(matches!(
-        LocalBackend.copy_symlink(&uri(&source)?, &uri(&target)?, options, cancelled).await,
-        Err(VfsError::Cancelled)
-    ));
+    assert!(
+        matches!(
+            LocalBackend.copy_symlink(&uri(&source)?, &uri(&target)?, options, cancelled).await,
+            Err(VfsError::Cancelled)
+        ),
+        "cancelled link copy failed to return Cancelled"
+    );
     std::fs::rename(&source, root.path().join("old"))?;
     symlink("replacement", &source)?;
-    assert!(matches!(
-        LocalBackend.copy_symlink(&uri(&source)?, &uri(&target)?, options, context()).await,
-        Err(VfsError::SourceChanged { .. })
-    ));
+    assert!(
+        matches!(
+            LocalBackend.copy_symlink(&uri(&source)?, &uri(&target)?, options, context()).await,
+            Err(VfsError::SourceChanged { .. })
+        ),
+        "replaced symlink failed to return SourceChanged"
+    );
     let options =
         SymlinkCopyOptions::from_source(&stat(&source).await?, expected_parent, policy())?;
     std::fs::rename(&parent, root.path().join("old-parent"))?;
     std::fs::create_dir(&parent)?;
-    assert!(matches!(
-        LocalBackend.copy_symlink(&uri(&source)?, &uri(&target)?, options, context()).await,
-        Err(VfsError::DestinationChanged { .. })
-    ));
     assert!(
-        target.symlink_metadata().is_err()
-            && root.path().join("old-parent/target").symlink_metadata().is_err()
+        matches!(
+            LocalBackend.copy_symlink(&uri(&source)?, &uri(&target)?, options, context()).await,
+            Err(VfsError::DestinationChanged { .. })
+        ),
+        "parent replacement returned wrong outcome"
+    );
+    hics_fm_test_fs::assert_absent!(target, "new parent received link");
+    hics_fm_test_fs::assert_absent!(
+        root.path().join("old-parent/target"),
+        "old parent received link"
     );
     let expected_parent = stat(&parent).await?.local_identity.ok_or("parent")?;
     let options =
@@ -144,7 +158,8 @@ async fn source_parent_replacement_existing_victim_and_malformed_policy_never_pu
         LocalBackend
             .copy_symlink(&uri(&source)?, &uri(&target)?, options, context())
             .await
-            .is_err()
+            .is_err(),
+        "unsafe link copy succeeded at {target:?}"
     );
     assert_eq!(std::fs::read(&target)?, b"keep");
     Ok(())
@@ -174,13 +189,17 @@ async fn paused_link_creation_resumes_or_cancels_without_following_any_target()
         while changes.borrow_and_update().status() != PauseStatus::Paused {
             tokio::time::timeout(std::time::Duration::from_secs(5), changes.changed()).await??;
         }
-        assert!(target.symlink_metadata().is_err());
+        hics_fm_test_fs::assert_absent!(target, "paused link copy published before resume");
         if cancel {
             request.cancellation.cancel();
-            assert!(matches!(
-                tokio::time::timeout(std::time::Duration::from_secs(5), work).await??,
-                Err(VfsError::Cancelled)
-            ));
+            assert!(
+                matches!(
+                    tokio::time::timeout(std::time::Duration::from_secs(5), work).await??,
+                    Err(VfsError::Cancelled)
+                ),
+                "paused symlink copy did not cancel cleanly"
+            );
+            hics_fm_test_fs::assert_absent!(target, "cancelled symlink copy left a destination");
         } else {
             pause.request(false);
             tokio::time::timeout(std::time::Duration::from_secs(5), work).await???;

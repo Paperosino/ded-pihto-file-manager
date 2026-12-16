@@ -63,7 +63,8 @@ async fn existing_regular_and_dangling_symlink_are_preserved() -> TestResult {
         .copy_file(&uri(&source)?, &uri(&target)?, CopyFileOptions::private_data(), context())
         .await;
     assert!(
-        matches!(result, Err(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::EEXIST))
+        matches!(result, Err(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::EEXIST)),
+        "copy failed with unexpected errno"
     );
     assert_eq!(std::fs::read(&target)?, b"old");
     std::fs::remove_file(&target)?;
@@ -73,7 +74,8 @@ async fn existing_regular_and_dangling_symlink_are_preserved() -> TestResult {
         LocalBackend
             .copy_file(&uri(&source)?, &uri(&target)?, CopyFileOptions::private_data(), context())
             .await
-            .is_err()
+            .is_err(),
+        "invalid copy unexpectedly succeeded"
     );
     assert_eq!(std::fs::read_link(target)?, absent);
     hics_fm_test_fs::assert_absent!(absent);
@@ -99,7 +101,7 @@ async fn sparse_and_all_hole_files_do_not_materialize_holes() -> TestResult {
     let receipt =
         LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, context()).await?;
     assert_eq!(receipt.logical_bytes, size);
-    assert!(receipt.sparse_preserved);
+    assert!(receipt.sparse_preserved, "sparse transfer lost its preservation flag");
     let output = File::open(&target)?;
     let metadata = output.metadata()?;
     assert_eq!(metadata.size(), size);
@@ -124,7 +126,10 @@ async fn sparse_and_all_hole_files_do_not_materialize_holes() -> TestResult {
     let receipt =
         LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, context()).await?;
     assert_eq!(receipt.method, CopyMethod::NoData);
-    assert!(std::fs::metadata(target)?.blocks() * 512 < size / 2);
+    assert!(
+        std::fs::metadata(target)?.blocks() * 512 < size / 2,
+        "allocated at least half the logical {size} bytes for sparse target"
+    );
     Ok(())
 }
 #[tokio::test]
@@ -135,47 +140,67 @@ async fn cancel_deadline_invalid_acl_policy_and_special_sources_leave_no_target(
     std::fs::write(&source, b"bytes")?;
     let cancelled = context();
     cancelled.cancellation.cancel();
-    assert!(matches!(
-        LocalBackend
-            .copy_file(&uri(&source)?, &uri(&target)?, CopyFileOptions::private_data(), cancelled)
-            .await,
-        Err(VfsError::Cancelled)
-    ));
-    let mut expired = context();
-    expired.deadline = Some(Instant::now() - Duration::from_secs(1));
-    assert!(matches!(
-        LocalBackend
-            .copy_file(&uri(&source)?, &uri(&target)?, CopyFileOptions::private_data(), expired)
-            .await,
-        Err(VfsError::Timeout)
-    ));
-    let mut options = CopyFileOptions::private_data();
-    options.preserve_acl = true;
-    assert!(matches!(
-        LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, context()).await,
-        Err(VfsError::InvalidInput(_))
-    ));
-    for source in [root.path().to_path_buf(), Path::new("/proc/self/status").to_path_buf()] {
-        assert!(matches!(
+    assert!(
+        matches!(
             LocalBackend
                 .copy_file(
                     &uri(&source)?,
                     &uri(&target)?,
                     CopyFileOptions::private_data(),
-                    context()
+                    cancelled
                 )
                 .await,
-            Err(VfsError::Unsupported { .. })
-        ));
+            Err(VfsError::Cancelled)
+        ),
+        "cancelled copy failed to return Cancelled"
+    );
+    let mut expired = context();
+    expired.deadline = Some(Instant::now() - Duration::from_secs(1));
+    assert!(
+        matches!(
+            LocalBackend
+                .copy_file(&uri(&source)?, &uri(&target)?, CopyFileOptions::private_data(), expired)
+                .await,
+            Err(VfsError::Timeout)
+        ),
+        "expired copy failed to return Timeout"
+    );
+    let mut options = CopyFileOptions::private_data();
+    options.preserve_acl = true;
+    assert!(
+        matches!(
+            LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, context()).await,
+            Err(VfsError::InvalidInput(_))
+        ),
+        "invalid ACL policy failed to return InvalidInput"
+    );
+    for source in [root.path().to_path_buf(), Path::new("/proc/self/status").to_path_buf()] {
+        assert!(
+            matches!(
+                LocalBackend
+                    .copy_file(
+                        &uri(&source)?,
+                        &uri(&target)?,
+                        CopyFileOptions::private_data(),
+                        context()
+                    )
+                    .await,
+                Err(VfsError::Unsupported { .. })
+            ),
+            "special source failed to return Unsupported"
+        );
     }
     let link = root.path().join("link");
     symlink(&source, &link)?;
-    assert!(matches!(
-        LocalBackend
-            .copy_file(&uri(&link)?, &uri(&target)?, CopyFileOptions::private_data(), context())
-            .await,
-        Err(VfsError::Unsupported { .. })
-    ));
+    assert!(
+        matches!(
+            LocalBackend
+                .copy_file(&uri(&link)?, &uri(&target)?, CopyFileOptions::private_data(), context())
+                .await,
+            Err(VfsError::Unsupported { .. })
+        ),
+        "source link passed regular-file copy guard"
+    );
     hics_fm_test_fs::assert_absent!(target);
     assert_eq!(std::fs::read(source)?, b"bytes");
     Ok(())
@@ -233,7 +258,7 @@ async fn captured_destination_rejects_replacement_directory_and_symlink() -> Tes
             .stat(&uri(&destination)?, Follow::NoFollow, StatSync::Refresh, context())
             .await?
             .local_identity;
-        assert!(captured.is_some());
+        assert!(captured.is_some(), "failed to capture destination parent identity");
         std::fs::rename(&destination, &original)?;
         if replace_with_link {
             symlink(&other, &destination)?;

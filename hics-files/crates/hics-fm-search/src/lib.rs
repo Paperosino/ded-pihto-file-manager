@@ -238,6 +238,25 @@ fn scan_order(documents: &Path, a: &Path, b: &Path) -> std::cmp::Ordering {
     rank(a).cmp(&rank(b)).then_with(|| a.cmp(b))
 }
 
+// A dangling marker is still an explicit opt-out. Only ENOENT proves
+// absence. Other errors must not authorize a scan or checkpoint reuse.
+fn marker_present(folder: &Path) -> std::io::Result<bool> {
+    match folder.join(".hics-noindex").symlink_metadata() {
+        Ok(_) => Ok(true),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+fn indexing_allowed(root: &Path) -> std::io::Result<bool> {
+    for parent in root.ancestors() {
+        if marker_present(parent)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 fn walk(
     root: &Path,
     respect: bool,
@@ -249,14 +268,18 @@ fn walk(
     let mut scan = Scan::default();
     let mount = mount_id(root).ok_or("mount unavailable")?;
     let excluded = exclusions();
-    if excluded.iter().any(|p| root.starts_with(p))
-        || root.ancestors().any(|p| p.join(".hics-noindex").symlink_metadata().is_ok())
-    {
+    let allowed = indexing_allowed(root).unwrap_or_else(|error| {
+        scan.skip(Some(&error));
+        false
+    });
+    if !allowed || excluded.iter().any(|p| root.starts_with(p)) {
         scan.excluded = true;
         return Ok(scan);
     }
     let start = Instant::now();
     let failed = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let denied = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let blocked = denied.clone();
     let skipped = failed.clone();
     let cursor = after.map(Path::to_owned);
     let documents = root.join("Documents");
@@ -307,7 +330,16 @@ fn walk(
                     )
                 )
                 && (!entry.file_type().is_some_and(|t| t.is_dir())
-                    || path.join(".hics-noindex").symlink_metadata().is_err())
+                    || match marker_present(path) {
+                        Ok(present) => !present,
+                        Err(error) => {
+                            skipped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            if error.kind() == std::io::ErrorKind::PermissionDenied {
+                                blocked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            }
+                            false
+                        },
+                    })
         })
         .build();
     for (n, result) in walker.enumerate() {
@@ -347,9 +379,10 @@ fn walk(
             break;
         }
     }
-    let unknown_mount = failed.load(std::sync::atomic::Ordering::Relaxed);
-    scan.errors += unknown_mount;
-    scan.skipped += unknown_mount;
+    scan.denied += denied.load(std::sync::atomic::Ordering::Relaxed);
+    let inaccessible = failed.load(std::sync::atomic::Ordering::Relaxed);
+    scan.errors += inaccessible;
+    scan.skipped += inaccessible;
     Ok(scan)
 }
 // Presentation data only. Folder navigation validates the selected identity

@@ -79,7 +79,10 @@ async fn directory_finalization_preserves_initial_times_attributes_and_both_acls
     let receipt = LocalBackend
         .set_directory_metadata(&uri(&source)?, &uri(&target)?, options, context())
         .await?;
-    assert!(expected_target.matches_observation(receipt.identity));
+    assert!(
+        expected_target.matches_observation(receipt.identity),
+        "directory receipt identity differs from {expected_target:?}"
+    );
     let actual = stat(&target).await?;
     assert_eq!(actual.mode.map(|m| m & 0o7777), captured.mode.map(|m| m & 0o7777));
     assert_eq!(actual.atime, captured.atime);
@@ -119,53 +122,69 @@ async fn source_changes_target_replacement_symlinks_and_invalid_options_leave_vi
     flags.preserve_mode = true;
     let options = DirectoryMetadataOptions::from_source(&stat(&source).await?, expected, flags)?;
     std::fs::set_permissions(&source, std::fs::Permissions::from_mode(0o710))?;
-    assert!(matches!(
-        LocalBackend
-            .set_directory_metadata(&uri(&source)?, &uri(&target)?, options, context())
-            .await,
-        Err(VfsError::SourceChanged { .. })
-    ));
+    assert!(
+        matches!(
+            LocalBackend
+                .set_directory_metadata(&uri(&source)?, &uri(&target)?, options, context())
+                .await,
+            Err(VfsError::SourceChanged { .. })
+        ),
+        "directory source change not detected"
+    );
     let options = DirectoryMetadataOptions::from_source(&stat(&source).await?, expected, flags)?;
     let mut invalid = options;
     invalid.mode = Some(0o10000);
-    assert!(matches!(
-        LocalBackend
-            .set_directory_metadata(&uri(&source)?, &uri(&target)?, invalid, context())
-            .await,
-        Err(VfsError::InvalidInput(_))
-    ));
+    assert!(
+        matches!(
+            LocalBackend
+                .set_directory_metadata(&uri(&source)?, &uri(&target)?, invalid, context())
+                .await,
+            Err(VfsError::InvalidInput(_))
+        ),
+        "invalid directory policy misclassified"
+    );
     let mut invalid_identity = options;
     invalid_identity.expected_target.birth = Some((0, 1_000_000_000));
-    assert!(matches!(
-        LocalBackend
-            .set_directory_metadata(&uri(&source)?, &uri(&target)?, invalid_identity, context())
-            .await,
-        Err(VfsError::InvalidInput(_))
-    ));
+    assert!(
+        matches!(
+            LocalBackend
+                .set_directory_metadata(&uri(&source)?, &uri(&target)?, invalid_identity, context())
+                .await,
+            Err(VfsError::InvalidInput(_))
+        ),
+        "invalid identity failed to return InvalidInput"
+    );
     let cancelled = context();
     cancelled.cancellation.cancel();
-    assert!(matches!(
-        LocalBackend
-            .set_directory_metadata(&uri(&source)?, &uri(&target)?, options, cancelled)
-            .await,
-        Err(VfsError::Cancelled)
-    ));
+    assert!(
+        matches!(
+            LocalBackend
+                .set_directory_metadata(&uri(&source)?, &uri(&target)?, options, cancelled)
+                .await,
+            Err(VfsError::Cancelled)
+        ),
+        "cancelled directory finalization failed to return Cancelled"
+    );
     std::fs::rename(&target, root.path().join("original"))?;
     std::fs::create_dir(&target)?;
     std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o700))?;
-    assert!(matches!(
-        LocalBackend
-            .set_directory_metadata(&uri(&source)?, &uri(&target)?, options, context())
-            .await,
-        Err(VfsError::DestinationChanged { .. })
-    ));
+    assert!(
+        matches!(
+            LocalBackend
+                .set_directory_metadata(&uri(&source)?, &uri(&target)?, options, context())
+                .await,
+            Err(VfsError::DestinationChanged { .. })
+        ),
+        "replacement target not reported as changed"
+    );
     std::fs::remove_dir(&target)?;
     symlink("original", &target)?;
     assert!(
         LocalBackend
             .set_directory_metadata(&uri(&source)?, &uri(&target)?, options, context())
             .await
-            .is_err()
+            .is_err(),
+        "metadata applied to invalid target {target:?}"
     );
     assert_eq!(stat(&root.path().join("original")).await?.mode.map(|m| m & 0o777), Some(0o700));
     Ok(())
@@ -215,8 +234,14 @@ async fn paused_metadata_resume_cancel_and_changed_source_are_distinct()
                 result?;
                 assert_eq!(stat(&target).await?.mode.map(|m| m & 0o777), Some(0o750));
             },
-            1 => assert!(matches!(result, Err(VfsError::Cancelled))),
-            _ => assert!(matches!(result, Err(VfsError::SourceChanged { .. }))),
+            1 => assert!(
+                matches!(result, Err(VfsError::Cancelled)),
+                "paused finalization did not return Cancelled"
+            ),
+            _ => assert!(
+                matches!(result, Err(VfsError::SourceChanged { .. })),
+                "paused finalization missed source replacement"
+            ),
         }
     }
     Ok(())

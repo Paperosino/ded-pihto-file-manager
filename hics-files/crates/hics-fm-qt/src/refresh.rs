@@ -439,13 +439,22 @@ mod tests {
         let name = original.name.clone();
         let (unchanged, _) =
             reconcile(&[original.clone()], vec![entry(8, b".hidden-\xff", Some(10))?], 1)?;
-        assert!(rename_draft_present(&unchanged, EntryId(1), &name));
+        assert!(
+            rename_draft_present(&unchanged, EntryId(1), &name),
+            "unchanged row lost draft for {name:?}"
+        );
         let (replaced, _) =
             reconcile(&[original.clone()], vec![entry(8, b".hidden-\xff", Some(11))?], 1)?;
-        assert!(!rename_draft_present(&replaced, EntryId(1), &name));
+        assert!(
+            !rename_draft_present(&replaced, EntryId(1), &name),
+            "replacement inherited stale rename draft"
+        );
         let (renamed, _) = reconcile(&[original], vec![entry(8, b".renamed", Some(10))?], 1)?;
-        assert!(!rename_draft_present(&renamed, EntryId(1), &name));
-        assert!(!rename_draft_present(&[], EntryId(1), &name));
+        assert!(
+            !rename_draft_present(&renamed, EntryId(1), &name),
+            "renamed row kept original draft"
+        );
+        assert!(!rename_draft_present(&[], EntryId(1), &name), "empty model kept rename draft");
         Ok(())
     }
     #[test]
@@ -506,10 +515,14 @@ mod tests {
         let old = vec![entry(1, b"same", None)?];
         assert_eq!(reconcile(&old, vec![entry(2, b"same", Some(3))?], 1)?.0[0].id, EntryId(1));
         assert!(
-            reconcile(&old, vec![entry(2, b"same", None)?, entry(3, b"same", None)?], 1).is_err()
+            reconcile(&old, vec![entry(2, b"same", None)?, entry(3, b"same", None)?], 1).is_err(),
+            "duplicate names accepted during reconciliation"
         );
-        assert!(reconcile(&old, vec![entry(2, b"new", None)?], u64::MAX).is_err());
-        assert!(reconcile(&old, Vec::new(), 0).is_err());
+        assert!(
+            reconcile(&old, vec![entry(2, b"new", None)?], u64::MAX).is_err(),
+            "exhausted row ID space accepted new entry"
+        );
+        assert!(reconcile(&old, Vec::new(), 0).is_err(), "zero next ID accepted");
         Ok(())
     }
     #[test]
@@ -560,7 +573,7 @@ mod tests {
         }
         assert_ne!(reconcile(&old, vec![wrong_birth], 1)?.0[0].id, EntryId(1));
         let duplicate = vec![entry(1, b"a", Some(10))?, entry(1, b"b", Some(11))?];
-        assert!(reconcile(&duplicate, vec![], 1).is_err());
+        assert!(reconcile(&duplicate, vec![], 1).is_err(), "duplicate prior rows accepted");
         Ok(())
     }
 }

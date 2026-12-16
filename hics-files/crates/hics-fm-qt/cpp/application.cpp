@@ -5595,7 +5595,9 @@ void SmokeProbe::check() {
         auto* tip = card->findChild<QObject*>("entryMetadataTip");
         if (!tip || !tip->property("opened").toBool()) return false;
         const auto text = tip->property("text").toString();
-        if (!text.contains(expected) || (size && !text.contains(QLocale().toString(1073741824)))) {
+        if (!text.contains(expected) || (size && !text.contains(QLocale().toString(1073741824)))
+            || (size && FormatHelper().usesExactSizes()
+                && (text.count(expected) != 1 || text.count(QLocale().toString(1073741824)) != 1))) {
             qWarning() << "unexpected tooltip" << text << expected;
             QCoreApplication::exit(666); return false;
         }

@@ -252,7 +252,8 @@ mod tests {
         assert!(
             text.contains("# retain")
                 && text.contains("extra=42")
-                && text.contains("future='kept'")
+                && text.contains("future='kept'"),
+            "bookmark update lost comment or unrelated field"
         );
         change(&path, Change::Remove { id: new_id })?;
         assert_eq!(load(&path)?.len(), 1);
@@ -276,7 +277,8 @@ mod tests {
             Change::Move { id: "old".into(), delta: i32::MAX },
         ] {
             assert!(
-                matches!(change(&path, mutation), Err(error) if error.kind() == io::ErrorKind::WouldBlock)
+                matches!(change(&path, mutation), Err(error) if error.kind() == io::ErrorKind::WouldBlock),
+                "concurrent writer did not receive WouldBlock"
             );
             assert_eq!(fs::read(&path)?, bytes);
         }
@@ -302,12 +304,16 @@ mod tests {
         ] {
             fs::write(&path, &bytes)?;
             assert!(
-                matches!(load(&path), Err(error) if error.kind() == io::ErrorKind::InvalidData)
+                matches!(load(&path), Err(error) if error.kind() == io::ErrorKind::InvalidData),
+                "malformed bookmark document did not return InvalidData"
             );
-            assert!(matches!(
-                change(&path, Change::Add { uri: "/new".into(), label: "New".into() }),
-                Err(error) if error.kind() == io::ErrorKind::InvalidData
-            ));
+            assert!(
+                matches!(
+                    change(&path, Change::Add { uri: "/new".into(), label: "New".into() }),
+                    Err(error) if error.kind() == io::ErrorKind::InvalidData
+                ),
+                "malformed bookmark data allowed adding /new"
+            );
             assert_eq!(fs::read(&path)?, bytes);
         }
         Ok(())
@@ -327,12 +333,13 @@ mod tests {
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].id, "zzzz");
         assert_eq!(rows[1].uri, "file:///new");
-        assert!(rows[0].order < rows[1].order);
+        assert!(rows[0].order < rows[1].order, "bookmark order not strictly increasing");
         let text = fs::read_to_string(&path)?;
         assert!(
             text.contains("# retain")
                 && text.contains("future='kept'")
-                && text.contains("extra=42")
+                && text.contains("extra=42"),
+            "reorder discarded unrelated bookmark data"
         );
         Ok(())
     }
@@ -345,11 +352,12 @@ mod tests {
         let bytes = b"version=9\nfuture='keep'\n";
         fs::write(&path, bytes)?;
         assert!(
-            change(&path, Change::Add { uri: "/valid".into(), label: "Valid".into() }).is_err()
+            change(&path, Change::Add { uri: "/valid".into(), label: "Valid".into() }).is_err(),
+            "invalid bookmark file accepted insertion of /valid"
         );
         assert_eq!(fs::read(&path)?, bytes);
-        assert!(canonical_uri("file:///bad%00").is_err());
-        assert!(label("bad\nlabel").is_err());
+        assert!(canonical_uri("file:///bad%00").is_err(), "embedded NUL accepted in URI");
+        assert!(label("bad\nlabel").is_err(), "multiline label accepted");
         assert_eq!(canonical_uri("file:///a%20b/")?, "file:///a%20b");
         Ok(())
     }

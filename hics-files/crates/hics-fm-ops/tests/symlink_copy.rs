@@ -69,51 +69,66 @@ async fn literal_link_has_exact_intent_new_inode_zero_data_bytes_and_no_referent
     assert!(
         receipt.copied.is_none()
             && receipt.created_directory.is_none()
-            && receipt.directory_metadata.is_none()
+            && receipt.directory_metadata.is_none(),
+        "link receipt also described unrelated object creation"
     );
     assert_eq!(stat(&target).await?.local_identity, Some(copied.identity));
     assert_ne!(Some(copied.identity), captured.local_identity);
     let rows = events(&path)?;
     assert_eq!(rows.len(), 3);
     assert!(
-        matches!(&rows[0].kind,EventKind::Begin{kind:MutationKind::CopySymlink,symlink:Some(policy),observed:Some(_),..} if policy.expected_parent==parent.into()&&policy.sync_parent)
+        matches!(&rows[0].kind,EventKind::Begin{kind:MutationKind::CopySymlink,symlink:Some(policy),observed:Some(_),..} if policy.expected_parent==parent.into()&&policy.sync_parent),
+        "link intent missing expected parent or sync policy: {:?}",
+        rows[0].kind
     );
     assert!(
-        matches!(&rows[1].kind,EventKind::StepDone{created:Some(value),observed:Some(id),..} if value==uri(&target)?.as_str()&&*id==receipt.observed)
+        matches!(&rows[1].kind,EventKind::StepDone{created:Some(value),observed:Some(id),..} if value==uri(&target)?.as_str()&&*id==receipt.observed),
+        "link step missing created URI or identity: {:?}",
+        rows[1].kind
     );
-    assert!(matches!(rows[2].kind, EventKind::Commit { items: 1, bytes: 0, .. }));
+    assert!(
+        matches!(rows[2].kind, EventKind::Commit { items: 1, bytes: 0, .. }),
+        "link commit must count one item and zero data bytes: {:?}",
+        rows[2].kind
+    );
     assert_eq!(std::fs::read_link(&target)?.as_os_str().as_bytes(), b"../missing-\xff\n");
-    assert!(matches!(
-        engine
-            .execute(
-                Mutation::CopySymlink { source: uri(&source)?, target: uri(&target)?, options },
-                context()
-            )
-            .await,
-        Err(OperationError::Backend(VfsError::Io { .. }))
-    ));
+    assert!(
+        matches!(
+            engine
+                .execute(
+                    Mutation::CopySymlink { source: uri(&source)?, target: uri(&target)?, options },
+                    context()
+                )
+                .await,
+            Err(OperationError::Backend(VfsError::Io { .. }))
+        ),
+        "existing link at {target:?} did not cause an I/O conflict"
+    );
     std::fs::rename(&source, root.path().join("original"))?;
     symlink("replacement", &source)?;
     let before = events(&path)?.len();
-    assert!(matches!(
-        engine
-            .execute(
-                Mutation::CopySymlink {
-                    source: uri(&source)?,
-                    target: uri(&root.path().join("refused"))?,
-                    options
-                },
-                context()
-            )
-            .await,
-        Err(OperationError::Backend(VfsError::SourceChanged { .. }))
-    ));
+    assert!(
+        matches!(
+            engine
+                .execute(
+                    Mutation::CopySymlink {
+                        source: uri(&source)?,
+                        target: uri(&root.path().join("refused"))?,
+                        options
+                    },
+                    context()
+                )
+                .await,
+            Err(OperationError::Backend(VfsError::SourceChanged { .. }))
+        ),
+        "stale source link at {source:?} returned wrong outcome"
+    );
     assert_eq!(events(&path)?.len(), before);
     drop(engine);
     assert_eq!(Journal::open(&path, Limits::default())?.unresolved().count(), 0);
     Ok(())
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 enum Boundary {
     Replace,
     Published,
@@ -215,40 +230,58 @@ async fn copied_symlink_postpublication_faults_stay_pending_late_cancel_and_allo
         let rows = events(&path)?;
         match boundary {
             Boundary::Replace | Boundary::Published | Boundary::WarningDenied => {
-                assert!(matches!(result, Err(OperationError::Uncertain { .. })));
-                assert!(!rows.iter().any(|row| matches!(
-                    row.kind,
-                    EventKind::Commit { .. } | EventKind::Abort { .. }
-                )));
+                assert!(
+                    matches!(result, Err(OperationError::Uncertain { .. })),
+                    "{boundary:?} did not leave an uncertain outcome"
+                );
+                assert!(
+                    !rows.iter().any(|row| matches!(
+                        row.kind,
+                        EventKind::Commit { .. } | EventKind::Abort { .. }
+                    )),
+                    "{boundary:?} wrote a terminal event despite uncertain publication"
+                );
                 drop(engine);
                 let journal = Journal::open(&path, Limits::default())?;
                 assert_eq!(journal.state(rows[0].op), Some(State::Pending));
                 let entries = hics_fm_ops::recovery_entries(&journal);
                 assert_eq!(entries.len(), 1);
-                assert!(entries[0].symlink.is_some());
+                assert!(entries[0].symlink.is_some(), "{boundary:?} recovery lost symlink policy");
             },
             Boundary::Cancel => {
-                assert!(result.is_ok());
-                assert!(matches!(
-                    rows.last().ok_or("commit")?.kind,
-                    EventKind::Commit { items: 1, bytes: 0, .. }
-                ));
+                assert!(
+                    result.is_ok(),
+                    "cancellation after symlink publication incorrectly failed"
+                );
+                assert!(
+                    matches!(
+                        rows.last().ok_or("commit")?.kind,
+                        EventKind::Commit { items: 1, bytes: 0, .. }
+                    ),
+                    "late cancellation lacks one-item zero-data commit"
+                );
             },
             Boundary::Unsupported => {
-                assert!(matches!(
-                    result,
-                    Err(OperationError::Backend(VfsError::Unsupported { .. }))
-                ));
-                assert!(target.symlink_metadata().is_err());
+                assert!(
+                    matches!(result, Err(OperationError::Backend(VfsError::Unsupported { .. }))),
+                    "unsupported backend did not propagate Unsupported"
+                );
+                hics_fm_test_fs::assert_absent!(
+                    target,
+                    "unsupported link copy published destination"
+                );
             },
             Boundary::WarningAllowed => {
-                assert!(result.is_ok());
+                assert!(result.is_ok(), "allowed xattr warning caused a failure");
                 drop(engine);
                 let journal = Journal::open(&path, Limits::default())?;
                 let entries = hics_fm_ops::warning_entries(&journal);
                 assert_eq!(entries.len(), 1);
                 assert_eq!(entries[0].kind, MutationKind::CopySymlink);
-                assert!(entries[0].warnings.xattrs_unsupported);
+                assert!(
+                    entries[0].warnings.xattrs_unsupported,
+                    "missing xattr warning on reopened link receipt"
+                );
             },
         }
         assert_eq!(std::fs::read_link(source)?, Path::new("missing"));
@@ -291,8 +324,11 @@ async fn symlink_intent_requires_link_observation_matching_kind_and_valid_times(
                 target: "file:///target".into(),
             },
         )?;
-        assert!(matches!(journal.append(event), Err(JournalError::Invalid(_))));
-        assert!(journal.events().is_empty());
+        assert!(
+            matches!(journal.append(event), Err(JournalError::Invalid(_))),
+            "invalid symlink intent not rejected by journal"
+        );
+        assert!(journal.events().is_empty(), "rejected symlink intent changed event history");
     }
     Ok(())
 }

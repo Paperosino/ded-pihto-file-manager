@@ -262,7 +262,7 @@ fn purge_removes_a_symlink_leaf_and_never_its_target() -> TestResult {
     assert_eq!(entries.len(), 2, "{problems:?}");
     for entry in &entries {
         trash::purge(entry)?;
-        assert!(entry.object_path.symlink_metadata().is_err(), "the link itself must go");
+        hics_fm_test_fs::assert_absent!(entry.object_path, "the link itself must go");
     }
     assert!(
         layout.neighbour().join("outside/precious.txt").is_file(),

@@ -9686,9 +9686,14 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1580,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/format.cpp and docs/implementation/DISPLAY_SIZES.md support HICS_FM_SIZE_UNITS=bytes, iec and si. QML properties, list and gallery suppress duplicate exact counts."
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh plus gui-smoke.py HICS_FM_SMOKE_PROPERTIES=1 in ru/en for bytes, iec and si, including folder size cancellation and restart."
+   ],
+   "remaining": "META-109 mandates IEC by default while I18N-012 mandates SI. The UI preserves its existing SI default. Persistent view.size_units and an in-app selector are not implemented."
   },
   {
    "id": "REQ-META-110",
@@ -14603,9 +14608,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1013,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-search/src/lib.rs walk and search_policy use .ignore and git exclusions in indexed and unindexed modes. durable.rs checks policy changes before reuse. See docs/implementation/HEADLESS_SEARCH.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-search-exclusions.py checks a warm catalog, glob insertion, replacement, disable, mandatory opt-out, re-enable and removal against --walk. Checks indexed flag, row names and exit code. index_and_walk_agree_across_changes also covers .gitignore."
+   ]
   },
   {
    "id": "REQ-SEARCH-046",
@@ -14630,7 +14639,8 @@
     "The walker does not follow directory links, excludes nested mounts and checks .hics-noindex at the root and on descent."
    ],
    "verification_evidence": [
-    "marker_cycles_and_cancelled_traversal in both modes, nested_mount_and_symlink_are_excluded on a real bind mount, gallery-independent search fixture with excluded duplicate. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+    "marker_cycles_and_cancelled_traversal in both modes, nested_mount_and_symlink_are_excluded on a real bind mount, gallery-independent search fixture with excluded duplicate. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md.",
+    "marker_restricts_existing_index_and_nested_search_even_when_dangling checks a warm catalog, queries from below a marker, marker removal and ENOTDIR. unreadable_subtree_preserves_other_hits covers EACCES counters."
    ]
   },
   {
@@ -19067,9 +19077,10 @@
     "scripts/check-test-suite.py --ci counted 1039 bare assertions in 109 files after adding context to 70 checks across copy_job_tests.rs and five backend-local test modules.",
     "report_store.rs verifies the complete localized truncation message. scripts/check-test-suite.py --ci counted 1038 bare assertions in 109 files.",
     "only_a_missing_entry_counts_as_absent exercises a dangling link, regular file, directory and ENOTDIR. scripts/test-check-test-suite.py covers the negative source gate. The tracked inventory fell from 1029 to 908.",
-    "tooling/assertion-debt.toml reduced by 185 assertions across 35 files. scripts/check-test-suite.py guards per-file counts."
+    "tooling/assertion-debt.toml reduced by 185 assertions across 35 files. scripts/check-test-suite.py guards per-file counts.",
+    "199 additional bare assertions addressed across 22 files. scripts/test-check-test-suite.py rejects ambiguous symlink_metadata().is_err() as proof of absence. Five affected assertions in four test files now require nonfollowing absence."
    ],
-   "remaining": "723 bare assertions remain in 50 Rust files. Failure context in other frameworks still needs review. The inventory is a lower bound."
+   "remaining": "524 bare assertions remain in 28 Rust files. Failure context in other frameworks still needs review. The inventory is a lower bound."
   },
   {
    "id": "REQ-TEST-007",

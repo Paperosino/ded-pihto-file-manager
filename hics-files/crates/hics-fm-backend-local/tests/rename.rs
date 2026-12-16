@@ -35,10 +35,7 @@ async fn preserves_raw_name_inode_contents_and_symlink_object()
     LocalBackend
         .rename(&uri(&link)?, &uri(&moved_link)?, RenameFlags::NoReplace, context())
         .await?;
-    assert!(
-        fs::symlink_metadata(&link).is_err(),
-        "the moved symlink must not stay under its old name"
-    );
+    hics_fm_test_fs::assert_absent!(link, "the moved symlink must not stay under its old name");
     assert_eq!(fs::read_link(&moved_link)?, std::path::Path::new("missing-target"));
     let folder = directory.path().join("folder");
     fs::create_dir(&folder)?;

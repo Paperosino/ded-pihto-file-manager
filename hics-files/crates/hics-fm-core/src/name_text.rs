@@ -158,9 +158,12 @@ mod tests {
             }
             let name = EntryName::new(vec![b'x', byte])?;
             assert_eq!(EntryName::from_escaped_text(&name.edit_text())?, name);
-            assert!(!name.display_one_line().chars().any(|c| c.is_control()
-                || matches!(c, '\u{2028}' | '\u{2029}')
-                || bidi_control(c)));
+            assert!(
+                !name.display_one_line().chars().any(|c| c.is_control()
+                    || matches!(c, '\u{2028}' | '\u{2029}')
+                    || bidi_control(c)),
+                "one-line display leaked a control character for {name:?}"
+            );
         }
         for text in ["é", "e\u{301}", "שלום 12.txt", "👨‍👩‍👧", "\\n", "\u{FFFD}[FF]"]
         {
@@ -191,22 +194,34 @@ mod tests {
             "\\u{0000000}",
             "\\u{123",
         ] {
-            assert!(matches!(EntryName::from_escaped_text(bad), Err(NameTextError::Escape)));
+            assert!(
+                matches!(EntryName::from_escaped_text(bad), Err(NameTextError::Escape)),
+                "invalid escape accepted or misclassified: {bad:?}"
+            );
         }
         for bad in ["\\x00", "a\\x2Fb", ".", "..", ""] {
-            assert!(matches!(EntryName::from_escaped_text(bad), Err(NameTextError::Name(_))));
+            assert!(
+                matches!(EntryName::from_escaped_text(bad), Err(NameTextError::Name(_))),
+                "invalid name decoded from {bad:?} must fail name validation"
+            );
         }
-        assert!(matches!(
-            EntryName::from_escaped_text(&"x".repeat(4097)),
-            Err(NameTextError::TooLong)
-        ));
+        assert!(
+            matches!(EntryName::from_escaped_text(&"x".repeat(4097)), Err(NameTextError::TooLong)),
+            "4097-byte input bypassed the editor bound"
+        );
         for text in ["x\u{061C}", "x\u{200E}", "x\u{202E}", "x\u{2068}", "x\u{2069}"] {
             let name = EntryName::new(text.as_bytes().to_vec())?;
-            assert!(name.contains_bidi_controls());
-            assert!(name.needs_escaped_edit());
+            assert!(name.contains_bidi_controls(), "bidi override not detected in {name:?}");
+            assert!(
+                name.needs_escaped_edit(),
+                "unsafe bidi name offered for literal editing: {name:?}"
+            );
             assert_eq!(EntryName::from_escaped_text(&name.edit_text())?, name);
         }
-        assert!(!EntryName::new("שלום👨‍👩‍👧".as_bytes().to_vec())?.contains_bidi_controls());
+        assert!(
+            !EntryName::new("שלום👨‍👩‍👧".as_bytes().to_vec())?.contains_bidi_controls(),
+            "plain Hebrew and family emoji falsely flagged as bidi overrides"
+        );
         Ok(())
     }
 }

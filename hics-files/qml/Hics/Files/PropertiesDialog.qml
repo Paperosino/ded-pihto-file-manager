@@ -210,6 +210,7 @@ Dialog {
                     if (!exact.length)
                         return qsTr("Unavailable");
                     const human = Format.dataSizeText(metadata.size);
+                    if (Format.usesExactSizes()) return human;
                     //: %1 is the human-readable size, %2 the exact byte count.
                     return human.length ? qsTr("%1 (%2 bytes)").arg(human).arg(exact) : qsTr("Unavailable");
                 }
@@ -242,10 +243,18 @@ Dialog {
                     color: metadata.usage === "error" ? Theme.error : Theme.onSurfaceVariant
                     visible: metadata.measuring || metadata.usage.length > 0
                     wrapMode: Text.Wrap
-                    text: metadata.measuring ? qsTr("Calculating space used…")
-                        : metadata.usage === "error" ? qsTr("Could not measure all items. Try again.")
+                    text: {
+                        if (metadata.measuring) return qsTr("Calculating space used…")
+                        if (metadata.usage === "error") return qsTr("Could not measure all items. Try again.")
+                        if (!metadata.usage.length) return ""
+                        const size = Format.dataSizeText(metadata.usage)
+                        if (Format.usesExactSizes()) {
+                            //: %1 is the exact total including the localized byte unit.
+                            return qsTr("Space used (unique files): %1").arg(size)
+                        }
                         //: %1 is the human-readable size, %2 the exact byte count.
-                        : metadata.usage.length ? qsTr("Space used (unique files): %1 (%2 bytes)").arg(Format.dataSizeText(metadata.usage)).arg(Format.exactBytesText(metadata.usage)) : ""
+                        return qsTr("Space used (unique files): %1 (%2 bytes)").arg(size).arg(Format.exactBytesText(metadata.usage))
+                    }
                 }
             }
             PropertyField {

@@ -185,7 +185,12 @@ def bare_assertions(text: str):
 def ambiguous_absence(text: str):
     """Path::exists follows symlinks and maps lookup failures to false."""
     code = _RUST_LITERAL.sub(lambda m: " " + "\n" * m[0].count("\n"), text)
-    predicate = re.compile(r"\bassert\s*!\s*\(\s*!\s*[^;\n]*?\.exists\s*\(\s*\)")
+    # Match the asserted predicate, not surrounding setup or strings.
+    # An arbitrary lstat failure (EACCES, EIO, ...) cannot establish absence.
+    predicate = re.compile(
+        r"\bassert\s*!\s*\(\s*(?:!\s*[^;\n]*?\.exists\s*\(\s*\)"
+        r"|[\w.:&() \t]*?\bsymlink_metadata\s*\([^;\n]*?\)\s*\.is_err\s*\(\s*\))"
+    )
     for match in predicate.finditer(code):
         yield code.count("\n", 0, match.start()) + 1
 

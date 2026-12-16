@@ -379,7 +379,7 @@ FocusScope {
                             MetadataTip {
                                 objectName: "gallerySizeTip"
                                 visible: gallerySizeHover.hovered && parent.exactSize.length > 0
-                                text: qsTranslate("PropertiesDialog", "%1 (%2 bytes)").arg(parent.value).arg(parent.exactSize)
+                                text: Format.usesExactSizes() ? parent.value : qsTranslate("PropertiesDialog", "%1 (%2 bytes)").arg(parent.value).arg(parent.exactSize)
                             }
                             Layout.fillWidth: true
                             label: qsTr("Size")

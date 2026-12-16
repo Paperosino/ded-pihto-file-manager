@@ -85,6 +85,17 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
                     helpersCorrect = helpersCorrect && format.dataSize(value) == expected && format.dataSizeText(QString::number(value)) == expected
                         && expected != locale.formattedDataSize(value, 2, QLocale::DataSizeTraditionalFormat);
                 }
+                qputenv("HICS_FM_SIZE_UNITS", "bytes");
+                const auto suffix = format.dataSize(0).mid(1);
+                const auto exactSmall = locale.toString(1536) + suffix;
+                const auto exactLarge = expectedExact + suffix;
+                if (suffix.isEmpty() || format.dataSize(1536) != exactSmall
+                    || format.dataSizeText(u128Max) != exactLarge
+                    || format.spacePair(u128Max, QStringLiteral("1536")) != QStringList{exactLarge, exactSmall}
+                    || !format.dataRate(1536).contains(exactSmall)
+                    || !format.dataSize(-1).isEmpty()) {
+                    fail(832, "bytes mode must preserve localized 1536, u128 maximum, free space and rate"); return;
+                }
             }
             if (unitsPresent) qputenv("HICS_FM_SIZE_UNITS", oldUnits); else qunsetenv("HICS_FM_SIZE_UNITS");
             QLocale::setDefault(formatSmoke.previousLocale);
@@ -237,7 +248,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
             const auto expected = locale.toString(samples[formatSmoke.sample % 2].toULongLong());
             const auto actual = sizeField->property("value").toString();
             const auto human = format.dataSizeText(samples[formatSmoke.sample % 2]);
-            if (!actual.contains(expected) || human.isEmpty() || !actual.contains(human)) {
+            if (!actual.contains(expected) || human.isEmpty() || !actual.contains(human)
+                || (format.usesExactSizes() && actual != human)) {
                 qWarning() << "synthetic Properties exact count" << "expected" << expected << "actual" << actual;
                 fail(839, "actual QML Properties value rounded decimal source"); return;
             }
@@ -286,8 +298,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FORMAT") == 1) {
                 tick(); return;
             }
             if (viewport->property("moving").toBool() || ++formatSmoke.visibleFrames < 2) { tick(); return; }
+            // TextArea's plain text getter returns U+0020 for U+00A0. Keep
+            // all digits, separator positions, punctuation and units exact.
+            const auto expectedText = sizeField->property("value").toString();
+            auto plainText = expectedText;
+            plainText.replace(QChar(0x00a0), QLatin1Char(' '));
             std::function<QQuickItem*(QQuickItem*)> findValue = [&](QQuickItem* item) -> QQuickItem* {
-                if (item->property("readOnly").toBool() && item->property("text").toString() == sizeField->property("value").toString()) return item;
+                if (item->property("readOnly").toBool()) {
+                    const auto text = item->property("text").toString();
+                    if (text == expectedText || text == plainText) return item;
+                }
                 for (auto* child : item->childItems()) if (auto* value = findValue(child)) return value;
                 return nullptr;
             };

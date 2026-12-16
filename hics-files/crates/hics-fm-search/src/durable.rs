@@ -262,7 +262,7 @@ pub(super) fn obtain(
         stamps: Vec::new(),
     };
     let allowed = !exclusions().iter().any(|p| root.starts_with(p))
-        && !root.ancestors().any(|p| p.join(".hics-noindex").symlink_metadata().is_ok());
+        && indexing_allowed(root).unwrap_or(false);
     let previous = allowed.then(|| reopen(&dir, &params, background, cancel).ok()).flatten();
     if cancel() {
         return Err("cancelled".into());
@@ -447,7 +447,7 @@ fn refresh(
     let mut delta = Vec::new();
     for folder in &dirty {
         if mount_id(folder) != Some(record.mount)
-            || folder.join(".hics-noindex").exists()
+            || !indexing_allowed(folder)?
             || (record.respect
                 && [".gitignore", ".ignore", ".git/info/exclude"]
                     .iter()

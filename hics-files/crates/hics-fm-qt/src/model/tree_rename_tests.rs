@@ -19,18 +19,20 @@ fn frozen_single_source_uses_raw_leaf_and_actual_parent() -> Result<(), Box<dyn 
     assert_eq!(expected, identity());
     assert_eq!(parent.local_bytes(), b"/root/nested");
     assert_eq!(name.as_bytes(), b"raw-\xff\n");
-    assert!(name.needs_escaped_edit());
+    assert!(name.needs_escaped_edit(), "raw tree name offered for lossy editing: {name:?}");
     assert_eq!(EntryName::from_escaped_text(name.edit_text().as_ref())?, name);
     assert!(
         tree_rename_source(&crate::copy_sources::encode(&[source.clone(), source.clone()])?)
-            .is_none()
+            .is_none(),
+        "duplicate source accepted for single-row rename"
     );
     assert!(
         tree_rename_source(&crate::copy_sources::encode(&[crate::copy_sources::Source {
             expected: None,
             ..source
         }])?)
-        .is_none()
+        .is_none(),
+        "rename accepted a source without an identity"
     );
     Ok(())
 }
@@ -50,12 +52,21 @@ fn tree_scope_is_separate_from_destination_parent() -> Result<(), Box<dyn std::e
         source,
         name: EntryName::new(b"old".to_vec())?,
     };
-    assert!(rename_scope_matches(&target, Some(&root)));
-    assert!(!rename_scope_matches(&target, Some(&parent)));
+    assert!(rename_scope_matches(&target, Some(&root)), "tree root lost rename scope for {root:?}");
+    assert!(
+        !rename_scope_matches(&target, Some(&parent)),
+        "parent incorrectly owned a tree-root edit"
+    );
     let other_root = Uri::parse("file:///other-root")?;
-    assert!(!rename_scope_matches(&target, Some(&other_root)));
+    assert!(
+        !rename_scope_matches(&target, Some(&other_root)),
+        "unrelated tree inherited a rename draft"
+    );
     target.tree_scope = None;
-    assert!(rename_scope_matches(&target, Some(&parent)));
+    assert!(
+        rename_scope_matches(&target, Some(&parent)),
+        "parent scope did not recover for {parent:?}"
+    );
     Ok(())
 }
 #[test]

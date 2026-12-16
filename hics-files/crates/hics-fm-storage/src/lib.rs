@@ -535,12 +535,21 @@ mod tests {
         use std::path::Path;
         let root = Path::new("/run/user/42/gvfs");
         for provider in ["google-drive", "onedrive", "owncloud", "nextcloud", "dav", "davs"] {
-            assert!(cloud_under(&root.join(format!("{provider}:host=example/folder")), root));
+            assert!(
+                cloud_under(&root.join(format!("{provider}:host=example/folder")), root),
+                "provider mount missed: {provider}"
+            );
         }
         for other in ["smb-share:server=x/onedrive:id=x", "google-drive-backup:x", "local"] {
-            assert!(!cloud_under(&root.join(other), root));
+            assert!(
+                !cloud_under(&root.join(other), root),
+                "unrelated mount treated as cloud: {other:?}"
+            );
         }
-        assert!(!cloud_under(Path::new("/home/onedrive:id=x"), root));
+        assert!(
+            !cloud_under(Path::new("/home/onedrive:id=x"), root),
+            "cloud-looking name outside GVfs root classified as cloud"
+        );
     }
     #[test]
     fn dfs_keeps_namespace_and_distinguishes_provider_failures() {
@@ -577,7 +586,7 @@ mod tests {
         for scheme in ["google-drive", "onedrive", "owncloud", "nextcloud"] {
             let url = format!("{scheme}://account@example.invalid/docs");
             assert_eq!(cloud(&url), Ok(Some(scheme)));
-            assert!(address(&url).is_err());
+            assert!(address(&url).is_err(), "invalid connection address accepted");
             assert_eq!(network(&url, &cancel), Err("cancelled"));
             for invalid in ["a:b@host", "a?token=x", "a#fragment", "host/%2e%2e", "host/%0a"] {
                 assert_eq!(cloud(&format!("{scheme}://{invalid}")), Err("invalid"));
@@ -590,7 +599,10 @@ mod tests {
         let mut mounted = before.clone();
         mounted["uri"] = json!("file:///media/test");
         let path = Path::new("/media/test");
-        assert!(confirmed_path(&before, path, std::slice::from_ref(&mounted)).is_ok());
+        assert!(
+            confirmed_path(&before, path, std::slice::from_ref(&mounted)).is_ok(),
+            "confirmed mount failed to resolve {path:?}"
+        );
         for key in ["id", "device", "uuid", "uri"] {
             let mut changed = mounted.clone();
             changed[key] = json!("replacement");
@@ -663,7 +675,7 @@ mod tests {
             "smb://example.invalid/share",
             "davs://example.invalid/folder%20name",
         ] {
-            assert!(address(text).is_ok());
+            assert!(address(text).is_ok(), "valid storage address rejected");
         }
         for text in [
             "file:///home",
@@ -677,7 +689,7 @@ mod tests {
             "davs://host/#x",
             "sftp://host/%0a",
         ] {
-            assert!(address(text).is_err());
+            assert!(address(text).is_err(), "unsupported storage address accepted");
         }
     }
 }

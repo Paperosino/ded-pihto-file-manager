@@ -610,3 +610,40 @@ fn name_search_does_not_wait_for_pending_commit() -> Result<()> {
     drop(guard);
     Ok(())
 }
+
+#[test]
+fn marker_restricts_existing_index_and_nested_search_even_when_dangling() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let cache = tempfile::tempdir()?;
+    let root = dir.path();
+    let folder = root.join("private");
+    let nested = folder.join("nested");
+    fs::create_dir_all(&nested)?;
+    fs::write(nested.join("token.txt"), b"secret")?;
+    fs::write(root.join("token.txt"), b"public")?;
+    let marker = folder.join(".hics-noindex");
+    let count = |p: &Path, base, expected| -> Result<()> {
+        let report = query(p, base, "token.txt")?;
+        assert_eq!(
+            report["rows"].as_array().map(Vec::len),
+            Some(expected),
+            "opt-out search at {p:?}, cache={base:?}, report={report}"
+        );
+        Ok(())
+    };
+    count(root, Some(cache.path()), 2)?;
+    std::os::unix::fs::symlink("missing", &marker)?;
+    for base in [None, Some(cache.path())] {
+        count(root, base, 1)?;
+        count(&nested, base, 0)?;
+    }
+    fs::remove_file(marker)?;
+    count(root, Some(cache.path()), 2)?;
+    let bad = root.join("token.txt");
+    assert_eq!(
+        marker_present(&bad).err().map(|e| e.kind()),
+        Some(std::io::ErrorKind::NotADirectory),
+        "a lookup under the regular file {bad:?} must not mean marker absent"
+    );
+    Ok(())
+}

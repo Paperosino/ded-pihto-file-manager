@@ -36,7 +36,10 @@ async fn raw_link_shares_inode_and_refuses_every_existing_target_without_followi
     let parent = identity(root.path()).await?;
     let observed =
         LocalBackend.hard_link(&uri(&source)?, &uri(&target)?, expected, parent, context()).await?;
-    assert!(expected.matches_observation(observed));
+    assert!(
+        expected.matches_observation(observed),
+        "hard link identity {observed:?} differs from {expected:?}"
+    );
     assert_eq!(std::fs::metadata(&source)?.ino(), std::fs::metadata(&target)?.ino());
     assert_eq!(std::fs::metadata(&source)?.nlink(), 2);
     let existing = root.path().join("existing");
@@ -48,25 +51,29 @@ async fn raw_link_shares_inode_and_refuses_every_existing_target_without_followi
     for target in [&target, &existing, &link, &directory] {
         assert!(
             matches!(LocalBackend.hard_link(&uri(&source)?,&uri(target)?,expected,parent,context()).await,
-            Err(VfsError::Io {source,..}) if source.kind()==std::io::ErrorKind::AlreadyExists)
+            Err(VfsError::Io {source,..}) if source.kind()==std::io::ErrorKind::AlreadyExists),
+            "occupied hard link target misclassified: {target:?}"
         );
     }
     assert_eq!(std::fs::read(&existing)?, b"keep");
     assert_eq!(std::fs::read_link(&link)?, Path::new("missing"));
     let source_link = root.path().join("source-link");
     symlink("source", &source_link)?;
-    assert!(matches!(
-        LocalBackend
-            .hard_link(
-                &uri(&source_link)?,
-                &uri(&root.path().join("no-link"))?,
-                expected,
-                parent,
-                context()
-            )
-            .await,
-        Err(VfsError::Unsupported { .. })
-    ));
+    assert!(
+        matches!(
+            LocalBackend
+                .hard_link(
+                    &uri(&source_link)?,
+                    &uri(&root.path().join("no-link"))?,
+                    expected,
+                    parent,
+                    context()
+                )
+                .await,
+            Err(VfsError::Unsupported { .. })
+        ),
+        "symlink source accepted as hardlink input"
+    );
     hics_fm_test_fs::assert_absent!(root.path().join("no-link"));
     Ok(())
 }
@@ -83,29 +90,38 @@ async fn changed_source_parent_and_cancelled_request_never_publish()
     let target = parent.join("target");
     let cancelled = context();
     cancelled.cancellation.cancel();
-    assert!(matches!(
-        LocalBackend
-            .hard_link(&uri(&source)?, &uri(&target)?, expected, expected_parent, cancelled)
-            .await,
-        Err(VfsError::Cancelled)
-    ));
+    assert!(
+        matches!(
+            LocalBackend
+                .hard_link(&uri(&source)?, &uri(&target)?, expected, expected_parent, cancelled)
+                .await,
+            Err(VfsError::Cancelled)
+        ),
+        "cancelled hard link failed to return Cancelled"
+    );
     std::fs::rename(&source, root.path().join("retained"))?;
     std::fs::write(&source, b"replacement")?;
-    assert!(matches!(
-        LocalBackend
-            .hard_link(&uri(&source)?, &uri(&target)?, expected, expected_parent, context())
-            .await,
-        Err(VfsError::SourceChanged { .. })
-    ));
+    assert!(
+        matches!(
+            LocalBackend
+                .hard_link(&uri(&source)?, &uri(&target)?, expected, expected_parent, context())
+                .await,
+            Err(VfsError::SourceChanged { .. })
+        ),
+        "hard link failed to report SourceChanged"
+    );
     let expected = identity(&source).await?;
     std::fs::rename(&parent, root.path().join("old-parent"))?;
     std::fs::create_dir(&parent)?;
-    assert!(matches!(
-        LocalBackend
-            .hard_link(&uri(&source)?, &uri(&target)?, expected, expected_parent, context())
-            .await,
-        Err(VfsError::DestinationChanged { .. })
-    ));
+    assert!(
+        matches!(
+            LocalBackend
+                .hard_link(&uri(&source)?, &uri(&target)?, expected, expected_parent, context())
+                .await,
+            Err(VfsError::DestinationChanged { .. })
+        ),
+        "hard link failed to report DestinationChanged"
+    );
     hics_fm_test_fs::assert_absent!(target);
     hics_fm_test_fs::assert_absent!(root.path().join("old-parent/target"));
     assert_eq!(std::fs::read(source)?, b"replacement");
@@ -138,14 +154,20 @@ async fn pause_requires_resume_and_cancellation_wakes_before_publication()
         hics_fm_test_fs::assert_absent!(to);
         if cancel {
             request.cancellation.cancel();
-            assert!(matches!(
-                tokio::time::timeout(std::time::Duration::from_secs(5), worker).await??,
-                Err(VfsError::Cancelled)
-            ));
+            assert!(
+                matches!(
+                    tokio::time::timeout(std::time::Duration::from_secs(5), worker).await??,
+                    Err(VfsError::Cancelled)
+                ),
+                "paused hard link worker returned wrong outcome after wakeup"
+            );
         } else {
             pause.request(false);
             tokio::time::timeout(std::time::Duration::from_secs(5), worker).await???;
-            assert!(to.exists());
+            assert!(
+                std::fs::symlink_metadata(&to)?.is_file(),
+                "resumed hard link not a regular file: {to:?}"
+            );
         }
     }
     Ok(())

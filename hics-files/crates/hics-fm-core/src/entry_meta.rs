@@ -392,8 +392,8 @@ mod meta_tests {
         // The distinction the interface acts on: an unfetched time hides nothing yet, an
         // absent one means "this filesystem has no creation times", so the row is hidden
         // rather than shown as the epoch.
-        assert!(!unfetched.fetched(MetaHave::BTIME));
-        assert!(absent.fetched(MetaHave::BTIME));
+        assert!(!unfetched.fetched(MetaHave::BTIME), "unrequested birth time marked fetched");
+        assert!(absent.fetched(MetaHave::BTIME), "absent birth time marked unfetched");
         assert_eq!(absent.btime(), None);
         assert_ne!(absent.btime().map(|time| time.sec), Some(0), "not the epoch");
     }
@@ -456,7 +456,7 @@ mod meta_tests {
             let first = current;
             current.merge(incoming);
             assert_eq!(current, first);
-            assert!(current.consistent());
+            assert!(current.consistent(), "current metadata inconsistent: {current:?}");
         }
     }
 
@@ -477,14 +477,14 @@ mod meta_tests {
             .with_mode(0o755)
             .with_owner(1000, 1000)
             .with_identity((8, 1), 42);
-        assert!(meta.consistent());
-        assert!(meta.fetched(MetaHave::KIND));
+        assert!(meta.consistent(), "metadata masks inconsistent: {meta:?}");
+        assert!(meta.fetched(MetaHave::KIND), "kind missing from fetched fields");
         assert_eq!(meta.mode(), Some(0o755));
         assert_eq!(meta.owner(), Some((1000, 1000)));
         assert_eq!(meta.identity(), Some(((8, 1), 42)));
 
         // A birth time fetched as absent is still consistent.
-        assert!(meta.without_btime().consistent());
+        assert!(meta.without_btime().consistent(), "clearing birth time damaged mask consistency");
     }
 
     /// REQ-META-035: the structure stays small enough to copy per row.
@@ -513,11 +513,11 @@ mod meta_tests {
         for flag in
             [MetaHave::KIND, MetaHave::MODE, MetaHave::NLINK, MetaHave::SIZE, MetaHave::MTIME]
         {
-            assert!(EAGER.contains(flag));
+            assert!(EAGER.contains(flag), "required eager field omitted: {flag:?}");
         }
         // A T2 field is not part of the listing pass.
-        assert!(!EAGER.contains(MetaHave::CTIME));
-        assert!(!EAGER.contains(MetaHave::ATIME));
-        assert!(!EAGER.contains(MetaHave::BTIME));
+        assert!(!EAGER.contains(MetaHave::CTIME), "ctime fetched eagerly");
+        assert!(!EAGER.contains(MetaHave::ATIME), "atime fetched eagerly");
+        assert!(!EAGER.contains(MetaHave::BTIME), "birth time fetched eagerly");
     }
 }
