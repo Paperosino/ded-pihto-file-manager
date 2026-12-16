@@ -164,7 +164,7 @@ fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
         return invalid("multi-disk ZIP unsupported");
     }
     let kind = dword(bytes, 38)? >> 28;
-    let special = bytes[5] == 3 && !matches!(kind, 0 | 4 | 8);
+    let special = !matches!(kind, 0 | 4 | 8);
     Ok((
         Record {
             path,
@@ -187,8 +187,10 @@ pub(super) fn load(source: &mut dyn Input) -> Result<(Vec<Record>, u64)> {
     let data = read_at(source, directory.offset, usize::try_from(directory.size)?)?;
     let mut remaining = data.as_slice();
     let mut records = Vec::new();
-    for _ in 0..directory.count {
-        let (entry, n) = parse(remaining)?;
+    for i in 0..directory.count {
+        let index = usize::try_from(i + 1)?;
+        let (entry, n) =
+            parse(remaining).map_err(|source| Error::Member { index, source: Box::new(source) })?;
         if entry.offset >= directory.offset {
             return invalid("local header outside data area");
         }
@@ -201,7 +203,10 @@ pub(super) fn load(source: &mut dyn Input) -> Result<(Vec<Record>, u64)> {
     // Aliases such as DOS and POSIX spellings must never select different payloads.
     let mut paths = std::collections::BTreeMap::new();
     for record in &records {
-        if paths.insert(record.path.as_slice(), record.dir).is_some() {
+        if paths
+            .insert(record.path.as_slice(), record.raw.as_slice())
+            .is_some_and(|prior| prior != record.raw.as_slice())
+        {
             return invalid("duplicate normalized ZIP path");
         }
     }

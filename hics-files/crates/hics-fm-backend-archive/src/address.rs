@@ -17,13 +17,15 @@ pub(crate) fn sanitize(raw: &[u8]) -> Result<Vec<u8>> {
     if path.last() == Some(&b'/') {
         path.pop();
     }
+    if path.len() > 4096 || path.split(|c| *c == b'/').any(|p| p.len() > 255) {
+        return invalid("ZIP name exceeds component (255 bytes) or path (4096 bytes) limit");
+    }
     if path.is_empty()
         || path.contains(&0)
         || path.split(|c| *c == b'/').any(|p| {
             p.is_empty()
                 || p == b".."
                 || p == b"."
-                || p.len() > 255
                 || p.get(1) == Some(&b':') && p[0].is_ascii_alphabetic()
         })
     {

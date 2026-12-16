@@ -1,5 +1,8 @@
 //! Read-only ZIP directories, bounded entry decoding and byte-exact archive URIs.
 mod address;
+mod extract;
+pub use extract::{Extraction, ExtractionOptions, Step};
+use hics_fm_vfs::OpContext;
 mod index;
 mod names;
 
@@ -21,6 +24,18 @@ use std::{
 /// Archive errors never include member payloads.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// Index of the rejected member, counted from one.
+    #[error("ZIP member {index}: {source}")]
+    Member {
+        /// Entry in the central directory.
+        index: usize,
+        /// Underlying validation or decoding error.
+        #[source]
+        source: Box<Error>,
+    },
+    /// A descriptor-relative filesystem operation failed.
+    #[error(transparent)]
+    System(#[from] rustix::io::Errno),
     /// Malformed or out-of-budget archive.
     #[error("{0}")]
     Invalid(&'static str),
@@ -73,7 +88,12 @@ fn stamp(meta: &Metadata) -> (u64, i64, i64, i64, i64) {
 /// Default compressed input block size in bytes.
 pub const DEFAULT_CHUNK: usize = 256 * 1024;
 
-fn inflate(input: &mut dyn Input, record: &Record, chunk: usize) -> Result<Vec<u8>> {
+fn inflate(
+    input: &mut dyn Input,
+    record: &Record,
+    chunk: usize,
+    ctx: Option<&OpContext>,
+) -> Result<Vec<u8>> {
     use flate2::{Decompress, FlushDecompress, Status};
     let mut state = Decompress::new(false);
     let mut block = vec![0; chunk];
@@ -82,6 +102,9 @@ fn inflate(input: &mut dyn Input, record: &Record, chunk: usize) -> Result<Vec<u
     let mut left = record.compressed;
     let mut available = &[][..];
     loop {
+        if let Some(ctx) = ctx {
+            ctx.check()?;
+        }
         if available.is_empty() && left > 0 {
             let n = chunk.min(usize::try_from(left)?);
             input.read_exact(&mut block[..n])?;
@@ -90,8 +113,10 @@ fn inflate(input: &mut dyn Input, record: &Record, chunk: usize) -> Result<Vec<u
         }
         let consumed = state.total_in();
         let produced = state.total_out();
+        let from = usize::try_from(produced)?;
+        let end = output.len().min(from + (4 << 20));
         let status = state
-            .decompress(available, &mut output[usize::try_from(produced)?..], FlushDecompress::None)
+            .decompress(available, &mut output[from..end], FlushDecompress::None)
             .map_err(|_| Error::Invalid("invalid ZIP deflate stream"))?;
         available = &available[usize::try_from(state.total_in() - consumed)?..];
         if state.total_out() > record.size {
@@ -245,6 +270,18 @@ impl Archive {
         if matches.next().is_some() {
             return invalid("ambiguous archive entry");
         }
+        Self::decode(&mut *self.input, r, self.boundary, self.chunk, None).and_then(|bytes| {
+            self.check()?;
+            Ok(bytes)
+        })
+    }
+    fn decode(
+        reader: &mut dyn Input,
+        r: &Record,
+        boundary: u64,
+        chunk: usize,
+        ctx: Option<&OpContext>,
+    ) -> Result<Cursor<Vec<u8>>> {
         if r.dir || r.special {
             return invalid("only regular ZIP entries can be read");
         }
@@ -254,7 +291,6 @@ impl Archive {
         if r.size > 64 << 20 || r.compressed > 80 << 20 {
             return invalid("ZIP member exceeds snapshot limit");
         }
-        let reader = &mut *self.input;
         let header = read_at(reader, r.offset, 30)?;
         if !header.starts_with(b"PK\x03\x04")
             || word(&header, 8)? != r.method
@@ -267,26 +303,28 @@ impl Archive {
             return invalid("local name mismatch");
         }
         let start = r.offset + 30 + u64::try_from(len)? + u64::from(word(&header, 28)?);
-        if start.checked_add(r.compressed).is_none_or(|end| end > self.boundary) {
+        if start.checked_add(r.compressed).is_none_or(|end| end > boundary) {
             return invalid("ZIP data outside payload");
         }
         reader.seek(SeekFrom::Start(start))?;
         let bytes = match r.method {
             0 if r.compressed == r.size => {
                 let mut bytes = vec![0; usize::try_from(r.size)?];
-                for block in bytes.chunks_mut(self.chunk) {
+                for block in bytes.chunks_mut(chunk) {
+                    if let Some(ctx) = ctx {
+                        ctx.check()?;
+                    }
                     reader.read_exact(block)?;
                 }
                 bytes
             },
             0 => return invalid("inconsistent stored ZIP size"),
-            8 => inflate(reader, r, self.chunk)?,
+            8 => inflate(reader, r, chunk, ctx)?,
             method => return Err(Error::Method(method)),
         };
         if u64::try_from(bytes.len())? != r.size || crc32fast::hash(&bytes) != r.crc {
             return invalid("ZIP entry size or CRC mismatch");
         }
-        self.check()?;
         Ok(Cursor::new(bytes))
     }
 }

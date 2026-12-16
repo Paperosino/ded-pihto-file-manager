@@ -1,6 +1,7 @@
 //! Local listing, metadata and explicit journal-review CLI.
 #![forbid(unsafe_code)]
 mod archive;
+mod extract;
 #[cfg(feature = "gvfs")]
 mod gvfs;
 mod watch;
@@ -26,6 +27,12 @@ fn main() -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
+    let mut op = env::args_os().skip(1);
+    if op.next().as_deref() == Some(std::ffi::OsStr::new("--op"))
+        && op.next().as_deref() == Some(std::ffi::OsStr::new("extract"))
+    {
+        return extract::run(op.collect());
+    }
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -45,7 +52,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         )?;
         writeln!(
             io::stdout().lock(),
-            "       hics-fm-cli list|stat archive:///PATH.zip!/DIR/ [--hidden] [--json] [--encoding=cp866|cp1251] [--archive.max_chain_depth=2]\n       hics-fm-cli read archive:///PATH.zip!/FILE [--archive.max_chain_depth=2] [--archive.io_chunk_bytes=262144]"
+            "       hics-fm-cli --op extract SRC DST|--beside [--raw-names] [--confirm-ratio] [--json]\n       hics-fm-cli list|stat archive:///PATH.zip!/DIR/ [--hidden] [--json] [--encoding=cp866|cp1251] [--archive.max_chain_depth=2]\n       hics-fm-cli read archive:///PATH.zip!/FILE [--archive.max_chain_depth=2] [--archive.io_chunk_bytes=262144]"
         )?;
         #[cfg(feature = "gvfs")]
         writeln!(

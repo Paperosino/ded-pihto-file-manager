@@ -1,0 +1,335 @@
+//! Preflight ZIP members before writing to a private, descriptor-pinned staging directory.
+use super::{Archive, Error, Legacy, Result, address::sanitize, invalid, names};
+use hics_fm_core::EntryName;
+use hics_fm_vfs::OpContext;
+use rustix::fs::{self, Mode, OFlags, ResolveFlags};
+use std::{
+    collections::{HashMap, HashSet},
+    fs::File,
+    io::Write,
+    os::unix::fs::MetadataExt,
+};
+
+/// Extraction limits are independent of the ability to list large ZIP64 directories.
+#[derive(Clone, Copy)]
+pub struct ExtractionOptions {
+    /// Maximum total uncompressed file bytes.
+    pub max_total_bytes: u64,
+    /// Use bytes from the ZIP header instead of transcoded display names.
+    pub raw_names: bool,
+    /// Override archive-wide legacy encoding detection.
+    pub encoding: Legacy,
+    /// Caller has confirmed the compression warning.
+    pub confirm_ratio: bool,
+}
+impl Default for ExtractionOptions {
+    fn default() -> Self {
+        Self {
+            max_total_bytes: 4 << 30,
+            raw_names: false,
+            encoding: Legacy::Auto,
+            confirm_ratio: false,
+        }
+    }
+}
+
+/// One relative creation in parent-before-child order.
+pub struct Step {
+    path: Vec<u8>,
+    member: Option<usize>,
+    renamed: bool,
+}
+impl Step {
+    /// Exact relative output name, with normalized slash separators.
+    pub fn path(&self) -> &[u8] {
+        &self.path
+    }
+    /// True if the entry is a directory.
+    pub fn directory(&self) -> bool {
+        self.member.is_none()
+    }
+    /// A name collision was resolved using an explicit suffix.
+    pub fn renamed(&self) -> bool {
+        self.renamed
+    }
+}
+
+/// A single-use extraction with an immutable plan.
+pub struct Extraction {
+    archive: Archive,
+    steps: Vec<Step>,
+    total: u64,
+    warning: bool,
+}
+
+#[derive(Default)]
+struct Planner {
+    used: HashSet<Vec<u8>>,
+    directories: HashMap<Vec<u8>, Vec<u8>>,
+    next: HashMap<Vec<u8>, u32>,
+    steps: Vec<Step>,
+    memory: usize,
+}
+fn join(parent: &[u8], name: &[u8]) -> Vec<u8> {
+    let mut path = parent.to_vec();
+    if !path.is_empty() {
+        path.push(b'/');
+    }
+    path.extend_from_slice(name);
+    path
+}
+impl Planner {
+    fn add(&mut self, raw: &[u8], decoded: &[u8], member: Option<usize>) -> Result<()> {
+        let mut original = Vec::new();
+        let mut parent = Vec::new();
+        let mut segments = decoded.split(|b| *b == b'/');
+        for (level, part) in raw.split(|b| *b == b'/').enumerate() {
+            if level >= 64 {
+                return invalid("ZIP depth exceeds 64");
+            }
+            let label = segments.next().ok_or(Error::Invalid("inconsistent name depth"))?;
+            original = join(&original, part);
+            let directory = original.len() != raw.len() || member.is_none();
+            if directory {
+                if let Some(resolved) = self.directories.get(&original) {
+                    parent.clone_from(resolved);
+                    continue;
+                }
+            }
+            let mut path = join(&parent, label);
+            let renamed = self.used.contains(&path);
+            if renamed {
+                let suffix = self.next.entry(path.clone()).or_insert(2);
+                let name =
+                    EntryName::new(label.to_vec()).map_err(|_| Error::Invalid("invalid name"))?;
+                while self.used.contains(&path) {
+                    let candidate =
+                        name.numbered(*suffix, 255).ok_or(Error::Invalid("no room for suffix"))?;
+                    *suffix = suffix.checked_add(1).ok_or(Error::Invalid("suffix overflow"))?;
+                    path = join(&parent, candidate.as_bytes());
+                    if *suffix > 100_002 {
+                        return invalid("too many name collisions");
+                    }
+                }
+            }
+            self.memory += path.len() + original.len();
+            if self.steps.len() >= 100_000 || self.memory > 64 << 20 || path.len() > 4096 {
+                return invalid("extraction plan exceeds path or count limits");
+            }
+            self.used.insert(path.clone());
+            if directory {
+                self.directories.insert(original.clone(), path.clone());
+            }
+            parent.clone_from(&path);
+            self.steps.push(Step { path, member: if directory { None } else { member }, renamed });
+        }
+        Ok(())
+    }
+}
+
+impl Archive {
+    /// Validate the complete root selection without creating a destination.
+    pub fn plan(self, options: ExtractionOptions, ctx: &OpContext) -> Result<Extraction> {
+        ctx.check()?;
+        self.check()?;
+        if !self.address.inner.is_empty() {
+            return invalid("select the archive root for extraction");
+        }
+        let codec = names::detect(&self.records, options.encoding);
+        let mut plan = Planner::default();
+        let mut total = 0u64;
+        let mut packed = 0u64;
+        let mut warning = false;
+        for (i, r) in self.records.iter().enumerate() {
+            ctx.check()?;
+            let mut prepare = || -> Result<()> {
+                if r.special {
+                    return invalid("links and special ZIP entries are not extracted");
+                }
+                if r.flags & 1 != 0 {
+                    return invalid("encrypted ZIP entry unsupported");
+                }
+                if !matches!(r.method, 0 | 8) {
+                    return Err(Error::Method(r.method));
+                }
+                if r.dir && r.size != 0 {
+                    return invalid("directory entry carries data");
+                }
+                if r.size > 64 << 20 || r.compressed > 80 << 20 {
+                    return invalid("ZIP member exceeds snapshot limit");
+                }
+                total = total.checked_add(r.size).ok_or(Error::Invalid("size overflow"))?;
+                packed = packed
+                    .checked_add(r.compressed)
+                    .ok_or(Error::Invalid("compressed size overflow"))?;
+                if total > options.max_total_bytes {
+                    return invalid("archive.max_total_bytes exceeded");
+                }
+                if r.size > 0 && r.size >= r.compressed.saturating_mul(1000) {
+                    return invalid("compression ratio reaches 1000:1");
+                }
+                warning |= r.size > 0 && r.size >= r.compressed.saturating_mul(100);
+                let output = if options.raw_names {
+                    r.path.clone()
+                } else {
+                    sanitize(names::label(r, codec.encoding).0.as_bytes())?
+                };
+                plan.add(&r.path, &output, (!r.dir).then_some(i))
+            };
+            prepare().map_err(|source| Error::Member { index: i + 1, source: Box::new(source) })?;
+        }
+        if total > packed.saturating_mul(200) {
+            return invalid("archive ratio exceeds 200:1");
+        }
+        if warning && !options.confirm_ratio {
+            return invalid("compression ratio reaches 100:1; review before using --confirm-ratio");
+        }
+        self.check()?;
+        Ok(Extraction { archive: self, steps: plan.steps, total, warning })
+    }
+}
+
+const RESOLVE: ResolveFlags = ResolveFlags::BENEATH
+    .union(ResolveFlags::NO_MAGICLINKS)
+    .union(ResolveFlags::NO_SYMLINKS)
+    .union(ResolveFlags::NO_XDEV);
+fn open_directory(root: &File, path: &[u8]) -> Result<File> {
+    Ok(fs::openat2(
+        root,
+        path,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+        RESOLVE,
+    )?
+    .into())
+}
+
+impl Extraction {
+    /// Planned output count, including implicit parent directories.
+    pub fn count(&self) -> usize {
+        self.steps.len()
+    }
+    /// Advertised logical bytes after checked addition.
+    pub fn bytes(&self) -> u64 {
+        self.total
+    }
+    /// Whether one or more entries reached the warning threshold.
+    pub fn high_ratio(&self) -> bool {
+        self.warning
+    }
+
+    /// Materialize only under a new private root. No existing component is reused.
+    /// The caller owns publication and must report the private path on interruption.
+    pub fn write(
+        mut self,
+        root: &File,
+        ctx: &OpContext,
+        mut progress: impl FnMut(&Step) -> std::io::Result<()>,
+    ) -> Result<()> {
+        let metadata = root.metadata()?;
+        if !metadata.is_dir() || metadata.mode() & 0o077 != 0 {
+            return invalid("private directory required");
+        }
+        let mut directories = HashMap::new();
+        for (i, step) in std::mem::take(&mut self.steps).iter().enumerate() {
+            ctx.check()?;
+            self.archive.check()?;
+            self.write_one(root, step, ctx, &mut directories).map_err(|source| Error::Member {
+                index: step.member.unwrap_or(i) + 1,
+                source: Box::new(source),
+            })?;
+            progress(step)?;
+        }
+        ctx.check()?;
+        self.archive.check()?;
+        for (path, expected) in directories {
+            ctx.check()?;
+            let dir = open_directory(root, &path)?;
+            if identity(&dir)? != expected {
+                return invalid("created directory changed before publication");
+            }
+        }
+        root.sync_all()?;
+        Ok(())
+    }
+
+    fn write_one(
+        &mut self,
+        root: &File,
+        step: &Step,
+        ctx: &OpContext,
+        directories: &mut HashMap<Vec<u8>, (u64, u64)>,
+    ) -> Result<()> {
+        let split = step.path.iter().rposition(|b| *b == b'/');
+        let parent = match split {
+            Some(pos) => {
+                let path = &step.path[..pos];
+                let dir = open_directory(root, path)?;
+                if directories.get(path) != Some(&identity(&dir)?) {
+                    return invalid("parent replaced during extraction");
+                }
+                dir
+            },
+            None => root.try_clone()?,
+        };
+        let leaf = &step.path[split.map_or(0, |p| p + 1)..];
+        if let Some(index) = step.member {
+            let r = &self.archive.records[index];
+            let data = Archive::decode(
+                &mut *self.archive.input,
+                r,
+                self.archive.boundary,
+                self.archive.chunk,
+                Some(ctx),
+            )?;
+            ctx.check()?;
+            let mut random = [0_u8; 16];
+            if rustix::rand::getrandom(&mut random[..], rustix::rand::GetRandomFlags::empty())?
+                != random.len()
+            {
+                return invalid("cannot allocate private member name");
+            }
+            let temporary = format!(".hics-{:032x}.partial", u128::from_le_bytes(random));
+            let mut file = File::from(fs::openat2(
+                &parent,
+                temporary.as_str(),
+                OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+                Mode::from_raw_mode(0o644),
+                RESOLVE,
+            )?);
+            for block in data.get_ref().chunks(self.archive.chunk) {
+                ctx.check()?;
+                file.write_all(block)?;
+            }
+            file.sync_all()?;
+            ctx.check()?;
+            let actual = fs::statat(&parent, temporary.as_str(), fs::AtFlags::SYMLINK_NOFOLLOW)?;
+            if identity(&file)? != (actual.st_dev, actual.st_ino) {
+                return invalid("staged member replaced");
+            }
+            fs::renameat_with(
+                &parent,
+                temporary.as_str(),
+                &parent,
+                leaf,
+                fs::RenameFlags::NOREPLACE,
+            )?;
+        } else {
+            fs::mkdirat(&parent, leaf, Mode::from_raw_mode(0o755))?;
+            let dir = open_directory(&parent, leaf)?;
+            directories.insert(step.path.clone(), identity(&dir)?);
+            let mode = dir.metadata()?.mode();
+            if mode & 0o7000 != 0 {
+                fs::fchmod(&dir, Mode::from_raw_mode(mode & 0o755))?;
+            }
+            dir.sync_all()?;
+        }
+        parent.sync_all()?;
+        Ok(())
+    }
+}
+
+fn identity(file: &File) -> std::io::Result<(u64, u64)> {
+    let stat = file.metadata()?;
+    Ok((stat.dev(), stat.ino()))
+}
