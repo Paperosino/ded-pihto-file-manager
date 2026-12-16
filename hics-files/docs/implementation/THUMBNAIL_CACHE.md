@@ -107,7 +107,13 @@ names or the next access after five seconds. The final short batch can be lost o
 Without an index the worker uses modification time. A corrupt standalone index
 is rebuilt under private admission. With ambiguous sidecars the worker leaves
 the database alone. Old cache directories are left untouched.
-The 90% sweep and 30-second cooldown remain open.
+On projected overflow, the worker chooses oldest managed entries in groups
+of at most 512, targeting 90% of both limits including the incoming raster.
+The pinned admission lock carries a nanosecond xattr across processes. Within
+30 seconds of the previous sweep, or when xattrs are unavailable, an overflowing
+write is skipped and the in-memory result remains usable. A backward clock jump
+allows a new pass. Recency keys alone never authorize deletion. The advisory
+index is bounded independently and can contain stale hashes until compaction.
 Shared export independently stops admitting entries at its scan,
 entry, or byte limit; other applications' shared writes are outside this budget.
 Failures persist only for unsupported/decode failure, use full source identity and

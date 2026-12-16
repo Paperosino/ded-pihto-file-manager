@@ -320,6 +320,10 @@ fn prepare_at(
         let prepared = parse_reply(payload.to_vec());
         if matches!(prepared, Err("unsupported" | "decode_failed")) {
             if let Some(session) = admit() {
+                let usage = roots
+                    .and_then(|(_, root)| hics_fm_meta::thumbs::recency(root).ok())
+                    .unwrap_or_default();
+                let session = session.with_usage(usage);
                 cache_result(
                     "private/fail",
                     session.record_runtime_failure(&meta, &identity, unix_seconds()),

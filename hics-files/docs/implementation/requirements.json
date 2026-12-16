@@ -20861,9 +20861,13 @@
    "source": "docs/spec/10-thumbnails-and-preview.md",
    "line": 436,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "PrivateThumbnailSession::make_room and begin_sweep use bounded groups of 512, target 90% before publication, and serialize a 30 s cooldown via the pinned admission lock. Qt passes recency for successful and negative rasters. See THUMBNAIL_CACHE.md for the unsupported-xattr and clock limits."
+   ],
+   "verification_evidence": [
+    "sweep_reclaims_ten_percent_of_allocated_bytes compares sectors on disk. private_sweep_batches_and_respects_cooldown_after_reopen checks 20→18 entries, reopen, refusal, 29/30 second boundary. recency_keeps_old_but_hot_raster verifies victim selection."
+   ]
   },
   {
    "id": "REQ-THM-020",

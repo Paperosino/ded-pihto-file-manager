@@ -112,7 +112,8 @@ pub struct PrivateThumbnailSession {
     index: CacheDir,
     large: CacheDir,
     fail: CacheDir,
-    _lock: File,
+    lock: File,
+    sweep: bool,
     usage: std::collections::BTreeMap<String, i64>,
     entries: usize,
     bytes: u64,
@@ -141,7 +142,8 @@ impl ThumbnailCache {
             index,
             large,
             fail,
-            _lock: lock,
+            lock,
+            sweep: false,
             usage: Default::default(),
             entries,
             bytes,
@@ -189,6 +191,7 @@ impl PrivateThumbnailSession {
     /// Use the private recency index only for ordering. Ownership checks remain mandatory.
     pub fn with_usage(mut self, usage: std::collections::BTreeMap<String, i64>) -> Self {
         self.usage = usage;
+        self.sweep = true;
         self
     }
 
@@ -292,20 +295,59 @@ impl PrivateThumbnailSession {
             .try_fold(0u64, |sum, (_, _, _, _, bytes)| sum.checked_add(*bytes))
             .ok_or_else(|| io::Error::other("cache.private_size_overflow"))?;
         let mut count = files.len();
-        for (_, _, failure, name, bytes) in files {
-            if count < self.entries && size.saturating_add(incoming as u64) <= self.bytes {
-                break;
-            }
-            if !self.retire(if failure { &self.fail } else { &self.large }, &name)? {
-                continue;
-            }
-            size = size.saturating_sub(bytes);
-            count -= 1;
+        let incoming = incoming as u64;
+        if count < self.entries && size.saturating_add(incoming) <= self.bytes {
+            return Ok(());
         }
-        if count >= self.entries || size.saturating_add(incoming as u64) > self.bytes {
+        let (byte_goal, entry_goal) = if self.sweep {
+            self.begin_sweep(std::time::SystemTime::now())?;
+            (
+                self.bytes / 10 * 9 + self.bytes % 10 * 9 / 10,
+                (self.entries - self.entries / 10).max(1),
+            )
+        } else {
+            (self.bytes, self.entries)
+        };
+        // The entire candidate set is bounded at 1024. Never use an index
+        // key as a path or bypass the ownership check on a batch member.
+        for batch in files.chunks(512) {
+            for (_, _, failure, name, bytes) in batch {
+                if count < entry_goal && size.saturating_add(incoming) <= byte_goal.max(incoming) {
+                    return Ok(());
+                }
+                if self.retire(if *failure { &self.fail } else { &self.large }, name)? {
+                    size = size.saturating_sub(*bytes);
+                    count -= 1;
+                }
+            }
+        }
+        if count >= self.entries || size.saturating_add(incoming) > self.bytes {
             return Err(io::Error::other("cache.no_eviction_candidate").into());
         }
         Ok(())
+    }
+
+    // The pinned, exclusively locked admission file survives session and process changes.
+    fn begin_sweep(&self, now: std::time::SystemTime) -> io::Result<()> {
+        use rustix::fs::{XattrFlags, fgetxattr, fsetxattr};
+        const KEY: &str = "user.hics.thumbnail-sweep-ns";
+        let ns = u64::try_from(
+            now.duration_since(std::time::UNIX_EPOCH).map_err(io::Error::other)?.as_nanos(),
+        )
+        .map_err(io::Error::other)?;
+        let mut buf = [0; 8];
+        match fgetxattr(&self.lock, KEY, &mut buf[..]) {
+            Err(rustix::io::Errno::NODATA) => {},
+            Err(e) => return Err(e.into()),
+            Ok(8) => {
+                let previous = u64::from_le_bytes(buf);
+                if ns.checked_sub(previous).is_some_and(|elapsed| elapsed < 30_000_000_000) {
+                    return Err(io::Error::other("cache.eviction_cooldown"));
+                }
+            },
+            Ok(_) => return Err(io::Error::other("cache.invalid_sweep_time")),
+        }
+        fsetxattr(&self.lock, KEY, &ns.to_le_bytes(), XattrFlags::empty()).map_err(Into::into)
     }
     /// Replace only an application-private entry while holding admission, then NOREPLACE publish.
     pub fn replace(
@@ -459,6 +501,67 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn sweep_reclaims_ten_percent_of_allocated_bytes() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(dir.path().join("cache"));
+        let session = cache.private_session(100, 1 << 20)?.ok_or("busy")?;
+        for n in 0..20 {
+            let item = facts(&format!("file:///old{n}"));
+            session.replace(SizeClass::Large, &image(&item, "v")?, &item)?;
+        }
+        let allocated = |s: &PrivateThumbnailSession| -> io::Result<u64> {
+            Ok(s.large.entries()?.iter().map(|e| e.1).sum())
+        };
+        let before = allocated(&session)?;
+        assert!(before > 0, "expected physical allocation, got {before}");
+        drop(session);
+        let session =
+            cache.private_session(100, before)?.ok_or("busy")?.with_usage(Default::default());
+        let item = facts("file:///fresh");
+        session.replace(SizeClass::Large, &image(&item, "v")?, &item)?;
+        let after = allocated(&session)?;
+        assert!(after <= before * 9 / 10, "expected 90% of {before}, charged {after}");
+        assert!(session.read(SizeClass::Large, &item.uri, &item)?.is_some(), "lost incoming item");
+        Ok(())
+    }
+    #[test]
+    fn private_sweep_batches_and_respects_cooldown_after_reopen()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(dir.path().join("cache"));
+        let session =
+            cache.private_session(20, 1 << 20)?.ok_or("busy")?.with_usage(Default::default());
+        let add = |session: &PrivateThumbnailSession, n: usize| -> Result<(), CacheError> {
+            let meta = facts(&format!("file:///item{n}"));
+            session.replace(SizeClass::Large, &image(&meta, "v")?, &meta)
+        };
+        for n in 0..21 {
+            add(&session, n)?;
+        }
+        assert_eq!(
+            session.large.entries()?.len(),
+            18,
+            "20 entries must fall to 90 percent including the new item"
+        );
+        drop(session);
+        let session = cache
+            .private_session(20, 1 << 20)?
+            .ok_or("reopen busy")?
+            .with_usage(Default::default());
+        add(&session, 21)?;
+        add(&session, 22)?;
+        assert!(add(&session, 23).is_err(), "unexpected second sweep within 30 seconds");
+        assert_eq!(session.large.entries()?.len(), 20, "cooldown must preserve existing entries");
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(31);
+        session.begin_sweep(later)?;
+        assert!(
+            session.begin_sweep(later + std::time::Duration::from_secs(29)).is_err(),
+            "early sweep"
+        );
+        session.begin_sweep(later + std::time::Duration::from_secs(30))?;
+        Ok(())
+    }
     #[test]
     fn recency_keeps_old_but_hot_raster() -> Result<(), Box<dyn std::error::Error>> {
         let dir = tempfile::tempdir()?;
