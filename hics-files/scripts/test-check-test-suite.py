@@ -18,6 +18,25 @@ def result(passed=2, failed=0, ignored=0):
 
 
 class AuditTests(unittest.TestCase):
+    def test_release_contract_rejects_git_and_unlocked_cmake(self):
+        lock = '[[package]]\nname = "fixture"\n'
+        command = 'COMMAND "${CARGO_EXECUTABLE}" build --workspace --locked)'
+        self.assertEqual(audit.release_problems(lock, command), [])
+        self.assertTrue(audit.release_problems(lock, command.replace("--locked", "") + " # --locked"))
+        self.assertTrue(audit.release_problems(lock, command + "\n" + command.replace("--locked", "--release")))
+        self.assertTrue(audit.release_problems(lock + 'source = "git+https://example.invalid/x#abcdef"', command))
+        self.assertTrue(audit.release_problems("", command))
+
+    def test_window_shortcuts_and_primary_paste_scope(self):
+        view = Path("FileView.qml")
+        for text, rule in [("Qt.ApplicationShortcut", "KBD-087"),
+                           ("org.freedesktop.portal.GlobalShortcuts", "KBD-086"),
+                           ("pastePrimary()", "SEL-017")]:
+            with self.subTest(text=text):
+                self.assertIn(rule, audit.process_policy(view, text)[0])
+        self.assertEqual(audit.process_policy(view, "button === Qt.MiddleButton"), [])
+        self.assertEqual(audit.process_policy(Path("Editor.qml"), "pastePrimary()"), [])
+
     def test_process_policy_detects_locale_mutation_and_sqpoll(self):
         for text, rule in [("::setlocale (LC_ALL, lang)", "I18N-035"),
                            ("flags |= IORING_SETUP_SQPOLL", "VFS-031"),

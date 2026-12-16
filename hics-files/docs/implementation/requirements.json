@@ -3623,9 +3623,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1134,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "No Git dependencies in the release resolution. unicode-segmentation is an exact registry pin already present in the lock."
+   ],
+   "verification_evidence": [
+    "scripts/check-test-suite.py release_problems and scripts/test-check-test-suite.py. Same control as SEC-123. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-ENG-146",
@@ -6480,9 +6484,13 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 282,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.qml Enter/Return suppress autorepeat. HicsFileManager.qml rejects busy activation. activation.rs cancels stale descriptor preparation."
+   ],
+   "verification_evidence": [
+    "application.cpp ACTIVATE delivers Return, autorepeat and a second Return, verifies the folder and one Back. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-030",
@@ -7116,18 +7124,26 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 732,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Window shortcuts and focused handlers only. No desktop global accelerator registration."
+   ],
+   "verification_evidence": [
+    "scripts/check-test-suite.py process_policy checks global shortcut APIs, tested by test_window_shortcuts_and_primary_paste_scope. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-087",
    "source": "docs/spec/14-keyboard.md",
    "line": 733,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "QML Shortcut uses the default Qt window scope. Key handlers route through the focused item."
+   ],
+   "verification_evidence": [
+    "FOCUS, INPUT and KEYS probes, static ApplicationShortcut guard and test_window_shortcuts_and_primary_paste_scope. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-KBD-088",
@@ -11637,14 +11653,13 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-qt/src/operations.rs: journaled selected-identity Rename; EXDEV file uses durable CopyFile and reports SourceRetained without deletion",
-    "crates/hics-fm-qt/src/move_tree.rs and backend-local/src/retirement.rs: exact receipt coverage/readback and pinned source claim; no automatic purge/restore",
-    "docs/implementation/MOVE.md and MOVE_ENTRY_SAFETY.md: full move completion and atomic selected-inode rename remain incomplete"
+    "operations.rs and move_tree.rs route eligible file receipts and directories to descriptor-pinned readback and recoverable retention. Both Move and cut/paste share this path.",
+    "backend-local/src/retirement.rs revalidates the visible destination parent and entry before claim, after claim and after readback."
    ],
    "verification_evidence": [
-    "operations::move_tests: real distinct-filesystem copy leaves source intact and committed CopyFile journal; selected replacement refused before rename",
-    "scripts/gui-crossfs-move.py: six real pointer cases across distinct disk devices, including explicit directory restore and simulated hardlink refusal. File source remains in place and directory moves require review. Zero completed moves. See docs/implementation/FILE_LOCALES_ACCEPTANCE.md."
+    "scripts/gui-crossfs-move.py covers files, directories, empty directories, all three explicit restores and a simulated hardlink refusal. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
    ],
+   "remaining": "Verified source stays in private recovery storage and requires review. No automatic purge or successful terminal move for EXDEV.",
    "previous_evidence": {
     "status": "met",
     "implementation_evidence": [
@@ -12086,11 +12101,13 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 448,
    "level": "MUST",
-   "status": "unassessed",
+   "status": "met",
    "implementation_evidence": [
+    "backend-local/src/rename.rs: NoReplaceChecked maps to RENAME_NOREPLACE at publication.",
     "2026-11-27: source checks retain destination RENAME_NOREPLACE; no existence-check downgrade. Source mismatch before syscall is a typed pre-commit failure; ambiguous post-result remains recovery-required."
    ],
    "verification_evidence": [
+    "backend-local/tests/rename.rs concurrent_destinations_have_exactly_one_winner, all_existing_destination_kinds_are_preserved and distinct_parent_descriptors_support_same_filesystem_move_without_clobber. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md.",
     "Full normal/narrow GUI conflict/rename/copy/RenameAll/warning-history regressions PASS with checked rename form."
    ]
   },
@@ -12288,9 +12305,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1074,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "core/src/batch_rename.rs: width token, inclusive grapheme ranges, dates, regex and staged preview. Group rollback in ops/src/engine/batch.rs."
+   ],
+   "verification_evidence": [
+    "grammar_twenty_rules_and_invalid_ranges, literal_and_regex_groups, ops/tests/batch_rename.rs and scripts/batch-rename-smoke.py --range with pointer and keyboard undo. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-OPS-141",
@@ -12490,9 +12511,13 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 511,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "ops/src/retirement.rs and backend-local/src/retirement.rs: explicit anchored no-clobber restore. No orphan deletion during recovery."
+   ],
+   "verification_evidence": [
+    "ops/tests/recovery.rs checks append-only review and torn tails. Retirement tests exercise replacement, parent swap and cancellation. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-OPS-943",
@@ -14575,18 +14600,26 @@
    "source": "docs/spec/20-security.md",
    "line": 134,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "core/src/name.rs and uri.rs: common child validation rejects slash and NUL before URI construction."
+   ],
+   "verification_evidence": [
+    "core/tests/uri_contract.rs raw_children_are_not_paths_or_escaped_input and batch grammar invalid child preview. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEC-025",
    "source": "docs/spec/20-security.md",
    "line": 135,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "core/src/name.rs: EntryName rejects dot and dot-dot. Checked again at namespace entry."
+   ],
+   "verification_evidence": [
+    "backend-local/tests/mkdir.rs rejects_reserved_leaf_modes_and_cancelled_requests_without_mutation and backend-local/tests/rename.rs invalid_cancelled_expired_and_missing_sources_do_not_mutate. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEC-026",
@@ -14845,18 +14878,26 @@
    "source": "docs/spec/20-security.md",
    "line": 189,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Tracked Cargo.lock and CMakeLists.txt release build with --locked."
+   ],
+   "verification_evidence": [
+    "scripts/check-test-suite.py --ci checks Git tracking, parsed lock and CMake build commands. Negative fixtures in scripts/test-check-test-suite.py. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEC-123",
    "source": "docs/spec/20-security.md",
    "line": 190,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Cargo.lock contains no git+ source. Release checks reject Git sources pending explicit review."
+   ],
+   "verification_evidence": [
+    "scripts/check-test-suite.py release_problems and synthetic Git-source regression in scripts/test-check-test-suite.py. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEC-124",
@@ -15268,9 +15309,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 212,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "View paste is explicit keyboard/menu activation. No PRIMARY paste routing in view pointer handlers."
+   ],
+   "verification_evidence": [
+    "scripts/check-test-suite.py process_policy for file views and negative fixture, INPUT smoke. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-018",
@@ -16471,9 +16516,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1003,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.qml: distinct MenuSeparator before permanent delete in regular and tree menus. Both require explicit confirmation."
+   ],
+   "verification_evidence": [
+    "scripts/tree-destructive-smoke.py keyboard and pointer actions, source review of both menu groups. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-920",
@@ -16588,9 +16637,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1066,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.qml: background, item and tree context menus are flat. No dynamic submenu insertion."
+   ],
+   "verification_evidence": [
+    "Review of HicsMenu declarations, INPUT and SELECTION_CONTEXT menu probes. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-931",
@@ -17002,9 +17055,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1318,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileDelegate.qml, PropertiesDialog.qml: type, raw name bytes, sizes and timestamps available through properties and accessible labels."
+   ],
+   "verification_evidence": [
+    "PROPERTIES and MALFORMED probes plus raw rename hex properties in scripts/gui-smoke.py. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-957",
@@ -17056,9 +17113,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1357,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.qml handleZoomWheel accepts Ctrl wheel deltas and accumulates high-resolution steps."
+   ],
+   "verification_evidence": [
+    "application.cpp VIEWS checks scroll offset on partial step, two half-steps, negative multiple steps and unmodified wheel. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-963",
@@ -17190,9 +17251,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1431,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "CopyDialog.qml conflictsLeft filters conflict positions by processed count and refreshes the count before copying."
+   ],
+   "verification_evidence": [
+    "application.cpp COPY_JOB verifies the count before a second copy, with and without COPY_RENAME. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-973",
@@ -17208,9 +17273,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1433,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "CopyDialog.qml exposes no destructive replacement. copy_batch.rs supports refusal or unique-name publication."
+   ],
+   "verification_evidence": [
+    "COPY_JOB conflict preservation and COPY_RENAME, backend-local/tests/rename.rs all_existing_destination_kinds_are_preserved. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-975",
@@ -17317,9 +17386,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1499,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "format.cpp spacePair formats both values in a shared SI or IEC scale and uses exact grouped bytes on rounding ties."
+   ],
+   "verification_evidence": [
+    "smoke_format.inc crosses GB/MB and checks a one-byte difference. SPACE_WARNING checks the live text before copying. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-SEL-985",
@@ -18070,9 +18143,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 286,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Generated URI and rename invariants use bounded constructive input generation without prop_assume filtering."
+   ],
+   "verification_evidence": [
+    "core/src/uri.rs canonical_roundtrip_for_ten_thousand_posix_paths, core/src/batch_rename.rs generated_names_and_suffixes_obey_byte_budget, workspace scan for prop_assume. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+   ]
   },
   {
    "id": "REQ-TEST-023",

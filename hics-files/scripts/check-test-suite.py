@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 import time
+import tomllib
 
 from test_level import parse_test_results, summarize
 
@@ -312,9 +313,13 @@ def source_contract(path: pathlib.Path, text: str) -> list[str]:
 
 def process_policy(path: pathlib.Path, source: str) -> list[str]:
     banned = {
+        "REQ-KBD-086": r"\b(?:GlobalShortcuts|KGlobalAccel|XGrabKey|GrabAccelerator|QHotkey|global_shortcuts)\b",
+        "REQ-KBD-087": r"\bApplicationShortcut\b",
         "REQ-I18N-035": r"\bsetlocale\s*\(",
         "REQ-VFS-031": r"\b(?:IORING_SETUP_SQPOLL|setup_sqpoll|io_uring_setup_sqpoll)\b",
     }
+    if path.name in {"FolderTree.qml", "FileView.qml", "ColumnsView.qml", "GalleryView.qml", "FileDelegate.qml"}:
+        banned["REQ-SEL-017"] = r"\b(?:PrimarySelection|pastePrimary)\b"
     return [f"{path}: {rule} forbidden call or flag: {hit[0]}"
             for rule, pattern in banned.items() if (hit := re.search(pattern, source))]
 
@@ -415,6 +420,22 @@ def embeds_qml(text: str, suffix: str) -> bool:
     return False
 
 
+def release_problems(lock: str, build: str) -> list[str]:
+    """Release sources may be registry packages or reviewed workspace paths."""
+    problems = []
+    packages = tomllib.loads(lock).get("package", [])
+    if not packages:
+        problems.append("REQ-SEC-122: empty Cargo.lock")
+    for package in packages:
+        if package.get("source", "").startswith("git+"):
+            problems.append(f"REQ-SEC-123/ENG-145: Git source needs explicit review: {package['name']}")
+    commands = re.findall(r'COMMAND\s+"\$\{CARGO_EXECUTABLE\}"\s+build\b(.*?)(?:WORKING_DIRECTORY|\))',
+                          re.sub(r"(?m)#.*$", "", build), flags=re.DOTALL)
+    if not commands or any("--locked" not in command.split() for command in commands):
+        problems.append("REQ-SEC-122: unlocked release build")
+    return problems
+
+
 def check_workspace_rules() -> list[str]:
     """REQ-ENG-004/005/007/008/011, checked mechanically.
 
@@ -423,8 +444,15 @@ def check_workspace_rules() -> list[str]:
     `model.rs` currently exceeds it.
     """
     problems: list[str] = []
-    if not (ROOT / "Cargo.lock").is_file():
-        problems.append("REQ-ENG-004: Cargo.lock is not committed")
+    lock = ROOT / "Cargo.lock"
+    if not lock.is_file():
+        problems.append("REQ-ENG-004: missing Cargo.lock")
+    else:
+        problems.extend(release_problems(lock.read_text(), (ROOT / "CMakeLists.txt").read_text()))
+        if "--ci" in sys.argv and subprocess.run(
+            ["git", "ls-files", "--error-unmatch", "--", "Cargo.lock"], cwd=ROOT, capture_output=True
+        ).returncode:
+            problems.append("REQ-SEC-122: Cargo.lock not tracked by Git")
     workspace = (ROOT / "Cargo.toml").read_text()
     metadata = subprocess.run(["bash", "scripts/check-workspace.sh"], cwd=ROOT, capture_output=True, text=True)
     if metadata.returncode:
@@ -641,7 +669,7 @@ def main() -> int:
         ("REQ-META-031 no owned handles in metadata", check_meta_types),
         ("REQ-ENG-006 unsafe confined to sys/", check_unsafe_confinement),
         ("Rust and QML source contracts", check_source_contracts),
-        ("REQ-I18N-035/REQ-VFS-031 process policy", check_process_policy),
+        ("Keyboard scope, primary paste and process policy", check_process_policy),
         ("REQ-ENG-004/005/007/011 workspace rules", check_workspace_rules),
         ("REQ-ENG-008 file sizes", check_file_sizes),
         ("probes have distinct flags", check_probe_registry),
