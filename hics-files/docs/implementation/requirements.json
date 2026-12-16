@@ -3727,18 +3727,26 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 967,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. UTC workday limit from oldest proposed commit. Branch creation is not exposed by Git. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_branch_dates. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-119",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 968,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Task and release branch grammar in commit-msg and pull request validation. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_branch_dates. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-120",
@@ -3754,9 +3762,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 985,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Validate every proposed Conventional Commit against crate scopes and summary length in CI and commit-msg. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_commit_header_and_migration. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-122",
@@ -3781,9 +3793,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 988,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Require ! and a nonempty BREAKING CHANGE footer together. Semantic classification remains a reviewer duty. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_commit_header_and_migration. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-125",
@@ -3799,18 +3815,26 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1030,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Count additions and deletions using NUL-delimited Git numstat with the documented exceptions. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_size_counts_removals_and_preserves_odd_paths. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-127",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1031,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Russian PR template and validation of all six nonempty sections, ignoring HTML instructions. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_empty_template_and_each_missing_section. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-128",
@@ -3826,9 +3850,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1033,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Separate refactor commits from fixes, features and declared behavior changes. Reviewers check the classification. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_behavior_and_ownership. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-130",
@@ -3862,27 +3890,39 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1090,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Require runner, median and p95 before and after for performance and declared hot paths. Reviewer verifies source measurements. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_performance_evidence. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-134",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1091,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Require both flame profile links for performance and budget changes. Reviewer verifies profile contents. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_performance_evidence. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-135",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1092,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Require a named regression test or benchmark for perf submissions. Reviewer checks relevance. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_performance_evidence. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-136",
@@ -3902,27 +3942,39 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1099,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Require a named changed specification for features, fixes and declared behavior changes. Reviewer verifies correspondence and flags format, numeric or API changes. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_behavior_and_ownership. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-138",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1100,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. New numbered spec declarations require an updated ID registry and exactly one matching range and owner. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_behavior_and_ownership. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-139",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1101,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Reject removed table IDs without a struck-through reference and replacement link or section. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_behavior_and_ownership. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-140",
@@ -4023,9 +4075,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1184,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Reject mixed Cargo manifest/lock changes and product code or declared behavior changes. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_separate_changes_and_withdrawal. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-151",
@@ -4434,9 +4490,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1424,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. A declared release withdrawal requires changelog and metainfo changes. No actual release withdrawn. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_separate_changes_and_withdrawal. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-189",
@@ -4452,18 +4512,26 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1439,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Isolate declared budgets, performance specification and exception file from product changes. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_separate_changes_and_withdrawal. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-ENG-191",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1440,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/perf_gate.py requires rollback owner and expiry on every performance waiver. Daily and PR checks use the same validator."
+   ],
+   "verification_evidence": [
+    "scripts/test-perf-gate.py test_unjustified_and_expired_exceptions_fail rejects omitted fields, blank owners and expired deadlines."
+   ]
   },
   {
    "id": "REQ-ENG-192",
@@ -19808,9 +19876,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 1003,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Baseline images in the documented snapshot directories require a separate PR. Read-only workflow has no update step. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_separate_changes_and_withdrawal. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-TEST-085",
@@ -20170,9 +20242,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 1474,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Reject changes to .gitlab-ci.yml mixed with product sources. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_separate_changes_and_withdrawal. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-TEST-140",
@@ -20197,9 +20273,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 1506,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/review_policy.py and .github/workflows/files-review.yml. Daily and review check requires named quarantine owner, issue, priority and 3/14-day SLA. See REVIEW_POLICY.md."
+   ],
+   "verification_evidence": [
+    "scripts/test-review-policy.py test_quarantine_deadlines. Local checks with synthetic inputs. Remote workflow and repository settings not exercised."
+   ]
   },
   {
    "id": "REQ-TEST-143",
