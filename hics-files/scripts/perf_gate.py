@@ -48,8 +48,8 @@ def output(*args):
     return value
 
 
-def environment():
-    device, fs = output("findmnt", "-no", "SOURCE,FSTYPE", "-T", ".").rsplit(None, 1)
+def environment(directory="."):
+    device, fs = output("findmnt", "-no", "SOURCE,FSTYPE", "-T", directory).rsplit(None, 1)
     device = device.split("[")[0]
     models = output("lsblk", "-srno", "MODEL", device)
     cpu = next((line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()

@@ -1738,6 +1738,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "hics-fm-testkit"
+version = "0.1.0"
+dependencies = [
+ "hics-fm-backend-local",
+ "hics-fm-core",
+ "hics-fm-vfs",
+ "libc",
+ "rustix 1.1.2",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "hics-fm-unicode"
 version = "0.1.0"
 dependencies = [

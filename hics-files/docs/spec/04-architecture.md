@@ -124,7 +124,11 @@ graph TD
 | `hics-fm-thumbd` | бинарь: изолированный генератор миниатюр (sandbox) | нет | `main` |
 | `hics-fm-helper` | бинарь: привилегированные операции по fd (polkit) | нет | `main` |
 | `hics-fm-bench` | бинарь: бенчмарк-харнесс | нет | `main` |
-| `hics-fm-testkit` | фейки, генераторы, харнессы | да (dev) | `FakeVfs`, `TreeGen`, `FaultInjector` |
+| `hics-fm-storage` | подключения и тома | нет | сети и устройства |
+| `hics-fm-unicode` | подготовка текста | нет | Unicode |
+| `hics-fm-search` | локальный поиск и индекс | нет | поиск |
+| `hics-uri-properties` | тесты F-07 вне workspace | нет | проверка URI |
+| `hics-fm-testkit` | фейки, генераторы, харнессы F-01 поверх core, vfs и backend-local | да (dev) | `FakeVfs`, `TreeGen`, `FaultInjector` |
 
 Состав крейтов и бинарей в [ARCH-SKELETON](ARCH-SKELETON.md) §A — источник
 истины; таблица выше обязана совпадать с ним (проверяется в CI).

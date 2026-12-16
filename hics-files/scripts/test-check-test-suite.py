@@ -5,6 +5,9 @@ import importlib.util
 import io
 import subprocess
 import unittest
+import sys
+import tempfile
+import runpy
 from pathlib import Path
 from unittest.mock import patch
 from test_level import select_cpus
@@ -19,6 +22,30 @@ def result(passed=2, failed=0, ignored=0):
 
 
 class AuditTests(unittest.TestCase):
+    def test_uri_corpus_requires_provenance(self):
+        reader = runpy.run_path(str(Path(__file__).with_name("check-uri-properties.py")))["seeds"]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "uri").mkdir()
+            (root / "uri/name").write_bytes(b"61ff\n")
+            manifest = root / "README.md"
+            manifest.write_text("")
+            with self.assertRaisesRegex(ValueError, "untracked"):
+                reader(root)
+            manifest.write_text("| `uri/name` | Synthetic sample |\n")
+            self.assertEqual(reader(root), b"61ff\n")
+            (root / "uri/name").write_bytes(b"61ff\n00\n")
+            with self.assertRaisesRegex(ValueError, "one hex seed"):
+                reader(root)
+
+    def test_uri_corpus_timeout_and_failure_are_fatal(self):
+        replay = runpy.run_path(str(Path(__file__).with_name("check-uri-properties.py")))["replay"]
+        with self.assertRaisesRegex(RuntimeError, "timeout"):
+            replay([sys.executable, "-c", "import signal; signal.pause()"], b"", timeout=0.2)
+        with self.assertRaises(subprocess.CalledProcessError):
+            replay([sys.executable, "-c", "raise SystemExit(1)"], b"")
+
+
     def test_versioned_exports_cannot_disappear(self):
         names, problems = audit.qml_contracts.module_surface()
         self.assertFalse(problems)

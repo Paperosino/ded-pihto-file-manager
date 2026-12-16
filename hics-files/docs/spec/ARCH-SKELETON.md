@@ -9,6 +9,7 @@
 ```
 hics-files/
   Cargo.toml                  # workspace, resolver = "3"
+  fuzz/                       # hics-uri-properties, отдельная сборка вне workspace
   crates/
     hics-fm-core/             # доменные типы и чистая логика, без I/O
     hics-fm-vfs/              # трейты VFS, реестр бэкендов, таблица монтирований, Uri
@@ -27,7 +28,10 @@ hics-files/
     hics-fm-qt/               # CXX-Qt мост: QObject-фасады, модели, invokables
     hics-fm-cli/              # `hics-fm --op copy …` для скриптов и тестов
     hics-fm-app/              # бинарь: wiring, QML engine, lifecycle
-    hics-fm-testkit/          # фейковые бэкенды, генераторы деревьев, бенч-харнесс
+    hics-fm-storage/          # подключения, тома и операции сети
+    hics-fm-unicode/          # подготовка текста
+    hics-fm-search/           # поиск и индекс
+    hics-fm-testkit/          # фейковые бэкенды, генераторы деревьев, бенч-харнесс F-01 → core, vfs, backend-local (только dev)
     hics-fm-hics/             # адаптер к HICS: тема, поиск в оболочке, панель задач
     # бинари:
     #   hics-fm-app     — приложение
