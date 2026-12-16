@@ -459,10 +459,8 @@ FocusScope {
     function goUp() {
         interacted()
         if (activeColumn > 0) { activateColumn(activeColumn - 1, true); return true }
-        if (!activeLocation || activeLocation === "file:///") return false
-        const split = activeLocation.lastIndexOf("/")
-        if (split < "file://".length) return false
-        return navigate(split === "file://".length ? "file:///" : activeLocation.substring(0, split))
+        const parent = pathResolver && activeLocation ? pathResolver.parentLocation(activeLocation) : ""
+        return parent.length > 0 && navigate(parent)
     }
     function setColumnWidth(index, width) {
         if (index < 0 || index >= chain.count || !Number.isFinite(width)) return

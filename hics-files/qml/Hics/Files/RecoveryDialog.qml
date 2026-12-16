@@ -18,10 +18,9 @@ Dialog {
     signal loadCopyReportRequested()
     signal copyReportRequested()
     signal showDirectory(string directory)
+    required property var pathResolver
     function parentDirectory(uri) {
-        if (typeof uri !== "string" || !uri.startsWith("file:///")) return ""
-        const at = uri.lastIndexOf("/")
-        return at < 7 ? "" : at === 7 ? "file:///" : uri.slice(0, at)
+        return pathResolver && typeof uri === "string" ? pathResolver.parentLocation(uri) : ""
     }
     property Item returnFocusItem
     property string confirmId: ""

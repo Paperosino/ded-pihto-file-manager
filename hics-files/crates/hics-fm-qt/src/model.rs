@@ -422,6 +422,18 @@ pub(crate) mod qobject {
         #[cxx_name = "homeLocation"]
         fn home_location(self: &FolderModel) -> QString;
         #[qinvokable]
+        #[cxx_name = "rootLocation"]
+        fn root_location(self: &FolderModel) -> QString;
+        #[qinvokable]
+        #[cxx_name = "parentLocation"]
+        fn parent_location(self: &FolderModel, uri: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "folderLabel"]
+        fn folder_label(self: &FolderModel, uri: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "homeChild"]
+        fn home_child(self: &FolderModel, text: &QString) -> QString;
+        #[qinvokable]
         #[cxx_name = "goUp"]
         fn go_up(self: Pin<&mut FolderModel>);
         #[qinvokable]

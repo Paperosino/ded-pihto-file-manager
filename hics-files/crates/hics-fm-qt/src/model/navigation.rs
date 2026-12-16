@@ -1,4 +1,25 @@
 use super::*;
+
+pub(super) fn parent_of(uri: &Uri) -> Option<Uri> {
+    let parent = Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes())).parent()?;
+    Uri::from_absolute_bytes(parent.as_os_str().as_bytes()).ok()
+}
+pub(super) fn folder_label_for(uri: &Uri) -> String {
+    let path = Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()));
+    path.file_name()
+        .and_then(|name| hics_fm_core::EntryName::new(name.as_bytes().to_vec()).ok())
+        .map_or_else(|| location_text(uri).to_owned(), |name| name.display_one_line().into_owned())
+}
+pub(super) fn child_from_home(home: Uri, text: &str) -> Option<Uri> {
+    if text == "~" {
+        return Some(home);
+    }
+    text.strip_prefix("~/")?
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .try_fold(home, |uri, part| uri.join(part.as_bytes()).ok())
+}
+
 impl qobject::FolderModel {
     pub fn split_folder(&self) -> QString {
         QString::from(crate::view_store::split_folder())
@@ -153,12 +174,27 @@ impl qobject::FolderModel {
             None => self.as_mut().set_error(message(codes::HOME_NOT_ABSOLUTE, &[])),
         }
     }
+    pub fn root_location(&self) -> QString {
+        QString::from("file:///")
+    }
+    pub fn parent_location(&self, uri: &QString) -> QString {
+        canonical_location_uri(&uri.to_string())
+            .ok()
+            .and_then(|uri| parent_of(&uri))
+            .map_or_else(QString::default, |parent| QString::from(parent.as_str()))
+    }
+    pub fn folder_label(&self, uri: &QString) -> QString {
+        canonical_location_uri(&uri.to_string())
+            .map_or_else(|_| QString::default(), |uri| QString::from(&folder_label_for(&uri)))
+    }
+    pub fn home_child(&self, text: &QString) -> QString {
+        Uri::parse(&self.home_location().to_string())
+            .ok()
+            .and_then(|home| child_from_home(home, &text.to_string()))
+            .map_or_else(QString::default, |uri| QString::from(uri.as_str()))
+    }
     pub fn go_up(self: Pin<&mut Self>) {
-        let uri = self.rust().uri.as_ref().and_then(|uri| {
-            Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()))
-                .parent()
-                .and_then(|parent| Uri::from_absolute_bytes(parent.as_os_str().as_bytes()).ok())
-        });
+        let uri = self.rust().uri.as_ref().and_then(parent_of);
         if let Some(uri) = uri {
             self.start_listing(uri);
         }

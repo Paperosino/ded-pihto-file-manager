@@ -17,6 +17,8 @@ cargo test --locked --offline -p hics-fm-vfs --doc
 python3 -B scripts/test-perf-gate.py
 python3 -B scripts/perf_gate.py --validate
 python3 -B scripts/test-check-test-suite.py
+bash scripts/check-deps-graph.sh
+python3 -B scripts/check-uri-properties.py
 python3 -Bu scripts/check-test-suite.py --ci
 python3 -B scripts/check-workspace-build.py
 if [[ "${GITHUB_EVENT_NAME:-local}" == schedule ]]; then
@@ -26,6 +28,12 @@ out=$(mktemp -d "$TMPDIR/file-locales.XXXXXXXX")
 trap 'rm -rf -- "$out"' EXIT
 bash scripts/test-file-locales.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out"
 bash scripts/test-model-publication.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out/model"
+for lang in en ru; do
+  HICS_FM_UI_LANGUAGE=$lang HICS_FM_SMOKE_RECOVERY_NAV=1 python3 -B scripts/gui-smoke.py \
+    --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --journal-fixture pending --output "$out/$lang-pending.png"
+  HICS_FM_UI_LANGUAGE=$lang python3 -B scripts/gui-smoke.py \
+    --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --journal-fixture corrupt --output "$out/$lang-corrupt.png"
+done
 HICS_FM_SMOKE_PERMISSIONS=1 python3 -B scripts/gui-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/permissions.png"
 bash scripts/test-command-palette.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out/palette" functional
 bash scripts/test-accessible-rows.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out/accessibility"

@@ -664,6 +664,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             environment["HICS_FM_TEST_RECOVERY_HOME"] = home.as_uri()
         journal_path.chmod(0o600)
         journal_before = journal_path.read_bytes()
+        environment["HICS_FM_SMOKE_JOURNAL_KIND"] = args.journal_fixture
         environment["HICS_FM_SMOKE_JOURNAL_FAILURE"] = "0" if retained_probe or args.journal_fixture in ("reviewed", "gui-reviewed", "gui-copy-reviewed", "warnings") else "1"
     if args.journal_fixture in ("gui-reviewed", "gui-copy-reviewed"):
         environment["HICS_FM_SMOKE_RECOVERY"] = "1"

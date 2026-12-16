@@ -460,7 +460,7 @@
   {
    "id": "REQ-API-001",
    "source": "docs/spec/04-architecture.md",
-   "line": 307,
+   "line": 311,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -469,7 +469,7 @@
   {
    "id": "REQ-API-002",
    "source": "docs/spec/04-architecture.md",
-   "line": 308,
+   "line": 312,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -478,7 +478,7 @@
   {
    "id": "REQ-API-003",
    "source": "docs/spec/04-architecture.md",
-   "line": 309,
+   "line": 313,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -487,7 +487,7 @@
   {
    "id": "REQ-API-004",
    "source": "docs/spec/04-architecture.md",
-   "line": 310,
+   "line": 314,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -496,7 +496,7 @@
   {
    "id": "REQ-API-005",
    "source": "docs/spec/04-architecture.md",
-   "line": 311,
+   "line": 315,
    "level": "SHOULD",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -922,7 +922,7 @@
   {
    "id": "REQ-ARC-001",
    "source": "docs/spec/04-architecture.md",
-   "line": 336,
+   "line": 340,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -931,7 +931,7 @@
   {
    "id": "REQ-ARC-002",
    "source": "docs/spec/04-architecture.md",
-   "line": 337,
+   "line": 341,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -944,7 +944,7 @@
   {
    "id": "REQ-ARC-003",
    "source": "docs/spec/04-architecture.md",
-   "line": 338,
+   "line": 342,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -953,7 +953,7 @@
   {
    "id": "REQ-ARC-004",
    "source": "docs/spec/04-architecture.md",
-   "line": 339,
+   "line": 343,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -962,7 +962,7 @@
   {
    "id": "REQ-ARC-005",
    "source": "docs/spec/04-architecture.md",
-   "line": 340,
+   "line": 344,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -971,7 +971,7 @@
   {
    "id": "REQ-ARC-006",
    "source": "docs/spec/04-architecture.md",
-   "line": 341,
+   "line": 345,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -980,7 +980,7 @@
   {
    "id": "REQ-ARC-020",
    "source": "docs/spec/04-architecture.md",
-   "line": 347,
+   "line": 351,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -989,7 +989,7 @@
   {
    "id": "REQ-ARC-021",
    "source": "docs/spec/04-architecture.md",
-   "line": 348,
+   "line": 352,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -1002,7 +1002,7 @@
   {
    "id": "REQ-ARC-022",
    "source": "docs/spec/04-architecture.md",
-   "line": 349,
+   "line": 353,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -1011,7 +1011,7 @@
   {
    "id": "REQ-ARC-023",
    "source": "docs/spec/04-architecture.md",
-   "line": 350,
+   "line": 354,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -1024,7 +1024,7 @@
   {
    "id": "REQ-ARC-024",
    "source": "docs/spec/04-architecture.md",
-   "line": 351,
+   "line": 355,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -1033,7 +1033,7 @@
   {
    "id": "REQ-ARC-040",
    "source": "docs/spec/04-architecture.md",
-   "line": 438,
+   "line": 442,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -1047,7 +1047,7 @@
   {
    "id": "REQ-ARC-041",
    "source": "docs/spec/04-architecture.md",
-   "line": 439,
+   "line": 443,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -1056,7 +1056,7 @@
   {
    "id": "REQ-ARC-042",
    "source": "docs/spec/04-architecture.md",
-   "line": 440,
+   "line": 444,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -1070,7 +1070,7 @@
   {
    "id": "REQ-ARC-043",
    "source": "docs/spec/04-architecture.md",
-   "line": 441,
+   "line": 445,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -2091,7 +2091,7 @@
   {
    "id": "REQ-CFG-001",
    "source": "docs/spec/04-architecture.md",
-   "line": 259,
+   "line": 263,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -2108,7 +2108,7 @@
   {
    "id": "REQ-CFG-002",
    "source": "docs/spec/04-architecture.md",
-   "line": 260,
+   "line": 264,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -2125,7 +2125,7 @@
   {
    "id": "REQ-CFG-003",
    "source": "docs/spec/04-architecture.md",
-   "line": 261,
+   "line": 265,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -2140,7 +2140,7 @@
   {
    "id": "REQ-CFG-004",
    "source": "docs/spec/04-architecture.md",
-   "line": 262,
+   "line": 266,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -2154,7 +2154,7 @@
   {
    "id": "REQ-CFG-005",
    "source": "docs/spec/04-architecture.md",
-   "line": 263,
+   "line": 267,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -2171,7 +2171,7 @@
   {
    "id": "REQ-CFG-006",
    "source": "docs/spec/04-architecture.md",
-   "line": 264,
+   "line": 268,
    "level": "SHOULD",
    "status": "met",
    "implementation_evidence": [
@@ -2186,7 +2186,7 @@
   {
    "id": "REQ-CFG-007",
    "source": "docs/spec/04-architecture.md",
-   "line": 265,
+   "line": 269,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -2221,9 +2221,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 288,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/check-deps-graph.sh validates the Cargo inventory against ARCH-SKELETON §A and 04 §3.3. The pre-commit hook checks both documents are staged when a crate is added."
+   ],
+   "verification_evidence": [
+    "Both architecture inventories updated with testkit and the standalone URI verifier. Verified positive and missing-document staged cases."
+   ]
   },
   {
    "id": "REQ-ENG-004",
@@ -2383,13 +2387,12 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 296,
    "level": "MUST",
-   "status": "unassessed",
+   "status": "met",
    "implementation_evidence": [
-    "Cargo.toml has no fuzz member or exclude; no fuzz tree in current source inventory",
-    "scripts/check-test-suite.py checks a loose workspace substring only if fuzz directory exists"
+    "Cargo.toml excludes fuzz. The F-07 corpus verifier builds with its own fuzz/Cargo.toml and lockfile."
    ],
    "verification_evidence": [
-    "Read-only inventory only; no fuzz build/metadata execution"
+    "scripts/check-uri-properties.py builds and runs independently with --locked --offline. scripts/check-deps-graph.sh checks the exclusion."
    ],
    "previous_evidence": {
     "status": "met",
@@ -3059,9 +3062,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 706,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FolderModel owns root, parent, Home subpaths and accessible labels. ColumnsView, RecoveryDialog, FileView and HicsFileManager use model invokables. scripts/qml_contracts.py rejects hard-coded local URI literals."
+   ],
+   "verification_evidence": [
+    "model/location_tests.rs and GUI probes COLUMNS, RAW_RENAME, A11Y, RECOVERY_NAV and test-command-palette.sh passed. Raw non-UTF-8 recovery path tested with the real window."
+   ]
   },
   {
    "id": "REQ-ENG-074",
@@ -13133,9 +13140,13 @@
    "source": "docs/spec/19-performance.md",
    "line": 238,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-testkit/src/main.rs separates cold from warm using sync_all and per-file DontNeed, without global cache writes."
+   ],
+   "verification_evidence": [
+    "DISK_AND_URI_ACCEPTANCE.md describes limitations. Compared verify and verify-cold reports for 5000 files, checked distinct unstable flags."
+   ]
   },
   {
    "id": "REQ-PERF-006",
@@ -19246,9 +19257,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 1067,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Performance workflow jobs in performance.yml, network-acceptance.yml (reference) and copy-performance.yml select hics-performance. F-01 timing additionally requires release and a dedicated-runner flag."
+   ],
+   "verification_evidence": [
+    "Checked workflow runner selectors and verified release bench/cold reject the unmarked workstation. Local F-01 verification emits no timings."
+   ]
   },
   {
    "id": "REQ-TEST-092",
@@ -19283,9 +19298,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 1070,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "copy-performance.yml is dispatch-only. The cold input is non-blocking and the report marks unstable=true. Eviction requests are scoped to fixture files."
+   ],
+   "verification_evidence": [
+    "Release verify-cold many-small passed byte comparison and emitted unstable=true. No cold performance assertion on shared hardware."
+   ]
   },
   {
    "id": "REQ-TEST-095",
@@ -19320,9 +19339,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 1073,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "F-01 keeps cp and rsync versions under versions, separately from their sample series."
+   ],
+   "verification_evidence": [
+    "Both fixture sizes reported GNU coreutils 9.12 and rsync 3.5.2-g41bbd895 with protocol 33."
+   ]
   },
   {
    "id": "REQ-TEST-100",
@@ -19374,18 +19397,26 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 1154,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "fuzz/corpus/README.md lists each synthetic GPL-3.0-or-later input. scripts/check-uri-properties.py compares corpus contents and documented origins."
+   ],
+   "verification_evidence": [
+    "Four named seeds produced 2036 successful F-07 checks. scripts/test-check-test-suite.py rejected an undocumented seed and multiple inputs sharing one provenance record."
+   ]
   },
   {
    "id": "REQ-TEST-106",
    "source": "docs/spec/22-testing-qa.md",
    "line": 1155,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/check-uri-properties.py terminates a stuck F-07 child at the deadline and fails the gate just as for nonzero exit."
+   ],
+   "verification_evidence": [
+    "scripts/test-check-test-suite.py uses an intentionally waiting subprocess and a failing subprocess. Both failures propagated."
+   ]
   },
   {
    "id": "REQ-TEST-110",
@@ -19527,7 +19558,7 @@
     "All jobs in .github/workflows have explicit timeout-minutes including the 22-minute disk-matrix job."
    ],
    "verification_evidence": [
-    "Parsed the four workflow YAML files with yaml-cpp and verified a positive bounded timeout for every job."
+    "Parsed all five workflow YAML files with yaml-cpp. Each of eight jobs has a positive timeout, 22 to 90 minutes."
    ]
   },
   {
@@ -19760,9 +19791,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1152,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-testkit TreeGen creates deterministic F-01 datasets. See DISK_AND_URI_ACCEPTANCE.md for commands and benchmark scope."
+   ],
+   "verification_evidence": [
+    "Release verify with seed 3841 generated 5000 × 4096 and 1000 × 5242880 bytes. Compared every byte after local VFS, cp, rsync and verified source again. Unit test detects same-size mutation."
+   ]
   },
   {
    "id": "REQ-TEST-184",

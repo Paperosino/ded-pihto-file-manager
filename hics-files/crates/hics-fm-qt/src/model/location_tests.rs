@@ -28,3 +28,33 @@ fn reusable_locations_preserve_raw_bytes_and_escape_controls()
     );
     Ok(())
 }
+
+#[test]
+fn parent_and_label_preserve_raw_names_without_decoding_as_utf8()
+-> Result<(), Box<dyn std::error::Error>> {
+    let uri = canonical_location_uri("file:///a%FF/100%25%20b/")?;
+    let parent = navigation::parent_of(&uri).ok_or("missing parent")?;
+    assert_eq!(parent.as_str(), "file:///a%FF");
+    assert_eq!(navigation::folder_label_for(&uri), "100% b");
+    assert_eq!(
+        navigation::folder_label_for(&parent),
+        hics_fm_core::EntryName::new(b"a\xff".to_vec())?.display_one_line()
+    );
+    let root = navigation::parent_of(&parent).ok_or("missing root")?;
+    assert_eq!(navigation::parent_of(&root), None);
+    assert_eq!(navigation::folder_label_for(&root), "/");
+    assert_eq!(
+        navigation::child_from_home(parent.clone(), "~/x //%2F")
+            .ok_or("lost literal name")?
+            .as_str(),
+        "file:///a%FF/x%20/%252F"
+    );
+    for bad in ["~/..", "~/a/./b", "/tmp", "~user", "~/a\0"] {
+        assert_eq!(
+            navigation::child_from_home(parent.clone(), bad),
+            None,
+            "invalid Home shortcut {bad:?}"
+        );
+    }
+    Ok(())
+}

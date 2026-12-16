@@ -819,16 +819,8 @@ FocusScope {
     }
     /// Name of the view for assistive technology: the folder being shown (spec 21 §3.2
     /// «Содержимое папки <имя>»). The folder name comes from the model, translated here.
-    readonly property string accessibilityFolderName: {
-        const location = activeLocation
-        if (!location.length) return ""
-        let path = location
-        if (path.startsWith("file://")) path = path.substring(7)
-        while (path.length > 1 && path.endsWith("/")) path = path.substring(0, path.length - 1)
-        const cut = path.lastIndexOf("/")
-        const name = cut >= 0 ? path.substring(cut + 1) : path
-        return decodeURIComponent(name.length ? name : path)
-    }
+    readonly property string accessibilityFolderName: activeLocation && directoryModel
+        ? directoryModel.folderLabel(activeLocation) : ""
     readonly property string accessibilityName: accessibilityFolderName.length
         ? qsTr("Contents of folder %1").arg(Format.displayName(accessibilityFolderName))
         : qsTr("Folder contents")

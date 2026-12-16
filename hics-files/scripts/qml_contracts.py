@@ -86,6 +86,9 @@ def publication_problems(shim, listing):
 
 def audit():
     names, problems = module_surface()
+    for path in QML.glob("*.qml"):
+        if re.search(r"""["'`](?:file://|/(?:home|tmp|var|etc|usr|run)/)""", path.read_text()):
+            problems.append(f"ENG-073 {path.name}: use the model for local file locations")
     problems.extend(check_exports(names, MANIFEST.read_text().splitlines()))
     problems.extend(publication_problems((QT / "cpp/folder_model_shim.cpp").read_text(),
                                          (QT / "src/model/listing.rs").read_text()))

@@ -295,6 +295,7 @@ ApplicationWindow {
     }
     RecoveryDialog {
         id: recoveryDialog
+        pathResolver: primaryFolder
         onSourceRestored: operationId => {
             if (operationId.length && trashErrorBanner.reviewOp === operationId)
                 trashErrorBanner.visible = false
@@ -729,7 +730,7 @@ ApplicationWindow {
         // Keep home-based searches scoped. Only initial navigation falls back to root.
         Component.onCompleted: {
             if (homeLocation().length) goHome()
-            else openDirectory("file:///")
+            else openDirectory(rootLocation())
         }
     }
     header: Rectangle {
@@ -2018,11 +2019,8 @@ ApplicationWindow {
                 searchDialog.showFor(activeFileView, text.slice(1))
             })
             if (text === "~" || text.startsWith("~/")) {
-                const base = folder.homeLocation()
-                const parts = text.slice(2).split("/").filter(p => p.length)
-                const valid = base && !parts.some(p => p === ".." || p === ".")
-                return action("path", text, "folder", [], valid ? "" : qsTr("Enter a folder inside Home"), () => {
-                    const path = base.replace(/\/$/, "") + "/" + parts.map(p => encodeURIComponent(p)).join("/")
+                const path = folder.homeChild(text)
+                return action("path", text, "folder", [], path.length ? "" : qsTr("Enter a folder inside Home"), () => {
                     activeFileView.navigateTo(path)
                 })
             }

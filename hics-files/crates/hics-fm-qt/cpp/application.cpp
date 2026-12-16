@@ -3727,8 +3727,17 @@ void SmokeProbe::check() {
             return;
         }
         if (m_journalFailureStage == 1 || m_journalFailureStage == 3 || model->property("creatingDirectory").toBool()) return;
-        if (!view->property("newFolderEditing").toBool() || !model->property("creationError").toString().contains("Журнал")
-            || QDir(qEnvironmentVariable("HOME") + "/must-not-exist").exists() || model->property("count").toInt() != 3) { QCoreApplication::exit(205); return; }
+        const auto failure = model->property("creationError").toString();
+        const auto pending = hics::hics_message(QStringLiteral("namespace_recovery_required"), QString());
+        const auto unavailable = hics::hics_message(QStringLiteral("namespace_journal_failed"), QString());
+        const bool blocked = qEnvironmentVariable("HICS_FM_SMOKE_JOURNAL_KIND") == QStringLiteral("pending")
+            ? failure == pending : !unavailable.isEmpty() && failure.startsWith(unavailable);
+        if (!view->property("newFolderEditing").toBool() || !blocked || failure.isEmpty()
+            || QDir(qEnvironmentVariable("HOME") + "/must-not-exist").exists() || model->property("count").toInt() != 3) {
+            qWarning() << "journal refusal mismatch" << failure << model->property("count");
+            QCoreApplication::exit(205);
+            return;
+        }
         m_journalFailureStage = 3;
         m_journalFailureGrab = window->contentItem()->grabToImage();
         if (!m_journalFailureGrab) { QCoreApplication::exit(206); return; }
