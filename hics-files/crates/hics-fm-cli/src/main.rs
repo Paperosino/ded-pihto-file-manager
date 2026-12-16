@@ -18,6 +18,10 @@ use std::{
 };
 
 fn main() -> ExitCode {
+    if let Err(message) = hics_fm_vfs::check_linux_release() {
+        let _ = writeln!(io::stderr().lock(), "{message}");
+        return ExitCode::FAILURE;
+    }
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

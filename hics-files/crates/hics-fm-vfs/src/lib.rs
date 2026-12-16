@@ -10,6 +10,8 @@ pub use watch::{
     WatchSubscription, Watcher,
 };
 
+mod platform;
+pub use platform::check_linux_release;
 mod pause;
 pub use pause::{CopyPause, PauseObservation, PauseStatus};
 mod copy;

@@ -309,6 +309,14 @@ int StyleHints::mouseDoubleClickInterval() const {
     return QGuiApplication::styleHints()->mouseDoubleClickInterval();
 }
 
+void watch_shutdown(QQmlApplicationEngine& engine, qint32 fd) {
+    auto* notifier = new QSocketNotifier(fd, QSocketNotifier::Read, &engine);
+    QObject::connect(notifier, &QSocketNotifier::activated, &engine, [notifier] {
+        notifier->setEnabled(false);
+        QCoreApplication::quit();
+    });
+}
+
 void load_ui(QQmlApplicationEngine& engine) {
     // REQ-I18N-024: the layout direction follows the application locale (Qt's default),
     // and the probe can force right-to-left so mirroring is testable on any machine.

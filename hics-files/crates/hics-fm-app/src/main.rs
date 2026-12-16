@@ -6,6 +6,10 @@ use std::{
     process::ExitCode,
 };
 fn main() -> ExitCode {
+    if let Err(message) = hics_fm_vfs::check_linux_release() {
+        let _ = writeln!(io::stderr().lock(), "{message}");
+        return ExitCode::FAILURE;
+    }
     if let Some(ok) = hics_fm_qt::document_process().or_else(hics_fm_qt::index_process) {
         return if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     }
@@ -48,7 +52,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         },
     };
     // GUI construction and early smoke errors must also drain the runtime.
-    let gui = run_gui();
+    let gui = run_gui(&runtime);
     let started = std::time::Instant::now();
     let budget = std::time::Duration::from_secs(2);
     let watch_stopped = match places_watch {
@@ -82,7 +86,23 @@ fn run() -> Result<(), Box<dyn Error>> {
 
 // Qt objects live only inside this scope. No synchronous runtime waits
 // may be introduced here or in the UI callbacks it installs.
-fn run_gui() -> Result<i32, Box<dyn Error>> {
+fn run_gui(runtime: &tokio::runtime::Runtime) -> Result<i32, Box<dyn Error>> {
+    use std::os::unix::net::UnixStream;
+    use tokio::signal::unix::{SignalKind, signal};
+
+    // Register before loading QML. Peer EOF persists even if a signal arrives before exec().
+    let (reader, writer) = UnixStream::pair()?;
+    let (mut terminate, mut interrupt) = {
+        let _entered = runtime.enter();
+        (signal(SignalKind::terminate())?, signal(SignalKind::interrupt())?)
+    };
+    let listener = runtime.spawn(async move {
+        tokio::select! {
+            _ = terminate.recv() => {},
+            _ = interrupt.recv() => {},
+        }
+        drop(writer);
+    });
     // The SDF blob membrane is a custom scene-graph shader; its smoke probe needs the
     // desktop OpenGL profile before the first window creates a context.
     hics_fm_qt::prepare_blob_probe_graphics();
@@ -93,6 +113,7 @@ fn run_gui() -> Result<i32, Box<dyn Error>> {
     {
         let mut pinned = engine.as_mut().ok_or("cannot construct QML engine")?;
         hics_fm_qt::load_ui(pinned.as_mut());
+        hics_fm_qt::watch_shutdown(pinned.as_mut(), &reader);
 
         status = if std::env::args().any(|arg| arg == "--smoke-test") {
             let output = std::env::var("HICS_FM_SMOKE_OUTPUT")?;
@@ -103,6 +124,7 @@ fn run_gui() -> Result<i32, Box<dyn Error>> {
         };
     }
     drop(engine);
+    listener.abort();
     drop(app);
     Ok(status)
 }

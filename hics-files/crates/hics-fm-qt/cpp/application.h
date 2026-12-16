@@ -9,6 +9,7 @@
 #include <QQuickItemGrabResult>
 namespace hics {
 class FolderModelShim;
+void watch_shutdown(QQmlApplicationEngine& engine, qint32 fd);
 void load_ui(QQmlApplicationEngine& engine);
 
 /// Text the window published to assistive technology through `AnnounceBridge`, kept so

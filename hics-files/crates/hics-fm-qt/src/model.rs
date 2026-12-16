@@ -67,6 +67,7 @@ pub(crate) mod qobject {
         include!("relative_time.h");
         fn roots_ready(engine: &QQmlApplicationEngine) -> bool;
         fn load_ui(engine: Pin<&mut QQmlApplicationEngine>);
+        fn watch_shutdown(engine: Pin<&mut QQmlApplicationEngine>, fd: i32);
         /// Ask Qt for the desktop OpenGL profile required by the SDF membrane probe.
         fn prepare_blob_probe_graphics();
         fn run_gui_test(
@@ -908,6 +909,10 @@ pub(crate) fn smoke(
     expected: i32,
 ) -> i32 {
     qobject::run_gui_test(engine, output, expected)
+}
+
+pub(crate) fn watch_shutdown(engine: Pin<&mut cxx_qt_lib::QQmlApplicationEngine>, fd: i32) {
+    qobject::watch_shutdown(engine, fd);
 }
 
 pub(crate) fn load(engine: Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {

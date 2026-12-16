@@ -1575,6 +1575,7 @@ dependencies = [
  "cxx-qt-build",
  "cxx-qt-lib",
  "hics-fm-qt",
+ "hics-fm-vfs",
  "rustix 1.1.2",
  "tokio",
 ]
@@ -1750,6 +1751,8 @@ name = "hics-fm-vfs"
 version = "0.1.0"
 dependencies = [
  "hics-fm-core",
+ "libc",
+ "rustix 1.1.2",
  "serde",
  "thiserror 2.0.18",
  "tokio",

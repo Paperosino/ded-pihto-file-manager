@@ -6,9 +6,10 @@ repository.workspace = true
 rust-version.workspace = true
 license.workspace = true
 [dependencies]
+hics-fm-vfs.workspace = true
 hics-fm-qt = { default-features = false, path = "../hics-fm-qt" }
 cxx-qt-lib.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["signal"] }
 rustix = { version = "=1.1.2", features = ["process"] }
 [build-dependencies]
 cxx-qt-build.workspace = true

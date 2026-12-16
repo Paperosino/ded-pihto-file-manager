@@ -1,3 +1,25 @@
+if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_DEGRADED")) {
+    static bool capturing = false;
+    if (capturing) return;
+    if (!window->isVisible() || model->property("busy").toBool()
+            || model->property("count").toInt() < 1) {
+        QTimer::singleShot(30, this, &SmokeProbe::check);
+        return;
+    }
+    const auto expected = qEnvironmentVariable("HICS_FM_SMOKE_DEGRADED");
+    if (model->property("location").toString() != expected || !model->property("error").toString().isEmpty()) {
+        qWarning() << "bad startup directory" << model->property("location") << model->property("error");
+        QCoreApplication::exit(416);
+        return;
+    }
+    capturing = true;
+    m_grab = window->contentItem()->grabToImage();
+    if (!m_grab) { QCoreApplication::exit(417); return; }
+    connect(m_grab.data(), &QQuickItemGrabResult::ready, this, [this] {
+        QCoreApplication::exit(m_grab->saveToFile(m_output) ? 0 : 418);
+    });
+    return;
+}
 // Two independent processes, a shared private HOME and an actual view-state file.
 if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_SESSION")) {
     static int stage = 0;
@@ -65,6 +87,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_SESSION")) {
         if (!m_grab->saveToFile(m_output)) { QCoreApplication::exit(415);return; }
         if (restore) root->setProperty("splitOpen",false);
         qInfo() << "PASS pane session" << restore;
+        if (!restore && qEnvironmentVariableIsSet("HICS_FM_SMOKE_WAIT_SIGNAL")) return;
         QCoreApplication::exit(0);
     });
     return;

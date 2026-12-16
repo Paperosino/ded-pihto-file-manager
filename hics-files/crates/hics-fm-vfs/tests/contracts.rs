@@ -1,0 +1,126 @@
+//! Observable VFS contracts from chapter 22, sections 6.2–6.3.
+#[path = "support/fake_vfs.rs"]
+mod support;
+use hics_fm_core::{DirGeneration, Uri};
+use hics_fm_vfs::*;
+use std::{num::NonZeroUsize, sync::Arc};
+use support::FakeVfs;
+type Test<T = ()> = Result<T, Box<dyn std::error::Error>>;
+fn cx() -> OpContext {
+    OpContext::new(DirGeneration(7))
+}
+fn errno(result: Result<(), VfsError>, path: &Uri, expected: i32) {
+    let observed = match &result {
+        Err(VfsError::Io { source, uri: Some(at) }) if at == path => source.raw_os_error(),
+        _ => None,
+    };
+    assert_eq!(observed, Some(expected), "mutation at {path}, result={result:?}");
+}
+#[tokio::test]
+async fn c17_c19_c42_quota_and_readonly_preserve_content() -> Test {
+    let root = Uri::from_absolute_bytes(b"/")?;
+    let a = root.join(b"a")?;
+    let b = root.join(b"b")?;
+    let mut fs = FakeVfs::new(42, || 7, 5);
+    fs.put(&a, b"1234", true)?;
+    errno(fs.put(&a, b"", true), &a, libc::EEXIST);
+    errno(fs.put(&b, b"67", true), &b, libc::ENOSPC);
+    errno(fs.put(&a, b"123456", false), &a, libc::ENOSPC);
+    assert_eq!(fs.read_at(&a, 0, usize::MAX)?, b"1234", "failed replace at {a}");
+    assert_eq!(fs.read_at(&a, usize::MAX, 1)?, b"", "past EOF at {a}");
+    assert_eq!(fs.read_at(&a, 1, 0)?, b"", "zero length at {a}");
+    assert_eq!(
+        fs.filesystem_space(&root, cx()).await?.available_bytes,
+        1,
+        "failed write consumed quota"
+    );
+    fs.put(&a, b"123", false)?;
+    fs.put(&b, b"67", true)?;
+    fs.read_only = true;
+    errno(fs.put(&a, b"", false), &a, libc::EROFS);
+    let s = fs.filesystem_space(&root, cx()).await?;
+    assert_eq!((s.available_bytes, s.read_only), (0, true), "read-only at full quota");
+    assert_eq!(fs.read_at(&a, 0, 3)?, b"123", "read-only overwrite at {a}");
+    assert_eq!(fs.events.len(), 3, "failed writes emitted events: {:?}", fs.events);
+    Ok(())
+}
+#[tokio::test]
+async fn c06_c09_partial_list_cancel_and_replay() -> Test {
+    let root = Uri::from_absolute_bytes(b"/")?;
+    let mut runs = Vec::new();
+    for _ in 0..2 {
+        let tick = Arc::new(std::sync::atomic::AtomicU64::new(10));
+        let mut fs =
+            FakeVfs::new(77, move || tick.fetch_add(1, std::sync::atomic::Ordering::Relaxed), 30);
+        for name in [b"z".as_slice(), b".hidden", b"a", b"\xff"] {
+            fs.put(&root.join(name)?, b"12345", true)?
+        }
+        fs.partial = NonZeroUsize::new(2);
+        let a = root.join(b"a")?;
+        let mut output = vec![];
+        for offset in [0, 2, 4] {
+            output.extend_from_slice(fs.read_at(&a, offset, 5)?)
+        }
+        assert_eq!(output, b"12345", "short reads must resume from offset for {a}");
+        let mut opts = ListOptions::default();
+        opts.include_hidden = false;
+        let mut listing = fs.list(&root, opts, cx())?;
+        let mut observed = vec![];
+        while let Some(step) = listing.next().await {
+            let batch = step?;
+            assert_eq!(batch.generation, DirGeneration(7), "foreign epoch in {root}");
+            observed.push((
+                batch.entries.into_iter().map(|e| e.name.as_bytes().to_vec()).collect::<Vec<_>>(),
+                batch.complete,
+            ));
+        }
+        listing.close().await?;
+        assert_eq!(
+            observed,
+            vec![(vec![b"a".to_vec(), b"z".to_vec()], false), (vec![vec![255]], true)],
+            "visible listing of {root}"
+        );
+        let context = cx();
+        let mut stream = fs.list(&root, ListOptions::default(), context.clone())?;
+        stream.next().await.ok_or("no first batch")??;
+        context.cancellation.cancel();
+        let result = stream.next().await;
+        assert!(
+            matches!(result, Some(Err(VfsError::Cancelled))),
+            "cancel after first batch of {root}, expected Cancelled, got {result:?}"
+        );
+        stream.close().await?;
+        assert_eq!(fs.events[0], (10, 78, root.join(b"z")?), "injected clock and seed");
+        runs.push((observed, fs.events));
+    }
+    assert_eq!(runs[0], runs[1], "replay seed 77");
+    Ok(())
+}
+#[tokio::test]
+async fn c12_c14_c16_stat_fallback_keeps_failed_slots() -> Test {
+    let root = Uri::from_absolute_bytes(b"/")?;
+    let a = root.join(b"a")?;
+    let gone = root.join(b"gone")?;
+    let mut fs = FakeVfs::new(0, || 0, 4);
+    fs.put(&a, b"abc", true)?;
+    let backend: Arc<dyn VfsBackend> = Arc::new(fs);
+    let missing = backend.stat(&gone, Follow::NoFollow, StatSync::Cached, cx()).await;
+    assert!(
+        matches!(&missing,Err(VfsError::NotFound{uri}) if uri==&gone),
+        "expected NotFound for {gone}, got {missing:?}"
+    );
+    let results = statx_batch(
+        backend,
+        vec![a.clone(), gone.clone(), a],
+        Follow::NoFollow,
+        StatSync::Cached,
+        cx(),
+        NonZeroUsize::new(2).ok_or("zero concurrency")?,
+    )
+    .await?;
+    assert!(
+        matches!(results.as_slice(),[Ok(left),Err(VfsError::NotFound{uri}),Ok(right)] if uri==&gone && left.size==Some(3)&&right.size==left.size),
+        "expected [3, missing {gone}, 3], got {results:?}"
+    );
+    Ok(())
+}

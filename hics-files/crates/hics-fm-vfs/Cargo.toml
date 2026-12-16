@@ -6,6 +6,7 @@ repository.workspace = true
 rust-version.workspace = true
 license.workspace = true
 [dependencies]
+rustix = { version = "=1.1.2", features = ["system"] }
 serde.workspace = true
 hics-fm-core.workspace = true
 thiserror.workspace = true
@@ -13,3 +14,6 @@ tokio.workspace = true
 tokio-util.workspace = true
 [lints]
 workspace = true
+
+[dev-dependencies]
+libc.workspace = true

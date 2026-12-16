@@ -103,6 +103,15 @@ pub fn prepare_blob_probe_graphics() {
     model::prepare_blob_probe_graphics();
 }
 
+/// Request normal Qt shutdown on peer close. Keep the stream open until engine destruction.
+pub fn watch_shutdown(
+    engine: std::pin::Pin<&mut cxx_qt_lib::QQmlApplicationEngine>,
+    reader: &std::os::unix::net::UnixStream,
+) {
+    use std::os::fd::AsRawFd;
+    model::watch_shutdown(engine, reader.as_raw_fd());
+}
+
 /// Create the QML engine contents, blob types and context properties.
 pub fn load_ui(engine: std::pin::Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
     model::load(engine);

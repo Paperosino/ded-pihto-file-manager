@@ -681,7 +681,11 @@ ApplicationWindow {
     FolderModel {
         id: primaryFolder
         objectName: "folderModel"
-        Component.onCompleted: goHome()
+        // Keep home-based searches scoped. Only initial navigation falls back to root.
+        Component.onCompleted: {
+            if (homeLocation().length) goHome()
+            else openDirectory("file:///")
+        }
     }
     header: Rectangle {
         enabled: !activeFileView.newFolderEditing

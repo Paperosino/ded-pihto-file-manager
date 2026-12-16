@@ -6,6 +6,9 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import signal
+import time
+import selectors
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
@@ -15,7 +18,11 @@ parser.add_argument('--narrow', action='store_true')
 parser.add_argument('--large-text', action='store_true', help='Controlled 200%% notice text stress, not a global font setting')
 parser.add_argument('--raw-config', action='store_true', help='Private non-UTF-8 config directory')
 parser.add_argument('--session', action='store_true', help='Verify split, per-folder modes and tree expansion across restart')
+parser.add_argument('--signal', choices=('SIGINT', 'SIGTERM'), help='Interrupt save phase and verify the restored state')
+parser.add_argument('--degraded', choices=('absent', 'readonly'), help='Start without writable HOME or D-Bus')
 a = parser.parse_args()
+if a.signal and not a.session:
+    parser.error('--signal requires --session')
 output = a.output.resolve()
 if not str(output).startswith('/var/tmp/dpfm/') or output.exists():
     parser.error('output must be fresh below /var/tmp/dpfm/')
@@ -45,13 +52,63 @@ result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).he
               rawConfig=a.raw_config, phases=[])
 config = config_home/'hics-fm/views.json'
 
+if a.degraded:
+    env.update(DBUS_SYSTEM_BUS_ADDRESS='unix:path='+str(output/'absent-system'),
+               HICS_FM_SMOKE_OUTPUT=str(output/'launch.png'),
+               HICS_FM_SMOKE_DEGRADED='/' if a.degraded == 'absent' else str(home))
+    if a.degraded == 'absent':
+        env.pop('HOME')
+    else:
+        home.chmod(0o555)
+        for key in ('XDG_STATE_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME'):
+            env.pop(key)
+    try:
+        subprocess.run([binary, '--smoke-test'], env=env, check=True, timeout=15)
+        assert (output/'launch.png').stat().st_size > 1000, 'missing startup frame'
+        print('PASS degraded', a.degraded)
+    finally:
+        home.chmod(0o700)
+    raise SystemExit(0)
+
+
+def interrupt_session(launch):
+    launch['HICS_FM_SMOKE_WAIT_SIGNAL'] = '1'
+    with subprocess.Popen([binary, '--smoke-test'], env=launch, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT) as proc, selectors.DefaultSelector() as sel:
+        sel.register(proc.stdout, selectors.EVENT_READ)
+        log = bytearray()
+        try:
+            deadline = time.monotonic() + 20
+            while b'PASS pane session' not in log:
+                if not sel.select(max(0, deadline - time.monotonic())):
+                    raise TimeoutError(log)
+                block = os.read(proc.stdout.fileno(), 4096)
+                if not block:
+                    raise RuntimeError(log)
+                log.extend(block)
+            start = time.monotonic()
+            proc.send_signal(signal.Signals[a.signal])
+            log.extend(proc.communicate(timeout=2)[0])
+            elapsed = time.monotonic() - start
+            if elapsed > 2 or proc.returncode != 0:
+                raise RuntimeError((a.signal, elapsed, proc.returncode, log))
+            print(a.signal, 'shutdown seconds', elapsed)
+            return subprocess.CompletedProcess(proc.args, proc.returncode, stderr=log.decode())
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+
 if a.session:
     child = home / 'folder'
     (child / 'leaf').write_bytes(b'child')
     for phase in ('save', 'restore'):
-        result = subprocess.run([str(binary), '--smoke-test'], env=dict(env,
-            HICS_FM_SMOKE_SESSION=phase, HICS_FM_SMOKE_OUTPUT=str(output/(phase+'.png'))),
-            text=True, capture_output=True, timeout=25)
+        launch = dict(env, HICS_FM_SMOKE_SESSION=phase, HICS_FM_SMOKE_OUTPUT=str(output/(phase+'.png')))
+        if a.signal and phase == 'save':
+            result = interrupt_session(launch)
+        else:
+            result = subprocess.run([str(binary), '--smoke-test'], env=launch,
+                                    text=True, capture_output=True, timeout=25)
         print(result.stderr)
         result.check_returncode()
         assert 'PASS pane session' in result.stderr
