@@ -527,6 +527,21 @@ pub enum RenameFlags {
 /// }
 /// ```
 pub trait VfsBackend: Send + Sync + 'static {
+    /// Change permissions only for the inspected object and previous mode.
+    fn set_mode_checked(
+        &self,
+        _uri: &Uri,
+        _expected: LocalIdentity,
+        _previous: u32,
+        _mode: u32,
+        _keep_special: bool,
+        context: OpContext,
+    ) -> PermissionRequest {
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "set_mode_checked", scheme: "unknown" })
+        })
+    }
     /// Open an existing regular file without following a final symlink.
     fn open_read(&self, _uri: &Uri, cx: OpContext) -> OpenRequest {
         Box::pin(async move {
@@ -889,3 +904,7 @@ pub struct TrashEntry {
     /// delete that newer entry's description and orphan its object.
     pub info_identity: (u64, u64),
 }
+
+/// Verified mode and refreshed ACL on the same descriptor.
+pub type PermissionRequest =
+    Pin<Box<dyn Future<Output = Result<(PermissionChange, Option<AclSnapshot>), VfsError>> + Send>>;

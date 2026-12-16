@@ -938,8 +938,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             return result.stdout.strip()
         changed = octal(home / "file10.txt")
         print("PASS: stat -c %a after the application exited: " + changed)
-        # 0755 from the grid click, then set-user-ID kept (4755) and dropped on purpose (0755),
-        # then 0640 typed as "640". A stale or unwired control cannot produce this sequence.
+        records = [json.loads(row) for row in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
+        modes = [row["permission_modes"] for row in records if "permission_modes" in row]
+        expected_modes = [[0o4755, 0o4751], [0o4751, 0o4751], [0o4751, 0o751],
+                          [0o751, 0o751], [0o751, 0o640], [0o640, 0o640]]
+        assert modes == expected_modes, f"properties journal expected {expected_modes}, got {modes}"
+
         assert changed == "640", f"the file is {changed}, the typed mode was 640"
         assert symbolic(home / "file10.txt")[3] != "s", "set-user-ID survived the explicit removal"
         # REQ-META-047: the link was offered a bit and the change must not have reached it.

@@ -81,6 +81,8 @@ pub enum MutationKind {
     RestoreTrash,
     /// Confirmed removal of a single leaf. Never eligible for an inverse or replay.
     DeletePermanent,
+    /// In-place mode change.
+    Permissions,
     /// Grouped two-phase rename, valid only with the version-three streamed header.
     BatchRename,
     /// Copy literal symbolic-link bytes without following the referent.
@@ -124,6 +126,7 @@ impl MutationKind {
         match self {
             MutationKind::Trash => "trash",
             MutationKind::RestoreTrash => "restore-trash",
+            MutationKind::Permissions => "permissions",
             MutationKind::DeletePermanent => "delete-permanent-irreversible",
             MutationKind::BatchRename => "batch-rename",
             MutationKind::CopySymlink => "copy-symlink",
@@ -265,6 +268,9 @@ pub struct Event {
     /// Verified trash move: original parent, files directory and description.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trash_anchors: Option<Box<[ObjectIdentity; 3]>>,
+    /// Previous/requested on Begin, requested/applied on StepDone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission_modes: Option<[u32; 2]>,
     /// Persisted descriptor observations, never a path-based mutation capability.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retained_anchor: Option<crate::RetainedSourceAnchor>,
@@ -301,6 +307,7 @@ impl Event {
                 1
             },
             retirement: None,
+            permission_modes: None,
             trash_anchors: None,
             move_parents: None,
             copy_method: None,
@@ -845,6 +852,47 @@ impl Journal {
                 }))
         {
             return Err(JournalError::Invalid("transfer method outside file copy commit"));
+        }
+        if event.permission_modes.is_some_and(|bits| bits.iter().any(|b| *b > 0o7777)) {
+            return Err(JournalError::Invalid("invalid permission bits"));
+        }
+        match &event.kind {
+            EventKind::Begin {
+                kind: MutationKind::Permissions, source, target, observed, ..
+            } if source.as_ref() == Some(target)
+                && observed.is_some()
+                && event.permission_modes.is_some() => {},
+            EventKind::Begin { kind: MutationKind::Permissions, .. } => {
+                return Err(JournalError::Invalid("missing permission intent"));
+            },
+            EventKind::StepDone { observed, created, step, tmp, unsafe_direct } => {
+                let intent = self
+                    .events
+                    .iter()
+                    .rev()
+                    .find(|e| e.op == event.op && matches!(e.kind, EventKind::Begin { .. }))
+                    .and_then(|e| match e.kind {
+                        EventKind::Begin { observed: original, .. } => {
+                            e.permission_modes.map(|m| (m[1], original))
+                        },
+                        _ => None,
+                    });
+                if intent.is_some_and(|(_, original)| original != *observed)
+                    || intent.map(|m| m.0) != event.permission_modes.map(|m| m[0])
+                    || intent.is_some()
+                        && (created.is_some()
+                            || *step != 0
+                            || tmp.is_some()
+                            || *unsafe_direct
+                            || observed.is_none())
+                {
+                    return Err(JournalError::Invalid("permission receipt mismatch"));
+                }
+            },
+            _ if event.permission_modes.is_some() => {
+                return Err(JournalError::Invalid("unexpected permissions"));
+            },
+            _ => {},
         }
         if let Some(anchors) = &event.trash_anchors {
             if anchors

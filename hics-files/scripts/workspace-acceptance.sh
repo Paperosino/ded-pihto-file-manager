@@ -26,6 +26,7 @@ out=$(mktemp -d "$TMPDIR/file-locales.XXXXXXXX")
 trap 'rm -rf -- "$out"' EXIT
 bash scripts/test-file-locales.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out"
 bash scripts/test-model-publication.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out/model"
+HICS_FM_SMOKE_PERMISSIONS=1 python3 -B scripts/gui-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/permissions.png"
 bash scripts/test-command-palette.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out/palette" functional
 bash scripts/test-accessible-rows.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out/accessibility"
 export HICS_FM_SMOKE_PROPERTIES=1 HICS_FM_SMOKE_PROPERTIES_EXACT=1 HICS_FM_TEST_EXTENDED_PROPERTIES=1

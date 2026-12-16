@@ -248,3 +248,24 @@ async fn c46_open_read_requires_backend_support() -> Test {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn c47_set_mode_checked_refuses_unsupported_and_cancelled_requests() -> Test {
+    let path = Uri::from_absolute_bytes(b"/file")?;
+    let fs = FakeVfs::new(42, || 7, 5);
+    let id =
+        LocalIdentity { device_major: 0, device_minor: 1, inode: 1, mount_id: None, birth: None };
+    let failure = fs.set_mode_checked(&path, id, 0o600, 0o644, true, cx()).await.err();
+    assert!(
+        matches!(failure, Some(VfsError::Unsupported { op: "set_mode_checked", .. })),
+        "FakeVfs seed 42 should refuse set_mode_checked, got error {failure:?}"
+    );
+    let cancelled = cx();
+    cancelled.cancellation.cancel();
+    let outcome = fs.set_mode_checked(&path, id, 0o600, 0o644, true, cancelled).await;
+    assert!(
+        matches!(outcome, Err(VfsError::Cancelled)),
+        "cancelled chmod of {path:?} returned {outcome:?}"
+    );
+    Ok(())
+}

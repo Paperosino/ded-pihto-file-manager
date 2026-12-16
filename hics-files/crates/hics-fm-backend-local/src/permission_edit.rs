@@ -109,9 +109,25 @@ pub async fn set_selected_mode(
     keep_special_bits: bool,
     context: OpContext,
 ) -> Result<(PermissionChange, Option<hics_fm_vfs::AclSnapshot>), VfsError> {
+    set_guarded_mode(uri, expected, None, mode, keep_special_bits, context).await
+}
+pub(crate) async fn set_guarded_mode(
+    uri: Uri,
+    expected: hics_fm_vfs::LocalIdentity,
+    previous: Option<u32>,
+    mode: u32,
+    keep_special_bits: bool,
+    context: OpContext,
+) -> Result<(PermissionChange, Option<hics_fm_vfs::AclSnapshot>), VfsError> {
     crate::blocking::run_mutation(context, move |ctx| {
-        let (change, file) =
-            change_checked(&uri, mode, keep_special_bits, Some(expected), || Ok(()), ctx)?;
+        let (change, file) = change_checked(
+            &uri,
+            mode,
+            keep_special_bits,
+            Some((expected, previous)),
+            || Ok(()),
+            ctx,
+        )?;
         // A failed supplementary ACL lookup cannot undo a completed chmod.
         let acl = crate::acl::access_acl(&file, ctx).ok().flatten().filter(|acl| acl.extended);
         Ok((change, acl))
@@ -132,7 +148,7 @@ fn change_checked(
     uri: &Uri,
     mode: u32,
     keep_special_bits: bool,
-    selected: Option<hics_fm_vfs::LocalIdentity>,
+    selected: Option<(hics_fm_vfs::LocalIdentity, Option<u32>)>,
     before_open: impl FnOnce() -> io::Result<()>,
     ctx: &OpContext,
 ) -> Result<(PermissionChange, std::fs::File), VfsError> {
@@ -150,7 +166,7 @@ fn change_checked(
     if !matches!(observed.kind, hics_fm_vfs::EntryKind::File | hics_fm_vfs::EntryKind::Directory) {
         return Err(failure(PermissionFailure::Unsupported));
     }
-    if let Some(selected) = selected {
+    if let Some((selected, _)) = selected {
         if !observed.local_identity.is_some_and(|id| selected.matches_observation(id)) {
             return Err(failure(PermissionFailure::Changed));
         }
@@ -175,6 +191,16 @@ fn change_checked(
     {
         return Err(failure(PermissionFailure::Changed));
     }
+    if let Some((_, Some(previous))) = selected {
+        let held_mode = file
+            .metadata()
+            .map_err(|error| failure(PermissionFailure::from_io(error, owner)))?
+            .mode()
+            & 0o7777;
+        if held_mode != previous || current & 0o7777 != previous {
+            return Err(failure(PermissionFailure::Changed));
+        }
+    }
     // REQ-META-046: `fchmod` on the held descriptor, never `chmod(path)`. The descriptor
     // was opened with `O_NOFOLLOW`, so it cannot refer to a symbolic link whose target the
     // kernel would silently change instead.
@@ -188,7 +214,7 @@ fn change_checked(
     // file whose group the caller is not in is cleared by the kernel), and the dialog must
     // show what is true rather than what was requested (`fstat` works on any descriptor).
     let after =
-        file.metadata().map_err(|error| failure(PermissionFailure::from_io(error, owner)))?;
+        file.metadata().map_err(|source| VfsError::Published { uri: uri.clone(), source })?;
     let applied = after.mode() & 0o7777;
     Ok((
         PermissionChange {

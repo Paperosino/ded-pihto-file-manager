@@ -62,6 +62,24 @@ use tokio::sync::mpsc;
 pub struct LocalBackend;
 
 impl VfsBackend for LocalBackend {
+    fn set_mode_checked(
+        &self,
+        uri: &Uri,
+        expected: hics_fm_vfs::LocalIdentity,
+        previous: u32,
+        mode: u32,
+        keep_special: bool,
+        context: OpContext,
+    ) -> hics_fm_vfs::PermissionRequest {
+        Box::pin(permission_edit::set_guarded_mode(
+            uri.clone(),
+            expected,
+            Some(previous),
+            mode,
+            keep_special,
+            context,
+        ))
+    }
     fn open_read(&self, uri: &Uri, cx: OpContext) -> hics_fm_vfs::OpenRequest {
         handle::open(uri.clone(), cx)
     }

@@ -63,3 +63,24 @@ async fn listing_transports_types_and_raw_names_without_following_symlinks()
     assert_eq!(shown.len(), 3);
     Ok(())
 }
+
+#[test]
+fn stale_listing_offers_retry_instead_of_missing_folder() -> Result<(), Box<dyn std::error::Error>>
+{
+    let uri = Uri::from_absolute_bytes(b"/mnt/export")?;
+    for (errno, issue) in [
+        (libc::ESTALE, "stale"),
+        (libc::ENOENT, "missing"),
+        (libc::ENOTCONN, "disconnected"),
+        (libc::EACCES, "denied"),
+        (libc::EIO, "other"),
+    ] {
+        let error = VfsError::from_io(std::io::Error::from_raw_os_error(errno), &uri);
+        assert_eq!(
+            listing_failure_kind(&error),
+            issue,
+            "listing {uri:?}, errno {errno}: {error:?}"
+        );
+    }
+    Ok(())
+}

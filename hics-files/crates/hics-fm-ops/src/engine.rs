@@ -32,6 +32,19 @@ const RUNNING: u32 = 4;
 /// Single-object namespace intent. No replacement, recursive mkdir, or implicit shell.
 #[derive(Clone, Debug)]
 pub enum Mutation {
+    /// Change mode from a properties snapshot.
+    Permissions {
+        /// Path inspected by the user.
+        source: Uri,
+        /// Identity at inspection.
+        expected: hics_fm_vfs::LocalIdentity,
+        /// Mode at inspection.
+        previous: u32,
+        /// Desired ordinary bits.
+        mode: u32,
+        /// Retain the previous special bits.
+        keep_special: bool,
+    },
     /// Trash a verified object without preselecting a payload name.
     Trash {
         /// Object selected by the user.
@@ -139,6 +152,8 @@ pub enum Mutation {
 /// Successful filesystem result with a durable journal terminal event.
 #[derive(Clone, Debug)]
 pub struct Receipt {
+    /// Applied mode and optional extended ACL after chmod.
+    pub permissions: Option<(hics_fm_vfs::PermissionChange, Option<hics_fm_vfs::AclSnapshot>)>,
     /// Durable operation ID.
     pub op: OpId,
     /// Actual destination.
@@ -457,6 +472,9 @@ impl OperationEngine {
                         .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
                 (Some(uri), target.clone(), MutationKind::RestoreTrash)
             },
+            Mutation::Permissions { source, .. } => {
+                (Some(source.clone()), source.clone(), MutationKind::Permissions)
+            },
             Mutation::PurgeTrash { entry, .. } => {
                 let uri =
                     Uri::from_absolute_bytes(entry.object_path.as_os_str().as_encoded_bytes())
@@ -543,6 +561,29 @@ impl OperationEngine {
             None
         };
         let expected_source = source_metadata.as_ref().and_then(|metadata| metadata.local_identity);
+        let permission_modes =
+            if let Mutation::Permissions { source, expected, previous, mode, keep_special } =
+                &mutation
+            {
+                if *mode > 0o7777
+                    || *previous > 0o7777
+                    || !expected_source.is_some_and(|id| expected.matches_observation(id))
+                    || !source_metadata.as_ref().is_some_and(|m| {
+                        matches!(
+                            m.kind,
+                            hics_fm_vfs::EntryKind::File | hics_fm_vfs::EntryKind::Directory
+                        ) && m.mode.map(|bits| bits & 0o7777) == Some(*previous)
+                    })
+                {
+                    return Err(VfsError::SourceChanged { uri: source.clone() }.into());
+                }
+                Some([
+                    *previous,
+                    (*mode & 0o777) | if *keep_special { *previous & 0o7000 } else { 0 },
+                ])
+            } else {
+                None
+            };
         if let Mutation::PurgeTrash { expected, .. }
         | Mutation::Trash { expected, .. }
         | Mutation::RestoreTrash { expected, .. } = &mutation
@@ -678,6 +719,7 @@ impl OperationEngine {
                         target: begin_target.clone(),
                     },
                 )?;
+                begin.permission_modes = permission_modes;
                 begin.move_parents = move_parents.map(Box::new);
                 let step = Event::new(
                     op,
@@ -686,7 +728,9 @@ impl OperationEngine {
                         step: 0,
                         created: (!matches!(
                             kind,
-                            MutationKind::DirectoryMetadata | MutationKind::DeletePermanent
+                            MutationKind::DirectoryMetadata
+                                | MutationKind::DeletePermanent
+                                | MutationKind::Permissions
                         ))
                         .then_some(begin_target),
                         tmp: None,
@@ -716,6 +760,7 @@ impl OperationEngine {
         let mut created_file = None;
         let mut linked_file = None;
         let mut applied_metadata = None;
+        let mut permissions = None;
         let mut trash_anchors = None;
         let mut copied_symlink = None;
         let result = if self.0.paused.load(Ordering::Acquire) {
@@ -821,6 +866,22 @@ impl OperationEngine {
                         .map(|()| None),
                     None => Err(VfsError::SourceChanged { uri: target.clone() }),
                 },
+                Mutation::Permissions { source, expected, previous, mode, keep_special } => self
+                    .0
+                    .backend
+                    .set_mode_checked(
+                        &source,
+                        expected,
+                        previous,
+                        mode,
+                        keep_special,
+                        context.child(),
+                    )
+                    .await
+                    .map(|p| {
+                        permissions = Some(p);
+                        None
+                    }),
                 Mutation::PurgeTrash { entry, .. } => match expected_source {
                     Some(id) => self
                         .0
@@ -911,6 +972,11 @@ impl OperationEngine {
                 .stat(&target, Follow::NoFollow, StatSync::Refresh, observation)
                 .await
                 .and_then(|metadata| {
+                    if let Some((change, _)) = &permissions {
+                        if metadata.mode.map(|b| b & 0o7777) != Some(change.applied) {
+                            return Err(VfsError::SourceChanged { uri: target.clone() });
+                        }
+                    }
                     if let Some(copy) = copied {
                         if metadata.kind != EntryKind::File
                             || metadata.size != Some(copy.logical_bytes)
@@ -1023,7 +1089,8 @@ impl OperationEngine {
             after.as_ref().ok().copied().filter(|_| kind != MutationKind::DeletePermanent);
         let changed_identity = before.is_some()
             && match kind {
-                MutationKind::Trash
+                MutationKind::Permissions
+                | MutationKind::Trash
                 | MutationKind::RestoreTrash
                 | MutationKind::Rename
                 | MutationKind::Hardlink
@@ -1042,6 +1109,11 @@ impl OperationEngine {
                 | MutationKind::DeletePermanent
                 | MutationKind::DirectoryMetadata => false,
             };
+        // Never attribute a completed chmod to a replacement at this pathname.
+        if kind == MutationKind::Permissions && after.as_ref().ok() != before.as_ref() {
+            return Err(self.uncertain(op, "permission target could not be verified".into()));
+        }
+        let applied_modes = permissions.as_ref().map(|(p, _)| [p.requested, p.applied]);
         let needs_recovery = after.is_err() || changed_identity;
         let logged_target = target.to_string();
         if let Err(error) = self
@@ -1053,7 +1125,9 @@ impl OperationEngine {
                         step: 0,
                         created: (!matches!(
                             kind,
-                            MutationKind::DirectoryMetadata | MutationKind::DeletePermanent
+                            MutationKind::DirectoryMetadata
+                                | MutationKind::DeletePermanent
+                                | MutationKind::Permissions
                         ))
                         .then_some(logged_target),
                         tmp: None,
@@ -1065,6 +1139,7 @@ impl OperationEngine {
                     },
                 )?;
                 if !needs_recovery {
+                    step.permission_modes = applied_modes;
                     step.trash_anchors = trash_anchors;
                 }
                 journal.append(step)?;
@@ -1102,6 +1177,7 @@ impl OperationEngine {
         }
         match after {
             Ok(observed) if !changed_identity => Ok(Receipt {
+                permissions,
                 op,
                 target,
                 observed,

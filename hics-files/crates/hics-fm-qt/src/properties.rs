@@ -524,13 +524,24 @@ impl qobject::PropertiesModel {
         self.as_mut().set_saving(true);
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result = hics_fm_backend_local::set_selected_mode(
-                uri,
-                expected,
-                requested,
-                keep_special,
-                context,
-            )
+            let result = async {
+                let receipt = crate::operations::engine()
+                    .await?
+                    .execute(
+                        hics_fm_ops::Mutation::Permissions {
+                            source: uri,
+                            expected,
+                            previous: current & 0o7777,
+                            mode: requested,
+                            keep_special,
+                        },
+                        context,
+                    )
+                    .await?;
+                receipt.permissions.ok_or_else(|| {
+                    hics_fm_ops::OperationError::Worker("missing permissions receipt".into())
+                })
+            }
             .await;
             let result = match result {
                 Ok((change, acl)) => {
@@ -564,7 +575,26 @@ impl qobject::PropertiesModel {
                             QString::default()
                         });
                     },
-                    Err(error) => model.as_mut().set_mode_error(describe_change_error(&error)),
+                    Err(hics_fm_ops::OperationError::Backend(error)) => {
+                        model.as_mut().set_mode_error(describe_change_error(&error))
+                    },
+                    Err(hics_fm_ops::OperationError::Uncertain { op, detail }) => {
+                        model.as_mut().set_mode_editable(false);
+                        model.as_mut().set_mode_error(message(
+                            codes::NAMESPACE_UNCERTAIN,
+                            &[&op.to_string(), &detail],
+                        ));
+                    },
+                    Err(hics_fm_ops::OperationError::RecoveryRequired) => model
+                        .as_mut()
+                        .set_mode_error(message(codes::NAMESPACE_RECOVERY_REQUIRED, &[])),
+                    Err(hics_fm_ops::OperationError::Journal(error)) => {
+                        model.as_mut().set_mode_error(message(
+                            codes::NAMESPACE_JOURNAL_FAILED,
+                            &[&error.to_string()],
+                        ))
+                    },
+                    Err(_) => model.as_mut().refuse_change(),
                 }
             });
         });
