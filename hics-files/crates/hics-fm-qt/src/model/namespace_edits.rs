@@ -228,6 +228,14 @@ impl qobject::FolderModel {
                 let error =
                     match &result {
                         Ok(_) => QString::default(),
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::InvalidInput(key)))
+                            if matches!(
+                                key.as_str(),
+                                "rename.reserved_device" | "rename.forbidden_character"
+                            ) =>
+                        {
+                            message(key, &[])
+                        },
                         Err(hics_fm_ops::OperationError::Backend(VfsError::Io {
                             source, ..
                         })) if source.raw_os_error() == Some(libc::ENAMETOOLONG) => message(

@@ -103,7 +103,8 @@ async fn real_tree_orders_steps_preserves_raw_names_and_groups_hardlinks_without
             assert!(plan.steps.contains(&TreeStep::CopyEntry(index)));
         }
     }
-    assert!(source.join("a").exists() && !root.path().join("state").exists());
+    assert!(source.join("a").try_exists()?, "source a missing under {source:?}");
+    hics_fm_test_fs::assert_absent!(root.path().join("state"));
     Ok(())
 }
 #[tokio::test]

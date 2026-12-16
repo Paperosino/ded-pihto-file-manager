@@ -118,7 +118,7 @@ async fn a_failed_copy_leaves_no_partial_file_at_the_final_name() -> Result<(), 
         )
         .await;
     assert!(result.is_err(), "copying into a missing directory must fail");
-    assert!(!target.exists(), "no partial file may appear under the final name");
+    hics_fm_test_fs::assert_absent!(target, "no partial file may appear under the final name");
     assert_eq!(std::fs::read(&source)?, b"payload", "the source stays untouched");
     Ok(())
 }

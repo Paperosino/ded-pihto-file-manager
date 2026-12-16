@@ -182,6 +182,14 @@ def bare_assertions(text: str):
                 break
 
 
+def ambiguous_absence(text: str):
+    """Path::exists follows symlinks and maps lookup failures to false."""
+    code = _RUST_LITERAL.sub(lambda m: " " + "\n" * m[0].count("\n"), text)
+    predicate = re.compile(r"\bassert\s*!\s*\(\s*!\s*[^;\n]*?\.exists\s*\(\s*\)")
+    for match in predicate.finditer(code):
+        yield code.count("\n", 0, match.start()) + 1
+
+
 def assertion_regressions(counts, baseline):
     return [f"{path}: {count} assertions without context, previous limit {baseline.get(path, 0)}"
             for path, count in sorted(counts.items()) if count > baseline.get(path, 0)]
@@ -191,14 +199,17 @@ def check_assertion_messages() -> list[str]:
     """Inventory legacy assertions without letting one file offset regressions in another."""
     baseline = tomllib.loads((ROOT / "tooling/assertion-debt.toml").read_text())
     counts = {}
+    problems = []
     for path in rust_files():
         text = path.read_text(encoding="utf-8", errors="replace")
         if is_test_code(path, text):
+            for line in ambiguous_absence(text):
+                problems.append(f"{path}:{line}: use assert_absent! to distinguish missing entries from lookup errors")
             lines = list(bare_assertions(text))
             if lines:
                 counts[str(path.relative_to(ROOT))] = len(lines)
     print(f"INFO REQ-TEST-006 {sum(counts.values())} bare assertions in {len(counts)} files")
-    return assertion_regressions(counts, baseline)
+    return problems + assertion_regressions(counts, baseline)
 
 
 def check_contrast() -> list[str]:

@@ -109,7 +109,7 @@ fn trash_moves_object_and_writes_spec_info() -> TestResult {
     write(&file, b"report body")?;
 
     let trashed = trash::trash(&file)?;
-    assert!(!file.exists(), "the original must be gone after trashing");
+    hics_fm_test_fs::assert_absent!(file, "the original must be gone after trashing");
     assert_eq!(fs::read(&trashed.trashed)?, b"report body");
 
     let body = info_body(&trashed)?;
@@ -289,7 +289,10 @@ fn restore_returns_the_original_path_and_clears_the_entry() -> TestResult {
     assert_eq!(entries.len(), 1);
     trash::restore(&entries[0], &trash::restore_target(&entries[0], None))?;
     assert_eq!(fs::read(&file)?, b"payload");
-    assert!(!entries[0].info_path.exists(), "trashinfo must be removed after restore");
+    hics_fm_test_fs::assert_absent!(
+        entries[0].info_path,
+        "trashinfo must be removed after restore"
+    );
     let (after, _) = trash::list(&sandbox.location())?;
     assert!(after.is_empty(), "restore must leave an empty trash");
     Ok(())
@@ -337,8 +340,11 @@ fn purge_removes_directory_contents_and_info() -> TestResult {
     let (entries, _) = trash::list(&sandbox.location())?;
     assert_eq!(entries.len(), 1);
     trash::purge(&entries[0])?;
-    assert!(!entries[0].object_path.exists(), "purge must delete the trashed object");
-    assert!(!entries[0].info_path.exists(), "purge must delete the .trashinfo sidecar");
+    hics_fm_test_fs::assert_absent!(entries[0].object_path, "purge must delete the trashed object");
+    hics_fm_test_fs::assert_absent!(
+        entries[0].info_path,
+        "purge must delete the .trashinfo sidecar"
+    );
     let (after, _) = trash::list(&sandbox.location())?;
     assert!(after.is_empty(), "a purged trash lists nothing: {after:?}");
     Ok(())
@@ -393,8 +399,14 @@ fn non_utf8_object_name_survives_trash_list_restore_and_purge() -> TestResult {
     let (entries, _) = trash::list(&sandbox.location())?;
     assert_eq!(entries.len(), 1);
     trash::purge(&entries[0])?;
-    assert!(!entries[0].object_path.exists(), "permanent delete must remove the object");
-    assert!(!entries[0].info_path.exists(), "permanent delete must remove the sidecar");
+    hics_fm_test_fs::assert_absent!(
+        entries[0].object_path,
+        "permanent delete must remove the object"
+    );
+    hics_fm_test_fs::assert_absent!(
+        entries[0].info_path,
+        "permanent delete must remove the sidecar"
+    );
     Ok(())
 }
 
@@ -492,7 +504,7 @@ fn recorded_path_with_parent_component_or_relative_form_is_rejected() -> TestRes
     let body = info_body(&trashed)?;
     assert!(!body.contains(".."), "the recorded path must be normalised: {body}");
     assert_eq!(field(&body, "Path="), Some(file.to_str().ok_or("utf8")?));
-    assert!(!file.exists(), "the resolved object is the one that moved");
+    hics_fm_test_fs::assert_absent!(file, "the resolved object is the one that moved");
     Ok(())
 }
 
@@ -592,8 +604,8 @@ fn a_symlinked_shared_trash_or_private_trash_is_never_used() -> TestResult {
     let outcome = trash::mount_trash_for_tests(layout.path(), uid)
         .ok_or_else(|| "a symlinked .Trash must fall back, not fail".to_owned())?;
     assert_eq!(outcome, layout.path().join(format!(".Trash-{uid}")));
-    assert!(
-        !target.join(uid.to_string()).join("files").exists(),
+    hics_fm_test_fs::assert_absent!(
+        target.join(uid.to_string()).join("files"),
         "nothing may be created behind the link"
     );
     Ok(())
@@ -814,7 +826,7 @@ fn discovery_does_not_create_missing_trash_directories() -> TestResult {
     let before = root.exists();
     let _ = trash::discover_all();
     if !before {
-        assert!(!root.exists(), "discovery must not create {root:?}");
+        hics_fm_test_fs::assert_absent!(root, "discovery must not create {root:?}");
     }
     Ok(())
 }

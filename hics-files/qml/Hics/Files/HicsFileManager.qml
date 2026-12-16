@@ -18,6 +18,9 @@ ApplicationWindow {
     function vimFilter() { filterBar.open() }
     property bool splitOpen: false
     property bool placesVisible: true
+    readonly property var placesKeys: ["F9", "Ctrl+Alt+P"]
+    readonly property var refreshKeys: ["F5", "Ctrl+R"]
+    readonly property var fullscreenKeys: ["F11", "Ctrl+Shift+F11"]
     readonly property bool narrowPlaces: width < 700
     function togglePlaces() {
         if (otherModalOpen || activeFileView.newFolderEditing) return
@@ -61,7 +64,7 @@ ApplicationWindow {
             // Scope the shortcut to the popup. A focused delegate may be recycled
             // during model changes, so key bubbling alone cannot own dismissal.
             Shortcut {
-                sequence: "F9"
+                sequences: window.placesKeys
                 autoRepeat: false
                 enabled: placesDrawer.visible && !window.otherModalOpen
                     && !window.activeFileView.newFolderEditing && !narrowPlacesSidebar.reorderActive
@@ -2127,7 +2130,7 @@ ApplicationWindow {
         }
     }
     Shortcut {
-        sequence: "F11"
+        sequences: window.fullscreenKeys
         autoRepeat: false
         enabled: window.focusNavigationAllowed
         onActivated: registry.dispatch("fullscreen")
@@ -2144,13 +2147,13 @@ ApplicationWindow {
             return { code, title, symbol, keys, reason, run }
         }
         readonly property var actions: [
-            action("fullscreen", window.visibility === Window.FullScreen ? qsTr("Exit full screen") : qsTr("Full screen"), "fullscreen", ["F11"], "", () => window.toggleFullScreen()),
+            action("fullscreen", window.visibility === Window.FullScreen ? qsTr("Exit full screen") : qsTr("Full screen"), "fullscreen", window.fullscreenKeys, "", () => window.toggleFullScreen()),
             action("vim", window.vimMode ? qsTr("Disable Vim mode") : qsTr("Enable Vim mode"), "edit", [], "", () => window.toggleVim()),
             action("split", qsTr("Split view"), "view_column", ["Ctrl+Shift+E"], "", () => window.toggleSplit()),
             action("filter", qsTr("Filter"), "filter_list", ["Ctrl+F"], "", () => filterBar.open()),
             action("search", qsTr("Find files"), "search", ["Ctrl+Shift+F"], "", () => searchDialog.showFor(activeFileView, "")),
-            action("refresh", qsTr("Refresh"), "refresh", ["F5"], "", () => folder.refresh()),
-            action("places", qsTr("Places"), "folder", ["F9"], "", () => window.togglePlaces()),
+            action("refresh", qsTr("Refresh"), "refresh", window.refreshKeys, "", () => folder.refresh()),
+            action("places", qsTr("Places"), "folder", window.placesKeys, "", () => window.togglePlaces()),
             action("hidden", qsTr("Show hidden files"), "visibility", ["Ctrl+H"], folder.sorting || folder.refreshing ? unavailable : "", () => window.toggleHidden()),
             action("icons", qsTr("Icons"), "grid_view", ["Ctrl+1"], "", () => activeFileView.setIcons(true)),
             action("list", qsTr("List"), "view_list", ["Ctrl+2"], "", () => activeFileView.setIcons(false)),
@@ -2216,7 +2219,7 @@ ApplicationWindow {
         }
     }
     Shortcut {
-        sequence: "F1"
+        sequences: ["F1", "Ctrl+?"]
         autoRepeat: false
         enabled: !window.anyModalOpen && !activeFileView.contextMenuShowing && !activeFileView.typeAheadComposing
         onActivated: commandPalette.showFor(window.activeFocusItem, true)
@@ -2235,7 +2238,7 @@ ApplicationWindow {
     }
     Shortcut { sequences: window.keysFor("view.new_file", ["Ctrl+Shift+M"]); autoRepeat: false; enabled: activeFileView.paneActive && activeFileView.activeFocus && !activeFileView.newFolderEditing && !activeFileView.contextMenuShowing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("newFile") }
     Shortcut { sequences: window.keysFor("view.new_folder", ["Ctrl+Shift+N", "F7"]); autoRepeat: false; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("newFolder") }
-    Shortcut { sequence: "F9"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: registry.dispatch("places") }
+    Shortcut { sequences: window.placesKeys; autoRepeat: false; enabled: window.focusNavigationAllowed; onActivated: registry.dispatch("places") }
     Shortcut { sequence: "Ctrl+D"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && placesModel.ready && !placesModel.busy; onActivated: { if (window.narrowPlaces) { placesDrawer.open(); narrowPlacesSidebar.addCurrent() } else { window.placesVisible = true; widePlaces.addCurrent() } } }
-    Shortcut { sequence: "F5"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: registry.dispatch("refresh") }
+    Shortcut { sequences: window.refreshKeys; autoRepeat: false; enabled: window.focusNavigationAllowed; onActivated: registry.dispatch("refresh") }
 }

@@ -21,9 +21,15 @@ fn contextual_parser_keeps_raw_bytes_and_rejects_unsafe_paths() -> TestResult {
     for path in ["../victim", "dir/%2E%2e/victim", "%00bad", "dir/%00", "", ".", "%GG", "%2"] {
         assert!(trash::parse_info_with_base(&body(path), topdir).is_err(), "{path:?}");
     }
-    assert!(trash::parse_info(&body("folder/file")).is_err());
+    assert!(
+        trash::parse_info(&body("folder/file")).is_err(),
+        "folder/file resolved without a mount base"
+    );
     assert_eq!(trash::parse_info(&body("/absolute/file"))?.0, Path::new("/absolute/file"));
-    assert!(trash::parse_info_with_base(&body("file"), Path::new("relative/base")).is_err());
+    assert!(
+        trash::parse_info_with_base(&body("file"), Path::new("relative/base")).is_err(),
+        "file accepted with a relative trash base relative/base"
+    );
     // Percent escapes decode once: this is a literal filename, not traversal.
     assert_eq!(trash::parse_info_with_base(&body("%252e%252e"), topdir)?.0, topdir.join("%2e%2e"));
     Ok(())
@@ -58,8 +64,8 @@ fn private_home_relative_entry_lists_rereads_and_restores() -> TestResult {
     assert_eq!(trash::restore_target(entry, None), destination);
     trash::restore(entry, &destination)?;
     assert_eq!(fs::read(&destination)?, b"retained bytes");
-    assert!(!entry.info_path.exists());
-    assert!(!entry.object_path.exists());
+    hics_fm_test_fs::assert_absent!(entry.info_path);
+    hics_fm_test_fs::assert_absent!(entry.object_path);
     Ok(())
 }
 
@@ -82,7 +88,10 @@ fn unknown_and_foreign_mount_layouts_do_not_guess_relative_bases() -> TestResult
         assert!(entries.is_empty(), "{root:?}");
         assert!(problems.iter().any(|problem| problem.contains("no known base")), "{problems:?}");
         assert_eq!(fs::read(root.join("files/object"))?, b"untouched");
-        assert!(root.join("info/object.trashinfo").exists());
+        assert!(
+            root.join("info/object.trashinfo").exists(),
+            "bad relative trashinfo must remain available for recovery under {root:?}"
+        );
     }
     Ok(())
 }

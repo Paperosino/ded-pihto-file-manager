@@ -89,7 +89,7 @@ async fn actual_mutations_have_durable_begin_steps_commit_and_conflict_abort()
         "mkdir over an existing name must fail AlreadyExists, got {conflict:?}"
     );
     assert!(renamed.is_dir(), "the successful rename left its target in place");
-    assert!(!directory.exists(), "a rename must not leave the old name behind");
+    hics_fm_test_fs::assert_absent!(directory, "a rename must not leave the old name behind");
     assert_drain(&engine).await?;
     drop(engine);
     let journal = Journal::open(&path, Limits::default())?;
@@ -278,7 +278,7 @@ async fn post_commit_failure_is_uncertain_and_blocks_new_mutations_and_restart()
         ),
         "an unreviewed uncertain operation must block new mutations"
     );
-    assert!(!untouched.exists(), "a refused mutation must not reach the filesystem");
+    hics_fm_test_fs::assert_absent!(untouched, "a refused mutation must not reach the filesystem");
     assert_drain(&engine).await?;
     drop(engine);
     let before = std::fs::read(&path)?;
@@ -330,7 +330,7 @@ async fn capacity_and_precancel_prevent_mutation_before_begin()
         ),
         "an already expired deadline must report timeout, not proceed"
     );
-    assert!(!target.exists(), "no refused mutation may create not-created");
+    hics_fm_test_fs::assert_absent!(target, "no refused mutation may create not-created");
     assert!(std::fs::read(path)?.is_empty(), "no refused mutation may journal an event");
     Ok(())
 }
@@ -393,7 +393,10 @@ async fn four_running_jobs_and_sixty_waiters_bound_admission_without_losing_comm
         ),
         "a 61st waiter must be refused as busy, not queued"
     );
-    assert!(!overflow.exists(), "the refused overflow mutation must not touch the filesystem");
+    hics_fm_test_fs::assert_absent!(
+        overflow,
+        "the refused overflow mutation must not touch the filesystem"
+    );
     assert!(
         matches!(
             engine.acknowledge_reviewed(hics_fm_ops::OpId::new()?, context()).await,
@@ -410,8 +413,8 @@ async fn four_running_jobs_and_sixty_waiters_bound_admission_without_losing_comm
     drop(engine);
     assert_eq!(events(&path)?.len(), 12, "only the four admitted mkdirs are journaled");
     for index in 0..60 {
-        assert!(
-            !root.path().join(format!("queued-{index}")).exists(),
+        hics_fm_test_fs::assert_absent!(
+            root.path().join(format!("queued-{index}")),
             "a cancelled queued request must not reach the filesystem, saw queued-{index}"
         );
     }
@@ -522,7 +525,10 @@ async fn explicit_review_preserves_uncertain_objects_and_resumes_only_after_all_
         ),
         "one unreviewed operation must still block new mutations"
     );
-    assert!(!untouched.exists(), "the blocked mutation must not reach the filesystem");
+    hics_fm_test_fs::assert_absent!(
+        untouched,
+        "the blocked mutation must not reach the filesystem"
+    );
     engine.acknowledge_reviewed(operations[1], context()).await?;
     assert!(
         engine.recovery_entries().await?.is_empty(),

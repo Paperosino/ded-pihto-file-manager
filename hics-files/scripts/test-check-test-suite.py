@@ -166,6 +166,18 @@ class AuditTests(unittest.TestCase):
         self.assertTrue(audit.unexpected_skips(sample(names), len(names) + 1))
         self.assertTrue(audit.unexpected_skips("", 1), "ignored libtest case must fail CI")
 
+    def test_absence_requires_a_nonfollowing_lookup(self):
+        fixture = r'''assert!(!path.exists());
+assert!(
+    !dir.join("file").exists(), "leftover"
+);
+assert!(source.exists());
+assert_absent!(path);
+// assert!(!path.exists());
+let example = "assert!(!sample.exists())";
+'''
+        self.assertEqual(list(audit.ambiguous_absence(fixture)), [1, 2])
+
     def test_assertions_distinguish_nested_commas_and_multiline_messages(self):
         fixture = r'''assert!(ok(1, "x,y"));
 assert!(matches!(value, Some((a,b))),);

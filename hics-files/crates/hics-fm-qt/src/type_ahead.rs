@@ -60,7 +60,10 @@ mod tests {
             search(&entries, &visible, "ЙО", None, false, false, &context)?.map(|(id, _)| id),
             Some(EntryId(2))
         );
-        assert!(search(&entries, &visible, "zzzz", None, false, false, &context)?.is_none());
+        assert!(
+            search(&entries, &visible, "zzzz", None, false, false, &context)?.is_none(),
+            "prefix zzzz unexpectedly matched a visible row"
+        );
         assert_eq!(entries[2].name.as_bytes(), "и\u{306}ога".as_bytes());
         Ok(())
     }
@@ -69,15 +72,15 @@ mod tests {
     {
         let mut context = OpContext::new(DirGeneration(1));
         context.deadline = Some(std::time::Instant::now());
-        assert!(matches!(
-            search(&[], &[], "a", None, false, false, &context),
-            Err(VfsError::Timeout)
-        ));
+        assert!(
+            matches!(search(&[], &[], "a", None, false, false, &context), Err(VfsError::Timeout)),
+            "expired empty search for a must report Timeout"
+        );
         context.cancellation.cancel();
-        assert!(matches!(
-            search(&[], &[], "a", None, false, false, &context),
-            Err(VfsError::Cancelled)
-        ));
+        assert!(
+            matches!(search(&[], &[], "a", None, false, false, &context), Err(VfsError::Cancelled)),
+            "cancelled empty search for a must report Cancelled"
+        );
         Ok(())
     }
 }

@@ -433,9 +433,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 350,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "docs/qa/ORCA.md supplies the manual sequence and evidence protocol. Item 22 in the release issue requires the report before acceptance."
+   ],
+   "verification_evidence": [
+    "scripts/test-release-ticket.py verifies template equality, missing/duplicate/unconfirmed items, SHA, per-filesystem skips and the Orca requirement. This tests the gate locally, not the contents of a real release report."
+   ]
   },
   {
    "id": "REQ-A11Y-041",
@@ -480,7 +484,7 @@
   {
    "id": "REQ-API-001",
    "source": "docs/spec/04-architecture.md",
-   "line": 311,
+   "line": 312,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -489,7 +493,7 @@
   {
    "id": "REQ-API-002",
    "source": "docs/spec/04-architecture.md",
-   "line": 312,
+   "line": 313,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -498,7 +502,7 @@
   {
    "id": "REQ-API-003",
    "source": "docs/spec/04-architecture.md",
-   "line": 313,
+   "line": 314,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -507,7 +511,7 @@
   {
    "id": "REQ-API-004",
    "source": "docs/spec/04-architecture.md",
-   "line": 314,
+   "line": 315,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -516,7 +520,7 @@
   {
    "id": "REQ-API-005",
    "source": "docs/spec/04-architecture.md",
-   "line": 315,
+   "line": 316,
    "level": "SHOULD",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -958,7 +962,7 @@
   {
    "id": "REQ-ARC-001",
    "source": "docs/spec/04-architecture.md",
-   "line": 340,
+   "line": 341,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -967,7 +971,7 @@
   {
    "id": "REQ-ARC-002",
    "source": "docs/spec/04-architecture.md",
-   "line": 341,
+   "line": 342,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -980,7 +984,7 @@
   {
    "id": "REQ-ARC-003",
    "source": "docs/spec/04-architecture.md",
-   "line": 342,
+   "line": 343,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -989,7 +993,7 @@
   {
    "id": "REQ-ARC-004",
    "source": "docs/spec/04-architecture.md",
-   "line": 343,
+   "line": 344,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -998,7 +1002,7 @@
   {
    "id": "REQ-ARC-005",
    "source": "docs/spec/04-architecture.md",
-   "line": 344,
+   "line": 345,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -1007,7 +1011,7 @@
   {
    "id": "REQ-ARC-006",
    "source": "docs/spec/04-architecture.md",
-   "line": 345,
+   "line": 346,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -1016,7 +1020,7 @@
   {
    "id": "REQ-ARC-020",
    "source": "docs/spec/04-architecture.md",
-   "line": 351,
+   "line": 352,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -1025,7 +1029,7 @@
   {
    "id": "REQ-ARC-021",
    "source": "docs/spec/04-architecture.md",
-   "line": 352,
+   "line": 353,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -1038,7 +1042,7 @@
   {
    "id": "REQ-ARC-022",
    "source": "docs/spec/04-architecture.md",
-   "line": 353,
+   "line": 354,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -1047,7 +1051,7 @@
   {
    "id": "REQ-ARC-023",
    "source": "docs/spec/04-architecture.md",
-   "line": 354,
+   "line": 355,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -1060,7 +1064,7 @@
   {
    "id": "REQ-ARC-024",
    "source": "docs/spec/04-architecture.md",
-   "line": 355,
+   "line": 356,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -1069,7 +1073,7 @@
   {
    "id": "REQ-ARC-040",
    "source": "docs/spec/04-architecture.md",
-   "line": 442,
+   "line": 443,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -1083,7 +1087,7 @@
   {
    "id": "REQ-ARC-041",
    "source": "docs/spec/04-architecture.md",
-   "line": 443,
+   "line": 444,
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
@@ -1092,7 +1096,7 @@
   {
    "id": "REQ-ARC-042",
    "source": "docs/spec/04-architecture.md",
-   "line": 444,
+   "line": 445,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -1106,7 +1110,7 @@
   {
    "id": "REQ-ARC-043",
    "source": "docs/spec/04-architecture.md",
-   "line": 445,
+   "line": 446,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -2299,7 +2303,7 @@
   {
    "id": "REQ-CFG-001",
    "source": "docs/spec/04-architecture.md",
-   "line": 263,
+   "line": 264,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -2316,7 +2320,7 @@
   {
    "id": "REQ-CFG-002",
    "source": "docs/spec/04-architecture.md",
-   "line": 264,
+   "line": 265,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -2333,7 +2337,7 @@
   {
    "id": "REQ-CFG-003",
    "source": "docs/spec/04-architecture.md",
-   "line": 265,
+   "line": 266,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -2348,7 +2352,7 @@
   {
    "id": "REQ-CFG-004",
    "source": "docs/spec/04-architecture.md",
-   "line": 266,
+   "line": 267,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -2362,7 +2366,7 @@
   {
    "id": "REQ-CFG-005",
    "source": "docs/spec/04-architecture.md",
-   "line": 267,
+   "line": 268,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -2379,7 +2383,7 @@
   {
    "id": "REQ-CFG-006",
    "source": "docs/spec/04-architecture.md",
-   "line": 268,
+   "line": 269,
    "level": "SHOULD",
    "status": "met",
    "implementation_evidence": [
@@ -2394,7 +2398,7 @@
   {
    "id": "REQ-CFG-007",
    "source": "docs/spec/04-architecture.md",
-   "line": 269,
+   "line": 270,
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
@@ -12022,9 +12026,10 @@
     "221 workspace tests PASS; strict all-target Clippy and offline locked build checked. Actual QML COPY_TREE narrow/reduced-motion fixture copies injected captured external directory/link sources, verifies new hardlink group, literal symlinks, durable terminals and root no-clobber. 103-source legacy keep-both/report/restart/error-retry GUI regression PASS. Tree preview cap/search and report save/load tests PASS. Offscreen software renderer, not native platform/crash/performance acceptance.",
     "crates/hics-fm-ops/tests/permanent.rs covers substitution, journal capacity, cancellation, symlink, refused undo after restart and two incomplete journal prefixes. HICS_FM_SMOKE_TRASH checks the actual file and JSONL sequence.",
     "scripts/test-archive-extract.py checks op.begin/op.commit and cancellation after first created event.",
-    "scripts/test-headless-cli.py verifies a partial batch and four committed IDs against undo.jsonl. Cancellation latency not measured."
+    "scripts/test-headless-cli.py verifies a partial batch and four committed IDs against undo.jsonl. Cancellation latency not measured.",
+    "scripts/tree-trash-smoke.py: 16 cases (ru narrow reduced and en standard, keyboard and context menu, files, links, directories and selected descendants). Frozen next row, focus, exact bytes and namespace, separate ULID begin/step/commit triples and three recorded anchors compared with lstat per published root."
    ],
-   "remaining": "Local Copy To now supports regular files, prepared directory trees and literal symbolic links. Full grouped progress/report browsing/Undo/resume, merge/replace conflicts, separately selected hardlink groups, unreadable-file retained FD, special files, efficient shared ancestry policy, remote filesystem and native metadata/race/crash/power-loss/visual acceptance remain incomplete. Prior evidence describes earlier slices, not the current UI boundary."
+   "remaining": "Verify ULID, start, terminal outcome, error and checkpoint correlation for every mutation path, including remote, metadata and interrupted operations. Successful local Trash coverage alone is insufficient."
   },
   {
    "id": "REQ-OPS-004",
@@ -12046,7 +12051,7 @@
     "scripts/test-archive-extract.py checks op.begin/op.commit and cancellation after first created event.",
     "scripts/test-headless-cli.py verifies a partial batch and four committed IDs against undo.jsonl. Cancellation latency not measured."
    ],
-   "remaining": "Only mkdir/rename and single regular-file copy are journaled. Explicit limited xattr/SELinux-capability warning policy and durable CLI/GUI warning history now work; full user metadata default/security semantics, ACL degradation, owner/special bits/hardlinks, directory ACLs, copy/paste UI/clipboard, recursion, named-temp fallback, batch/priority/byte credits, live progress/conflicts/resume/Undo, rotation/retention, automatic recovery, large-history UI and native FS/power-loss/performance acceptance remain incomplete."
+   "remaining": "Measure cancellation at each stage across local filesystems including publication, failure and blocking calls. No complete evidence for the 1 s bound."
   },
   {
    "id": "REQ-OPS-005",
@@ -12641,7 +12646,8 @@
     "hics-fm-ops/tests/permissions.rs, hics-fm-vfs/tests/contracts.rs c47 and HICS_FM_SMOKE_PERMISSIONS check stale mode, replacement, cancellation, symlink, insufficient journal capacity, malformed replay, reopen and the on-disk 04755 → 04751 → 0751 → 0640 sequence.",
     "scripts/test-archive-extract.py checks op.begin/op.commit and cancellation after first created event.",
     "scripts/test-headless-cli.py verifies a partial batch and four committed IDs against undo.jsonl. Cancellation latency not measured.",
-    "inherited_descriptor_does_not_extend_journal_ownership reproduced WouldBlock with a duplicated FD before the explicit owner unlock. The regression verifies both reader and writer handoff and protection of a subsequent writer."
+    "inherited_descriptor_does_not_extend_journal_ownership reproduced WouldBlock with a duplicated FD before the explicit owner unlock. The regression verifies both reader and writer handoff and protection of a subsequent writer.",
+    "scripts/tree-trash-smoke.py: 16 cases (ru narrow reduced and en standard, keyboard and context menu, files, links, directories and selected descendants). Frozen next row, focus, exact bytes and namespace, separate ULID begin/step/commit triples and three recorded anchors compared with lstat per published root."
    ],
    "remaining": "Check storage, remote and remaining metadata mutations outside OperationEngine. Mode edits through Properties are journaled. New CLI --meta edits are not journaled for general Undo."
   },
@@ -12922,7 +12928,8 @@
    "level": "MUST",
    "status": "unassessed",
    "implementation_evidence": [],
-   "verification_evidence": []
+   "verification_evidence": [],
+   "remaining": "Historical ID missing from the specification. The old line now contains OPS-944, which has its own entry. Do not count it twice or infer a replacement."
   },
   {
    "id": "REQ-OPS-131",
@@ -15813,14 +15820,16 @@
     "Copy keep-both policy uses the existing StrongFocus checkable ToolbarButton; actual mouse and keyboard Space activation tested normal/narrow. Raw directory address falls back to canonical URI so mouse selection preserves operation bytes; full raw-name presentation/rename/a11y remains incomplete.",
     "Command palette and keyboard help now reachable from selection menu and shortcuts.",
     "ActionRegistry now has 34 built-in actions. Added cut, copy name/path, paste, move-to, properties, back/forward/up and three zoom commands. The palette checks transfer activity before dismissal and the paste handler rechecks modal state after dismissal.",
-    "Clickable breadcrumb ancestors and address edit button complement Backspace, Alt+Up and Ctrl+L. Submitting a path and choosing a crumb route through activeFileView.navigateTo."
+    "Clickable breadcrumb ancestors and address edit button complement Backspace, Alt+Up and Ctrl+L. Submitting a path and choosing a crumb route through activeFileView.navigateTo.",
+    "Ctrl+R and Ctrl+Alt+P dispatch the refresh and places actions. Ctrl+G and Ctrl+Shift+G cycle matches, Ctrl+? opens help, and Ctrl+Shift+F11 toggles fullscreen. See HicsFileManager.qml, FileView.qml and the alternate key probes in workspace-acceptance.sh."
    ],
    "verification_evidence": [
     "PATTERN, INPUT, SELECTION_CONTEXT and SELECTION_HANDOFF probes. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md.",
     "27.11.2026: 114 workspace tests PASS; combined 15 offscreen GUI probes normal and narrow/reduced-motion + warnings history PASS with HICS_FM_SMOKE_COPY_MKDIR. Actual pointer opening, invalid name without mutation, conflict Abort/preserved bytes, Unicode creation/Commit, auto-entry, copy/conflict receipts, scroll/Escape/focus and raw-byte target checks PASS. Native IME/a11y, hardware timing and native clipboard interoperability remain unverified/incomplete.",
     "scripts/test-command-palette.sh covers both opening chords and menu activation. See COMMAND_PALETTE_ACCEPTANCE.md.",
     "scripts/test-command-palette.sh covers enabled paste lookup, zoom by Enter, pointer reset and observed zoom levels in en/ru. Narrow RU and five 500-action runs passed. Does not verify every new action through both channels.",
-    "HICS_FM_SMOKE_NAV, FOCUS, SPLIT, COLUMNS and the real Weston clipboard Copy/Paste keyboard and context probes passed with breadcrumbs."
+    "HICS_FM_SMOKE_NAV, FOCUS, SPLIT, COLUMNS and the real Weston clipboard Copy/Paste keyboard and context probes passed with breadcrumbs.",
+    "scripts/tree-trash-smoke.py: 16 cases (ru narrow reduced and en standard, keyboard and context menu, files, links, directories and selected descendants). Frozen next row, focus, exact bytes and namespace, separate ULID begin/step/commit triples and three recorded anchors compared with lstat per published root."
    ],
    "remaining": "Full section 3.7 parity including tabs, new windows, redo and distinct mouse/keyboard execution tests for each action remains open."
   },
@@ -17725,9 +17734,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1155,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/name_policy.rs checks device basenames before the first dot, case-insensitively. Pinned target rules apply to rename, mkdir and new files. Batch preview checks final names per parent and disables apply on invalid proposals."
+   ],
+   "verification_evidence": [
+    "device_stems_and_extensions_are_volume_specific covers FAT and exFAT magic values, all 22 stems and four suffixes, plus POSIX/NTFS controls. Read-only fstatfs probe on mounted VFAT and local disk. No physical exFAT volume was used."
+   ]
   },
   {
    "id": "REQ-SEL-939",
@@ -19025,7 +19038,8 @@
    "implementation_evidence": [
     "scripts/check-test-suite.py now scans assert! across line breaks, distinguishes message arguments from nested commas and includes standalone test modules.",
     "[3f3fec8] ['Assertions carry their invariant where it was touched: the eleven \"nothing may be published\" checks in copy.rs now name the invariant.']",
-    "Updated 40 assertions in permanent.rs, VFS contracts, GVfs and ACL tests since 279a133. check-test-suite.py rejects per-file increases against tooling/assertion-debt.toml and preserves up to 12 bounded failure excerpts as well as the final log tail."
+    "Updated 40 assertions in permanent.rs, VFS contracts, GVfs and ACL tests since 279a133. check-test-suite.py rejects per-file increases against tooling/assertion-debt.toml and preserves up to 12 bounded failure excerpts as well as the final log tail.",
+    "Dev-only hics-fm-test-fs asserts ENOENT on the directory entry without following the last symlink. scripts/check-test-suite.py rejects ambiguous negative exists assertions. Added context to all remaining bare assertions in 22 files."
    ],
    "verification_evidence": [
     "test_assertions_distinguish_nested_commas_and_multiline_messages. The expanded lexical scan reports 1181 assert! calls without explicit context. This is a different measurement from the former line heuristic.",
@@ -19035,9 +19049,10 @@
     "Journal writer, sync and snapshot regressions now carry context in journal/tests.rs. scripts/check-test-suite.py reports 1154 remaining bare assertions in 119 files.",
     "scripts/check-test-suite.py --ci reports 1109 bare assertions in 115 files after retiring 45 across local listing, metadata and VFS batch tests.",
     "scripts/check-test-suite.py --ci counted 1039 bare assertions in 109 files after adding context to 70 checks across copy_job_tests.rs and five backend-local test modules.",
-    "report_store.rs verifies the complete localized truncation message. scripts/check-test-suite.py --ci counted 1038 bare assertions in 109 files."
+    "report_store.rs verifies the complete localized truncation message. scripts/check-test-suite.py --ci counted 1038 bare assertions in 109 files.",
+    "only_a_missing_entry_counts_as_absent exercises a dangling link, regular file, directory and ENOTDIR. scripts/test-check-test-suite.py covers the negative source gate. The tracked inventory fell from 1029 to 908."
    ],
-   "remaining": "1029 bare assertions remain in the Rust inventory. Manual assessment of actual/expected values and inputs for all frameworks is still outstanding. The per-file count cannot detect exchanges inside one file."
+   "remaining": "908 bare assertions remain in 85 Rust files. Failure context in other frameworks still needs review. The inventory is a lower bound."
   },
   {
    "id": "REQ-TEST-007",
@@ -20167,27 +20182,39 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 1591,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The release issue template is generated from QA §17.1 and validated against the selected commit by .github/workflows/release-ticket.yml."
+   ],
+   "verification_evidence": [
+    "scripts/test-release-ticket.py verifies template equality, missing/duplicate/unconfirmed items, SHA, per-filesystem skips and the Orca requirement. This tests the gate locally, not the contents of a real release report."
+   ]
   },
   {
    "id": "REQ-TEST-162",
    "source": "docs/spec/22-testing-qa.md",
    "line": 1592,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/release_ticket.py enforces the exact 30 criteria, expected thresholds and designated owners. Each item requires an evidence URL for review. docs/qa/RELEASE.md specifies the checks for ambiguous evidence."
+   ],
+   "verification_evidence": [
+    "scripts/test-release-ticket.py verifies template equality, missing/duplicate/unconfirmed items, SHA, per-filesystem skips and the Orca requirement. This tests the gate locally, not the contents of a real release report."
+   ]
   },
   {
    "id": "REQ-TEST-163",
    "source": "docs/spec/22-testing-qa.md",
    "line": 1593,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Mandatory T4 results for ext4, btrfs, xfs and tmpfs cannot be skipped in the release ticket. Optional filesystem skips require a reason."
+   ],
+   "verification_evidence": [
+    "scripts/test-release-ticket.py verifies template equality, missing/duplicate/unconfirmed items, SHA, per-filesystem skips and the Orca requirement. This tests the gate locally, not the contents of a real release report."
+   ]
   },
   {
    "id": "REQ-TEST-164",

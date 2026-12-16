@@ -60,7 +60,7 @@ async fn stale_ui_observation_is_refused_before_begin_without_moving_replacement
     assert!(std::fs::read(&journal)?.is_empty());
     assert_eq!(std::fs::read(&source)?, b"replacement");
     assert_eq!(std::fs::read(&saved)?, b"original");
-    assert!(!target.exists());
+    hics_fm_test_fs::assert_absent!(target);
     Ok(())
 }
 struct ReplaceAfterBegin {
@@ -154,6 +154,6 @@ async fn backend_rechecks_after_begin_and_logs_abort_instead_of_commit()
     assert_eq!(events[0].op, events[1].op);
     assert_eq!(std::fs::read(&source)?, b"replacement");
     assert_eq!(std::fs::read(&saved)?, b"original");
-    assert!(!target.exists());
+    hics_fm_test_fs::assert_absent!(target);
     Ok(())
 }

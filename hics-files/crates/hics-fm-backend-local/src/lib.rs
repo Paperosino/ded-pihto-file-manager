@@ -18,6 +18,8 @@ pub use inspection::{FileInspection, FileRegion, inspect_file};
 mod mkdir;
 mod move_entry;
 pub use move_entry::{MoveKind, MoveReceipt};
+mod name_policy;
+pub use name_policy::NamePolicy;
 mod namespace;
 mod permission_edit;
 pub use permission_edit::set_selected_mode;

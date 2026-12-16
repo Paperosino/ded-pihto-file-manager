@@ -194,15 +194,24 @@ mod tests {
             |s: &str| (s == "test://example").then(|| std::path::PathBuf::from("/cloud/a"));
         let folder = Path::new("/cloud/a/sub");
         assert_eq!(matching_account(&objects, folder, lookup).as_deref(), Some(path.as_str()));
-        assert!(matching_account(&objects, Path::new("/cloud/ab"), lookup).is_none());
+        assert!(
+            matching_account(&objects, Path::new("/cloud/ab"), lookup).is_none(),
+            "GOA account matching crossed a component boundary at /cloud/ab"
+        );
         objects.insert(
             ObjectPath::try_from("/org/gnome/OnlineAccounts/Accounts/b").map_err(|_| "id")?,
             view,
         );
-        assert!(matching_account(&objects, folder, lookup).is_none());
+        assert!(
+            matching_account(&objects, folder, lookup).is_none(),
+            "ambiguous GOA accounts produced a match at {folder:?}"
+        );
         let one = schedule(path.as_str()).ok_or("clock")?;
         let two = schedule(path.as_str()).ok_or("clock")?;
-        assert!(Arc::ptr_eq(&one, &two));
+        assert!(
+            Arc::ptr_eq(&one, &two),
+            "second request rebuilt the GOA snapshot instead of sharing the cached allocation"
+        );
         Ok(())
     }
 }

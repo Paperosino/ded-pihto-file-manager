@@ -50,7 +50,7 @@ async fn move_inside_one_filesystem_is_one_rename() -> TestResult {
 
     let receipt = backend.move_entry(&uri(&source)?, &uri(&target)?, context()).await?;
     assert_eq!(receipt.kind, MoveKind::Rename);
-    assert!(!source.exists(), "the source must be gone");
+    hics_fm_test_fs::assert_absent!(source, "the source must be gone");
     assert_eq!(fs::read(&target)?, b"payload");
     assert_eq!(fs::symlink_metadata(&target)?.ino(), inode_before, "rename keeps the inode");
     Ok(())
@@ -89,7 +89,7 @@ async fn move_of_a_missing_source_reports_not_found() -> TestResult {
         .err()
         .ok_or("move must fail")?;
     assert!(matches!(error, hics_fm_vfs::VfsError::NotFound { .. }), "{error}");
-    assert!(!target.exists());
+    hics_fm_test_fs::assert_absent!(target);
     Ok(())
 }
 
@@ -131,7 +131,10 @@ async fn move_across_filesystems_copies_verifies_and_retains_source() -> TestRes
         "different device must explicitly retain source"
     );
     assert_eq!(fs::read(&source)?, body, "source is retained, never deleted");
-    assert!(receipt.captured_identity.is_some());
+    assert!(
+        receipt.captured_identity.is_some(),
+        "EXDEV retained {source:?} without a captured identity for review"
+    );
     assert_eq!(receipt.captured_kind, Some(hics_fm_vfs::EntryKind::File));
     assert_eq!(fs::read(&target)?, body, "the copy must be byte-identical");
     Ok(())
@@ -157,7 +160,7 @@ async fn move_of_non_empty_directory_across_filesystems_is_refused() -> TestResu
         .ok_or("must refuse a non-empty directory across filesystems")?;
     assert!(matches!(error, hics_fm_vfs::VfsError::Unsupported { .. }), "{error}");
     assert!(source.join("inner.txt").exists(), "the source tree must be untouched");
-    assert!(!target.exists(), "nothing may be created at the target");
+    hics_fm_test_fs::assert_absent!(target, "nothing may be created at the target");
     Ok(())
 }
 
@@ -198,8 +201,11 @@ async fn refusal_of_a_directory_creates_nothing_at_the_target() -> TestResult {
         backend.move_entry(&uri(&source)?, &uri(&target)?, context()).await.is_err(),
         "must refuse"
     );
-    assert!(!target.exists(), "the refusal must happen before mkdir");
-    assert!(source.join("inner.txt").exists());
+    hics_fm_test_fs::assert_absent!(target, "the refusal must happen before mkdir");
+    assert!(
+        source.join("inner.txt").exists(),
+        "refused directory move lost inner.txt under {source:?}"
+    );
     Ok(())
 }
 
@@ -250,7 +256,7 @@ async fn move_of_non_empty_directory_across_filesystems_is_refused_without_chang
         "the caller needs the exact code to fall back to a tree move, got {error:?}"
     );
     // Refusal must happen before anything is written: no partial destination, intact source.
-    assert!(!target.exists(), "the refusal must not create the destination");
+    hics_fm_test_fs::assert_absent!(target, "the refusal must not create the destination");
     assert_eq!(fs::read(source.join("nested/b.txt"))?, b"b");
     assert_eq!(fs::read(source.join("nested/deeper/c.bin"))?.len(), 4096);
     Ok(())
@@ -292,6 +298,6 @@ async fn move_to_a_full_filesystem_is_refused_before_copying() -> TestResult {
     let message = error.to_string();
     assert!(message.contains("недостаточно места"), "expected the space refusal, got: {message}");
     assert!(source.exists(), "the source must be untouched");
-    assert!(!target.exists(), "nothing may be created at the destination");
+    hics_fm_test_fs::assert_absent!(target, "nothing may be created at the destination");
     Ok(())
 }

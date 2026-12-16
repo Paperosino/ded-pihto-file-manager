@@ -430,13 +430,13 @@ mod move_tests {
             .is_err()
         );
         assert_eq!(fs::read(&source)?, b"replacement must stay");
-        assert!(!target.exists());
+        hics_fm_test_fs::assert_absent!(target);
         let current = observed(&source_uri).await?;
         assert!(matches!(
             move_entry_with_engine(&engine, source_uri, target_uri, current, context()).await?,
             MoveResult::Renamed
         ));
-        assert!(!source.exists());
+        hics_fm_test_fs::assert_absent!(source);
         assert_eq!(fs::read(target)?, b"replacement must stay");
         assert!(engine.recovery_entries().await?.is_empty());
         Ok(())

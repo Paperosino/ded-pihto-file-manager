@@ -314,7 +314,10 @@ mod tests {
         store.record(p, "", &listing)?;
         for f in [store.dir.join("connections.toml"), path.clone()] {
             let data = fs::read(&f).map_err(|_| "saved")?;
-            assert!(!String::from_utf8_lossy(&data).contains("NOT-STORED"));
+            assert!(
+                !String::from_utf8_lossy(&data).contains("NOT-STORED"),
+                "place storage serialized the forbidden credential sentinel"
+            );
             assert_eq!(fs::metadata(f).map_err(|_| "metadata")?.mode() & 0o777, 0o600);
         }
         drop(store);
@@ -331,8 +334,11 @@ mod tests {
         assert_eq!(store.action("snapshot", &format!("{id}/sub-0")), Err("noSnapshot"));
         assert_eq!(store.action("snapshot", &id)?["offline"]["path"], "sub-11");
         store.action("removePlace", &id)?;
-        assert!(!path.exists());
-        assert!(store.book()?.connection.is_empty());
+        hics_fm_test_fs::assert_absent!(path);
+        assert!(
+            store.book()?.connection.is_empty(),
+            "removePlace left a connection after deleting snapshot {id:?}"
+        );
         Ok(())
     }
     #[test]
@@ -350,7 +356,7 @@ mod tests {
         for invalid in [b"HICS-LIST\x00".as_slice(), HEADER, b"bad"] {
             atomic(&path, invalid)?;
             assert_eq!(store.load(&p).err(), Some("noSnapshot"));
-            assert!(!path.exists());
+            hics_fm_test_fs::assert_absent!(path);
         }
         let rows = vec![json!({"label":"a","folder":false}); MAX_ITEMS];
         store.record(&p, "", &json!({"items":rows}))?;
@@ -358,11 +364,11 @@ mod tests {
         let f = fs::OpenOptions::new().write(true).open(&path).map_err(|_| "open")?;
         f.set_len(BUDGET as u64 + 1).map_err(|_| "limit")?;
         assert_eq!(store.load(&p).err(), Some("noSnapshot"));
-        assert!(!path.exists());
+        hics_fm_test_fs::assert_absent!(path);
         let mut rows = rows;
         rows.push(json!({"label":"b","folder":false}));
         store.record(&p, "", &json!({"items":rows}))?;
-        assert!(!path.exists());
+        hics_fm_test_fs::assert_absent!(path);
         Ok(())
     }
 }

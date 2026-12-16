@@ -2418,6 +2418,12 @@ FocusScope {
             return
         }
         if (typeInput.inputMethodComposing && event.key !== Qt.Key_Escape) { event.accepted = false; return }
+        if (event.key === Qt.Key_G && typeInput.text.length && !root.externalModalOpen
+                && (event.modifiers === Qt.ControlModifier || event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier))) {
+            if (!event.isAutoRepeat) root.searchPrefix(false, true, !!(event.modifiers & Qt.ShiftModifier))
+            event.accepted = true
+            return
+        }
         if (root.vimKey(event)) { event.accepted = true; return }
         if (event.key === Qt.Key_S && event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier)
                 && !root.externalModalOpen) {

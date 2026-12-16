@@ -292,7 +292,7 @@ async fn source_replacement_after_begin_aborts_without_publication() -> TestResu
         ),
         "a source replaced after begin must fail SourceChanged, not copy the substitute"
     );
-    assert!(!target.exists(), "an aborted copy must not publish a target");
+    hics_fm_test_fs::assert_absent!(target, "an aborted copy must not publish a target");
     assert_eq!(std::fs::read(source)?, b"substitute");
     let rows = events(&path)?;
     assert_eq!(rows.len(), 2, "a refused copy journals begin and abort only: {rows:?}");
@@ -334,7 +334,7 @@ async fn postpublication_sync_error_is_uncertain_even_for_usually_definite_errno
         ),
         "an unresolved copy must block new mutations"
     );
-    assert!(!untouched.exists(), "the blocked mutation must not publish");
+    hics_fm_test_fs::assert_absent!(untouched, "the blocked mutation must not publish");
     drop(engine);
     assert!(
         matches!(
@@ -455,7 +455,7 @@ async fn copy_preconditions_capacity_and_cancel_do_not_publish() -> TestResult {
         "an expected_source from another inode must be refused before any write"
     );
     assert!(events(&path)?.is_empty(), "a refused copy must journal nothing");
-    assert!(!target.exists(), "a refused copy must not publish");
+    hics_fm_test_fs::assert_absent!(target, "a refused copy must not publish");
     drop(engine);
     let limits = Limits { events: 2, ..Limits::default() };
     let engine = OperationEngine::open(path.clone(), Arc::new(LocalBackend), limits).await?;
@@ -467,7 +467,7 @@ async fn copy_preconditions_capacity_and_cancel_do_not_publish() -> TestResult {
         "a two-event journal cannot hold begin, step-done and commit, so it must refuse"
     );
     assert!(events(&path)?.is_empty(), "the over-capacity copy must journal nothing");
-    assert!(!target.exists(), "the over-capacity copy must not publish");
+    hics_fm_test_fs::assert_absent!(target, "the over-capacity copy must not publish");
     Ok(())
 }
 

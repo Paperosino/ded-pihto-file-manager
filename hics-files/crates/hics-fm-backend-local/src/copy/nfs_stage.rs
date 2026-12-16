@@ -89,7 +89,10 @@ mod tests {
         let folder = work.path().join(&stage.label);
         drop(file);
         drop(stage);
-        assert!(!folder.exists(), "NFS staging directory survived cleanup: {folder:?}");
+        hics_fm_test_fs::assert_absent!(
+            folder,
+            "NFS staging directory survived cleanup: {folder:?}"
+        );
         Ok(())
     }
 }

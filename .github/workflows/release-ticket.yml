@@ -1,0 +1,29 @@
+name: HICS Files release ticket
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Номер тикета приёмки для выбранного коммита
+        type: string
+        required: true
+permissions:
+  contents: read
+  issues: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate release evidence for the selected SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ inputs.issue }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]]
+          gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json body --jq .body |
+            python3 -B hics-files/scripts/release_ticket.py --commit "$GITHUB_SHA"

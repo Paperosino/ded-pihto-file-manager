@@ -2884,6 +2884,14 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Отчёт превышает лимит 64 МиБ; предыдущий файл не изменён.</translation>
         </message>
         <message>
+            <source>This name is reserved by the file system.</source>
+            <translation>Это имя зарезервировано файловой системой.</translation>
+        </message>
+        <message>
+            <source>This character is not allowed on this file system.</source>
+            <translation>Этот символ недопустим в этой файловой системе.</translation>
+        </message>
+        <message>
             <source>Use a private directory for reports, not a symbolic link. The existing file is unchanged.</source>
             <translation>Для отчётов нужна обычная приватная папка, а не ссылка. Существующий файл не изменён.</translation>
         </message>
@@ -5254,6 +5262,14 @@ Details: %2</source>
         <message>
             <source>Use a range from 1 to the last character, for example {name:1-3}.</source>
             <translation>Укажите диапазон от 1 до последнего символа, например {name:1-3}.</translation>
+        </message>
+        <message>
+            <source>This name is reserved by the file system.</source>
+            <translation>Это имя зарезервировано файловой системой.</translation>
+        </message>
+        <message>
+            <source>This character is not allowed on this file system.</source>
+            <translation>Этот символ недопустим в этой файловой системе.</translation>
         </message>
         <message>
             <source>Use a counter width from 1 to 128, for example {n:03}.</source>

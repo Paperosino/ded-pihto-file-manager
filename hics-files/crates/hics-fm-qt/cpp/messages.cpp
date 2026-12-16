@@ -70,6 +70,8 @@ QString hics_message(const QString& code, const QString& arguments)
 
     //: %1 is a technical diagnostic; the user-facing explanation is translated.
     if (key == QLatin1String("batch_undo_changed")) return tr("Cannot undo the rename because this item changed: %1").arg(parts.value(0));
+    if (key == QLatin1String("rename.reserved_device")) return tr("This name is reserved by the file system.");
+    if (key == QLatin1String("rename.forbidden_character")) return tr("This character is not allowed on this file system.");
     if (key == QLatin1String("rename.regex_invalid")) return tr("Check the regular expression and its complexity.");
     if (key == QLatin1String("rename.spec_limit")) return tr("The rename rules exceed the size limit.");
     if (key == QLatin1String("rename.duplicate_source")) return tr("The same item was selected twice.");

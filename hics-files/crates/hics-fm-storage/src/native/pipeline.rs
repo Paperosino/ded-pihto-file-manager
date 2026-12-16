@@ -252,7 +252,10 @@ fn read_limits_respect_framing_and_server_ceiling() {
     assert_eq!(chunk_size(261120, 262144, 277), Ok(98304));
     assert_eq!(chunk_size(16384, 0, 9), Ok(16384));
     assert_eq!(chunk_size(32768, 1024, 9), Ok(1015));
-    assert!(chunk_size(4096, 9, 9).is_err());
+    assert!(
+        chunk_size(4096, 9, 9).is_err(),
+        "4096-byte chunk accepted a 9-byte packet limit with 9 bytes of overhead"
+    );
     assert_eq!(chunk_size(262144, 32768, 277), Ok(32491));
 }
 
@@ -281,7 +284,10 @@ fn requests_are_in_flight_and_reordered_before_delivery() -> std::io::Result<()>
                     replies.push((id, u8::try_from(pos).map_err(std::io::Error::other)?));
                 }
                 // All immediately available requests have been polled.
-                assert!(server.read_u8().now_or_never().is_none());
+                assert!(
+                    server.read_u8().now_or_never().is_none(),
+                    "pipeline sent an extra request before receiving an outstanding reply"
+                );
                 for (id, value) in replies.into_iter().rev() {
                     server.write_u32(10).await?;
                     server.write_u8(103).await?;

@@ -58,7 +58,7 @@ fn cli_does_not_create_missing_or_repair_corrupt_logs() -> Result<(), Box<dyn st
     let root = tempfile::tempdir()?;
     let missing = root.path().join("missing.jsonl");
     assert!(!cli(&missing).output()?.status.success());
-    assert!(!missing.exists());
+    hics_fm_test_fs::assert_absent!(missing);
     let path = root.path().join("undo.jsonl");
     drop(Journal::open(&path, Limits::default())?);
     fs::write(&path, b"{broken}\n")?;

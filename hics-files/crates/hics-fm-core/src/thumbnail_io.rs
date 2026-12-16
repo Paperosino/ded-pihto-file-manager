@@ -354,7 +354,7 @@ mod tests {
         symlink(&outside, &base)?;
         dir.write(OsStr::new("entry"), b"original")?;
         assert_eq!(stdfs::read(pinned.join("entry"))?, b"original");
-        assert!(!outside.join("entry").exists());
+        hics_fm_test_fs::assert_absent!(outside.join("entry"));
         assert!(CacheDir::open(&base, &[], true).is_err());
         Ok(())
     }
@@ -409,7 +409,7 @@ mod tests {
             Ok(())
         });
         assert!(result.is_err());
-        assert!(!root.path().join("entry").exists());
+        hics_fm_test_fs::assert_absent!(root.path().join("entry"));
         symlink(&victim, root.path().join("entry"))?;
         assert!(
             dir.write(OsStr::new("entry"), b"cached")
@@ -429,7 +429,7 @@ mod tests {
         let dir = directory(root.path())?;
         let result = dir.write_observed(OsStr::new("entry.png"), b"complete", |temp| {
             assert_eq!(stdfs::read(root.path().join(temp))?, b"complete");
-            assert!(!root.path().join("entry.png").exists());
+            hics_fm_test_fs::assert_absent!(root.path().join("entry.png"));
             Err(io::Error::other("injected before publish"))
         });
         assert!(result.is_err_and(|e| e.to_string() == "injected before publish"));

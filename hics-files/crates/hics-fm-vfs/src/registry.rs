@@ -87,16 +87,19 @@ pub fn transfer_uri(input: &str) -> Result<hics_fm_core::Uri, VfsError> {
 #[test]
 fn transfer_boundary_rejects_virtual_writes_before_path_resolution() -> Result<(), VfsError> {
     for input in ["computer:///", "COMPUTER:///x", "computer:/target"] {
-        assert!(matches!(
-            transfer_uri(input),
-            Err(VfsError::Unsupported { scheme: "computer", .. })
-        ));
+        assert!(
+            matches!(transfer_uri(input), Err(VfsError::Unsupported { scheme: "computer", .. })),
+            "computer destination {input:?} was not rejected as unsupported"
+        );
     }
     for input in ["trash:///files/name", "TRASH:///%66iles/name", "trash:/files/../files/name"] {
-        assert!(matches!(transfer_uri(input), Err(VfsError::Unsupported { scheme: "trash", .. })));
+        assert!(
+            matches!(transfer_uri(input), Err(VfsError::Unsupported { scheme: "trash", .. })),
+            "trash destination {input:?} was not rejected as unsupported"
+        );
     }
     for input in ["relative", "/absolute", "file://evil/path"] {
-        assert!(transfer_uri(input).is_err());
+        assert!(transfer_uri(input).is_err(), "noncanonical transfer URI {input:?} was accepted");
     }
     assert_eq!(transfer_uri("file:///data/%FF")?.local_bytes(), b"/data/\xff");
     Ok(())

@@ -170,7 +170,10 @@ fn share_and_file_names_are_validated_before_connect() {
     for invalid in
         ["a:b", "a?", "x*", "a|b", "a<", "a>", "a\"", "..", "x.", "x ", "a/b", "a\\b", "a\n"]
     {
-        assert!(!valid_component(invalid));
+        assert!(!valid_component(invalid), "accepted invalid SMB component {invalid:?}");
     }
-    assert!(valid_component("Папка & 2026"));
+    assert!(
+        valid_component("Папка & 2026"),
+        "rejected a legal Cyrillic SMB component with spaces and ampersand"
+    );
 }

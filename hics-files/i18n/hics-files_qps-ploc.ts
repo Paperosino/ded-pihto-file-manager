@@ -2884,6 +2884,14 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéṕóŕţ éẋĉééđš 64 MíƁ. Ţĥé ṕŕéṽíóúš ƒíĺé íš úńĉĥáńĝéđ.····················</translation>
         </message>
         <message>
+            <source>This name is reserved by the file system.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ńámé íš ŕéšéŕṽéđ ƀý ţĥé ƒíĺé šýšţém.··············</translation>
+        </message>
+        <message>
+            <source>This character is not allowed on this file system.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ĉĥáŕáĉţéŕ íš ńóţ áĺĺóŵéđ óń ţĥíš ƒíĺé šýšţém.·················</translation>
+        </message>
+        <message>
             <source>Use a private directory for reports, not a symbolic link. The existing file is unchanged.</source>
             <translation>Ĥíĉš Fíĺéš: Úšé á ṕŕíṽáţé đíŕéĉţóŕý ƒóŕ ŕéṕóŕţš, ńóţ á šýmƀóĺíĉ ĺíńķ. Ţĥé éẋíšţíńĝ ƒíĺé íš úńĉĥáńĝéđ.·······························</translation>
         </message>
@@ -5254,6 +5262,14 @@ Details: %2</source>
         <message>
             <source>Use a range from 1 to the last character, for example {name:1-3}.</source>
             <translation>Ĥíĉš Fíĺéš: Úšé á ŕáńĝé ƒŕóm 1 ţó ţĥé ĺášţ ĉĥáŕáĉţéŕ, ƒóŕ éẋámṕĺé {ńámé:1-3}.······················</translation>
+        </message>
+        <message>
+            <source>This name is reserved by the file system.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ńámé íš ŕéšéŕṽéđ ƀý ţĥé ƒíĺé šýšţém.··············</translation>
+        </message>
+        <message>
+            <source>This character is not allowed on this file system.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ĉĥáŕáĉţéŕ íš ńóţ áĺĺóŵéđ óń ţĥíš ƒíĺé šýšţém.·················</translation>
         </message>
         <message>
             <source>Use a counter width from 1 to 128, for example {n:03}.</source>

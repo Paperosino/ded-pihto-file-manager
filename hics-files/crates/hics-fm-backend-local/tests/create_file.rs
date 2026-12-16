@@ -81,13 +81,14 @@ async fn exclusive_empty_file_raw_bytes_permissions_conflicts_and_preconditions(
         LocalBackend.create_file_checked(&uri(&absent)?, 0o4666, expected, context()).await,
         Err(VfsError::InvalidInput(_))
     ));
-    assert!(!absent.exists());
+    hics_fm_test_fs::assert_absent!(absent);
     fs::rename(&parent, root.path().join("old"))?;
     fs::create_dir(&parent)?;
     assert!(matches!(
         LocalBackend.create_file_checked(&uri(&absent)?, 0o666, expected, context()).await,
         Err(VfsError::DestinationChanged { .. })
     ));
-    assert!(!absent.exists() && !root.path().join("old/absent").exists());
+    hics_fm_test_fs::assert_absent!(absent);
+    hics_fm_test_fs::assert_absent!(root.path().join("old/absent"));
     Ok(())
 }

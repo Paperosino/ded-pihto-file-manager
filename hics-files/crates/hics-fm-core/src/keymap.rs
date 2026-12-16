@@ -247,7 +247,11 @@ pub const DEFAULT_BINDINGS: &[Binding] = &[
         alternative: Some(Chord::new("Ctrl+K")),
     },
     Binding { command: Command::Filter, primary: Chord::new("Ctrl+F"), alternative: None },
-    Binding { command: Command::Refresh, primary: Chord::new("F5"), alternative: None },
+    Binding {
+        command: Command::Refresh,
+        primary: Chord::new("F5"),
+        alternative: Some(Chord::new("Ctrl+R")),
+    },
     Binding {
         command: Command::GoUp,
         primary: Chord::new("Alt+Up"),

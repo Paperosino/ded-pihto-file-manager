@@ -158,7 +158,11 @@ mod tests {
     #[test]
     fn large_pdf_has_a_page_budget_and_honours_cancellation() -> Result<()> {
         let pdf = pdf_pages(500)?;
-        assert!(extract("pdf", &pdf, &|| true).is_none());
+        assert!(
+            extract("pdf", &pdf, &|| true).is_none(),
+            "cancelled PDF extraction returned content for {} input bytes",
+            pdf.len()
+        );
         let text = extract("pdf", &pdf, &|| false).ok_or("missing pdf text")?;
         assert_eq!(text.matches("findable").count(), 200);
         Ok(())
@@ -226,9 +230,15 @@ mod tests {
         let result = query("content:findable")?;
         let rows = result["rows"].as_array().ok_or("missing rows")?;
         assert_eq!(rows.len(), 7, "{rows:?}");
-        assert!(rows.iter().all(|r| r["name"].as_str().is_some_and(|s| s.starts_with("sample."))));
+        assert!(
+            rows.iter().all(|r| r["name"].as_str().is_some_and(|s| s.starts_with("sample."))),
+            "index result included a name outside the sample corpus: {rows:?}"
+        );
         assert_eq!(query("content:internalonly")?["rows"], serde_json::json!([]));
-        assert!(extract("pdf", &pdf()?, &|| true).is_none());
+        assert!(
+            extract("pdf", &pdf()?, &|| true).is_none(),
+            "pre-cancelled generated PDF must not return extracted content"
+        );
         Ok(())
     }
 }

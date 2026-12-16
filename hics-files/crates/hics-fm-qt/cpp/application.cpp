@@ -1248,7 +1248,12 @@ void SmokeProbe::check() {
         auto find=[&](const QString& suffix) {for (int i=0;i<projection->rowCount();++i) if(projection->data(projection->index(i,0),projection->roleNames().key("entryUri")).toString().endsWith(suffix)) return i;return -1;};
         auto identity=[&](int row) {return projection->data(projection->index(row,0),projection->roleNames().key("entryId")).toString();};
         auto rowFor=[&](const QString& id) {int row=-1;QMetaObject::invokeMethod(model,"rowForIdentity",Q_RETURN_ARG(int,row),Q_ARG(QString,id));return row;};
-        auto key=[&](int code) {QKeyEvent event(QEvent::KeyPress,code,Qt::NoModifier);QCoreApplication::sendEvent(window,&event);};
+        auto key = [&](int code, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+            QKeyEvent press(QEvent::KeyPress, code, modifiers);
+            QCoreApplication::sendEvent(window, &press);
+            QKeyEvent release(QEvent::KeyRelease, code, modifiers);
+            QCoreApplication::sendEvent(window, &release);
+        };
         auto frame=[&](int next) {m_refreshStage=19;m_refreshGrab=window->contentItem()->grabToImage();connect(m_refreshGrab.data(),&QQuickItemGrabResult::ready,this,[this,next]{if(!m_refreshGrab->saveToFile(m_output+".refresh-"+QString::number(next)+".png")){QCoreApplication::exit(325);return;}m_refreshGrab.clear();m_refreshStage=next;check();});};
         auto click=[&](const char* name) {auto* item=root->findChild<QQuickItem*>(name);if(!item || !item->isEnabled()) return false;const auto p=item->mapToScene(QPointF(item->width()/2,item->height()/2));QMouseEvent press(QEvent::MouseButtonPress,p,p,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QMouseEvent release(QEvent::MouseButtonRelease,p,p,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);return true;};
         if (!m_refreshStage) {
@@ -1302,7 +1307,16 @@ void SmokeProbe::check() {
             }
             QFile added(QDir::homePath()+"/!inserted.txt");if(!added.open(QIODevice::WriteOnly|QIODevice::NewOnly) || added.write("inserted")!=8 || !QFile::remove(QDir::homePath()+"/item-0090.txt")) {QCoreApplication::exit(315);return;}added.close();
             m_refreshStage=4;m_watchExpected=m_watchApplied+1;
-            if(!watchProbe){key(Qt::Key_F5);QMetaObject::invokeMethod(model,"refresh");QMetaObject::invokeMethod(model,"refresh");}return;
+            if (!watchProbe) {
+                if (qEnvironmentVariableIsSet("HICS_FM_TEST_ALT_KEYS")) {
+                    key(Qt::Key_R, Qt::ControlModifier);
+                } else {
+                    key(Qt::Key_F5);
+                    QMetaObject::invokeMethod(model, "refresh");
+                    QMetaObject::invokeMethod(model, "refresh");
+                }
+            }
+            return;
         }
         if (m_refreshStage == 90) {
             if (model->property("sorting").toBool()) return;
@@ -4605,12 +4619,16 @@ void SmokeProbe::check() {
             if (!m_typeAheadReversePending) {
                 if(cursor!=2 || match!="file10.txt") return;
                 m_typeAheadReversePending=true;
-                key(Qt::Key_F3,Qt::ShiftModifier);QMetaObject::invokeMethod(model,"refresh");return;
+                if (qEnvironmentVariableIsSet("HICS_FM_TEST_ALT_KEYS")) key(Qt::Key_G, Qt::ControlModifier | Qt::ShiftModifier);
+                else key(Qt::Key_F3,Qt::ShiftModifier);
+                QMetaObject::invokeMethod(model,"refresh");return;
             }
             if (!m_typeAheadReverseChecked) {
                 if(cursor!=1 || match!="file2.txt") return;
                 m_typeAheadReverseChecked=true;
-                key(Qt::Key_F3);QMetaObject::invokeMethod(model,"refresh");return;
+                if (qEnvironmentVariableIsSet("HICS_FM_TEST_ALT_KEYS")) key(Qt::Key_G, Qt::ControlModifier);
+                else key(Qt::Key_F3);
+                QMetaObject::invokeMethod(model,"refresh");return;
             }
             if (cursor!=2 || match!="file10.txt") return;
             m_typeAheadStage=3;

@@ -11,7 +11,7 @@ Checks
 * `met` requires both implementation and verification evidence — a claim without a test
   or a proven artifact is rejected;
 * a requirement id appears once;
-* evidence lines that cite a test name refer to a test that exists in the workspace.
+* source anchors resolve to that exact ID and every numbered table row is inventoried.
 
 Usage: python3 scripts/check-requirements.py [path]
 Exit: 0 ok, 1 violations, 2 usage.
@@ -20,27 +20,25 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 STATUSES = {"unassessed", "partial", "met", "not-applicable", "blocked"}
-REQUIRED_FIELDS = {"id", "source", "level", "status"}
-# `test_name` in parentheses is the convention used for citing a test.
-TEST_REF = re.compile(r"\b([a-z0-9_]{8,})\b(?=[^\n]*test|\))")
+REQUIRED_FIELDS = {"id", "source", "line", "level", "status"}
+TABLE_ID = re.compile(r"^\|\s*`?(REQ-[A-Z0-9]+-[0-9]{3})\b", re.M)
 
 
-def workspace_test_names(root: Path) -> set[str]:
-    """Every `fn name` declared in a tests module or a tests/ file."""
-    names: set[str] = set()
-    for path in root.glob("crates/*/tests/*.rs"):
-        names.update(re.findall(r"fn ([a-z0-9_]+)\s*\(", path.read_text(encoding="utf-8")))
-    for path in root.glob("crates/*/src/**/*.rs"):
-        text = path.read_text(encoding="utf-8")
-        if "#[cfg(test)]" not in text:
-            continue
-        names.update(re.findall(r"fn ([a-z0-9_]+)\s*\(", text))
-    return names
+def check_anchor(entry, sources):
+    rid = entry["id"]
+    lines = sources.get(entry["source"])
+    if lines is None:
+        return f"{rid}: missing specification file {entry['source']!r}"
+    index = entry["line"]
+    if type(index) is not int or not 1 <= index <= len(lines):
+        return f"{rid}: invalid source line {index!r}"
+    if not re.search(rf"\b{re.escape(rid)}\b", lines[index - 1]):
+        return f"{rid}: stale anchor {entry['source']}:{index}"
+    return None
 
 
 def main(argv: list[str]) -> int:
@@ -64,6 +62,9 @@ def main(argv: list[str]) -> int:
         problems.append("requirements must be a non-empty list")
         requirements = []
 
+    sources = {p.relative_to(root).as_posix(): p.read_text().splitlines()
+               for p in (root / "docs/spec").glob("*.md")}
+    table_ids = {rid for lines in sources.values() for rid in TABLE_ID.findall("\n".join(lines))}
     seen: set[str] = set()
     for entry in requirements:
         missing = REQUIRED_FIELDS - set(entry)
@@ -75,6 +76,12 @@ def main(argv: list[str]) -> int:
             problems.append(f"{rid}: duplicate id")
         seen.add(rid)
         status = entry["status"]
+        if error := check_anchor(entry, sources):
+            if (rid == "REQ-OPS-130" and status == "unassessed" and rid not in table_ids
+                    and entry.get("remaining") and entry["source"] in sources):
+                print(f"WARNING {error}, retained as unresolved historical ID")
+            else:
+                problems.append(error)
         if status not in STATUSES:
             problems.append(f"{rid}: unknown status {status!r}")
         if status == "met":
@@ -82,6 +89,7 @@ def main(argv: list[str]) -> int:
                 if not entry.get(field):
                     problems.append(f"{rid}: status met requires {field}")
 
+    problems.extend(f"{rid}: missing requirement" for rid in sorted(table_ids - seen))
     if problems:
         print("check-requirements: violations\n" + "\n".join(problems[:40]))
         return 1

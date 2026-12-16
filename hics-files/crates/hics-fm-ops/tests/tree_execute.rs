@@ -102,7 +102,7 @@ async fn invalid_order_self_target_and_existing_target_publish_nothing()
         .err()
         .ok_or("self copy accepted")?;
     assert!(error.completed.is_empty());
-    assert!(!source.join("nested").exists());
+    hics_fm_test_fs::assert_absent!(source.join("nested"));
     let existing = root.path().join("existing");
     std::fs::create_dir(&existing)?;
     std::fs::write(existing.join("victim"), b"untouched")?;
@@ -122,7 +122,7 @@ async fn invalid_order_self_target_and_existing_target_publish_nothing()
         .err()
         .ok_or("cancel accepted")?;
     assert!(failure.completed.is_empty());
-    assert!(!cancelled_target.exists());
+    hics_fm_test_fs::assert_absent!(cancelled_target);
     plan.steps.insert(0, TreeStep::FinalizeDirectory(0));
     let error = engine
         .copy_tree(
@@ -136,7 +136,7 @@ async fn invalid_order_self_target_and_existing_target_publish_nothing()
         .err()
         .ok_or("invalid order accepted")?;
     assert!(error.completed.is_empty());
-    assert!(!root.path().join("invalid").exists());
+    hics_fm_test_fs::assert_absent!(root.path().join("invalid"));
     Ok(())
 }
 #[tokio::test]
@@ -170,7 +170,7 @@ async fn source_replacement_stops_after_root_without_rollback()
         .ok_or("replacement accepted")?;
     assert_eq!(failure.completed.len(), 1);
     assert!(target.is_dir());
-    assert!(!target.join("file").exists());
+    hics_fm_test_fs::assert_absent!(target.join("file"));
     assert_eq!(std::fs::read(source.join("file"))?, b"victim");
     Ok(())
 }

@@ -131,7 +131,7 @@ async fn copied_group_uses_one_new_inode_and_persists_exact_hardlink_intent()
         Err(OperationError::Backend(VfsError::SourceChanged { .. }))
     ));
     assert_eq!(events(&journal)?.len(), before);
-    assert!(!parent.join("refused").exists());
+    hics_fm_test_fs::assert_absent!(parent.join("refused"));
     drop(engine);
     let journal = Journal::open(&journal, Limits::default())?;
     assert_eq!(journal.unresolved().count(), 0);
@@ -259,7 +259,7 @@ async fn hardlink_postpublication_errors_are_pending_late_cancel_commits_and_uns
                     result,
                     Err(OperationError::Backend(VfsError::Unsupported { .. }))
                 ));
-                assert!(!target.exists());
+                hics_fm_test_fs::assert_absent!(target);
                 assert!(matches!(rows.last().ok_or("abort")?.kind, EventKind::Abort { .. }));
             },
         }

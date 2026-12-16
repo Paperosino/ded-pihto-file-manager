@@ -277,10 +277,10 @@ fn snapshot_history_is_read_only_preserves_torn_bytes_and_never_creates_missing_
     assert_eq!(after.mode() & 0o777, 0o400);
     let missing = root.path().join("missing.jsonl");
     assert!(inspect_retained_source_file(&missing, Limits::default(), 0, 200).is_err());
-    assert!(!missing.exists());
+    hics_fm_test_fs::assert_absent!(missing);
     let missing_parent = root.path().join("missing-parent/undo.jsonl");
     assert!(inspect_retained_source_file(&missing_parent, Limits::default(), 0, 200).is_err());
-    assert!(!root.path().join("missing-parent").exists());
+    hics_fm_test_fs::assert_absent!(root.path().join("missing-parent"));
     Ok(())
 }
 
@@ -503,7 +503,7 @@ async fn correlated_unknown_restore_survives_reopen_and_blocks_duplicate_attempt
             .await,
         Err(OperationError::RecoveryRequired)
     ));
-    assert!(!root.path().join("unknown-must-not-unpause").exists());
+    hics_fm_test_fs::assert_absent!(root.path().join("unknown-must-not-unpause"));
     assert!(engine.drain(std::time::Duration::from_secs(2)).await);
     drop(engine);
     // Existing open contract deliberately refuses pending history after restart.
@@ -704,7 +704,7 @@ async fn explicit_recovery_open_restores_real_retained_tree_after_restart_and_bl
         })
         .await
         .map_err(|e| e.to_string())?;
-    assert!(!source_path.exists());
+    hics_fm_test_fs::assert_absent!(source_path);
     engine.acknowledge_reviewed(original, context()).await?;
     assert!(engine.drain(std::time::Duration::from_secs(2)).await);
     drop(engine);
@@ -789,7 +789,7 @@ async fn explicit_recovery_open_never_creates_missing_paths_or_repairs_torn_tail
             .await
             .is_err()
     );
-    assert!(!root.path().join("missing-parent").exists());
+    hics_fm_test_fs::assert_absent!(root.path().join("missing-parent"));
     let path = root.path().join("journal.jsonl");
     drop(crate::Journal::open(&path, Limits::default())?);
     fs::OpenOptions::new().append(true).open(&path)?.write_all(b"{\"torn\":")?;
@@ -885,7 +885,7 @@ async fn pending_recovery_open_keeps_ordinary_work_blocked() -> TestResult {
             .await,
         Err(OperationError::RecoveryRequired)
     ));
-    assert!(!root.path().join("must-not-create").exists());
+    hics_fm_test_fs::assert_absent!(root.path().join("must-not-create"));
     assert_eq!(recovered.recovery_report().await?.pending.len(), 1);
     Ok(())
 }

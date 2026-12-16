@@ -193,6 +193,8 @@ Dialog {
     }
     function describeIssue(reason) {
         switch (reason) {
+        case "rename.reserved_device": return qsTr("This name is reserved by the file system.")
+        case "rename.forbidden_character": return qsTr("This character is not allowed on this file system.")
         case "rename.invalid_range": return qsTr("Use a range from 1 to the last character, for example {name:1-3}.")
         case "rename.invalid_width": return qsTr("Use a counter width from 1 to 128, for example {n:03}.")
         case "rename.unclosed_token":

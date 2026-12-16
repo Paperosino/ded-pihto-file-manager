@@ -76,7 +76,7 @@ async fn existing_regular_and_dangling_symlink_are_preserved() -> TestResult {
             .is_err()
     );
     assert_eq!(std::fs::read_link(target)?, absent);
-    assert!(!absent.exists());
+    hics_fm_test_fs::assert_absent!(absent);
     assert_eq!(std::fs::read_dir(root.path())?.count(), 2);
     Ok(())
 }
@@ -176,7 +176,7 @@ async fn cancel_deadline_invalid_acl_policy_and_special_sources_leave_no_target(
             .await,
         Err(VfsError::Unsupported { .. })
     ));
-    assert!(!target.exists());
+    hics_fm_test_fs::assert_absent!(target);
     assert_eq!(std::fs::read(source)?, b"bytes");
     Ok(())
 }

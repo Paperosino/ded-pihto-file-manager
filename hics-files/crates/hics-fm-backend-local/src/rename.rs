@@ -24,7 +24,9 @@ pub(crate) fn rename(
         } else {
             Some(crate::namespace::open(target_parent, &to)?)
         };
-        let target_fd = target.as_ref().unwrap_or(&source).as_raw_fd();
+        let destination = target.as_ref().unwrap_or(&source);
+        crate::name_policy::check(destination, target_name.as_bytes(), &to)?;
+        let target_fd = destination.as_raw_fd();
         if let Some((guarded_parent, expected)) = &context.destination_guard {
             let actual_parent = Uri::from_absolute_bytes(target_parent)
                 .map_err(|error| VfsError::InvalidInput(error.to_string()))?;

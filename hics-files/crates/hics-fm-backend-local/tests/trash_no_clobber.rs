@@ -369,7 +369,7 @@ fn purge_of_a_symlinked_object_removes_only_the_link() -> TestResult {
     trash::purge(&entry)?;
     assert!(outside.join("precious.txt").is_file(), "the symlink target was deleted");
     assert!(fs::symlink_metadata(&outside)?.is_dir(), "the symlink target directory must stay");
-    assert!(!entry.info_path.exists(), "the trashinfo goes with its object");
+    hics_fm_test_fs::assert_absent!(entry.info_path, "the trashinfo goes with its object");
     assert!(sandbox.entry_of(&trashed)?.is_none());
     sandbox.cleanup(&trashed)
 }
@@ -463,4 +463,72 @@ fn the_move_into_files_uses_rename_noreplace() -> TestResult {
         "a plain rename would let a name race destroy an existing trash object"
     );
     Ok(())
+}
+
+#[test]
+fn full_length_byte_names_round_trip_through_independent_claims() -> TestResult {
+    use std::os::unix::ffi::OsStrExt;
+    let Some(root) =
+        trash_home::isolated("full_length_byte_names_round_trip_through_independent_claims")?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox::new(root)?;
+    let mut raw = vec![b'x'; 255];
+    raw[254] = 0xff;
+    let source = sandbox.work().join(std::ffi::OsStr::from_bytes(&raw));
+    write(&source, b"first")?;
+    let first = sandbox.trash(&source)?;
+    write(&source, b"second")?;
+    let second = sandbox.trash(&source)?;
+    assert_ne!(
+        first.trashed, second.trashed,
+        "same raw name must produce independent records: {source:?}"
+    );
+    for (object, contents) in [(&second, b"second".as_slice()), (&first, b"first".as_slice())] {
+        let entry = sandbox.entry_of(object)?.ok_or("missing long-name record")?;
+        assert_eq!(entry.original, source, "original bytes for {:?}", object.trashed);
+        trash::restore(&entry, &source)?;
+        assert_eq!(fs::read(&source)?, contents, "restored bytes for {:?}", object.trashed);
+        fs::remove_file(&source)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn dangling_info_and_object_reserve_distinct_names_without_following_links() -> TestResult {
+    use std::os::unix::fs::symlink;
+    let Some(root) = trash_home::isolated(
+        "dangling_info_and_object_reserve_distinct_names_without_following_links",
+    )?
+    else {
+        return Ok(());
+    };
+    let sandbox = Sandbox::new(root)?;
+    let anchor = sandbox.work().join("seed.txt");
+    write(&anchor, b"seed")?;
+    let seed = sandbox.trash(&anchor)?;
+    let sidecar = seed.info.with_file_name("collision.txt.trashinfo");
+    let payload = seed.trashed.with_file_name("collision.1.txt");
+    symlink("missing-info", &sidecar)?;
+    symlink("missing-data", &payload)?;
+    let source = sandbox.work().join("collision.txt");
+    write(&source, b"fresh")?;
+    let object = sandbox.trash(&source)?;
+    assert_eq!(
+        object.trashed,
+        seed.trashed.with_file_name("collision.2.txt"),
+        "occupied names in both directories for {source:?}"
+    );
+    assert_eq!(
+        fs::read_link(&sidecar)?,
+        Path::new("missing-info"),
+        "foreign description {sidecar:?}"
+    );
+    assert_eq!(fs::read_link(&payload)?, Path::new("missing-data"), "foreign payload {payload:?}");
+    assert_eq!(fs::read(&object.trashed)?, b"fresh", "new object {:?}", object.trashed);
+    fs::remove_file(sidecar)?;
+    fs::remove_file(payload)?;
+    sandbox.cleanup(&object)?;
+    sandbox.cleanup(&seed)
 }

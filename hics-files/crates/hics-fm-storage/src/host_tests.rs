@@ -43,12 +43,18 @@ async fn mixed_transports_share_four_slots() -> Result<()> {
     let d = dav.range().await?;
     assert_eq!(reserve("ftp://SHARED.invalid.:2121/").err(), Some("backendUnavailable"));
     let mut fifth = Box::pin(dav.range());
-    assert!(futures::poll!(&mut fifth).is_pending());
+    assert!(
+        futures::poll!(&mut fifth).is_pending(),
+        "shared host already has four active requests, fifth DAV range was ready"
+    );
     drop(fifth);
     drop((c, d));
     let ftp = reserve("ftp://SHARED.invalid.:2121/")?;
     let mut third = Box::pin(dav.range());
-    assert!(futures::poll!(&mut third).is_pending());
+    assert!(
+        futures::poll!(&mut third).is_pending(),
+        "shared host limit failed after FTP admission, third DAV range was ready"
+    );
     drop(ftp);
     let _released = third.await?;
     Ok(())

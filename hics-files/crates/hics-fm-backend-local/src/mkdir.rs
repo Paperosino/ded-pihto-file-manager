@@ -16,6 +16,7 @@ pub(crate) fn create(
         }
         let (parent, name) = crate::namespace::split(&uri)?;
         let parent = crate::namespace::open(parent, &uri)?;
+        crate::name_policy::check(&parent, name.as_bytes(), &uri)?;
         context.check()?;
         // SAFETY: parent owns a live directory FD; name is a validated single
         // NUL-terminated component. mkdirat neither follows nor replaces a leaf symlink.
@@ -45,6 +46,7 @@ pub(crate) fn create_checked(
         }
         let (path, name) = crate::namespace::split(&uri)?;
         let parent = crate::namespace::open(path, &uri)?;
+        crate::name_policy::check(&parent, name.as_bytes(), &uri)?;
         let actual = crate::sys::stat_at(
             parent.as_raw_fd(),
             b"",

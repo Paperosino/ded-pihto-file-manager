@@ -514,46 +514,23 @@ pub fn index_of(entries: &[TrashEntry], name: &OsStr) -> Option<usize> {
     entries.iter().position(|entry| entry.name == name)
 }
 
-/// Whether a `.trashinfo` name is already taken.
-fn name_taken(files_dir: &Path, info_dir: &Path, name: &OsStr) -> bool {
-    let mut info_name = name.to_owned();
-    info_name.push(".trashinfo");
-    files_dir.join(name).symlink_metadata().is_ok() || info_dir.join(info_name).exists()
-}
-
-/// Pick a unique object name: the original name, then `stem.N.ext`, then a hashed tail.
-///
-/// Spec: “The names of files in this directory are to be determined by the
-/// implementation; the only limitation is that they must be unique within the directory.
-/// Even if a file with the same name and location gets trashed many times, each
-/// subsequent trashing must not overwrite a previous copy.”
-///
-/// The bytes of the original name are kept (`OsStr` is split on the last `.`), so a
-/// non-UTF-8 name is never rewritten through a lossy conversion.
-fn unique_names(files_dir: &Path, info_dir: &Path, original: &OsStr) -> Vec<OsString> {
-    let mut candidates = vec![original.to_owned()];
+/// Generate only as many candidates as needed. The storage name is opaque:
+/// the original byte path is preserved in the description, even at NAME_MAX.
+fn unique_names(original: &OsStr) -> impl Iterator<Item = OsString> + '_ {
     let bytes = original.as_bytes();
-    let split = bytes.iter().rposition(|byte| *byte == b'.').filter(|dot| *dot > 0);
-    let (stem, extension) = match split {
-        Some(dot) => (bytes.get(..dot).unwrap_or_default(), bytes.get(dot..)),
-        None => (bytes, None),
-    };
-    for counter in 1..=10_000u32 {
-        let mut candidate = stem.to_vec();
-        candidate.extend_from_slice(format!(".{counter}").as_bytes());
-        if let Some(extension) = extension {
-            candidate.extend_from_slice(extension);
-        }
-        candidates.push(OsString::from_vec(candidate));
-    }
+    let split =
+        bytes.iter().rposition(|b| *b == b'.').filter(|dot| *dot > 0).unwrap_or(bytes.len());
+    let (stem, extension) = bytes.split_at(split);
     let mut hasher = DefaultHasher::new();
     original.hash(&mut hasher);
-    let mut candidate = bytes.to_vec();
-    candidate.extend_from_slice(format!(".{:08x}", hasher.finish() & 0xffff_ffff).as_bytes());
-    candidates.push(OsString::from_vec(candidate));
-    // Taken names are skipped as a shortcut only: the move itself refuses to replace
-    // anything, so two processes racing for one name cannot destroy each other's object.
-    candidates.into_iter().filter(|name| !name_taken(files_dir, info_dir, name)).collect()
+    let digest = hasher.finish();
+    (0..=10_000u32).map(move |counter| {
+        let suffix = if counter == 0 { String::new() } else { format!(".{counter}") };
+        if bytes.len() + suffix.len() + INFO_SUFFIX.len() > 255 {
+            return OsString::from(format!("hics-{digest:016x}{suffix}"));
+        }
+        OsString::from_vec([stem, suffix.as_bytes(), extension].concat())
+    })
 }
 
 /// One object name claimed by an already created `info/<name>.trashinfo`.
@@ -573,8 +550,8 @@ struct Claim {
 fn claim_name(
     files_dir: &Path,
     info_dir: &Path,
-    candidates: Vec<OsString>,
-    body: &str,
+    directory: &File,
+    candidates: impl Iterator<Item = OsString>,
     context: Option<&hics_fm_vfs::OpContext>,
 ) -> Result<Claim, VfsError> {
     let mut last_error = None;
@@ -582,20 +559,25 @@ fn claim_name(
         if let Some(cx) = context {
             cx.check()?;
         }
-        if name_taken(files_dir, info_dir, &name) {
-            continue;
+        let target = files_dir.join(&name);
+        match target.symlink_metadata() {
+            Ok(_) => continue,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {},
+            Err(error) => return Err(io_error(error, &target)),
         }
         let mut info_name = name.clone();
         info_name.push(OsStr::from_bytes(INFO_SUFFIX));
         let info_path = info_dir.join(&info_name);
-        let mut info = match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
-            .open(&info_path)
+        use rustix::fs::{Mode, OFlags, openat};
+        let info = match openat(
+            directory,
+            &info_name,
+            OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::RUSR | Mode::WUSR,
+        )
+        .map_err(io::Error::from)
         {
-            Ok(info) => info,
+            Ok(fd) => File::from(fd),
             // Lost the claim to another process: try the next candidate name.
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                 last_error = Some(error);
@@ -603,12 +585,6 @@ fn claim_name(
             },
             Err(error) => return Err(io_error(error, &info_path)),
         };
-        if let Err(error) = info.write_all(body.as_bytes()).and_then(|()| info.sync_all()) {
-            // Roll back only the file just claimed; no other instance ever sees it.
-            drop(info);
-            let _ = fs::remove_file(&info_path);
-            return Err(io_error(error, &info_path));
-        }
         return Ok(Claim { name, info_path, info });
     }
     Err(match last_error {
@@ -740,39 +716,26 @@ fn trash_impl(
         percent_encode(stored),
         deletion_date()
     );
-    let claim_dir = open_directory(&info_dir)?;
-    let claim = claim_name(
-        &files_dir,
-        &info_dir,
-        unique_names(&files_dir, &info_dir, &original_name),
-        &body,
-        context,
-    )?;
-    let Claim { name, info_path, info: info_file } = claim;
+    let claim_dir = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(&info_dir)
+        .map_err(|error| io_error(error, &info_dir))?;
+    let claim =
+        claim_name(&files_dir, &info_dir, &claim_dir, unique_names(&original_name), context)?;
+    let Claim { name, info_path, info: mut info_file } = claim;
     let claim_identity = observe_source(&info_file, b"", &uri)?;
-    let rollback = || {
-        let Some(info_name) = info_path.file_name() else { return };
-        let Ok(name) = CString::new(info_name.as_bytes()) else { return };
-        // Refuse any observed replacement of our still-open claim. As with rename,
-        // Linux has no inode-conditional unlink: a final check→unlink race remains.
-        let Ok(observed) = crate::sys::stat_at(
-            claim_dir.as_raw_fd(),
-            name.as_bytes(),
-            Follow::NoFollow,
-            StatSync::Refresh,
-        ) else {
-            return;
-        };
-        if observed.local_identity == Some(claim_identity) {
-            let _ = unlink_at(&claim_dir, &name, &info_path);
-        }
-    };
+    let rollback = || rollback_claim(&claim_dir, &info_path, claim_identity);
     // Crash ordering: the info, and its directory entry, are durable before the object
     // moves. A crash after this point leaves an info without an object, which `list`
     // reports; the reverse order would leave an object whose original path is unknown.
-    if let Err(error) = sync_directory(&info_dir) {
+    if let Err(error) = info_file.write_all(body.as_bytes()).and_then(|()| info_file.sync_all()) {
         rollback();
-        return Err(error);
+        return Err(io_error(error, &info_path));
+    }
+    if let Err(error) = claim_dir.sync_all() {
+        rollback();
+        return Err(io_error(error, &info_dir));
     }
     let source_parent = original.parent().unwrap_or_else(|| Path::new("/"));
     let Some(source_name) = original.file_name() else {
@@ -783,6 +746,16 @@ fn trash_impl(
     let mut anchors = None;
     let moved = (|| {
         let target_dir = open_directory(&files_dir)?;
+        let current_info = open_directory(&info_dir)?;
+        if observe_source(&current_info, b"", &uri)? != observe_source(&claim_dir, b"", &uri)?
+            || observe_source(
+                &claim_dir,
+                info_path.file_name().ok_or_else(|| invalid("missing claim name"))?.as_bytes(),
+                &uri,
+            )? != claim_identity
+        {
+            return Err(VfsError::SourceChanged { uri: uri.clone() });
+        }
         if let Some((parent, source_name, pin, identity)) = &checked_source {
             anchors = Some([
                 observe_source(parent, b"", &uri)?,
@@ -828,26 +801,17 @@ fn trash_impl(
                     scheme: "file",
                 })
             } else {
-                copy_into_trash(&original, &target, &info_path, &info_dir)
+                copy_into_trash_with(&original, &target, || Ok(()))
             }
         },
         other => other,
     };
-    match moved {
-        Ok(()) => {},
-        Err(error @ VfsError::Published { .. }) => {
-            // Retained fallback copy needs its info and size cache even on partial error.
+    if let Err(error) = settle_claim(moved, rollback) {
+        if matches!(error, VfsError::Published { .. }) {
+            // A retained copy still needs its description and size cache.
             let _ = crate::trash_sizes::refresh(&location);
-            return Err(error);
-        },
-        Err(error) => {
-            // The object did not move: roll back only the info claimed above. A concurrent
-            // instance that trashed the same name holds its own info file. The unlink goes
-            // through the `info/` descriptor by name, never through a pathname that a
-            // swapped `info/` symlink could redirect.
-            rollback();
-            return Err(error);
-        },
+        }
+        return Err(error);
     }
     // The object has moved. A failed directory sync costs only the durability of this last
     // step, and reporting failure here would claim the object is still in place.
@@ -859,23 +823,49 @@ fn trash_impl(
     Ok(TrashedObject { original, trashed: target, info: info_path, anchors })
 }
 
-/// Remove a `.trashinfo` this process just claimed, through the `info/` descriptor.
-///
-/// Best effort by design: the caller is already reporting the original failure, and a
-/// leftover info without an object is the same crash state [`list`] reports. The unlink
-/// is `unlinkat` on the opened directory with the entry's own single-component name, so a
-/// pathname swap between claim and rollback cannot redirect it. The name carries the
-/// `.trashinfo` suffix, so it is validated for NUL and `/` only.
-fn rollback_claim(info_dir: &Path, info_path: &Path) {
-    let Some(info_name) = info_path.file_name() else { return };
-    let bytes = info_name.as_bytes();
-    if bytes.is_empty() || bytes.contains(&b'/') || bytes.contains(&0) {
-        return;
+/// A failed fallback and a failed rename have exactly one rollback owner.
+fn settle_claim(result: Result<(), VfsError>, rollback: impl FnOnce()) -> Result<(), VfsError> {
+    if matches!(&result, Err(error) if !matches!(error, VfsError::Published { .. })) {
+        rollback();
     }
-    let Ok(name) = CString::new(bytes.to_vec()) else { return };
-    let Ok(dir) = open_directory(info_dir) else { return };
-    // SAFETY: live directory descriptor and a NUL-terminated single-component name.
-    crate::linux::unlink(dir.as_raw_fd(), &name);
+    result
+}
+
+/// Use the original directory and the identity of the still-open description.
+fn rollback_claim(claim_dir: &File, info_path: &Path, claim_identity: LocalIdentity) {
+    let Some(info_name) = info_path.file_name() else { return };
+    let Ok(name) = CString::new(info_name.as_bytes()) else { return };
+    // Refuse any observed replacement of our still-open claim. As with rename,
+    // Linux has no inode-conditional unlink: a final check→unlink race remains.
+    let Ok(observed) = crate::sys::stat_at(
+        claim_dir.as_raw_fd(),
+        name.as_bytes(),
+        Follow::NoFollow,
+        StatSync::Refresh,
+    ) else {
+        return;
+    };
+    if observed.local_identity == Some(claim_identity) {
+        let _ = unlink_at(claim_dir, &name, info_path);
+    }
+}
+
+/// Run fallback fixtures through the same settlement and identity check as trash_impl.
+#[cfg(test)]
+fn copy_into_trash(
+    original: &Path,
+    target: &Path,
+    info_path: &Path,
+    info_dir: &Path,
+) -> Result<(), VfsError> {
+    let dir = open_directory(info_dir)?;
+    let info = File::open(info_path).map_err(|e| io_error(e, info_path))?;
+    let uri = Uri::from_absolute_bytes(info_path.as_os_str().as_bytes())
+        .map_err(|e| invalid(e.to_string()))?;
+    let identity = observe_source(&info, b"", &uri)?;
+    settle_claim(copy_into_trash_with(original, target, || Ok(())), || {
+        rollback_claim(&dir, info_path, identity)
+    })
 }
 
 /// The path an operation really touches once `..` and symlinked parents are resolved, so

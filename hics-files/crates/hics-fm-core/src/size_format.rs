@@ -234,7 +234,7 @@ mod tests {
         assert!(usage.logical >= 8 * 1024 * 1024, "the logical size is the hole plus data");
         assert!(usage.allocated < usage.logical / 4, "a hole occupies almost nothing: {usage:?}");
         assert!(usage.is_sparse(), "{usage:?}");
-        assert!(usage.saving() > 0);
+        assert!(usage.saving() > 0, "logical hole did not yield positive savings: {usage:?}");
         Ok(())
     }
 
@@ -255,8 +255,8 @@ mod tests {
     #[test]
     fn a_small_file_with_block_rounding_is_not_sparse() {
         let usage = DiskUsage { logical: 10, allocated: 4096 };
-        assert!(!usage.is_sparse());
+        assert!(!usage.is_sparse(), "block rounding misreported a tiny file as sparse: {usage:?}");
         let real = DiskUsage { logical: 50_000, allocated: 100 };
-        assert!(real.is_sparse());
+        assert!(real.is_sparse(), "failed to recognize a sparse allocation: {real:?}");
     }
 }

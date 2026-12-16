@@ -2852,6 +2852,14 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>The report exceeds 64 MiB. The previous file is unchanged.</translation>
         </message>
         <message>
+            <source>This name is reserved by the file system.</source>
+            <translation>This name is reserved by the file system.</translation>
+        </message>
+        <message>
+            <source>This character is not allowed on this file system.</source>
+            <translation>This character is not allowed on this file system.</translation>
+        </message>
+        <message>
             <source>Use a private directory for reports, not a symbolic link. The existing file is unchanged.</source>
             <translation>Use a private directory for reports, not a symbolic link. The existing file is unchanged.</translation>
         </message>
@@ -5211,6 +5219,14 @@ Details: %2</translation>
         <message>
             <source>Use a range from 1 to the last character, for example {name:1-3}.</source>
             <translation>Use a range from 1 to the last character, for example {name:1-3}.</translation>
+        </message>
+        <message>
+            <source>This name is reserved by the file system.</source>
+            <translation>This name is reserved by the file system.</translation>
+        </message>
+        <message>
+            <source>This character is not allowed on this file system.</source>
+            <translation>This character is not allowed on this file system.</translation>
         </message>
         <message>
             <source>Use a counter width from 1 to 128, for example {n:03}.</source>

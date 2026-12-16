@@ -318,7 +318,7 @@ mod safety_tests {
             "cancelled move unexpectedly succeeded for {source:?} to {target:?}"
         );
         assert_eq!(fs::read(&source)?, b"keep me");
-        assert!(!target.exists(), "cancelled move published {target:?}");
+        hics_fm_test_fs::assert_absent!(target, "cancelled move published {target:?}");
         Ok(())
     }
 
@@ -341,7 +341,10 @@ mod safety_tests {
         fs::write(source.join("late"), b"not in copied snapshot")?;
         assert_eq!(fs::read(source.join("late"))?, b"not in copied snapshot");
         assert!(target.is_dir(), "empty directory publication missing at {target:?}");
-        assert!(!target.join("late").exists(), "late child incorrectly copied into {target:?}");
+        hics_fm_test_fs::assert_absent!(
+            target.join("late"),
+            "late child incorrectly copied into {target:?}"
+        );
         Ok(())
     }
 }

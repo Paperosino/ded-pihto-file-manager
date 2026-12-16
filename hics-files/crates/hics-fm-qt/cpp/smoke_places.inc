@@ -61,6 +61,10 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         QKeyEvent press(QEvent::KeyPress, code, modifiers, text), release(QEvent::KeyRelease, code, modifiers, text);
         QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
     };
+    auto togglePlacesKey = [&] {
+        if (qEnvironmentVariableIsSet("HICS_FM_TEST_ALT_KEYS")) key(Qt::Key_P, Qt::ControlModifier | Qt::AltModifier);
+        else key(Qt::Key_F9);
+    };
     // ListView delegates have visual parents that need not be QObject parents.
     auto visualChild = [](QQuickItem* parent, const QString& objectName) -> QQuickItem* {
         QList<QQuickItem*> pending;
@@ -159,7 +163,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
             if (!publish(locale,"ru_RU\n")) { fail("recreate locale"); return; }
             QFile source(base + "/expected.json");
             if (!source.open(QIODevice::ReadOnly) || !publish(scheme,source.readAll())) { fail("replace palette"); return; }
-            if (narrow) key(Qt::Key_F9);
+            if (narrow) togglePlacesKey();
             p.stage = 54; return;
         }
         if (label != "Мои загрузки" || (narrow && !drawer->property("opened").toBool())) return;
@@ -192,12 +196,12 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         if (entry("fixture-missing").isEmpty() || entry("fixture-missing").value("available").toBool()) { fail("missing bookmark was removed or marked available"); return; }
         if (phase == "pointer-read") {
             if (entry("fixture-b").value("bookmarkIndex").toInt() != 0 || entry("fixture-a").value("bookmarkIndex").toInt() != 1) { fail("pointer restart order/id lost"); return; }
-            if (narrow) key(Qt::Key_F9);
+            if (narrow) togglePlacesKey();
             p.stage = 30; return;
         }
         if (phase == "pointer-write") {
             if (entry("fixture-a").value("bookmarkIndex").toInt() != 0 || entry("fixture-b").value("bookmarkIndex").toInt() != 1) { fail("invalid adjacent custom bookmark fixture"); return; }
-            if (narrow) key(Qt::Key_F9);
+            if (narrow) togglePlacesKey();
             p.stage = 100; return;
         }
         if (phase == "read") {
@@ -212,7 +216,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
             p.stage = 20; return;
         }
         if (phase != "write") { fail("unknown phase"); return; }
-        if (narrow) { key(Qt::Key_F9); p.stage = 10; return; }
+        if (narrow) { togglePlacesKey(); p.stage = 10; return; }
         p.stage = 1; return;
     }
     // Native window input only: never invoke a reorder/drop handler as a gesture.
@@ -319,7 +323,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         if (!editor->property("opened").toBool() || !frameReady()) return;
         p.modalDrawerVisible = drawer->property("visible").toBool();
         p.modalPlacesVisible = root->property("placesVisible").toBool();
-        key(Qt::Key_F9); p.stage = p.stage == 4 ? 40 : 60; return;
+        togglePlacesKey(); p.stage = p.stage == 4 ? 40 : 60; return;
     }
     if (p.stage == 40 || p.stage == 60) {
         if (!frameReady()) return;
@@ -353,11 +357,11 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         if (!entry("XDG_DOCUMENTS_DIR").value("bookmarkId").toString().isEmpty()) { fail("Delete did not remove only bookmark"); return; }
         if (!QFileInfo(QDir::homePath() + "/Documents").isDir()) { fail("bookmark Delete removed folder"); return; }
         if (narrow && !drawer->property("opened").toBool()) return;
-        key(Qt::Key_F9); p.stage = 11; return;
+        togglePlacesKey(); p.stage = 11; return;
     }
     if (p.stage == 11) {
         if ((narrow && drawer->property("visible").toBool()) || (!narrow && root->property("placesVisible").toBool())) return;
-        key(Qt::Key_F9); p.stage = 12; return;
+        togglePlacesKey(); p.stage = 12; return;
     }
     if (p.stage == 12) {
         if ((narrow && !drawer->property("opened").toBool()) || (!narrow && !root->property("placesVisible").toBool()) || !frameReady()) return;
@@ -366,7 +370,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
     if (p.stage == 20) {
         if (!ready() || entry("fixture-missing").value("label").toString() != "Externally changed") return;
         if (entry("fixture-missing").value("available").toBool()) { fail("outside update lost unavailable state"); return; }
-        if (narrow) key(Qt::Key_F9);
+        if (narrow) togglePlacesKey();
         p.stage = 30; return;
     }
     if (p.stage == 30) {

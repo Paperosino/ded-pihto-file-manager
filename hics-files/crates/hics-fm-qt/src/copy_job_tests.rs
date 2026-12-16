@@ -146,8 +146,8 @@ async fn paused_batch_waits_before_begin_and_can_resume_or_cancel() -> Result<()
                     }
                     if report.pause == PauseStatus::Paused {
                         acknowledged = true;
-                        assert!(
-                            !target.join("source").exists(),
+                        hics_fm_test_fs::assert_absent!(
+                            target.join("source"),
                             "paused job already published a file under {target:?}"
                         );
                         assert!(
@@ -174,7 +174,10 @@ async fn paused_batch_waits_before_begin_and_can_resume_or_cancel() -> Result<()
         if cancel {
             assert_eq!(report.phase, 4);
             assert!(records.is_empty(), "cancellation before publication wrote journal entries");
-            assert!(!target.join("source").exists(), "cancelled job published under {target:?}");
+            hics_fm_test_fs::assert_absent!(
+                target.join("source"),
+                "cancelled job published under {target:?}"
+            );
         } else {
             assert_eq!((report.phase, report.copied), (3, 1));
             assert_eq!(records.lines().count(), 3);
@@ -978,7 +981,7 @@ async fn hardlink_groups_and_cancellation_do_not_publish_unintended_copies()
     )
     .await;
     assert_eq!((report.phase, report.copied), (4, 0));
-    assert!(!target.join("a").exists(), "preflight published a file at {target:?}/a");
+    hics_fm_test_fs::assert_absent!(target.join("a"), "preflight published a file at {target:?}/a");
     Ok(())
 }
 async fn capture_sources(uris: Vec<Uri>) -> Vec<Source> {
@@ -1088,7 +1091,10 @@ async fn captured_sources_reject_replacement_and_missing_identity_even_with_spac
     .await;
     assert_eq!((report.processed, report.copied, report.failed), (2, 1, 1));
     assert_eq!(std::fs::read(target.join("valid"))?, b"valid contents");
-    assert!(!target.join("source").exists(), "stale selection published into {target:?}");
+    hics_fm_test_fs::assert_absent!(
+        target.join("source"),
+        "stale selection published into {target:?}"
+    );
     let journal = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
     let records =
         journal.lines().map(serde_json::from_str::<Value>).collect::<Result<Vec<_>, _>>()?;
@@ -1185,8 +1191,8 @@ async fn recursive_partial_failure_is_explicit_and_refreshes_destination()
     assert_eq!((report.phase, report.copied, report.failed), (3, 0, 1));
     assert!(report.changed, "partially published tree must mark destination changed");
     assert!(target.join("tree").is_dir(), "expected published tree at {target:?}");
-    assert!(
-        !target.join("tree/file").exists(),
+    hics_fm_test_fs::assert_absent!(
+        target.join("tree/file"),
         "partial tree unexpectedly contains file at {target:?}"
     );
     assert_eq!(report.rows[0]["completedSteps"].as_array().ok_or("steps missing")?.len(), 1);
@@ -1272,9 +1278,9 @@ async fn paste_missing_first_source_records_error_and_copies_next() -> Result<()
     assert_eq!(report.rows[1]["status"], "ok");
     assert_eq!(std::fs::read(target.join("existing"))?, b"available source");
     assert_eq!(std::fs::read(&existing)?, b"available source");
-    assert!(!missing.exists(), "copy created missing source {missing:?}");
-    assert!(
-        !target.join("missing").exists(),
+    hics_fm_test_fs::assert_absent!(missing, "copy created missing source {missing:?}");
+    hics_fm_test_fs::assert_absent!(
+        target.join("missing"),
         "missing source produced a destination in {target:?}"
     );
     Ok(())

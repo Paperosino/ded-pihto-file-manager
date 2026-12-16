@@ -27,7 +27,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_TRASH") == 1) {
     const bool coveredChild = qEnvironmentVariableIntValue("HICS_FM_TEST_TREE_TRASH_COVERED_CHILD") == 1;
     const QString firstUri = uri("/one/a.txt");
     const QString secondUri = uri(coveredChild ? "/one/a.txt/child.txt" : "/two/a.txt");
-    const QString successorUri = uri(coveredChild ? "/one/keep.txt" : "/two/keep.txt");
+    static QString successorUri;
     auto object = [](QVariant value) -> QObject* {
         if (auto* result = value.value<QObject*>()) return result;
         return value.canConvert<QJSValue>() ? value.value<QJSValue>().toQObject() : nullptr;
@@ -137,6 +137,24 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_TRASH") == 1) {
         if (!a || !b || !readyFrame()) return;
         if (view->property("selectionCount").toInt() != 2 || view->property("retainedSelectionCount").toInt() != 2
             || !a->property("selected").toBool() || !b->property("selected").toBool()) { fail("actual mixed-parent selection missing"); return; }
+        // Freeze the displayed order before dispatch. A removed parent's
+        // descendants also disappear, even if they were not selected.
+        QString before;
+        if (!QMetaObject::invokeMethod(model, "treeRowsJson", Q_RETURN_ARG(QString, before))) {
+            fail("cannot capture original Tree order"); return;
+        }
+        bool pastCursor = false;
+        for (const auto entry : QJsonDocument::fromJson(before.toUtf8()).array()) {
+            const auto path = entry.toObject().value("uri").toString();
+            if (path == secondUri) { pastCursor = true; continue; }
+            if (!pastCursor || path.startsWith(firstUri + '/') || path.startsWith(secondUri + '/')) continue;
+            successorUri = path;
+            break;
+        }
+        if (coveredChild ? (successorUri != uri("/one/keep.txt") && successorUri != uri("/one/dangling"))
+                         : (successorUri != uri("/two/keep.txt") && successorUri != uri("/two/keep-link"))) {
+            fail("fixture has no next surviving sibling"); return;
+        }
         captured = sources();
         const auto receipts = QJsonDocument::fromJson(captured.toUtf8()).array();
         QStringList observed;
@@ -190,12 +208,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_TRASH") == 1) {
         if (!successor || !successor->property("selected").toBool()
             || view->property("selectionCount").toInt() != 1
             || view->property("retainedSelectionCount").toInt() != 1
-            || !tree || tree->property("currentUri").toString() != successorUri) {
-            std::fprintf(stderr, "tree successor selected=%d retained=%d cursor=%s\n", view->property("selectionCount").toInt(),
-                view->property("retainedSelectionCount").toInt(), tree ? qPrintable(tree->property("currentUri").toString()) : "<none>");
+            || !tree || !tree->property("activeFocus").toBool() || tree->property("currentUri").toString() != successorUri) {
+            std::fprintf(stderr, "tree successor selected=%d retained=%d expected=%s focus=%d cursor=%s\n", view->property("selectionCount").toInt(),
+                view->property("retainedSelectionCount").toInt(), qPrintable(successorUri), tree && tree->property("activeFocus").toBool(), tree ? qPrintable(tree->property("currentUri").toString()) : "<none>");
             fail("delete did not select the next surviving identity"); return;
         }
-        std::fprintf(stderr, "PASS: Tree deletion selects next surviving keep.txt after settled child listing\n");
+        std::fprintf(stderr, "PASS: Tree deletion focuses the next surviving row from the original projection\n");
         stage = 13;
     }
     if (stage == 13) {

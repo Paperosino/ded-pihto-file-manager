@@ -233,7 +233,7 @@ fn exclusive_lock_and_private_file_checks_protect_existing_bytes()
         Journal::open(&unsafe_path, Limits::default()),
         Err(JournalError::UnsafeFile)
     ));
-    assert!(!unsafe_path.exists());
+    hics_fm_test_fs::assert_absent!(unsafe_path);
     fs::set_permissions(root.path(), fs::Permissions::from_mode(0o700))?;
     assert_eq!(fs::metadata(path)?.len(), 0);
     Ok(())

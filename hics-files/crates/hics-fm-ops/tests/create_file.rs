@@ -212,7 +212,7 @@ async fn postpublication_replacement_and_failure_need_recovery_cancellation_stil
                     result,
                     Err(OperationError::Backend(VfsError::Unsupported { .. }))
                 ));
-                assert!(!target.exists());
+                hics_fm_test_fs::assert_absent!(target);
                 assert!(matches!(
                     events(&journal)?.last().ok_or("abort")?.kind,
                     EventKind::Abort { .. }

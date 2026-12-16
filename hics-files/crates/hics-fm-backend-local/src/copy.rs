@@ -802,7 +802,8 @@ mod tests {
             matches!(result, Err(VfsError::DestinationChanged { .. })),
             "replaced batch destination must stop: {result:?}"
         );
-        assert!(!dst.join("c").exists() && !old.join("c").exists(), "neither folder may receive c");
+        hics_fm_test_fs::assert_absent!(dst.join("c"), "neither folder may receive c");
+        hics_fm_test_fs::assert_absent!(old.join("c"), "neither folder may receive c");
         Ok(())
     }
     #[test]
@@ -905,7 +906,10 @@ mod tests {
                 )
                 .await??;
             }
-            assert!(!target.exists(), "nothing may be published when the copy does not succeed");
+            hics_fm_test_fs::assert_absent!(
+                target,
+                "nothing may be published when the copy does not succeed"
+            );
             if action == 1 {
                 cancellation.cancel();
             } else {
@@ -925,8 +929,8 @@ mod tests {
                         matches!(result, Err(VfsError::Cancelled)),
                         "a cancelled copy must report Cancelled, got {result:?}"
                     );
-                    assert!(
-                        !target.exists(),
+                    hics_fm_test_fs::assert_absent!(
+                        target,
                         "nothing may be published when the copy does not succeed"
                     );
                 },
@@ -935,8 +939,8 @@ mod tests {
                         matches!(result, Err(VfsError::SourceChanged { .. })),
                         "a replaced source must report SourceChanged, got {result:?}"
                     );
-                    assert!(
-                        !target.exists(),
+                    hics_fm_test_fs::assert_absent!(
+                        target,
                         "nothing may be published when the copy does not succeed"
                     );
                 },
@@ -980,7 +984,10 @@ mod tests {
             )
             .await??;
         }
-        assert!(!target.exists(), "nothing may be published when the copy does not succeed");
+        hics_fm_test_fs::assert_absent!(
+            target,
+            "nothing may be published when the copy does not succeed"
+        );
         owner.abort();
         assert!(
             owner.await.is_err_and(|error| error.is_cancelled()),
@@ -991,7 +998,10 @@ mod tests {
             "the worker must finish (as cancelled) within 3 s of the owner abort"
         );
         assert_ne!(pause.status(), PauseStatus::Paused);
-        assert!(!target.exists(), "nothing may be published when the copy does not succeed");
+        hics_fm_test_fs::assert_absent!(
+            target,
+            "nothing may be published when the copy does not succeed"
+        );
         assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
         assert_eq!(std::fs::read(source)?, b"owned data");
         Ok(())
@@ -1044,8 +1054,8 @@ mod tests {
                         assert_eq!(state.total_bytes, Some(4 * CHUNK as u64 + 37));
                         assert_eq!(state.logical_bytes, 4 * CHUNK as u64 + 37);
                         assert_eq!(state.stage, CopyStage::Finalizing);
-                        assert!(
-                            !target.exists(),
+                        hics_fm_test_fs::assert_absent!(
+                            target,
                             "nothing may be published when the copy does not succeed"
                         );
                         staged = true;
@@ -1057,7 +1067,10 @@ mod tests {
                 matches!(result, Err(VfsError::Cancelled)),
                 "cancellation at any checkpoint must report Cancelled"
             );
-            assert!(!target.exists(), "nothing may be published when the copy does not succeed");
+            hics_fm_test_fs::assert_absent!(
+                target,
+                "nothing may be published when the copy does not succeed"
+            );
             assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
             assert_eq!(progress.snapshot().stage, CopyStage::Finalizing);
         }
@@ -1084,7 +1097,10 @@ mod tests {
                 matches!(result, Err(VfsError::Cancelled)),
                 "cancellation at the {stage_name} checkpoint must report Cancelled"
             );
-            assert!(!target.exists(), "nothing may be published when the copy does not succeed");
+            hics_fm_test_fs::assert_absent!(
+                target,
+                "nothing may be published when the copy does not succeed"
+            );
             assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
             assert_eq!(std::fs::read(&source)?, b"complete data");
         }
@@ -1149,7 +1165,10 @@ mod tests {
             matches!(result, Err(VfsError::SourceChanged { .. })),
             "a resized source must report SourceChanged, got {result:?}"
         );
-        assert!(!target.exists(), "nothing may be published when the copy does not succeed");
+        hics_fm_test_fs::assert_absent!(
+            target,
+            "nothing may be published when the copy does not succeed"
+        );
         assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
         Ok(())
     }
@@ -1176,7 +1195,10 @@ mod tests {
         match result {
             Ok(_) => assert_eq!(std::fs::read(&target)?, b"original"),
             Err(VfsError::SourceChanged { .. }) => {
-                assert!(!target.exists(), "a replaced source must not leave a target behind")
+                hics_fm_test_fs::assert_absent!(
+                    target,
+                    "a replaced source must not leave a target behind"
+                )
             },
             Err(error) => return Err(error.into()),
         }
@@ -1224,8 +1246,8 @@ mod tests {
         let mut changed = Ok(());
         copy_inner(&uri(&source)?, &uri(&target)?, options(), roomy(), &context(), |point| {
             if matches!(point, Checkpoint::BeforePublish) {
-                assert!(
-                    !target.exists(),
+                hics_fm_test_fs::assert_absent!(
+                    target,
                     "nothing may be published when the copy does not succeed"
                 );
                 changed = std::fs::rename(&destination, &saved)
@@ -1262,7 +1284,10 @@ mod tests {
             matches!(result, Err(VfsError::SourceChanged { .. })),
             "a source replaced mid-transfer must report SourceChanged, got {result:?}"
         );
-        assert!(!target.exists(), "nothing may be published when the copy does not succeed");
+        hics_fm_test_fs::assert_absent!(
+            target,
+            "nothing may be published when the copy does not succeed"
+        );
         assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
         Ok(())
     }

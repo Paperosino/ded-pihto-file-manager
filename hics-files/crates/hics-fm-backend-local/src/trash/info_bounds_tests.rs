@@ -35,8 +35,11 @@ fn descriptor_read_rejects_growth_after_metadata_and_stops_at_limit_plus_one()
     let mut writer = OpenOptions::new().append(true).open(&path)?;
     writer.write_all(&vec![b'x'; usize::try_from(MAX_INFO_BYTES)?])?;
     let error = read_info_body(&reader, &path).err().ok_or("growth must be refused")?;
-    assert!(matches!(error, VfsError::InvalidInput(ref message)
-            if message == "refusing an oversized .trashinfo"));
+    assert!(
+        matches!(error, VfsError::InvalidInput(ref message)
+            if message == "refusing an oversized .trashinfo"),
+        "growth above the trashinfo limit at {path:?} returned {error:?}"
+    );
     assert_eq!(
         reader.stream_position()?,
         MAX_INFO_BYTES + 1,
@@ -53,8 +56,11 @@ fn metadata_precheck_refuses_an_already_oversized_file() -> Result<(), Box<dyn s
     let mut body = exact_limit_body()?;
     body.push(b'x');
     fs::write(&path, &body)?;
-    assert!(matches!(read_info_checked(&path, None),
-            Err(VfsError::InvalidInput(message)) if message == "refusing an oversized .trashinfo"));
+    assert!(
+        matches!(read_info_checked(&path, None),
+            Err(VfsError::InvalidInput(message)) if message == "refusing an oversized .trashinfo"),
+        "accepted a trashinfo one byte over the limit at {path:?} or returned the wrong error"
+    );
     Ok(())
 }
 
@@ -64,7 +70,10 @@ fn bounded_read_preserves_invalid_utf8_io_error() -> Result<(), Box<dyn std::err
     let path = root.path().join("invalid.trashinfo");
     fs::write(&path, [0xff])?;
     let error = read_info_checked(&path, None).err().ok_or("invalid UTF-8 must be refused")?;
-    assert!(matches!(error, VfsError::Io { source, .. }
-            if source.kind() == io::ErrorKind::InvalidData));
+    assert!(
+        matches!(error, VfsError::Io { ref source, .. }
+            if source.kind() == io::ErrorKind::InvalidData),
+        "invalid UTF-8 byte ff at {path:?} must report InvalidData, got {error:?}"
+    );
     Ok(())
 }

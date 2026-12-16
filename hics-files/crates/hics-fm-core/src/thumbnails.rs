@@ -865,7 +865,7 @@ mod fail_tests {
             None,
             "after the TTL generation may be retried"
         );
-        assert!(!cache.own_fail_path(uri).exists(), "expired own entry is removed");
+        hics_fm_test_fs::assert_absent!(cache.own_fail_path(uri), "expired own entry is removed");
         Ok(())
     }
 
@@ -882,7 +882,7 @@ mod fail_tests {
         fs::write(&foreign_path, encode_fail_png(&meta(uri, 100), &|| 100))?;
 
         cache.clear_failure(uri)?;
-        assert!(!cache.own_fail_path(uri).exists(), "our fail file is removed");
+        hics_fm_test_fs::assert_absent!(cache.own_fail_path(uri), "our fail file is removed");
         assert!(foreign_path.exists(), "another program's fail file is not ours to delete");
         Ok(())
     }

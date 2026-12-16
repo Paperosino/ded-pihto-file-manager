@@ -238,8 +238,11 @@ fn purge_of_a_forged_dot_entry_cannot_escape_files() -> TestResult {
     fs::rename(&info_path, &matching)?;
     let real = synthetic_entry(OsStr::new("payload"), &matching, &layout.files().join("payload"));
     trash::purge(&real)?;
-    assert!(!layout.files().join("payload").exists(), "the plain leaf must be purged");
-    assert!(!matching.exists(), "the plain leaf's sidecar must be purged too");
+    hics_fm_test_fs::assert_absent!(
+        layout.files().join("payload"),
+        "the plain leaf must be purged"
+    );
+    hics_fm_test_fs::assert_absent!(matching, "the plain leaf's sidecar must be purged too");
     Ok(())
 }
 
@@ -321,8 +324,14 @@ fn ensure_layout_refuses_a_symlinked_root() -> TestResult {
     // `ensure_layout` refuses the children only when they are symlinks themselves; the
     // root it is handed is the caller's `verify_trash_root` precondition (checked above).
     assert!(trash::ensure_layout(&layout.root()).is_ok(), "the children are not links themselves");
-    assert!(!real.join("files/.probe").exists(), "nothing may be probed in the linked root");
-    assert!(!real.join(".probe").exists(), "nothing may be probed in the linked root");
+    hics_fm_test_fs::assert_absent!(
+        real.join("files/.probe"),
+        "nothing may be probed in the linked root"
+    );
+    hics_fm_test_fs::assert_absent!(
+        real.join(".probe"),
+        "nothing may be probed in the linked root"
+    );
     Ok(())
 }
 
@@ -649,7 +658,7 @@ fn only_a_usable_private_trash_is_ever_reused() -> TestResult {
         trash::mount_trash_for_tests(layout.path(), uid).is_none(),
         "a symlinked .Trash-$uid must never be selected"
     );
-    assert!(!victim.join("files").exists(), "nothing may be created behind the link");
+    hics_fm_test_fs::assert_absent!(victim.join("files"), "nothing may be created behind the link");
     fs::remove_file(&private)?;
 
     // Same rule through the ownership check: a different uid is "not ours".

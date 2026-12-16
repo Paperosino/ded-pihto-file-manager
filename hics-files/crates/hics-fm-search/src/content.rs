@@ -117,7 +117,7 @@ fn bounded_unicode_excerpt() {
     let text = format!("{}глава {}", "начало ".repeat(100), "данные ".repeat(100));
     let excerpt = snippet(&text, "глава");
     assert_eq!(excerpt.chars().count(), 200);
-    assert!(excerpt.contains("глава"));
+    assert!(excerpt.contains("глава"), "Russian search hit was missing from excerpt {excerpt:?}");
 }
 
 #[test]
@@ -127,7 +127,10 @@ fn enforce_limits_even_for_already_open_files() -> Result<()> {
     let path = Path::new("text.txt");
     file.set_len(100 * 1024 * 1024)?;
     let meta = file.metadata()?;
-    assert!(read_verified(file.try_clone()?, path, &meta, &|| false)?.is_none());
+    assert!(
+        read_verified(file.try_clone()?, path, &meta, &|| false)?.is_none(),
+        "100 MiB input at {path:?} must be skipped before decoding"
+    );
     assert_eq!(file.stream_position()?, 0);
     file.set_len(0)?;
     file.write_all(&vec![b'a'; OUTPUT + 64])?;

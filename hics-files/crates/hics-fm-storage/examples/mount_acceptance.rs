@@ -283,7 +283,7 @@ async fn camera(
             result=device.download_observing(index("large.bin")?,dest,||{},|done,total|{assert_eq!((done,total),(1024*1024,96*1024*1024));notified.notify_one()})=>return Err(format!("cancel failed {result:?}").into())
         }
         drop(device);
-        assert!(!std::path::Path::new("/export/large.bin").exists());
+        hics_fm_test_fs::assert_absent!(std::path::Path::new("/export/large.bin"));
         let again = tokio::time::timeout(Duration::from_secs(4), async {
             loop {
                 match Browser::camera(row.clone()).await {
@@ -325,7 +325,7 @@ async fn camera(
     let elapsed = first.ok_or("no bytes transferred")?.elapsed();
     assert_eq!(result, Err("backendUnavailable"));
     assert!(elapsed < Duration::from_secs(5));
-    assert!(!std::path::Path::new("/export/large.bin").exists());
+    hics_fm_test_fs::assert_absent!(std::path::Path::new("/export/large.bin"));
     println!("PASS: MTP unplug after first data block {elapsed:?}");
     Ok(())
 }

@@ -17,6 +17,7 @@ pub(crate) fn create(
         }
         let (path, name) = crate::namespace::split(&uri)?;
         let parent = crate::namespace::open(path, &uri)?;
+        crate::name_policy::check(&parent, name.as_bytes(), &uri)?;
         let actual =
             crate::sys::stat_at(parent.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
                 .map_err(|error| VfsError::from_io(error, &uri))?;

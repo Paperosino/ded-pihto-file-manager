@@ -33,6 +33,35 @@ def disk_path(path):
     return path
 
 
+def identity_matches(record, path):
+    actual = path.lstat()
+    return (record['device_major'], record['device_minor'], record['inode']) == (
+        os.major(actual.st_dev), os.minor(actual.st_dev), actual.st_ino)
+
+
+def verify_journal(journal, prefix, receipts):
+    data = journal.read_bytes()
+    assert data.startswith(prefix), 'existing journal changed'
+    rows = [json.loads(line) for line in data[len(prefix):].splitlines()]
+    assert len(rows) == 3 * len(receipts), (journal, rows)
+    remaining = dict(receipts)
+    seen = set()
+    for start in range(0, len(rows), 3):
+        begin, step, commit = rows[start:start+3]
+        op = begin['op']
+        assert re.fullmatch('[0-7][0-9A-HJKMNP-TV-Z]{25}', op) and op not in seen, op
+        seen.add(op)
+        assert [begin['k'], step['k'], commit['k']] == ['op.begin', 'step.done', 'op.commit'], op
+        assert step['op'] == commit['op'] == op and step['step'] == 0 and commit['items'] == 1, op
+        assert begin['kind'] == 'trash' and begin['source'] in remaining, begin
+        parent, payload, info = remaining.pop(begin['source'])
+        assert step['created'] == payload.as_uri() and step['tmp'] is None, step
+        assert begin['observed'] == step['observed'] and identity_matches(step['observed'], payload), step
+        for anchor, path in zip(step['trash_anchors'], (parent, payload.parent, info), strict=True):
+            assert identity_matches(anchor, path), (op, anchor, path)
+    assert not remaining, remaining
+
+
 output = disk_path(a.output)
 binary = disk_path(a.binary).resolve(strict=True)
 disk_path(Path('/var/tmp/dpfm/tmp')).mkdir(exist_ok=True)
@@ -44,7 +73,7 @@ result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).he
 base = {k: v for k, v in os.environ.items() if not k.startswith('HICS_FM_')}
 try:
     for kind in ('files', 'links', 'directories', 'parent-child'):
-        for mouse in ((False,) if kind == 'parent-child' else (False, True)):
+        for mouse in (False, True):
             name = kind + ('-mouse' if mouse else '-keyboard')
             case = output / name
             home = case / 'home'
@@ -116,7 +145,7 @@ try:
             (case / 'app.log').write_text(log)
             assert completed.returncode == 0, (name, completed.returncode, log[-6000:])
             assert 'PASS: tree mixed-parent trash via ' + ('context mouse' if mouse else 'Delete') in log, log
-            assert 'PASS: Tree deletion selects next surviving keep.txt after settled child listing' in log, log
+            assert 'PASS: Tree deletion focuses the next surviving row from the original projection' in log, log
             assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
             for screenshot in ['result.png'] + (['result.png.context.png'] if mouse else []):
                 assert (case / screenshot).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
@@ -130,6 +159,7 @@ try:
             info_paths = {path for path in added if path.startswith(b'info/')}
             assert len(info_paths) == len(sources), (name, added)
             observed, expected_added, expected_cache = set(), set(), {}
+            receipts = {}
             for info in info_paths:
                 assert stat.S_ISREG(after[info][0]), after[info]
                 lines = after[info][-1].splitlines()
@@ -141,6 +171,8 @@ try:
                 assert source is not None and source not in observed, (original, observed)
                 observed.add(source)
                 target = b'files/' + info[len(b'info/'):-len(b'.trashinfo')]
+                source_path = home / os.fsdecode(source)
+                receipts[source_path.as_uri()] = (source_path.parent, trash / os.fsdecode(target), trash / os.fsdecode(info))
                 expected_added.add(info)
                 if stat.S_ISDIR(before[source][0]):
                     # Independently walk actual objects with lstat; links contribute
@@ -177,7 +209,7 @@ try:
             assert observed_cache == expected_cache, (name, 'directorysizes mismatch', observed_cache, expected_cache)
             expected_added.add(b'directorysizes')
             assert observed == set(sources) and added == expected_added, (name, added, expected_added)
-            assert (journal.read_bytes() if journal.exists() else None) == journal_before, 'Trash wrote undo journal'
+            verify_journal(journal, journal_before or b'', receipts)
             result['cases'].append(dict(name=name, passed=True))
             print('PASS independent private Trash original-path/inode/link-safe bytes/namespace/journal:', name, flush=True)
     result['status'] = 'passed'

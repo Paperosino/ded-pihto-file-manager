@@ -76,7 +76,7 @@ fn a_failed_copy_rolls_back_the_claim_and_the_destination() -> Result<(), VfsErr
         .ok_or_else(|| invalid("a copy into a missing parent must fail"))?;
     assert!(!error.to_string().is_empty(), "a refused copy must explain itself to the user");
     assert!(source.is_dir(), "the source directory must be untouched");
-    assert!(!info_path.exists(), "the claimed trashinfo must be rolled back");
-    assert!(!target.exists(), "nothing may be created at the destination");
+    hics_fm_test_fs::assert_absent!(info_path, "the claimed trashinfo must be rolled back");
+    hics_fm_test_fs::assert_absent!(target, "nothing may be created at the destination");
     Ok(())
 }

@@ -734,7 +734,7 @@ async fn exercise() -> TestResult {
     drop(recovered);
     let (mut changed, _) = login("local-fixture").await?;
     assert_eq!(changed.download(0, &folder).await.err(), Some("changed"));
-    assert!(!path.exists());
+    hics_fm_test_fs::assert_absent!(path);
     println!(
         "PASS: 50% offset, five-second SFTP outage, {} refused connections, SHA-256, changed prefix refused",
         REFUSED.load(SeqCst)
@@ -755,7 +755,7 @@ async fn exercise() -> TestResult {
         _=interrupt.notified()=>{},
         result=cancelled.download_reporting(0,&folder,||interrupt.notify_one())=>return Err(format!("expected cancellation, got {result:?}").into()),
     }
-    assert!(!path.exists());
+    hics_fm_test_fs::assert_absent!(path);
     MODE.store(11, SeqCst);
     drop(cancelled);
     let (mut uploader, _) = use_agent().await?;
@@ -803,7 +803,7 @@ async fn exercise() -> TestResult {
         Some("hostKey")
     );
     assert_eq!(attempts, 1);
-    assert!(!path.exists());
+    hics_fm_test_fs::assert_absent!(path);
     println!("PASS: stalled READ, cancellation and host key revalidation");
     server.abort();
     Ok(())

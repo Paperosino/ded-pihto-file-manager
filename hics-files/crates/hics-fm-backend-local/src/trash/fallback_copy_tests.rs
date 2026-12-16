@@ -12,7 +12,7 @@ fn crossfs_copy_retains_replaced_file_and_reports_partial() -> Result<(), Box<dy
     let info = info_dir.join("source.trashinfo");
     fs::write(&info, b"info")?;
     fs::write(&source, b"selected")?;
-    let result = copy_into_trash_with(&source, &target, &info, &info_dir, || {
+    let result = copy_into_trash_with(&source, &target, || {
         fs::rename(&source, &saved)?;
         fs::write(&source, b"replacement")
     });
@@ -35,14 +35,13 @@ fn crossfs_copy_retains_uncopied_tree_addition() -> Result<(), Box<dyn std::erro
     let info = info_dir.join("source.trashinfo");
     fs::write(&info, b"info")?;
     fs::write(source.join("selected"), b"selected")?;
-    let result = copy_into_trash_with(&source, &target, &info, &info_dir, || {
-        fs::write(source.join("new"), b"uncopied")
-    });
+    let result =
+        copy_into_trash_with(&source, &target, || fs::write(source.join("new"), b"uncopied"));
     assert!(matches!(result, Err(VfsError::Published { .. })));
     assert_eq!(fs::read(source.join("new"))?, b"uncopied");
     assert_eq!(fs::read(source.join("selected"))?, b"selected");
     assert_eq!(fs::read(target.join("selected"))?, b"selected");
-    assert!(!target.join("new").exists());
+    hics_fm_test_fs::assert_absent!(target.join("new"));
     assert!(info.exists());
     Ok(())
 }
@@ -63,7 +62,7 @@ fn fallback_copy_does_not_truncate_or_remove_an_occupied_target()
     assert!(matches!(result, Err(VfsError::Io { .. })));
     assert_eq!(fs::read(&source)?, b"selected");
     assert_eq!(fs::read(&target)?, b"other writer");
-    assert!(!info.exists(), "a foreign target must not acquire our trash entry");
+    hics_fm_test_fs::assert_absent!(info, "a foreign target must not acquire our trash entry");
     Ok(())
 }
 
@@ -83,7 +82,7 @@ fn occupied_directory_does_not_acquire_a_trash_entry() -> Result<(), Box<dyn std
     assert!(matches!(result, Err(VfsError::Io { .. })));
     assert!(source.is_dir());
     assert_eq!(fs::read(target.join("foreign"))?, b"other writer");
-    assert!(!info.exists(), "an occupied directory must not acquire our entry");
+    hics_fm_test_fs::assert_absent!(info, "an occupied directory must not acquire our entry");
     Ok(())
 }
 
@@ -109,7 +108,7 @@ fn a_failed_copy_rolls_back_and_leaves_the_source_whole() -> Result<(), Box<dyn 
         "a refused fallback copy must explain itself to the user"
     );
     assert_eq!(std::fs::read(&source)?, b"payload", "the source is untouched");
-    assert!(!target.exists(), "no partial copy is left behind");
-    assert!(!info_path.exists(), "the trash info entry is rolled back");
+    hics_fm_test_fs::assert_absent!(target, "no partial copy is left behind");
+    hics_fm_test_fs::assert_absent!(info_path, "the trash info entry is rolled back");
     Ok(())
 }

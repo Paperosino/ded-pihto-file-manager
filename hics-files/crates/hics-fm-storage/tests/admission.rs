@@ -3,8 +3,14 @@ use hics_fm_storage::Admission;
 
 #[test]
 fn limits_and_release() -> Result<(), &'static str> {
-    assert!(Admission::acquire("google-drive://viewer@example.invalid/").is_ok());
-    assert!(Admission::acquire("google-drive://viewer:secret@example.invalid/").is_err());
+    assert!(
+        Admission::acquire("google-drive://viewer@example.invalid/").is_ok(),
+        "valid Google Drive account failed admission"
+    );
+    assert!(
+        Admission::acquire("google-drive://viewer:secret@example.invalid/").is_err(),
+        "Google Drive admission accepted password-bearing userinfo"
+    );
     let mut permits = Vec::new();
     for _ in 0..3 {
         permits.push(Admission::acquire("sftp://example.invalid/a/")?);
@@ -15,7 +21,10 @@ fn limits_and_release() -> Result<(), &'static str> {
     }
     assert_eq!(Admission::acquire("other").err(), Some("backendUnavailable"));
     permits.clear();
-    assert!(Admission::acquire("other").is_ok());
+    assert!(
+        Admission::acquire("other").is_ok(),
+        "unrelated host was denied after the prior admissions"
+    );
     for i in 0..64 {
         permits.push(Admission::acquire(&format!("smb://fresh/share/{i}"))?);
     }

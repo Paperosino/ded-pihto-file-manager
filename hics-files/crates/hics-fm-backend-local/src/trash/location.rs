@@ -411,21 +411,9 @@ pub(super) fn choose_trash_root(original: &Path) -> Result<TrashLocation, VfsErr
 /// Copy into the fallback trash without destructively retiring the source.
 /// Linux has no conditional unlink-by-inode; descriptor checks cannot authorize
 /// unlinking a mutable pathname. Explicit retirement belongs to the operation engine.
-pub(super) fn copy_into_trash(
-    original: &Path,
-    target: &Path,
-    info_path: &Path,
-    info_dir: &Path,
-) -> Result<(), VfsError> {
-    copy_into_trash_with(original, target, info_path, info_dir, || Ok(()))
-}
-
-/// Test barrier at the point where source replacement/addition used to be deleted.
 pub(super) fn copy_into_trash_with(
     original: &Path,
     target: &Path,
-    info_path: &Path,
-    info_dir: &Path,
     after_copy: impl FnOnce() -> io::Result<()>,
 ) -> Result<(), VfsError> {
     // Creation acknowledgement, not a pathname existence check: an EEXIST target
@@ -448,7 +436,6 @@ pub(super) fn copy_into_trash_with(
                 )),
             });
         }
-        rollback_claim(info_dir, info_path);
         return Err(error);
     }
     // The seam has no production failure; tests propagate fixture I/O without panic.

@@ -70,7 +70,7 @@ async fn verified_claim_keeps_every_source_byte_and_reports_retained_not_deleted
     let result =
         claim(f.prepare().await?, b".hics-retained-test".to_vec(), &context(), |_| Ok(()))?;
     assert_eq!(result.disposition, RetirementDisposition::RetainedVerified);
-    assert!(!f.source.exists());
+    hics_fm_test_fs::assert_absent!(f.source);
     let retained = f._root.path().join(".hics-retained-test/payload");
     assert_eq!(fs::read(retained.join("file"))?, b"verified bytes");
     assert_eq!(fs::read(f.target.join("file"))?, b"verified bytes");
@@ -100,7 +100,7 @@ async fn before_claim_root_swap_restores_foreign_directory_without_deleting_anyt
     assert_eq!(result.disposition, RetirementDisposition::RestoredChanged);
     assert_eq!(fs::read(f.source.join("foreign"))?, b"must survive");
     assert_eq!(fs::read(saved.join("file"))?, b"verified bytes");
-    assert!(!f._root.path().join(".hics-retained-test/payload").exists());
+    hics_fm_test_fs::assert_absent!(f._root.path().join(".hics-retained-test/payload"));
     Ok(())
 }
 #[tokio::test]
@@ -141,7 +141,7 @@ async fn newly_added_unplanned_data_survives_claim_and_safe_restoration() -> Tes
     })?;
     assert_eq!(result.disposition, RetirementDisposition::RestoredChanged);
     assert_eq!(fs::read(f.source.join("new-data"))?, b"not copied");
-    assert!(!f.target.join("new-data").exists());
+    hics_fm_test_fs::assert_absent!(f.target.join("new-data"));
     Ok(())
 }
 #[tokio::test]
@@ -334,7 +334,7 @@ async fn failed_barrier_aborts_before_claim_instead_of_testing_an_unperformed_sw
         matches!(error, Err(VfsError::InvalidInput(message)) if message.contains("injected barrier failure"))
     );
     assert_eq!(fs::read(f.source.join("file"))?, b"verified bytes");
-    assert!(!f._root.path().join(".hics-retained-test/payload").exists());
+    hics_fm_test_fs::assert_absent!(f._root.path().join(".hics-retained-test/payload"));
     Ok(())
 }
 
@@ -386,7 +386,7 @@ async fn explicit_restore_claim_detects_preclaim_payload_swap_and_retains_both()
         Ok(())
     })?;
     assert!(matches!(result, RetainedSourceRestore::Unknown { .. }));
-    assert!(!f.source.exists());
+    hics_fm_test_fs::assert_absent!(f.source);
     assert_eq!(fs::read(private.join("selected-saved/file"))?, b"verified bytes");
     assert_eq!(fs::read(private.join(".hics-restore-test/payload/foreign"))?, b"foreign bytes");
     Ok(())
@@ -449,7 +449,7 @@ async fn explicit_restore_cancellation_after_claim_retains_data_for_review() -> 
         },
     )?;
     assert!(matches!(result, RetainedSourceRestore::Unknown { .. }));
-    assert!(!f.source.exists());
+    hics_fm_test_fs::assert_absent!(f.source);
     assert_eq!(
         fs::read(f._root.path().join(".hics-retained-restore/.hics-restore-test/payload/file"))?,
         b"verified bytes"
@@ -484,12 +484,14 @@ async fn explicit_restore_rejects_replaced_parent_quarantine_and_payload_before_
             _ => anchor.payload.inode += 1,
         }
         assert!(restore_fixture(&f, &claim, |_| Ok(())).is_err());
-        assert!(!f.source.exists());
+        hics_fm_test_fs::assert_absent!(f.source);
         assert_eq!(
             fs::read(f._root.path().join(".hics-retained-restore/payload/file"))?,
             b"verified bytes"
         );
-        assert!(!f._root.path().join(".hics-retained-restore/.hics-restore-test").exists());
+        hics_fm_test_fs::assert_absent!(
+            f._root.path().join(".hics-retained-restore/.hics-restore-test")
+        );
     }
     Ok(())
 }
@@ -599,7 +601,7 @@ fn explicit_restore_process_stop_preserves_all_data_at_durable_intended_claim() 
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
-    assert!(!root.path().join("source").exists());
+    hics_fm_test_fs::assert_absent!(root.path().join("source"));
     assert_eq!(
         fs::read(root.path().join(".hics-retained-crash/.hics-restore-crash/payload/file"))?,
         b"crash retained bytes"
@@ -619,8 +621,10 @@ async fn explicit_restore_without_persisted_birth_never_mutates_namespace() -> T
             _ => anchor.payload.birth = None,
         }
         assert!(restore_fixture(&f, &claim, |_| Ok(())).is_err());
-        assert!(!f.source.exists());
-        assert!(!f._root.path().join(".hics-retained-restore/.hics-restore-test").exists());
+        hics_fm_test_fs::assert_absent!(f.source);
+        hics_fm_test_fs::assert_absent!(
+            f._root.path().join(".hics-retained-restore/.hics-restore-test")
+        );
         assert_eq!(
             fs::read(f._root.path().join(".hics-retained-restore/payload/file"))?,
             b"verified bytes"
@@ -663,7 +667,7 @@ async fn explicit_restore_claim_rename_error_is_unknown_and_retains_both_names()
         Ok(())
     })?;
     assert!(matches!(result, RetainedSourceRestore::Unknown { confirmed: Some(_), .. }));
-    assert!(!f.source.exists());
+    hics_fm_test_fs::assert_absent!(f.source);
     assert_eq!(fs::read(private.join("payload/file"))?, b"verified bytes");
     assert_eq!(
         fs::read(private.join(".hics-restore-test/payload/foreign"))?,

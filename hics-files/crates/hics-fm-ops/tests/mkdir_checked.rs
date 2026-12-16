@@ -115,7 +115,8 @@ async fn checked_mkdir_persists_exact_policy_commits_and_rejects_changed_parent(
             .await,
         Err(OperationError::Backend(VfsError::DestinationChanged { .. }))
     ));
-    assert!(!refused.exists() && !root.path().join("old/refused").exists());
+    hics_fm_test_fs::assert_absent!(refused);
+    hics_fm_test_fs::assert_absent!(root.path().join("old/refused"));
     let rows = events(&journal)?;
     assert_eq!(rows.len(), 10);
     assert!(matches!(rows[9].kind, EventKind::Abort { .. }));
@@ -250,7 +251,7 @@ async fn postpublication_replacement_and_failure_need_recovery_cancellation_stil
                     result,
                     Err(OperationError::Backend(VfsError::Unsupported { .. }))
                 ));
-                assert!(!target.exists());
+                hics_fm_test_fs::assert_absent!(target);
                 assert!(matches!(
                     events(&journal)?.last().ok_or("abort")?.kind,
                     EventKind::Abort { .. }

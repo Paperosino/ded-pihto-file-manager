@@ -125,7 +125,7 @@ async fn occupied_destination_rolls_back_without_clobber_and_stale_undo_refuses(
     std::fs::write(&c, b"replacement")?;
     assert!(engine.undo_batch(receipt.op, context()).await.is_err());
     assert_eq!(std::fs::read(&c)?, b"replacement");
-    assert!(!a.exists());
+    hics_fm_test_fs::assert_absent!(a);
     close(engine).await;
     Ok(())
 }
@@ -235,7 +235,7 @@ async fn occupied_rollback_target_retains_foreign_and_original_and_requires_revi
     assert_eq!(review[0].batch.len(), 1);
     let staging = Uri::parse(&review[0].batch[0].staging)?;
     assert_eq!(std::fs::read(std::ffi::OsStr::from_bytes(staging.local_bytes()))?, b"original");
-    assert!(!b.exists());
+    hics_fm_test_fs::assert_absent!(b);
     close(engine).await;
     let replay = Journal::open(&journal, Limits::default())?;
     assert_eq!(replay.state(op), Some(State::Pending));
@@ -324,8 +324,8 @@ async fn ancestor_overlap_is_refused_before_intent_and_preserves_namespace() -> 
         assert_eq!(identity(&ancestor).await?, parent_before);
         assert_eq!(identity(&child).await?, child_before);
         assert_eq!(std::fs::read(&child)?, b"untouched");
-        assert!(!renamed.exists());
-        assert!(!child_target.exists());
+        hics_fm_test_fs::assert_absent!(renamed);
+        hics_fm_test_fs::assert_absent!(child_target);
         assert!(std::fs::read(&journal)?.is_empty());
         assert_eq!(std::fs::read_dir(&ancestor)?.count(), 1);
     }
@@ -390,7 +390,7 @@ async fn unsupported_directory_sync_refuses_before_begin_or_rename() -> TestResu
     ));
     assert_eq!(backend.inner.calls.load(Ordering::SeqCst), 0);
     assert_eq!(std::fs::read(&a)?, b"original");
-    assert!(!b.exists());
+    hics_fm_test_fs::assert_absent!(b);
     assert!(std::fs::read(&journal)?.is_empty());
     close(engine).await;
     Ok(())

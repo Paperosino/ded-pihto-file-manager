@@ -161,7 +161,10 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PALETTE")) {
         return;
     case 14:
         if (palette->property("visible").toBool()) return;
-        ++step;key(Qt::Key_F1);return;
+        ++step;
+        if (qEnvironmentVariableIsSet("HICS_FM_TEST_ALT_KEYS")) key(Qt::Key_Question, Qt::ControlModifier);
+        else key(Qt::Key_F1);
+        return;
     case 15:
         if (!input->hasActiveFocus() || !palette->property("helpMode").toBool()) return;
         ++step;query("ctrl+alt+f11");return;
@@ -188,7 +191,10 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PALETTE")) {
         ++step;key(Qt::Key_Return);return;
     case 23:
         if (!root->property("splitOpen").toBool() || palette->property("visible").toBool())return;
-        ++step;key(Qt::Key_F11);return;
+        ++step;
+        if (qEnvironmentVariableIsSet("HICS_FM_TEST_ALT_KEYS")) key(Qt::Key_F11, Qt::ControlModifier | Qt::ShiftModifier);
+        else key(Qt::Key_F11);
+        return;
     case 24:
         if(window->visibility()!=QWindow::FullScreen)return;
         ++step;key(Qt::Key_K,Qt::ControlModifier);return;

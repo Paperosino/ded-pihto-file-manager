@@ -46,11 +46,17 @@ fn only_tls12_and_tls13_with_aead() {
     assert_eq!(VERSIONS, &[&version::TLS13, &version::TLS12]);
     let crypto = provider();
     for version in VERSIONS {
-        assert!(crypto.cipher_suites.iter().any(|s| s.version() == *version));
+        assert!(
+            crypto.cipher_suites.iter().any(|s| s.version() == *version),
+            "no configured cipher suite supports required TLS version {version:?}"
+        );
     }
     for suite in &crypto.cipher_suites {
         let name = format!("{:?}", suite.suite());
         assert!(name.contains("_GCM_") || name.contains("_CHACHA20_POLY1305_"), "{name}");
     }
-    assert!(builder(crypto).is_ok());
+    assert!(
+        builder(crypto).is_ok(),
+        "could not build a TLS client with the configured provider and TLS 1.2/1.3"
+    );
 }

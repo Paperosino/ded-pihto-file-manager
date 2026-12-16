@@ -19,6 +19,7 @@ parser.add_argument('--narrow', action='store_true')
 parser.add_argument('--reduced', action='store_true')
 parser.add_argument('--xdg', action='store_true', help='Live XDG directories, locale and palette replacement')
 parser.add_argument('--pointer', action='store_true', help='native pointer reorder, Escape cancellation and restart')
+parser.add_argument('--alternate-keys', action='store_true', help='Use Ctrl+Alt+P instead of F9')
 a = parser.parse_args()
 if a.pointer and a.xdg:
     parser.error('pointer and XDG fixtures are separate')
@@ -104,6 +105,8 @@ env = base | dict(HOME=str(home), XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=
     LANGUAGE=a.language, LANG='ru_RU.UTF-8' if a.language == 'ru' else 'en_US.UTF-8',
     HICS_FM_EXPECTED_ROWS=str(len(os.listdir(home))))
 env['LC_ALL'] = env['LANG']
+if a.alternate_keys:
+    env['HICS_FM_TEST_ALT_KEYS'] = '1'
 if a.narrow:
     env['HICS_FM_SMOKE_NARROW'] = '1'
 if a.reduced:

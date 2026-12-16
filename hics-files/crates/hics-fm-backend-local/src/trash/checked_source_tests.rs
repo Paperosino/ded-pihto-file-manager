@@ -76,3 +76,31 @@ fn source_error_mapping_preserves_permission_failures() -> Result<(), Box<dyn st
             VfsError::PermissionDenied { uri: actual } if actual == uri));
     Ok(())
 }
+
+#[test]
+fn rollback_preserves_replaced_description_and_redirected_directory()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let dir = root.path().join("info");
+    fs::create_dir(&dir)?;
+    let claim_dir = open_directory(&dir)?;
+    let path = dir.join("x.trashinfo");
+    fs::write(&path, b"ours")?;
+    let held = File::open(&path)?;
+    let identity = capture(&path)?;
+    let old = root.path().join("previous");
+    fs::rename(&dir, &old)?;
+    fs::create_dir(&dir)?;
+    fs::write(&path, b"foreign directory")?;
+    let replaced = old.join("x.trashinfo");
+    fs::rename(&replaced, old.join("saved"))?;
+    fs::write(&replaced, b"foreign record")?;
+    let result = settle_claim(Err(invalid("injected write failure")), || {
+        rollback_claim(&claim_dir, &path, identity)
+    });
+    assert!(result.is_err(), "rollback must propagate failure for {path:?}: {result:?}");
+    assert_eq!(fs::read(&path)?, b"foreign directory", "redirected parent {dir:?}");
+    assert_eq!(fs::read(&replaced)?, b"foreign record", "replacement at {replaced:?}");
+    drop(held);
+    Ok(())
+}

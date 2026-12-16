@@ -76,7 +76,7 @@ fn completed_operations_cannot_be_reclassified_and_missing_logs_are_not_created(
     assert!(
         matches!(Journal::open_existing(&path, Limits::default()), Err(JournalError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound)
     );
-    assert!(!path.exists());
+    hics_fm_test_fs::assert_absent!(path);
     let id = OpId::new()?;
     let unknown = OpId::new()?;
     let mut journal = Journal::open(&path, Limits::default())?;

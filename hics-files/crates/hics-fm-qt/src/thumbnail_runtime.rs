@@ -435,7 +435,8 @@ mod tests {
             ),
             Err("source_changed")
         );
-        assert!(!roots.0.exists() && !roots.1.exists(), "no failure cache on empty input");
+        hics_fm_test_fs::assert_absent!(roots.0, "no failure cache on empty input");
+        hics_fm_test_fs::assert_absent!(roots.1, "no failure cache on empty input");
         Ok(())
     }
     #[test]
@@ -648,7 +649,7 @@ mod tests {
             for (class, limit) in [(SizeClass::Large, 256), (SizeClass::Normal, 128)] {
                 let dest = cache.path_for(class, uri.as_str());
                 if class == SizeClass::Normal && !normal {
-                    assert!(!dest.exists());
+                    hics_fm_test_fs::assert_absent!(dest);
                     continue;
                 }
                 let expected = edge.min(limit);
@@ -705,8 +706,8 @@ mod tests {
         cache.record_failure(uri.as_str(), &facts, &unix_seconds)?;
         std::fs::write(&path, bitmap(64, 64))?;
         request(&path, &roots, &helper, &stats)?;
-        assert!(!own.exists());
-        assert!(!ThumbnailCache::new(&roots.1).own_fail_path(uri.as_str()).exists());
+        hics_fm_test_fs::assert_absent!(own);
+        hics_fm_test_fs::assert_absent!(ThumbnailCache::new(&roots.1).own_fail_path(uri.as_str()));
         Ok(())
     }
 

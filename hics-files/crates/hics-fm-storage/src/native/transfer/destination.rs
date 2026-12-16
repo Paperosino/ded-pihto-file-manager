@@ -27,7 +27,10 @@ fn protocol_names_are_checked_before_normalization_or_io() -> Result<()> {
             assert_eq!(decode(url.path().rsplit('/').next().ok_or("invalid")?)?, good);
         }
     }
-    assert!(endpoint("smb://host/share/bad%3Aname").is_err());
+    assert!(
+        endpoint("smb://host/share/bad%3Aname").is_err(),
+        "SMB destination accepted a percent-encoded colon in the final component"
+    );
     Ok(())
 }
 
@@ -41,6 +44,12 @@ fn object_storage_has_no_posix_mutations() {
         assert_eq!(caps[action], false);
     }
     assert_eq!(caps["readOnly"], true);
-    assert!(endpoint("s3://user:secret@example.invalid/bucket/").is_err());
-    assert!(endpoint("s3://example.invalid/bucket/?key=secret").is_err());
+    assert!(
+        endpoint("s3://user:secret@example.invalid/bucket/").is_err(),
+        "S3 destination accepted embedded credentials"
+    );
+    assert!(
+        endpoint("s3://example.invalid/bucket/?key=secret").is_err(),
+        "S3 destination accepted a credential-bearing query"
+    );
 }

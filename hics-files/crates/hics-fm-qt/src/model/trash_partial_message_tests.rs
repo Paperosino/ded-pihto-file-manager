@@ -17,9 +17,18 @@ fn checked_trash_reports_uncertain_publication_without_claiming_source_kept()
         )
         .to_string()
     );
-    assert!(text.contains(uri.as_str()));
-    assert!(text.contains("published identity could not be verified"));
-    assert!(!text.contains("The source was kept"));
+    assert!(
+        text.contains(uri.as_str()),
+        "partial Trash diagnostic omitted the affected URI {uri:?}: {text:?}"
+    );
+    assert!(
+        text.contains("published identity could not be verified"),
+        "partial Trash diagnostic omitted the identity verification error: {text:?}"
+    );
+    assert!(
+        !text.contains("The source was kept"),
+        "partial publication was described as a retained source: {text:?}"
+    );
     assert_ne!(text, describe_trash_error(&error).to_string());
     let unsupported =
         VfsError::Unsupported { op: "identity-checked cross-filesystem trash", scheme: "file" };

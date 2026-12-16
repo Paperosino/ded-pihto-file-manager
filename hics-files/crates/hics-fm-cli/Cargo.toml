@@ -22,6 +22,7 @@ rustix = { version = "=1.1.2", features = ["fs", "rand", "event"] }
 serde_json.workspace = true
 chrono = { version = "=0.4.46", default-features = false, features = ["std"] }
 [dev-dependencies]
+hics-fm-test-fs.workspace = true
 tempfile.workspace = true
 [lints]
 workspace = true

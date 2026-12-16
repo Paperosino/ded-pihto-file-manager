@@ -19,9 +19,13 @@ cargo test --locked --offline -p hics-fm-vfs --doc
 python3 -B scripts/test-perf-gate.py
 python3 -B scripts/perf_gate.py --validate
 python3 -B scripts/test-check-test-suite.py
+python3 -B scripts/test-release-ticket.py
+python3 -B scripts/check-requirements.py
+python3 -B scripts/test-requirement-anchors.py
 python3 -B scripts/test-copy-messages.py
 bash scripts/check-deps-graph.sh
 bash scripts/test-mount-cache.sh
+bash scripts/test-trash-claims.sh
 cargo build --offline --locked -p hics-fm-cli
 python3 -B scripts/test-archive-reader.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
 python3 -B scripts/test-archive-extract.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
@@ -68,3 +72,12 @@ done
 for sig in SIGTERM SIGINT; do
   python3 -B scripts/view-state-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/$sig" --session --signal "$sig"
 done
+app="$CARGO_TARGET_DIR/debug/hics-fm-app"
+python3 -B scripts/tree-trash-smoke.py --binary "$app" --output "$out/tree-trash" --language ru --narrow --reduced
+python3 -B scripts/places-bookmarks-smoke.py --binary "$app" --output "$out/places-alt" --alternate-keys --narrow --reduced
+for mode in TYPEAHEAD REFRESH; do
+  env HICS_FM_TEST_ALT_KEYS=1 "HICS_FM_SMOKE_$mode=1" python3 -B scripts/gui-smoke.py \
+    --binary "$app" --output "$out/alt-$mode.png"
+done
+HICS_FM_TEST_ALT_KEYS=1 HICS_FM_SMOKE_PALETTE=1 HICS_FM_PALETTE_ROUTES=1 \
+  python3 -B scripts/gui-smoke.py --binary "$app" --output "$out/alt-palette.png"

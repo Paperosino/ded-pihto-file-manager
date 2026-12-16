@@ -54,7 +54,10 @@ async fn creates_exact_raw_name_and_never_overwrites_or_creates_parents()
         ),
         "mkdir must not create missing parents and must report NotFound"
     );
-    assert!(!directory.path().join("missing").exists(), "no parent directory may appear");
+    hics_fm_test_fs::assert_absent!(
+        directory.path().join("missing"),
+        "no parent directory may appear"
+    );
     Ok(())
 }
 
@@ -96,7 +99,7 @@ async fn rejects_reserved_leaf_modes_and_cancelled_requests_without_mutation()
         matches!(LocalBackend.mkdir(&uri(&child)?, 0o700, expired).await, Err(VfsError::Timeout)),
         "an expired deadline must report Timeout before creating"
     );
-    assert!(!child.exists(), "no refused mkdir may create not-created");
+    hics_fm_test_fs::assert_absent!(child, "no refused mkdir may create not-created");
     Ok(())
 }
 
@@ -152,8 +155,9 @@ async fn checked_creation_verifies_parent_and_returns_synced_child_observation()
         ),
         "a replaced parent must fail DestinationChanged: {expected:?}"
     );
-    assert!(
-        !absent.exists() && !root.path().join("old/absent").exists(),
+    hics_fm_test_fs::assert_absent!(absent);
+    hics_fm_test_fs::assert_absent!(
+        root.path().join("old/absent"),
         "nothing may be created in the replacement or the old parent"
     );
     let other = root.path().join("other");
@@ -201,7 +205,10 @@ async fn checked_parent_remains_pinned_across_pause_and_path_replacement()
     fs::write(parent.join("sentinel"), b"keep")?;
     pause.request(false);
     let observed = tokio::time::timeout(std::time::Duration::from_secs(5), pending).await???;
-    assert!(!parent.join("child").exists(), "the replacement path must not receive the child");
+    hics_fm_test_fs::assert_absent!(
+        parent.join("child"),
+        "the replacement path must not receive the child"
+    );
     assert_eq!(fs::read(parent.join("sentinel"))?, b"keep");
     let actual = LocalBackend
         .stat(

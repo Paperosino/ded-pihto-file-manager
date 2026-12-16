@@ -525,13 +525,23 @@ fn plan(
     cancel: &CancellationToken,
 ) -> Result<(String, Vec<BatchRenameEntry>), String> {
     let mut occupied = Vec::new();
-    let mut parents = BTreeSet::new();
+    let mut parents = std::collections::BTreeMap::new();
     for row in frozen {
-        if parents.insert(row.parent.local_bytes().to_vec()) {
-            for entry in
-                std::fs::read_dir(Path::new(std::ffi::OsStr::from_bytes(row.parent.local_bytes())))
-                    .map_err(|e| e.to_string())?
-            {
+        if let std::collections::btree_map::Entry::Vacant(slot) =
+            parents.entry(row.parent.local_bytes().to_vec())
+        {
+            let path = Path::new(std::ffi::OsStr::from_bytes(row.parent.local_bytes()));
+            use std::os::unix::fs::OpenOptionsExt;
+            let dir = std::fs::OpenOptions::new()
+                .read(true)
+                .custom_flags(libc::O_DIRECTORY | libc::O_CLOEXEC)
+                .open(path)
+                .map_err(|e| e.to_string())?;
+            slot.insert(
+                hics_fm_backend_local::NamePolicy::for_directory(&dir)
+                    .map_err(|e| e.to_string())?,
+            );
+            for entry in std::fs::read_dir(path).map_err(|e| e.to_string())? {
                 if cancel.is_cancelled() {
                     return Err(crate::model::message("operation_cancelled", &[]).to_string());
                 }
@@ -548,13 +558,25 @@ fn plan(
         }
     }
     let items: Vec<_> = frozen.iter().map(|row| row.item.clone()).collect();
-    let preview = preview_batch_rename(&items, spec, &occupied)
+    let mut preview = preview_batch_rename(&items, spec, &occupied)
         .map_err(|e| message(&e.0, &[]).to_string())?;
     if cancel.is_cancelled() {
         return Err(crate::model::message("operation_cancelled", &[]).to_string());
     }
     let mut entries = Vec::new();
     let mut rows = Vec::new();
+    for (row, input) in preview.rows.iter_mut().zip(frozen) {
+        if row.verdict == BatchVerdict::Changed {
+            let policy = parents
+                .get(input.parent.local_bytes())
+                .ok_or_else(|| message("batch_name_missing", &[]).to_string())?;
+            if let Some(key) = row.new.as_ref().and_then(|name| policy.issue(name.as_bytes())) {
+                row.error = Some(key.into());
+                row.verdict = BatchVerdict::Error;
+                preview.can_apply = false;
+            }
+        }
+    }
     let mut changed = 0;
     for (index, row) in preview.rows.iter().enumerate() {
         let target = row.new.as_ref().and_then(|name| {
@@ -682,8 +704,8 @@ mod tests {
         assert_eq!(preview["rows"][0]["new"], "doc-01.txt");
         assert_eq!(entries[0].source, frozen[0].source);
         assert_eq!(std::fs::read(directory.path().join("b.txt"))?, b"b");
-        assert!(
-            !directory.path().join("doc-01.txt").exists(),
+        hics_fm_test_fs::assert_absent!(
+            directory.path().join("doc-01.txt"),
             "failed batch left doc-01.txt under {:?}",
             directory.path()
         );

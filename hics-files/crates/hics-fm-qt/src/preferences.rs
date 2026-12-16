@@ -806,7 +806,7 @@ mod tests {
             if invalid.starts_with(b"version = 9") {
                 assert_eq!(fs::read(root.path().join("config.toml.bak.1"))?, invalid);
                 assert!(load(&path).is_err());
-                assert!(!root.path().join("config.toml.bak.2").exists());
+                hics_fm_test_fs::assert_absent!(root.path().join("config.toml.bak.2"));
             }
             save(&path, true).map_err(|failure| failure.details)?;
             assert_eq!(fs::read(root.path().join("config.toml.bak"))?, b"older backup");

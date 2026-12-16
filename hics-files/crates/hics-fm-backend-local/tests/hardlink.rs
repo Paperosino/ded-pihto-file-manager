@@ -67,7 +67,7 @@ async fn raw_link_shares_inode_and_refuses_every_existing_target_without_followi
             .await,
         Err(VfsError::Unsupported { .. })
     ));
-    assert!(!root.path().join("no-link").exists());
+    hics_fm_test_fs::assert_absent!(root.path().join("no-link"));
     Ok(())
 }
 #[tokio::test]
@@ -106,7 +106,8 @@ async fn changed_source_parent_and_cancelled_request_never_publish()
             .await,
         Err(VfsError::DestinationChanged { .. })
     ));
-    assert!(!target.exists() && !root.path().join("old-parent/target").exists());
+    hics_fm_test_fs::assert_absent!(target);
+    hics_fm_test_fs::assert_absent!(root.path().join("old-parent/target"));
     assert_eq!(std::fs::read(source)?, b"replacement");
     Ok(())
 }
@@ -134,7 +135,7 @@ async fn pause_requires_resume_and_cancellation_wakes_before_publication()
         while changes.borrow_and_update().status() != PauseStatus::Paused {
             tokio::time::timeout(std::time::Duration::from_secs(5), changes.changed()).await??;
         }
-        assert!(!to.exists());
+        hics_fm_test_fs::assert_absent!(to);
         if cancel {
             request.cancellation.cancel();
             assert!(matches!(

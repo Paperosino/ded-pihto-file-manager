@@ -221,6 +221,6 @@ fn the_cache_drops_entries_whose_object_left_the_trash() -> TestResult {
     let total = trash_sizes::refresh(&location)?;
     assert_eq!(total, 0, "an emptied trash reports no size");
     assert!(trash_sizes::read(&location).is_empty(), "stale entries must be dropped");
-    assert!(!trashed.trashed.exists());
+    hics_fm_test_fs::assert_absent!(trashed.trashed);
     Ok(())
 }

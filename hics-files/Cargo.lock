@@ -1637,6 +1637,7 @@ name = "hics-fm-backend-local"
 version = "0.1.0"
 dependencies = [
  "hics-fm-core",
+ "hics-fm-test-fs",
  "hics-fm-vfs",
  "io-uring",
  "libc",
@@ -1659,6 +1660,7 @@ dependencies = [
  "hics-fm-meta",
  "hics-fm-ops",
  "hics-fm-search",
+ "hics-fm-test-fs",
  "hics-fm-vfs",
  "rustix 1.1.2",
  "serde_json",
@@ -1670,6 +1672,7 @@ dependencies = [
 name = "hics-fm-core"
 version = "0.1.0"
 dependencies = [
+ "hics-fm-test-fs",
  "hics-fm-unicode",
  "libc",
  "regex",
@@ -1700,6 +1703,7 @@ dependencies = [
  "getrandom 0.3.4",
  "hics-fm-backend-local",
  "hics-fm-core",
+ "hics-fm-test-fs",
  "hics-fm-vfs",
  "libc",
  "rustix 1.1.2",
@@ -1727,6 +1731,7 @@ dependencies = [
  "hics-fm-ops",
  "hics-fm-search",
  "hics-fm-storage",
+ "hics-fm-test-fs",
  "hics-fm-unicode",
  "hics-fm-vfs",
  "libc",
@@ -1774,6 +1779,7 @@ dependencies = [
  "getrandom 0.3.4",
  "gio",
  "hics-fm-core",
+ "hics-fm-test-fs",
  "hics-fm-vfs",
  "libsecret",
  "object_store",
@@ -1797,6 +1803,13 @@ dependencies = [
  "udev",
  "ulid",
  "zeroize",
+]
+
+[[package]]
+name = "hics-fm-test-fs"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
 ]
 
 [[package]]

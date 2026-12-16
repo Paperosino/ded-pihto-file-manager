@@ -114,7 +114,10 @@ mod tests {
         let wrapped = isolate_name("تقرير 12.pdf");
         assert_eq!(wrapped.chars().next(), Some(FSI));
         assert_eq!(wrapped.chars().last(), Some(PDI));
-        assert!(wrapped.contains("تقرير 12.pdf"));
+        assert!(
+            wrapped.contains("تقرير 12.pdf"),
+            "bidi isolation changed the Arabic filename in {wrapped:?}"
+        );
     }
 
     #[test]
@@ -142,10 +145,13 @@ mod tests {
     fn bidi_controls_are_detected_and_removed() {
         // REQ-I18N-028: these must never reach a name.
         let sneaky = "safe\u{202e}gpj.exe".to_owned();
-        assert!(contains_bidi_controls(&sneaky));
+        assert!(contains_bidi_controls(&sneaky), "missed the embedded bidi override in {sneaky:?}");
         assert_eq!(forbidden_bidi_characters(&sneaky), vec!['\u{202e}']);
         assert_eq!(strip_isolates(&sneaky), "safegpj.exe");
-        assert!(!contains_bidi_controls("обычное имя.txt"));
+        assert!(
+            !contains_bidi_controls("обычное имя.txt"),
+            "plain Cyrillic filename incorrectly flagged as bidi control text"
+        );
     }
 
     #[test]

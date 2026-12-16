@@ -77,11 +77,17 @@ mod tests {
         history.visit(b.clone());
         assert_eq!(history.back(), Some(a.clone()));
         history.visit(a.clone()); // Refresh preserves the forward branch.
-        assert!(history.can_forward());
+        assert!(
+            history.can_forward(),
+            "refresh at the current location lost the forward branch: {history:?}"
+        );
         assert_eq!(history.forward(), Some(b));
         assert_eq!(history.back(), Some(a));
         history.visit(c.clone());
-        assert!(!history.can_forward());
+        assert!(
+            !history.can_forward(),
+            "following a different branch retained a forward destination: {history:?}"
+        );
         assert_eq!(history.current(), Some(&c));
         Ok(())
     }
@@ -100,7 +106,10 @@ mod tests {
         let raw = Uri::from_absolute_bytes(b"/raw/\xff")?;
         history.visit(raw.clone());
         assert_eq!(history.current(), Some(&raw));
-        assert!(!history.can_forward());
+        assert!(
+            !history.can_forward(),
+            "new non-UTF8 location must end the forward history: {history:?}"
+        );
         Ok(())
     }
 }

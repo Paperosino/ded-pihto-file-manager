@@ -99,7 +99,8 @@ mod tests {
                     diagnosed(async { Err::<(), _>(sftp_status(reason, "transfer")) }).await;
                 assert_eq!(result, Err(expected));
                 assert!(
-                    matches!(cause,Some(VfsError::Protocol{scheme:"SFTP",reason:r}) if r==reason)
+                    matches!(cause,Some(VfsError::Protocol{scheme:"SFTP",reason:r}) if r==reason),
+                    "protocol mapping lost SFTP reason {reason}"
                 );
             }
             let (a, b) = tokio::join!(
@@ -114,8 +115,15 @@ mod tests {
                 })
             );
             assert_eq!(a.0, Err("unconfirmed"));
-            assert!(matches!(a.1, Some(VfsError::Protocol { reason: 3, .. })));
-            assert!(b.1.is_none());
+            assert!(
+                matches!(a.1, Some(VfsError::Protocol { reason: 3, .. })),
+                "first transfer lost the SFTP permission failure (reason 3)"
+            );
+            assert!(
+                b.1.is_none(),
+                "second transfer inherited an unrelated protocol error: {:?}",
+                b.1
+            );
         });
         Ok(())
     }
