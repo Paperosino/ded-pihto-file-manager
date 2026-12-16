@@ -34,6 +34,9 @@ for lang in en ru; do
   HICS_FM_UI_LANGUAGE=$lang python3 -B scripts/gui-smoke.py \
     --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --journal-fixture corrupt --output "$out/$lang-corrupt.png"
 done
+HICS_FM_SMOKE_NAV=1 HICS_FM_SMOKE_NARROW=1 HICS_FM_UI_LANGUAGE=ru \
+  python3 -B scripts/gui-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/breadcrumbs.png"
+HICS_FM_SMOKE_FOCUS=1 python3 -B scripts/gui-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/focus.png"
 HICS_FM_SMOKE_PERMISSIONS=1 python3 -B scripts/gui-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/permissions.png"
 bash scripts/test-command-palette.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out/palette" functional
 bash scripts/test-accessible-rows.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out/accessibility"

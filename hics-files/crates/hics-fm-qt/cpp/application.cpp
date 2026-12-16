@@ -6414,7 +6414,7 @@ void SmokeProbe::check() {
         QTimer::singleShot(0,this,&SmokeProbe::check);
         return;
     }
-    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NAV") == 1 && m_navigationStage < 4) {
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NAV") == 1 && m_navigationStage < 7) {
         const int count = model->property("count").toInt();
         const bool back = model->property("canBack").toBool();
         const bool forward = model->property("canForward").toBool();
@@ -6429,9 +6429,57 @@ void SmokeProbe::check() {
         } else if (stage == 2) {
             if (count != m_expected || back != m_navigationInitialBack || !forward) { QCoreApplication::exit(22); return; }
             QMetaObject::invokeMethod(model, "goForward");
-        } else {
+        } else if (stage == 3) {
             if (count != 0 || !back || forward) { QCoreApplication::exit(23); return; }
             QMetaObject::invokeMethod(model, "goBack");
+        } else if (stage == 4) {
+            auto* address = root->findChild<QQuickItem*>("addressField");
+            const auto target = model->property("location").toString() + QStringLiteral("/folder");
+            const auto key = [&](int code, Qt::KeyboardModifiers modifiers) {
+                for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
+                    QKeyEvent event(type, code, modifiers);
+                    QCoreApplication::sendEvent(window, &event);
+                }
+            };
+            key(Qt::Key_L, Qt::ControlModifier);
+            if (!address || !address->hasActiveFocus() ||
+                address->property("selectedText").toString() != qEnvironmentVariable("HOME")) {
+                qWarning() << "Ctrl+L did not select HOME";
+                QCoreApplication::exit(24); return;
+            }
+            QInputMethodEvent input;
+            input.setCommitString(QUrl::fromLocalFile(target).toString(QUrl::FullyEncoded));
+            QCoreApplication::sendEvent(window, &input);
+            key(Qt::Key_Return, Qt::NoModifier);
+        } else if (stage == 5) {
+            auto* bar = root->findChild<QQuickItem*>("addressCrumbs");
+            QQuickItem* segment = nullptr;
+            if (bar) QMetaObject::invokeMethod(bar, "itemAtIndex", Q_RETURN_ARG(QQuickItem*,segment), Q_ARG(int,1));
+            auto* parent = segment ? segment->findChild<QQuickItem*>("crumb-1") : nullptr;
+            if (!parent || !parent->isVisible() || parent->width() <= 0 ||
+                parent->property("text").toString() != QFileInfo(qEnvironmentVariable("HOME")).fileName()) {
+                --m_navigationStage;
+                QTimer::singleShot(16, this, &SmokeProbe::check);
+                return;
+            }
+            const auto point = parent->mapToScene(parent->boundingRect().center());
+            if (count != 0 || !bar->contains(bar->mapFromScene(point))) {
+                qWarning() << "breadcrumb parent outside viewport" << count << point;
+                QCoreApplication::exit(25); return;
+            }
+            for (auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+                QMouseEvent event(type,point,window->mapToGlobal(point.toPoint()),
+                    type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                    type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &event);
+            }
+        } else {
+            if (count != m_expected || model->property("location").toString() != qEnvironmentVariable("HOME")) {
+                qWarning() << "breadcrumb failed to return home" << count << model->property("location");
+                QCoreApplication::exit(26); return;
+            }
+            qInfo() << "PASS Ctrl+L URI entry and pointer parent breadcrumb";
+            QTimer::singleShot(0, this, &SmokeProbe::check);
         }
         return;
     }

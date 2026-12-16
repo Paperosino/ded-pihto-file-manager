@@ -58,3 +58,26 @@ fn parent_and_label_preserve_raw_names_without_decoding_as_utf8()
     }
     Ok(())
 }
+
+#[test]
+fn crumbs_keep_duplicate_names_and_literal_percent_segments_distinct()
+-> Result<(), Box<dyn std::error::Error>> {
+    let uri = canonical_location_uri("file:///a%FF/x/x/%252F/")?;
+    let labels = navigation::crumb_labels_for(&uri);
+    assert_eq!(&labels[..3], ["%2F", "x", "x"]);
+    assert_eq!(labels.len(), 5);
+    for (levels, expected) in
+        [(1, "file:///a%FF/x/x"), (2, "file:///a%FF/x"), (3, "file:///a%FF"), (4, "file:///")]
+    {
+        let parent = navigation::ancestor_at(&uri, levels).ok_or("lost ancestor")?;
+        assert_eq!(parent.as_str(), expected, "parent {levels} for {uri:?}");
+    }
+    for levels in [-1, 5, i32::MAX] {
+        assert_eq!(
+            navigation::ancestor_at(&uri, levels),
+            None,
+            "invalid depth {levels} for {uri:?}"
+        );
+    }
+    Ok(())
+}

@@ -425,6 +425,12 @@ pub(crate) mod qobject {
         #[cxx_name = "rootLocation"]
         fn root_location(self: &FolderModel) -> QString;
         #[qinvokable]
+        #[cxx_name = "crumbLabels"]
+        fn crumb_labels(self: &FolderModel, uri: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "ancestorLocation"]
+        fn ancestor_location(self: &FolderModel, uri: &QString, levels: i32) -> QString;
+        #[qinvokable]
         #[cxx_name = "parentLocation"]
         fn parent_location(self: &FolderModel, uri: &QString) -> QString;
         #[qinvokable]

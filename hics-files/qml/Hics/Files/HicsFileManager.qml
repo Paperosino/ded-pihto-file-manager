@@ -757,38 +757,124 @@ ApplicationWindow {
                 ToolbarButton { objectName: "forwardButton"; text: qsTr("Forward"); symbol: "arrow_forward"; compact: true; enabled: activeFileView.canNavigateForward; onClicked: activeFileView.navigateForward() }
                 ToolbarButton { objectName: "homeButton"; text: qsTr("Home"); symbol: "home"; compact: true; onClicked: activeFileView.navigateHome() }
                 ToolbarButton { objectName: "upButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; onClicked: activeFileView.navigateUp() }
-                TextField {
-                    id: address
-                    objectName: "addressField"
-                    // REQ-I18N-026: a path keeps its left-to-right segment order even in
-                    // a mirrored layout, and its text is isolated so a right-to-left
-                    // segment cannot reorder the whole string.
-                    LayoutMirroring.enabled: false
-                    LayoutMirroring.childrenInherit: false
-                    horizontalAlignment: TextInput.AlignLeft
-                    // REQ-I18N-026: isolate the path so its segments stay in LTR order.
+                Item {
+                    id: pathBar
                     Layout.minimumWidth: 140
                     Layout.fillWidth: true
-                    text: folder.location
-                    color: Theme.mOnSurface
-                    selectionColor: Theme.primaryContainer
-                    selectedTextColor: Theme.mOnPrimaryContainer
-                    selectByMouse: true
-                    onAccepted: {
-                        const uri = text.trim()
-                        if (/^(sftp|smb|davs|ftps?|nfs|s3|google-drive|onedrive|owncloud|nextcloud):\/\//i.test(uri)) {
+                    implicitHeight: Math.max(address.implicitHeight, editPath.implicitHeight)
+                    LayoutMirroring.enabled: false
+                    LayoutMirroring.childrenInherit: false
+                    readonly property bool editing: address.activeFocus || address.text !== folder.location
+                    readonly property string location: activeFileView.activeLocation
+                    TextField {
+                        id: address
+                        objectName: "addressField"
+                        // REQ-I18N-026: a path keeps its left-to-right segment order even in
+                        // a mirrored layout, and its text is isolated so a right-to-left
+                        // segment cannot reorder the whole string.
+                        LayoutMirroring.enabled: false
+                        LayoutMirroring.childrenInherit: false
+                        horizontalAlignment: TextInput.AlignLeft
+                        // REQ-I18N-026: isolate the path so its segments stay in LTR order.
+                        anchors.fill: parent
+                        opacity: pathBar.editing ? 1 : 0
+                        activeFocusOnPress: pathBar.editing
+                        text: folder.location
+                        color: Theme.mOnSurface
+                        selectionColor: Theme.primaryContainer
+                        selectedTextColor: Theme.mOnPrimaryContainer
+                        selectByMouse: true
+                        onAccepted: {
+                            const uri = text.trim()
+                            if (/^(sftp|smb|davs|ftps?|nfs|s3|google-drive|onedrive|owncloud|nextcloud):\/\//i.test(uri)) {
+                                window.cancelAddressEdit()
+                                storageDialog.showAddress(activeFileView, uri)
+                            } else if (activeFileView.navigateTo(text)) {
+                                window.cancelAddressEdit()
+                            }
+                        }
+                        Keys.onEscapePressed: event => {
                             window.cancelAddressEdit()
-                            storageDialog.showAddress(activeFileView, uri)
-                        } else if (activeFileView.navigateTo(text)) {
-                            activeFileView.forceActiveFocus(Qt.ShortcutFocusReason)
+                            event.accepted = true
+                        }
+                        background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.medium; border.color: address.activeFocus ? Theme.primary : Theme.outlineVariant; border.width: address.activeFocus ? 2 : 1 }
+                        Accessible.name: qsTr("Folder path")
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: !pathBar.editing
+                        radius: Theme.radiusLarge
+                        color: Theme.surfaceContainerHigh
+                        MouseArea { anchors.fill: parent; onClicked: window.focusAddress() }
+                        ListView {
+                            id: crumbs
+                            objectName: "addressCrumbs"
+                            anchors.left: parent.left
+                            anchors.right: editPath.left
+                            height: parent.height
+                            clip: true
+                            orientation: ListView.Horizontal
+                            layoutDirection: Qt.RightToLeft
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: JSON.parse(primaryFolder.crumbLabels(pathBar.location))
+                            onModelChanged: positionViewAtBeginning()
+                            WheelHandler {
+                                target: null
+                                onWheel: event => {
+                                    const dy = event.pixelDelta.y || event.angleDelta.y / 2
+                                    if (!dy || crumbs.contentWidth <= crumbs.width) return
+                                    crumbs.contentX = Math.max(crumbs.originX, Math.min(crumbs.originX + crumbs.contentWidth - crumbs.width, crumbs.contentX - dy))
+                                    event.accepted = true
+                                }
+                            }
+                            delegate: Row {
+                                id: segment
+                                required property int index
+                                required property string modelData
+                                height: crumbs.height
+                                ToolbarButton {
+                                    objectName: "crumb-" + segment.index
+                                    height: segment.height
+                                    width: Math.min(implicitWidth, Math.max(40, crumbs.width * 0.6))
+                                    text: segment.modelData
+                                    checked: segment.index === 0
+                                    focusPolicy: Qt.NoFocus
+                                    contentItem: Text {
+                                        text: segment.modelData
+                                        textFormat: Text.PlainText
+                                        color: parent.contentColor
+                                        font.family: Theme.fontFamily
+                                        font.underline: parent.hovered
+                                        elide: Text.ElideMiddle
+                                        verticalAlignment: Text.AlignVCenter
+                                        horizontalAlignment: Text.AlignHCenter
+                                    }
+                                    onClicked: {
+                                        if (segment.index === 0) { window.focusAddress(); return }
+                                        const target = primaryFolder.ancestorLocation(pathBar.location, segment.index)
+                                        if (target.length && activeFileView.navigateTo(target)) activeFileView.forceActiveFocus(Qt.MouseFocusReason)
+                                    }
+                                }
+                                MaterialIcon {
+                                    visible: segment.index > 0
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    symbol: "chevron_right"
+                                    color: Theme.mOnSurfaceVariant
+                                }
+                            }
+                        }
+                        ToolbarButton {
+                            id: editPath
+                            objectName: "editAddressButton"
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            focusPolicy: Qt.NoFocus
+                            compact: true
+                            text: qsTr("Folder path")
+                            symbol: "edit"
+                            onClicked: window.focusAddress()
                         }
                     }
-                    Keys.onEscapePressed: event => {
-                        window.cancelAddressEdit()
-                        event.accepted = true
-                    }
-                    background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.medium; border.color: address.activeFocus ? Theme.primary : Theme.outlineVariant; border.width: address.activeFocus ? 2 : 1 }
-                    Accessible.name: qsTr("Folder path")
                 }
                 ToolbarButton {
                     objectName: "cancelAddressButton"

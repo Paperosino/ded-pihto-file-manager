@@ -1,8 +1,7 @@
 use super::*;
 
 pub(super) fn parent_of(uri: &Uri) -> Option<Uri> {
-    let parent = Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes())).parent()?;
-    Uri::from_absolute_bytes(parent.as_os_str().as_bytes()).ok()
+    ancestor_at(uri, 1)
 }
 pub(super) fn folder_label_for(uri: &Uri) -> String {
     let path = Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()));
@@ -20,6 +19,26 @@ pub(super) fn child_from_home(home: Uri, text: &str) -> Option<Uri> {
         .try_fold(home, |uri, part| uri.join(part.as_bytes()).ok())
 }
 
+// Keep only labels in the model. Building a full URI for every prefix would
+// duplicate a quadratic amount of data for a deeply nested path.
+pub(super) fn crumb_labels_for(uri: &Uri) -> Vec<String> {
+    Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()))
+        .components()
+        .rev()
+        .map(|part| {
+            let raw = part.as_os_str().as_bytes();
+            hics_fm_core::EntryName::new(raw.to_vec()).map_or_else(
+                |_| String::from_utf8_lossy(raw).into_owned(),
+                |name| name.display_one_line().into_owned(),
+            )
+        })
+        .collect()
+}
+pub(super) fn ancestor_at(uri: &Uri, levels: i32) -> Option<Uri> {
+    let path = Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()));
+    let ancestor = path.ancestors().nth(usize::try_from(levels).ok()?)?;
+    Uri::from_absolute_bytes(ancestor.as_os_str().as_bytes()).ok()
+}
 impl qobject::FolderModel {
     pub fn split_folder(&self) -> QString {
         QString::from(crate::view_store::split_folder())
@@ -176,6 +195,18 @@ impl qobject::FolderModel {
     }
     pub fn root_location(&self) -> QString {
         QString::from("file:///")
+    }
+    pub fn crumb_labels(&self, uri: &QString) -> QString {
+        let labels = canonical_location_uri(&uri.to_string())
+            .map(|uri| crumb_labels_for(&uri))
+            .unwrap_or_default();
+        QString::from(&serde_json::to_string(&labels).unwrap_or_else(|_| "[]".into()))
+    }
+    pub fn ancestor_location(&self, uri: &QString, levels: i32) -> QString {
+        canonical_location_uri(&uri.to_string())
+            .ok()
+            .and_then(|uri| ancestor_at(&uri, levels))
+            .map_or_else(QString::default, |parent| QString::from(parent.as_str()))
     }
     pub fn parent_location(&self, uri: &QString) -> QString {
         canonical_location_uri(&uri.to_string())

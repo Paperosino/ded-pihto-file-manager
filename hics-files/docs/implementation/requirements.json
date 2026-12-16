@@ -9758,9 +9758,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1049,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "HicsFileManager.qml switches between addressCrumbs and addressField. FolderModel resolves byte-safe labels and ancestors by depth. The edit button and Ctrl+L enter the text field; the active pane owns navigation."
+   ],
+   "verification_evidence": [
+    "HICS_FM_SMOKE_NAV entered a file URI with Ctrl+L, then clicked the parent and checked location and row count in 1100 and 640 px windows. FOCUS verified Tab/Backtab. location_tests.rs covers raw bytes, duplicate names, literal escapes and root bounds."
+   ]
   },
   {
    "id": "REQ-NAV-102",
@@ -15397,13 +15401,15 @@
     "CopyDialog destination creation reuses FolderModel durable async mkdir: inline name/error editor, IME guard, Escape draft cancellation, mutation/navigation exclusion, error focus restoration and directoryCreated navigation. See docs/implementation/COPY_UI.md. Full operation/interaction scope remains incomplete.",
     "Copy keep-both policy uses the existing StrongFocus checkable ToolbarButton; actual mouse and keyboard Space activation tested normal/narrow. Raw directory address falls back to canonical URI so mouse selection preserves operation bytes; full raw-name presentation/rename/a11y remains incomplete.",
     "Command palette and keyboard help now reachable from selection menu and shortcuts.",
-    "ActionRegistry now has 34 built-in actions. Added cut, copy name/path, paste, move-to, properties, back/forward/up and three zoom commands. The palette checks transfer activity before dismissal and the paste handler rechecks modal state after dismissal."
+    "ActionRegistry now has 34 built-in actions. Added cut, copy name/path, paste, move-to, properties, back/forward/up and three zoom commands. The palette checks transfer activity before dismissal and the paste handler rechecks modal state after dismissal.",
+    "Clickable breadcrumb ancestors and address edit button complement Backspace, Alt+Up and Ctrl+L. Submitting a path and choosing a crumb route through activeFileView.navigateTo."
    ],
    "verification_evidence": [
     "PATTERN, INPUT, SELECTION_CONTEXT and SELECTION_HANDOFF probes. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md.",
     "27.11.2026: 114 workspace tests PASS; combined 15 offscreen GUI probes normal and narrow/reduced-motion + warnings history PASS with HICS_FM_SMOKE_COPY_MKDIR. Actual pointer opening, invalid name without mutation, conflict Abort/preserved bytes, Unicode creation/Commit, auto-entry, copy/conflict receipts, scroll/Escape/focus and raw-byte target checks PASS. Native IME/a11y, hardware timing and native clipboard interoperability remain unverified/incomplete.",
     "scripts/test-command-palette.sh covers both opening chords and menu activation. See COMMAND_PALETTE_ACCEPTANCE.md.",
-    "scripts/test-command-palette.sh covers enabled paste lookup, zoom by Enter, pointer reset and observed zoom levels in en/ru. Narrow RU and five 500-action runs passed. Does not verify every new action through both channels."
+    "scripts/test-command-palette.sh covers enabled paste lookup, zoom by Enter, pointer reset and observed zoom levels in en/ru. Narrow RU and five 500-action runs passed. Does not verify every new action through both channels.",
+    "HICS_FM_SMOKE_NAV, FOCUS, SPLIT, COLUMNS and the real Weston clipboard Copy/Paste keyboard and context probes passed with breadcrumbs."
    ],
    "remaining": "Full section 3.7 parity including tabs, new windows, redo and distinct mouse/keyboard execution tests for each action remains open."
   },

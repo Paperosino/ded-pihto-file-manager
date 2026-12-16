@@ -80,7 +80,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
             if (!clickItem(rowItem(target)) || !clickItem(rowItem(target), Qt::RightButton)) { tick(); return; }
             paste.stage = 4; tick(); return;
         }
-        if (!click("addressField")) { fail("actual address click"); return; }
+        if (!click("editAddressButton")) { fail("actual address click"); return; }
         key(Qt::Key_A, Qt::ControlModifier);
         QInputMethodEvent text; text.setCommitString(target); QCoreApplication::sendEvent(window, &text);
         key(Qt::Key_Return);

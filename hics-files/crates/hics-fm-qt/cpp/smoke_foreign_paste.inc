@@ -160,7 +160,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FOREIGN_PASTE") == 1) {
         std::fprintf(stderr, "PASS foreign GUI real compositor owner loss cleared own Cut before Paste\n");
         const auto sourceBytes = QByteArray::fromPercentEncoding(QUrl(source).path(QUrl::FullyEncoded).toLatin1());
         if (::access(sourceBytes.constData(), F_OK) != 0) { fail("foreign publisher removed source before Paste"); return; }
-        if (!click("addressField")) { fail("actual address click"); return; }
+        if (!click("editAddressButton")) { fail("actual address click"); return; }
         key(Qt::Key_A, Qt::ControlModifier);
         QInputMethodEvent text; text.setCommitString(target); QCoreApplication::sendEvent(window, &text);
         key(Qt::Key_Return);
