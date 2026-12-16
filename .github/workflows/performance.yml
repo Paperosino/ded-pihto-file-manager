@@ -1,0 +1,39 @@
+name: T7 warm CPU budgets
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'hics-files/crates/hics-fm-core/**'
+      - 'hics-files/scripts/*perf*'
+      - 'hics-files/perf-allowlist.toml'
+      - '.github/workflows/performance.yml'
+permissions:
+  contents: read
+concurrency: hics-performance
+jobs:
+  compare:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: [self-hosted, linux, x64, hics-performance]
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: hics-files
+    env:
+      TMPDIR: /var/tmp/dpfm/tmp
+      CARGO_TARGET_DIR: /var/tmp/dpfm/target-perf
+      HICS_PERF_BASELINE: /var/tmp/dpfm/reference/t7.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p "$TMPDIR"
+          python3 -B scripts/test-perf-gate.py
+          python3 -B scripts/perf_gate.py --check --baseline "$HICS_PERF_BASELINE" > "$RUNNER_TEMP/t7.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: warm-t7
+          path: ${{ runner.temp }}/t7.json
+          if-no-files-found: error

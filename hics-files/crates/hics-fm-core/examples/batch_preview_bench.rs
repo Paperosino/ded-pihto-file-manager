@@ -50,17 +50,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         assert!(check.can_apply && check.conflicts.is_empty());
         assert_eq!(check.rows.len(), 1000);
         assert!(check.rows.iter().all(|row| row.verdict == BatchVerdict::Changed));
-        let mut samples = Vec::new();
-        for _ in 0..20 {
-            let start = Instant::now();
-            std::hint::black_box(preview_batch_rename(&items, &spec, &occupied)?);
-            samples.push(start.elapsed().as_secs_f64() * 1000.0);
-        }
-        samples.sort_by(f64::total_cmp);
-        println!(
-            "{label}: rows=1000 samples=20 median_ms={:.3} p95_ms={:.3} max_ms={:.3}",
-            samples[10], samples[18], samples[19]
-        );
+        let start = Instant::now();
+        std::hint::black_box(preview_batch_rename(&items, &spec, &occupied)?);
+        println!(r#"{{"bench":"batch/{label}","ns":{}}}"#, start.elapsed().as_nanos());
     }
     Ok(())
 }

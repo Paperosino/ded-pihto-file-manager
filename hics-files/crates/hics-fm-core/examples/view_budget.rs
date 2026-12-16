@@ -31,7 +31,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         indices.sort_by(|&a, &b| sort.compare(rows[a], rows[b]));
         let elapsed = start.elapsed();
         assert!(indices.windows(2).all(|p| !sort.compare(rows[p[0]], rows[p[1]]).is_gt()));
-        println!("100000 {field:?} {elapsed:?}");
+        println!(r#"{{"bench":"sort/{field:?}","ns":{}}}"#, elapsed.as_nanos());
         assert!(elapsed <= Duration::from_millis(120));
     }
     let items = names
@@ -54,7 +54,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let elapsed = start.elapsed();
     assert_eq!(preview.rows.len(), 1000);
     assert!(preview.conflicts.is_empty() && preview.rows.iter().all(|r| r.new.is_some()));
-    println!("1000 previews {elapsed:?}");
+    println!(r#"{{"bench":"preview/1000","ns":{}}}"#, elapsed.as_nanos());
     assert!(elapsed <= Duration::from_millis(50));
     Ok(())
 }

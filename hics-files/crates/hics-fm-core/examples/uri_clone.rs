@@ -8,6 +8,6 @@ fn main() -> Result<(), hics_fm_core::UriError> {
     for _ in 0..1_000_000 {
         drop(black_box(black_box(&source).clone()));
     }
-    println!("1M URI clone+drop {:?}", start.elapsed());
+    println!(r#"{{"bench":"uri/clone_1m","ns":{}}}"#, start.elapsed().as_nanos());
     Ok(())
 }

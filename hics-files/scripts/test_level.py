@@ -164,9 +164,15 @@ def level(n, scratch):
         for flag in flags:
             scenario([sys.executable, "-B", "scripts/gui-smoke.py", "--binary", str(app),
                       "--output", str(scratch / (flag + ".png"))], env={**env, "HICS_FM_SMOKE_" + flag: "1"})
-    elif n in (7, 8):
-        for example in (("view_budget", "batch_preview_bench") if n == 7 else ("query_stress",)):
-            scenario(["cargo", "run", "--offline", "--locked", "--release", "-p", "hics-fm-core", "--example", example])
+    elif n == 7:
+        baseline = os.environ.get("HICS_PERF_BASELINE")
+        args = ["--check", "--baseline", baseline] if baseline else ["--record"]
+        if not baseline:
+            print("Local T7 measurement only, no regression baseline supplied", file=sys.stderr)
+        scenario([sys.executable, "-B", "scripts/perf_gate.py", *args])
+    elif n == 8:
+        scenario(["cargo", "run", "--offline", "--locked", "--release", "-p", "hics-fm-core",
+                  "--example", "query_stress"])
     else:
         libtest(CARGO + ["-p", "hics-fm-backend-local", "--test", "trash_safety", "--test", "trash_no_clobber",
                          "--test", "symlink_copy", "--", "--show-output"])
