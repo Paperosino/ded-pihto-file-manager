@@ -124,7 +124,7 @@ impl ThumbnailCache {
         bytes: u64,
     ) -> Result<Option<PrivateThumbnailSession>, CacheError> {
         let root = CacheDir::open(&self.base, &[], true)?
-            .ok_or_else(|| io::Error::other("private cache missing"))?;
+            .ok_or_else(|| io::Error::other("cache.private_missing"))?;
         root.require_private()?;
         let Some(lock) = root.try_lock()? else {
             return Ok(None);
@@ -148,7 +148,7 @@ impl ThumbnailCache {
         bytes: u64,
     ) -> Result<Option<WriteOutcome>, CacheError> {
         let root = CacheDir::open(&self.base, &[], true)?
-            .ok_or_else(|| io::Error::other("shared cache missing"))?;
+            .ok_or_else(|| io::Error::other("cache.shared_missing"))?;
         let Some(_lock) = root.try_lock()? else {
             return Ok(None);
         };
@@ -157,14 +157,14 @@ impl ThumbnailCache {
         let total = files
             .iter()
             .try_fold(0u64, |sum, (_, size, _, _)| sum.checked_add(*size))
-            .ok_or_else(|| io::Error::other("cache size overflow"))?;
+            .ok_or_else(|| io::Error::other("cache.size_overflow"))?;
         if files.len() >= entries || total.saturating_add(png.len() as u64) > bytes {
             return Ok(None);
         }
         if !fits_class(png, class)
             || !parse_metadata(png).is_some_and(|stored| stored.matches(meta))
         {
-            return Err(io::Error::other("invalid bounded thumbnail").into());
+            return Err(io::Error::other("cache.invalid_thumbnail").into());
         }
         match class_dir.write(OsStr::new(&thumbnail_name(&meta.uri)), png) {
             Ok(()) => Ok(Some(WriteOutcome::Stored)),
@@ -234,7 +234,7 @@ impl PrivateThumbnailSession {
         incoming: usize,
     ) -> Result<(), CacheError> {
         if incoming as u64 > self.bytes || self.entries == 0 {
-            return Err(io::Error::other("private cache budget too small").into());
+            return Err(io::Error::other("cache.private_budget").into());
         }
         // Only private managed directories are eligible, never shared thumbnail directories.
         let mut files = Vec::new();
@@ -245,10 +245,10 @@ impl PrivateThumbnailSession {
                     || !raw.ends_with(b".png")
                     || !raw[..32].iter().all(u8::is_ascii_hexdigit)
                 {
-                    return Err(io::Error::other("unmanaged private cache entry").into());
+                    return Err(io::Error::other("cache.unmanaged_entry").into());
                 }
                 if files.len() >= 1024 {
-                    return Err(io::Error::other("private scan budget exceeded").into());
+                    return Err(io::Error::other("cache.scan_limit").into());
                 }
                 files.push((seconds, nanos, which, name, bytes));
             }
@@ -267,7 +267,7 @@ impl PrivateThumbnailSession {
         let mut size = files
             .iter()
             .try_fold(0u64, |sum, (_, _, _, _, bytes)| sum.checked_add(*bytes))
-            .ok_or_else(|| io::Error::other("private cache size overflow"))?;
+            .ok_or_else(|| io::Error::other("cache.private_size_overflow"))?;
         let mut count = files.len();
         for (_, _, failure, name, bytes) in files {
             if count < self.entries && size.saturating_add(incoming as u64) <= self.bytes {
@@ -280,7 +280,7 @@ impl PrivateThumbnailSession {
             count -= 1;
         }
         if count >= self.entries || size.saturating_add(incoming as u64) > self.bytes {
-            return Err(io::Error::other("no managed entry available for eviction").into());
+            return Err(io::Error::other("cache.no_eviction_candidate").into());
         }
         Ok(())
     }
@@ -295,7 +295,7 @@ impl PrivateThumbnailSession {
             || !fits_class(png, class)
             || !parse_metadata(png).is_some_and(|stored| stored.matches(meta))
         {
-            return Err(io::Error::other("invalid private thumbnail").into());
+            return Err(io::Error::other("cache.private_invalid").into());
         }
         let name = thumbnail_name(&meta.uri);
         self.make_room(&self.large, OsStr::new(&name), png.len())?;
@@ -331,7 +331,7 @@ impl PrivateThumbnailSession {
         now: i64,
     ) -> Result<(), CacheError> {
         let png = annotate(&encode_fail_png(meta, &|| now), meta, identity, 1, 1, Some(now))
-            .ok_or_else(|| io::Error::other("invalid failure metadata"))?;
+            .ok_or_else(|| io::Error::other("cache.fail_metadata"))?;
         let name = thumbnail_name(&meta.uri);
         self.make_room(&self.fail, OsStr::new(&name), png.len())?;
         self.publish(&self.fail, OsStr::new(&name), &png)?;

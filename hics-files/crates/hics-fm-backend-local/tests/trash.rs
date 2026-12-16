@@ -251,7 +251,7 @@ fn trashing_missing_path_fails_without_creating_anything() -> TestResult {
     let sandbox = Sandbox::new(fixture_root)?;
     let missing = sandbox.work().join("absent.txt");
     let error = trash::trash(&missing).err().ok_or("trash must fail for a missing path")?;
-    assert!(error.to_string().contains("not found"), "unexpected error: {error}");
+    assert!(matches!(error, hics_fm_vfs::VfsError::NotFound { .. }), "unexpected error: {error}");
     let count = fs::read_dir(sandbox.data().join("Trash/info")).map_or(0, |read| read.count());
     assert_eq!(count, 0, "a failed trash must not leave a trashinfo");
     Ok(())

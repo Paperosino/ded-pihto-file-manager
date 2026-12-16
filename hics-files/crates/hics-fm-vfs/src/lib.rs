@@ -56,13 +56,13 @@ use tokio_util::sync::CancellationToken;
 #[non_exhaustive]
 pub enum VfsError {
     /// A backing service or its connection disappeared.
-    #[error("backend unavailable: {scheme}")]
+    #[error("vfs.backend_unavailable scheme={scheme}")]
     BackendUnavailable {
         /// Backend identifier, never the user-supplied address.
         scheme: &'static str,
     },
     /// Remote failure without server-controlled text, addresses or credentials.
-    #[error("{scheme} {reason}")]
+    #[error("vfs.protocol scheme={scheme} reason={reason}")]
     Protocol {
         /// Namespace of the status code.
         scheme: &'static str,
@@ -70,25 +70,25 @@ pub enum VfsError {
         reason: u32,
     },
     /// The requested object no longer exists.
-    #[error("not found: {uri}")]
+    #[error("vfs.not_found uri={uri}")]
     NotFound {
         /// Requested location.
         uri: Uri,
     },
     /// The filesystem explicitly reported the immutable flag after EPERM.
-    #[error("immutable: {uri}")]
+    #[error("vfs.immutable uri={uri}")]
     Immutable {
         /// Requested location.
         uri: Uri,
     },
     /// Filesystem access was denied.
-    #[error("permission denied: {uri}")]
+    #[error("vfs.permission_denied uri={uri}")]
     PermissionDenied {
         /// Requested location.
         uri: Uri,
     },
     /// This backend does not implement an operation.
-    #[error("unsupported operation: {op}")]
+    #[error("vfs.unsupported scheme={scheme} op={op}")]
     Unsupported {
         /// Operation name.
         op: &'static str,
@@ -96,7 +96,7 @@ pub enum VfsError {
         scheme: &'static str,
     },
     /// Native filesystem failure, preserving its original errno.
-    #[error("{source}")]
+    #[error("vfs.io {source}")]
     Io {
         /// Native cause.
         source: io::Error,
@@ -106,7 +106,7 @@ pub enum VfsError {
     /// A namespace or metadata change happened, but completion/durability is uncertain.
     /// Includes partially applied multi-step metadata, not only newly published entries.
     /// Never translate this into a claim that no filesystem mutation happened.
-    #[error("filesystem changed at {uri}; completion or durability uncertain: {source}")]
+    #[error("vfs.published uri={uri} source={source}")]
     Published {
         /// Published location.
         uri: Uri,
@@ -114,40 +114,67 @@ pub enum VfsError {
         source: io::Error,
     },
     /// A checked source identity/content condition failed before final namespace publication.
-    #[error("source identity or content changed: {uri}")]
+    #[error("vfs.source_changed uri={uri}")]
     SourceChanged {
         /// Opened source location.
         uri: Uri,
     },
     /// Destination directory precondition failed before any publication.
-    #[error("destination directory identity changed: {uri}")]
+    #[error("vfs.destination_changed uri={uri}")]
     DestinationChanged {
         /// Requested destination location.
         uri: Uri,
     },
     /// Recursive destination resolves inside a captured source directory tree.
-    #[error("destination is inside the source tree: {uri}")]
+    #[error("vfs.destination_inside_source uri={uri}")]
     DestinationInsideSource {
         /// Destination parent whose ancestry matched a source directory.
         uri: Uri,
     },
     /// Cancellation was requested; no successful completion is implied.
-    #[error("cancelled")]
+    #[error("vfs.cancelled")]
     Cancelled,
     /// The absolute monotonic deadline elapsed.
-    #[error("directory request timed out")]
+    #[error("vfs.timeout")]
     Timeout,
     /// A background worker failed before returning its operation result.
-    #[error("backend worker failed: {0}")]
+    #[error("vfs.worker {0}")]
     Worker(String),
     /// A worker returned malformed native records or invalid input.
-    #[error("invalid input: {0}")]
+    #[error("vfs.invalid_input {0}")]
     InvalidInput(String),
 }
 
 impl VfsError {
+    /// Stable error code. Parameters and native causes remain in the typed variant.
+    #[must_use]
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::BackendUnavailable { .. } => "vfs.backend_unavailable",
+            Self::Protocol { .. } => "vfs.protocol",
+            Self::NotFound { .. } => "vfs.not_found",
+            Self::Immutable { .. } => "vfs.immutable",
+            Self::PermissionDenied { .. } => "vfs.permission_denied",
+            Self::Unsupported { .. } => "vfs.unsupported",
+            Self::Io { .. } => "vfs.io",
+            Self::Published { .. } => "vfs.published",
+            Self::SourceChanged { .. } => "vfs.source_changed",
+            Self::DestinationChanged { .. } => "vfs.destination_changed",
+            Self::DestinationInsideSource { .. } => "vfs.destination_inside_source",
+            Self::Cancelled => "vfs.cancelled",
+            Self::Timeout => "vfs.timeout",
+            Self::Worker(..) => "vfs.worker",
+            Self::InvalidInput(..) => "vfs.invalid_input",
+        }
+    }
+
     /// Map native errors without discarding errno or location.
     pub fn from_io(source: io::Error, uri: &Uri) -> Self {
+        // An interrupted syscall can be retried. Only explicit native cancellation
+        // has the same meaning as cancellation via OpContext.
+        if source.raw_os_error() == Some(rustix::io::Errno::CANCELED.raw_os_error()) {
+            return Self::Cancelled;
+        }
         match source.kind() {
             io::ErrorKind::NotFound => Self::NotFound { uri: uri.clone() },
             io::ErrorKind::PermissionDenied => Self::PermissionDenied { uri: uri.clone() },

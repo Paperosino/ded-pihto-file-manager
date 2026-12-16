@@ -27,6 +27,7 @@ pub type Span = std::ops::Range<usize>;
 
 /// Why a query could not be parsed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum ParseErrorCode {
     /// A quote was opened and never closed.
     UnclosedQuote,
@@ -44,6 +45,22 @@ pub enum ParseErrorCode {
     TooDeep,
 }
 
+impl ParseErrorCode {
+    /// Stable, language-independent diagnostic identifier. The byte span is separate.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::UnclosedQuote => "query.unclosed_quote",
+            Self::UnbalancedParen => "query.unbalanced_parenthesis",
+            Self::EmptyValue => "query.empty_value",
+            Self::BadNumber => "query.bad_number",
+            Self::BadDate => "query.bad_date",
+            Self::BadRange => "query.bad_range",
+            Self::TooDeep => "query.too_deep",
+        }
+    }
+}
+
 /// A parse failure with the byte span to highlight.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ParseError {
@@ -55,16 +72,7 @@ pub struct ParseError {
 
 impl fmt::Display for ParseError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let text = match self.code {
-            ParseErrorCode::UnclosedQuote => "unclosed quote",
-            ParseErrorCode::UnbalancedParen => "unbalanced parenthesis",
-            ParseErrorCode::EmptyValue => "a value is required after the colon",
-            ParseErrorCode::BadNumber => "not a number with a known unit",
-            ParseErrorCode::BadDate => "not a valid date",
-            ParseErrorCode::BadRange => "the lower bound is above the upper bound",
-            ParseErrorCode::TooDeep => "the query is nested too deeply",
-        };
-        write!(formatter, "{text} at bytes {}..{}", self.span.start, self.span.end)
+        write!(formatter, "{} start={} end={}", self.code.key(), self.span.start, self.span.end)
     }
 }
 

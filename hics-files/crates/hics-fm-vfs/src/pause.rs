@@ -78,7 +78,7 @@ impl CopyPause {
             }
         });
         if !registered {
-            return Err(VfsError::InvalidInput("pause waiter limit reached".into()));
+            return Err(VfsError::InvalidInput("pause.waiter_limit".into()));
         }
         let _parked = Parked(self);
         loop {
@@ -103,9 +103,8 @@ impl CopyPause {
         if self.status() == PauseStatus::Running {
             return Ok(());
         }
-        let runtime = tokio::runtime::Handle::try_current().map_err(|_| {
-            VfsError::InvalidInput("copy pause needs the owning Tokio runtime".into())
-        })?;
+        let runtime = tokio::runtime::Handle::try_current()
+            .map_err(|_| VfsError::InvalidInput("pause.no_runtime".into()))?;
         runtime.block_on(self.wait(context))
     }
 }

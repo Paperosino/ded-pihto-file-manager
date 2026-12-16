@@ -36,29 +36,24 @@ impl DirectoryMetadataOptions {
         policy: CopyFileOptions,
     ) -> Result<Self, VfsError> {
         if source.kind != EntryKind::Directory {
-            return Err(VfsError::InvalidInput(
-                "directory metadata requires a directory source".into(),
-            ));
+            return Err(VfsError::InvalidInput("directory.kind".into()));
         }
-        let expected_source = source.local_identity.ok_or_else(|| {
-            VfsError::InvalidInput("directory source identity unavailable".into())
-        })?;
+        let expected_source = source
+            .local_identity
+            .ok_or_else(|| VfsError::InvalidInput("directory.identity".into()))?;
         if policy.preserve_acl && !policy.preserve_mode {
-            return Err(VfsError::InvalidInput(
-                "preserving directory ACL requires preserving mode".into(),
-            ));
+            return Err(VfsError::InvalidInput("directory.acl_requires_mode".into()));
         }
         let mode = if policy.preserve_mode {
             Some(
-                source.mode.ok_or_else(|| {
-                    VfsError::InvalidInput("source directory mode unavailable".into())
-                })? & 0o7777,
+                source.mode.ok_or_else(|| VfsError::InvalidInput("directory.mode".into()))?
+                    & 0o7777,
             )
         } else {
             None
         };
         if policy.preserve_times && (source.atime.is_none() || source.mtime.is_none()) {
-            return Err(VfsError::InvalidInput("source directory timestamps unavailable".into()));
+            return Err(VfsError::InvalidInput("directory.timestamps".into()));
         }
         Ok(Self {
             expected_source,
@@ -86,7 +81,7 @@ impl DirectoryMetadataOptions {
                 .flatten()
                 .any(|(_, nsec)| nsec >= 1_000_000_000)
         {
-            return Err(VfsError::InvalidInput("invalid directory metadata policy".into()));
+            return Err(VfsError::InvalidInput("directory.policy".into()));
         }
         Ok(())
     }

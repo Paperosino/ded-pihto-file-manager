@@ -432,7 +432,7 @@ impl qobject::FolderModel {
                 self.as_mut().rust_mut().visible = previous;
                 let (code, span) = match (&error, error.span()) {
                     (hics_fm_core::FilterError::QueryParse { code, .. }, Some((_, span))) => {
-                        (query_error_code(*code), Some(span))
+                        (code.key(), Some(span))
                     },
                     (hics_fm_core::FilterError::InvalidRegex, _) => {
                         ("filter_invalid_regex", regex_error_span(self.rust().filter.needle()))

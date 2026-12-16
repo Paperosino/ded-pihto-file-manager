@@ -543,7 +543,8 @@ fn plan(
         }
     }
     let items: Vec<_> = frozen.iter().map(|row| row.item.clone()).collect();
-    let preview = preview_batch_rename(&items, spec, &occupied).map_err(|e| e.to_string())?;
+    let preview = preview_batch_rename(&items, spec, &occupied)
+        .map_err(|e| message(&e.0, &[]).to_string())?;
     if cancel.is_cancelled() {
         return Err("Cancelled".into());
     }

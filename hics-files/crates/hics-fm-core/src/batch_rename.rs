@@ -170,7 +170,7 @@ pub struct BatchPreview {
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
 /// Invalid batch specification or duplicate source identity.
-pub struct BatchRenameError(#[doc = "Failure description."] pub String);
+pub struct BatchRenameError(#[doc = "Stable diagnostic key."] pub String);
 
 const MAX_TEXT: usize = 16 * 1024;
 const MAX_OUTPUT: usize = 64 * 1024;
@@ -181,11 +181,11 @@ fn parts(bytes: &[u8], directory: bool) -> (&[u8], &[u8]) {
 }
 fn number(spec: &Numbering, index: usize, count: usize) -> Result<i64, String> {
     let position = if spec.reverse { count - 1 - index } else { index };
-    let position = i64::try_from(position).map_err(|_| "numbering overflow")?;
+    let position = i64::try_from(position).map_err(|_| "rename.number_overflow")?;
     spec.step
         .checked_mul(position)
         .and_then(|n| spec.start.checked_add(n))
-        .ok_or_else(|| "numbering overflow".into())
+        .ok_or_else(|| "rename.number_overflow".into())
 }
 fn padded(n: i64, width: usize) -> String {
     format!("{n:0width$}")
@@ -208,8 +208,7 @@ fn name_range<'a>(input: &'a [u8], range: &[u8]) -> Result<&'a [u8], &'static st
     if start > end || end > input.len() {
         return Err(BAD);
     }
-    let text =
-        std::str::from_utf8(input).map_err(|_| "Unicode transform requires a valid UTF-8 name")?;
+    let text = std::str::from_utf8(input).map_err(|_| "rename.utf8_required")?;
     let mut first = 0;
     for (i, (offset, cluster)) in text.grapheme_indices(true).enumerate() {
         if i + 1 == start {
@@ -253,7 +252,7 @@ fn pattern(item: &BatchRenameItem, spec: &BatchRenameSpec, n: i64) -> Result<Vec
                     .iter()
                     .position(|b| *b == b'}')
                     .map(|p| i + 1 + p)
-                    .ok_or("unclosed pattern token")?;
+                    .ok_or("rename.unclosed_token")?;
                 match &source[i + 1..end] {
                     b"name" => out.extend_from_slice(name),
                     b"ext" => out.extend_from_slice(ext),
@@ -273,28 +272,28 @@ fn pattern(item: &BatchRenameItem, spec: &BatchRenameSpec, n: i64) -> Result<Vec
                     b"nn" => out.extend(padded(n, spec.numbering.padding.max(2)).bytes()),
                     b"parent" => out.extend_from_slice(&item.parent_name),
                     b"date" => {
-                        let date = item.date.as_ref().ok_or("modification date unavailable")?;
+                        let date = item.date.as_ref().ok_or("rename.date_missing")?;
                         if date.len() != 10
                             || !date.bytes().enumerate().all(|(i, b)| {
                                 if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() }
                             })
                         {
-                            return Err("invalid ISO modification date".into());
+                            return Err("rename.date_invalid".into());
                         }
                         out.extend(date.bytes());
                     },
-                    _ => return Err("unknown pattern token".into()),
+                    _ => return Err("rename.unknown_token".into()),
                 }
                 i = end + 1;
             },
-            b'}' => return Err("unescaped closing brace".into()),
+            b'}' => return Err("rename.unescaped_brace".into()),
             b => {
                 out.push(b);
                 i += 1;
             },
         }
         if out.len() > MAX_OUTPUT {
-            return Err("name expansion exceeds limit".into());
+            return Err("rename.expansion_limit".into());
         }
     }
     Ok(out)
@@ -329,8 +328,7 @@ fn transform(bytes: Vec<u8>, spec: &BatchRenameSpec) -> Result<Vec<u8>, String> 
     if spec.case == CaseTransform::None && !spec.translit {
         return Ok(bytes);
     }
-    let text =
-        std::str::from_utf8(&bytes).map_err(|_| "Unicode transform requires a valid UTF-8 name")?;
+    let text = std::str::from_utf8(&bytes).map_err(|_| "rename.utf8_required")?;
     let mode = match spec.case {
         CaseTransform::None => 0,
         CaseTransform::Upper => 1,
@@ -339,15 +337,15 @@ fn transform(bytes: Vec<u8>, spec: &BatchRenameSpec) -> Result<Vec<u8>, String> 
         CaseTransform::Sentence => 4,
     };
     let case = hics_fm_unicode::rename_transform(text, &spec.locale, mode, false)
-        .map_err(|e| e.to_string())?;
+        .map_err(|_| "rename.transform_failed")?;
     let result = if spec.translit {
         hics_fm_unicode::rename_transform(&russian(&case), &spec.locale, 0, true)
-            .map_err(|e| e.to_string())?
+            .map_err(|_| "rename.transform_failed")?
     } else {
         case
     };
     if result.is_empty() {
-        return Err("transformation produced an empty name".into());
+        return Err("rename.empty".into());
     }
     Ok(result.into_bytes())
 }
@@ -402,11 +400,11 @@ fn candidate(
 // collision suffixes. The backend still has the final say on filesystem limits.
 fn checked_target(bytes: Vec<u8>, max_name_bytes: usize) -> Result<EntryName, String> {
     if bytes.len() > max_name_bytes {
-        return Err("name exceeds directory limit".into());
+        return Err("rename.byte_limit".into());
     }
     let name = EntryName::new(bytes).map_err(|e| e.to_string())?;
     if name.contains_bidi_controls() {
-        return Err("bidirectional control in name".into());
+        return Err("rename.bidi".into());
     }
     Ok(name)
 }
@@ -425,7 +423,7 @@ fn literal_replace(input: &[u8], find: &[u8], replacement: &[u8]) -> Result<Vec<
             i += 1;
         }
         if out.len() > MAX_OUTPUT {
-            return Err("name expansion exceeds limit".into());
+            return Err("rename.expansion_limit".into());
         }
     }
     Ok(out)
@@ -440,13 +438,13 @@ fn regex_replace(re: &Regex, input: &[u8], replacement: &[u8]) -> Result<Vec<u8>
         out.extend_from_slice(&input[end..found.start()]);
         captures.expand(replacement, &mut out);
         if out.len() > MAX_OUTPUT {
-            return Err("name expansion exceeds limit".into());
+            return Err("rename.expansion_limit".into());
         }
         end = found.end();
     }
     out.extend_from_slice(&input[end..]);
     if out.len() > MAX_OUTPUT {
-        return Err("name expansion exceeds limit".into());
+        return Err("rename.expansion_limit".into());
     }
     Ok(out)
 }
@@ -490,7 +488,7 @@ pub fn preview_batch_rename(
             .into_iter()
             .any(|n| n > MAX_TEXT)
     {
-        return Err(BatchRenameError("rename specification exceeds limit".into()));
+        return Err(BatchRenameError("rename.spec_limit".into()));
     }
     let regex = if spec.mode == BatchMode::FindReplace && spec.regex {
         Some(
@@ -500,7 +498,7 @@ pub fn preview_batch_rename(
                 .dfa_size_limit(1024 * 1024)
                 .nest_limit(64)
                 .build()
-                .map_err(|e| BatchRenameError(e.to_string()))?,
+                .map_err(|_| BatchRenameError("rename.regex_invalid".into()))?,
         )
     } else {
         None
@@ -508,7 +506,7 @@ pub fn preview_batch_rename(
     let mut sources = HashSet::new();
     for item in items {
         if !sources.insert((item.parent_key.clone(), item.name.as_bytes().to_vec())) {
-            return Err(BatchRenameError("duplicate source entry".into()));
+            return Err(BatchRenameError("rename.duplicate_source".into()));
         }
     }
     let occupied: HashSet<Key> =
@@ -519,7 +517,7 @@ pub fn preview_batch_rename(
         .map(|(i, item)| {
             let result =
                 if item.name.as_bytes().len() > MAX_TEXT || item.parent_name.len() > MAX_TEXT {
-                    Err("source name exceeds limit".into())
+                    Err("rename.source_limit".into())
                 } else {
                     number(&spec.numbering, i, items.len())
                         .and_then(|n| candidate(item, spec, regex.as_ref(), n))
@@ -583,7 +581,7 @@ pub fn preview_batch_rename(
                 let counter = *next;
                 *next = counter
                     .checked_add(1)
-                    .ok_or_else(|| BatchRenameError("suffix overflow".into()))?;
+                    .ok_or_else(|| BatchRenameError("rename.suffix_overflow".into()))?;
                 let mut bytes = stem.to_vec();
                 bytes.extend(
                     if spec.translit { format!("_{counter}") } else { format!(" ({counter})") }
@@ -622,14 +620,14 @@ pub fn preview_batch_rename(
         while !conflicts.is_empty() {
             for &i in &conflicts {
                 rows[i].verdict = BatchVerdict::Excluded;
-                rows[i].error = Some("excluded conflicting entry".into());
+                rows[i].error = Some("rename.excluded".into());
             }
             conflicts = collisions(items, &rows, &occupied);
         }
     } else {
         for &i in &conflicts {
             rows[i].verdict = BatchVerdict::Conflict;
-            rows[i].error = Some("target name already exists".into());
+            rows[i].error = Some("rename.conflict".into());
         }
     }
     let unchanged = rows.iter().filter(|r| r.verdict == BatchVerdict::Unchanged).count();

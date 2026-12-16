@@ -44,10 +44,10 @@ async fn schedule<T: Send + 'static>(
 ) -> Result<Vec<T>, VfsError> {
     context.check()?;
     if uris.len() > 1024 || concurrency.get() > 64 {
-        return Err(VfsError::InvalidInput("metadata batch exceeds scheduling limits".into()));
+        return Err(VfsError::InvalidInput("batch.limit".into()));
     }
     tokio::runtime::Handle::try_current()
-        .map_err(|_| VfsError::InvalidInput("metadata batch requires a Tokio runtime".into()))?;
+        .map_err(|_| VfsError::InvalidInput("batch.no_runtime".into()))?;
     let context = context.child();
     let _cancel_on_drop = context.cancellation.clone().drop_guard();
     let count = uris.len();
@@ -80,14 +80,14 @@ async fn schedule<T: Send + 'static>(
         };
         context.check()?;
         let (index, metadata) = finished
-            .ok_or_else(|| VfsError::Worker("metadata batch ended without a result".into()))?
+            .ok_or_else(|| VfsError::Worker("batch.incomplete".into()))?
             .map_err(|error| VfsError::Worker(error.to_string()))??;
         results[index] = Some(metadata);
     }
     context.check()?;
     results
         .into_iter()
-        .map(|value| value.ok_or_else(|| VfsError::Worker("missing metadata batch result".into())))
+        .map(|value| value.ok_or_else(|| VfsError::Worker("batch.missing_result".into())))
         .collect()
 }
 async fn deadline(at: Option<std::time::Instant>) {

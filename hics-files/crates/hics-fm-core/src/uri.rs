@@ -5,16 +5,16 @@ use std::{fmt, sync::Arc};
 #[non_exhaustive]
 pub enum UriError {
     /// The first local backend requires an absolute local path or file URI.
-    #[error("expected an absolute path or a local file URI")]
+    #[error("uri.absolute_required")]
     NotLocal,
     /// The argument must identify one child, never a path or a parent.
     #[error("uri.invalid_name")]
     InvalidName,
     /// Reject credentials before scheme dispatch, without echoing the input.
-    #[error("URI credentials are forbidden")]
+    #[error("uri.credentials")]
     CredentialsForbidden,
     /// Invalid escaping, NUL, query, fragment, or non-local authority.
-    #[error("invalid local file URI")]
+    #[error("uri.invalid_local")]
     Invalid,
 }
 

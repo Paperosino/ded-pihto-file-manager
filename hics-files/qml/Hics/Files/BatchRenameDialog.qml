@@ -195,14 +195,23 @@ Dialog {
         switch (reason) {
         case "rename.invalid_range": return qsTr("Use a range from 1 to the last character, for example {name:1-3}.")
         case "rename.invalid_width": return qsTr("Use a counter width from 1 to 128, for example {n:03}.")
-        case "unclosed pattern token":
-        case "unescaped closing brace":
-        case "unknown pattern token": return qsTr("Check the pattern tokens and braces.")
-        case "name exceeds directory limit": return qsTr("The resulting name exceeds the folder’s byte limit.")
-        case "bidirectional control in name": return qsTr("Remove bidirectional controls from the name.")
-        case "transformation produced an empty name": return qsTr("The transformation left the name empty.")
-        case "Unicode transform requires a valid UTF-8 name": return qsTr("This transformation requires a UTF-8 name.")
-        case "target name already exists": return qsTr("The target name is already taken.")
+        case "rename.unclosed_token":
+        case "rename.unescaped_brace":
+        case "rename.unknown_token": return qsTr("Check the pattern tokens and braces.")
+        case "rename.byte_limit": return qsTr("The resulting name exceeds the folder’s byte limit.")
+        case "rename.bidi": return qsTr("Remove bidirectional controls from the name.")
+        case "rename.empty": return qsTr("The transformation left the name empty.")
+        case "rename.utf8_required": return qsTr("This transformation requires a UTF-8 name.")
+        case "rename.conflict": return qsTr("The target name is already taken.")
+        case "rename.number_overflow": return qsTr("The number is outside the supported range.")
+        case "rename.date_missing": return qsTr("The modification date is unavailable.")
+        case "rename.date_invalid": return qsTr("The modification date is invalid.")
+        case "rename.expansion_limit": return qsTr("The expanded name is too long.")
+        case "rename.source_limit": return qsTr("The original name is too long.")
+        case "rename.excluded": return qsTr("Skipped because of a name conflict.")
+        case "rename.transform_failed": return qsTr("Could not transform the name.")
+        case "name.reserved": return qsTr("Enter a name other than “.” or “..”.")
+        case "name.separator": return qsTr("A name cannot contain a slash or NUL.")
         default: return reason || ""
         }
     }

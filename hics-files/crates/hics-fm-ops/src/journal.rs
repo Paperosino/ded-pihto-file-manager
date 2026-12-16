@@ -335,6 +335,7 @@ impl Default for Limits {
 }
 /// Journal failure. Failure to record a boundary must prevent starting a new mutation.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum JournalError {
     /// Native open/read/write/lock/fsync failure, preserving errno.
     #[error("journal I/O: {0}")]

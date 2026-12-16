@@ -302,6 +302,15 @@ def source_contract(path: pathlib.Path, text: str) -> list[str]:
     """Fast lexical guards for the Rust/QML boundary, supplemented by runtime probes."""
     problems: list[str] = []
     if path.suffix == ".rs":
+        if "src" in path.parts:
+            for decl in re.finditer(r"(?m)^(?P<attrs>(?:#\[[^\n]*\]\n)*)pub enum \w+Error(?:Code)?\b", text):
+                if "#[non_exhaustive]" not in decl["attrs"]:
+                    problems.append("ENG-041 closed public error enum")
+        if {"hics-fm-core", "hics-fm-vfs"}.intersection(path.parts) and "src" in path.parts:
+            # Transparent forwarding and parameter-only wrappers are valid.
+            for template in re.findall(r'#\s*\[\s*error\s*\(\s*"([^"]*)"', text):
+                if not re.fullmatch(r'(?:\{0\}|[a-z][a-z0-9_]*\.[a-z0-9_]+(?: (?:[a-z_]+=)?\{[^{}]+\})*)', template):
+                    problems.append("I18N-002 translatable error in core")
         if path.name == "mod.rs":
             problems.append("ENG-056 legacy mod.rs")
         if "src" in path.parts and len(path.parts) - path.parts.index("src") - 1 > 3:
@@ -380,12 +389,23 @@ def check_folder_contract() -> list[str]:
     return problems
 
 
+def diagnostic_routes(core, ui):
+    keys = set(re.findall(r'"((?:rename|query)\.[a-z_0-9]+)"', core))
+    return [f"I18N-002: missing Qt diagnostic {key}" for key in sorted(keys) if f'"{key}"' not in ui]
+
+
 def check_source_contracts() -> list[str]:
     paths = [*rust_files(), *sorted((ROOT / "qml").rglob("*.qml"))]
     large = [f"{path.relative_to(ROOT)}: ENG-010 fixture exceeds 64 KiB"
              for base in (ROOT / "tests/fixtures", *CRATES.glob("*/tests/fixtures"))
              for path in base.rglob("*") if path.is_file() and path.stat().st_size > 65536]
-    return large + [problem for path in paths
+    core = CRATES / "hics-fm-core/src"
+    routes = diagnostic_routes(
+        (core / "batch_rename.rs").read_text() + (core / "query.rs").read_text(),
+        (ROOT / "qml/Hics/Files/BatchRenameDialog.qml").read_text()
+        + (CRATES / "hics-fm-qt/cpp/messages.cpp").read_text(),
+    )
+    return large + routes + [problem for path in paths
             for problem in source_contract(path.relative_to(ROOT), path.read_text(encoding="utf-8"))]
 
 
@@ -484,6 +504,34 @@ def release_problems(lock: str, build: str) -> list[str]:
     return problems
 
 
+def diagnostic_dependencies(manifest, shared):
+    """Check Cargo names after workspace inheritance and package aliases."""
+    name = manifest["package"]["name"]
+    if name in {"hics-fm-app", "hics-fm-cli"}:
+        return []
+    problems = []
+    dependencies = set()
+    for block in (manifest, *manifest.get("target", {}).values()):
+        for kind in ("dependencies", "build-dependencies"):
+            for alias, config in block.get(kind, {}).items():
+                if isinstance(config, dict) and config.get("workspace"):
+                    config = shared[alias]
+                package = config.get("package", alias) if isinstance(config, dict) else alias
+                if package == "anyhow":
+                    problems.append(f"ENG-035/036: {name} has production dependency {alias} on anyhow")
+                if block is manifest and kind == "dependencies":
+                    dependencies.add(package)
+    if name in {"hics-fm-core", "hics-fm-vfs", "hics-fm-ops"} and "thiserror" not in dependencies:
+        problems.append(f"ENG-035: {name} missing thiserror")
+    return problems
+
+
+def editor_paths(path, source):
+    return [f"ENG-178: nonportable editor setting in {path} line {i}"
+            for i, line in enumerate(source.splitlines(), 1)
+            if re.search(r'(?:/(?:home|Users|mnt|media|opt|var/tmp|tmp)/|[A-Za-z]:[\\/]+Users[\\/])', line)]
+
+
 def check_workspace_rules() -> list[str]:
     """REQ-ENG-004/005/007/008/011, checked mechanically.
 
@@ -507,8 +555,15 @@ def check_workspace_rules() -> list[str]:
         problems.append(f"REQ-ENG-005: {metadata.stderr.strip()}")
     if 'edition = "2024"' not in workspace:
         problems.append("REQ-ENG-005: the workspace edition is not 2024")
+    for location in (ROOT, ROOT.parent):
+        for config in (location / ".editorconfig", *location.glob(".vscode/*.json"),
+                       *location.glob(".idea/**/*.xml"), *location.glob(".zed/*.json")):
+            if config.is_file():
+                problems.extend(editor_paths(config, config.read_text()))
+    shared = tomllib.loads(workspace)["workspace"]["dependencies"]
     for manifest in sorted(CRATES.glob("*/Cargo.toml")):
         text = manifest.read_text()
+        problems.extend(diagnostic_dependencies(tomllib.loads(text), shared))
         if "edition.workspace = true" not in text:
             problems.append(f"REQ-ENG-005: {manifest.parent.name} does not inherit the edition")
     # REQ-ENG-007: no QML inside crates as a string, include_str! or qrc.

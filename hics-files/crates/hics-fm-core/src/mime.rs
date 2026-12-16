@@ -27,6 +27,7 @@ pub struct MimeCache {
 
 /// Why a cache could not be used.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum CacheError {
     /// The file could not be read.
     Io(std::io::Error),
@@ -69,10 +70,10 @@ impl MimeCache {
         // §12.3: the format is versioned and a major mismatch means "ignore this cache",
         // falling back to the built-in table — a degradation, not a crash. Reading offsets
         // out of a format we do not understand would produce confident nonsense.
-        let header = bytes.get(0..4).ok_or(CacheError::Format("shorter than a header"))?;
+        let header = bytes.get(0..4).ok_or(CacheError::Format("mime.short_header"))?;
         let major = u16::from_be_bytes([header[0], header[1]]);
         if major != 1 {
-            return Err(CacheError::Format("unsupported major version"));
+            return Err(CacheError::Format("mime.unsupported_version"));
         }
         Ok(Self { bytes })
     }
@@ -233,7 +234,7 @@ impl MimeCache {
                 }
             }
         }
-        Err(CacheError::Format("no mime.cache found in the XDG search path"))
+        Err(CacheError::Format("mime.no_cache"))
     }
 
     /// The glob list offset from the header.

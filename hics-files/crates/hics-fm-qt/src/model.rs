@@ -1299,20 +1299,6 @@ pub(crate) mod codes {
     pub(crate) const PERMISSIONS_SPECIAL_CLEARED: &str = "permissions_special_cleared";
 }
 
-/// Message code for a query parse failure (the text names which rule was broken).
-pub(crate) fn query_error_code(code: hics_fm_core::ParseErrorCode) -> &'static str {
-    use hics_fm_core::ParseErrorCode;
-    match code {
-        ParseErrorCode::UnclosedQuote => "filter_query_unclosed_quote",
-        ParseErrorCode::UnbalancedParen => "filter_query_unbalanced_paren",
-        ParseErrorCode::EmptyValue => "filter_query_empty_value",
-        ParseErrorCode::BadNumber => "filter_query_bad_number",
-        ParseErrorCode::BadDate => "filter_query_bad_date",
-        ParseErrorCode::BadRange => "filter_query_bad_range",
-        ParseErrorCode::TooDeep => "filter_query_too_deep",
-    }
-}
-
 /// Localized text for a message code, with optional positional parameters.
 pub(crate) fn message(code: &str, arguments: &[&str]) -> QString {
     let joined = arguments.join("\u{1f}");

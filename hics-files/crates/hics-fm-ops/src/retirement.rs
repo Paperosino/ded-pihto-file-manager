@@ -96,6 +96,7 @@ impl Drop for RetirementReview {
 }
 /// The mutation result remains available even when persisting its retained observation fails.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum RetirementExecutionError<T> {
     /// Backend refusal; the review marker remains pending, without automatic rollback claims.
     Backend(hics_fm_vfs::VfsError),

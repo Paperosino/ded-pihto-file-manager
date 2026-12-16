@@ -39,20 +39,29 @@ impl Default for SizeFormat {
 }
 
 impl SizeFormat {
-    /// Format `bytes` for display.
-    ///
-    /// §13.1 rule 1: three significant digits, never more than one decimal place except in
-    /// the under-10 range, where two decimals keep three significant digits (`1,02 ГиБ`).
-    /// Rule 3: a non-breaking space separates the number from the unit.
+    /// Technical representation using international unit symbols.
+    /// The GUI supplies its own translated unit labels.
     #[must_use]
     pub fn format(self, bytes: u64) -> String {
-        if bytes == 0 {
-            return self.zero();
+        match self.unit {
+            SizeUnit::Iec => {
+                self.format_with_units(bytes, ["B", "KiB", "MiB", "GiB", "TiB", "PiB"])
+            },
+            SizeUnit::Si | SizeUnit::Bytes => {
+                self.format_with_units(bytes, ["B", "kB", "MB", "GB", "TB", "PB"])
+            },
         }
-        let (base, units) = match self.unit {
-            SizeUnit::Iec => (1024u64, ["Б", "КиБ", "МиБ", "ГиБ", "ТиБ", "ПиБ"]),
-            SizeUnit::Si => (1000u64, ["Б", "кБ", "МБ", "ГБ", "ТБ", "ПБ"]),
-            SizeUnit::Bytes => return format!("{bytes}\u{00A0}Б"),
+    }
+
+    /// Format with caller-provided unit symbols from bytes through peta or pebi.
+    #[must_use]
+    pub fn format_with_units(self, bytes: u64, units: [&str; 6]) -> String {
+        if bytes == 0 || self.unit == SizeUnit::Bytes {
+            return format!("{bytes}\u{00A0}{}", units[0]);
+        }
+        let base = match self.unit {
+            SizeUnit::Iec => 1024u64,
+            SizeUnit::Si | SizeUnit::Bytes => 1000u64,
         };
         // Integer arithmetic while the value remains a whole number of units would be more
         // faithful, but the specification's own examples (`1,54 кБ`) are decimal, and the
@@ -82,19 +91,19 @@ impl SizeFormat {
             text
         };
         let text = if self.decimal_comma { text.replace('.', ",") } else { text };
-        format!("{text}\u{00A0}{}", units.get(index).copied().unwrap_or("Б"))
+        format!("{text}\u{00A0}{}", units.get(index).copied().unwrap_or(units[0]))
     }
 
     /// The zero form, which never carries a decimal part.
     #[must_use]
     pub fn zero(self) -> String {
-        "0\u{00A0}Б".to_owned()
+        self.format(0)
     }
 
     /// The exact byte count for a tooltip (§13.1 rule 4), regardless of the setting.
     #[must_use]
     pub fn exact(self, bytes: u64) -> String {
-        format!("{bytes} байт")
+        format!("{bytes} B")
     }
 }
 
@@ -145,23 +154,38 @@ mod tests {
     const IEC: SizeFormat = SizeFormat { unit: SizeUnit::Iec, decimal_comma: false };
     const IEC_RU: SizeFormat = SizeFormat { unit: SizeUnit::Iec, decimal_comma: true };
 
+    fn localized(style: SizeFormat, bytes: u64) -> String {
+        let labels = match style.unit {
+            SizeUnit::Iec => ["Б", "КиБ", "МиБ", "ГиБ", "ТиБ", "ПиБ"],
+            SizeUnit::Si | SizeUnit::Bytes => ["Б", "кБ", "МБ", "ГБ", "ТБ", "ПБ"],
+        };
+        style.format_with_units(bytes, labels)
+    }
+
+    #[test]
+    fn unit_labels_are_supplied_by_the_consumer() {
+        assert_eq!(IEC.format(1536), "1.5\u{00A0}KiB");
+        assert_eq!(IEC.zero(), "0\u{00A0}B");
+        assert_eq!(IEC.format_with_units(1536, ["a", "b", "c", "d", "e", "f"]), "1.5\u{00A0}b");
+    }
+
     /// The specification states four examples; they are the oracle for this formatter.
     #[test]
     fn the_specification_examples_match() {
-        assert_eq!(IEC_RU.format(1536), "1,5\u{00A0}КиБ");
+        assert_eq!(localized(IEC_RU, 1536), "1,5\u{00A0}КиБ");
         // 12,4 МиБ
-        assert_eq!(IEC_RU.format((12 * 1024 + 410) * 1024), "12,4\u{00A0}МиБ");
+        assert_eq!(localized(IEC_RU, (12 * 1024 + 410) * 1024), "12,4\u{00A0}МиБ");
         // 934 КиБ
-        assert_eq!(IEC_RU.format(934 * 1024), "934\u{00A0}КиБ");
+        assert_eq!(localized(IEC_RU, 934 * 1024), "934\u{00A0}КиБ");
         // 1,02 ГиБ
-        assert_eq!(IEC_RU.format(1095216660), "1,02\u{00A0}ГиБ");
+        assert_eq!(localized(IEC_RU, 1095216660), "1,02\u{00A0}ГиБ");
         // The table's other two rows.
         assert_eq!(
-            SizeFormat { unit: SizeUnit::Si, decimal_comma: true }.format(1536),
+            localized(SizeFormat { unit: SizeUnit::Si, decimal_comma: true }, 1536),
             "1,54\u{00A0}кБ"
         );
         assert_eq!(
-            SizeFormat { unit: SizeUnit::Bytes, decimal_comma: false }.format(1536),
+            localized(SizeFormat { unit: SizeUnit::Bytes, decimal_comma: false }, 1536),
             "1536\u{00A0}Б"
         );
     }
@@ -170,12 +194,12 @@ mod tests {
     /// shown without decimals, and one decimal is enough at that magnitude.
     #[test]
     fn precision_stops_at_significant_digits() {
-        assert_eq!(IEC.format(1024), "1\u{00A0}КиБ");
-        assert_eq!(IEC.format(10 * 1024), "10\u{00A0}КиБ");
-        assert_eq!(IEC.format(100 * 1024), "100\u{00A0}КиБ");
-        assert_eq!(IEC.format(1024 * 1024), "1\u{00A0}МиБ");
+        assert_eq!(localized(IEC, 1024), "1\u{00A0}КиБ");
+        assert_eq!(localized(IEC, 10 * 1024), "10\u{00A0}КиБ");
+        assert_eq!(localized(IEC, 100 * 1024), "100\u{00A0}КиБ");
+        assert_eq!(localized(IEC, 1024 * 1024), "1\u{00A0}МиБ");
         // 1.5 KiB keeps one decimal.
-        assert_eq!(IEC.format(1536), "1.5\u{00A0}КиБ");
+        assert_eq!(localized(IEC, 1536), "1.5\u{00A0}КиБ");
     }
 
     /// Rule 3: the separator before the unit is a non-breaking space, so a size never
@@ -183,7 +207,7 @@ mod tests {
     #[test]
     fn the_unit_is_separated_by_a_non_breaking_space() {
         for value in [0u64, 1, 1536, 1024 * 1024 * 1024] {
-            let text = IEC.format(value);
+            let text = localized(IEC, value);
             assert!(text.contains('\u{00A0}'), "{text:?} must use a non-breaking space");
             assert!(!text.contains(' '), "{text:?} must not use a plain space");
         }
@@ -191,15 +215,15 @@ mod tests {
 
     #[test]
     fn zero_has_no_decimals() {
-        assert_eq!(IEC.format(0), "0\u{00A0}Б");
-        assert_eq!(IEC_RU.format(0), "0\u{00A0}Б");
+        assert_eq!(localized(IEC, 0), "0\u{00A0}Б");
+        assert_eq!(localized(IEC_RU, 0), "0\u{00A0}Б");
     }
 
     /// Rule 4: exact bytes are always available for a tooltip.
     #[test]
     fn the_exact_byte_count_is_always_available() {
-        assert_eq!(IEC.exact(1536), "1536 байт");
-        assert_eq!(SizeFormat { unit: SizeUnit::Bytes, decimal_comma: true }.exact(0), "0 байт");
+        assert_eq!(IEC.exact(1536), "1536 B");
+        assert_eq!(SizeFormat { unit: SizeUnit::Bytes, decimal_comma: true }.exact(0), "0 B");
     }
 
     /// A sparse file reports far more logical size than it occupies.

@@ -46,21 +46,22 @@ pub struct EncodedFileClipboard {
 }
 /// Invalid clipboard input; errors never contain clipboard content.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+#[non_exhaustive]
 pub enum FileClipboardError {
     /// No usable paths were supplied.
-    #[error("clipboard contains no local file entries")]
+    #[error("clipboard.empty")]
     Empty,
     /// The configured byte/item budget was exceeded.
-    #[error("file clipboard exceeds byte or item limit")]
+    #[error("clipboard.limit")]
     Limit,
     /// Invalid line structure, encoding, or intent marker.
-    #[error("invalid file clipboard format")]
+    #[error("clipboard.invalid")]
     Invalid,
     /// A URI is unsupported or contains unsafe lexical components.
-    #[error("clipboard path must be an absolute local URI without NUL or parent traversal")]
+    #[error("clipboard.invalid_uri")]
     Path,
     /// Offered file lists or copy/cut markers disagree.
-    #[error("file clipboard formats disagree")]
+    #[error("clipboard.conflict")]
     Conflict,
 }
 impl FileClipboard {

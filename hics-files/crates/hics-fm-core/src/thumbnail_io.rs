@@ -24,17 +24,14 @@ fn invalid(reason: &'static str) -> io::Error {
 fn leaf(name: &OsStr) -> io::Result<()> {
     let mut parts = Path::new(name).components();
     if !matches!(parts.next(), Some(Component::Normal(_))) || parts.next().is_some() {
-        return Err(invalid("cache name must be one path component"));
+        return Err(invalid("cache.component"));
     }
     Ok(())
 }
 fn owned(fd: &OwnedFd) -> io::Result<()> {
     let stat = fs::fstat(fd)?;
     if stat.st_uid != rustix::process::geteuid().as_raw() {
-        return Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            "cache directory belongs to another user",
-        ));
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "cache.foreign_directory"));
     }
     Ok(())
 }
@@ -63,7 +60,7 @@ impl CacheDir {
     pub(super) fn open(base: &Path, children: &[&OsStr], create: bool) -> io::Result<Option<Self>> {
         let components: Vec<_> = base.components().collect();
         if !components.iter().any(|part| matches!(part, Component::Normal(_))) {
-            return Err(invalid("empty cache root"));
+            return Err(invalid("cache.empty_root"));
         }
         let mut fd =
             fs::open(if base.is_absolute() { "/" } else { "." }, DIR_FLAGS, Mode::empty())?;
@@ -77,7 +74,7 @@ impl CacheDir {
                     },
                     Err(error) => return Err(error),
                 },
-                _ => return Err(invalid("cache path must not contain parent traversal")),
+                _ => return Err(invalid("cache.traversal")),
             }
         }
         owned(&fd)?;
@@ -103,7 +100,7 @@ impl CacheDir {
         let stat = fs::fstat(&self.fd)?;
         owned(&self.fd)?;
         if stat.st_mode & 0o777 != 0o700 {
-            return Err(invalid("private cache directory must be owner-only"));
+            return Err(invalid("cache.private_mode"));
         }
         Ok(())
     }
@@ -126,7 +123,7 @@ impl CacheDir {
             || stat.st_mode & 0o077 != 0
             || stat.st_nlink != 1
         {
-            return Err(invalid("unsafe cache admission lock"));
+            return Err(invalid("cache.unsafe_lock"));
         }
         match fs::flock(&fd, fs::FlockOperation::NonBlockingLockExclusive) {
             Ok(()) => Ok(Some(File::from(fd))),
@@ -144,11 +141,11 @@ impl CacheDir {
                     || stat.st_mode & 0o022 != 0
                     || stat.st_size < 0
                 {
-                    return Err(invalid("unsafe private cache entry"));
+                    return Err(invalid("cache.unsafe_entry"));
                 }
                 Ok((
                     name,
-                    u64::try_from(stat.st_size).map_err(|_| invalid("cache size overflow"))?,
+                    u64::try_from(stat.st_size).map_err(|_| invalid("cache.size_overflow"))?,
                     stat.st_mtime,
                     stat.st_mtime_nsec,
                 ))
@@ -170,7 +167,7 @@ impl CacheDir {
                 continue;
             }
             if names.len() >= MAX_FAIL_APPS {
-                return Err(invalid("thumbnail fail application budget exceeded"));
+                return Err(invalid("cache.fail_apps_limit"));
             }
             names.push(name.to_owned());
         }
@@ -199,30 +196,24 @@ impl CacheDir {
         let mut file = File::from(fd);
         let before = file.metadata()?;
         if !before.is_file() {
-            return Err(invalid("thumbnail cache leaf is not a regular file"));
+            return Err(invalid("cache.not_regular"));
         }
         if before.mode() & 0o022 != 0 {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "cache file is group/world writable",
-            ));
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "cache.writable"));
         }
         if before.uid() != rustix::process::geteuid().as_raw() {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "cache file belongs to another user",
-            ));
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "cache.foreign_owner"));
         }
-        if before.len() > u64::try_from(limit).map_err(|_| invalid("cache size limit"))? {
-            return Err(invalid("thumbnail cache read budget exceeded"));
+        if before.len() > u64::try_from(limit).map_err(|_| invalid("cache.size_limit"))? {
+            return Err(invalid("cache.read_limit"));
         }
         opened();
         let mut bytes = Vec::new();
         (&mut file)
-            .take(u64::try_from(limit).map_err(|_| invalid("cache size limit"))? + 1)
+            .take(u64::try_from(limit).map_err(|_| invalid("cache.size_limit"))? + 1)
             .read_to_end(&mut bytes)?;
         if bytes.len() > limit {
-            return Err(invalid("thumbnail cache read budget exceeded"));
+            return Err(invalid("cache.read_limit"));
         }
         let after = file.metadata()?;
         let stamp = |m: &std::fs::Metadata| {
@@ -239,7 +230,7 @@ impl CacheDir {
             )
         };
         if stamp(&before) != stamp(&after) {
-            return Err(io::Error::other("thumbnail cache changed while reading"));
+            return Err(io::Error::other("cache.changed"));
         }
         Ok(Some(bytes))
     }
@@ -254,7 +245,7 @@ impl CacheDir {
     ) -> io::Result<()> {
         leaf(name)?;
         if bytes.len() > MAX_PNG_BYTES {
-            return Err(invalid("thumbnail cache write budget exceeded"));
+            return Err(invalid("cache.write_limit"));
         }
         let mut nonce = [0u8; 16];
         let mut filled = 0;
@@ -263,7 +254,7 @@ impl CacheDir {
                 &mut nonce[filled..],
                 rustix::rand::GetRandomFlags::empty(),
             ) {
-                Ok(0) => return Err(io::Error::other("empty random cache nonce")),
+                Ok(0) => return Err(io::Error::other("cache.no_nonce")),
                 Ok(count) => filled += count,
                 Err(Errno::INTR) => {},
                 Err(error) => return Err(error.into()),
@@ -308,7 +299,7 @@ impl CacheDir {
         if (named.st_dev, named.st_ino, named.st_mode)
             != (expected.st_dev, expected.st_ino, expected.st_mode)
         {
-            return Err(io::Error::other("cache temporary was replaced"));
+            return Err(io::Error::other("cache.replaced"));
         }
         if let Err(error) =
             fs::renameat_with(&self.fd, &temporary, &self.fd, name, RenameFlags::NOREPLACE)

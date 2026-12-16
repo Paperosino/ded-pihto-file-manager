@@ -129,6 +129,7 @@ pub struct Receipt {
 }
 /// Failure stage matters: Uncertain/Worker must not be treated as proof of rollback.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum OperationError {
     /// Backend/preflight failure. A backend error does not prove remote atomic rollback.
     #[error("{0}")]

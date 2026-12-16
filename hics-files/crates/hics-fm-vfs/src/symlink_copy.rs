@@ -32,13 +32,13 @@ impl SymlinkCopyOptions {
         policy: CopyFileOptions,
     ) -> Result<Self, VfsError> {
         if source.kind != EntryKind::Symlink {
-            return Err(VfsError::InvalidInput("copy_symlink requires a symlink source".into()));
+            return Err(VfsError::InvalidInput("symlink.kind".into()));
         }
         let expected_source = source
             .local_identity
-            .ok_or_else(|| VfsError::InvalidInput("source link identity unavailable".into()))?;
+            .ok_or_else(|| VfsError::InvalidInput("symlink.identity".into()))?;
         if policy.preserve_times && (source.atime.is_none() || source.mtime.is_none()) {
-            return Err(VfsError::InvalidInput("source link timestamps unavailable".into()));
+            return Err(VfsError::InvalidInput("symlink.timestamps".into()));
         }
         Ok(Self {
             expected_source,
@@ -62,7 +62,7 @@ impl SymlinkCopyOptions {
                 .flatten()
                 .any(|(_, ns)| ns >= 1_000_000_000)
         {
-            return Err(VfsError::InvalidInput("invalid symlink timestamp policy".into()));
+            return Err(VfsError::InvalidInput("symlink.policy".into()));
         }
         Ok(())
     }

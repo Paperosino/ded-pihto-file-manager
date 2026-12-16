@@ -6,8 +6,11 @@ use std::{
     process::ExitCode,
 };
 fn main() -> ExitCode {
-    if let Err(message) = hics_fm_vfs::check_linux_release() {
-        let _ = writeln!(io::stderr().lock(), "{message}");
+    if let Err(release) = hics_fm_vfs::check_linux_release() {
+        let _ = writeln!(
+            io::stderr().lock(),
+            "HICS Files requires Linux 6.18 or newer (uname -r: {release})"
+        );
         return ExitCode::FAILURE;
     }
     if let Some(ok) = hics_fm_qt::document_process().or_else(hics_fm_qt::index_process) {

@@ -19,6 +19,41 @@ def result(passed=2, failed=0, ignored=0):
 
 
 class AuditTests(unittest.TestCase):
+    def test_public_diagnostics_require_stable_routes_and_extensibility(self):
+        path = Path("crates/hics-fm-core/src/error.rs")
+        decl = "pub enum NewError<T> { Invalid(T) }"
+        self.assertIn("ENG-041", str(audit.source_contract(path, decl)))
+        self.assertFalse(audit.source_contract(path, "#[non_exhaustive]\n"+decl))
+        source = '"rename.conflict" "query.too_deep"'
+        self.assertFalse(audit.diagnostic_routes(source, source))
+        self.assertIn("query.too_deep", str(audit.diagnostic_routes(source, '"rename.conflict"')))
+
+
+    def test_error_crates_and_renamed_target_dependencies(self):
+        crate = {"package": {"name": "hics-fm-vfs"}, "dev-dependencies": {"anyhow": "1"}}
+        self.assertTrue(audit.diagnostic_dependencies(crate, {}))
+        crate["dependencies"] = {"thiserror": "2"}
+        self.assertFalse(audit.diagnostic_dependencies(crate, {}))
+        crate["target"] = {"cfg(unix)": {"dependencies": {"wrapped": {"workspace": True}}}}
+        shared = {"wrapped": {"package": "anyhow", "version": "1"}}
+        self.assertTrue(audit.diagnostic_dependencies(crate, shared))
+        crate["package"]["name"] = "hics-fm-cli"
+        self.assertFalse(audit.diagnostic_dependencies(crate, shared))
+
+    def test_editor_paths(self):
+        for value in ("/home/example/tool", "/opt/qt", r"C:\Users\example"):
+            self.assertTrue(audit.editor_paths("settings.json", value))
+        self.assertFalse(audit.editor_paths("settings.json", "${workspaceFolder}/tool"))
+
+
+    def test_core_diagnostic_templates_reject_prose(self):
+        for crate in ("hics-fm-core", "hics-fm-vfs"):
+            path = Path("crates", crate, "src", "error.rs")
+            for template in ("vfs.not_found uri={uri}", "uri.invalid_name", "{0}"):
+                self.assertFalse(audit.source_contract(path, f'#[error("{template}")]'))
+            for template in ("missing {uri}", "vfs.error missing {uri}", "Ошибка"):
+                self.assertIn("I18N-002", str(audit.source_contract(path, f'#[error("{template}")]')))
+
     def test_row_delegate_contract(self):
         path = Path("FileDelegate.qml")
         good = "pragma ComponentBehavior: Bound\nItem { required property int index }"

@@ -32,6 +32,7 @@ pub enum MatchMode {
 
 /// Why a pattern could not be applied.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum FilterError {
     /// Malformed or over-budget regular expression.
     InvalidRegex,

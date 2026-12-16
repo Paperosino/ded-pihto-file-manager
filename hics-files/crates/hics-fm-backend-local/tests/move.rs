@@ -88,7 +88,7 @@ async fn move_of_a_missing_source_reports_not_found() -> TestResult {
         .await
         .err()
         .ok_or("move must fail")?;
-    assert!(error.to_string().contains("not found"), "{error}");
+    assert!(matches!(error, hics_fm_vfs::VfsError::NotFound { .. }), "{error}");
     assert!(!target.exists());
     Ok(())
 }
@@ -155,7 +155,7 @@ async fn move_of_non_empty_directory_across_filesystems_is_refused() -> TestResu
         .await
         .err()
         .ok_or("must refuse a non-empty directory across filesystems")?;
-    assert!(error.to_string().contains("unsupported"), "{error}");
+    assert!(matches!(error, hics_fm_vfs::VfsError::Unsupported { .. }), "{error}");
     assert!(source.join("inner.txt").exists(), "the source tree must be untouched");
     assert!(!target.exists(), "nothing may be created at the target");
     Ok(())

@@ -53,13 +53,13 @@ QString hics_message(const QString& code, const QString& arguments)
         {"filter_invalid_regex", QT_TRANSLATE_NOOP("hics", "Invalid or overly complex regular expression.")},
         {"filter_invalid_glob", QT_TRANSLATE_NOOP("hics", "The glob pattern is not valid.")},
         {"filter_normalization_failed", QT_TRANSLATE_NOOP("hics", "Unicode filter text could not be normalized.")},
-        {"filter_query_unclosed_quote", QT_TRANSLATE_NOOP("hics", "A quoted search term is not closed.")},
-        {"filter_query_unbalanced_paren", QT_TRANSLATE_NOOP("hics", "A bracket is not closed.")},
-        {"filter_query_empty_value", QT_TRANSLATE_NOOP("hics", "A value is required after the colon.")},
-        {"filter_query_bad_number", QT_TRANSLATE_NOOP("hics", "A size needs a number with a known unit, such as 10M.")},
-        {"filter_query_bad_date", QT_TRANSLATE_NOOP("hics", "A date needs the form YYYY-MM-DD or YYYY-MM-DDTHH:MM.")},
-        {"filter_query_bad_range", QT_TRANSLATE_NOOP("hics", "The lower bound of a range is above the upper bound.")},
-        {"filter_query_too_deep", QT_TRANSLATE_NOOP("hics", "The search has too many nested brackets.")},
+        {"query.unclosed_quote", QT_TRANSLATE_NOOP("hics", "A quoted search term is not closed.")},
+        {"query.unbalanced_parenthesis", QT_TRANSLATE_NOOP("hics", "A bracket is not closed.")},
+        {"query.empty_value", QT_TRANSLATE_NOOP("hics", "A value is required after the colon.")},
+        {"query.bad_number", QT_TRANSLATE_NOOP("hics", "A size needs a number with a known unit, such as 10M.")},
+        {"query.bad_date", QT_TRANSLATE_NOOP("hics", "A date needs the form YYYY-MM-DD or YYYY-MM-DDTHH:MM.")},
+        {"query.bad_range", QT_TRANSLATE_NOOP("hics", "The lower bound of a range is above the upper bound.")},
+        {"query.too_deep", QT_TRANSLATE_NOOP("hics", "The search has too many nested brackets.")},
     };
     for (const auto& message : plain)
         if (key == QLatin1String(message.code)) return tr(message.source);
@@ -70,6 +70,10 @@ QString hics_message(const QString& code, const QString& arguments)
 
     //: %1 is a technical diagnostic; the user-facing explanation is translated.
     if (key == QLatin1String("batch_undo_changed")) return tr("Cannot undo the rename because this item changed: %1").arg(parts.value(0));
+    if (key == QLatin1String("rename.regex_invalid")) return tr("Check the regular expression and its complexity.");
+    if (key == QLatin1String("rename.spec_limit")) return tr("The rename rules exceed the size limit.");
+    if (key == QLatin1String("rename.duplicate_source")) return tr("The same item was selected twice.");
+    if (key == QLatin1String("rename.suffix_overflow")) return tr("No available number for a unique name.");
     if (key == QLatin1String("batch_rename_preview_failed")) return tr("Could not preview the selected renames: %1").arg(parts.value(0));
     if (key == QLatin1String("batch_rename_failed")) return tr("Could not complete the batch rename: %1").arg(parts.value(0));
     if (key == QLatin1String("batch_rename_undo_failed")) return tr("Could not undo the batch rename: %1").arg(parts.value(0));

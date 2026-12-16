@@ -1,17 +1,11 @@
 //! Startup policy, independent of individual filesystem feature probes.
 
 /// Enforce the minimum Linux release before any job or GUI startup.
+/// On failure return the observed release as a parameter for the entry point.
 pub fn check_linux_release() -> Result<(), String> {
     let uts = rustix::system::uname();
     let release = uts.release().to_string_lossy();
-    if supported(&release) {
-        Ok(())
-    } else {
-        Err(format!(
-            "HICS Files requires Linux 6.18 or newer (uname -r: {})",
-            release.escape_default()
-        ))
-    }
+    if supported(&release) { Ok(()) } else { Err(release.escape_default().to_string()) }
 }
 
 fn supported(release: &str) -> bool {

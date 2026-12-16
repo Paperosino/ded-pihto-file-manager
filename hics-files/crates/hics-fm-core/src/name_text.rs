@@ -4,12 +4,13 @@ use std::{borrow::Cow, fmt::Write};
 
 /// Invalid explicit byte-name input. Never silently drop an escape or normalize text.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum NameTextError {
     /// An escape is incomplete, unknown or outside the Unicode scalar range.
-    #[error("invalid name escape")]
+    #[error("name.invalid_escape")]
     Escape,
     /// The bounded byte editor input is too large.
-    #[error("name editor input is too large")]
+    #[error("name.input_limit")]
     TooLong,
     /// Decoded bytes do not form a valid directory-entry name.
     #[error(transparent)]

@@ -86,6 +86,13 @@ fn retirement_failure(
             recovery.disposition = None;
             format!("retirement worker: {error}")
         },
+        // A newer engine may have completed the mutation. Do not infer either
+        // removal or a safe retry from a variant this UI does not recognize.
+        _ => {
+            recovery.payload = None;
+            recovery.disposition = None;
+            "retirement outcome unknown".to_owned()
+        },
     };
     MoveTreeFailure {
         phase: "source_retirement",

@@ -5,10 +5,10 @@ use std::borrow::Cow;
 #[non_exhaustive]
 pub enum NameError {
     /// Empty names, dot and dot-dot do not identify child entries.
-    #[error("empty or reserved directory entry name")]
+    #[error("name.reserved")]
     Reserved,
     /// NUL and slash cannot occur in an entry name.
-    #[error("a name cannot contain NUL or slash")]
+    #[error("name.separator")]
     Separator,
 }
 

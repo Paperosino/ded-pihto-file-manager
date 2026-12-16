@@ -124,3 +124,33 @@ async fn c12_c14_c16_stat_fallback_keeps_failed_slots() -> Test {
     );
     Ok(())
 }
+
+#[test]
+fn diagnostic_code_preserves_location_and_native_io_cause() -> Test {
+    use std::{error::Error, io};
+    let uri = Uri::from_absolute_bytes(b"/file")?;
+    let error = VfsError::from_io(io::Error::from_raw_os_error(28), &uri);
+    assert_eq!(error.code(), "vfs.io");
+    assert_eq!(
+        error
+            .source()
+            .and_then(|e| e.downcast_ref::<io::Error>())
+            .and_then(io::Error::raw_os_error),
+        Some(28)
+    );
+    assert!(matches!(error,VfsError::Io{uri: Some(at),..} if at==uri));
+    assert_ne!(VfsError::Cancelled.code(), VfsError::Timeout.code());
+    Ok(())
+}
+
+#[test]
+fn cancel_maps_to_cancelled() -> Test {
+    let path = Uri::from_absolute_bytes(b"/file")?;
+    let native = |errno| VfsError::from_io(std::io::Error::from_raw_os_error(errno), &path);
+    assert!(matches!(native(libc::ECANCELED), VfsError::Cancelled));
+    assert!(matches!(native(libc::EINTR), VfsError::Io { .. }));
+    let job = cx();
+    job.cancellation.cancel();
+    assert!(matches!(job.check(), Err(VfsError::Cancelled)));
+    Ok(())
+}

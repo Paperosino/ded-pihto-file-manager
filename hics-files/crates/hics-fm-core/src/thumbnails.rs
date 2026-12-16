@@ -106,10 +106,11 @@ pub struct ThumbnailCache {
 
 /// Errors the cache reports instead of silently doing nothing.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum CacheError {
     /// Legacy explicit symlink error. Descriptor operations may instead return
     /// `Io` with ELOOP/ENOTDIR; callers should treat both as refused cache input.
-    #[error("refusing thumbnail cache symlink: {path:?}")]
+    #[error("cache.symlink path={path:?}")]
     Symlink {
         /// The path that was refused.
         path: PathBuf,
@@ -201,12 +202,10 @@ impl ThumbnailCache {
         meta: &ThumbnailMeta,
     ) -> Result<PathBuf, CacheError> {
         let directory = CacheDir::open(&self.base, &[OsStr::new(class.directory())], true)?
-            .ok_or_else(|| io::Error::other("cache directory missing"))?;
+            .ok_or_else(|| io::Error::other("cache.missing"))?;
         let path = self.path_for(class, uri);
         if uri != meta.uri {
-            return Err(
-                io::Error::new(io::ErrorKind::InvalidInput, "thumbnail URI mismatch").into()
-            );
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "cache.uri_mismatch").into());
         }
         // The caller supplies the PNG; the metadata must already be inside it. Checking
         // here means a thumbnail that would read back as stale is never written at all —
@@ -216,7 +215,7 @@ impl ThumbnailCache {
             _ => {
                 return Err(CacheError::Io(io::Error::new(
                     io::ErrorKind::InvalidData,
-                    "the thumbnail does not carry the metadata of its source",
+                    "cache.source_metadata",
                 )));
             },
         }
@@ -698,9 +697,9 @@ impl ThumbnailCache {
             };
             total = total
                 .checked_add(bytes.len())
-                .ok_or_else(|| io::Error::other("fail scan budget exceeded"))?;
+                .ok_or_else(|| io::Error::other("cache.fail_scan_limit"))?;
             if total > MAX_PNG_BYTES {
-                return Err(io::Error::other("fail scan budget exceeded").into());
+                return Err(io::Error::other("cache.fail_scan_limit").into());
             }
             // Other thumbnailers may omit Size and Mimetype in a failure PNG.
             // Only a positive cache hit requires the complete size contract.
@@ -745,17 +744,15 @@ impl ThumbnailCache {
         clock: &dyn Fn() -> i64,
     ) -> Result<PathBuf, CacheError> {
         if uri != meta.uri {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "failure URI mismatch").into());
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "cache.fail_uri").into());
         }
         let directory =
             CacheDir::open(&self.base, &[OsStr::new("fail"), OsStr::new(Self::FAIL_APP)], true)?
-                .ok_or_else(|| io::Error::other("cache directory missing"))?;
+                .ok_or_else(|| io::Error::other("cache.missing"))?;
         let path = self.own_fail_path(uri);
         let png = encode_fail_png(meta, clock);
         if png.len() > MAX_FAIL_BYTES || parse_metadata(&png).is_none() {
-            return Err(
-                io::Error::new(io::ErrorKind::InvalidInput, "invalid failure metadata").into()
-            );
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "cache.fail_metadata").into());
         }
         directory.write(OsStr::new(&thumbnail_name(uri)), &png)?;
         Ok(path)

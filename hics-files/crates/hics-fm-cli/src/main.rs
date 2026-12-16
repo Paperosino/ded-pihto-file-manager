@@ -18,8 +18,11 @@ use std::{
 };
 
 fn main() -> ExitCode {
-    if let Err(message) = hics_fm_vfs::check_linux_release() {
-        let _ = writeln!(io::stderr().lock(), "{message}");
+    if let Err(release) = hics_fm_vfs::check_linux_release() {
+        let _ = writeln!(
+            io::stderr().lock(),
+            "HICS Files requires Linux 6.18 or newer (uname -r: {release})"
+        );
         return ExitCode::FAILURE;
     }
     match run() {
