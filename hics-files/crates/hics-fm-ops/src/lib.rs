@@ -7,7 +7,7 @@ pub use journal::{
 };
 
 mod metadata_edit;
-pub use metadata_edit::MetadataEdit;
+pub use metadata_edit::{MetadataEdit, MetadataRefusal};
 
 mod engine;
 pub use engine::{

@@ -59,13 +59,19 @@ pub(super) fn run(mut args: Vec<OsString>) -> ExitCode {
                 report["op_id"] = json!(operation);
                 Ok(report)
             },
-            Err(e @ Error::Written(_)) => Err(e),
-            Err(e @ Error::Database(_)) => {
-                status = 1;
-                Err(e)
-            },
             Err(e) => {
-                edit.refused().map_err(|failure| Error::Io(std::io::Error::other(failure)))?;
+                use hics_fm_ops::MetadataRefusal;
+                let cause = match &e {
+                    Error::Conflict => MetadataRefusal::Conflict,
+                    Error::Invalid(_) => MetadataRefusal::Invalid,
+                    Error::Io(error) => MetadataRefusal::from(error),
+                    Error::Written(_) => return Err(e),
+                    Error::Database(_) => {
+                        status = 1;
+                        return Err(e);
+                    },
+                };
+                edit.refused(cause).map_err(|failure| Error::Io(std::io::Error::other(failure)))?;
                 Err(e)
             },
         }

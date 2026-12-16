@@ -135,7 +135,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert proc.returncode == status and "INJECTED" in log.read_text(), (error, proc.returncode, proc.stderr, proc.stdout[:300])
         return json.loads(proc.stdout)
 
-    for failure in ("EACCES", "EOPNOTSUPP"):
+    for failure, code in (("EACCES", "permission_denied"), ("EOPNOTSUPP", "unsupported")):
         mixed = root / failure
         mixed.write_bytes(b"fixture")
         os.setxattr(mixed, "user.hics.comment", b"native")
@@ -150,6 +150,8 @@ with tempfile.TemporaryDirectory() as tmp:
         failed = injected(mixed, failure, "comment", "not-published", status=3)
         terminal = json.loads(journal.read_bytes().splitlines()[-1])
         assert terminal["k"] == "op.abort" and terminal["op"] == failed["op_id"], terminal
+        assert terminal["reason"] == "metadata." + code, (failure, terminal)
+        assert b"not-published" not in journal.read_bytes(), "refusal leaked annotation"
         assert os.getxattr(mixed, "user.hics.comment") == b"native"
         assert "user.xdg.tags" not in os.listxattr(mixed)
         os.setxattr(mixed, "user.xdg.tags", b"external")
@@ -158,6 +160,22 @@ with tempfile.TemporaryDirectory() as tmp:
         assert call(path=mixed)["detached"] == ["tags"]
         assert "user.xdg.tags" not in os.listxattr(mixed)
     print("PASS EACCES and ENOTSUP fallback, per-field portability and external xattr precedence")
+
+    for failure, code in (("ENODATA", "conflict"), ("ENOSPC", "no_space"), ("EROFS", "read_only"), ("EIO", "io")):
+        failed = injected(mixed, failure, "comment", "not-published", status=3)
+        pair = [json.loads(row) for row in journal.read_bytes().splitlines()[-2:]]
+        assert [row["k"] for row in pair] == ["op.begin", "op.abort"], (failure, pair)
+        assert {row["op"] for row in pair} == {failed["op_id"]}, (failure, pair)
+        assert pair[1]["reason"] == "metadata." + code, (failure, pair[1])
+        assert os.getxattr(mixed, "user.hics.comment") == b"native", failure
+    print("PASS six pre-publication errors retain their category and operation ID")
+
+    legacy = root / "legacy"
+    legacy.touch()
+    os.setxattr(legacy, "user.xdg.tags", rb"One\,Two,three\\four,One,Two")
+    report = call("tag-remove", "One,Two", path=legacy)
+    assert report["values"]["tags"] == [r"three\four", "One", "Two"], report
+    assert os.getxattr(legacy, "user.xdg.tags") == rb"three\\four,One,Two", report
 
     # Force the index transaction to fail after fsetxattr. The next process
     # must surface the unresolved intent, not replay or silently roll it back.

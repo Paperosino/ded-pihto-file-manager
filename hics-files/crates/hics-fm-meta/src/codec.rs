@@ -49,7 +49,9 @@ fn update_tags(text: &str, tag: &str, add: bool) -> Result<String> {
         || tag.len() > 64
         || tag.trim() != tag
         || tag.chars().any(char::is_control)
-        || tag.contains(',')
+        // Existing escaped labels may be removed as one exact label. SRC-069
+        // still disallows creating new labels containing commas.
+        || (add && tag.contains(','))
     {
         return Err(Invalid(
             "expected a nonempty tag up to 64 bytes without commas or surrounding spaces",

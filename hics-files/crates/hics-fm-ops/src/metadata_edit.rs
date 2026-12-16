@@ -7,6 +7,45 @@ use std::{
     path::Path,
 };
 
+/// Closed set of pre-publication failures. Free-form errors may contain private values.
+#[derive(Clone, Copy, Debug)]
+pub enum MetadataRefusal {
+    /// Concurrent change to the object or attribute.
+    Conflict,
+    /// Invalid input or unstable object.
+    Invalid,
+    /// System error classified without retaining its message.
+    Io(std::io::ErrorKind),
+}
+
+impl From<&std::io::Error> for MetadataRefusal {
+    fn from(error: &std::io::Error) -> Self {
+        use std::io::ErrorKind;
+        Self::Io(match error.raw_os_error() {
+            Some(libc::EOPNOTSUPP) => ErrorKind::Unsupported,
+            Some(libc::ENOSPC) => ErrorKind::StorageFull,
+            Some(libc::EROFS) => ErrorKind::ReadOnlyFilesystem,
+            _ => error.kind(),
+        })
+    }
+}
+
+impl MetadataRefusal {
+    fn code(self) -> &'static str {
+        use std::io::ErrorKind;
+        match self {
+            Self::Conflict => "metadata.conflict",
+            Self::Invalid => "metadata.invalid",
+            Self::Io(ErrorKind::PermissionDenied) => "metadata.permission_denied",
+            Self::Io(ErrorKind::Unsupported) => "metadata.unsupported",
+            Self::Io(ErrorKind::StorageFull) => "metadata.no_space",
+            Self::Io(ErrorKind::ReadOnlyFilesystem) => "metadata.read_only",
+            Self::Io(ErrorKind::NotFound) => "metadata.missing",
+            Self::Io(_) => "metadata.io",
+        }
+    }
+}
+
 /// An observed in-place annotation edit. Dropping an unsettled intent leaves a
 /// reviewable begin record. It never grants authority to delete or replay a file.
 #[must_use]
@@ -85,10 +124,7 @@ impl MetadataEdit {
     }
 
     /// Only for a known refusal before publication. Unknown outcomes require review.
-    pub fn refused(mut self) -> Result<(), JournalError> {
-        self.journal.append(Event::new(
-            self.op,
-            EventKind::Abort { reason: "metadata edit refused".into() },
-        )?)
+    pub fn refused(mut self, cause: MetadataRefusal) -> Result<(), JournalError> {
+        self.journal.append(Event::new(self.op, EventKind::Abort { reason: cause.code().into() })?)
     }
 }
