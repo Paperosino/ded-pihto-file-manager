@@ -71,6 +71,11 @@ HICS_FM_UI_LANGUAGE=ru HICS_FM_TEST_PROPERTIES_ERRORS=1 HICS_FM_TEST_SYNTHETIC_L
 HICS_FM_TEST_MANY_ATTRIBUTES=1 \
   python3 -B scripts/gui-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/many.png"
 unset HICS_FM_SMOKE_PROPERTIES HICS_FM_SMOKE_PROPERTIES_EXACT HICS_FM_TEST_EXTENDED_PROPERTIES
+python3 -B scripts/view-state-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$prefs/geometry" --geometry
+python3 -B scripts/view-state-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$prefs/locations" --locations
+for mode in list icons tree gallery; do
+    python3 -B scripts/view-state-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$prefs/history-$mode" --history "$mode"
+done
 for mode in absent readonly; do
   python3 -B scripts/view-state-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/$mode" --degraded "$mode"
 done

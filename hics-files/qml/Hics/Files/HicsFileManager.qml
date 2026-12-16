@@ -92,6 +92,7 @@ ApplicationWindow {
     readonly property var selectionStatusModel: selectionStatusView.activeDirectoryModel
     /// The folder the second panel opens on.
     property string secondaryLocation: ""
+    property bool restoringSplit: false
     /// Any modal anywhere in the window, for the panels' popup suppression.
     readonly property bool otherModalOpen: commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || riskDialog.visible
         || recoveryDialog.visible || copyDialog.visible || copyReport.visible || batchRenameDialog.visible || searchDialog.visible || storageDialog.visible
@@ -100,11 +101,37 @@ ApplicationWindow {
     readonly property bool anyModalOpen: otherModalOpen || placesDrawer.visible
     readonly property bool fontsReady: Theme.bodyFont.status === FontLoader.Ready && Theme.symbolFont.status === FontLoader.Ready
     readonly property int motionDuration: Theme.effectsDuration
-    visible: true
-    width: 1100
-    height: 760
+    // Restore only the client area. Position and monitor selection are up to the compositor.
+    readonly property var savedWindow: JSON.parse(hicsPreferences.windowGeometry())
+    property bool geometryReady: false
+    property int normalWidth: 1100
+    property int normalHeight: 760
+    property bool normalMaximized: false
     minimumWidth: 640
     minimumHeight: 480
+    width: 1100
+    height: 760
+    function trackGeometry() {
+        if (!geometryReady) return
+        if (visibility === Window.Windowed) {
+            normalWidth = width
+            normalHeight = height
+            normalMaximized = false
+        } else if (visibility === Window.Maximized) {
+            normalMaximized = true
+        }
+    }
+    function persistGeometry() {
+        trackGeometry()
+        if (geometryReady && (savedWindow || normalMaximized || normalWidth !== 1100 || normalHeight !== 760))
+            hicsPreferences.rememberGeometry(normalWidth, normalHeight, normalMaximized)
+    }
+    onWidthChanged: if (geometryReady) Qt.callLater(trackGeometry)
+    onHeightChanged: if (geometryReady) Qt.callLater(trackGeometry)
+    Connections {
+        target: Qt.application
+        function onAboutToQuit() { window.persistGeometry() }
+    }
     title: qsTr("Ded Pikhto — Files")
     // REQ-I18N-024: the whole layout mirrors for a right-to-left UI. Icons, numbers,
     // paths and shortcuts explicitly opt out where the spec says so (§4.6); everything
@@ -549,7 +576,7 @@ ApplicationWindow {
         function onDisposing() { window.cancelPasteRead() }
         function onActiveDirectoryModelChanged() { window.cancelPasteRead() }
     }
-    onClosing: { fileClipboardReader.cancel(); pasteJob.cancel() }
+    onClosing: { persistGeometry(); fileClipboardReader.cancel(); pasteJob.cancel() }
     function touchDirectoryWatchers() {
         if (view) view.touchDirectoryWatchers()
         if (secondaryLoader.item) secondaryLoader.item.fileView.touchDirectoryWatchers()
@@ -585,10 +612,27 @@ ApplicationWindow {
             folder.rememberSplit(secondaryLoader.item.fileView.activeLocation)
     }
     onActiveChanged: syncWatchActivity()
-    onVisibilityChanged: syncWatchActivity()
+    onVisibilityChanged: {
+        syncWatchActivity()
+        if (geometryReady) Qt.callLater(trackGeometry)
+    }
     Component.onCompleted: {
+        if (savedWindow) {
+            const available = Format.availableSize(window)
+            normalWidth = Math.max(minimumWidth, Math.min(savedWindow.width, available.width > 0 ? available.width : 1100))
+            normalHeight = Math.max(minimumHeight, Math.min(savedWindow.height, available.height > 0 ? available.height : 760))
+            width = normalWidth
+            height = normalHeight
+            normalMaximized = savedWindow.maximized
+        }
+        if (normalMaximized) showMaximized()
+        else show()
+        geometryReady = true
         secondaryLocation = folder.splitFolder()
-        if (secondaryLocation.length) splitOpen = true
+        if (secondaryLocation.length) {
+            restoringSplit = true
+            splitOpen = true
+        }
         syncWatchActivity()
     }
     function operationCounts(total, processed, failed) {
@@ -799,9 +843,12 @@ ApplicationWindow {
     FolderModel {
         id: primaryFolder
         objectName: "folderModel"
+        onBusyChanged: if (!busy && !error.length) rememberPrimary()
         // Keep home-based searches scoped. Only initial navigation falls back to root.
         Component.onCompleted: {
-            if (homeLocation().length) goHome()
+            const restored = primaryFolderUri()
+            if (restored.length) restoreDirectory(restored)
+            else if (homeLocation().length) goHome()
             else openDirectory(rootLocation())
         }
     }
@@ -1457,6 +1504,28 @@ ApplicationWindow {
             Accessible.role: Accessible.AlertMessage
             Accessible.name: text
         }
+        Label {
+            objectName: "restoredFolderNotice"
+            Layout.fillWidth: true
+            readonly property var secondary: window.splitOpen && secondaryLoader.item
+                ? secondaryLoader.item.fileView.directoryModel : null
+            readonly property string first: !primaryFolder.busy && !primaryFolder.error.length
+                ? primaryFolder.restoredFrom : ""
+            readonly property string second: secondary && !secondary.busy && !secondary.error.length
+                ? secondary.restoredFrom : ""
+            visible: first.length > 0 || second.length > 0
+            //: %1 identifies the original saved folder, or both missing folders.
+            text: qsTr("Opened the nearest parent because the saved folder is missing: %1").arg([first, second].filter(path => path.length).join(", "))
+            textFormat: Text.PlainText
+            color: Theme.onTertiaryContainer
+            background: Rectangle { color: Theme.tertiaryContainer; radius: Theme.radiusMedium }
+            padding: Theme.padM
+            wrapMode: Text.WrapAnywhere
+            maximumLineCount: 2
+            elide: Text.ElideRight
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: text
+        }
         FilterBar {
             id: filterBar
             Layout.fillWidth: true
@@ -1552,7 +1621,7 @@ ApplicationWindow {
                     id: secondaryView
                     // The software renderer can leave a restored second texture black even at 1x.
                     softwareDirectRendering: true
-                    onActiveLocationChanged: if (window.splitOpen) window.saveSplit()
+                    onActiveLocationChanged: if (window.splitOpen && !window.restoringSplit) window.saveSplit()
                     paneActive: window.secondaryActive
                     externalInputRevision: window.inputIntentRevision
                     paneFrameRadius: window.splitOpen ? Theme.radiusMedium : 0
@@ -1619,8 +1688,15 @@ ApplicationWindow {
                 FolderModel {
                     id: secondaryFolder
                     objectName: "folderModelSecondary"
+                    onBusyChanged: {
+                        if (!busy && window.restoringSplit) {
+                            window.restoringSplit = false
+                            if (!error.length && window.splitOpen) window.saveSplit()
+                        }
+                    }
                     Component.onCompleted: {
-                        if (window.secondaryLocation.length) openDirectory(canonicalLocation(window.secondaryLocation))
+                        if (window.restoringSplit) restoreDirectory(window.secondaryLocation)
+                        else if (window.secondaryLocation.length) openDirectory(canonicalLocation(window.secondaryLocation))
                     }
                 }
             }

@@ -6,6 +6,8 @@
 
 #include <QDateTime>
 #include <QGuiApplication>
+#include <QWindow>
+#include <QScreen>
 #include <QRegularExpression>
 #include <QLocale>
 #include <QtGlobal>
@@ -33,6 +35,13 @@ SizeUnits sizeUnits(const QString& preference) {
     if (value.compare(QLatin1String("bytes"), Qt::CaseInsensitive) == 0) return SizeUnits::Bytes;
     return SizeUnits::Si; // Preserve REQ-I18N-012 for missing or unknown preferences.
 }
+}
+
+QSize FormatHelper::availableSize(QObject* window) const
+{
+    const auto* client = qobject_cast<QWindow*>(window);
+    const auto* screen = client ? client->screen() : nullptr;
+    return screen ? screen->availableSize() : QSize{};
 }
 
 QString FormatHelper::sizeUnitName() const

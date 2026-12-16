@@ -17,6 +17,9 @@ parser.add_argument('--language', choices=('en', 'ru'), default='en')
 parser.add_argument('--narrow', action='store_true')
 parser.add_argument('--large-text', action='store_true', help='Controlled 200%% notice text stress, not a global font setting')
 parser.add_argument('--raw-config', action='store_true', help='Private non-UTF-8 config directory')
+parser.add_argument('--history', choices=['icons','list','tree','gallery'], help='Return through 16 directories preserving the actual selection and viewport')
+parser.add_argument('--locations', action='store_true', help='Restore both panes and recover removed directories')
+parser.add_argument('--geometry', action='store_true', help='Check client dimensions across screen sizes and visibility transitions')
 parser.add_argument('--session', action='store_true', help='Verify split, per-folder modes and tree expansion across restart')
 parser.add_argument('--signal', choices=('SIGINT', 'SIGTERM'), help='Interrupt save phase and verify the restored state')
 parser.add_argument('--degraded', choices=('absent', 'readonly'), help='Start without writable HOME or D-Bus')
@@ -51,6 +54,89 @@ result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).he
               language=a.language, narrow=a.narrow, controlledLargeText=a.large_text,
               rawConfig=a.raw_config, phases=[])
 config = config_home/'hics-fm/views.json'
+
+if a.history:
+    for i in range(16):
+        (home / f"via{i}").mkdir()
+    for i in range(201):
+        (home / f"entry{i:03}.txt").write_bytes(b"fixture")
+    launch = dict(env, HICS_FM_EXPECTED_ROWS="220", HICS_FM_SMOKE_RETURN_MODE=a.history,
+                  HICS_FM_SMOKE_OUTPUT=str(output / "return.png"))
+    proc = subprocess.run([binary, "--smoke-test"], env=launch, text=True, capture_output=True, timeout=25)
+    (output / "return.log").write_text(proc.stderr)
+    if (proc.returncode or "PASS 16-directory return" not in proc.stderr or "hics-fm-qml:" in proc.stderr
+            or (a.history == "icons" and "PASS grid pointer anchor" not in proc.stderr)):
+        raise AssertionError(f"{a.history}, exit={proc.returncode}: {proc.stderr[-1600:]}")
+    print(proc.stderr.strip())
+    raise SystemExit(0)
+
+if a.locations:
+    left_parent = home / "folder"
+    right_parent = home / "right"
+    left = left_parent / "gone-left" / "inside"
+    right = right_parent / "gone-right"
+    left.mkdir(parents=True)
+    right.mkdir(parents=True)
+
+    def verify_locations(phase, primary, secondary):
+        frame = output / (phase + ".png")
+        launch = dict(env, HICS_FM_SMOKE_RESTORE_PATHS=phase, HICS_FM_SMOKE_OUTPUT=str(frame),
+                      HICS_FM_EXPECT_LEFT=str(primary), HICS_FM_EXPECT_RIGHT=str(secondary))
+        proc = subprocess.run([binary, "--smoke-test"], env=launch, text=True, capture_output=True, timeout=20)
+        (output / (phase + ".log")).write_text(proc.stderr)
+        if proc.returncode or "PASS restored pane locations" not in proc.stderr or "hics-fm-qml:" in proc.stderr:
+            raise AssertionError(f"{phase}, exit={proc.returncode}: {proc.stderr[-1800:]}")
+        state = json.loads(config.read_bytes())["paneSession"]
+        expected = primary.as_uri(), secondary.as_uri()
+        actual = state.get("primary"), state.get("split")
+        if expected != actual:
+            raise AssertionError(f"{phase}: expected {expected}, persisted {actual}")
+        print("PASS", phase, expected, flush=True)
+
+    verify_locations("save", left, right)
+    verify_locations("restore", left, right)
+    left.rmdir()
+    left.parent.rmdir()
+    right.rmdir()
+    right.write_bytes(b"replacement")
+    verify_locations("missing", left_parent, right_parent)
+    verify_locations("repaired", left_parent, right_parent)
+    if right.read_bytes() != b"replacement" or left.parent.exists():
+        raise AssertionError("restoring panes modified the source namespace")
+    raise SystemExit(0)
+
+if a.geometry:
+    def geometry(phase, dimensions=(1440, 960)):
+        w, h = dimensions
+        screen = output / f"{phase}.json"
+        screen.write_text(json.dumps({"screens": [dict(name="fixture", x=0, y=0, width=w, height=h,
+                                                        logicalDpi=96, dpr=1.0)]}))
+        launch = dict(env, QT_QPA_PLATFORM="offscreen:configfile=" + str(screen),
+                      HICS_FM_SMOKE_WINDOW_SIZE=phase, HICS_FM_SMOKE_OUTPUT=str(output / (phase + ".png")))
+        proc = subprocess.run([binary, "--smoke-test"], env=launch, text=True, capture_output=True, timeout=20)
+        (output / (phase + ".log")).write_text(proc.stderr)
+        if proc.returncode or "PASS client dimensions" not in proc.stderr or "hics-fm-qml:" in proc.stderr:
+            raise AssertionError(f"{phase}, screen={dimensions}, exit={proc.returncode}: {proc.stderr[-1800:]}")
+        print(proc.stderr.strip(), flush=True)
+
+    def verify(expected):
+        value = json.loads(config.read_bytes())["paneSession"]["window"]
+        if value != expected:
+            raise AssertionError(f"persisted geometry expected {expected}, observed {value}")
+
+    normal = dict(width=913, height=587, maximized=False)
+    for phase in ["resize", "restore", "fullscreen", "maximize", "maximized"]:
+        geometry(phase)
+        verify(dict(normal, maximized=phase in ("maximize", "maximized")))
+    data = json.loads(config.read_bytes())
+    data["paneSession"]["window"] = dict(normal, x=9000, y=-1024)
+    config.write_text(json.dumps(data))
+    geometry("clamp", (720, 540))
+    verify(dict(width=720, height=540, maximized=False))
+    data["paneSession"]["window"] = dict(normal, height=-1)
+    config.write_text(json.dumps(data))
+    geometry("invalid")
+    raise SystemExit(0)
 
 if a.degraded:
     env.update(DBUS_SYSTEM_BUS_ADDRESS='unix:path='+str(output/'absent-system'),

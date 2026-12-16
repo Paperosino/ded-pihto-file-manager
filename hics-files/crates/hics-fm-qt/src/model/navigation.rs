@@ -39,7 +39,81 @@ pub(super) fn ancestor_at(uri: &Uri, levels: i32) -> Option<Uri> {
     let ancestor = path.ancestors().nth(usize::try_from(levels).ok()?)?;
     Uri::from_absolute_bytes(ancestor.as_os_str().as_bytes()).ok()
 }
+// Restore only. Ordinary navigation must never silently open a different
+// directory. Do not mask access, transport or I/O errors by climbing higher.
+fn restored_directory(original: &Uri) -> Uri {
+    let Some(path) = local_path_of(original) else { return original.clone() };
+    for candidate in path.ancestors() {
+        match std::fs::metadata(candidate) {
+            Ok(meta) if meta.is_dir() => {
+                return Uri::from_absolute_bytes(candidate.as_os_str().as_bytes())
+                    .unwrap_or_else(|_| original.clone());
+            },
+            Ok(_) => {},
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                ) => {},
+            Err(_) => return original.clone(),
+        }
+    }
+    original.clone()
+}
+
 impl qobject::FolderModel {
+    pub fn primary_folder_uri(&self) -> QString {
+        QString::from(crate::view_store::primary_folder().as_str())
+    }
+
+    pub fn remember_primary(&self) {
+        if *self.busy() || !self.error().is_empty() {
+            return;
+        }
+        if let Some(uri) = self.rust().uri.as_ref() {
+            let key = crate::view_store::folder_key(uri);
+            let home = self.home_location().to_string();
+            crate::view_store::set_primary_folder(
+                if key == home || (home.is_empty() && key == "file:///") {
+                    String::new()
+                } else {
+                    key
+                },
+            );
+        }
+    }
+
+    pub fn restore_directory(mut self: Pin<&mut Self>, location: &QString) {
+        let (Ok(original), Some(runtime)) =
+            (canonical_location_uri(&location.to_string()), crate::RUNTIME.get())
+        else {
+            self.open_directory(location);
+            return;
+        };
+        // This entry point is used only for the initial pane. A navigation
+        // accepted during lookup supersedes it, even if it goes to the same URI.
+        let generation = self.rust().generation;
+        let qt = self.qt_thread();
+        self.as_mut().set_busy(true);
+        runtime.spawn(async move {
+            let requested = original.clone();
+            let resolved = tokio::task::spawn_blocking(move || restored_directory(&requested))
+                .await
+                .unwrap_or_else(|_| original.clone());
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if model.rust().generation != generation {
+                    return;
+                }
+                model.as_mut().start_listing(resolved.clone());
+                if resolved != original && model.rust().uri.as_ref() == Some(&resolved) {
+                    model.as_mut().rust_mut().restored_from = QString::from(original.as_str());
+                    model.as_mut().restored_from_changed();
+                }
+            });
+        });
+    }
+
     pub fn split_folder(&self) -> QString {
         QString::from(crate::view_store::split_folder())
     }

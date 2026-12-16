@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QSize>
 #include <QLocale>
 #include <optional>
 #include <QFont>
@@ -29,6 +30,7 @@ public:
     /// A missing or negative size yields an empty string, never `0 B`.
     Q_INVOKABLE QString dataSize(qint64 bytes) const;
     /// The displayed size already includes every digit and the localized unit.
+    Q_INVOKABLE QSize availableSize(QObject* window) const;
     Q_INVOKABLE bool usesExactSizes() const;
     Q_INVOKABLE QString sizeUnitName() const;
     void setSizePreference(const QString& name) { m_sizePreference = name; }

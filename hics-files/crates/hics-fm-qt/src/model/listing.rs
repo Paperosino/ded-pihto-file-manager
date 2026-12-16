@@ -6,6 +6,18 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().loading_projection = false;
     }
     pub(super) fn start_listing(mut self: Pin<&mut Self>, uri: Uri) {
+        let remember = !self.rust().loading_projection
+            && !self.rust().busy
+            && !self.rust().projecting
+            && self.rust().error.is_empty()
+            && self.rust().uri.as_ref().is_some_and(|old| *old != uri);
+        if remember {
+            self.as_mut().leaving_directory();
+        }
+        if !self.restored_from().is_empty() {
+            self.as_mut().rust_mut().restored_from = QString::default();
+            self.as_mut().restored_from_changed();
+        }
         if !self.rust().loading_projection {
             let path = QString::from(uri.as_str());
             self.as_mut().begin_selection_navigation(&path);

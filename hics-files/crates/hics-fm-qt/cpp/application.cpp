@@ -1,4 +1,5 @@
 #include <QFontDatabase>
+#include <QScreen>
 #include <QRegularExpression>
 #include <algorithm>
 #include <QImage>

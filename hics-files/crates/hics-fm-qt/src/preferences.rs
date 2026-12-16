@@ -29,6 +29,17 @@ mod qobject {
         #[qproperty(QString, rename_presets_json, cxx_name = "renamePresetsJson", READ, NOTIFY)]
         type PreferencesModel = super::PreferencesModelRust;
         #[qinvokable]
+        #[cxx_name = "windowGeometry"]
+        fn window_geometry(self: &PreferencesModel) -> QString;
+        #[qinvokable]
+        #[cxx_name = "rememberGeometry"]
+        fn remember_geometry(
+            self: Pin<&mut PreferencesModel>,
+            width: i32,
+            height: i32,
+            maximized: bool,
+        );
+        #[qinvokable]
         #[cxx_name = "folderZoom"]
         fn folder_zoom(self: &PreferencesModel, location: &QString) -> i32;
         #[qinvokable]
@@ -152,6 +163,14 @@ fn remember_zoom(
 }
 
 impl qobject::PreferencesModel {
+    fn window_geometry(&self) -> QString {
+        QString::from(serde_json::json!(crate::view_store::window_geometry()).to_string().as_str())
+    }
+
+    fn remember_geometry(self: Pin<&mut Self>, width: i32, height: i32, maximized: bool) {
+        crate::view_store::remember_geometry(width, height, maximized);
+    }
+
     fn folder_zoom(&self, location: &QString) -> i32 {
         let Ok(uri) = crate::model::canonical_location_uri(&location.to_string()) else {
             return 0;

@@ -6017,9 +6017,13 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 135,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "HicsFileManager.qml and model/navigation.rs restore both local panes asynchronously to the closest surviving ancestor for missing or non-directory components. A visible notice identifies the unavailable paths."
+   ],
+   "verification_evidence": [
+    "scripts/view-state-smoke.py --locations in ru and narrow en exercised save, restart, loss of two levels and replacement by a file, visible warning and repaired restart. See docs/implementation/PANE_RESTORE.md."
+   ]
   },
   {
    "id": "REQ-INT-120",
@@ -6101,9 +6105,13 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 152,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "WindowGeometry in view_store.rs stores normal logical size and maximized state only. HicsFileManager.qml bounds the restored client against Format.availableSize and the app minimum."
+   ],
+   "verification_evidence": [
+    "scripts/view-state-smoke.py --geometry exercised seven Qt offscreen launches including 913×587, fullscreen exit, maximized restart, 720×540 and malformed saved size."
+   ]
   },
   {
    "id": "REQ-INT-140",
@@ -16452,9 +16460,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 400,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.qml remembers the cursor, leading source snapshot and intra-item offset per directory. The pane selection context tracks selected identities. Columns use their own URI cache."
+   ],
+   "verification_evidence": [
+    "scripts/view-state-smoke.py --history list/icons/tree/gallery visits 16 intervening directories then verifies selection, cursor 8 and an independently scrolled anchor at -7 px. Columns use separate viewmodes coverage."
+   ]
   },
   {
    "id": "REQ-SEL-031",
@@ -23966,9 +23978,13 @@
    "source": "docs/spec/12-views.md",
    "line": 115,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.qml maps WheelHandler scene coordinates into grid content, tracks the indicated identity through relayout and keeps it visible without moving the keyboard cursor."
+   ],
+   "verification_evidence": [
+    "scripts/view-state-smoke.py --history icons injects Ctrl+wheel after scrolling. Row 91 stays in the viewport while cursor 8 and selection remain unchanged."
+   ]
   },
   {
    "id": "REQ-VIEW-030",

@@ -881,18 +881,20 @@ FocusScope {
     property int zoomGeneration: 0
     function changeZoom(steps) { setZoom(zoomLevel + steps) }
     function resetZoom() { setZoom(Theme.defaultZoom) }
-    function setZoom(level) {
+    function setZoom(level, pointerRow = -1) {
         const next = Math.max(0, Math.min(Theme.iconSizes.length - 1, level))
         if (zoomLevel === next) return
         const generation = ++zoomGeneration
-        const identity = activeDirectoryModel.rowIdentity(currentIndex)
+        const identity = activeDirectoryModel.rowIdentity(pointerRow >= 0 ? pointerRow : currentIndex)
+        const owner = activeDirectoryModel
+        const pane = loader.item
         zoomLevel = next
         if (zoomFolder.length && typeof hicsPreferences !== "undefined")
             hicsPreferences.setFolderZoom(zoomFolder, Theme.iconSizes[next])
         if (loader.item) loader.item.forceLayout()
         zoomNotice.restart()
         Qt.callLater(() => {
-            if (generation !== zoomGeneration) return
+            if (generation !== zoomGeneration || owner !== activeDirectoryModel || pane !== loader.item) return
             const row = activeDirectoryModel.rowForIdentity(identity)
             if (loader.item && row >= 0) {
                 loader.item.forceLayout()
@@ -914,11 +916,17 @@ FocusScope {
         background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.width: 1; border.color: Theme.outlineVariant }
         Accessible.role: Accessible.StaticText
     }
-    function handleZoomWheel(event) {
+    function handleZoomWheel(event, scenePoint = null) {
         if (event.angleDelta.y !== 0) wheelRemainder += event.angleDelta.y / 120
         else wheelRemainder += event.pixelDelta.y / 40
         const steps = Math.trunc(wheelRemainder)
-        if (steps !== 0) { wheelRemainder -= steps; changeZoom(steps) }
+        if (steps !== 0) {
+            wheelRemainder -= steps
+            const grid = iconsActive && loader.item ? loader.item.viewport : null
+            const point = grid && scenePoint ? grid.contentItem.mapFromItem(null, scenePoint.x, scenePoint.y) : null
+            const row = point ? grid.indexAt(point.x, point.y) : -1
+            setZoom(zoomLevel + steps, row)
+        }
         event.accepted = true
     }
     readonly property string typeAheadText: typeInput.text
@@ -1578,6 +1586,97 @@ FocusScope {
             if (loader.item) loader.item.positionViewAtIndex(row, ListView.Contain)
         }
     }
+    // SelectionContext already maintains the 16 selections per pane. Keep
+    // only cursor and leading-item observations here. Listing IDs expire on
+    // navigation, so restore by URI plus observed identity, never row number.
+    property var returnHistory: []
+    property var pendingReturn: null
+    function returnViewport() {
+        if (columnsActive || !loader.item) return null // Columns own a separate per-URI cache.
+        if (treeActive) return readyTreeItem
+        return galleryActive ? loader.item.renameViewport : loader.item.viewport
+    }
+    function rememberDirectory() {
+        const owner = directoryModel
+        const pane = returnViewport()
+        if (!pane || owner !== activeDirectoryModel) return
+        const key = owner.canonicalLocation(owner.location)
+        if (!key.length) return
+        const snapshot = row => treeActive ? (pane.rows[row]?.sourceSnapshot || "") : owner.rowSourceSnapshot(row)
+        const x = pane.contentX
+        const y = pane.contentY
+        let first = -1
+        for (let gap = 1; first < 0 && gap <= Math.max(10, pane.spacing || 0) + 1; ++gap) {
+            first = pane.indexAt(x + (iconsActive ? cellWidth / 2 : gap), y + gap)
+        }
+        const item = first >= 0 ? pane.itemAtIndex(first) : null
+        const receipt = {
+            key: key, mode: mode,
+            cursor: snapshot(treeActive ? pane.currentIndex : currentIndex),
+            first: item ? snapshot(first) : "",
+            offset: item ? (galleryActive ? item.x - x : item.y - y) : 0
+        }
+        returnHistory = [receipt].concat(returnHistory.filter(item => item.key !== key).slice(0, 16))
+    }
+    function restoreDirectoryHistory() {
+        const owner = directoryModel
+        const pending = pendingReturn
+        const pane = returnViewport()
+        if (!pending || !pane || owner !== activeDirectoryModel || owner.busy || owner.refreshing) return
+        pendingReturn = null
+        const saved = pending.receipt
+        if (pending.input !== externalInputRevision || pendingSearchHit || saved.mode !== mode
+                || saved.key !== owner.canonicalLocation(owner.location)) return
+        if (treeActive && pane.rows.some(item => item.loading)) {
+            pendingReturn = pending
+            return
+        }
+        const lookup = data => !data ? -1 : treeActive
+            ? pane.rows.findIndex(row => row.sourceSnapshot === data) : owner.rowForSourceSnapshot(data)
+        const cursor = lookup(saved.cursor)
+        const first = lookup(saved.first)
+        if (cursor >= 0) {
+            if (treeActive) pane.currentUri = pane.rows[cursor].uri
+            else currentIndex = cursor
+            pane.currentIndex = cursor
+        }
+        if (first < 0) return
+        if (!treeActive && !galleryActive) {
+            restoreScroll(pane, {id: owner.rowIdentity(first), offset: saved.offset})
+            return
+        }
+        pane.forceLayout()
+        pane.positionViewAtIndex(first, ListView.Beginning)
+        pane.forceLayout()
+        const item = pane.itemAtIndex(first)
+        if (!item) return
+        if (galleryActive) {
+            const end = pane.originX + Math.max(0, pane.contentWidth - pane.width)
+            pane.contentX = Math.max(pane.originX, Math.min(end, item.x - saved.offset))
+        } else {
+            const end = pane.originY + Math.max(0, pane.contentHeight - pane.height)
+            pane.contentY = Math.max(pane.originY, Math.min(end, item.y - saved.offset))
+        }
+    }
+    Connections {
+        target: root.directoryModel
+        function onLeavingDirectory() { root.rememberDirectory() }
+        function onLocationChanged() {
+            root.pendingReturn = null
+            const key = root.directoryModel.canonicalLocation(root.directoryModel.location)
+            const receipt = root.returnHistory.find(item => item.key === key)
+            if (!receipt || root.pendingSearchHit) return
+            root.pendingReturn = {receipt: receipt, input: root.externalInputRevision}
+        }
+        function onBusyChanged() {
+            if (root.directoryModel.busy || !root.pendingReturn) return
+            if (root.directoryModel.error.length || root.directoryModel.creatingDirectory)
+                root.pendingReturn = null
+            else Qt.callLater(root.restoreDirectoryHistory)
+        }
+        function onTreeRowsChanged() { if (root.pendingReturn) Qt.callLater(root.restoreDirectoryHistory) }
+        function onRefreshingChanged() { if (root.pendingReturn) Qt.callLater(root.restoreDirectoryHistory) }
+    }
     property var refreshAnchor: null
     function captureRefreshAnchor() {
         // Tree and Columns own their identity-based cursor/scroll restoration.
@@ -1590,7 +1689,7 @@ FocusScope {
     function scrollReceipt(viewport) {
         let first = -1
         for (let delta = 1; delta <= 10 && first < 0; ++delta)
-            first = viewport.indexAt(1, viewport.contentY + delta)
+            first = viewport.indexAt(viewport.contentX + (iconsActive ? cellWidth / 2 : 1), viewport.contentY + delta)
         const item = first >= 0 ? viewport.itemAtIndex(first) : null
         return item ? {id: activeDirectoryModel.rowIdentity(first), offset: item.y - viewport.contentY} : null
     }
@@ -2201,7 +2300,11 @@ FocusScope {
                 previousViewportHeight = height
                 root.containVisibleCursorAfterShrink(gridViewport, previous)
             }
-            WheelHandler { target: null; acceptedModifiers: Qt.ControlModifier; onWheel: event => root.handleZoomWheel(event) }
+            WheelHandler {
+                target: null
+                acceptedModifiers: Qt.ControlModifier
+                onWheel: event => root.handleZoomWheel(event, point.scenePosition)
+            }
             clip: true
             reuseItems: true
             // One screen of cache (REQ-VIEW-020); guarded because a negative value is an error.

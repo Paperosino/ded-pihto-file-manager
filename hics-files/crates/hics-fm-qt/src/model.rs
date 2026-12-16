@@ -83,6 +83,7 @@ pub(crate) mod qobject {
         #[qml_element]
         #[qproperty(QString, location)]
         #[qproperty(QString, error)]
+        #[qproperty(QString, restored_from, cxx_name = "restoredFrom", READ, NOTIFY)]
         #[qproperty(QString, listing_failure, cxx_name = "listingFailure")]
         /// Reason the current filter pattern could not be applied; empty when it applied.
         #[qproperty(QString, filter_error, cxx_name = "filterError")]
@@ -232,6 +233,15 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "autoFitColumn"]
         fn auto_fit_column(self: &FolderModel, index: i32) -> i32;
+        #[qinvokable]
+        #[cxx_name = "primaryFolderUri"]
+        fn primary_folder_uri(self: &FolderModel) -> QString;
+        #[qinvokable]
+        #[cxx_name = "rememberPrimary"]
+        fn remember_primary(self: &FolderModel);
+        #[qinvokable]
+        #[cxx_name = "restoreDirectory"]
+        fn restore_directory(self: Pin<&mut FolderModel>, uri: &QString);
         #[qinvokable]
         #[cxx_name = "splitFolder"]
         fn split_folder(self: &FolderModel) -> QString;
@@ -523,6 +533,9 @@ pub(crate) mod qobject {
     }
     // SAFETY: inherited methods are called only on the Qt thread, with owned batch data.
     unsafe extern "RustQt" {
+        #[qsignal]
+        #[cxx_name = "leavingDirectory"]
+        fn leaving_directory(self: Pin<&mut FolderModel>);
         /// Ask the current editor to commit its draft before another model copies it.
         #[qsignal]
         #[cxx_name = "filterFlushRequested"]
@@ -770,6 +783,7 @@ pub struct FolderModelRust {
     tree_parallel: std::sync::OnceLock<Arc<tokio::sync::Semaphore>>,
     location: QString,
     error: QString,
+    restored_from: QString,
     listing_failure: QString,
     busy: bool,
     refreshing: bool,

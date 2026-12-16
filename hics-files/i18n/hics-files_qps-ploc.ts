@@ -1684,6 +1684,11 @@
             <translation>Ĥíĉš Fíĺéš: Ƒíĺé šížé úńíţš·····</translation>
         </message>
         <message>
+            <source>Opened the nearest parent because the saved folder is missing: %1</source>
+            <extracomment>%1 identifies the original saved folder, or both missing folders.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Óṕéńéđ ţĥé ńéáŕéšţ ṕáŕéńţ ƀéĉáúšé ţĥé šáṽéđ ƒóĺđéŕ íš míššíńĝ: %1······················</translation>
+        </message>
+        <message>
             <source>View options</source>
             <translation>Ĥíĉš Fíĺéš: Ṽíéŵ óṕţíóńš····</translation>
         </message>

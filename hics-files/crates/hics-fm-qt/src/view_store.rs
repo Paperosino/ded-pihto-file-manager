@@ -485,9 +485,43 @@ fn read_important_places() -> io::Result<std::collections::BTreeSet<String>> {
     important_places_watch::Source::environment().read()
 }
 
+/// Logical client size. Window placement belongs to the compositor.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+pub(crate) struct WindowGeometry {
+    width: i32,
+    height: i32,
+    maximized: bool,
+}
+
+impl WindowGeometry {
+    fn valid(self) -> bool {
+        (640..=32768).contains(&self.width) && (480..=32768).contains(&self.height)
+    }
+}
+
+pub(crate) fn window_geometry() -> Option<WindowGeometry> {
+    runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner).session.window
+}
+
+pub(crate) fn remember_geometry(width: i32, height: i32, maximized: bool) {
+    let next = WindowGeometry { width, height, maximized };
+    if !next.valid() {
+        return;
+    }
+    let mut store = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if store.session.window != Some(next) {
+        store.session.window = Some(next);
+        request_save();
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(default)]
 struct Session {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    window: Option<WindowGeometry>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    primary: String,
     split: String,
     use_modes: bool,
     trees: std::collections::BTreeMap<String, Vec<String>>,
@@ -499,6 +533,8 @@ const TREE_BYTES: usize = 128 * 1024;
 
 impl Session {
     fn validate(&mut self) {
+        self.window = self.window.filter(|geometry| geometry.valid());
+        self.primary = canonical_folder_key(&self.primary).unwrap_or_default();
         self.split = canonical_folder_key(&self.split).unwrap_or_default();
         self.trees.retain(|root, nodes| {
             if canonical_folder_key(root).as_ref() != Some(root) {
@@ -514,6 +550,23 @@ impl Session {
         while self.trees.len() > TREE_ROOTS {
             self.trees.pop_last();
         }
+    }
+}
+
+pub(crate) fn primary_folder() -> String {
+    runtime_store()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .session
+        .primary
+        .clone()
+}
+
+pub(crate) fn set_primary_folder(value: String) {
+    let mut state = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if state.session.primary != value {
+        state.session.primary = value;
+        request_save();
     }
 }
 
