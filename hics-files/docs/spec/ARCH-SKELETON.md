@@ -18,7 +18,7 @@ hics-files/
     hics-fm-backend-kio/      # опциональный мост к KIO-воркерам (совместимость)
     hics-fm-fuse/             # FUSE-мост «URI → локальный путь» для чужих приложений
     hics-fm-src/              # места, закладки, теги, недавние (см. 15)
-    hics-fm-backend-archive/  # zip/tar/7z/rar через libarchive или чистый Rust
+    hics-fm-backend-archive/  # прямое чтение ZIP и ZIP64 через CLI. Остальные форматы запланированы
     hics-fm-backend-search/   # виртуальная ФС результатов поиска
     hics-fm-ops/              # движок операций: планировщик, задания, прогресс, undo
     hics-fm-meta/             # MIME, иконки, xattr/ACL, миниатюры, метаданные

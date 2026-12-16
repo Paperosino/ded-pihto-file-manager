@@ -1,5 +1,6 @@
 //! Local listing, metadata and explicit journal-review CLI.
 #![forbid(unsafe_code)]
+mod archive;
 #[cfg(feature = "gvfs")]
 mod gvfs;
 mod watch;
@@ -42,6 +43,10 @@ fn run() -> Result<(), Box<dyn Error>> {
             io::stdout().lock(),
             "Usage: hics-fm-cli watch ABSOLUTE_PATH [--depth N [--max-dirs N]]\n       hics-fm-cli list ABSOLUTE_PATH [--json] [--hidden]\n       hics-fm-cli stat ABSOLUTE_PATH [--json] [--follow] [--refresh]\n       hics-fm-cli journal ABSOLUTE_JOURNAL_PATH [--json] [--ack-reviewed ULID]"
         )?;
+        writeln!(
+            io::stdout().lock(),
+            "       hics-fm-cli list|stat archive:///PATH.zip!/DIR/ [--hidden] [--json] [--encoding=cp866|cp1251] [--archive.max_chain_depth=2]\n       hics-fm-cli read archive:///PATH.zip!/FILE [--archive.max_chain_depth=2] [--archive.io_chunk_bytes=262144]"
+        )?;
         #[cfg(feature = "gvfs")]
         writeln!(
             io::stdout().lock(),
@@ -59,10 +64,13 @@ fn run() -> Result<(), Box<dyn Error>> {
     if command == "journal" {
         return journal_command(args);
     }
-    if command != "list" && command != "stat" {
-        return Err("expected 'list', 'stat' or 'journal'; see --help".into());
+    if command != "list" && command != "stat" && command != "read" {
+        return Err("unknown command; see --help".into());
     }
-    let path = args.next().ok_or("missing absolute directory path")?;
+    let path = args.next().ok_or("missing path or archive URI")?;
+    if command == "read" || path.as_bytes().starts_with(b"archive://") {
+        return archive::run(command.to_str().ok_or("invalid command")?, path, args);
+    }
     let mut json = false;
     let mut hidden = false;
     let mut follow = Follow::NoFollow;

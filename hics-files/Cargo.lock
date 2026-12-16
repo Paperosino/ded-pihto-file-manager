@@ -1581,6 +1581,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "hics-fm-backend-archive"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "encoding_rs",
+ "flate2",
+ "hics-fm-core",
+ "hics-fm-vfs",
+ "libc",
+ "tempfile",
+ "thiserror 2.0.18",
+ "zip",
+]
+
+[[package]]
 name = "hics-fm-backend-gvfs"
 version = "0.1.0"
 dependencies = [
@@ -1609,6 +1624,7 @@ dependencies = [
 name = "hics-fm-cli"
 version = "0.1.0"
 dependencies = [
+ "hics-fm-backend-archive",
  "hics-fm-backend-gvfs",
  "hics-fm-backend-local",
  "hics-fm-core",

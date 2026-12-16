@@ -47,6 +47,8 @@ Qt 6.9, ядро Linux 6.18. Лицензия — GPL-3.0-or-later, постав
 
 Исходники находятся в `crates/`, QML — в `qml/Hics/Files/`.
 
+Для [чтения ZIP и ZIP64](docs/implementation/ARCHIVE_READER.md) в CLI используйте команды `list`, `stat` и `read` с адресом `archive://`.
+
 ```sh
 cargo test --workspace --locked
 cargo run -p hics-fm-cli -- list /абсолютный/путь --json

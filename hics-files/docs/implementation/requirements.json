@@ -1086,63 +1086,91 @@
    "source": "docs/spec/16-archives.md",
    "line": 213,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): Archive::open and list expose archive:// directories via hics-fm-cli. No extraction or temporary backing storage."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: Listed 10,000 entries with nonexistent TMPDIR and verified unchanged mounts. Separate strace on 10,001 records observed no mkdir or O_CREAT."
+   ]
   },
   {
    "id": "REQ-ARCV-002",
    "source": "docs/spec/16-archives.md",
    "line": 214,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): Address preserves arbitrary local and inner bytes with canonical escapes and !/ boundaries."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: address.rs checks 20 distinct outer and inner pairs with !, #, %, spaces and Cyrillic. CLI reused returned byte-exact URIs."
+   ]
   },
   {
    "id": "REQ-ARCV-003",
    "source": "docs/spec/16-archives.md",
    "line": 215,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): Address::parse bounds nested containers before open; CLI archive.max_chain_depth defaults to two."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: reader.rs exercises level three and typed VfsError::Unsupported; CLI reads nested ZIP and refuses depth one."
+   ]
   },
   {
    "id": "REQ-ARCV-004",
    "source": "docs/spec/16-archives.md",
    "line": 216,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): File-backed direct reading is the only mode in the archive CLI."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: Compared /proc/self/mountinfo before and after direct access. strace confirmed no mount calls."
+   ]
   },
   {
    "id": "REQ-ARCV-005",
    "source": "docs/spec/16-archives.md",
    "line": 217,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): Archive::open_entry returns a CRC-checked Cursor<Vec<u8>> snapshot for Store and Deflate up to 64 MiB per member."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: tests/reader.rs seeks forwards, rewinds and compares bytes with both methods."
+   ]
   },
   {
    "id": "REQ-ARCV-006",
    "source": "docs/spec/16-archives.md",
    "line": 218,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): Record preserves raw name and normalized components; directory rows carry EntryName separately from display text."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: Compared original_bytes and reopened CP866 and invalid UTF-8 members by URI."
+   ]
   },
   {
    "id": "REQ-ARCV-007",
    "source": "docs/spec/16-archives.md",
    "line": 306,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): index::locate validates ZIP signatures independently of filename."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: Read ZIP files with a .bin suffix and refused JPEG magic in photo.zip as non-ZIP. No GUI image routing claimed."
+   ]
   },
   {
    "id": "REQ-ARCV-008",
@@ -1185,36 +1213,52 @@
    "source": "docs/spec/16-archives.md",
    "line": 472,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): index::locate scans the last 65,557 bytes backwards and validates comment length and central directory extent."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: Maximum-length comment with embedded signature accepted; truncation rejected."
+   ]
   },
   {
    "id": "REQ-ARCV-013",
    "source": "docs/spec/16-archives.md",
    "line": 473,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): ZIP64 locator, count and offsets plus sentinel-dependent extra fields."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: Listed 65,536 entries and read the last entry beyond a sparse 4 GiB offset. index.rs checked all seven nonempty size/offset masks."
+   ]
   },
   {
    "id": "REQ-ARCV-014",
    "source": "docs/spec/16-archives.md",
    "line": 474,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): index::parse takes size and CRC from central records; no descriptor scan."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: Successful read with unsigned descriptor and refusal with changed payload, no bytes on stdout."
+   ]
   },
   {
    "id": "REQ-ARCV-015",
    "source": "docs/spec/16-archives.md",
    "line": 475,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): List exposes numeric method, open_entry rejects unsupported codecs before returning data."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: Methods 9 and 98 remained listed and failed read with method-specific errors."
+   ]
   },
   {
    "id": "REQ-ARCV-016",
@@ -1257,36 +1301,52 @@
    "source": "docs/spec/16-archives.md",
    "line": 643,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): names::label validates UTF-8 for bit 11 and falls back to the aggregate legacy choice on invalid bytes."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: UTF-8 and mislabeled CP1251 fixtures both decoded correctly in 20/20 cases."
+   ]
   },
   {
    "id": "REQ-ARCV-021",
    "source": "docs/spec/16-archives.md",
    "line": 644,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): index::parse validates version, original-name CRC and UTF-8 for Unicode Path 0x7075."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: Matching CRC overrides bit 11; mismatched CRC leaves the original spelling."
+   ]
   },
   {
    "id": "REQ-ARCV-022",
    "source": "docs/spec/16-archives.md",
    "line": 645,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): names::detect derives a shared legacy codec from all names without Unicode evidence."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: Two 200-member short-name ZIPs matched their complete expected CP866 and CP1251 sets."
+   ]
   },
   {
    "id": "REQ-ARCV-023",
    "source": "docs/spec/16-archives.md",
    "line": 646,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): Legacy scoring distinguishes script, bigrams and letter position. Ambiguous isolated initials are flagged; manual CLI override preserves URIs."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: 20/20 in both legacy word sets, plus a repeated ambiguous initial with two manual readings."
+   ]
   },
   {
    "id": "REQ-ARCV-024",
@@ -1329,18 +1389,26 @@
    "source": "docs/spec/16-archives.md",
    "line": 651,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): sanitize maps DOS separators to directory boundaries and keeps original_bytes in JSON."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: DOS path with a literal ! and a non-UTF-8 byte navigated as a subdirectory and preserved the original member bytes."
+   ]
   },
   {
    "id": "REQ-ARCV-029",
    "source": "docs/spec/16-archives.md",
    "line": 785,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): All member paths pass address::sanitize before use. The reader never performs filesystem writes or opens member names as local paths."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: 40 invalid component cases in address.rs, CLI also rejected shadowed paths and duplicate DOS aliases. This is read-only coverage."
+   ]
   },
   {
    "id": "REQ-ARCV-030",
@@ -1608,9 +1676,13 @@
    "source": "docs/spec/16-archives.md",
    "line": 1153,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): No implicit FUSE startup when listing or reading via archive://. Explicit mounting is outside this reader."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: strace confirmed no /dev/fuse, mount or umount across listing and both block-size reads."
+   ]
   },
   {
    "id": "REQ-ARCV-060",
@@ -1689,9 +1761,13 @@
    "source": "docs/spec/16-archives.md",
    "line": 1212,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): DEFAULT_CHUNK and CLI --archive.io_chunk_bytes control compressed input reads."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: strace on the same Deflate record found 8 full 256 KiB reads by default and 512 full 4 KiB reads after override. Verified identical output with three block sizes."
+   ]
   },
   {
    "id": "REQ-ARCV-069",
@@ -1716,9 +1792,13 @@
    "source": "docs/spec/16-archives.md",
    "line": 1248,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): The pinned file descriptor is checked for size and nanosecond mtime/ctime changes before and after operations."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: tests/reader.rs truncates an indexed archive and verifies both listing and reading refuse the changed file."
+   ]
   },
   {
    "id": "REQ-ARCV-072",
@@ -1734,9 +1814,13 @@
    "source": "docs/spec/16-archives.md",
    "line": 1250,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): Empty ZIP root and explicit empty directories return an empty list."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: CLI JSON verified [] at both levels; nonexistent folder instead returned an error with empty stdout."
+   ]
   },
   {
    "id": "REQ-ARCV-074",
@@ -1788,9 +1872,13 @@
    "source": "docs/spec/16-archives.md",
    "line": 1279,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-archive (direct CLI ZIP/ZIP64 reader): scripts/test-archive-reader.py enforces the 18/20 minimum per codec in workspace-acceptance.sh."
+   ],
+   "verification_evidence": [
+    "ARCHIVE_READER.md and scripts/test-archive-reader.py: CP866, CP1251 and UTF-8 each passed 20 of 20 synthetic names."
+   ]
   },
   {
    "id": "REQ-ARCV-080",

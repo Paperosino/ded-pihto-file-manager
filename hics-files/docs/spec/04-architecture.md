@@ -107,7 +107,7 @@ graph TD
 | `hics-fm-vfs` | трейты бэкендов, реестр, таблица монтирований, кэши атрибутов, наблюдатели | да | `VfsBackend`, `VfsCapabilities`, `DirStream`, `EntryMeta`, `Watcher` |
 | `hics-fm-backend-local` | локальная ФС | нет | `LocalBackend`, `IoUringDriver`, `MountTable` |
 | `hics-fm-backend-gvfs` | мост к GVfs по D-Bus | нет | `GvfsBackend` |
-| `hics-fm-backend-archive` | архивы | нет | `ArchiveBackend`, `ArchiveVfs` |
+| `hics-fm-backend-archive` | ZIP и ZIP64, чтение через CLI | нет | `Archive`, `Address` |
 | `hics-fm-backend-search` | виртуальная ФС результатов | нет | `SearchBackend` |
 | `hics-fm-ops` | планировщик, задания, прогресс, undo, конфликты | да | `OperationEngine`, `Job`, `JobHandle`, `Progress`, `ConflictPolicy` |
 | `hics-fm-meta` | MIME, иконки, xattr/ACL, миниатюры | да | `MimeDb`, `IconResolver`, `Thumbnailer`, `Metadata` |

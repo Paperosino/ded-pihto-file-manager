@@ -18,6 +18,8 @@ python3 -B scripts/test-perf-gate.py
 python3 -B scripts/perf_gate.py --validate
 python3 -B scripts/test-check-test-suite.py
 bash scripts/check-deps-graph.sh
+cargo build --offline --locked -p hics-fm-cli
+python3 -B scripts/test-archive-reader.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
 python3 -B scripts/check-uri-properties.py
 python3 -Bu scripts/check-test-suite.py --ci
 python3 -B scripts/check-workspace-build.py

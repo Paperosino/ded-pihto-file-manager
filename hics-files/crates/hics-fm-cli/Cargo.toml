@@ -10,6 +10,7 @@ license.workspace = true
 name = "hics-fm-cli"
 path = "src/main.rs"
 [dependencies]
+hics-fm-backend-archive = { path = "../hics-fm-backend-archive" }
 hics-fm-core.workspace = true
 hics-fm-ops.workspace = true
 hics-fm-vfs.workspace = true

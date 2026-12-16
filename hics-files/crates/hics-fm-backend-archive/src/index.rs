@@ -1,0 +1,263 @@
+//! Bounded central-directory parsing, including sentinel-selected ZIP64 fields.
+use super::{Error, Result, address::sanitize, invalid};
+use std::io::{Read, Seek, SeekFrom};
+
+pub(super) trait Input: Read + Seek + Send {}
+impl<T: Read + Seek + Send> Input for T {}
+
+pub(super) fn read_at(source: &mut dyn Input, offset: u64, len: usize) -> Result<Vec<u8>> {
+    source.seek(SeekFrom::Start(offset))?;
+    let mut bytes = vec![0; len];
+    source.read_exact(&mut bytes)?;
+    Ok(bytes)
+}
+fn number<const N: usize>(data: &[u8], offset: usize) -> Result<[u8; N]> {
+    data.get(offset..offset + N)
+        .and_then(|b| b.try_into().ok())
+        .ok_or(Error::Invalid("truncated ZIP field"))
+}
+pub(super) fn word(b: &[u8], i: usize) -> Result<u16> {
+    Ok(u16::from_le_bytes(number(b, i)?))
+}
+fn dword(b: &[u8], i: usize) -> Result<u32> {
+    Ok(u32::from_le_bytes(number(b, i)?))
+}
+fn wide(b: &[u8], i: usize) -> Result<u64> {
+    Ok(u64::from_le_bytes(number(b, i)?))
+}
+
+struct Directory {
+    count: u64,
+    offset: u64,
+    size: u64,
+    end: u64,
+}
+fn locate(source: &mut dyn Input) -> Result<Directory> {
+    let len = source.seek(SeekFrom::End(0))?;
+    if len < 22 {
+        return invalid("missing ZIP directory");
+    }
+    let magic = read_at(source, 0, 4)?;
+    if !matches!(magic.as_slice(), b"PK\x03\x04" | b"PK\x05\x06" | b"PK\x06\x06") {
+        return invalid("not a ZIP archive");
+    }
+    let start = len.saturating_sub(65557);
+    let tail = read_at(source, start, usize::try_from(len - start)?)?;
+    for pos in (0..=tail.len() - 22).rev() {
+        let record = &tail[pos..];
+        if !record.starts_with(b"PK\x05\x06") || 22 + usize::from(word(record, 20)?) != record.len()
+        {
+            continue;
+        }
+        if word(record, 4)? != 0 || word(record, 6)? != 0 || word(record, 8)? != word(record, 10)? {
+            continue;
+        }
+        let count = word(record, 10)?;
+        let size = dword(record, 12)?;
+        let offset = dword(record, 16)?;
+        let end = start + u64::try_from(pos)?;
+        // Exactly 65,535 records can still be a classic ZIP without a locator.
+        let classic_end = u64::from(offset) + u64::from(size);
+        let directory = if (count == u16::MAX && classic_end != end)
+            || size == u32::MAX
+            || offset == u32::MAX
+        {
+            if end < 20 {
+                continue;
+            }
+            let locator = read_at(source, end - 20, 20)?;
+            if !locator.starts_with(b"PK\x06\x07")
+                || dword(&locator, 4)? != 0
+                || dword(&locator, 16)? != 1
+            {
+                continue;
+            }
+            let at = wide(&locator, 8)?;
+            if at.checked_add(56).is_none_or(|v| v > end - 20) {
+                continue;
+            }
+            let z = read_at(source, at, 56)?;
+            if !z.starts_with(b"PK\x06\x06")
+                || wide(&z, 4)?.checked_add(at + 12) != Some(end - 20)
+                || wide(&z, 24)? != wide(&z, 32)?
+                || wide(&z, 16)? != 0
+            {
+                continue;
+            }
+            Directory { count: wide(&z, 32)?, size: wide(&z, 40)?, offset: wide(&z, 48)?, end: at }
+        } else {
+            Directory { count: count.into(), size: size.into(), offset: offset.into(), end }
+        };
+        if directory.offset.checked_add(directory.size) == Some(directory.end)
+            && directory.count <= 100_000
+            && directory.size <= 32 << 20
+            && directory.count * 46 <= directory.size
+        {
+            return Ok(directory);
+        }
+    }
+    invalid("missing, oversized or inconsistent ZIP directory")
+}
+
+pub(super) struct Record {
+    pub path: Vec<u8>,
+    pub raw: Vec<u8>,
+    pub unicode: Option<String>,
+    pub dir: bool,
+    pub method: u16,
+    pub flags: u16,
+    pub size: u64,
+    pub compressed: u64,
+    pub offset: u64,
+    pub crc: u32,
+    pub special: bool,
+}
+fn extend(n: u32, extra: &mut &[u8]) -> Result<u64> {
+    if n != u32::MAX {
+        return Ok(n.into());
+    }
+    let value = wide(extra, 0)?;
+    *extra = &extra[8..];
+    Ok(value)
+}
+fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
+    if !bytes.starts_with(b"PK\x01\x02") {
+        return invalid("bad central record");
+    }
+    let name_end = 46 + usize::from(word(bytes, 28)?);
+    let end = name_end + usize::from(word(bytes, 30)?);
+    let next = end + usize::from(word(bytes, 32)?);
+    if next > bytes.len() || name_end > 46 + 4096 {
+        return invalid("invalid central record length");
+    }
+    let raw = &bytes[46..name_end];
+    let path = sanitize(raw)?;
+    let dir = matches!(raw.last(), Some(b'/' | b'\\'));
+    let mut extra = &bytes[name_end..end];
+    let mut zip64 = &[][..];
+    let mut unicode = None;
+    while !extra.is_empty() {
+        let tag = word(extra, 0)?;
+        let n = usize::from(word(extra, 2)?);
+        let value = extra.get(4..4 + n).ok_or(Error::Invalid("truncated extra field"))?;
+        match tag {
+            1 => zip64 = value,
+            0x7075
+                if value.len() > 5 && value[0] == 1 && dword(value, 1)? == crc32fast::hash(raw) =>
+            {
+                if let Ok(name) = std::str::from_utf8(&value[5..]) {
+                    let clean = sanitize(name.as_bytes())?;
+                    if clean.split(|&b| b == b'/').count() == path.split(|&b| b == b'/').count() {
+                        unicode = Some(name.trim_end_matches(['/', '\\']).replace('\\', "/"));
+                    }
+                }
+            },
+            _ => {},
+        }
+        extra = &extra[4 + n..];
+    }
+    let size = extend(dword(bytes, 24)?, &mut zip64)?;
+    let compressed = extend(dword(bytes, 20)?, &mut zip64)?;
+    let offset = extend(dword(bytes, 42)?, &mut zip64)?;
+    let disk = word(bytes, 34)?;
+    if (disk != 0 && disk != u16::MAX) || (disk == u16::MAX && dword(zip64, 0)? != 0) {
+        return invalid("multi-disk ZIP unsupported");
+    }
+    let kind = dword(bytes, 38)? >> 28;
+    let special = bytes[5] == 3 && !matches!(kind, 0 | 4 | 8);
+    Ok((
+        Record {
+            path,
+            raw: raw.to_vec(),
+            unicode,
+            dir,
+            method: word(bytes, 10)?,
+            flags: word(bytes, 8)?,
+            crc: dword(bytes, 16)?,
+            compressed,
+            size,
+            offset,
+            special,
+        },
+        next,
+    ))
+}
+pub(super) fn load(source: &mut dyn Input) -> Result<(Vec<Record>, u64)> {
+    let directory = locate(source)?;
+    let data = read_at(source, directory.offset, usize::try_from(directory.size)?)?;
+    let mut remaining = data.as_slice();
+    let mut records = Vec::new();
+    for _ in 0..directory.count {
+        let (entry, n) = parse(remaining)?;
+        if entry.offset >= directory.offset {
+            return invalid("local header outside data area");
+        }
+        records.push(entry);
+        remaining = &remaining[n..];
+    }
+    if !remaining.is_empty() {
+        return invalid("directory entry count mismatch");
+    }
+    // Aliases such as DOS and POSIX spellings must never select different payloads.
+    let mut paths = std::collections::BTreeMap::new();
+    for record in &records {
+        if paths.insert(record.path.as_slice(), record.dir).is_some() {
+            return invalid("duplicate normalized ZIP path");
+        }
+    }
+    for record in &records {
+        if !record.dir {
+            let mut prefix = record.path.clone();
+            prefix.push(b'/');
+            if paths
+                .range::<[u8], _>((
+                    std::ops::Bound::Included(prefix.as_slice()),
+                    std::ops::Bound::Unbounded,
+                ))
+                .next()
+                .is_some_and(|(key, _)| key.starts_with(&prefix))
+            {
+                return invalid("file shadows archive directory");
+            }
+        }
+    }
+    Ok((records, directory.offset))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_overflowed_fields_consume_zip64_values() -> Result<()> {
+        for mask in 1..8 {
+            let mut extra = Vec::new();
+            let mut header = vec![0; 46];
+            header[..4].copy_from_slice(b"PK\x01\x02");
+            header[28] = 1;
+            let mut expected = Vec::new();
+            for (i, position) in [24, 20, 42].into_iter().enumerate() {
+                let small = u32::try_from(i + 1)?;
+                let wide = (1u64 << 33) + u64::from(small);
+                let field = if mask & (1 << i) != 0 {
+                    extra.extend_from_slice(&wide.to_le_bytes());
+                    expected.push(wide);
+                    u32::MAX
+                } else {
+                    expected.push(u64::from(small));
+                    small
+                };
+                header[position..position + 4].copy_from_slice(&field.to_le_bytes());
+            }
+            header[30] = u8::try_from(4 + extra.len())?;
+            header.extend_from_slice(&[b'x', 1, 0, u8::try_from(extra.len())?, 0]);
+            header.extend_from_slice(&extra);
+            let (record, _) = parse(&header)?;
+            assert_eq!(
+                [record.size, record.compressed, record.offset],
+                expected.as_slice(),
+                "sentinel mask {mask}"
+            );
+        }
+        Ok(())
+    }
+}
