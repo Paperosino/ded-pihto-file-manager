@@ -108,7 +108,7 @@ impl qobject::FolderModel {
                     failures.push(String::from("Операция отменена"));
                     break;
                 }
-                let Some((_, path, expected)) = group.first() else { continue };
+                let Some((source, path, expected)) = group.first() else { continue };
                 processed =
                     processed.saturating_add(i32::try_from(group.len()).unwrap_or(i32::MAX));
                 if tree {
@@ -121,30 +121,42 @@ impl qobject::FolderModel {
                 }
                 let expected = *expected;
                 let path = path.clone();
-                let attempt = path.clone();
+                let source = source.clone();
                 let mut context = OpContext::new(DirGeneration(generation));
                 context.cancellation = cancellation.child_token();
-                let outcome = tokio::task::spawn_blocking(move || {
-                    hics_fm_backend_local::trash::trash_with_context(&attempt, expected, &context)
-                })
-                .await;
+                let outcome = match crate::operations::engine().await {
+                    Ok(engine) => {
+                        engine
+                            .execute(hics_fm_ops::Mutation::Trash { source, expected }, context)
+                            .await
+                    },
+                    Err(error) => Err(error),
+                };
                 match outcome {
-                    Ok(Ok(_)) => {
+                    Ok(_) => {
                         done = done.saturating_add(i32::try_from(group.len()).unwrap_or(i32::MAX));
                         removed.extend(
                             group.into_iter().map(|(uri, _, identity)| (uri.to_string(), identity)),
                         );
                     },
-                    Ok(Err(error)) if crate::busy::is_busy(&error) => {
+                    Err(hics_fm_ops::OperationError::Backend(error))
+                        if crate::busy::is_busy(&error) =>
+                    {
                         let detail = crate::busy::detail(expected).await;
                         failures.push(format!("{}: {detail}", path.display()));
                     },
-                    Ok(Err(error)) => failures.push(format!(
+                    Err(hics_fm_ops::OperationError::Backend(error)) => failures.push(format!(
                         "{}: {}",
                         path.display(),
                         describe_checked_trash_error(&error)
                     )),
-                    Err(error) => failures.push(format!("{}: {}", path.display(), error)),
+                    Err(error) => {
+                        failures.push(
+                            message(codes::NAMESPACE_JOURNAL_FAILED, &[&error.to_string()])
+                                .to_string(),
+                        );
+                        break;
+                    },
                 }
                 let report = (done, failures.join("\n"));
                 let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {

@@ -195,8 +195,55 @@ fn alternative_path(original: &Path) -> std::io::Result<PathBuf> {
     Err(std::io::ErrorKind::AlreadyExists.into())
 }
 
-async fn purge_confirmed(keys: Vec<String>) -> Result<(), String> {
+async fn verified_pair(
+    entry: trash::TrashEntry,
+    key: String,
+) -> Result<(trash::TrashEntry, hics_fm_vfs::LocalIdentity, hics_fm_vfs::OpContext), String> {
     use hics_fm_vfs::{Follow, OpContext, StatSync, VfsBackend};
+    let uri = hics_fm_core::Uri::from_absolute_bytes(entry.object_path.as_os_str().as_bytes())
+        .map_err(|e| e.to_string())?;
+    let cx = OpContext::new(hics_fm_core::DirGeneration(0));
+    let expected = hics_fm_backend_local::LocalBackend
+        .stat(&uri, Follow::NoFollow, StatSync::Refresh, cx.child())
+        .await
+        .map_err(|e| e.to_string())?
+        .local_identity
+        .ok_or_else(|| "missing trash identity".to_owned())?;
+    let entry = tokio::task::spawn_blocking(move || (entry_key(&entry) == key).then_some(entry))
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound).to_string())?;
+    Ok((entry, expected, cx))
+}
+
+async fn restore_confirmed(key: String, alternative: Option<String>) -> Result<(), String> {
+    let lookup = key.clone();
+    let (entry, target) = tokio::task::spawn_blocking(move || {
+        let entry = find_entry(&lookup)?;
+        let destination = match alternative {
+            None => alternative_path(&entry.original).map_err(|e| e.to_string())?,
+            Some(name) if name.is_empty() => entry.original.clone(),
+            Some(name) => PathBuf::from(name),
+        };
+        let target = hics_fm_core::Uri::from_absolute_bytes(destination.as_os_str().as_bytes())
+            .map_err(|e| e.to_string())?;
+        Ok::<_, String>((entry, target))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let (entry, expected, cx) = verified_pair(entry, key).await?;
+    let engine = crate::operations::engine().await.map_err(|e| e.to_string())?;
+    engine
+        .execute(
+            hics_fm_ops::Mutation::RestoreTrash { entry: Box::new(entry), target, expected },
+            cx,
+        )
+        .await
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+async fn purge_confirmed(keys: Vec<String>) -> Result<(), String> {
     let entries = tokio::task::spawn_blocking(move || {
         let mut pending: std::collections::HashSet<_> = keys.into_iter().collect();
         let mut matched = Vec::new();
@@ -218,20 +265,7 @@ async fn purge_confirmed(keys: Vec<String>) -> Result<(), String> {
     .map_err(|e| e.to_string())??;
     let engine = crate::operations::engine().await.map_err(|e| e.to_string())?;
     for (key, entry) in entries {
-        let uri = hics_fm_core::Uri::from_absolute_bytes(entry.object_path.as_os_str().as_bytes())
-            .map_err(|e| e.to_string())?;
-        let cx = OpContext::new(hics_fm_core::DirGeneration(0));
-        let expected = hics_fm_backend_local::LocalBackend
-            .stat(&uri, Follow::NoFollow, StatSync::Refresh, cx.child())
-            .await
-            .map_err(|e| e.to_string())?
-            .local_identity
-            .ok_or_else(|| "missing trash identity".to_owned())?;
-        let entry =
-            tokio::task::spawn_blocking(move || (entry_key(&entry) == key).then_some(entry))
-                .await
-                .map_err(|e| e.to_string())?
-                .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound).to_string())?;
+        let (entry, expected, cx) = verified_pair(entry, key).await?;
         engine
             .execute(hics_fm_ops::Mutation::PurgeTrash { entry: Box::new(entry), expected }, cx)
             .await
@@ -313,21 +347,7 @@ impl qobject::TrashModel {
     pub fn restore(self: Pin<&mut Self>, name: &QString, alternative: &QString) {
         let name = name.to_string();
         let alternative = alternative.to_string();
-        self.run_job(move || {
-            let entry = find_entry(&name)?;
-            let destination = if alternative.is_empty() {
-                entry.original.clone()
-            } else {
-                PathBuf::from(&alternative)
-            };
-            if !destination.is_absolute() {
-                return Err("Путь восстановления должен быть абсолютным.".to_owned());
-            }
-            if destination.symlink_metadata().is_ok() {
-                return Err(format!("Путь «{}» уже занят.", destination.display()));
-            }
-            trash::restore(&entry, &destination).map_err(|error| error.to_string())
-        });
+        self.run_async(restore_confirmed(name, Some(alternative)));
     }
 
     /// Permanently delete one entry.
@@ -368,11 +388,7 @@ impl qobject::TrashModel {
     /// Restore one entry under a name that does not collide.
     pub fn restore_with_alternative(self: Pin<&mut Self>, name: &QString) {
         let name = name.to_string();
-        self.run_job(move || {
-            let entry = find_entry(&name)?;
-            let destination = alternative_path(&entry.original).map_err(|e| e.to_string())?;
-            trash::restore(&entry, &destination).map_err(|error| error.to_string())
-        });
+        self.run_async(restore_confirmed(name, None));
     }
 }
 

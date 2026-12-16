@@ -75,6 +75,10 @@ impl OpId {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MutationKind {
+    /// The trash selects a payload name after admission. StepDone stores its actual URI.
+    Trash,
+    /// Explicit confirmed no-replace restore of a trash pair.
+    RestoreTrash,
     /// Confirmed removal of a single leaf. Never eligible for an inverse or replay.
     DeletePermanent,
     /// Grouped two-phase rename, valid only with the version-three streamed header.
@@ -118,6 +122,8 @@ impl MutationKind {
     #[must_use]
     pub fn report_name(self) -> &'static str {
         match self {
+            MutationKind::Trash => "trash",
+            MutationKind::RestoreTrash => "restore-trash",
             MutationKind::DeletePermanent => "delete-permanent-irreversible",
             MutationKind::BatchRename => "batch-rename",
             MutationKind::CopySymlink => "copy-symlink",
@@ -256,6 +262,9 @@ pub struct Event {
     /// retirement claims and old records never acquire this authority.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub move_parents: Option<Box<[ObjectIdentity; 2]>>,
+    /// Verified trash move: original parent, files directory and description.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trash_anchors: Option<Box<[ObjectIdentity; 3]>>,
     /// Persisted descriptor observations, never a path-based mutation capability.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retained_anchor: Option<crate::RetainedSourceAnchor>,
@@ -292,6 +301,7 @@ impl Event {
                 1
             },
             retirement: None,
+            trash_anchors: None,
             move_parents: None,
             copy_method: None,
             retained_anchor: None,
@@ -836,6 +846,28 @@ impl Journal {
         {
             return Err(JournalError::Invalid("transfer method outside file copy commit"));
         }
+        if let Some(anchors) = &event.trash_anchors {
+            if anchors
+                .iter()
+                .any(|a| a.inode == 0 || a.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000))
+                || !matches!(
+                    &event.kind,
+                    EventKind::StepDone {
+                        observed: Some(_),
+                        created: Some(_),
+                        step: 0,
+                        tmp: None,
+                        unsafe_direct: false
+                    }
+                )
+                || !self.events.iter().rev().any(|e| {
+                    e.op == event.op
+                        && matches!(e.kind, EventKind::Begin { kind: MutationKind::Trash, .. })
+                })
+            {
+                return Err(JournalError::Invalid("invalid trash anchors"));
+            }
+        }
         if let Some(parents) = &event.move_parents {
             if event.v != 1
                 || event.retirement.is_some()
@@ -1106,6 +1138,12 @@ impl Journal {
                     != source.is_some()
                 {
                     return Err(JournalError::Invalid("source/kind mismatch"));
+                }
+                if matches!(kind, MutationKind::Trash | MutationKind::RestoreTrash)
+                    && (observed.is_none()
+                        || (*kind == MutationKind::Trash) != (source.as_ref() == Some(target)))
+                {
+                    return Err(JournalError::Invalid("invalid trash operation intent"));
                 }
                 if *kind == MutationKind::DeletePermanent
                     && (source.as_ref() != Some(target)
@@ -1407,66 +1445,4 @@ mod snapshot_tests {
 }
 
 #[cfg(test)]
-mod unsafe_direct_tests {
-    use super::*;
-
-    fn step(op: OpId, unsafe_direct: bool) -> Result<Event, JournalError> {
-        Event::new(
-            op,
-            EventKind::StepDone {
-                observed: None,
-                step: 0,
-                created: Some("file:///tmp/target".into()),
-                tmp: None,
-                unsafe_direct,
-            },
-        )
-    }
-
-    /// REQ-OPS-950: a step that skipped staging carries the marker, and a staged step does
-    /// not. The marker has to survive serialisation, because that is the only form recovery
-    /// ever reads.
-    #[test]
-    fn the_unsafe_flag_survives_serialisation() -> Result<(), Box<dyn std::error::Error>> {
-        let op = OpId::new()?;
-        let safe = serde_json::to_string(&step(op, false)?)?;
-        let unsafe_line = serde_json::to_string(&step(op, true)?)?;
-        assert!(
-            !safe.contains("unsafe_direct"),
-            "a staged step must not claim the unsafe marker: {safe}"
-        );
-        assert!(
-            unsafe_line.contains("unsafe_direct"),
-            "a direct step must carry the marker: {unsafe_line}"
-        );
-        let back: Event = serde_json::from_str(&unsafe_line)?;
-        match back.kind {
-            EventKind::StepDone { unsafe_direct, .. } => {
-                assert!(unsafe_direct, "the marker must survive the round trip");
-            },
-            other => return Err(format!("wrong kind: {other:?}").into()),
-        }
-        // A record written before this field existed must still decode, and must read as
-        // staged: that is what it was. Removing the field from a real encoded line is the
-        // honest way to build that record.
-        let legacy_line = unsafe_line.replace(",\"unsafe_direct\":true", "");
-        assert!(legacy_line.contains("tmp"), "the line still carries the other fields");
-        let legacy: Event = serde_json::from_str(&legacy_line)?;
-        match legacy.kind {
-            EventKind::StepDone { unsafe_direct, .. } => {
-                assert!(!unsafe_direct, "an older record reads as staged");
-            },
-            other => return Err(format!("wrong kind: {other:?}").into()),
-        }
-        Ok(())
-    }
-
-    /// The kind itself tells recovery whether a completed copy may be assumed whole.
-    #[test]
-    fn the_unsafe_kind_is_marked_unsafe() {
-        assert!(MutationKind::CopyFileUnsafe.is_unsafe());
-        assert!(!MutationKind::CopyFile.is_unsafe());
-        assert_eq!(MutationKind::CopyFileUnsafe.report_name(), "copy-unsafe");
-        assert_eq!(MutationKind::CopyFile.report_name(), "copy");
-    }
-}
+mod unsafe_direct_tests;

@@ -56,7 +56,9 @@ pub struct TrashedObject {
     pub original: PathBuf,
     /// Where the object now lives inside `files/`.
     pub trashed: PathBuf,
-    /// The `.trashinfo` that describes it.
+    /// Original parent, trash payload parent and claimed description, in that order.
+    pub anchors: Option<[LocalIdentity; 3]>,
+    /// Description paired with the published payload.
     pub info: PathBuf,
 }
 
@@ -778,9 +780,15 @@ fn trash_impl(
         return Err(invalid("cannot trash the filesystem root"));
     };
     let target = files_dir.join(&name);
+    let mut anchors = None;
     let moved = (|| {
         let target_dir = open_directory(&files_dir)?;
         if let Some((parent, source_name, pin, identity)) = &checked_source {
+            anchors = Some([
+                observe_source(parent, b"", &uri)?,
+                observe_source(&target_dir, b"", &uri)?,
+                claim_identity,
+            ]);
             if observe_source(parent, source_name.as_bytes(), &uri)? != *identity {
                 return Err(VfsError::SourceChanged { uri: uri.clone() });
             }
@@ -848,7 +856,7 @@ fn trash_impl(
     // walking the tree later (Trash Specification §7). A failure here costs only cache
     // accuracy, never the trashing itself, so it is not reported as an error.
     let _ = crate::trash_sizes::refresh(&location);
-    Ok(TrashedObject { original, trashed: target, info: info_path })
+    Ok(TrashedObject { original, trashed: target, info: info_path, anchors })
 }
 
 /// Remove a `.trashinfo` this process just claimed, through the `info/` descriptor.
@@ -933,6 +941,14 @@ pub fn restore_target(entry: &TrashEntry, alternative: Option<&Path>) -> PathBuf
 /// path, or an alternative the user picked because the original is occupied. The
 /// `.trashinfo` is removed only after the object has actually moved.
 pub fn restore(entry: &TrashEntry, destination: &Path) -> Result<(), VfsError> {
+    restore_observed(entry, destination, None)
+}
+
+pub(crate) fn restore_observed(
+    entry: &TrashEntry,
+    destination: &Path,
+    check: Option<(LocalIdentity, &hics_fm_vfs::OpContext)>,
+) -> Result<(), VfsError> {
     if !destination.is_absolute() {
         return Err(invalid("restore destination must be absolute"));
     }
@@ -967,7 +983,34 @@ pub fn restore(entry: &TrashEntry, destination: &Path) -> Result<(), VfsError> {
         .object_path
         .parent()
         .ok_or_else(|| invalid("a trashed object must live inside a files/ directory"))?;
+    if check.is_some() {
+        if let Some((_, cx)) = check {
+            if let Some((uri, expected)) = &cx.destination_guard {
+                let actual = observe_source(&destination_dir, b"", uri)?;
+                if !expected.matches_observation(actual) {
+                    return Err(VfsError::DestinationChanged { uri: uri.clone() });
+                }
+            }
+        }
+        verify_pair(entry, files_dir, true)?;
+    }
     let files_dir = open_directory(files_dir)?;
+    if let Some((expected, cx)) = check {
+        let actual = crate::sys::stat_at(
+            files_dir.as_raw_fd(),
+            entry_name.as_bytes(),
+            Follow::NoFollow,
+            StatSync::Refresh,
+        )
+        .map_err(|e| io_error(e, &entry.object_path))?;
+        if !actual.local_identity.is_some_and(|id| expected.matches_observation(id)) {
+            return Err(VfsError::SourceChanged {
+                uri: Uri::from_absolute_bytes(entry.object_path.as_os_str().as_bytes())
+                    .map_err(|e| invalid(e.to_string()))?,
+            });
+        }
+        cx.check()?;
+    }
     // The occupied case is the kernel's decision, not a pre-check: a newcomer that appears
     // between a check and the move must never be replaced (REQ-OPS-065).
     match rename_noreplace(&files_dir, entry_name, &destination_dir, destination_name) {
@@ -987,7 +1030,34 @@ pub fn restore(entry: &TrashEntry, destination: &Path) -> Result<(), VfsError> {
     // The namespace change succeeded. The info is removed by identity, so a concurrent
     // re-trash under the same name keeps its own description; a stale info left behind
     // instead would make the entry reappear, so a failure here is reported, not ignored.
-    remove_info(entry)
+    remove_info(entry).map_err(|error| {
+        if let (Some(_), Ok(uri)) =
+            (check, Uri::from_absolute_bytes(destination.as_os_str().as_bytes()))
+        {
+            return VfsError::Published { uri, source: io::Error::other(error) };
+        }
+        error
+    })
+}
+
+fn verify_pair(entry: &TrashEntry, files_dir: &Path, require_owned: bool) -> Result<(), VfsError> {
+    let root = files_dir.parent().ok_or_else(|| invalid("missing trash root"))?;
+    if require_owned && !usable_existing_trash(root, current_uid()) {
+        return Err(invalid("invalid trash root"));
+    }
+    let mut info = entry.name.clone();
+    info.push(".trashinfo");
+    if files_dir != root.join("files")
+        || entry.object_path != files_dir.join(&entry.name)
+        || entry.info_path != root.join("info").join(info)
+    {
+        return Err(invalid("inconsistent trash pair"));
+    }
+    let record = entry.info_path.symlink_metadata().map_err(|e| io_error(e, &entry.info_path))?;
+    if !record.is_file() || (record.dev(), record.ino()) != entry.info_identity {
+        return Err(invalid("trashinfo replaced before purge"));
+    }
+    Ok(())
 }
 
 /// Permanently delete a trashed object and its `.trashinfo`.
@@ -1013,22 +1083,7 @@ pub(crate) fn purge_checked(
         .object_path
         .parent()
         .ok_or_else(|| invalid("a trashed object must live inside a files/ directory"))?;
-    let root = files_dir.parent().ok_or_else(|| invalid("missing trash root"))?;
-    if expected.is_some() && !usable_existing_trash(root, current_uid()) {
-        return Err(invalid("invalid trash root"));
-    }
-    let mut info = entry.name.clone();
-    info.push(".trashinfo");
-    if files_dir != root.join("files")
-        || entry.object_path != files_dir.join(&entry.name)
-        || entry.info_path != root.join("info").join(info)
-    {
-        return Err(invalid("inconsistent trash pair"));
-    }
-    let record = entry.info_path.symlink_metadata().map_err(|e| io_error(e, &entry.info_path))?;
-    if !record.is_file() || (record.dev(), record.ino()) != entry.info_identity {
-        return Err(invalid("trashinfo replaced before purge"));
-    }
+    verify_pair(entry, files_dir, expected.is_some())?;
     // Hold `files/` open for the whole operation: classification and removal then use the
     // same directory, so re-pointing a parent path cannot redirect either step.
     let files_dir = open_directory(files_dir)?;

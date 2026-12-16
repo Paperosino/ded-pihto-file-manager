@@ -611,6 +611,47 @@ pub trait VfsBackend: Send + Sync + 'static {
         })
     }
 
+    /// Move an observed object into trash. Return the actual collision-free payload URI.
+    fn trash_checked(
+        &self,
+        _source: &Uri,
+        _expected: LocalIdentity,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<TrashReceipt, VfsError>> + Send>> {
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "trash_checked", scheme: "unknown" })
+        })
+    }
+
+    /// Resolve a trash item only through discovered trash locations, never an arbitrary path.
+    fn resolve_trashed(
+        &self,
+        _payload: &Uri,
+        _original: &Uri,
+        _info: LocalIdentity,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<TrashEntry, VfsError>> + Send>> {
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "resolve_trashed", scheme: "unknown" })
+        })
+    }
+
+    /// Restore a captured trash pair without replacing the destination.
+    fn restore_trash_checked(
+        &self,
+        _entry: TrashEntry,
+        _target: &Uri,
+        _expected: LocalIdentity,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "restore_trash_checked", scheme: "unknown" })
+        })
+    }
+
     /// Purge a confirmed trash pair. An ambiguous partial purge must require review.
     fn purge_trash_checked(
         &self,
@@ -800,6 +841,15 @@ mod source_identity_tests {
             assert!(!full.matches_observation(changed));
         }
     }
+}
+
+/// Actual payload location and descriptor observations for an optional checked inverse.
+#[derive(Debug)]
+pub struct TrashReceipt {
+    /// Actual, conflict-free payload URI.
+    pub payload: Uri,
+    /// Original parent, trash files directory and sidecar, respectively.
+    pub anchors: Option<[LocalIdentity; 3]>,
 }
 
 /// One entry of `<trash>/info/<name>.trashinfo`.

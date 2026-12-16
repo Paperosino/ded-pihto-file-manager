@@ -1722,6 +1722,22 @@ void SmokeProbe::check() {
             QTimer::singleShot(80, this, &SmokeProbe::check);
             return;
         }
+        if (m_trashStage == -2) {
+            auto* undo = root->findChild<QObject*>("batchRenameModel");
+            if (!undo || !undo->property("error").toString().isEmpty()) {
+                qWarning()<<"trash undo failed"<<(undo ? undo->property("error") : QVariant());
+                QCoreApplication::exit(691); return;
+            }
+            if (undo->property("busy").toBool() || undo->property("canUndo").toBool()
+                || folder->property("count").toInt()!=m_expected) {
+                if (++m_trashRetries > 200) { QCoreApplication::exit(692);return; }
+                QTimer::singleShot(40,this,&SmokeProbe::check);return;
+            }
+            m_trashStage=5;
+            qInfo()<<"PASS Delete and Ctrl+Z restored original row";
+            QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);
+            return;
+        }
         if (m_trashStage == 1) {
             if (folder->property("trashing").toBool()) {
                 if (m_trashRetries++ < 200) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
@@ -1741,6 +1757,18 @@ void SmokeProbe::check() {
                 QCoreApplication::exit(471);return;
             }
             std::fprintf(stderr, "PASS: Delete moved the selection to the freedesktop trash\n");
+            if (qEnvironmentVariableIntValue("HICS_FM_TEST_TRASH_UNDO")==1) {
+                auto* undo=root->findChild<QObject*>("batchRenameModel");
+                if (!undo || !undo->property("canUndo").toBool()) {
+                    if (++m_trashRetries > 200) {QCoreApplication::exit(693);return;}
+                    QTimer::singleShot(40,this,&SmokeProbe::check);return;
+                }
+                m_trashStage=-2;
+                view->forceActiveFocus();
+                sendKey(Qt::Key_Z,Qt::ControlModifier);
+                QTimer::singleShot(40,this,&SmokeProbe::check);
+                return;
+            }
             // Now Shift+Delete on the remaining file (row 0 is the fixture folder, which
             // is deliberately refused by the permanent path) must ask for confirmation.
             m_trashRetries = 0;
@@ -7000,6 +7028,7 @@ void SmokeProbe::check() {
     }
     // The trash probe legitimately removes rows, so it compares against its own count.
     const int expectedRows = qEnvironmentVariableIntValue("HICS_FM_SMOKE_TRASH") == 1
+        && qEnvironmentVariableIntValue("HICS_FM_TEST_TRASH_UNDO") != 1
         ? m_expected - 2
         : qEnvironmentVariableIntValue("HICS_FM_SMOKE_MOVE") == 1 ? m_expected - 1
         : m_expected;

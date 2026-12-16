@@ -1161,12 +1161,30 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print("PASS: stable refresh/cursor/selection/scroll, failure snapshot/recovery and own-copy automatic refresh without reset")
         if watch_probe:
             print("PASS: external namespace/replacement and moved-directory detection via " + ("real polling fallback" if poll_probe else "real inotify") + ", without F5; automatic recovery after return")
+    trash_undo = trash_probe and os.environ.get("HICS_FM_TEST_TRASH_UNDO") == "1"
+    if trash_probe or restore_probe:
+        events = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_bytes().splitlines()]
+        for kind in (["trash", "restore_trash"] if trash_undo else ["trash" if trash_probe else "restore_trash"]):
+            begin, = [e for e in events if e.get("kind") == kind]
+            steps = [e for e in events if e["op"] == begin["op"]]
+            assert [e["k"] for e in steps] == ["op.begin", "step.done", "op.commit"], steps
+            assert steps[1]["observed"] == begin["observed"]
+            if kind == "trash":
+                assert steps[1]["created"].endswith("/Trash/files/file2.txt")
+                assert len(steps[1]["trash_anchors"]) == 3
+            else:
+                assert steps[1]["created"] == begin["target"]
+    if trash_undo:
+        assert "PASS Delete and Ctrl+Z" in result.stderr
+        assert (home / "file2.txt").read_bytes() == b"second file"
+        trash_root = Path(environment["XDG_DATA_HOME"]) / "Trash"
+        assert not list((trash_root / "files").iterdir()) and not list((trash_root / "info").iterdir())
     if restore_probe:
         assert (home / "file2.txt").read_bytes() == b"second file"
         assert (home / "file2 (restored).txt").read_bytes() == b"recovered bytes"
         assert not list((trash / "files").iterdir()) and not list((trash / "info").iterdir())
         print("PASS: occupied original preserved and alternative restored after explicit action")
-    removed = -1 if restore_probe else 2 if trash_probe else 1 if move_probe or os.environ.get("HICS_FM_SMOKE_FILTER_RETAIN") == "1" else 0
+    removed = -1 if restore_probe else 2 if trash_probe and not trash_undo else 1 if move_probe or os.environ.get("HICS_FM_SMOKE_FILTER_RETAIN") == "1" else 0
     if os.environ.get("HICS_FM_SMOKE_FILTER_RETAIN") == "1":
         assert not (home / "file2.txt").exists(), "the owned hidden-deletion fixture must be removed"
         assert (home / "file10.txt").is_file() and (home / folder_name).is_dir()
@@ -1210,7 +1228,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             assert not (home / "file10.txt").exists() or not (home / "file2.txt").exists(), "one file must have left"
     # The trash probe must leave the freedesktop trash exactly as the flow describes:
     # one file inside Trash/files with a matching .trashinfo, and nothing else removed.
-    if trash_probe:
+    if trash_probe and not trash_undo:
         state = home / "state"
         trash_root = Path(environment.get("XDG_DATA_HOME", str(private / "data"))) / "Trash"
         files = sorted(p.name for p in (trash_root / "files").iterdir()) if (trash_root / "files").is_dir() else []

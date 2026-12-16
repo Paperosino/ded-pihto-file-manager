@@ -32,6 +32,22 @@ const RUNNING: u32 = 4;
 /// Single-object namespace intent. No replacement, recursive mkdir, or implicit shell.
 #[derive(Clone, Debug)]
 pub enum Mutation {
+    /// Trash a verified object without preselecting a payload name.
+    Trash {
+        /// Object selected by the user.
+        source: Uri,
+        /// Identity captured before admission.
+        expected: hics_fm_vfs::LocalIdentity,
+    },
+    /// Restore a trash pair to a vacant name.
+    RestoreTrash {
+        /// Selected pair including its exact record identity.
+        entry: Box<hics_fm_vfs::TrashEntry>,
+        /// Original or explicitly approved alternate name.
+        target: Uri,
+        /// Payload identity from the confirmed listing.
+        expected: hics_fm_vfs::LocalIdentity,
+    },
     /// Confirmed removal of the exact trashed payload and its description.
     PurgeTrash {
         /// Entry carrying the original info identity and raw paths.
@@ -431,7 +447,16 @@ impl OperationEngine {
     ) -> Result<Receipt, OperationError> {
         self.ready()?;
         context.check()?;
-        let (source, target, kind) = match &mutation {
+        let (source, mut target, kind) = match &mutation {
+            Mutation::Trash { source, .. } => {
+                (Some(source.clone()), source.clone(), MutationKind::Trash)
+            },
+            Mutation::RestoreTrash { entry, target, .. } => {
+                let uri =
+                    Uri::from_absolute_bytes(entry.object_path.as_os_str().as_encoded_bytes())
+                        .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+                (Some(uri), target.clone(), MutationKind::RestoreTrash)
+            },
             Mutation::PurgeTrash { entry, .. } => {
                 let uri =
                     Uri::from_absolute_bytes(entry.object_path.as_os_str().as_encoded_bytes())
@@ -518,7 +543,10 @@ impl OperationEngine {
             None
         };
         let expected_source = source_metadata.as_ref().and_then(|metadata| metadata.local_identity);
-        if let Mutation::PurgeTrash { expected, .. } = &mutation {
+        if let Mutation::PurgeTrash { expected, .. }
+        | Mutation::Trash { expected, .. }
+        | Mutation::RestoreTrash { expected, .. } = &mutation
+        {
             if !expected_source.is_some_and(|actual| expected.matches_observation(actual)) {
                 return Err(VfsError::SourceChanged { uri: target.clone() }.into());
             }
@@ -674,7 +702,9 @@ impl OperationEngine {
                     + 2
                     + 512
                     + 4096; // identity (fixed numeric fields) + bounded terminal record.
-                journal.reserve(op, 3, size)?;
+                // The freedesktop backend chooses a collision-free name only after Begin.
+                let extra = if kind == MutationKind::Trash { 32 * 1024 } else { 0 };
+                journal.reserve(op, 3, size + extra)?;
                 if let Err(error) = journal.append(begin) {
                     journal.release_reservation(op);
                     return Err(error.into());
@@ -686,6 +716,7 @@ impl OperationEngine {
         let mut created_file = None;
         let mut linked_file = None;
         let mut applied_metadata = None;
+        let mut trash_anchors = None;
         let mut copied_symlink = None;
         let result = if self.0.paused.load(Ordering::Acquire) {
             Err(VfsError::Cancelled)
@@ -766,6 +797,29 @@ impl OperationEngine {
                         },
                         Err(error) => Err(error),
                     }
+                },
+                Mutation::Trash { source, .. } => match expected_source {
+                    Some(id) => {
+                        self.0.backend.trash_checked(&source, id, context.child()).await.map(
+                            |receipt| {
+                                target = receipt.payload;
+                                trash_anchors = receipt
+                                    .anchors
+                                    .map(|ids| Box::new(ids.map(ObjectIdentity::from)));
+                                None
+                            },
+                        )
+                    },
+                    None => Err(VfsError::SourceChanged { uri: source }),
+                },
+                Mutation::RestoreTrash { entry, .. } => match expected_source {
+                    Some(id) => self
+                        .0
+                        .backend
+                        .restore_trash_checked(*entry, &target, id, context.child())
+                        .await
+                        .map(|()| None),
+                    None => Err(VfsError::SourceChanged { uri: target.clone() }),
                 },
                 Mutation::PurgeTrash { entry, .. } => match expected_source {
                     Some(id) => self
@@ -969,9 +1023,11 @@ impl OperationEngine {
             after.as_ref().ok().copied().filter(|_| kind != MutationKind::DeletePermanent);
         let changed_identity = before.is_some()
             && match kind {
-                MutationKind::Rename | MutationKind::Hardlink | MutationKind::BatchRename => {
-                    observed != before
-                },
+                MutationKind::Trash
+                | MutationKind::RestoreTrash
+                | MutationKind::Rename
+                | MutationKind::Hardlink
+                | MutationKind::BatchRename => observed != before,
                 MutationKind::CopyFile
                 | MutationKind::CopyFileUnsafe
                 | MutationKind::CopySymlink => {
@@ -990,7 +1046,7 @@ impl OperationEngine {
         let logged_target = target.to_string();
         if let Err(error) = self
             .journal(move |journal| {
-                journal.append(Event::new(
+                let mut step = Event::new(
                     op,
                     EventKind::StepDone {
                         observed,
@@ -1007,7 +1063,11 @@ impl OperationEngine {
                         unsafe_direct: copied
                             .is_some_and(|copy| copy.safety == hics_fm_vfs::CopySafety::Direct),
                     },
-                )?)?;
+                )?;
+                if !needs_recovery {
+                    step.trash_anchors = trash_anchors;
+                }
+                journal.append(step)?;
                 if needs_recovery {
                     journal.sync_for_recovery()?;
                 } else {

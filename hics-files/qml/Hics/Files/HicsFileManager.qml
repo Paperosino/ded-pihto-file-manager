@@ -320,7 +320,11 @@ ApplicationWindow {
         onClosed: window.openPendingReportDirectory()
     }
     PropertiesDialog { id: properties; returnFocusItem: window.activeFileView }
-    TrashModel { id: trashModel; objectName: "trashModel" }
+    TrashModel {
+        id: trashModel
+        objectName: "trashModel"
+        onBusyChanged: if (!busy) batchRenameModel.restoreUndo()
+    }
     QuickView {
         id: quickView
         onAboutToShow: returnFocusItem = window.activeFileView

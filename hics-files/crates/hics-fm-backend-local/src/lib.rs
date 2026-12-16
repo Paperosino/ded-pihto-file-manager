@@ -118,6 +118,87 @@ impl VfsBackend for LocalBackend {
         rename::rename(from.clone(), to.clone(), flags, context)
     }
 
+    fn trash_checked(
+        &self,
+        source: &Uri,
+        expected: hics_fm_vfs::LocalIdentity,
+        context: OpContext,
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<hics_fm_vfs::TrashReceipt, VfsError>> + Send>,
+    > {
+        let source = source.clone();
+        blocking::run_mutation(context, move |cx| {
+            use std::os::unix::ffi::OsStrExt;
+            let path = std::path::Path::new(std::ffi::OsStr::from_bytes(source.local_bytes()));
+            let outcome = trash::trash_with_context(path, expected, cx)?;
+            Uri::from_absolute_bytes(outcome.trashed.as_os_str().as_bytes())
+                .map(|payload| hics_fm_vfs::TrashReceipt { payload, anchors: outcome.anchors })
+                .map_err(|error| VfsError::Published {
+                    uri: source,
+                    source: std::io::Error::other(error),
+                })
+        })
+    }
+
+    fn resolve_trashed(
+        &self,
+        payload: &Uri,
+        original: &Uri,
+        info: hics_fm_vfs::LocalIdentity,
+        context: OpContext,
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<hics_fm_vfs::TrashEntry, VfsError>> + Send>,
+    > {
+        let payload = payload.clone();
+        let original = original.clone();
+        blocking::run(context.child(), move || {
+            use std::os::unix::ffi::OsStrExt;
+            context.check()?;
+            let path = std::path::Path::new(std::ffi::OsStr::from_bytes(payload.local_bytes()));
+            for location in trash::discover_all() {
+                if path.parent() != Some(location.root.join("files").as_path()) {
+                    continue;
+                }
+                let (entries, _) = trash::list(&location)?;
+                for entry in entries {
+                    context.check()?;
+                    if entry.object_path != path
+                        || entry.original.as_os_str().as_bytes() != original.local_bytes()
+                    {
+                        continue;
+                    }
+                    let meta = sys::stat_at(
+                        libc::AT_FDCWD,
+                        entry.info_path.as_os_str().as_bytes(),
+                        hics_fm_vfs::Follow::NoFollow,
+                        hics_fm_vfs::StatSync::Refresh,
+                    )
+                    .map_err(|e| VfsError::from_io(e, &payload))?;
+                    if meta.local_identity.is_some_and(|id| info.matches_observation(id)) {
+                        return Ok(entry);
+                    }
+                }
+            }
+            Err(VfsError::SourceChanged { uri: payload })
+        })
+    }
+
+    fn restore_trash_checked(
+        &self,
+        entry: hics_fm_vfs::TrashEntry,
+        target: &Uri,
+        expected: hics_fm_vfs::LocalIdentity,
+        context: OpContext,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+        let target = target.clone();
+        blocking::run_mutation(context, move |cx| {
+            use std::os::unix::ffi::OsStrExt;
+            let destination =
+                std::path::Path::new(std::ffi::OsStr::from_bytes(target.local_bytes()));
+            trash::restore_observed(&entry, destination, Some((expected, cx)))
+        })
+    }
+
     fn purge_trash_checked(
         &self,
         entry: hics_fm_vfs::TrashEntry,

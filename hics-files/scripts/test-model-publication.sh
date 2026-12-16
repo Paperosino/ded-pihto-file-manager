@@ -10,6 +10,8 @@ probe() {
     shift
     env "$@" python3 -B scripts/gui-smoke.py --binary "$app" --output "$out/$label.png"
 }
+probe trash-undo HICS_FM_SMOKE_TRASH=1 HICS_FM_TEST_TRASH_UNDO=1
+probe restore HICS_FM_SMOKE_RESTORE=1
 probe purge HICS_FM_SMOKE_TRASH=1 HICS_FM_TEST_PURGE=1
 probe batches HICS_FM_TEST_LIST_BATCHES=1
 probe prefix HICS_FM_SMOKE_TYPEAHEAD=1 HICS_FM_TEST_PREFIX_10K=1

@@ -12,6 +12,7 @@ pub(super) struct Plan {
     pub(super) op: OpId,
     from: String,
     to: String,
+    trash_info: Option<ObjectIdentity>,
     expected: ObjectIdentity,
     parents: [ObjectIdentity; 2],
 }
@@ -35,6 +36,7 @@ impl Journal {
         }
         let mut events = self.events().iter().rev().filter(|e| e.op == last.op).skip(1);
         let Some(Event {
+            trash_anchors,
             kind: EventKind::StepDone { observed: Some(after), created: Some(created), step: 0, .. },
             ..
         }) = events.next()
@@ -42,30 +44,30 @@ impl Journal {
             return Ok(None);
         };
         let Some(Event {
-            move_parents: Some(parents),
+            move_parents,
             kind:
-                EventKind::Begin {
-                    kind: MutationKind::Rename,
-                    observed: Some(before),
-                    source: Some(source),
-                    target,
-                    ..
-                },
+                EventKind::Begin { kind, observed: Some(before), source: Some(source), target, .. },
             ..
         }) = events.next()
         else {
             return Ok(None);
         };
-        if before != after
-            || target != created
-            || before.birth.is_none()
-            || parents.iter().any(|p| p.birth.is_none())
-        {
+        let (parents, trash_info) = match (kind, move_parents, trash_anchors) {
+            (MutationKind::Rename, Some(p), None) if target == created => (**p, None),
+            (MutationKind::Trash, None, Some(a))
+                if target == source && created != source && a[2].birth.is_some() =>
+            {
+                ([a[0], a[1]], Some(a[2]))
+            },
+            _ => return Ok(None),
+        };
+        if before != after || before.birth.is_none() || parents.iter().any(|p| p.birth.is_none()) {
             return Ok(None);
         }
         Ok(Some(Plan {
             op: last.op,
-            from: target.clone(),
+            from: created.clone(),
+            trash_info,
             to: source.clone(),
             expected: *after,
             parents: [parents[1], parents[0]],
@@ -127,16 +129,26 @@ impl OperationEngine {
             mount_id: None,
         };
         let moved_from = parse(&plan.from)?;
+        let target = parse(&plan.to)?;
+        let mutation = if let Some(info) = plan.trash_info {
+            let identity = LocalIdentity {
+                device_major: info.device_major,
+                device_minor: info.device_minor,
+                inode: info.inode,
+                birth: info.birth,
+                mount_id: None,
+            };
+            let entry = self
+                .0
+                .backend
+                .resolve_trashed(&moved_from, &target, identity, context.child())
+                .await?;
+            Mutation::RestoreTrash { entry: Box::new(entry), target, expected }
+        } else {
+            Mutation::Rename { source: moved_from.clone(), target, expected_source: Some(expected) }
+        };
         let receipt = self
-            .execute_mode(
-                Mutation::Rename {
-                    source: moved_from.clone(),
-                    target: parse(&plan.to)?,
-                    expected_source: Some(expected),
-                },
-                context,
-                MoveMode::Inverse { op, parents: plan.parents },
-            )
+            .execute_mode(mutation, context, MoveMode::Inverse { op, parents: plan.parents })
             .await?;
         Ok((receipt, moved_from))
     }

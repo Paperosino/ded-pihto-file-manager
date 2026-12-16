@@ -173,3 +173,133 @@ async fn purge_requires_the_original_pair_and_never_follows_a_nested_link() -> T
     assert!(!object.try_exists()? && !info.try_exists()?);
     Ok(())
 }
+
+#[path = "../../hics-fm-backend-local/tests/support/trash_home.rs"]
+mod trash_home;
+
+#[tokio::test]
+async fn trash_undo_verifies_both_names_across_restart() -> Test {
+    let Some(root) = trash_home::isolated("trash_undo_verifies_both_names_across_restart")? else {
+        return Ok(());
+    };
+    let state = root.join("state/undo.jsonl");
+    let file = root.join("file");
+    let engine =
+        OperationEngine::open(state.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    let mut receipts = Vec::new();
+    for body in [b"first".as_slice(), b"second"] {
+        fs::write(&file, body)?;
+        let Mutation::DeletePermanent { source, expected } = capture(&file).await? else {
+            return Err("capture".into());
+        };
+        let receipt = engine.execute(Mutation::Trash { source, expected }, cx()).await?;
+        assert!(!file.try_exists()?);
+        receipts.push(receipt);
+    }
+    assert_ne!(receipts[0].target, receipts[1].target);
+    let id = receipts[1].op;
+    drop(engine);
+    let engine =
+        OperationEngine::open(state.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    assert_eq!(engine.latest_undo().await?, Some((id, true)));
+    assert!(engine.undo_move(receipts[0].op, cx()).await.is_err());
+    fs::write(&file, b"occupied")?;
+    assert!(engine.undo_move(id, cx()).await.is_err());
+    assert_eq!(fs::read(&file)?, b"occupied");
+    fs::remove_file(&file)?;
+    let loc = hics_fm_backend_local::trash::TrashLocation {
+        root: root.join("data/Trash"),
+        mount_scoped: false,
+    };
+    let (entries, problems) = hics_fm_backend_local::trash::list(&loc)?;
+    assert!(problems.is_empty(), "{problems:?}");
+    let pair = entries
+        .iter()
+        .find(|e| e.object_path.as_os_str().as_encoded_bytes() == receipts[1].target.local_bytes())
+        .ok_or("missing actual target")?;
+    for path in [&pair.info_path, &pair.object_path] {
+        let saved = root.join("saved");
+        fs::rename(path, &saved)?;
+        fs::copy(&saved, path)?;
+        assert!(engine.undo_move(id, cx()).await.is_err(), "accepted replacement {path:?}");
+        assert!(!file.try_exists()? && path.try_exists()?);
+        fs::rename(saved, path)?;
+    }
+    let (restored, from) = engine.undo_move(id, cx()).await?;
+    assert_eq!(from, receipts[1].target);
+    assert_eq!(fs::read(&file)?, b"second");
+    assert!(!pair.info_path.try_exists()? && !pair.object_path.try_exists()?);
+    assert_eq!(engine.latest_undo().await?, None);
+    drop(engine);
+    let journal = Journal::open_existing(&state, Limits::default())?;
+    assert_eq!(journal.state(restored.op), Some(State::Committed));
+    assert!(journal.events().iter().any(|e| e.op == restored.op
+        && matches!(e.kind, EventKind::Begin { kind: MutationKind::RestoreTrash, .. })));
+    let (remaining, _) = hics_fm_backend_local::trash::list(&loc)?;
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(fs::read(&remaining[0].object_path)?, b"first");
+    Ok(())
+}
+
+#[tokio::test]
+async fn trash_inverse_checks_parent_and_preserves_raw_leaf_types() -> Test {
+    use std::os::unix::ffi::OsStrExt;
+    let Some(root) =
+        trash_home::isolated("trash_inverse_checks_parent_and_preserves_raw_leaf_types")?
+    else {
+        return Ok(());
+    };
+    let parent = root.join("original");
+    fs::create_dir(&parent)?;
+    let saved = root.join("saved");
+    let sentinel = root.join("sentinel");
+    fs::write(&sentinel, b"preserved")?;
+    let engine = OperationEngine::open(
+        root.join("state/undo.jsonl"),
+        Arc::new(LocalBackend),
+        Limits::default(),
+    )
+    .await?;
+    for name in [b"raw\xff".as_slice(), b"link", b"dangling", b"folder"] {
+        let leaf = parent.join(std::ffi::OsStr::from_bytes(name));
+        match name {
+            b"folder" => {
+                fs::create_dir(&leaf)?;
+                fs::write(leaf.join("child"), b"nested")?;
+            },
+            b"link" => symlink(&sentinel, &leaf)?,
+            b"dangling" => symlink("missing", &leaf)?,
+            _ => fs::write(&leaf, b"raw")?,
+        }
+        let Mutation::DeletePermanent { source, expected } = capture(&leaf).await? else {
+            return Err("capture".into());
+        };
+        let request = || Mutation::Trash { source: source.clone(), expected };
+        let stopped = cx();
+        stopped.cancellation.cancel();
+        assert!(engine.execute(request(), stopped).await.is_err());
+        fs::symlink_metadata(&leaf)?;
+        let receipt = engine.execute(request(), cx()).await?;
+        assert_eq!(
+            fs::symlink_metadata(&leaf).err().map(|e| e.kind()),
+            Some(std::io::ErrorKind::NotFound)
+        );
+        let stopped = cx();
+        stopped.cancellation.cancel();
+        assert!(engine.undo_move(receipt.op, stopped).await.is_err());
+        fs::rename(&parent, &saved)?;
+        fs::create_dir(&parent)?;
+        assert!(engine.undo_move(receipt.op, cx()).await.is_err());
+        fs::remove_dir(&parent)?;
+        fs::rename(&saved, &parent)?;
+        engine.undo_move(receipt.op, cx()).await?;
+        match name {
+            b"folder" => assert_eq!(fs::read(leaf.join("child"))?, b"nested"),
+            b"link" => assert_eq!(fs::read_link(&leaf)?, sentinel),
+            b"dangling" => assert_eq!(fs::read_link(&leaf)?, Path::new("missing")),
+            _ => assert_eq!(fs::read(&leaf)?, b"raw"),
+        }
+        assert_eq!(fs::read(&sentinel)?, b"preserved");
+    }
+    Ok(())
+}

@@ -190,3 +190,32 @@ async fn c44_purge_is_not_simulated_by_unlink() -> Test {
     ));
     Ok(())
 }
+
+#[tokio::test]
+async fn c45_trash_requires_explicit_backend_support() -> Test {
+    let fs = FakeVfs::new(42, || 7, 5);
+    let id =
+        LocalIdentity { device_major: 0, device_minor: 1, inode: 1, mount_id: None, birth: None };
+    let path = Uri::from_absolute_bytes(b"/item")?;
+    let entry = TrashEntry {
+        name: "item".into(),
+        original: "/item".into(),
+        deletion_date: String::new(),
+        info_path: "/Trash/info/item.trashinfo".into(),
+        object_path: "/Trash/files/item".into(),
+        info_identity: (1, 2),
+    };
+    assert!(matches!(
+        fs.trash_checked(&path, id, cx()).await,
+        Err(VfsError::Unsupported { op: "trash_checked", .. })
+    ));
+    assert!(matches!(
+        fs.resolve_trashed(&path, &path, id, cx()).await,
+        Err(VfsError::Unsupported { op: "resolve_trashed", .. })
+    ));
+    assert!(matches!(
+        fs.restore_trash_checked(entry, &path, id, cx()).await,
+        Err(VfsError::Unsupported { op: "restore_trash_checked", .. })
+    ));
+    Ok(())
+}
