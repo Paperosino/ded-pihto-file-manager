@@ -309,19 +309,26 @@ impl qobject::FolderModel {
                 };
                 let mut context=OpContext::new(DirGeneration(generation));
                 context.cancellation=cancellation.child_token();
-                let outcome=tokio::task::spawn_blocking(move ||
-                    hics_fm_backend_local::remove_checked(&attempt, expected,&context)).await;
+                let outcome = match crate::operations::engine().await {
+                    Ok(engine) => engine.execute(hics_fm_ops::Mutation::DeletePermanent {
+                        source: attempt, expected,
+                    }, context).await,
+                    Err(error) => Err(error),
+                };
                 match outcome {
-                    Ok(Ok(())) => {
+                    Ok(_) => {
                         done += 1;
                         removed.push((uri.to_string(), expected));
                     },
-                    Ok(Err(error)) if crate::busy::is_busy(&error) => {
+                    Err(hics_fm_ops::OperationError::Backend(error)) if crate::busy::is_busy(&error) => {
                         let detail = crate::busy::detail(expected).await;
                         failures.push(format!("{uri}: {detail}"));
                     },
-                    Ok(Err(error)) => failures.push(format!("{uri}: {}", describe_move_error(&error))),
-                    Err(error) => failures.push(format!("{uri}: {error}")),
+                    Err(hics_fm_ops::OperationError::Backend(error)) => failures.push(format!("{uri}: {}", describe_move_error(&error))),
+                    Err(error) => {
+                        failures.push(message(codes::NAMESPACE_JOURNAL_FAILED, &[&error.to_string()]).to_string());
+                        break;
+                    },
                 }
             }
             let mut successor = None;

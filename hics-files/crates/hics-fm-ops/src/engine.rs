@@ -32,6 +32,13 @@ const RUNNING: u32 = 4;
 /// Single-object namespace intent. No replacement, recursive mkdir, or implicit shell.
 #[derive(Clone, Debug)]
 pub enum Mutation {
+    /// Explicitly confirmed permanent removal, never offered as Undo.
+    DeletePermanent {
+        /// Captured leaf URI.
+        source: Uri,
+        /// Identity from before confirmation, not reconstructed at commit.
+        expected: hics_fm_vfs::LocalIdentity,
+    },
     /// Copy the literal bytes and selected metadata of one captured symlink.
     CopySymlink {
         /// Source link URI, never the referent URI.
@@ -113,7 +120,8 @@ pub struct Receipt {
     pub op: OpId,
     /// Actual destination.
     pub target: Uri,
-    /// Post-mutation observation, not an authorization token for deletion.
+    /// Post-mutation observation, or last pre-unlink identity for permanent deletion.
+    /// Never an authorization token for deletion.
     pub observed: ObjectIdentity,
     /// Copy transfer receipt, absent for namespace-only operations.
     pub copied: Option<CopyReceipt>,
@@ -417,6 +425,9 @@ impl OperationEngine {
         self.ready()?;
         context.check()?;
         let (source, target, kind) = match &mutation {
+            Mutation::DeletePermanent { source, .. } => {
+                (Some(source.clone()), source.clone(), MutationKind::DeletePermanent)
+            },
             Mutation::Mkdir { target, mode } | Mutation::MkdirChecked { target, mode, .. } => {
                 if mode & !0o777 != 0 {
                     return Err(VfsError::InvalidInput("invalid mkdir mode".into()).into());
@@ -494,6 +505,15 @@ impl OperationEngine {
             None
         };
         let expected_source = source_metadata.as_ref().and_then(|metadata| metadata.local_identity);
+        if let Mutation::DeletePermanent { source, expected } = &mutation {
+            if !expected_source.is_some_and(|actual| expected.matches_observation(actual))
+                || !source_metadata.as_ref().is_some_and(|m| {
+                    matches!(m.kind, EntryKind::File | EntryKind::Symlink | EntryKind::Special)
+                })
+            {
+                return Err(VfsError::SourceChanged { uri: source.clone() }.into());
+            }
+        }
         if let Mutation::Rename { source, expected_source: Some(expected), .. } = &mutation {
             if !expected_source.is_some_and(|actual| expected.matches_observation(actual)) {
                 return Err(VfsError::SourceChanged { uri: source.clone() }.into());
@@ -618,7 +638,11 @@ impl OperationEngine {
                     EventKind::StepDone {
                         observed: None,
                         step: 0,
-                        created: (kind != MutationKind::DirectoryMetadata).then_some(begin_target),
+                        created: (!matches!(
+                            kind,
+                            MutationKind::DirectoryMetadata | MutationKind::DeletePermanent
+                        ))
+                        .then_some(begin_target),
                         tmp: None,
                         unsafe_direct: false,
                     },
@@ -725,6 +749,15 @@ impl OperationEngine {
                         Err(error) => Err(error),
                     }
                 },
+                Mutation::DeletePermanent { source, .. } => match expected_source {
+                    Some(id) => self
+                        .0
+                        .backend
+                        .unlink_checked(&source, id, context.child())
+                        .await
+                        .map(|()| None),
+                    None => Err(VfsError::SourceChanged { uri: source }),
+                },
                 Mutation::Mkdir { target, mode } => {
                     self.0.backend.mkdir(&target, mode, context.child()).await.map(|()| None)
                 },
@@ -787,7 +820,11 @@ impl OperationEngine {
         // Namespace commit happened: cancellation must not mask the result or skip journal completion.
         let mut observation = OpContext::new(context.generation);
         observation.deadline = Some(Instant::now() + Duration::from_secs(5));
-        let after =
+        // An immediately re-created pathname is a different object. Never claim
+        // it as our result, nor infer that the completed unlink failed.
+        let after = if kind == MutationKind::DeletePermanent {
+            before.ok_or_else(|| VfsError::SourceChanged { uri: target.clone() })
+        } else {
             self.0
                 .backend
                 .stat(&target, Follow::NoFollow, StatSync::Refresh, observation)
@@ -899,8 +936,10 @@ impl OperationEngine {
                         ));
                     }
                     identity(metadata)
-                });
-        let observed = after.as_ref().ok().copied();
+                })
+        };
+        let observed =
+            after.as_ref().ok().copied().filter(|_| kind != MutationKind::DeletePermanent);
         let changed_identity = before.is_some()
             && match kind {
                 MutationKind::Rename | MutationKind::Hardlink | MutationKind::BatchRename => {
@@ -917,6 +956,7 @@ impl OperationEngine {
                 },
                 MutationKind::Mkdir
                 | MutationKind::CreateFile
+                | MutationKind::DeletePermanent
                 | MutationKind::DirectoryMetadata => false,
             };
         let needs_recovery = after.is_err() || changed_identity;
@@ -928,7 +968,11 @@ impl OperationEngine {
                     EventKind::StepDone {
                         observed,
                         step: 0,
-                        created: (kind != MutationKind::DirectoryMetadata).then_some(logged_target),
+                        created: (!matches!(
+                            kind,
+                            MutationKind::DirectoryMetadata | MutationKind::DeletePermanent
+                        ))
+                        .then_some(logged_target),
                         tmp: None,
                         // REQ-OPS-950: the backend is the only thing that knows whether the
                         // file went through staging, so the journal records what it reported

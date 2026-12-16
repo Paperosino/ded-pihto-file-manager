@@ -1211,6 +1211,17 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert f"Path={home}/file2.txt" in body, body
         assert not (home / "file2.txt").exists(), "trashed file must no longer be in the fixture home"
         assert not (home / "file10.txt").exists(), "permanently deleted file must be gone"
+        journal = private / "state/hics-fm/undo.jsonl"
+        events = [json.loads(line) for line in journal.read_bytes().splitlines()]
+        deletes = [e for e in events if e.get("kind") == "delete_permanent"]
+        assert len(deletes) == 1, deletes
+        begin, = deletes
+        assert begin["source"] == begin["target"] and begin["source"].endswith("/file10.txt")
+        assert begin["observed"] and "move_parents" not in begin
+        sequence = [e for e in events if e["op"] == begin["op"]]
+        assert [e["k"] for e in sequence] == ["op.begin", "step.done", "op.commit"], sequence
+        assert sequence[1].get("created") is None and sequence[1].get("observed") is None
+        print("PASS: confirmed permanent deletion recorded without inverse authority")
         assert (home / folder_name).is_dir(), "the folder must be untouched"
     if environment.get("HICS_FM_SMOKE_COLUMNS") == "1":
         assert (home / folder_name / "nested/leaf.txt").read_text() == "column leaf"

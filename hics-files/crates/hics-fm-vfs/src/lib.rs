@@ -611,6 +611,19 @@ pub trait VfsBackend: Send + Sync + 'static {
         })
     }
 
+    /// Permanently unlink only the confirmed non-directory identity, without following a link.
+    fn unlink_checked(
+        &self,
+        _uri: &Uri,
+        _expected: LocalIdentity,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "unlink_checked", scheme: "unknown" })
+        })
+    }
+
     /// Create exactly one directory, never replacing an existing entry or creating parents.
     /// Mode is masked by the process umask. Cancellation/deadline is checked before
     /// mutation; after commit the actual result is returned, not a false cancellation.

@@ -154,3 +154,19 @@ fn cancel_maps_to_cancelled() -> Test {
     assert!(matches!(job.check(), Err(VfsError::Cancelled)));
     Ok(())
 }
+
+#[tokio::test]
+async fn c43_unlink_checked_refuses_unsupported_and_cancelled_requests() -> Test {
+    let path = Uri::from_absolute_bytes(b"/file")?;
+    let fs = FakeVfs::new(42, || 7, 5);
+    let id =
+        LocalIdentity { device_major: 0, device_minor: 1, inode: 1, mount_id: None, birth: None };
+    assert!(matches!(
+        fs.unlink_checked(&path, id, cx()).await,
+        Err(VfsError::Unsupported { op: "unlink_checked", .. })
+    ));
+    let cancelled = cx();
+    cancelled.cancellation.cancel();
+    assert!(matches!(fs.unlink_checked(&path, id, cancelled).await, Err(VfsError::Cancelled)));
+    Ok(())
+}

@@ -75,6 +75,8 @@ impl OpId {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MutationKind {
+    /// Confirmed removal of a single leaf. Never eligible for an inverse or replay.
+    DeletePermanent,
     /// Grouped two-phase rename, valid only with the version-three streamed header.
     BatchRename,
     /// Copy literal symbolic-link bytes without following the referent.
@@ -116,6 +118,7 @@ impl MutationKind {
     #[must_use]
     pub fn report_name(self) -> &'static str {
         match self {
+            MutationKind::DeletePermanent => "delete-permanent-irreversible",
             MutationKind::BatchRename => "batch-rename",
             MutationKind::CopySymlink => "copy-symlink",
             MutationKind::DirectoryMetadata => "directory-metadata",
@@ -1103,6 +1106,13 @@ impl Journal {
                     != source.is_some()
                 {
                     return Err(JournalError::Invalid("source/kind mismatch"));
+                }
+                if *kind == MutationKind::DeletePermanent
+                    && (source.as_ref() != Some(target)
+                        || !observed
+                            .is_some_and(|id| id.birth.is_none_or(|(_, ns)| ns < 1_000_000_000)))
+                {
+                    return Err(JournalError::Invalid("permanent removal needs one observed leaf"));
                 }
                 if (*kind == MutationKind::CopyFile) != copy.is_some() {
                     return Err(JournalError::Invalid("copy policy/kind mismatch"));

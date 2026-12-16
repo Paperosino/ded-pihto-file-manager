@@ -11558,7 +11558,8 @@
     "2026-11-27: DirectoryMetadata mutation/VFS finalizes captured existing directories with initial mode/times, source ctime and source/target fd identity guards, bounded xattrs and mature access/default libacl handling. Empty source default ACL removes inherited target default without touching existing child ACL. Directory attributes/default ACL precede access ACL/final chmod; partial mutation errors stay uncertain. Required boxed journal intent, StepDone.created=None, target mode/time/id revalidation, typed warnings/recovery UI. See TREE_COPY.md. No full TreePlan/default GUI execution claim.",
     "TREE_COPY.md: CopySymlink VFS/engine with pinned O_PATH literal readlinkat, guarded no-clobber symlinkat, initial link timestamps and bounded link-inode xattrs; typed journal policy/receipt/warnings/recovery. Directory/symlink copy GUI and full tree executor remain disconnected.",
     "OperationEngine::copy_tree executes validated TreePlan through MkdirChecked/CopyFile/CopySymlink/Hardlink/DirectoryMetadata; ancestry and parent/source guards before each step, no-clobber, completed receipts retained on failure. Backend only; GUI and grouped durable lifecycle not connected. See TREE_COPY.md.",
-    "COPY_UI.md: CopyJob now preflights bounded directory TreePlans, executes them through shared copy_tree, and copies literal symlinks. Shared no-clobber/keep-both naming retries tree root only before any successful step. Partial completedSteps retained in reports with refresh and explicit partial text; typed DestinationInsideSource has Russian UI message. Detailed tree live progress and grouped Undo/resume remain open."
+    "COPY_UI.md: CopyJob now preflights bounded directory TreePlans, executes them through shared copy_tree, and copies literal symlinks. Shared no-clobber/keep-both naming retries tree root only before any successful step. Partial completedSteps retained in reports with refresh and explicit partial text; typed DestinationInsideSource has Russian UI message. Detailed tree live progress and grouped Undo/resume remain open.",
+    "Qt model/mutations.rs sends confirmed Shift+Delete to OperationEngine::execute. DeletePermanent logs captured identity, same source and affected leaf, ULID, step without a created object, and terminal outcome. No move parents or inverse authority."
    ],
    "verification_evidence": [
     "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
@@ -11570,7 +11571,8 @@
     "204 workspace tests PASS: real populated-dir initial nanosecond times/mode/user xattr/named access+default ACL and empty default removal independent of non-ACL xattr flag; existing child ACL unchanged; precondition/symlink/bounds/pause/resume/cancel; actual partial-mode cancellation Published and injected attribute failure before source ACL grant; mkdir→copy→metadata chain, no false created event, policy validation, postmutation identity/mode failure pending, late cancel/allowed warning Commit, denied warning pending. Narrow reduced-motion metadata recovery/warning GUI preserves target mode/ctime/child bytes, plus legacy warning and 103-source copy/report/restart/retry regressions. Full editor/Undo/resume/hardware/remote matrix remains open.",
     "213 workspace tests PASS; offline locked build and strict all-target Clippy PASS. gui-smoke.py HICS_FM_SMOKE_SYMLINK_COPY gui-reviewed/warnings fixtures PASS at narrow width/reduced motion: inspection preserves literal links and referent mode/ctime/atime/mtime/payload. Synthetic journal fixtures, not natural crash or native filesystem matrix.",
     "218 workspace tests PASS; tree_execute three actual filesystem integrations cover nested/raw/symlink/hardlink/mode/journal reopen, self/existing/order/cancel refusal and partial outcomes on source replacement. Updated targeted tests PASS after validation budget refinement; no native crash/performance acceptance.",
-    "221 workspace tests PASS; strict all-target Clippy and offline locked build checked. Actual QML COPY_TREE narrow/reduced-motion fixture copies injected captured external directory/link sources, verifies new hardlink group, literal symlinks, durable terminals and root no-clobber. 103-source legacy keep-both/report/restart/error-retry GUI regression PASS. Tree preview cap/search and report save/load tests PASS. Offscreen software renderer, not native platform/crash/performance acceptance."
+    "221 workspace tests PASS; strict all-target Clippy and offline locked build checked. Actual QML COPY_TREE narrow/reduced-motion fixture copies injected captured external directory/link sources, verifies new hardlink group, literal symlinks, durable terminals and root no-clobber. 103-source legacy keep-both/report/restart/error-retry GUI regression PASS. Tree preview cap/search and report save/load tests PASS. Offscreen software renderer, not native platform/crash/performance acceptance.",
+    "crates/hics-fm-ops/tests/permanent.rs covers substitution, journal capacity, cancellation, symlink, refused undo after restart and two incomplete journal prefixes. HICS_FM_SMOKE_TRASH checks the actual file and JSONL sequence."
    ],
    "remaining": "Local Copy To now supports regular files, prepared directory trees and literal symbolic links. Full grouped progress/report browsing/Undo/resume, merge/replace conflicts, separately selected hardlink groups, unreadable-file retained FD, special files, efficient shared ancestry policy, remote filesystem and native metadata/race/crash/power-loss/visual acceptance remain incomplete. Prior evidence describes earlier slices, not the current UI boundary."
   },
@@ -12163,16 +12165,18 @@
     "hics-fm-app main: normal Qt exit drains owned namespace jobs with a bounded grace period",
     "Recovery slice: recovery.rs read-only report and explicit durable Reviewed; CLI journal query/ack; engine pause resumes only after all unresolved IDs reviewed. Basic graphical manual review now available; no Undo or automatic reconciliation; see docs/implementation/JOURNAL.md.",
     "crates/hics-fm-qt/src/recovery.rs, operations.rs and qml/Hics/Files/RecoveryDialog.qml: async manual review; exact-ID two-step acknowledgment; Theme visuals, modal shortcut guard and focus return. No automatic content/identity reconciliation.",
-    "OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md."
+    "OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
+    "Qt model/mutations.rs sends confirmed Shift+Delete to OperationEngine::execute. DeletePermanent logs captured identity, same source and affected leaf, ULID, step without a created object, and terminal outcome. No move parents or inverse authority."
    ],
    "verification_evidence": [
     "cargo test -p hics-fm-ops --locked: 7 focused tests PASS, reopen, torn commit prefixes, corruption, lock/perms, write and sync failure injection",
     "Ops engine integration tests + GUI persisted-record checks; pending/corrupt GUI fixtures reject namespace writes and preserve journal bytes",
     "73 workspace tests PASS; recovery/CLI/engine tests and actual CLI-reviewed journal → GUI restart/mutations PASS; pending/corrupt GUI fixtures preserve original bytes.",
     "74 workspace tests PASS; combined 12-probe GUI normal/narrow PASS; additional synthetic pointer + Space + Escape review with actual subsequent mkdir/rename PASS. Corrupt fixture had one parallel 20s timeout, isolated repeat PASS; see IMPLEMENTATION_STATUS.md.",
-    "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance."
+    "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
+    "crates/hics-fm-ops/tests/permanent.rs covers substitution, journal capacity, cancellation, symlink, refused undo after restart and two incomplete journal prefixes. HICS_FM_SMOKE_TRASH checks the actual file and JSONL sequence."
    ],
-   "remaining": "Only mkdir/rename and single regular-file copy are journaled. Explicit limited xattr/SELinux-capability warning policy and durable CLI/GUI warning history now work; full user metadata default/security semantics, ACL degradation, owner/special bits/hardlinks, directory ACLs, copy/paste UI/clipboard, recursion, named-temp fallback, batch/priority/byte credits, live progress/conflicts/resume/Undo, rotation/retention, automatic recovery, large-history UI and native FS/power-loss/performance acceptance remain incomplete."
+   "remaining": "TrashModel restore, purge and empty_all and the regular move-to-trash path still require shared mutation history. Audit remaining storage and metadata mutations for journal coverage."
   },
   {
    "id": "REQ-OPS-081",
@@ -12224,9 +12228,14 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 201,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "partial",
+   "implementation_evidence": [
+    "Qt model/mutations.rs sends confirmed Shift+Delete to OperationEngine::execute. DeletePermanent logs captured identity, same source and affected leaf, ULID, step without a created object, and terminal outcome. No move parents or inverse authority."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-ops/tests/permanent.rs covers substitution, journal capacity, cancellation, symlink, refused undo after restart and two incomplete journal prefixes. HICS_FM_SMOKE_TRASH checks the actual file and JSONL sequence."
+   ],
+   "remaining": "Shift+Delete is irreversible in the journal. TrashModel purge and empty_all still need irreversible records through the same engine."
   },
   {
    "id": "REQ-OPS-085",

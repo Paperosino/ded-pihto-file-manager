@@ -118,6 +118,16 @@ impl VfsBackend for LocalBackend {
         rename::rename(from.clone(), to.clone(), flags, context)
     }
 
+    fn unlink_checked(
+        &self,
+        uri: &Uri,
+        expected: hics_fm_vfs::LocalIdentity,
+        context: OpContext,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+        let uri = uri.clone();
+        blocking::run_mutation(context, move |context| remove_checked(&uri, expected, context))
+    }
+
     fn mkdir(
         &self,
         uri: &Uri,
