@@ -5,6 +5,7 @@ use std::{
     io::{BufRead, BufReader, Read},
     os::unix::ffi::OsStrExt,
     path::Path,
+    sync::{Arc, Mutex},
 };
 /// Decode kernel mountinfo field escapes, preserving non-UTF8 bytes.
 pub fn unescape(mut bytes: &[u8]) -> Option<Vec<u8>> {
@@ -104,8 +105,64 @@ pub async fn listing_mount(uri: &hics_fm_core::Uri) -> Option<(MountedKind, u64)
 
 /// One traversal uses one mountinfo snapshot. A nested local mount masks a
 /// remote parent. The snapshot is a scheduling hint, never an identity guard.
-#[derive(Default)]
-pub struct MountPlan(Vec<(std::path::PathBuf, Option<(MountedKind, u64)>)>);
+#[derive(Default, Clone)]
+pub struct MountPlan(Arc<Vec<MountEntry>>);
+type MountEntry = (std::path::PathBuf, Option<(MountedKind, u64)>);
+
+struct Snapshot {
+    file: File,
+    plan: MountPlan,
+    raw: Arc<[u8]>,
+}
+
+static CACHE: Mutex<Option<Snapshot>> = Mutex::new(None);
+
+// Linux proc mounts reports changes via POLLPRI. Poll the descriptor used to
+// read the snapshot, so a change during parsing cannot be missed.
+fn changed(file: &File) -> std::io::Result<bool> {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    let mut fds = [PollFd::new(file, PollFlags::PRI)];
+    Ok(poll(&mut fds, Some(&Timespec { tv_sec: 0, tv_nsec: 0 }))? != 0)
+}
+
+fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
+    let mut cache = CACHE.lock().map_err(|_| std::io::Error::other("mount cache poisoned"))?;
+    if let Some(current) = cache.as_ref() {
+        if matches!(changed(&current.file), Ok(false)) {
+            return Ok(select(current));
+        }
+    }
+    // A poll consumes the event. Never reuse that generation after a failed reload.
+    *cache = None;
+    const MAX: u64 = 8 * 1024 * 1024;
+    for _ in 0..3 {
+        let file = File::open("/proc/self/mountinfo")?;
+        let mut bytes = Vec::new();
+        (&file).take(MAX + 1).read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > MAX || !bytes.ends_with(b"\n") {
+            return Err(std::io::Error::other("incomplete mount table"));
+        }
+        let plan = MountPlan::read(bytes.as_slice())?;
+        if !changed(&file)? {
+            return Ok(select(cache.insert(Snapshot { file, plan, raw: bytes.into() })));
+        }
+    }
+    Err(std::io::Error::other("unstable mount table"))
+}
+
+fn cached_plan() -> std::io::Result<MountPlan> {
+    snapshot(|s| s.plan.clone())
+}
+
+/// Blocking storage-worker access to the same event-validated generation.
+/// Contains private mount options. Never log this buffer or send it to the UI.
+pub fn mountinfo_bytes() -> Result<Arc<[u8]>, crate::VfsError> {
+    snapshot(|s| s.raw.clone()).map_err(|_| crate::VfsError::BackendUnavailable {
+        scheme: "file".into(),
+        reason: "mount_table_unavailable",
+    })
+}
+
 impl MountPlan {
     /// Keep one absolute budget across staging, retries and publication.
     /// Never abandon a mutation future: only its owner can report a late receipt.
@@ -167,15 +224,11 @@ impl MountPlan {
             };
             mounts.push((path, kind.map(|k| (k, id))));
         }
-        Ok(Self(mounts))
+        Ok(Self(Arc::new(mounts)))
     }
     /// Read mount metadata off the runtime thread.
     pub async fn load() -> Self {
-        tokio::task::spawn_blocking(|| File::open("/proc/self/mountinfo").and_then(Self::read))
-            .await
-            .ok()
-            .and_then(Result::ok)
-            .unwrap_or_default()
+        tokio::task::spawn_blocking(cached_plan).await.ok().and_then(Result::ok).unwrap_or_default()
     }
     /// Return the most specific volume and its current Linux mount ID.
     #[must_use]
@@ -270,4 +323,21 @@ mod escape_tests {
             assert_eq!(super::unescape(broken), None, "unrecognized mountinfo escape {broken:?}");
         }
     }
+}
+
+#[test]
+fn mount_cache_stable_lookup_loop() -> std::io::Result<()> {
+    let mut first = cached_plan()?;
+    assert!(!first.0.is_empty());
+    let mut reused = 0;
+    for _ in 0..10_000 {
+        let next = cached_plan()?;
+        if Arc::ptr_eq(&first.0, &next.0) {
+            reused += 1;
+        }
+        first = next;
+    }
+    // A concurrent mount is legal. Only require some sharing across calls.
+    assert!(reused > 0);
+    Ok(())
 }

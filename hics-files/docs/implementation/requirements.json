@@ -721,9 +721,13 @@
    "source": "docs/spec/24-api-for-hics.md",
    "line": 270,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "CLI no longer echoes unrecognized options, duplicate arguments or malformed review IDs. URI rejection retains fixed diagnostics."
+   ],
+   "verification_evidence": [
+    "Reproduced option echo before fix. hics-fm-cli/tests/journal.rs cli_does_not_echo_rejected_credentials checks stdout and stderr of seven rejected invocations."
+   ]
   },
   {
    "id": "REQ-API-060",
@@ -748,9 +752,13 @@
    "source": "docs/spec/24-api-for-hics.md",
    "line": 278,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "docs/implementation/VFS_MIGRATION.md documents source changes since eb4a8f3. Changed variant fields and return types cannot coexist under the same names. New backend method has a compatible default."
+   ],
+   "verification_evidence": [
+    "Build of existing consumers, c46_open_read_requires_backend_support and registry example, including new BackendUnavailable patterns."
+   ]
   },
   {
    "id": "REQ-API-063",
@@ -766,9 +774,13 @@
    "source": "docs/spec/24-api-for-hics.md",
    "line": 280,
    "level": "MAY",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Cargo manifests set publish=false for backend-local, backend-gvfs, storage, unicode, qt, app and cli."
+   ],
+   "verification_evidence": [
+    "cargo metadata --offline --locked --no-deps --format-version 1 verifies private packages have an empty publish list."
+   ]
   },
   {
    "id": "REQ-API-070",
@@ -2452,9 +2464,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 418,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/check-allow.py checks local and conditional lint exceptions and requires an issue reference for explicit waivers."
+   ],
+   "verification_evidence": [
+    "Hook scans crates and tests missing comments, multiline attributes, conditional attributes and rejected/accepted waiver fixtures."
+   ]
   },
   {
    "id": "REQ-ENG-019",
@@ -2522,9 +2538,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 439,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Removed unnecessary size conversion suppressions. Rationales cover remaining size, width, optional SFTP and Qt bridge exceptions."
+   ],
+   "verification_evidence": [
+    "python3 -B scripts/check-allow.py and manual review of all workspace Rust allow sites."
+   ]
   },
   {
    "id": "REQ-ENG-025",
@@ -3969,27 +3989,39 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1299,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Justfile check calls the shared workflow script plus the pseudolocale acceptance. README describes offline build, disk fixtures and optional reference jobs."
+   ],
+   "verification_evidence": [
+    "Local just 1.59 check runs the workspace, locale, properties, session, model and pseudolocale gates. Network and reference performance are separate jobs."
+   ]
   },
   {
    "id": "REQ-ENG-176",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1300,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Justfile separates network and hardware-budget recipes. quick and check require no root access, bpftrace or perf."
+   ],
+   "verification_evidence": [
+    "Reviewed mandatory command graph and executed local acceptance with CapEff zero."
+   ]
   },
   {
    "id": "REQ-ENG-177",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1312,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "CMake enables CMAKE_EXPORT_COMPILE_COMMANDS for native targets by default. Root .gitignore excludes the generated database."
+   ],
+   "verification_evidence": [
+    "Ninja configure produced compile_commands.json with both native targets. git check-ignore confirmed exclusion. Cargo targets are built separately."
+   ]
   },
   {
    "id": "REQ-ENG-178",
@@ -4010,27 +4042,39 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1332,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Optional .githooks/pre-commit runs formatting, registry, motion, translations and lint-rationale audits. Compilation stays in CI."
+   ],
+   "verification_evidence": [
+    "Timed just quick on the working checkout with the full hook in 2.244 s."
+   ]
   },
   {
    "id": "REQ-ENG-180",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1333,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Workspace acceptance invokes the exact tracked pre-commit script independently of Git hook activation."
+   ],
+   "verification_evidence": [
+    "Reviewed .github/workflows/workspace-acceptance.yml and scripts/workspace-acceptance.sh. Ran hook directly via just quick and workspace acceptance."
+   ]
   },
   {
    "id": "REQ-ENG-181",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1356,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Justfile mirrors workspace, schedule, network, pseudolocale and reference performance commands. CI and local workspace share one shell script."
+   ],
+   "verification_evidence": [
+    "Compared just --dry-run nightly network pseudo performance to the four workflow files. Optional network and hardware jobs were not executed as part of this verification."
+   ]
   },
   {
    "id": "REQ-ENG-182",
@@ -21720,18 +21764,26 @@
    "source": "docs/spec/06-vfs.md",
    "line": 677,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "BackendRegistry in hics-fm-vfs/src/registry.rs resolves normalized schemes by explicit host-supplied user preference, then priority with stable ID tie-break."
+   ],
+   "verification_evidence": [
+    "priority_and_override and missing_and_ambiguous_routes in cargo test --locked --offline -p hics-fm-vfs --example registry"
+   ]
   },
   {
    "id": "REQ-VFS-008",
    "source": "docs/spec/06-vfs.md",
    "line": 678,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "VfsError::BackendUnavailable includes scheme and a fixed reason code. A missing explicit preference refuses fallback."
+   ],
+   "verification_evidence": [
+    "cargo test --locked --offline -p hics-fm-vfs --example registry verifies unregistered FTP and missing SFTP override, malformed addresses and duplicate IDs."
+   ]
   },
   {
    "id": "REQ-VFS-009",
@@ -21751,27 +21803,39 @@
    "source": "docs/spec/06-vfs.md",
    "line": 680,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "DirStream::close and check_linux_release now return VfsError. Native io::Error remains an input to from_io and a nested source per ARCH-SKELETON F."
+   ],
+   "verification_evidence": [
+    "Reviewed public Result error types in crates/hics-fm-vfs/src. Strict workspace Clippy and contracts.rs diagnostic_code_preserves_location_and_native_io_cause."
+   ]
   },
   {
    "id": "REQ-VFS-011",
    "source": "docs/spec/06-vfs.md",
    "line": 681,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Opaque FileHandle delegates to private local ReadSource via open_read. No raw fd or public downcast."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-vfs --doc rejects an external downcast. Local listing.rs checks that replacing the path does not redirect an open reader."
+   ]
   },
   {
    "id": "REQ-VFS-012",
    "source": "docs/spec/06-vfs.md",
    "line": 682,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileHandle::close takes the shared reader exactly once. An admitted read can retain its own resource."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-backend-local/tests/listing.rs opaque_file_reads_survive_replacement_and_close_all_clones invokes close on two clones and rejects subsequent reads."
+   ]
   },
   {
    "id": "REQ-VFS-013",
@@ -22642,9 +22706,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 2006,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "VFS transfer_uri rejects computer URIs at the source and destination boundaries of Qt paste_job and copy_sources."
+   ],
+   "verification_evidence": [
+    "transfer_boundary_rejects_virtual_writes_before_path_resolution checks computer:/// and mixed case aliases return Unsupported, plus a byte-preserving file control."
+   ]
   },
   {
    "id": "REQ-VFS-086",
@@ -22811,9 +22879,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1093,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "MountPlan, storage shares and NFS share one bounded generation. Linux POLLPRI from the same descriptor invalidates it on access."
+   ],
+   "verification_evidence": [
+    "bash scripts/test-mount-cache.sh measured one mountinfo open for 10,000 stable lookups and exactly one reload after synthetic readiness. No live remount claimed."
+   ]
   },
   {
    "id": "REQ-VFS-107",
@@ -22829,9 +22901,13 @@
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 979,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Qt operation and recovery engines resolve file/local via BackendRegistry. Providers are shared as Arc<dyn VfsBackend> to match OperationEngine ownership."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-vfs/examples/registry.rs implements an out-of-crate provider without modifying core. cargo test --locked --offline -p hics-fm-vfs --example registry"
+   ]
   },
   {
    "id": "REQ-VFS-202",
@@ -22856,18 +22932,26 @@
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 982,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "backend-local watch.rs budgets marks and instances, falls back to adaptive polling. HicsFileManager.qml status includes the polling indicator."
+   ],
+   "verification_evidence": [
+    "mocked_proc_limits_bound_both_pools, exhausted_instance_budget_selects_real_polling_and_errno_policy_is_explicit and gui-smoke WATCH/POLL validate namespace changes without F5. No host sysctls modified."
+   ]
   },
   {
    "id": "REQ-VFS-205",
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 983,
    "level": "MAY",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The optional privileged route is not required. Current implementation uses inotify and polling and never requests fanotify."
+   ],
+   "verification_evidence": [
+    "WATCH and POLL GUI probes completed without CAP_SYS_ADMIN (CapEff 0), including replacement and recovery after return."
+   ]
   },
   {
    "id": "REQ-VIEW-001",

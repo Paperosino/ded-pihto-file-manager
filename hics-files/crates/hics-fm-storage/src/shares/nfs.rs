@@ -70,14 +70,13 @@ pub(crate) fn resolve(address: &str, cancel: &Cancellable) -> Result<Value> {
     if crate::routes::load(false)["nfs"] == true {
         return crate::mount_gvfs(address, "nfs", cancel);
     }
-    let file = File::open("/proc/self/mountinfo").map_err(|_| "unavailable")?;
-    for line in BufReader::new(file.take(8 * 1024 * 1024)).split(b'\n') {
+    let file = mounts::mountinfo_bytes().map_err(|_| "unavailable")?;
+    for line in file.split(|b| *b == b'\n') {
         if cancel.is_cancelled() {
             return Err("cancelled");
         }
-        let line = line.map_err(|_| "unavailable")?;
-        if matches_mount(&line, &source) {
-            return open(&entry(&line).ok_or("changed")?, cancel);
+        if matches_mount(line, &source) {
+            return open(&entry(line).ok_or("changed")?, cancel);
         }
     }
     Ok(plan(address, &source))

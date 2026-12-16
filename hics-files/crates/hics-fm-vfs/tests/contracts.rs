@@ -219,3 +219,14 @@ async fn c45_trash_requires_explicit_backend_support() -> Test {
     ));
     Ok(())
 }
+
+#[tokio::test]
+async fn c46_open_read_requires_backend_support() -> Test {
+    let fs = FakeVfs::new(42, || 7, 5);
+    let root = Uri::from_absolute_bytes(b"/")?;
+    assert!(matches!(
+        fs.open_read(&root, cx()).await,
+        Err(VfsError::Unsupported { op: "open_read", .. })
+    ));
+    Ok(())
+}

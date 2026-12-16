@@ -291,3 +291,32 @@ async fn bounded_buffers_and_link_cycles() -> Result<(), Box<dyn std::error::Err
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn opaque_file_reads_survive_replacement_and_close_all_clones()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let leaf = dir.path().join("original");
+    fs::write(&leaf, b"original")?;
+    let uri = Uri::from_absolute_bytes(leaf.as_os_str().as_encoded_bytes())?;
+    let cx = || OpContext::new(DirGeneration(1));
+    let handle = LocalBackend.open_read(&uri, cx()).await?;
+    let second = handle.clone();
+    fs::rename(&leaf, dir.path().join("saved"))?;
+    fs::write(&leaf, b"substitute")?;
+    assert_eq!(handle.read_at(2, 3, cx()).await?, b"igi");
+    assert_eq!(second.read_at(0, 20, cx()).await?, b"original");
+    assert!(handle.read_at(8, 1, cx()).await?.is_empty());
+    assert!(handle.read_at(u64::MAX, 2, cx()).await.is_err());
+    assert!(handle.read_at(0, u32::MAX, cx()).await.is_err());
+    let cancelled = cx();
+    cancelled.cancellation.cancel();
+    assert!(matches!(second.read_at(0, 1, cancelled).await, Err(VfsError::Cancelled)));
+    second.close();
+    handle.close();
+    assert!(handle.read_at(0, 1, cx()).await.is_err());
+    fs::remove_file(&leaf)?;
+    symlink("saved", &leaf)?;
+    assert!(LocalBackend.open_read(&uri, cx()).await.is_err());
+    Ok(())
+}

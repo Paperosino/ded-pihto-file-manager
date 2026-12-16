@@ -175,3 +175,27 @@ F5, создание/переименование и завершённое ко
 Кооперативная пауза текущего копирования и её ограничения: [COPY_PAUSE.md](docs/implementation/COPY_PAUSE.md).
 
 Отчёт последнего копирования после закрытия диалога и явный JSON export: [COPY_REPORTS.md](docs/implementation/COPY_REPORTS.md).
+
+## Локальная приёмка
+
+Из каталога `hics-files` выполните `just check` (проверено с just 1.59).
+Команда использует общий с CI сценарий `scripts/workspace-acceptance.sh` и
+прогон псевдолокали. Нужны зависимости сборки, подготовленный офлайн-кэш
+Cargo, утилиты Qt в PATH, Weston и дисковый TMPDIR. Привилегии, perf и
+bpftrace в локальный минимум не входят. Для тестов между файловыми
+системами задайте `HICS_FM_TEST_SECOND_FS` на другом дисковом томе.
+Папка сборки задаётся через `CARGO_TARGET_DIR`, по умолчанию это target.
+
+- `just quick` запускает проверки перед коммитом. Сам хук можно подключить
+  из корня репозитория через `git config --local core.hooksPath hics-files/.githooks`,
+  если нет своего набора хуков. CI запускает тот же файл независимо от конфигурации Git.
+- `just nightly` добавляет проверку времени жизни задач к сценарию workspace.
+- `just pseudo` собирает приложение и проверяет псевдолокаль отдельно.
+- `just network` запускает специализированные сетевые стенды. Проверьте
+  готовность тестового хоста по скриптам из network-acceptance.yml.
+- `just performance` требует выделенного хоста и пути HICS_PERF_BASELINE.
+  Отчёт записывается в TMPDIR/t7.json.
+
+CMake генерирует compile_commands.json для своих нативных целей в каталоге
+сборки. Сборка CXX-Qt через Cargo остаётся отдельной.
+[Переход на обновлённый API VFS](docs/implementation/VFS_MIGRATION.md).

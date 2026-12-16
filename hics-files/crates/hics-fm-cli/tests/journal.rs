@@ -118,3 +118,32 @@ fn cli_exposes_committed_warnings_without_reclassifying_or_rewriting()
     assert_eq!(fs::read(path)?, before);
     Ok(())
 }
+
+#[test]
+fn cli_does_not_echo_rejected_credentials() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let marker = "fixture-only-marker";
+    for args in [
+        vec!["list", "/", "--token=fixture-only-marker"],
+        vec!["stat", "/", "--password=fixture-only-marker"],
+        vec!["journal", "/missing", "--token=fixture-only-marker"],
+        vec!["journal", "/missing", "--ack-reviewed", "fixture-only-marker"],
+        vec!["list", "file://user:fixture-only-marker@host/path"],
+        vec!["stat", "file:///path?token=fixture-only-marker"],
+        vec!["watch", "sftp://user:fixture-only-marker@host/"],
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_hics-fm-cli"))
+            .current_dir(dir.path())
+            .args(&args)
+            .output()?;
+        assert!(!output.status.success(), "invalid invocation accepted by {}", args[0]);
+        for bytes in [output.stdout, output.stderr] {
+            assert!(
+                !String::from_utf8_lossy(&bytes).contains(marker),
+                "{} exposed rejected input",
+                args[0]
+            );
+        }
+    }
+    Ok(())
+}

@@ -78,6 +78,7 @@ pub fn auto_fit_width(measured: f64, padding: f64) -> u16 {
     }
     // Around 128 screen widths: any sane measurement fits far below this.
     const LIMIT: f64 = 16_384.0;
+    // The guard rejects negative/nonfinite inputs and the cap fits in u16.
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let width = wanted.min(LIMIT) as u16;
     width.max(MIN_COLUMN_WIDTH)

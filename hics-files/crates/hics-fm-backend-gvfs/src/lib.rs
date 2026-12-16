@@ -36,7 +36,7 @@ fn invalid() -> VfsError {
     VfsError::InvalidInput("invalid GVfs response or path".into())
 }
 fn unavailable<E>(_: E) -> VfsError {
-    VfsError::BackendUnavailable { scheme: "gvfs" }
+    VfsError::BackendUnavailable { scheme: "gvfs".into(), reason: "service_disconnected" }
 }
 fn call_error(error: zbus::Error) -> VfsError {
     match error {

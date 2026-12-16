@@ -73,7 +73,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             Some("--hidden") if command == "list" => hidden = true,
             Some("--follow") if command == "stat" => follow = Follow::Follow,
             Some("--refresh") if command == "stat" => sync = StatSync::Refresh,
-            _ => return Err(format!("unknown option: {}", arg.to_string_lossy()).into()),
+            _ => return Err("unknown option".into()),
         }
     }
     let uri = if path.as_bytes().starts_with(b"file://") {
@@ -175,10 +175,10 @@ fn journal_command(
                     hics_fm_ops::OpId::try_from(
                         id.into_string().map_err(|_| "operation ID must be UTF-8")?,
                     )
-                    .map_err(|error| format!("invalid operation ID: {error}"))?,
+                    .map_err(|_| "invalid operation ID")?,
                 );
             },
-            _ => return Err(format!("unknown/duplicate option: {}", arg.to_string_lossy()).into()),
+            _ => return Err("unknown or duplicate option".into()),
         }
     }
     let path = std::path::Path::new(&path);

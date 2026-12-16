@@ -2,13 +2,7 @@
 pub(crate) mod nfs;
 use super::{Cancellable, Result, Value, json, local};
 use gio::prelude::*;
-use std::{
-    ffi::OsStr,
-    fs::File,
-    io::{BufRead, BufReader, Read},
-    os::unix::ffi::OsStrExt,
-    path::Path,
-};
+use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
 
 use hics_fm_vfs::mounts::{self, MountIssue, unescape};
 pub use hics_fm_vfs::mounts::{MountedKind, listing_kind};
@@ -40,13 +34,13 @@ fn entry(line: &[u8]) -> Option<Value> {
 }
 
 pub(super) fn list(cancel: &Cancellable) -> Result<Vec<Value>> {
-    let file = File::open("/proc/self/mountinfo").map_err(|_| "unavailable")?;
+    let file = mounts::mountinfo_bytes().map_err(|_| "unavailable")?;
     let mut rows = Vec::new();
-    for line in BufReader::new(file.take(8 * 1024 * 1024)).split(b'\n') {
+    for line in file.split(|b| *b == b'\n') {
         if cancel.is_cancelled() {
             return Err("cancelled");
         }
-        if let Some(mut row) = entry(&line.map_err(|_| "unavailable")?) {
+        if let Some(mut row) = entry(line) {
             if let Some(issue) =
                 row["id"].as_str().and_then(|v| v.parse().ok()).and_then(mounts::issue)
             {
@@ -74,7 +68,7 @@ pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
         if cancel.is_cancelled() {
             return Err("cancelled");
         }
-        // Re-read mountinfo even on retry. Never follow a substituted mount.
+        // Revalidate mountinfo even on retry. Never follow a substituted mount.
         let identity = |mut v: Value| {
             if let Some(obj) = v.as_object_mut() {
                 obj.remove("issue");

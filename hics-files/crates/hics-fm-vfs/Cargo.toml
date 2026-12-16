@@ -6,7 +6,7 @@ repository.workspace = true
 rust-version.workspace = true
 license.workspace = true
 [dependencies]
-rustix = { version = "=1.1.2", features = ["system"] }
+rustix = { version = "=1.1.2", features = ["system", "event"] }
 serde.workspace = true
 hics-fm-core.workspace = true
 thiserror.workspace = true

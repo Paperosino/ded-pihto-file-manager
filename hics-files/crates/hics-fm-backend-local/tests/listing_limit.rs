@@ -18,7 +18,7 @@ async fn listing_slots_cover_finished_handles_and_release_on_close()
         streams.push(stream);
     }
     assert!(
-        matches!(open(), Err(VfsError::BackendUnavailable { scheme: "file" })),
+        matches!(open(), Err(VfsError::BackendUnavailable { scheme, reason: "listing_limit" }) if scheme == "file"),
         "65th live handle must be refused before spawning"
     );
     for stream in streams {

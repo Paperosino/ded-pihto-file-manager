@@ -102,7 +102,8 @@ pub(crate) fn decode(text: &str) -> Result<Vec<Source>, String> {
         schema(&record, &["uri", "identity"])?;
         let uri_text: String =
             serde_json::from_str(record["uri"].get()).map_err(|_| "Некорректный URI источника.")?;
-        let uri = Uri::parse(&uri_text).map_err(|_| "Некорректный URI источника.")?;
+        let uri =
+            hics_fm_vfs::transfer_uri(&uri_text).map_err(|_| "Некорректный URI источника.")?;
         let captured = identity(&record["identity"])?;
         if let Some(previous) = expected.insert(uri.to_string(), captured) {
             if previous != captured {

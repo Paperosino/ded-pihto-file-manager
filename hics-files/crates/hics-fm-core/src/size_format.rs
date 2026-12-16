@@ -59,17 +59,15 @@ impl SizeFormat {
         if bytes == 0 || self.unit == SizeUnit::Bytes {
             return format!("{bytes}\u{00A0}{}", units[0]);
         }
-        let base = match self.unit {
-            SizeUnit::Iec => 1024u64,
-            SizeUnit::Si | SizeUnit::Bytes => 1000u64,
+        let divisor = match self.unit {
+            SizeUnit::Iec => 1024.0,
+            SizeUnit::Si | SizeUnit::Bytes => 1000.0,
         };
         // Integer arithmetic while the value remains a whole number of units would be more
         // faithful, but the specification's own examples (`1,54 кБ`) are decimal, and the
         // three-significant-digit rule hides the float's imprecision at these magnitudes.
         #[allow(clippy::cast_precision_loss)]
         let mut value = bytes as f64;
-        #[allow(clippy::cast_precision_loss)]
-        let divisor = base as f64;
         let mut index = 0usize;
         while value >= divisor && index + 1 < units.len() {
             value /= divisor;
@@ -120,12 +118,7 @@ impl DiskUsage {
     /// Read the two numbers for `metadata`.
     #[must_use]
     pub fn of(metadata: &std::fs::Metadata) -> Self {
-        Self {
-            #[allow(clippy::cast_sign_loss)]
-            logical: metadata.size(),
-            #[allow(clippy::cast_sign_loss)]
-            allocated: metadata.blocks().saturating_mul(512),
-        }
+        Self { logical: metadata.size(), allocated: metadata.blocks().saturating_mul(512) }
     }
 
     /// Whether the file occupies noticeably less than it appears to.

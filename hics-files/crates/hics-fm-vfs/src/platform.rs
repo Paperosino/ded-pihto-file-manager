@@ -2,10 +2,14 @@
 
 /// Enforce the minimum Linux release before any job or GUI startup.
 /// On failure return the observed release as a parameter for the entry point.
-pub fn check_linux_release() -> Result<(), String> {
+pub fn check_linux_release() -> Result<(), crate::VfsError> {
     let uts = rustix::system::uname();
     let release = uts.release().to_string_lossy();
-    if supported(&release) { Ok(()) } else { Err(release.escape_default().to_string()) }
+    if supported(&release) {
+        Ok(())
+    } else {
+        Err(crate::VfsError::UnsupportedRelease(release.escape_default().to_string()))
+    }
 }
 
 fn supported(release: &str) -> bool {

@@ -5,6 +5,7 @@ mod acl;
 mod ancestry;
 mod blocking;
 mod copy;
+mod handle;
 pub use copy::batch_directory;
 mod copy_metadata;
 mod create_file;
@@ -61,6 +62,9 @@ use tokio::sync::mpsc;
 pub struct LocalBackend;
 
 impl VfsBackend for LocalBackend {
+    fn open_read(&self, uri: &Uri, cx: OpContext) -> hics_fm_vfs::OpenRequest {
+        handle::open(uri.clone(), cx)
+    }
     fn watcher(&self) -> Option<&dyn hics_fm_vfs::Watcher> {
         Some(self)
     }
@@ -350,9 +354,9 @@ fn start_listing(
     let runtime = tokio::runtime::Handle::try_current()
         .map_err(|_| VfsError::InvalidInput("listing requires a running Tokio runtime".into()))?;
     static LISTINGS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(64);
-    let slot = std::sync::Arc::new(
-        LISTINGS.try_acquire().map_err(|_| VfsError::BackendUnavailable { scheme: "file" })?,
-    );
+    let slot = std::sync::Arc::new(LISTINGS.try_acquire().map_err(|_| {
+        VfsError::BackendUnavailable { scheme: "file".into(), reason: "listing_limit" }
+    })?);
     let producer_slot = slot.clone();
     let (sender, receiver) = listing_channel();
     let context = context.child();

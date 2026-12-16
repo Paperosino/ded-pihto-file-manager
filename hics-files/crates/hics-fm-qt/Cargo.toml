@@ -1,4 +1,5 @@
 [package]
+publish = false
 name = "hics-fm-qt"
 links = "hics-fm-qt"
 version.workspace = true

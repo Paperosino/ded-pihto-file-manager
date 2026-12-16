@@ -1,6 +1,12 @@
 //! Runtime-neutral listing values and a bounded, cancellable async directory stream.
 #![forbid(unsafe_code)]
 
+mod handle;
+pub use handle::{FileHandle, ReadRequest, ReadSource};
+/// Opening an opaque reader using a backend-owned worker.
+pub type OpenRequest = Pin<Box<dyn Future<Output = Result<FileHandle, VfsError>> + Send>>;
+mod registry;
+pub use registry::{BackendRegistry, transfer_uri};
 pub mod mounts;
 mod poll;
 pub use poll::{PollPolicy, PollState};
@@ -55,11 +61,16 @@ use tokio_util::sync::CancellationToken;
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum VfsError {
+    /// Kernel release below the supported floor, escaped for startup diagnostics.
+    #[error("{0}")]
+    UnsupportedRelease(String),
     /// A backing service or its connection disappeared.
-    #[error("vfs.backend_unavailable scheme={scheme}")]
+    #[error("vfs.backend_unavailable scheme={scheme} reason={reason}")]
     BackendUnavailable {
         /// Backend identifier, never the user-supplied address.
-        scheme: &'static str,
+        scheme: String,
+        /// Stable diagnostic category, without connection details.
+        reason: &'static str,
     },
     /// Remote failure without server-controlled text, addresses or credentials.
     #[error("vfs.protocol scheme={scheme} reason={reason}")]
@@ -164,6 +175,7 @@ impl VfsError {
             Self::Cancelled => "vfs.cancelled",
             Self::Timeout => "vfs.timeout",
             Self::Worker(..) => "vfs.worker",
+            Self::UnsupportedRelease(..) => "vfs.unsupported_release",
             Self::InvalidInput(..) => "vfs.invalid_input",
         }
     }
@@ -473,11 +485,11 @@ impl DirStream {
     }
 
     /// Cancel, close the receiver and wait for the owned worker to finish.
-    pub async fn close(mut self) -> Result<(), tokio::task::JoinError> {
+    pub async fn close(mut self) -> Result<(), VfsError> {
         self.context.cancellation.cancel();
         self.receiver.close();
         if let Some(worker) = self.worker.take() {
-            worker.await?;
+            worker.await.map_err(|e| VfsError::Worker(e.to_string()))?;
         }
         Ok(())
     }
@@ -515,6 +527,13 @@ pub enum RenameFlags {
 /// }
 /// ```
 pub trait VfsBackend: Send + Sync + 'static {
+    /// Open an existing regular file without following a final symlink.
+    fn open_read(&self, _uri: &Uri, cx: OpContext) -> OpenRequest {
+        Box::pin(async move {
+            cx.check()?;
+            Err(VfsError::Unsupported { op: "open_read", scheme: "unknown" })
+        })
+    }
     /// Optional WATCH capability. Returning the interface itself keeps the
     /// advertised capability and the registration implementation in sync.
     fn watcher(&self) -> Option<&dyn Watcher> {

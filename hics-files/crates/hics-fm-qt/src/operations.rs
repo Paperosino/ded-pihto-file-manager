@@ -4,11 +4,16 @@ use hics_fm_core::Uri;
 use hics_fm_ops::{JournalError, Limits, Mutation, OperationEngine, OperationError, Receipt};
 use hics_fm_vfs::OpContext;
 use std::{path::PathBuf, sync::Arc, time::Duration};
+fn operation_backend() -> Result<Arc<dyn hics_fm_vfs::VfsBackend>, hics_fm_vfs::VfsError> {
+    let mut registry = hics_fm_vfs::BackendRegistry::default();
+    registry.register("file", "local", 0, Arc::new(LocalBackend))?;
+    registry.resolve("file", None)
+}
 static ENGINE: tokio::sync::OnceCell<OperationEngine> = tokio::sync::OnceCell::const_new();
 pub(crate) async fn engine() -> Result<&'static OperationEngine, OperationError> {
     ENGINE
         .get_or_try_init(|| async {
-            OperationEngine::open(journal_path()?, Arc::new(LocalBackend), Limits::default()).await
+            OperationEngine::open(journal_path()?, operation_backend()?, Limits::default()).await
         })
         .await
 }
@@ -21,7 +26,7 @@ async fn recovery_engine() -> Result<&'static OperationEngine, OperationError> {
         .get_or_try_init(|| async {
             OperationEngine::open_for_recovery(
                 journal_path()?,
-                Arc::new(LocalBackend),
+                operation_backend()?,
                 Limits::default(),
             )
             .await

@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 3.27)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON CACHE BOOL "Export native compilation database")
 project(hics_files VERSION 0.1.0 LANGUAGES C CXX)
 include(GNUInstallDirs)
 find_package(Qt6 6.9 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Concurrent DBus)

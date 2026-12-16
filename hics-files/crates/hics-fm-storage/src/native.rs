@@ -92,6 +92,7 @@ struct Entry {
     url: Url,
     directory: bool,
     etag: Option<String>,
+    // The common receipt records mtime, but only SFTP resume reads this field.
     #[cfg_attr(not(feature = "native-sftp"), allow(dead_code))]
     sftp_mtime: Option<u32>,
     confirmed_file: bool,

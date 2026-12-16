@@ -1,0 +1,103 @@
+use crate::{VfsBackend, VfsError};
+use std::{collections::BTreeMap, sync::Arc};
+
+struct Candidate {
+    priority: i32,
+    backend: Arc<dyn VfsBackend>,
+}
+
+/// Host-owned dispatch table. Register trusted implementations during setup,
+/// then share immutable lookups. A missing explicit preference fails closed.
+///
+/// ```
+/// use hics_fm_vfs::{BackendRegistry, VfsError};
+/// let registry = BackendRegistry::default();
+/// assert!(matches!(registry.resolve("sftp", None), Err(VfsError::BackendUnavailable { .. })));
+/// ```
+#[derive(Default)]
+pub struct BackendRegistry(BTreeMap<String, BTreeMap<String, Candidate>>);
+
+fn canonical(s: &str) -> Result<String, VfsError> {
+    if !s.starts_with(|c: char| c.is_ascii_alphabetic())
+        || !s.bytes().all(|c| c.is_ascii_alphanumeric() || b"+-.".contains(&c))
+    {
+        return Err(VfsError::InvalidInput("invalid scheme".into()));
+    }
+    Ok(s.to_ascii_lowercase())
+}
+
+impl BackendRegistry {
+    /// Add a named backend without silently replacing an existing binding.
+    pub fn register(
+        &mut self,
+        scheme: &str,
+        id: &str,
+        priority: i32,
+        backend: Arc<dyn VfsBackend>,
+    ) -> Result<(), VfsError> {
+        if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)) {
+            return Err(VfsError::InvalidInput("invalid backend id".into()));
+        }
+        let choices = self.0.entry(canonical(scheme)?).or_default();
+        let std::collections::btree_map::Entry::Vacant(slot) = choices.entry(id.to_owned()) else {
+            return Err(VfsError::InvalidInput("duplicate backend id".into()));
+        };
+        slot.insert(Candidate { priority, backend });
+        Ok(())
+    }
+
+    /// Prefer the exact user setting, otherwise highest priority and then
+    /// lexicographically smallest identifier regardless of registration order.
+    pub fn resolve(
+        &self,
+        scheme: &str,
+        preferred: Option<&str>,
+    ) -> Result<Arc<dyn VfsBackend>, VfsError> {
+        let scheme = canonical(scheme)?;
+        let choices = self.0.get(&scheme).ok_or_else(|| VfsError::BackendUnavailable {
+            scheme: scheme.clone(),
+            reason: "unregistered_scheme",
+        })?;
+        let candidate = match preferred {
+            Some(id) => choices.get(id),
+            None => choices.values().min_by_key(|c| std::cmp::Reverse(c.priority)),
+        };
+        candidate
+            .map(|c| Arc::clone(&c.backend))
+            .ok_or(VfsError::BackendUnavailable { scheme, reason: "preferred_backend_missing" })
+    }
+}
+
+/// Convert external transfer URIs only at the local operation boundary.
+/// Virtual folders never turn into paths relative to the process.
+pub fn transfer_uri(input: &str) -> Result<hics_fm_core::Uri, VfsError> {
+    let (scheme, _) =
+        input.split_once(':').ok_or_else(|| VfsError::InvalidInput("missing scheme".into()))?;
+    match canonical(scheme)?.as_str() {
+        "computer" => Err(VfsError::Unsupported { op: "copy", scheme: "computer" }),
+        "trash" => Err(VfsError::Unsupported { op: "copy", scheme: "trash" }),
+        "file" => hics_fm_core::Uri::parse(input)
+            .map_err(|_| VfsError::InvalidInput("invalid local URI".into())),
+        other => {
+            Err(VfsError::BackendUnavailable { scheme: other.into(), reason: "not_local_transfer" })
+        },
+    }
+}
+
+#[test]
+fn transfer_boundary_rejects_virtual_writes_before_path_resolution() -> Result<(), VfsError> {
+    for input in ["computer:///", "COMPUTER:///x", "computer:/target"] {
+        assert!(matches!(
+            transfer_uri(input),
+            Err(VfsError::Unsupported { scheme: "computer", .. })
+        ));
+    }
+    for input in ["trash:///files/name", "TRASH:///%66iles/name", "trash:/files/../files/name"] {
+        assert!(matches!(transfer_uri(input), Err(VfsError::Unsupported { scheme: "trash", .. })));
+    }
+    for input in ["relative", "/absolute", "file://evil/path"] {
+        assert!(transfer_uri(input).is_err());
+    }
+    assert_eq!(transfer_uri("file:///data/%FF")?.local_bytes(), b"/data/\xff");
+    Ok(())
+}

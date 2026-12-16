@@ -90,7 +90,7 @@ fn parse_uris(text: &str) -> Result<Vec<Uri>, String> {
     let raw: Vec<String> = serde_json::from_str(text).map_err(|_| "Некорректный список файлов.")?;
     let uris = raw
         .into_iter()
-        .map(|uri| Uri::parse(&uri).map_err(|e| e.to_string()))
+        .map(|uri| hics_fm_vfs::transfer_uri(&uri).map_err(|e| e.to_string()))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(FileClipboard::from_uris(uris, ClipboardEffect::Copy).map_err(|e| e.to_string())?.uris)
 }
@@ -133,7 +133,7 @@ impl qobject::PasteJob {
                 if target.len() > 12_288 {
                     return Err("Путь назначения слишком велик.".into());
                 }
-                let uri = Uri::parse(&target).map_err(|e| e.to_string())?;
+                let uri = hics_fm_vfs::transfer_uri(&target).map_err(|e| e.to_string())?;
                 observe(uri, &context, true).await
             }
             .await;
