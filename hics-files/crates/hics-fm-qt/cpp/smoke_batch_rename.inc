@@ -1577,14 +1577,16 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         edit("constant"); return;
     case 4:
         if (applyButton->isEnabled() || report["conflicts"].toInt() == 0) { fail("collision"); return; }
-        edit("doc-{nn}"); return;
+        edit(qEnvironmentVariableIsSet("HICS_FM_TEST_RANGE") ? "{name:1-1}-{n:03}" : "doc-{nn}"); return;
     case 5: {
         const auto rows = report["rows"].toArray();
         if (rows.size() != 3 || !applyButton->isEnabled()) { fail("preview"); return; }
         for (int i = 0; i < 3; ++i) {
             const auto row = rows[i].toObject();
             if (row["old"].toString() != QString("abc").mid(i, 1) + ".txt"
-                || row["new"].toString() != QString("doc-0%1.txt").arg(i + 1)) {
+                || row["new"].toString() != (qEnvironmentVariableIsSet("HICS_FM_TEST_RANGE")
+                    ? QString("abc").mid(i, 1) + QString("-00%1.txt").arg(i + 1)
+                    : QString("doc-0%1.txt").arg(i + 1))) {
                 fail("display order"); return;
             }
         }

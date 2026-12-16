@@ -190,6 +190,38 @@ fn number(spec: &Numbering, index: usize, count: usize) -> Result<i64, String> {
 fn padded(n: i64, width: usize) -> String {
     format!("{n:0width$}")
 }
+fn positive_decimal(bytes: &[u8]) -> Option<usize> {
+    if !bytes.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    std::str::from_utf8(bytes).ok()?.parse().ok().filter(|v| *v > 0)
+}
+
+/// Inclusive, one-based range of displayed graphemes. Raw names remain usable
+/// with the unsliced tokens and never pass through a lossy conversion.
+fn name_range<'a>(input: &'a [u8], range: &[u8]) -> Result<&'a [u8], &'static str> {
+    use unicode_segmentation::UnicodeSegmentation;
+    const BAD: &str = "rename.invalid_range";
+    let sep = range.iter().position(|b| *b == b'-').ok_or(BAD)?;
+    let start = positive_decimal(&range[..sep]).ok_or(BAD)?;
+    let end = positive_decimal(&range[sep + 1..]).ok_or(BAD)?;
+    if start > end || end > input.len() {
+        return Err(BAD);
+    }
+    let text =
+        std::str::from_utf8(input).map_err(|_| "Unicode transform requires a valid UTF-8 name")?;
+    let mut first = 0;
+    for (i, (offset, cluster)) in text.grapheme_indices(true).enumerate() {
+        if i + 1 == start {
+            first = offset;
+        }
+        if i + 1 == end {
+            return Ok(&input[first..offset + cluster.len()]);
+        }
+    }
+    Err(BAD)
+}
+
 fn pattern(item: &BatchRenameItem, spec: &BatchRenameSpec, n: i64) -> Result<Vec<u8>, String> {
     let (name, ext) = parts(item.name.as_bytes(), item.is_directory);
     let source = spec.pattern.as_bytes();
@@ -225,6 +257,18 @@ fn pattern(item: &BatchRenameItem, spec: &BatchRenameSpec, n: i64) -> Result<Vec
                 match &source[i + 1..end] {
                     b"name" => out.extend_from_slice(name),
                     b"ext" => out.extend_from_slice(ext),
+                    [b'n', b':', b'0', digits @ ..] => {
+                        let width = positive_decimal(digits)
+                            .filter(|n| *n <= 128)
+                            .ok_or("rename.invalid_width")?;
+                        out.extend(padded(n, width).bytes());
+                    },
+                    token if token.starts_with(b"name:") => {
+                        out.extend_from_slice(name_range(name, &token[5..])?)
+                    },
+                    token if token.starts_with(b"ext:") => {
+                        out.extend_from_slice(name_range(ext, &token[4..])?)
+                    },
                     b"n" => out.extend(n.to_string().bytes()),
                     b"nn" => out.extend(padded(n, spec.numbering.padding.max(2)).bytes()),
                     b"parent" => out.extend_from_slice(&item.parent_name),
@@ -693,6 +737,62 @@ mod tests {
     fn new(row: &BatchPreviewRow) -> TestResult<&[u8]> {
         Ok(row.new.as_ref().ok_or("missing preview name")?.as_bytes())
     }
+    #[test]
+    fn grammar_twenty_rules_and_invalid_ranges() -> TestResult {
+        let file = item("абв.txt".as_bytes())?;
+        let spec = BatchRenameSpec::default();
+        for (rule, expected) in [
+            ("{name}", "абв"),
+            ("{ext}", "txt"),
+            ("{parent}", "folder"),
+            ("{date}", "2026-11-30"),
+            ("#", "7"),
+            ("##", "07"),
+            ("###", "007"),
+            ("%d", "7"),
+            ("{n}", "7"),
+            ("{nn}", "07"),
+            ("{n:03}", "007"),
+            ("{n:01}", "7"),
+            ("{n:05}", "00007"),
+            ("{name:1-1}", "а"),
+            ("{name:2-3}", "бв"),
+            ("{name:1-3}", "абв"),
+            ("{ext:1-2}", "tx"),
+            ("{{{name}}}", "{абв}"),
+            ("{name:3-3}-{n:03}.{ext}", "в-007.txt"),
+            ("{parent}/{name}", "folder/абв"),
+        ] {
+            let rule_spec = BatchRenameSpec { pattern: rule.to_owned(), ..spec.clone() };
+            assert_eq!(pattern(&file, &rule_spec, 7)?, expected.as_bytes(), "expansion of {rule}");
+        }
+        let cluster = item("👩‍💻е\u{308}z.txt".as_bytes())?;
+        let range = BatchRenameSpec { pattern: "{name:1-2}-{n:03}".into(), ..spec.clone() };
+        assert_eq!(
+            pattern(&cluster, &range, -3)?,
+            "👩‍💻е\u{308}--03".as_bytes(),
+            "whole clusters and signed width"
+        );
+        for bad in [
+            "{name:0-2}",
+            "{name:3-2}",
+            "{name:1-4}",
+            "{name:-}",
+            "{n:00}",
+            "{n:0129}",
+            "{n:03x}",
+            "{parent}/{name}",
+        ] {
+            let plan =
+                preview(&[b"abc.txt"], BatchRenameSpec { pattern: bad.into(), ..spec.clone() })?;
+            assert!(!plan.can_apply, "must refuse {bad} before mutation");
+            assert_eq!(plan.rows[0].verdict, BatchVerdict::Error, "row error for {bad}");
+        }
+        let raw = preview(&[b"abc\xff.txt"], range)?;
+        assert!(!raw.can_apply, "never slice a lossy display string");
+        Ok(())
+    }
+
     #[test]
     fn tokens_escape_order_reverse_and_padding() -> TestResult {
         let spec = BatchRenameSpec {

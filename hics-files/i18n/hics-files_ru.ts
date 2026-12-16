@@ -3148,8 +3148,20 @@ Details: %2</source>
             <translation>Имя и расширение</translation>
         </message>
         <message>
-            <source>Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {{ and }} for braces.</source>
-            <translation>Подстановки: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Для фигурных скобок используйте {{ и }}.</translation>
+            <source>Use a range from 1 to the last character, for example {name:1-3}.</source>
+            <translation>Укажите диапазон от 1 до последнего символа, например {name:1-3}.</translation>
+        </message>
+        <message>
+            <source>Use a counter width from 1 to 128, for example {n:03}.</source>
+            <translation>Задайте ширину счётчика от 1 до 128, например {n:03}.</translation>
+        </message>
+        <message>
+            <source>Check the pattern tokens and braces.</source>
+            <translation>Проверьте подстановки и фигурные скобки в шаблоне.</translation>
+        </message>
+        <message>
+            <source>Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {n:03} for 001 and {name:1-3} or {ext:1-3} for the first three characters. Use {{ and }} for braces.</source>
+            <translation>Подстановки: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Счётчик {n:03} даёт 001, а {name:1-3} и {ext:1-3} — первые три символа имени и расширения. Для скобок используйте {{ и }}.</translation>
         </message>
         <message>
             <source>Find</source>

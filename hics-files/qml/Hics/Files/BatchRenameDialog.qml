@@ -193,6 +193,11 @@ Dialog {
     }
     function describeIssue(reason) {
         switch (reason) {
+        case "rename.invalid_range": return qsTr("Use a range from 1 to the last character, for example {name:1-3}.")
+        case "rename.invalid_width": return qsTr("Use a counter width from 1 to 128, for example {n:03}.")
+        case "unclosed pattern token":
+        case "unescaped closing brace":
+        case "unknown pattern token": return qsTr("Check the pattern tokens and braces.")
         case "name exceeds directory limit": return qsTr("The resulting name exceeds the folder’s byte limit.")
         case "bidirectional control in name": return qsTr("Remove bidirectional controls from the name.")
         case "transformation produced an empty name": return qsTr("The transformation left the name empty.")
@@ -285,7 +290,7 @@ Dialog {
                 }
                 Label { visible: mode.currentIndex === 0; text: qsTr("Pattern"); color: Theme.mOnSurfaceVariant }
                 Field { id: pattern; objectName: "batchRenamePattern"; Layout.fillWidth: true; visible: mode.currentIndex === 0; text: "{name}-#"; selectByMouse: true; Accessible.name: qsTr("Pattern"); onTextChanged: dialog.updatePreview() }
-                Label { visible: mode.currentIndex === 0; Layout.fillWidth: true; text: qsTr("Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {{ and }} for braces."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+                Label { visible: mode.currentIndex === 0; Layout.fillWidth: true; text: qsTr("Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {n:03} for 001 and {name:1-3} or {ext:1-3} for the first three characters. Use {{ and }} for braces."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
                 GridLayout {
                     visible: mode.currentIndex === 1
                     Layout.fillWidth: true

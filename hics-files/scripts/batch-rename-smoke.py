@@ -21,7 +21,10 @@ parser.add_argument('--key-undo', action='store_true')
 parser.add_argument('--flow', choices=('restartUndo', 'selection', 'validation', 'order', 'presets', 's3', 'nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'limit', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 parser.add_argument('--reduced-motion', action='store_true')
+parser.add_argument('--range', action='store_true', help='Exercise grapheme ranges and explicit counter width')
 a = parser.parse_args()
+if a.range and a.flow:
+    parser.error('--range requires the default rename and undo flow')
 if a.flow == 'empty' and not a.weston_prefix:
     parser.error('empty includes a real Wayland clipboard transfer; specify --weston-prefix')
 
@@ -134,8 +137,12 @@ try:
         (home / '.hidden').symlink_to('missing-destination')
     before = inventory(home)
     renamed = {f'doc-{i:02}.txt'.encode(): before[name.encode()] for i, name in enumerate(names, 1)}
+    if a.range:
+        renamed = {f'{name[0]}-{i:03}.txt'.encode(): before[name.encode()] for i, name in enumerate(names, 1)}
     if names:
         renamed[b'.hidden'] = before[b'.hidden']
+    if a.range:
+        base['HICS_FM_TEST_RANGE'] = '1'
     journal = private['state'] / 'hics-fm/undo.jsonl'
     env = base | {'HICS_FM_TEST_FLOW': a.flow, 'HICS_FM_TEST_BATCH_KEY_UNDO': str(int(a.key_undo)), 'HOME': str(home), 'XDG_CONFIG_HOME': str(private['config']),
         'XDG_DATA_HOME': str(private['data']), 'XDG_STATE_HOME': str(private['state']),

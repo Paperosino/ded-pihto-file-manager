@@ -3148,8 +3148,20 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ńámé áńđ éẋţéńšíóń······</translation>
         </message>
         <message>
-            <source>Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {{ and }} for braces.</source>
-            <translation>Ĥíĉš Fíĺéš: Ţóķéńš: {ńámé}, {éẋţ}, #, ##, {ń}, {ńń}, {đáţé}, {ṕáŕéńţ}. Úšé {{ áńđ }} ƒóŕ ƀŕáĉéš.·····························</translation>
+            <source>Use a range from 1 to the last character, for example {name:1-3}.</source>
+            <translation>Ĥíĉš Fíĺéš: Úšé á ŕáńĝé ƒŕóm 1 ţó ţĥé ĺášţ ĉĥáŕáĉţéŕ, ƒóŕ éẋámṕĺé {ńámé:1-3}.······················</translation>
+        </message>
+        <message>
+            <source>Use a counter width from 1 to 128, for example {n:03}.</source>
+            <translation>Ĥíĉš Fíĺéš: Úšé á ĉóúńţéŕ ŵíđţĥ ƒŕóm 1 ţó 128, ƒóŕ éẋámṕĺé {ń:03}.··················</translation>
+        </message>
+        <message>
+            <source>Check the pattern tokens and braces.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé ṕáţţéŕń ţóķéńš áńđ ƀŕáĉéš.············</translation>
+        </message>
+        <message>
+            <source>Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {n:03} for 001 and {name:1-3} or {ext:1-3} for the first three characters. Use {{ and }} for braces.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóķéńš: {ńámé}, {éẋţ}, #, ##, {ń}, {ńń}, {đáţé}, {ṕáŕéńţ}. Úšé {ń:03} ƒóŕ 001 áńđ {ńámé:1-3} óŕ {éẋţ:1-3} ƒóŕ ţĥé ƒíŕšţ ţĥŕéé ĉĥáŕáĉţéŕš. Úšé {{ áńđ }} ƒóŕ ƀŕáĉéš.·························································</translation>
         </message>
         <message>
             <source>Find</source>
