@@ -1,14 +1,9 @@
 # TEST-006 legacy counts per Rust file. Lower each count when fixing assertions.
-"crates/hics-fm-backend-local/src/blocking.rs" = 3
 "crates/hics-fm-backend-local/src/copy.rs" = 8
 "crates/hics-fm-backend-local/src/copy_metadata.rs" = 7
 "crates/hics-fm-backend-local/src/inspection.rs" = 11
 "crates/hics-fm-backend-local/src/metadata/flight.rs" = 6
-"crates/hics-fm-backend-local/src/move_entry.rs" = 4
-"crates/hics-fm-backend-local/src/permission_edit.rs" = 4
 "crates/hics-fm-backend-local/src/retirement_tests.rs" = 31
-"crates/hics-fm-backend-local/src/space.rs" = 6
-"crates/hics-fm-backend-local/src/sys/acl_wire.rs" = 4
 "crates/hics-fm-backend-local/src/sys/removal.rs" = 7
 "crates/hics-fm-backend-local/src/sys/xattr_fd.rs" = 5
 "crates/hics-fm-backend-local/src/trash/checked_source_tests.rs" = 5
@@ -62,7 +57,6 @@
 "crates/hics-fm-ops/tests/tree_plan.rs" = 21
 "crates/hics-fm-qt/src/bookmarks.rs" = 9
 "crates/hics-fm-qt/src/catalog.rs" = 3
-"crates/hics-fm-qt/src/copy_job_tests.rs" = 49
 "crates/hics-fm-qt/src/copy_sources.rs" = 9
 "crates/hics-fm-qt/src/important_places_watch.rs" = 12
 "crates/hics-fm-qt/src/model/destructive_sources_tests.rs" = 12

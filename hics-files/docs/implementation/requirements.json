@@ -4487,12 +4487,13 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "model/namespace_edits.rs uses INVALID_ENTRY_NAME. copy_batch.rs still has literal user-visible text.",
+    "model/namespace_edits.rs uses INVALID_ENTRY_NAME. copy_batch.rs sends batch copy messages to cpp/messages.cpp, including separate complete sentences for renamed copies with metadata or xattr warnings.",
     "properties.rs now uses extracted messages for inspection, runtime and generation errors.",
     "scripts/check-translations.py checks lupdate for QML and C++ units. It cannot certify free text created in Rust."
    ],
    "verification_evidence": [
-    "Static inspection of these user entrypoints contradicts all-strings coverage"
+    "Static inspection of these user entrypoints contradicts all-strings coverage",
+    "scripts/test-copy-messages.py runs the real Qt dispatcher against 32 keys in each of en, ru and qps-ploc. scripts/gui-smoke.py HICS_FM_SMOKE_COPY_JOB=1 with HICS_FM_UI_LANGUAGE=ru and en verifies the copy and conflict routes."
    ],
    "previous_evidence": {
     "status": "met",
@@ -4510,7 +4511,8 @@
     "missing_assertions": [
      "lupdate source/catalog completeness gate; error paths and all dynamically constructed messages"
     ]
-   }
+   },
+   "remaining": "Rust-generated text remains in copy_job.rs, copy_sources.rs, report_store.rs, report_pages.rs and paste_job.rs. Audit other dynamic diagnostics and remaining fragments."
   },
   {
    "id": "REQ-I18N-004",
@@ -18946,9 +18948,10 @@
     "scripts/test-check-test-suite.py tests a late 80 KB output flood, a new file, offsetting regressions and Rust debug formatting. Current scan: 1205 unannotated assert! calls across 150 files, down from 1245.",
     "scripts/check-test-suite.py --ci reports 1163 remaining bare assertions in 120 files after contextualizing 42 checks in 30 files and removing those allowances.",
     "Journal writer, sync and snapshot regressions now carry context in journal/tests.rs. scripts/check-test-suite.py reports 1154 remaining bare assertions in 119 files.",
-    "scripts/check-test-suite.py --ci reports 1109 bare assertions in 115 files after retiring 45 across local listing, metadata and VFS batch tests."
+    "scripts/check-test-suite.py --ci reports 1109 bare assertions in 115 files after retiring 45 across local listing, metadata and VFS batch tests.",
+    "scripts/check-test-suite.py --ci counted 1039 bare assertions in 109 files after adding context to 70 checks across copy_job_tests.rs and five backend-local test modules."
    ],
-   "remaining": "1109 bare assertions remain in the Rust inventory. Manual assessment of actual/expected values and inputs for all frameworks is still outstanding. The per-file count cannot detect exchanges inside one file."
+   "remaining": "1039 bare assertions remain in the Rust inventory. Manual assessment of actual/expected values and inputs for all frameworks is still outstanding. The per-file count cannot detect exchanges inside one file."
   },
   {
    "id": "REQ-TEST-007",

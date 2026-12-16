@@ -70,14 +70,26 @@ mod tests {
         std::fs::create_dir(&path)?;
         let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
         let result = query(uri.clone(), OpContext::new(DirGeneration(1))).await?;
-        assert!(result.allocation_unit > 0);
-        assert!(result.total_bytes > 0);
-        assert!(result.available_bytes <= result.total_bytes);
+        assert!(
+            result.allocation_unit > 0,
+            "allocation unit must be positive, got {}",
+            result.allocation_unit
+        );
+        assert!(result.total_bytes > 0, "filesystem reported zero capacity for the test directory");
+        assert!(
+            result.available_bytes <= result.total_bytes,
+            "available {} exceeds capacity {}",
+            result.available_bytes,
+            result.total_bytes
+        );
         let link = temp.path().join("link");
         std::os::unix::fs::symlink(&path, &link)?;
         for path in [link.clone(), link.join("")] {
             let link_uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
-            assert!(query(link_uri, OpContext::new(DirGeneration(2))).await.is_err());
+            assert!(
+                query(link_uri, OpContext::new(DirGeneration(2))).await.is_err(),
+                "space query must refuse the symlink rather than following it"
+            );
         }
         let file = temp.path().join("file");
         std::fs::write(&file, b"data")?;
@@ -87,11 +99,15 @@ mod tests {
                 OpContext::new(DirGeneration(3))
             )
             .await
-            .is_err()
+            .is_err(),
+            "regular file {file:?} incorrectly accepted as a directory"
         );
         let context = OpContext::new(DirGeneration(4));
         context.cancellation.cancel();
-        assert!(matches!(query(uri, context).await, Err(VfsError::Cancelled)));
+        assert!(
+            matches!(query(uri, context).await, Err(VfsError::Cancelled)),
+            "pre-cancelled space query must return Cancelled"
+        );
         Ok(())
     }
 }

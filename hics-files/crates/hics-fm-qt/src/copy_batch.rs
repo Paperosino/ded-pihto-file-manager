@@ -62,13 +62,13 @@ pub(super) async fn run_batch(
             Some(identity) => identity,
             None => {
                 report.phase = 5;
-                report.error = "Не удалось подтвердить идентичность папки назначения.".into();
+                report.error = copy_text("copy_target_identity", &[]);
                 return report;
             },
         },
         Ok(_) => {
             report.phase = 5;
-            report.error = "Цель должна быть существующей папкой, а не ссылкой или файлом.".into();
+            report.error = copy_text("copy_target_kind", &[]);
             return report;
         },
         Err(VfsError::Cancelled | VfsError::Timeout) => {
@@ -77,7 +77,7 @@ pub(super) async fn run_batch(
         },
         Err(error) => {
             report.phase = 5;
-            report.error = format!("Папка назначения недоступна: {error}");
+            report.error = copy_text("copy_unavailable", &[&error.to_string()]);
             return report;
         },
     };
@@ -86,7 +86,7 @@ pub(super) async fn run_batch(
     }) {
         return Report {
             total: sources.len(),
-            ..Report::failure("Папка назначения изменилась. Вставка остановлена.".into())
+            ..Report::failure(copy_text("copy_paste_changed", &[]))
         };
     }
     let mut preflight = Vec::with_capacity(sources.len());
@@ -159,9 +159,9 @@ pub(super) async fn run_batch(
             return report;
         }
         let mut metadata = observed.and_then(|metadata| {
-            let expected = captured.expected.ok_or_else(|| VfsError::InvalidInput(
-                "Идентичность источника не зафиксирована. Обновите папку и выберите объект заново.".into()
-            ))?;
+            let expected = captured
+                .expected
+                .ok_or_else(|| VfsError::InvalidInput(copy_text("copy_missing_source", &[])))?;
             if !metadata.local_identity.is_some_and(|actual| expected.matches_observation(actual)) {
                 return Err(VfsError::SourceChanged { uri: source.clone() });
             }
@@ -177,7 +177,7 @@ pub(super) async fn run_batch(
                                 backend,
                                 source.clone(),
                                 m.local_identity.ok_or_else(|| {
-                                    VfsError::InvalidInput("Идентичность папки недоступна.".into())
+                                    VfsError::InvalidInput(copy_text("copy_folder_identity", &[]))
                                 })?,
                                 TreeLimits::default(),
                                 ctx,
@@ -197,7 +197,7 @@ pub(super) async fn run_batch(
                             plan.entries.iter().map(|n| n.source.as_str().len()).sum::<usize>();
                         if tree_entries > 100_000 || tree_uri_bytes > 16 * 1024 * 1024 {
                             report.phase = 5;
-                            report.error = "Общий план копирования превышает 100 000 объектов или 16 МиБ путей. Уменьшите выделение.".into();
+                            report.error = copy_text("copy_limit", &[]);
                             return report;
                         }
                         trees.insert(source.to_string(), plan);
@@ -266,7 +266,6 @@ pub(super) async fn run_batch(
     report.bytes_total = estimate_bytes(sizes.iter().copied(), 1);
     // A full-data estimate is deliberately conservative for sparse files/reflinks.
     // It is neither a reservation nor a bound on metadata/quota usage.
-    const READ_ONLY: &str = "Файловая система назначения доступна только для чтения.";
     let max_name_bytes;
     let space = preflight_step(
         &context,
@@ -293,7 +292,7 @@ pub(super) async fn run_batch(
                 .unwrap_or(usize::MAX);
             if space.read_only {
                 report.phase = 5;
-                report.error = READ_ONLY.into();
+                report.error = copy_text("copy_readonly", &[]);
                 return report;
             }
             report.available_bytes = Some(space.available_bytes);
@@ -323,7 +322,7 @@ pub(super) async fn run_batch(
                 || matches!(&error, VfsError::Io { source, .. } if source.kind() == std::io::ErrorKind::NotADirectory) =>
         {
             report.phase = 5;
-            report.error = format!("Папка назначения больше недоступна: {error}");
+            report.error = copy_text("copy_lost", &[&error.to_string()]);
             return report;
         },
         Err(error) => {
@@ -421,7 +420,7 @@ pub(super) async fn run_batch(
             },
             Ok(space) if space.read_only => {
                 report.phase = 5;
-                report.error = READ_ONLY.into();
+                report.error = copy_text("copy_readonly", &[]);
                 return report;
             },
             Ok(space) => space,
@@ -461,11 +460,7 @@ pub(super) async fn run_batch(
             },
             Ok(_) => {
                 report.failed += 1;
-                report.item(
-                    &source,
-                    "error",
-                    "Копирование специальных файлов пока недоступно.".into(),
-                );
+                report.item(&source, "error", copy_text("copy_special", &[]));
                 continue;
             },
             Err(error) => {
@@ -483,7 +478,7 @@ pub(super) async fn run_batch(
             Some(name) => name,
             None => {
                 report.failed += 1;
-                report.item(&source, "error", "Некорректное имя источника.".into());
+                report.item(&source, "error", copy_text("copy_invalid_name", &[]));
                 continue;
             },
         };
@@ -527,9 +522,10 @@ pub(super) async fn run_batch(
                         Ok(receipts) => {
                             tree_receipts = receipts;
                             tree_receipts.last().cloned().ok_or_else(|| {
-                                OperationError::Backend(VfsError::InvalidInput(
-                                    "Пустой результат копирования дерева.".into(),
-                                ))
+                                OperationError::Backend(VfsError::InvalidInput(copy_text(
+                                    "copy_empty_result",
+                                    &[],
+                                )))
                             })
                         },
                         Err(failure) => {
@@ -657,16 +653,16 @@ pub(super) async fn run_batch(
                     report.copy_safety = "direct".into();
                     report.direct_copies += 1;
                 }
-                let detail = if receipt.target == destination {
-                    "Скопировано".into()
-                } else {
-                    let bytes = receipt.target.local_bytes();
-                    format!(
-                        "Скопировано как \u{2068}{}\u{2069}",
-                        String::from_utf8_lossy(
-                            bytes.rsplit(|b| *b == b'/').next().unwrap_or_default()
-                        )
-                    )
+                let bytes = receipt.target.local_bytes();
+                let name = String::from_utf8_lossy(
+                    bytes.rsplit(|b| *b == b'/').next().unwrap_or_default(),
+                );
+                let detail = |plain, renamed| {
+                    if receipt.target == destination {
+                        copy_text(plain, &[])
+                    } else {
+                        copy_text(renamed, &[&name])
+                    }
                 };
                 if tree.is_some() {
                     let warnings = tree_receipts.iter().any(receipt_has_warnings);
@@ -677,9 +673,9 @@ pub(super) async fn run_batch(
                         &source,
                         if warnings { "warning" } else { "ok" },
                         if warnings {
-                            format!("{detail}. Есть предупреждения метаданных; проверьте журнал.")
+                            detail("copy_done_metadata", "copy_renamed_metadata")
                         } else {
-                            detail
+                            detail("copy_done", "copy_renamed")
                         },
                         &receipt,
                     );
@@ -691,7 +687,7 @@ pub(super) async fn run_batch(
                     report.committed(
                         &source,
                         "warning",
-                        format!("{detail}. Есть предупреждения метаданных; проверьте журнал."),
+                        detail("copy_done_metadata", "copy_renamed_metadata"),
                         &receipt,
                     );
                     continue;
@@ -700,11 +696,16 @@ pub(super) async fn run_batch(
                     report.bytes += u128::from(copy.logical_bytes);
                     if !copy.warnings.is_empty() {
                         report.warnings += 1;
-                        report.committed(&source,"warning",format!("{detail}. Часть расширенных атрибутов не сохранена. Подробности — в журнале."), &receipt);
+                        report.committed(
+                            &source,
+                            "warning",
+                            detail("copy_done_attributes", "copy_renamed_attributes"),
+                            &receipt,
+                        );
                         continue;
                     }
                 }
-                report.committed(&source, "ok", detail, &receipt);
+                report.committed(&source, "ok", detail("copy_done", "copy_renamed"), &receipt);
             },
             Err(error) => {
                 let fatal = matches!(
@@ -746,9 +747,9 @@ pub(super) async fn run_batch(
                     ) {
                         error_message(&error)
                     } else {
-                        format!(
-                            "Операции остановлены. Проверьте журнал перед повторным запуском; часть файлов могла быть скопирована. {}",
-                            error_message(&error).chars().take(1024).collect::<String>()
+                        copy_text(
+                            "copy_stopped",
+                            &[&error_message(&error).chars().take(1024).collect::<String>()],
                         )
                     };
                     break;
@@ -781,9 +782,7 @@ enum NamedCopy<'a> {
 fn single_receipt(
     mut receipts: Vec<hics_fm_ops::Receipt>,
 ) -> Result<hics_fm_ops::Receipt, OperationError> {
-    receipts
-        .pop()
-        .ok_or_else(|| VfsError::InvalidInput("Пустой результат копирования.".into()).into())
+    receipts.pop().ok_or_else(|| VfsError::InvalidInput(copy_text("copy_empty_copy", &[])).into())
 }
 pub(super) async fn copy_with_policy(
     engine: &OperationEngine,
@@ -831,7 +830,7 @@ async fn copy_tree_with_policy(
             .first()
             .ok_or_else(|| hics_fm_ops::TreeCopyError {
                 completed: Vec::new(),
-                error: VfsError::InvalidInput("Пустой план дерева.".into()).into(),
+                error: VfsError::InvalidInput(copy_text("copy_empty_tree", &[])).into(),
             })?
             .source
             .clone(),
@@ -853,63 +852,97 @@ async fn copy_named(
 ) -> Result<Vec<hics_fm_ops::Receipt>, hics_fm_ops::TreeCopyError> {
     let mut completed = Vec::new();
     let result: Result<Vec<hics_fm_ops::Receipt>, OperationError> = async {
-    let raw = destination.local_bytes();
-    let split = raw
-        .iter()
-        .rposition(|b| *b == b'/')
-        .ok_or_else(|| VfsError::InvalidInput("Некорректное назначение.".into()))?;
-    let name = EntryName::new(raw[split + 1..].to_vec())
-        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    let prefix = raw[..=split].to_vec();
-    for number in 1..=10_000 {
-        context.copy_step().await?;
-        let candidate = if number == 1 {
-            destination.clone()
-        } else {
-            let name = name.numbered(number, naming.max_name_bytes).ok_or_else(|| {
-                VfsError::InvalidInput(
-                    "Не удалось подобрать имя в пределах ограничения файловой системы.".into(),
-                )
-            })?;
-            let mut bytes = prefix.clone();
-            bytes.extend_from_slice(name.as_bytes());
-            Uri::from_absolute_bytes(&bytes)
-                .map_err(|error| VfsError::InvalidInput(error.to_string()))?
-        };
-        if naming.keep_both {
-            match backend
-                .stat(&candidate, Follow::NoFollow, StatSync::Refresh, context.child())
-                .await
-            {
-                Ok(_) => continue,
-                Err(VfsError::NotFound { .. }) => {},
-                Err(error) => return Err(error.into()),
+        let raw = destination.local_bytes();
+        let split = raw
+            .iter()
+            .rposition(|b| *b == b'/')
+            .ok_or_else(|| VfsError::InvalidInput(copy_text("copy_invalid_target", &[])))?;
+        let name = EntryName::new(raw[split + 1..].to_vec())
+            .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+        let prefix = raw[..=split].to_vec();
+        for number in 1..=10_000 {
+            context.copy_step().await?;
+            let candidate = if number == 1 {
+                destination.clone()
+            } else {
+                let name = name
+                    .numbered(number, naming.max_name_bytes)
+                    .ok_or_else(|| VfsError::InvalidInput(copy_text("copy_name_limit", &[])))?;
+                let mut bytes = prefix.clone();
+                bytes.extend_from_slice(name.as_bytes());
+                Uri::from_absolute_bytes(&bytes)
+                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?
+            };
+            if naming.keep_both {
+                match backend
+                    .stat(&candidate, Follow::NoFollow, StatSync::Refresh, context.child())
+                    .await
+                {
+                    Ok(_) => continue,
+                    Err(VfsError::NotFound { .. }) => {},
+                    Err(error) => return Err(error.into()),
+                }
+            }
+            // The stat probe only avoids wasted transfers. Atomic no-clobber publication
+            // in the shared engine remains authoritative if a writer wins this race.
+            match match request {
+                NamedCopy::File(options) => engine
+                    .execute(
+                        Mutation::CopyFile { source: source.clone(), target: candidate, options },
+                        context.child(),
+                    )
+                    .await
+                    .map(|r| vec![r]),
+                NamedCopy::Hardlink(expected_source, expected_parent) => engine
+                    .execute(
+                        Mutation::Hardlink {
+                            source: source.clone(),
+                            target: candidate,
+                            expected_source,
+                            expected_parent,
+                        },
+                        context.child(),
+                    )
+                    .await
+                    .map(|r| vec![r]),
+                NamedCopy::Link(options) => engine
+                    .execute(
+                        Mutation::CopySymlink {
+                            source: source.clone(),
+                            target: candidate,
+                            options,
+                        },
+                        context.child(),
+                    )
+                    .await
+                    .map(|r| vec![r]),
+                NamedCopy::Tree(plan, options) => {
+                    let parent = options.expected_target_parent.ok_or_else(|| {
+                        VfsError::InvalidInput(copy_text("copy_no_identity", &[]))
+                    })?;
+                    match engine.copy_tree(plan, candidate, parent, options, context.child()).await
+                    {
+                        Ok(receipts) => Ok(receipts),
+                        Err(failure) => {
+                            completed = failure.completed;
+                            Err(failure.error)
+                        },
+                    }
+                },
+            } {
+                Err(OperationError::Backend(VfsError::Io { source, .. }))
+                    if completed.is_empty()
+                        && naming.keep_both
+                        && source.kind() == std::io::ErrorKind::AlreadyExists =>
+                {
+                    continue;
+                },
+                result => return result,
             }
         }
-        // The stat probe only avoids wasted transfers. Atomic no-clobber publication
-        // in the shared engine remains authoritative if a writer wins this race.
-        match match request {
-            NamedCopy::File(options) => engine.execute(Mutation::CopyFile { source: source.clone(), target: candidate, options }, context.child()).await.map(|r| vec![r]),
-            NamedCopy::Hardlink(expected_source,expected_parent) => engine.execute(Mutation::Hardlink {source:source.clone(),target:candidate,expected_source,expected_parent},context.child()).await.map(|r|vec![r]),
-            NamedCopy::Link(options) => engine.execute(Mutation::CopySymlink { source: source.clone(), target: candidate, options }, context.child()).await.map(|r| vec![r]),
-            NamedCopy::Tree(plan, options) => {
-                let parent = options.expected_target_parent.ok_or_else(|| VfsError::InvalidInput("Идентичность назначения отсутствует.".into()))?;
-                match engine.copy_tree(plan, candidate, parent, options, context.child()).await {
-                    Ok(receipts) => Ok(receipts),
-                    Err(failure) => { completed = failure.completed; Err(failure.error) },
-                }
-            },
-        } {
-            Err(OperationError::Backend(VfsError::Io { source, .. }))
-                if completed.is_empty() && naming.keep_both && source.kind() == std::io::ErrorKind::AlreadyExists =>
-            {
-                continue;
-            },
-            result => return result,
-        }
+        Err(VfsError::InvalidInput(copy_text("copy_exhausted", &[])).into())
     }
-    Err(VfsError::InvalidInput("Не найдено свободное имя среди первых 10 000 вариантов. Освободите имя или выберите другую папку.".into()).into())
-    }.await;
+    .await;
     result.map_err(|error| hics_fm_ops::TreeCopyError { completed, error })
 }
 
@@ -927,31 +960,31 @@ pub(super) fn estimate_bytes(
     })
 }
 fn source_error(error: &VfsError) -> String {
-    match error {VfsError::SourceChanged{..}=>"Исходный объект изменился или его идентичность не подтверждена. Обновите папку и выберите объект заново.".into(),_=>error.to_string()}
+    match error {
+        VfsError::SourceChanged { .. } => copy_text("copy_source_identity", &[]),
+        _ => error.to_string(),
+    }
 }
 pub(super) fn error_message(error: &OperationError) -> String {
     match error {
         OperationError::Backend(VfsError::Io { source, .. })
             if source.kind() == std::io::ErrorKind::AlreadyExists =>
         {
-            "Цель уже существует. Объект не перезаписан.".into()
+            copy_text("copy_conflict", &[])
         },
-        OperationError::Backend(VfsError::PermissionDenied { .. }) => {
-            "Недостаточно прав для копирования.".into()
-        },
+        OperationError::Backend(VfsError::PermissionDenied { .. }) => copy_text("copy_denied", &[]),
         OperationError::Backend(VfsError::DestinationInsideSource { .. }) => {
-            "Нельзя копировать папку в саму себя или в её вложенную папку. Выберите другое назначение.".into()
+            copy_text("copy_recursive", &[])
         },
         OperationError::Backend(VfsError::DestinationChanged { .. }) => {
-            "Папка назначения изменилась. Задание остановлено; уже завершённые копии сохранены."
-                .into()
+            copy_text("copy_target_changed", &[])
         },
-        OperationError::Backend(VfsError::SourceChanged { .. }) => {
-            "Источник изменился. Обновите папку и повторите копирование.".into()
-        },
-        OperationError::Backend(VfsError::Cancelled) => {
-            "Копирование отменено. Уже завершённые копии сохранены.".into()
-        },
+        OperationError::Backend(VfsError::SourceChanged { .. }) => copy_text("copy_changed", &[]),
+        OperationError::Backend(VfsError::Cancelled) => copy_text("copy_cancelled", &[]),
         _ => error.to_string(),
     }
+}
+
+fn copy_text(code: &str, args: &[&str]) -> String {
+    crate::model::message(code, args).to_string()
 }

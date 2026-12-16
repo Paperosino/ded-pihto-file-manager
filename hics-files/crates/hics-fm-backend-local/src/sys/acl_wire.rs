@@ -152,10 +152,13 @@ mod tests {
     /// Truncated, mis-versioned and unknown-tag values are refused.
     #[test]
     fn malformed_values_are_refused() {
-        assert!(decode(&[2, 0, 0]).is_err());
-        assert!(decode(&[3, 0, 0, 0, 1, 0, 6, 0, 0xFF, 0xFF, 0xFF, 0xFF]).is_err());
-        assert!(decode(&[2, 0, 0, 0, 1, 0]).is_err());
-        assert!(decode(&encode(&[(0x99, 0o7, 0)])).is_err());
+        assert!(decode(&[2, 0, 0]).is_err(), "three-byte ACL header accepted");
+        assert!(
+            decode(&[3, 0, 0, 0, 1, 0, 6, 0, 0xFF, 0xFF, 0xFF, 0xFF]).is_err(),
+            "unsupported ACL version 3 accepted"
+        );
+        assert!(decode(&[2, 0, 0, 0, 1, 0]).is_err(), "two-byte partial ACL entry accepted");
+        assert!(decode(&encode(&[(0x99, 0o7, 0)])).is_err(), "unknown ACL tag 0x99 accepted");
     }
 
     /// A missing attribute is "not there", never an error, and an unreadable descriptor

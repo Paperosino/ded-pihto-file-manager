@@ -2669,6 +2669,134 @@
     <context>
         <name>hics</name>
         <message>
+            <source>Cannot verify the destination folder’s identity.</source>
+            <translation>Cannot verify the destination folder’s identity.</translation>
+        </message>
+        <message>
+            <source>Choose an existing folder instead of a link or file.</source>
+            <translation>Choose an existing folder instead of a link or file.</translation>
+        </message>
+        <message>
+            <source>The destination folder is unavailable. %1</source>
+            <translation>The destination folder is unavailable. %1</translation>
+        </message>
+        <message>
+            <source>The destination folder changed. Paste stopped.</source>
+            <translation>The destination folder changed. Paste stopped.</translation>
+        </message>
+        <message>
+            <source>Refresh the folder and select the item again to confirm its identity.</source>
+            <translation>Refresh the folder and select the item again to confirm its identity.</translation>
+        </message>
+        <message>
+            <source>Cannot verify the folder’s identity.</source>
+            <translation>Cannot verify the folder’s identity.</translation>
+        </message>
+        <message>
+            <source>The copy plan exceeds 100,000 items or 16 MiB of paths. Select fewer items.</source>
+            <translation>The copy plan exceeds 100,000 items or 16 MiB of paths. Select fewer items.</translation>
+        </message>
+        <message>
+            <source>The destination file system is read-only.</source>
+            <translation>The destination file system is read-only.</translation>
+        </message>
+        <message>
+            <source>The destination folder is no longer available. %1</source>
+            <translation>The destination folder is no longer available. %1</translation>
+        </message>
+        <message>
+            <source>Copying special files is not supported yet.</source>
+            <translation>Copying special files is not supported yet.</translation>
+        </message>
+        <message>
+            <source>The source name is invalid.</source>
+            <translation>The source name is invalid.</translation>
+        </message>
+        <message>
+            <source>The folder copy returned no results.</source>
+            <translation>The folder copy returned no results.</translation>
+        </message>
+        <message>
+            <source>Copied</source>
+            <translation>Copied</translation>
+        </message>
+        <message>
+            <source>Copied as ⁨%1⁩</source>
+            <translation>Copied as ⁨%1⁩</translation>
+        </message>
+        <message>
+            <source>Operations stopped. Some files may have been copied. Check the log before retrying. %1</source>
+            <translation>Operations stopped. Some files may have been copied. Check the log before retrying. %1</translation>
+        </message>
+        <message>
+            <source>The copy returned no results.</source>
+            <translation>The copy returned no results.</translation>
+        </message>
+        <message>
+            <source>The folder copy plan is empty.</source>
+            <translation>The folder copy plan is empty.</translation>
+        </message>
+        <message>
+            <source>The destination is invalid.</source>
+            <translation>The destination is invalid.</translation>
+        </message>
+        <message>
+            <source>Cannot find a name within the file system’s length limit.</source>
+            <translation>Cannot find a name within the file system’s length limit.</translation>
+        </message>
+        <message>
+            <source>The destination identity is missing.</source>
+            <translation>The destination identity is missing.</translation>
+        </message>
+        <message>
+            <source>The first 10,000 names are taken. Free a name or choose another folder.</source>
+            <translation>The first 10,000 names are taken. Free a name or choose another folder.</translation>
+        </message>
+        <message>
+            <source>The source changed or could not be verified. Refresh the folder and select the item again.</source>
+            <translation>The source changed or could not be verified. Refresh the folder and select the item again.</translation>
+        </message>
+        <message>
+            <source>The destination already exists. Nothing was overwritten.</source>
+            <translation>The destination already exists. Nothing was overwritten.</translation>
+        </message>
+        <message>
+            <source>You do not have permission to copy this item.</source>
+            <translation>You do not have permission to copy this item.</translation>
+        </message>
+        <message>
+            <source>Choose a destination outside the folder you are copying.</source>
+            <translation>Choose a destination outside the folder you are copying.</translation>
+        </message>
+        <message>
+            <source>The destination folder changed. Copying stopped. Completed copies were kept.</source>
+            <translation>The destination folder changed. Copying stopped. Completed copies were kept.</translation>
+        </message>
+        <message>
+            <source>The source changed. Refresh the folder and try copying again.</source>
+            <translation>The source changed. Refresh the folder and try copying again.</translation>
+        </message>
+        <message>
+            <source>Copying cancelled. Completed copies were kept.</source>
+            <translation>Copying cancelled. Completed copies were kept.</translation>
+        </message>
+        <message>
+            <source>Copied. Some metadata could not be copied. Check the log.</source>
+            <translation>Copied. Some metadata could not be copied. Check the log.</translation>
+        </message>
+        <message>
+            <source>Copied as ⁨%1⁩. Some metadata could not be copied. Check the log.</source>
+            <translation>Copied as ⁨%1⁩. Some metadata could not be copied. Check the log.</translation>
+        </message>
+        <message>
+            <source>Copied. Some extended attributes were lost. Check the log.</source>
+            <translation>Copied. Some extended attributes were lost. Check the log.</translation>
+        </message>
+        <message>
+            <source>Copied as ⁨%1⁩. Some extended attributes were lost. Check the log.</source>
+            <translation>Copied as ⁨%1⁩. Some extended attributes were lost. Check the log.</translation>
+        </message>
+        <message>
             <source>Check the regular expression and its complexity.</source>
             <translation>Check the regular expression and its complexity.</translation>
         </message>

@@ -130,14 +130,23 @@ mod mutation_tests {
             Ok(())
         });
         std::future::poll_fn(|cx| {
-            assert!(pending.as_mut().poll(cx).is_pending());
+            assert!(
+                pending.as_mut().poll(cx).is_pending(),
+                "a worker waiting for the only permit must remain pending"
+            );
             std::task::Poll::Ready(())
         })
         .await;
         cancellation.cancel();
-        assert!(matches!(pending.await, Err(VfsError::Cancelled)));
+        assert!(
+            matches!(pending.await, Err(VfsError::Cancelled)),
+            "cancelling the queued worker must return Cancelled"
+        );
         drop(held);
-        assert!(!ran.load(std::sync::atomic::Ordering::SeqCst));
+        assert!(
+            !ran.load(std::sync::atomic::Ordering::SeqCst),
+            "cancelled closure ran after the permit became available"
+        );
         assert_eq!(slots.available_permits(), 1);
         Ok(())
     }

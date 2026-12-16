@@ -2702,6 +2702,134 @@
     <context>
         <name>hics</name>
         <message>
+            <source>Cannot verify the destination folder’s identity.</source>
+            <translation>Не удалось подтвердить идентичность папки назначения.</translation>
+        </message>
+        <message>
+            <source>Choose an existing folder instead of a link or file.</source>
+            <translation>Цель должна быть существующей папкой, а не ссылкой или файлом.</translation>
+        </message>
+        <message>
+            <source>The destination folder is unavailable. %1</source>
+            <translation>Папка назначения недоступна: %1</translation>
+        </message>
+        <message>
+            <source>The destination folder changed. Paste stopped.</source>
+            <translation>Папка назначения изменилась. Вставка остановлена.</translation>
+        </message>
+        <message>
+            <source>Refresh the folder and select the item again to confirm its identity.</source>
+            <translation>Идентичность источника не зафиксирована. Обновите папку и выберите объект заново.</translation>
+        </message>
+        <message>
+            <source>Cannot verify the folder’s identity.</source>
+            <translation>Идентичность папки недоступна.</translation>
+        </message>
+        <message>
+            <source>The copy plan exceeds 100,000 items or 16 MiB of paths. Select fewer items.</source>
+            <translation>Общий план копирования превышает 100 000 объектов или 16 МиБ путей. Уменьшите выделение.</translation>
+        </message>
+        <message>
+            <source>The destination file system is read-only.</source>
+            <translation>Файловая система назначения доступна только для чтения.</translation>
+        </message>
+        <message>
+            <source>The destination folder is no longer available. %1</source>
+            <translation>Папка назначения больше недоступна: %1</translation>
+        </message>
+        <message>
+            <source>Copying special files is not supported yet.</source>
+            <translation>Копирование специальных файлов пока недоступно.</translation>
+        </message>
+        <message>
+            <source>The source name is invalid.</source>
+            <translation>Некорректное имя источника.</translation>
+        </message>
+        <message>
+            <source>The folder copy returned no results.</source>
+            <translation>Пустой результат копирования дерева.</translation>
+        </message>
+        <message>
+            <source>Copied</source>
+            <translation>Скопировано</translation>
+        </message>
+        <message>
+            <source>Copied as ⁨%1⁩</source>
+            <translation>Скопировано как ⁨%1⁩</translation>
+        </message>
+        <message>
+            <source>Operations stopped. Some files may have been copied. Check the log before retrying. %1</source>
+            <translation>Операции остановлены. Проверьте журнал перед повторным запуском; часть файлов могла быть скопирована. %1</translation>
+        </message>
+        <message>
+            <source>The copy returned no results.</source>
+            <translation>Пустой результат копирования.</translation>
+        </message>
+        <message>
+            <source>The folder copy plan is empty.</source>
+            <translation>Пустой план дерева.</translation>
+        </message>
+        <message>
+            <source>The destination is invalid.</source>
+            <translation>Некорректное назначение.</translation>
+        </message>
+        <message>
+            <source>Cannot find a name within the file system’s length limit.</source>
+            <translation>Не удалось подобрать имя в пределах ограничения файловой системы.</translation>
+        </message>
+        <message>
+            <source>The destination identity is missing.</source>
+            <translation>Идентичность назначения отсутствует.</translation>
+        </message>
+        <message>
+            <source>The first 10,000 names are taken. Free a name or choose another folder.</source>
+            <translation>Не найдено свободное имя среди первых 10 000 вариантов. Освободите имя или выберите другую папку.</translation>
+        </message>
+        <message>
+            <source>The source changed or could not be verified. Refresh the folder and select the item again.</source>
+            <translation>Исходный объект изменился или его идентичность не подтверждена. Обновите папку и выберите объект заново.</translation>
+        </message>
+        <message>
+            <source>The destination already exists. Nothing was overwritten.</source>
+            <translation>Цель уже существует. Объект не перезаписан.</translation>
+        </message>
+        <message>
+            <source>You do not have permission to copy this item.</source>
+            <translation>Недостаточно прав для копирования.</translation>
+        </message>
+        <message>
+            <source>Choose a destination outside the folder you are copying.</source>
+            <translation>Нельзя копировать папку в саму себя или в её вложенную папку. Выберите другое назначение.</translation>
+        </message>
+        <message>
+            <source>The destination folder changed. Copying stopped. Completed copies were kept.</source>
+            <translation>Папка назначения изменилась. Задание остановлено; уже завершённые копии сохранены.</translation>
+        </message>
+        <message>
+            <source>The source changed. Refresh the folder and try copying again.</source>
+            <translation>Источник изменился. Обновите папку и повторите копирование.</translation>
+        </message>
+        <message>
+            <source>Copying cancelled. Completed copies were kept.</source>
+            <translation>Копирование отменено. Уже завершённые копии сохранены.</translation>
+        </message>
+        <message>
+            <source>Copied. Some metadata could not be copied. Check the log.</source>
+            <translation>Скопировано. Есть предупреждения метаданных. Проверьте журнал.</translation>
+        </message>
+        <message>
+            <source>Copied as ⁨%1⁩. Some metadata could not be copied. Check the log.</source>
+            <translation>Скопировано как ⁨%1⁩. Есть предупреждения метаданных. Проверьте журнал.</translation>
+        </message>
+        <message>
+            <source>Copied. Some extended attributes were lost. Check the log.</source>
+            <translation>Скопировано. Часть расширенных атрибутов не сохранена. Проверьте журнал.</translation>
+        </message>
+        <message>
+            <source>Copied as ⁨%1⁩. Some extended attributes were lost. Check the log.</source>
+            <translation>Скопировано как ⁨%1⁩. Часть расширенных атрибутов не сохранена. Проверьте журнал.</translation>
+        </message>
+        <message>
             <source>Check the regular expression and its complexity.</source>
             <translation>Проверьте регулярное выражение и его сложность.</translation>
         </message>

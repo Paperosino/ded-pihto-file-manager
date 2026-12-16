@@ -313,9 +313,12 @@ mod safety_tests {
         let result = LocalBackend
             .move_across_filesystems(&uri(&source)?, &uri(&target)?, &source, &target, context)
             .await;
-        assert!(result.is_err());
+        assert!(
+            result.is_err(),
+            "cancelled move unexpectedly succeeded for {source:?} to {target:?}"
+        );
         assert_eq!(fs::read(&source)?, b"keep me");
-        assert!(!target.exists());
+        assert!(!target.exists(), "cancelled move published {target:?}");
         Ok(())
     }
 
@@ -337,8 +340,8 @@ mod safety_tests {
         assert_eq!(result.kind, MoveKind::SourceRetained);
         fs::write(source.join("late"), b"not in copied snapshot")?;
         assert_eq!(fs::read(source.join("late"))?, b"not in copied snapshot");
-        assert!(target.is_dir());
-        assert!(!target.join("late").exists());
+        assert!(target.is_dir(), "empty directory publication missing at {target:?}");
+        assert!(!target.join("late").exists(), "late child incorrectly copied into {target:?}");
         Ok(())
     }
 }

@@ -91,10 +91,17 @@ async fn destination_replacement_stops_remaining_batch() -> Result<(), Box<dyn E
     )
     .await;
     replacement_result?;
-    assert!(replaced);
+    assert!(replaced, "destination replacement fixture never ran");
     assert_eq!((report.phase, report.processed, report.failed, report.copied), (5, 1, 1, 0));
-    assert!(report.error.contains("Папка назначения изменилась"));
-    assert!(engine.recovery_report().await?.pending.is_empty());
+    assert_eq!(
+        report.error,
+        crate::model::message("copy_target_changed", &[]).to_string(),
+        "replacement at {target:?} must stop the batch"
+    );
+    assert!(
+        engine.recovery_report().await?.pending.is_empty(),
+        "target replacement left an unfinished journal record"
+    );
     let records = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
     let records: Vec<Value> =
         records.lines().map(serde_json::from_str).collect::<Result<_, _>>()?;
@@ -139,8 +146,14 @@ async fn paused_batch_waits_before_begin_and_can_resume_or_cancel() -> Result<()
                     }
                     if report.pause == PauseStatus::Paused {
                         acknowledged = true;
-                        assert!(!target.join("source").exists());
-                        assert!(report.estimate.speed_bps.is_none());
+                        assert!(
+                            !target.join("source").exists(),
+                            "paused job already published a file under {target:?}"
+                        );
+                        assert!(
+                            report.estimate.speed_bps.is_none(),
+                            "paused job must clear throughput"
+                        );
                         if cancel {
                             cancellation.cancel();
                         } else {
@@ -151,20 +164,26 @@ async fn paused_batch_waits_before_begin_and_can_resume_or_cancel() -> Result<()
             ),
         )
         .await?;
-        assert!(requested && acknowledged);
+        assert!(
+            requested && acknowledged,
+            "pause handshake incomplete, requested={requested}, acknowledged={acknowledged}"
+        );
         assert_eq!(report.pause, PauseStatus::Running);
         assert_eq!(std::fs::read(&source)?, b"data");
         let records = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
         if cancel {
             assert_eq!(report.phase, 4);
-            assert!(records.is_empty());
-            assert!(!target.join("source").exists());
+            assert!(records.is_empty(), "cancellation before publication wrote journal entries");
+            assert!(!target.join("source").exists(), "cancelled job published under {target:?}");
         } else {
             assert_eq!((report.phase, report.copied), (3, 1));
             assert_eq!(records.lines().count(), 3);
             assert_eq!(std::fs::read(target.join("source"))?, b"data");
         }
-        assert!(engine.recovery_report().await?.pending.is_empty());
+        assert!(
+            engine.recovery_report().await?.pending.is_empty(),
+            "cancelled or resumed job left pending recovery"
+        );
     }
     Ok(())
 }
@@ -193,7 +212,10 @@ fn complete_archive_keeps_all_raw_uris_and_details_beyond_preview_limit()
     assert_eq!(archive["resultsComplete"], true);
     assert_eq!(archive["summary"]["unprocessed"], 1);
     assert_eq!(archive["summary"]["previewTruncated"], true);
-    assert!(archive["summary"].get("rows").is_none());
+    assert!(
+        archive["summary"].get("rows").is_none(),
+        "summary must not duplicate the archived rows"
+    );
     Ok(())
 }
 struct PreflightGate {
@@ -295,7 +317,10 @@ async fn preflight_pause_finishes_inflight_stat_but_does_not_construct_next_requ
                     if report.phase == 1 && report.pause == PauseStatus::Paused {
                         acknowledged = true;
                         assert_eq!(report.checked_sources, 1);
-                        assert!(!backend.active.load(Ordering::SeqCst));
+                        assert!(
+                            !backend.active.load(Ordering::SeqCst),
+                            "backend still running after pause acknowledgement"
+                        );
                         assert_eq!(
                             backend
                                 .calls
@@ -315,12 +340,15 @@ async fn preflight_pause_finishes_inflight_stat_but_does_not_construct_next_requ
             ),
         )
         .await?;
-        assert!(requested && acknowledged);
+        assert!(
+            requested && acknowledged,
+            "preflight pause requested={requested}, acknowledged={acknowledged}"
+        );
         assert_eq!(report.pause, PauseStatus::Running);
         let journal = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
         if cancel {
             assert_eq!((report.phase, report.checked_sources, report.copied), (4, 1, 0));
-            assert!(journal.is_empty());
+            assert!(journal.is_empty(), "cancelled preflight wrote journal data");
             assert_eq!(std::fs::read_dir(&target)?.count(), 0);
         } else {
             assert_eq!((report.phase, report.checked_sources, report.copied), (3, 2, 2));
@@ -381,7 +409,8 @@ async fn preflight_pause_before_target_can_cancel_without_issuing_any_request()
                             .calls
                             .lock()
                             .unwrap_or_else(std::sync::PoisonError::into_inner)
-                            .is_empty()
+                            .is_empty(),
+                        "backend received work while the job was paused"
                     );
                     cancellation.cancel();
                 }
@@ -389,9 +418,12 @@ async fn preflight_pause_before_target_can_cancel_without_issuing_any_request()
         ),
     )
     .await?;
-    assert!(acknowledged);
+    assert!(acknowledged, "paused preflight did not acknowledge the request");
     assert_eq!((report.phase, report.checked_sources, report.processed), (4, 0, 0));
-    assert!(std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?.is_empty());
+    assert!(
+        std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?.is_empty(),
+        "paused cancellation opened the journal for a mutation"
+    );
     Ok(())
 }
 struct TransferGate {
@@ -489,7 +521,10 @@ async fn active_transfer_reports_data_and_finalization_before_commit() -> Result
                     _ => return,
                 };
                 assert_eq!(sample.attempt, 1);
-                assert!(matches!(target.join("source").try_exists(), Ok(false)));
+                assert!(
+                    matches!(target.join("source").try_exists(), Ok(false)),
+                    "unexpected file or lookup error at {target:?}/source"
+                );
                 gated_stages.push(sample.stage);
                 release.notify_one();
             },
@@ -502,7 +537,10 @@ async fn active_transfer_reports_data_and_finalization_before_commit() -> Result
     let encoded: Value = serde_json::from_str(&report.encode(true))?;
     assert_eq!(encoded["currentBytes"], "5");
     assert_eq!(encoded["currentTotalBytes"], "5");
-    assert!(engine.recovery_report().await?.pending.is_empty());
+    assert!(
+        engine.recovery_report().await?.pending.is_empty(),
+        "copy left pending journal entries"
+    );
     Ok(())
 }
 struct CancelSourceStat {
@@ -557,9 +595,12 @@ async fn cancellation_during_last_preflight_is_not_relabelled_as_invalid_selecti
     )
     .await;
     assert_eq!((report.phase, report.processed, report.failed, report.copied), (4, 0, 0, 0));
-    assert!(report.rows.is_empty());
+    assert!(report.rows.is_empty(), "rejected preflight unexpectedly produced result rows");
     assert_eq!(std::fs::read_dir(&target)?.count(), 0);
-    assert!(std::fs::read(temp.path().join("state/undo.jsonl"))?.is_empty());
+    assert!(
+        std::fs::read(temp.path().join("state/undo.jsonl"))?.is_empty(),
+        "rejected plan must leave the journal empty"
+    );
     Ok(())
 }
 #[test]
@@ -721,14 +762,18 @@ async fn keep_both_preserves_raw_names_and_occupied_symlink_and_directory()
     )
     .await;
     assert_eq!((report.phase, report.copied, report.failed), (3, 1, 0));
-    assert!(report.rows[0]["detail"].as_str().ok_or("detail")?.contains(" (4).txt"));
+    assert!(
+        report.rows[0]["detail"].as_str().ok_or("detail")?.contains(" (4).txt"),
+        "expected fourth candidate in copy detail, got {}",
+        report.rows[0]["detail"]
+    );
     let fourth =
         target.join(std::ffi::OsStr::from_bytes(raw.numbered(4, 255).ok_or("fourth")?.as_bytes()));
     assert_eq!(std::fs::read(&fourth)?, b"source data");
     assert_eq!(std::fs::read(&original)?, b"original target");
     assert_eq!(std::fs::read(&outside)?, b"outside data");
     assert_eq!(std::fs::read_link(&second)?, outside);
-    assert!(third.is_dir());
+    assert!(third.is_dir(), "expected occupied directory at {third:?}");
     assert_eq!(std::fs::read(&source)?, b"source data");
     let records = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
     let records: Vec<Value> =
@@ -811,7 +856,10 @@ async fn occupied_after_probe_is_not_overwritten_and_retry_is_journaled()
         records.lines().map(serde_json::from_str).collect::<Result<_, _>>()?;
     assert_eq!(records.iter().filter(|r| r["k"] == "op.abort").count(), 1);
     assert_eq!(records.iter().filter(|r| r["k"] == "op.commit").count(), 1);
-    assert!(engine.drain(Duration::from_secs(2)).await);
+    assert!(
+        engine.drain(Duration::from_secs(2)).await,
+        "operation engine failed to drain within two seconds"
+    );
     drop(engine);
     assert!(
         hics_fm_ops::inspect_recovery_file(
@@ -819,7 +867,8 @@ async fn occupied_after_probe_is_not_overwritten_and_retry_is_journaled()
             hics_fm_ops::Limits::default()
         )?
         .pending
-        .is_empty()
+        .is_empty(),
+        "journal still has pending entries after worker drain"
     );
     Ok(())
 }
@@ -860,9 +909,12 @@ async fn copy_batch_preserves_data_and_reports_conflict_and_unsupported_entries(
     assert_eq!(std::fs::read(target.join("conflict"))?, b"original");
     assert_eq!(std::fs::read(target.join(raw.file_name().ok_or("raw name")?))?, b"raw bytes");
     assert_eq!(std::fs::metadata(target.join("a"))?.permissions().mode() & 0o777, 0o640);
-    assert!(target.join("directory").is_dir());
+    assert!(target.join("directory").is_dir(), "directory missing from {target:?}");
     assert_eq!(std::fs::read(source.join("conflict"))?, b"new");
-    assert!(engine.drain(Duration::from_secs(2)).await);
+    assert!(
+        engine.drain(Duration::from_secs(2)).await,
+        "directory job failed to drain within two seconds"
+    );
     drop(engine);
     let journal = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
     let events: Vec<Value> = journal.lines().map(serde_json::from_str).collect::<Result<_, _>>()?;
@@ -873,7 +925,8 @@ async fn copy_batch_preserves_data_and_reports_conflict_and_unsupported_entries(
             hics_fm_ops::Limits::default()
         )?
         .pending
-        .is_empty()
+        .is_empty(),
+        "pending directory journal entries after drain"
     );
     Ok(())
 }
@@ -925,7 +978,7 @@ async fn hardlink_groups_and_cancellation_do_not_publish_unintended_copies()
     )
     .await;
     assert_eq!((report.phase, report.copied), (4, 0));
-    assert!(!target.join("a").exists());
+    assert!(!target.join("a").exists(), "preflight published a file at {target:?}/a");
     Ok(())
 }
 async fn capture_sources(uris: Vec<Uri>) -> Vec<Source> {
@@ -956,9 +1009,15 @@ fn request_bounds_and_raw_uris_are_validated_before_mutation() -> Result<(), Box
         ("[{\"uri\":\"file:///a\",\"identity\":null}]", "relative"),
         ("[{\"uri\":\"file:///a\",\"identity\":null}]", "/a/../dest"),
     ] {
-        assert!(parse_request(list, target).is_err());
+        assert!(
+            parse_request(list, target).is_err(),
+            "invalid request accepted for list={list:?}, target={target:?}"
+        );
     }
-    assert!(parse_request(&"x".repeat(4 * 1024 * 1024 + 1), "/dest").is_err());
+    assert!(
+        parse_request(&"x".repeat(4 * 1024 * 1024 + 1), "/dest").is_err(),
+        "accepted request one byte above the 4 MiB limit"
+    );
     Ok(())
 }
 #[tokio::test]
@@ -986,8 +1045,10 @@ async fn captured_sources_reject_replacement_and_missing_identity_even_with_spac
         )
         .await;
         assert_eq!((report.phase, report.processed, report.copied, report.failed), (3, 1, 0, 1));
-        assert!(
-            report.rows[0]["detail"].as_str().is_some_and(|detail| detail.contains("идентичность"))
+        assert_eq!(
+            report.rows[0]["detail"],
+            crate::model::message("copy_source_identity", &[]).to_string(),
+            "replacement source {source:?}, space override {allow}"
         );
         assert!(report.space_warning_kind.is_empty(), "a failed copy is not a space warning");
         assert_eq!(report.copy_safety, "safe");
@@ -1007,7 +1068,10 @@ async fn captured_sources_reject_replacement_and_missing_identity_even_with_spac
     assert_eq!(std::fs::read_dir(&target)?.count(), 0);
     assert_eq!(std::fs::read(&source)?, b"replacement");
     assert_eq!(std::fs::read(&saved)?, b"original");
-    assert!(std::fs::read(temp.path().join("state/undo.jsonl"))?.is_empty());
+    assert!(
+        std::fs::read(temp.path().join("state/undo.jsonl"))?.is_empty(),
+        "rejected source identity wrote journal data"
+    );
     let good = temp.path().join("valid");
     std::fs::write(&good, b"valid contents")?;
     let mut mixed = captured;
@@ -1024,14 +1088,17 @@ async fn captured_sources_reject_replacement_and_missing_identity_even_with_spac
     .await;
     assert_eq!((report.processed, report.copied, report.failed), (2, 1, 1));
     assert_eq!(std::fs::read(target.join("valid"))?, b"valid contents");
-    assert!(!target.join("source").exists());
+    assert!(!target.join("source").exists(), "stale selection published into {target:?}");
     let journal = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
     let records =
         journal.lines().map(serde_json::from_str::<Value>).collect::<Result<Vec<_>, _>>()?;
     assert_eq!(records.len(), 3);
     assert_eq!(records[0]["source"], uri(&good)?.to_string());
     assert_eq!(records[2]["k"], "op.commit");
-    assert!(engine.recovery_report().await?.pending.is_empty());
+    assert!(
+        engine.recovery_report().await?.pending.is_empty(),
+        "rejected source left pending recovery"
+    );
     Ok(())
 }
 #[tokio::test]
@@ -1064,7 +1131,11 @@ async fn recursive_batch_links_keep_both_and_saved_report() -> Result<(), Box<dy
     .await;
     assert_eq!((report.phase, report.copied, report.failed), (3, 2, 0), "{}", report.encode(true));
     assert_eq!(report.snapshot_value(true)["bytesTotal"], "9");
-    assert!(report.rows[0]["completedSteps"].as_array().is_some_and(|s| s.len() == 7));
+    assert!(
+        report.rows[0]["completedSteps"].as_array().is_some_and(|s| s.len() == 7),
+        "expected seven completed steps, got {}",
+        report.rows[0]["completedSteps"]
+    );
     let copied = target.join("tree (2)");
     assert_eq!(std::fs::read(copied.join("a"))?, b"tree data");
     assert_eq!(
@@ -1112,12 +1183,17 @@ async fn recursive_partial_failure_is_explicit_and_refreshes_destination()
     .await;
     fixture_result?;
     assert_eq!((report.phase, report.copied, report.failed), (3, 0, 1));
-    assert!(report.changed);
-    assert!(target.join("tree").is_dir());
-    assert!(!target.join("tree/file").exists());
+    assert!(report.changed, "partially published tree must mark destination changed");
+    assert!(target.join("tree").is_dir(), "expected published tree at {target:?}");
+    assert!(
+        !target.join("tree/file").exists(),
+        "partial tree unexpectedly contains file at {target:?}"
+    );
     assert_eq!(report.rows[0]["completedSteps"].as_array().ok_or("steps missing")?.len(), 1);
     assert!(
-        report.rows[0]["detail"].as_str().ok_or("detail")?.contains("Часть дерева уже создана")
+        report.rows[0]["detail"].as_str().ok_or("detail")?.contains("Часть дерева уже создана"),
+        "partial tree warning missing from {}",
+        report.rows[0]["detail"]
     );
     Ok(())
 }
@@ -1168,8 +1244,8 @@ async fn paste_missing_first_source_records_error_and_copies_next() -> Result<()
     std::fs::write(&existing, b"available source")?;
     std::fs::create_dir(&target)?;
     let sources = capture_sources(vec![uri(&missing)?, uri(&existing)?]).await;
-    assert!(sources[0].expected.is_none());
-    assert!(sources[1].expected.is_some());
+    assert!(sources[0].expected.is_none(), "missing input unexpectedly acquired an identity");
+    assert!(sources[1].expected.is_some(), "second input lost its valid identity");
     let engine = engine(temp.path()).await?;
     let report = run_batch(
         &engine,
@@ -1185,13 +1261,19 @@ async fn paste_missing_first_source_records_error_and_copies_next() -> Result<()
     assert_eq!(report.rows.len(), 2);
     assert_eq!(report.rows[0]["uri"], uri(&missing)?.as_str());
     assert_eq!(report.rows[0]["status"], "error");
-    assert!(!report.rows[0]["detail"].as_str().ok_or("missing error detail")?.is_empty());
+    assert!(
+        !report.rows[0]["detail"].as_str().ok_or("missing error detail")?.is_empty(),
+        "missing source has no actionable error"
+    );
     assert_eq!(report.rows[1]["uri"], uri(&existing)?.as_str());
     assert_eq!(report.rows[1]["status"], "ok");
     assert_eq!(std::fs::read(target.join("existing"))?, b"available source");
     assert_eq!(std::fs::read(&existing)?, b"available source");
-    assert!(!missing.exists());
-    assert!(!target.join("missing").exists());
+    assert!(!missing.exists(), "copy created missing source {missing:?}");
+    assert!(
+        !target.join("missing").exists(),
+        "missing source produced a destination in {target:?}"
+    );
     Ok(())
 }
 
@@ -1230,9 +1312,12 @@ async fn paste_cancelled_before_mutation_preserves_sources_and_destination()
     assert_eq!(std::fs::read_dir(&target)?.count(), 0);
     assert_eq!(std::fs::read(&first)?, b"first source");
     assert_eq!(std::fs::read(&second)?, b"second source");
-    assert!(engine.recovery_report().await?.pending.is_empty());
+    assert!(
+        engine.recovery_report().await?.pending.is_empty(),
+        "failed preflight left pending recovery"
+    );
     let records = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
-    assert!(!records.contains("op.begin"));
+    assert!(!records.contains("op.begin"), "rejected preflight journal contains op.begin");
     Ok(())
 }
 
@@ -1243,7 +1328,7 @@ fn error_export_includes_late_rows_and_refuses_partial_clipboard_data() {
     let mut report = json!({"summary":{"error":"Stopped"},"results":results});
     assert_eq!(report_errors(&report), "Stopped\nfile:///raw-%FF: denied");
     report["results"][201]["detail"] = Value::String("Ж".repeat(2 * 1024 * 1024));
-    assert!(report_errors(&report).is_empty());
+    assert!(report_errors(&report).is_empty(), "oversized error detail must be rejected");
 }
 
 #[tokio::test]
@@ -1286,8 +1371,11 @@ async fn ten_sources_one_unreadable_preserves_all_report_outcomes() -> Result<()
         assert_eq!(row["uri"], inputs[usize::from(index)].as_str());
         if index == 4 {
             assert_eq!(row["status"], "error");
-            assert!(!row["detail"].as_str().ok_or("error reason")?.trim().is_empty());
-            assert!(!path.try_exists()?);
+            assert!(
+                !row["detail"].as_str().ok_or("error reason")?.trim().is_empty(),
+                "failure for {path:?} has no explanation"
+            );
+            assert!(!path.try_exists()?, "rejected transfer unexpectedly published {path:?}");
         } else {
             assert_eq!(row["status"], "ok");
             assert_eq!(std::fs::read(path)?, [index]);

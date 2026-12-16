@@ -2702,6 +2702,134 @@
     <context>
         <name>hics</name>
         <message>
+            <source>Cannot verify the destination folder’s identity.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ṽéŕíƒý ţĥé đéšţíńáţíóń ƒóĺđéŕ’š íđéńţíţý.················</translation>
+        </message>
+        <message>
+            <source>Choose an existing folder instead of a link or file.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé áń éẋíšţíńĝ ƒóĺđéŕ íńšţéáđ óƒ á ĺíńķ óŕ ƒíĺé.··················</translation>
+        </message>
+        <message>
+            <source>The destination folder is unavailable. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń ƒóĺđéŕ íš úńáṽáíĺáƀĺé. %1··············</translation>
+        </message>
+        <message>
+            <source>The destination folder changed. Paste stopped.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń ƒóĺđéŕ ĉĥáńĝéđ. Ṕášţé šţóṕṕéđ.················</translation>
+        </message>
+        <message>
+            <source>Refresh the folder and select the item again to confirm its identity.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéƒŕéšĥ ţĥé ƒóĺđéŕ áńđ šéĺéĉţ ţĥé íţém áĝáíń ţó ĉóńƒíŕm íţš íđéńţíţý.························</translation>
+        </message>
+        <message>
+            <source>Cannot verify the folder’s identity.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ṽéŕíƒý ţĥé ƒóĺđéŕ’š íđéńţíţý.············</translation>
+        </message>
+        <message>
+            <source>The copy plan exceeds 100,000 items or 16 MiB of paths. Select fewer items.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ĉóṕý ṕĺáń éẋĉééđš 100,000 íţémš óŕ 16 MíƁ óƒ ṕáţĥš. Šéĺéĉţ ƒéŵéŕ íţémš.··························</translation>
+        </message>
+        <message>
+            <source>The destination file system is read-only.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń ƒíĺé šýšţém íš ŕéáđ-óńĺý.··············</translation>
+        </message>
+        <message>
+            <source>The destination folder is no longer available. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń ƒóĺđéŕ íš ńó ĺóńĝéŕ áṽáíĺáƀĺé. %1·················</translation>
+        </message>
+        <message>
+            <source>Copying special files is not supported yet.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕýíńĝ šṕéĉíáĺ ƒíĺéš íš ńóţ šúṕṕóŕţéđ ýéţ.···············</translation>
+        </message>
+        <message>
+            <source>The source name is invalid.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šóúŕĉé ńámé íš íńṽáĺíđ.·········</translation>
+        </message>
+        <message>
+            <source>The folder copy returned no results.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ƒóĺđéŕ ĉóṕý ŕéţúŕńéđ ńó ŕéšúĺţš.············</translation>
+        </message>
+        <message>
+            <source>Copied</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕíéđ··</translation>
+        </message>
+        <message>
+            <source>Copied as ⁨%1⁩</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕíéđ áš ⁨%1⁩····</translation>
+        </message>
+        <message>
+            <source>Operations stopped. Some files may have been copied. Check the log before retrying. %1</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéŕáţíóńš šţóṕṕéđ. Šómé ƒíĺéš máý ĥáṽé ƀééń ĉóṕíéđ. Ĉĥéĉķ ţĥé ĺóĝ ƀéƒóŕé ŕéţŕýíńĝ. %1······························</translation>
+        </message>
+        <message>
+            <source>The copy returned no results.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ĉóṕý ŕéţúŕńéđ ńó ŕéšúĺţš.··········</translation>
+        </message>
+        <message>
+            <source>The folder copy plan is empty.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ƒóĺđéŕ ĉóṕý ṕĺáń íš émṕţý.··········</translation>
+        </message>
+        <message>
+            <source>The destination is invalid.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń íš íńṽáĺíđ.·········</translation>
+        </message>
+        <message>
+            <source>Cannot find a name within the file system’s length limit.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ƒíńđ á ńámé ŵíţĥíń ţĥé ƒíĺé šýšţém’š ĺéńĝţĥ ĺímíţ.···················</translation>
+        </message>
+        <message>
+            <source>The destination identity is missing.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń íđéńţíţý íš míššíńĝ.············</translation>
+        </message>
+        <message>
+            <source>The first 10,000 names are taken. Free a name or choose another folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ƒíŕšţ 10,000 ńáméš áŕé ţáķéń. Ƒŕéé á ńámé óŕ ĉĥóóšé áńóţĥéŕ ƒóĺđéŕ.························</translation>
+        </message>
+        <message>
+            <source>The source changed or could not be verified. Refresh the folder and select the item again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šóúŕĉé ĉĥáńĝéđ óŕ ĉóúĺđ ńóţ ƀé ṽéŕíƒíéđ. Ŕéƒŕéšĥ ţĥé ƒóĺđéŕ áńđ šéĺéĉţ ţĥé íţém áĝáíń.·······························</translation>
+        </message>
+        <message>
+            <source>The destination already exists. Nothing was overwritten.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń áĺŕéáđý éẋíšţš. Ńóţĥíńĝ ŵáš óṽéŕŵŕíţţéń.···················</translation>
+        </message>
+        <message>
+            <source>You do not have permission to copy this item.</source>
+            <translation>Ĥíĉš Fíĺéš: Ýóú đó ńóţ ĥáṽé ṕéŕmíššíóń ţó ĉóṕý ţĥíš íţém.···············</translation>
+        </message>
+        <message>
+            <source>Choose a destination outside the folder you are copying.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé á đéšţíńáţíóń óúţšíđé ţĥé ƒóĺđéŕ ýóú áŕé ĉóṕýíńĝ.···················</translation>
+        </message>
+        <message>
+            <source>The destination folder changed. Copying stopped. Completed copies were kept.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń ƒóĺđéŕ ĉĥáńĝéđ. Ĉóṕýíńĝ šţóṕṕéđ. Ĉómṕĺéţéđ ĉóṕíéš ŵéŕé ķéṕţ.··························</translation>
+        </message>
+        <message>
+            <source>The source changed. Refresh the folder and try copying again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šóúŕĉé ĉĥáńĝéđ. Ŕéƒŕéšĥ ţĥé ƒóĺđéŕ áńđ ţŕý ĉóṕýíńĝ áĝáíń.·····················</translation>
+        </message>
+        <message>
+            <source>Copying cancelled. Completed copies were kept.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕýíńĝ ĉáńĉéĺĺéđ. Ĉómṕĺéţéđ ĉóṕíéš ŵéŕé ķéṕţ.················</translation>
+        </message>
+        <message>
+            <source>Copied. Some metadata could not be copied. Check the log.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕíéđ. Šómé méţáđáţá ĉóúĺđ ńóţ ƀé ĉóṕíéđ. Ĉĥéĉķ ţĥé ĺóĝ.···················</translation>
+        </message>
+        <message>
+            <source>Copied as ⁨%1⁩. Some metadata could not be copied. Check the log.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕíéđ áš ⁨%1⁩. Šómé méţáđáţá ĉóúĺđ ńóţ ƀé ĉóṕíéđ. Ĉĥéĉķ ţĥé ĺóĝ.······················</translation>
+        </message>
+        <message>
+            <source>Copied. Some extended attributes were lost. Check the log.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕíéđ. Šómé éẋţéńđéđ áţţŕíƀúţéš ŵéŕé ĺóšţ. Ĉĥéĉķ ţĥé ĺóĝ.····················</translation>
+        </message>
+        <message>
+            <source>Copied as ⁨%1⁩. Some extended attributes were lost. Check the log.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕíéđ áš ⁨%1⁩. Šómé éẋţéńđéđ áţţŕíƀúţéš ŵéŕé ĺóšţ. Ĉĥéĉķ ţĥé ĺóĝ.·······················</translation>
+        </message>
+        <message>
             <source>Check the regular expression and its complexity.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé ŕéĝúĺáŕ éẋṕŕéššíóń áńđ íţš ĉómṕĺéẋíţý.················</translation>
         </message>

@@ -17,6 +17,7 @@ cargo test --locked --offline -p hics-fm-vfs --doc
 python3 -B scripts/test-perf-gate.py
 python3 -B scripts/perf_gate.py --validate
 python3 -B scripts/test-check-test-suite.py
+python3 -B scripts/test-copy-messages.py
 bash scripts/check-deps-graph.sh
 cargo build --offline --locked -p hics-fm-cli
 python3 -B scripts/test-archive-reader.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"

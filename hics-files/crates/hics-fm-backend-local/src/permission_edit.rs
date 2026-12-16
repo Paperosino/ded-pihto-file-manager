@@ -326,7 +326,7 @@ mod tests {
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644))?;
         let change = change_for(&file, 0o640, true)?;
         assert_eq!(change.applied, 0o640);
-        assert!(!change.special_bits_cleared);
+        assert!(!change.special_bits_cleared, "ordinary chmod reported clearing special bits");
         assert_eq!(std::fs::metadata(&file)?.permissions().mode() & 0o7777, 0o640);
         Ok(())
     }
@@ -387,7 +387,8 @@ mod tests {
         std::os::unix::fs::symlink(&target, &link)?;
         let refused = change_for(&link, 0o600, false);
         assert!(
-            matches!(refused, Err(error) if matches!(error.downcast_ref::<VfsError>(), Some(VfsError::Unsupported { .. })))
+            matches!(refused, Err(error) if matches!(error.downcast_ref::<VfsError>(), Some(VfsError::Unsupported { .. }))),
+            "symlink chmod must return Unsupported"
         );
         assert_eq!(std::fs::metadata(&target)?.permissions().mode() & 0o7777, 0o644);
         Ok(())
@@ -407,7 +408,8 @@ mod tests {
         .map_err(io::Error::from)?;
         let refused = change_for(&fifo, 0o600, false);
         assert!(
-            matches!(refused, Err(error) if matches!(error.downcast_ref::<VfsError>(), Some(VfsError::Unsupported { .. })))
+            matches!(refused, Err(error) if matches!(error.downcast_ref::<VfsError>(), Some(VfsError::Unsupported { .. }))),
+            "FIFO chmod must return Unsupported"
         );
         let mode = std::fs::metadata(&fifo)?.permissions().mode() & 0o7777;
         assert_eq!(mode, 0o644, "the refused FIFO must be unchanged");
@@ -440,7 +442,10 @@ mod tests {
     #[test]
     fn a_missing_entry_fails() -> Result<(), Box<dyn std::error::Error>> {
         let root = tempfile::tempdir()?;
-        assert!(change_for(&root.path().join("absent.txt"), 0o600, false).is_err());
+        assert!(
+            change_for(&root.path().join("absent.txt"), 0o600, false).is_err(),
+            "chmod accepted absent.txt with mode 0600"
+        );
         Ok(())
     }
 
