@@ -1,4 +1,5 @@
 """Loopback-only WebDAV acceptance fixture. The client must trust a private test CA."""
+from fixture_checks import fixture_check
 import base64
 import hashlib
 import os
@@ -50,7 +51,7 @@ def test_tls(env, case, server_dir=None):
 
 
 def check_tls(stream, env):
-    assert stream.version() == ("TLSv1.2" if env["LANGUAGE"] == "ru" else "TLSv1.3")
+    fixture_check(stream.version(), '==', "TLSv1.2" if env["LANGUAGE"] == "ru" else "TLSv1.3")
     cipher = stream.cipher()[0]
     assert "GCM" in cipher or "CHACHA20" in cipher, cipher
 
@@ -79,13 +80,13 @@ def exercise(env, binary, case):
 
         def do_PROPFIND(self):
             request = self.rfile.read(int(self.headers['Content-Length']))
-            assert b'quota-available-bytes' in request and b'quota-used-bytes' in request
+            fixture_check(b'quota-available-bytes' in request and b'quota-used-bytes' in request)
             if self.headers.get('Authorization') != expected:
                 calls.append('denied')
                 self.respond(401)
                 return
-            assert self.headers['Depth'] == '1'
-            assert self.path in ('/docs/', '/docs/Notes/')
+            fixture_check(self.headers['Depth'], '==', '1')
+            fixture_check(self.path, 'in', ('/docs/', '/docs/Notes/'))
             if calls.count('/docs/') == 3:
                 calls.append('outage')
                 self.respond(503)
@@ -111,7 +112,7 @@ def exercise(env, binary, case):
 
         def do_GET(self):
             if self.path in pending:
-                assert self.headers.get('Authorization') == expected and fixed_length
+                fixture_check(self.headers.get('Authorization') == expected and fixed_length)
                 calls.append('verify-stage')
                 self.send_response(200)
                 self.send_header('ETag', '"staged"')
@@ -119,10 +120,10 @@ def exercise(env, binary, case):
                 self.end_headers()
                 self.wfile.write(pending[self.path])
                 return
-            assert self.headers.get('If-Match') == '"v1"'
+            fixture_check(self.headers.get('If-Match'), '==', '"v1"')
 
-            assert self.path == '/docs/Notes/read%20me.txt'
-            assert self.headers.get('Authorization') == expected
+            fixture_check(self.path, '==', '/docs/Notes/read%20me.txt')
+            fixture_check(self.headers.get('Authorization'), '==', expected)
             requested = self.headers.get('Range')
             body = files[self.path]
             if requested == 'bytes=0-0' and calls.count('offline') < 2:
@@ -147,7 +148,7 @@ def exercise(env, binary, case):
                 self.wfile.write(body[:1])
             elif requested in ('bytes=1-', 'bytes=0-0'):
                 offset = int(requested == 'bytes=1-')
-                assert offset == int(calls[-1] == 'probe')
+                fixture_check(offset, '==', int(calls[-1] == 'probe'))
                 calls.append('download')
                 self.send_response(206 if offset else 200)
                 if offset:
@@ -183,23 +184,23 @@ def exercise(env, binary, case):
                     self.respond(200, body)
 
         def do_LOCK(self):
-            assert self.path == '/docs/Notes/remote-copy.txt' and self.headers['Authorization'] == expected
-            assert self.headers['If-Match'] == '"v1"' and self.headers['Depth'] == '0'
-            assert b'<D:exclusive/>' in self.rfile.read(int(self.headers['Content-Length']))
+            fixture_check(self.path == '/docs/Notes/remote-copy.txt' and self.headers['Authorization'] == expected)
+            fixture_check(self.headers['If-Match'] == '"v1"' and self.headers['Depth'] == '0')
+            fixture_check(b'<D:exclusive/>', 'in', self.rfile.read(int(self.headers['Content-Length'])))
             calls.append('lock')
             self.send_response(200)
             self.send_header('Lock-Token', '<opaquelocktoken:test>')
             self.end_headers()
 
         def do_UNLOCK(self):
-            assert self.path == '/docs/Notes/remote-copy.txt' and self.headers['Authorization'] == expected
-            assert self.headers['Lock-Token'] == '<opaquelocktoken:test>'
+            fixture_check(self.path == '/docs/Notes/remote-copy.txt' and self.headers['Authorization'] == expected)
+            fixture_check(self.headers['Lock-Token'], '==', '<opaquelocktoken:test>')
             calls.append('unlock')
             self.respond(204)
 
         def do_OPTIONS(self):
             if self.path == '/docs/Notes/remote-copy.txt':
-                assert self.headers['Authorization'] == expected
+                fixture_check(self.headers['Authorization'], '==', expected)
                 calls.append('lock-options')
                 if fixed_length:
                     self.respond(405)
@@ -208,7 +209,7 @@ def exercise(env, binary, case):
                 self.send_header('DAV', '1, 2')
                 self.end_headers()
                 return
-            assert self.headers.get('Authorization') == expected and self.path == '/docs/Notes/'
+            fixture_check(self.headers.get('Authorization') == expected and self.path == '/docs/Notes/')
             calls.append('options')
             if fixed_length:
                 self.respond(405)
@@ -218,16 +219,16 @@ def exercise(env, binary, case):
             self.end_headers()
 
         def do_PUT(self):
-            assert self.headers.get('Authorization') == expected
+            fixture_check(self.headers.get('Authorization'), '==', expected)
             if self.path.endswith('/remote-copy.txt'):
-                assert self.headers.get('If-Match') == '"v1"'
-                assert self.headers.get('If') == (None if fixed_length else '(<opaquelocktoken:test>)')
-                assert files[self.path] == b'Hello from WebDAV'
+                fixture_check(self.headers.get('If-Match'), '==', '"v1"')
+                fixture_check(self.headers.get('If'), '==', None if fixed_length else '(<opaquelocktoken:test>)')
+                fixture_check(files[self.path], '==', b'Hello from WebDAV')
                 files[self.path] = self.rfile.read(int(self.headers['Content-Length']))
                 calls.append('replace')
                 self.respond(204)
                 return
-            assert self.headers['If-None-Match'] == '*' and self.path.startswith('/docs/Notes/.hics-')
+            fixture_check(self.headers['If-None-Match'] == '*' and self.path.startswith('/docs/Notes/.hics-'))
             if 'drop-upload' not in calls:
                 if fixed_length:
                     pending[self.path] = self.rfile.read(int(self.headers['Content-Length']))
@@ -235,17 +236,17 @@ def exercise(env, binary, case):
                 self.close_connection = True
                 return
             if fixed_length:
-                assert self.headers.get('Transfer-Encoding') is None
-                assert pending[self.path] == self.rfile.read(int(self.headers['Content-Length']))
+                fixture_check(self.headers.get('Transfer-Encoding'), 'is', None)
+                fixture_check(pending[self.path], '==', self.rfile.read(int(self.headers['Content-Length'])))
                 calls.append('put')
                 self.respond(412)
                 return
-            assert self.headers['Transfer-Encoding'] == 'chunked'
+            fixture_check(self.headers['Transfer-Encoding'], '==', 'chunked')
             data = bytearray()
             while True:
                 size = int(self.rfile.readline(), 16)
                 data.extend(self.rfile.read(size))
-                assert self.rfile.read(2) == b'\r\n'
+                fixture_check(self.rfile.read(2), '==', b'\r\n')
                 if not size:
                     break
             pending[self.path] = bytes(data)
@@ -253,43 +254,43 @@ def exercise(env, binary, case):
             self.respond(201)
 
         def do_DELETE(self):
-            assert self.headers.get('Authorization') == expected
+            fixture_check(self.headers.get('Authorization'), '==', expected)
             if self.path == '/docs/Notes/read%20me.txt':
-                assert self.headers.get('If-Match') == '"v1"'
+                fixture_check(self.headers.get('If-Match'), '==', '"v1"')
                 files[self.path] = b'changed independently'
                 calls.append('stale')
                 self.respond(423 if restart_first else 412)
                 return
-            assert self.path == '/docs/Notes/remote-copy.txt'
-            assert self.headers.get('If-Match') == '"v2"'
-            assert files.pop(self.path) == b'a.txt\x00\xff'
+            fixture_check(self.path, '==', '/docs/Notes/remote-copy.txt')
+            fixture_check(self.headers.get('If-Match'), '==', '"v2"')
+            fixture_check(files.pop(self.path), '==', b'a.txt\x00\xff')
             calls.append('delete')
             self.respond(204)
 
         def destination(self):
-            assert self.headers.get('Authorization') == expected and self.headers['Overwrite'] == 'F'
+            fixture_check(self.headers.get('Authorization') == expected and self.headers['Overwrite'] == 'F')
             url = urlsplit(self.headers['Destination'])
-            assert url.netloc == self.headers['Host'] and url.scheme == 'https'
-            assert url.path not in files
+            fixture_check(url.netloc == self.headers['Host'] and url.scheme == 'https')
+            fixture_check(url.path, 'not in', files)
             return url.path
 
         def do_MOVE(self):
-            assert self.headers.get('If-Match') == '"staged"'
+            fixture_check(self.headers.get('If-Match'), '==', '"staged"')
 
             files[self.destination()] = pending.pop(self.path)
             calls.append('move')
             self.respond(201)
 
         def do_COPY(self):
-            assert self.headers.get('If-Match') == '"v1"'
+            fixture_check(self.headers.get('If-Match'), '==', '"v1"')
 
             files[self.destination()] = files[self.path]
             calls.append('copy')
             self.respond(201)
 
         def do_MKCOL(self):
-            assert self.headers.get('Authorization') == expected and self.headers['If-None-Match'] == '*'
-            assert self.path == '/docs/Notes/folder'
+            fixture_check(self.headers.get('Authorization') == expected and self.headers['If-None-Match'] == '*')
+            fixture_check(self.path, '==', '/docs/Notes/folder')
             files[self.path + '/'] = None
             calls.append('mkdir')
             self.respond(201)
@@ -306,10 +307,10 @@ def exercise(env, binary, case):
         finally:
             http.shutdown()
             thread.join()
-    assert b'sample-only-42' not in run.stderr + run.stdout and expected.encode() not in run.stderr + run.stdout
+    fixture_check(b'sample-only-42' not in run.stderr + run.stdout and expected.encode() not in run.stderr + run.stdout)
     (case / 'dav.log').write_bytes(run.stderr)
     assert run.returncode == 0 and b'PASS: local DAV' in run.stderr, run.stderr[-1700:]
-    assert b'hics-fm-qml:' not in run.stderr
+    fixture_check(b'hics-fm-qml:', 'not in', run.stderr)
     from net_metrics import check_runtime
     check_runtime(run.stderr, case, 'davs')
     first, second = ('restart', 'resume') if restart_first else ('resume', 'restart')
@@ -321,9 +322,9 @@ def exercise(env, binary, case):
                      'copy', '/docs/Notes/', 'mkdir', '/docs/Notes/', 'options', 'drop-upload', 'put', *verify, 'move', '/docs/Notes/', 'lock-options', *replacement, '/docs/Notes/',
                      'delete', '/docs/Notes/', 'stale',
                      '/docs/', '/docs/', 'outage'], calls
-    assert not pending and files['/docs/Notes/a.txt'] == b'a.txt\x00\xff'
-    assert '/docs/Notes/remote-copy.txt' not in files
-    assert files['/docs/Notes/read%20me.txt'] == b'changed independently'
+    fixture_check(not pending and files['/docs/Notes/a.txt'] == b'a.txt\x00\xff')
+    fixture_check('/docs/Notes/remote-copy.txt', 'not in', files)
+    fixture_check(files['/docs/Notes/read%20me.txt'], '==', b'changed independently')
     downloaded = case / 'home/read me.txt'
-    assert hashlib.sha256(downloaded.read_bytes()).digest() == hashlib.sha256(b'Hello from WebDAV').digest()
+    fixture_check(hashlib.sha256(downloaded.read_bytes()).digest(), '==', hashlib.sha256(b'Hello from WebDAV').digest())
     downloaded.unlink()

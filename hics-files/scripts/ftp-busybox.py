@@ -1,5 +1,6 @@
 """Pass the real FTP client's control stream to a disposable BusyBox ftpd."""
 
+from fixture_checks import fixture_check
 import os
 import socket
 import socketserver
@@ -83,20 +84,20 @@ try:
             bridge.shutdown()
             thread.join()
         print(commands)
-        assert not set(commands).intersection({b"PORT", b"EPRT", b"REST", b"APPE"})
+        fixture_check(not set(commands).intersection({b"PORT", b"EPRT", b"REST", b"APPE"}))
         for op in [b"STOR", b"RETR", b"SIZE"]:
-            assert op in commands
+            fixture_check(op, 'in', commands)
             for i, cmd in enumerate(commands):
                 if cmd == op:
                     start = max(j for j in range(i) if commands[j] == b"USER")
-                    assert b"TYPE I" in commands[start:i]
+                    fixture_check(b"TYPE I", 'in', commands[start:i])
         files = docker("exec", cid, "ls", "/files").decode().splitlines()
         (uploaded,) = [f for f in files if f.endswith("-source.bin")]
-        assert (
+        fixture_check((
             docker("exec", cid, "cat", "/files/" + uploaded)
             == (root / "source").read_bytes()
-        )
-        assert (root / "test.txt").read_bytes() == b"hello\n"
+        ))
+        fixture_check((root / "test.txt").read_bytes(), '==', b"hello\n")
         print("PASS: BusyBox TYPE I, passive transfers and exact contents")
 finally:
     docker("rm", "-fv", cid)

@@ -1,4 +1,5 @@
 """Aggregate HICS_FM_NET_TRACE samples from stdin, without reading other log fields."""
+from fixture_checks import fixture_check
 import json
 import sys
 from collections import Counter
@@ -63,14 +64,14 @@ def acceptance(events):
     result = aggregate(events)
     for key, peak in result["peaks"].items():
         if key.startswith("net_cwnd/"):
-            assert 1 <= peak <= 64
+            fixture_check(1 <= peak <= 64)
         else:
-            assert peak <= 64
+            fixture_check(peak, '<=', 64)
     for key, bins in result["histograms"].items():
         if key.startswith("bridge_latency_us/"):
-            assert bins["20000000"] == bins["+Inf"]
+            fixture_check(bins["20000000"], '==', bins["+Inf"])
         if key.startswith("net_list_batches/"):
-            assert bins["10000"] == bins["+Inf"]
+            fixture_check(bins["10000"], '==', bins["+Inf"])
     return result
 
 
@@ -80,12 +81,12 @@ def check_leave(transcript, case, scheme):
     index, = [i for i, row in enumerate(rows) if row.get("op") == "leave"]
     before = [r for r in rows[:index] if r["scheme"] == scheme and "net_inflight" in r]
     after = [r for r in rows[index+1:] if r["scheme"] == scheme and "net_inflight" in r]
-    assert before[-1]["net_inflight"] == 1
+    fixture_check(before[-1]["net_inflight"], '==', 1)
     end, = after
-    assert end["net_inflight"] == 0 and end["kind"] == "cancelled"
+    fixture_check(end["net_inflight"] == 0 and end["kind"] == "cancelled")
     elapsed = end["at_us"] - rows[index]["at_us"]
     print(f"{scheme}: leave to zero in-flight in {elapsed} microseconds")
-    assert 0 <= elapsed <= 100000
+    fixture_check(0 <= elapsed <= 100000)
 
 
 def check_runtime(transcript, case, scheme):

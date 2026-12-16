@@ -1,4 +1,5 @@
 """Local mutual TLS, SPKI rotation and key permission acceptance."""
+from fixture_checks import fixture_check
 import hashlib
 import os
 import re
@@ -50,7 +51,7 @@ def exercise(root):
             pass
 
         def do_GET(self):
-            assert self.path.split("?")[0].rstrip("/") == "/fixture"
+            fixture_check(self.path.split("?")[0].rstrip("/"), '==', "/fixture")
             requests.append("s3")
             body = b"<ListBucketResult></ListBucketResult>"
             self.send_response(200)
@@ -59,7 +60,7 @@ def exercise(root):
             self.wfile.write(body)
 
         def do_PROPFIND(self):
-            assert self.connection.getpeercert()["subject"][0][0][1] == "client"
+            fixture_check(self.connection.getpeercert()["subject"][0][0][1], '==', "client")
             self.rfile.read(int(self.headers["Content-Length"]))
             requests.append(self.path)
             body = (b'<d:multistatus xmlns:d="DAV:"><d:response><d:href>/docs/</d:href>'
@@ -101,14 +102,14 @@ def exercise(root):
             if trace:
                 threads = [path.read_text() for path in root.glob(log.name + ".*")]
                 lines, = [data for data in threads if "execve(" in data]
-                assert any("connect(" in data for data in threads) or expected == "bad-key"
+                fixture_check(any("connect(" in data for data in threads) or expected == "bad-key")
                 if expected not in ("s3", "bad-key"):
-                    assert "connect(" in lines
+                    fixture_check("connect(", 'in', lines)
                 assert all(str(root / f) not in lines for f in ("ca.pem", "client.pem", "client.key", "hics-files/tls.toml")), expected
                 longest = max(float(x) for x in re.findall(r"<([0-9.]+)>", lines))
                 print(f"{expected} runtime max selected syscall {longest * 1000:.3f} ms")
-                assert longest <= .010
-            assert len(requests) == before + int(expected in ("ok", "s3"))
+                fixture_check(longest, '<=', .010)
+            fixture_check(len(requests), '==', before + int(expected in ("ok", "s3")))
 
         try:
             for file in ("client.pem", "client.key"):
@@ -126,7 +127,7 @@ def exercise(root):
         finally:
             server.shutdown()
             thread.join()
-    assert requests == ["/docs/", "/docs/", "s3"]
+    fixture_check(requests, '==', ["/docs/", "/docs/", "s3"])
     print("PASS: WebDAV mutual TLS, SPKI rotation and private files")
 
 

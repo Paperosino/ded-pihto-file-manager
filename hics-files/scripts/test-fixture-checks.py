@@ -1,10 +1,38 @@
 #!/usr/bin/env python3
 """Exercise failure paths without dumping filenames, config or file content."""
 import unittest
-from fixture_checks import expect_equal
+from fixture_checks import expect_equal, fixture_check
 
 
 class Diagnostics(unittest.TestCase):
+    def test_relation_keeps_input_and_evaluates_once(self):
+        values = iter([149, 151])
+        with self.assertRaises(AssertionError) as failure:
+            fixture_check(next(values), "<=", 137)
+        self.assertIn("invariant next(values)", str(failure.exception))
+        self.assertIn("expected <= 137, actual 149", str(failure.exception))
+        self.assertEqual(next(values), 151)
+
+    def test_private_predicate(self):
+        secret = b"do-not-log"
+        with self.assertRaises(AssertionError) as failure:
+            fixture_check(secret.startswith(b"not-for-log"))
+        message = str(failure.exception)
+        self.assertIn("secret=redacted", message)
+        self.assertIn("expected truthy, actual false", message)
+        self.assertNotIn("do-not-log", message)
+        self.assertNotIn("not-for-log", message)
+
+    def test_relations(self):
+        fixture_check(self, "is", self)
+        for relation in ("==", "<=", ">="):
+            fixture_check(1, relation, 1)
+        for relation in ("!=", "<", "is not"):
+            fixture_check(1, relation, 2)
+        fixture_check(2, ">", 1)
+        fixture_check(1, "in", [1])
+        fixture_check(1, "not in", [2])
+
     def test_equal_nested_data_passes(self):
         expect_equal([{"value": b"data"}], [{"value": b"data"}], case="inventory")
 

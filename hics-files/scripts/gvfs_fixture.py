@@ -1,5 +1,6 @@
 """Isolated GVfs SFTP fixture. Pin exactly the generated loopback host key."""
 
+from fixture_checks import fixture_check
 import os
 import subprocess
 import sys
@@ -33,15 +34,15 @@ def exercise(env, binary, private, case):
         check=False,
     )
     transcript = run.stdout + run.stderr
-    assert env["HICS_SFTP_PASSWORD"].encode() not in transcript
+    fixture_check(env["HICS_SFTP_PASSWORD"].encode(), 'not in', transcript)
     assert run.returncode == 0 and b"PASS: GVfs challenge and mount" in transcript, (
         transcript[-1600:]
     )
-    assert b"hics-fm-qml:" not in transcript
+    fixture_check(b"hics-fm-qml:", 'not in', transcript)
     for folder in ["config", "state", "data"]:
         for file in private[folder].rglob("*"):
             if file.is_file() and not file.is_symlink():
-                assert env["HICS_SFTP_PASSWORD"].encode() not in file.read_bytes()
+                fixture_check(env["HICS_SFTP_PASSWORD"].encode(), 'not in', file.read_bytes())
 
 
 def session():
@@ -63,7 +64,7 @@ def session():
                         dropped = True
                     else:
                         sys.stderr.buffer.write(line)
-                assert app.wait() == 0 and dropped
+                fixture_check(app.wait() == 0 and dropped)
         finally:
             if daemon.poll() is None:
                 daemon.terminate()

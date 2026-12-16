@@ -1,4 +1,5 @@
 """Private FTP and DAV reference services. No host mounts or external accounts."""
+from fixture_checks import fixture_check
 import os
 import secrets
 import subprocess
@@ -28,7 +29,7 @@ def dav(binary, root, env):
             self.wfile.write(payload)
 
         def do_PROPFIND(self):
-            assert self.path == prefix
+            fixture_check(self.path, '==', prefix)
             self.rfile.read(int(self.headers["Content-Length"]))
             rows = "".join(
                 f"<d:response><d:href>{prefix}{name}</d:href><d:propstat><d:prop>"
@@ -44,16 +45,16 @@ def dav(binary, root, env):
 
         def do_PUT(self):
             name = self.path.removeprefix(prefix)
-            assert name.startswith(".hics-") and name not in files
-            assert self.headers["If-None-Match"] == "*"
-            assert self.headers["Content-Length"] == "100000000"
+            fixture_check(name.startswith(".hics-") and name not in files)
+            fixture_check(self.headers["If-None-Match"], '==', "*")
+            fixture_check(self.headers["Content-Length"], '==', "100000000")
             files[name] = self.rfile.read(100000000)
             self.reply(201)
 
         def do_MOVE(self):
-            assert self.headers["Overwrite"] == "F"
-            assert self.headers["Destination"].endswith(prefix + "transfer.bin")
-            assert "transfer.bin" not in files
+            fixture_check(self.headers["Overwrite"], '==', "F")
+            fixture_check(self.headers["Destination"].endswith(prefix + "transfer.bin"))
+            fixture_check("transfer.bin", 'not in', files)
             files["transfer.bin"] = files.pop(self.path.removeprefix(prefix))
             self.reply(201)
 
@@ -70,7 +71,7 @@ def dav(binary, root, env):
                 env=dict(env, HICS_BENCH_PORT=str(server.server_port), SSL_CERT_FILE=str(ca)),
                 check=True, timeout=120,
             )
-            assert len(files["transfer.bin"]) == 100000000
+            fixture_check(len(files["transfer.bin"]), '==', 100000000)
         finally:
             server.shutdown()
             thread.join()

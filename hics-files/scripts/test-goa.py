@@ -1,4 +1,5 @@
 """Exercise expiry scheduling against an isolated GOA account without tokens."""
+from fixture_checks import fixture_check
 import os
 import subprocess
 import tempfile
@@ -32,7 +33,7 @@ def check(root):
     with subprocess.Popen(["dbus-daemon", "--nofork", "--config-file=" + str(config),
                            "--print-address=1"], stdout=subprocess.PIPE, env=env) as daemon:
         try:
-            assert daemon.stdout.readline().startswith(address.encode())
+            fixture_check(daemon.stdout.readline().startswith(address.encode()))
             bus = dbus.bus.BusConnection(address)
             service = dbus.service.BusName("org.gnome.OnlineAccounts", bus=bus)
             account = Account(service)
@@ -48,7 +49,7 @@ def check(root):
 
                 GLib.timeout_add(50, poll)
                 loop.run()
-            assert job.returncode == 0
+            fixture_check(job.returncode, '==', 0)
             start, refresh = account.calls
             assert 0.9 < refresh - start < 2.0, account.calls
             print(f"PASS: two tabs, one GOA recheck after {refresh-start:.3f}s for 61s validity")

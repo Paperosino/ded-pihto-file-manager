@@ -1,5 +1,6 @@
 """Read bounded pages from an actual gvfsd-localtest on a private session bus."""
 
+from fixture_checks import fixture_check
 import json
 import os
 import select
@@ -32,11 +33,11 @@ def recovery():
                     return json.loads(monitor.stdout.readline())
 
                 try:
-                    assert receive()["event"] == "snapshot"
+                    fixture_check(receive()["event"], '==', "snapshot")
                     start = time.monotonic()
                     daemon.kill()
                     daemon.wait(timeout=3)
-                    assert receive()["event"] == "BackendUnavailable"
+                    fixture_check(receive()["event"], '==', "BackendUnavailable")
                     event = receive()
                     elapsed = time.monotonic() - start
                     assert event["event"] == "snapshot" and 1 <= elapsed < 7, (
@@ -46,7 +47,7 @@ def recovery():
                     subprocess.run(
                         ["gio", "mount", "localtest:///"], timeout=5, check=True
                     )
-                    assert receive()["mounts"]
+                    fixture_check(receive()["mounts"])
                     print(
                         f"PASS tracker loss, recovery in {elapsed:.3f}s, subsequent mount"
                     )
@@ -75,21 +76,21 @@ def main():
     key = mounts[0]["id"]
     for full in [False, True]:
         pages = run("list", key, directory, *(["--full"] if full else []))
-        assert all(1 <= len(p["entries"]) <= 200 for p in pages)
+        fixture_check(all(1 <= len(p["entries"]) <= 200 for p in pages))
         rows = [e for p in pages for e in p["entries"]]
         by_name = {bytes(e["name_bytes"]): e for e in rows}
-        assert len(rows) == len(by_name) == 452
-        assert by_name[raw]["name"] is None
-        assert by_name[b"0"]["size"] == 7
-        assert (by_name[b"0"]["mode"] is not None) == full
-        assert by_name[b"0"]["modified"] is not None
-        assert by_name[b"link"]["kind"] == "Symlink"
-        assert {e["volume"] for e in rows} == {1}
+        fixture_check(len(rows) == len(by_name) == 452)
+        fixture_check(by_name[raw]["name"], 'is', None)
+        fixture_check(by_name[b"0"]["size"], '==', 7)
+        fixture_check(by_name[b"0"]["mode"] is not None, '==', full)
+        fixture_check(by_name[b"0"]["modified"], 'is not', None)
+        fixture_check(by_name[b"link"]["kind"], '==', "Symlink")
+        fixture_check({e["volume"] for e in rows}, '==', {1})
         print(
             f"PASS full={full} rows={len(rows)} largest={max(len(p['entries']) for p in pages)}"
         )
     (item,) = run("stat", key, directory / "0")
-    assert item["size"] == 7 and item["kind"] == "File" and item["volume"] == 1
+    fixture_check(item["size"] == 7 and item["kind"] == "File" and item["volume"] == 1)
     print("PASS explicit QueryInfo")
 
 

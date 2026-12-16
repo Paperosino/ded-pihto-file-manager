@@ -24,3 +24,58 @@ def expect_equal(actual, expected, *, case):
     """Operands are evaluated exactly once, including stream reads and stat calls."""
     if actual != expected:
         raise AssertionError(f"{case}: expected {describe(expected)}, actual {describe(actual)}")
+
+
+def _fixture_inputs(frame):
+    """Describe only names used by this check. Do not execute expressions again."""
+    import ast
+    import linecache
+    filename = frame.f_code.co_filename
+    line = frame.f_lineno
+    label = f"{Path(filename).name}:{line} {frame.f_code.co_name}"
+    try:
+        tree = ast.parse("".join(linecache.getlines(filename)))
+        call = next(n for n in ast.walk(tree) if isinstance(n, ast.Call)
+                    and isinstance(n.func, ast.Name) and n.func.id == "fixture_check"
+                    and n.lineno <= line <= n.end_lineno)
+    except (SyntaxError, StopIteration, OSError):
+        return label
+    names = sorted({n.id for n in ast.walk(call) if isinstance(n, ast.Name)
+                    and isinstance(n.ctx, ast.Load) and n.id in frame.f_locals})
+    inputs = []
+    for key in names[:8]:
+        value = frame.f_locals[key]
+        if any(part in key.lower() for part in ("password", "key", "secret", "token", "pin")):
+            summary = "redacted"
+        elif type(value) in (bool, int, float, type(None)):
+            summary = str(value)
+        elif type(value) in (str, bytes, list, tuple, dict, set, frozenset):
+            summary = f"{type(value).__name__}[{len(value)}]"
+        else:
+            summary = type(value).__name__
+        inputs.append(f"{key}={summary}")
+    # Make the predicate identifiable without copying fixture literals to logs.
+    for node in ast.walk(call):
+        if isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes)):
+            node.value = "<literal>"
+    invariant = ast.unparse(call.args[0])[:200]
+    return f"{label} invariant {invariant} input ({', '.join(inputs)})"
+
+
+def fixture_check(actual, relation=None, expected=True):
+    """A fixture invariant that still runs under python -O. No second read or stat."""
+    import operator
+    import sys
+    if relation is None:
+        if actual:
+            return
+        detail = "expected truthy, actual false"
+    else:
+        matches = {"==": operator.eq, "!=": operator.ne, ">": operator.gt,
+                   ">=": operator.ge, "<": operator.lt, "<=": operator.le,
+                   "is": operator.is_, "is not": operator.is_not,
+                   "in": lambda a, b: a in b, "not in": lambda a, b: a not in b}
+        if matches[relation](actual, expected):
+            return
+        detail = f"expected {relation} {describe(expected)}, actual {describe(actual)}"
+    raise AssertionError(f"{_fixture_inputs(sys._getframe(1))}: {detail}")

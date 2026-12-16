@@ -1,4 +1,5 @@
 """Audit local Rust lint exceptions, including conditional exceptions."""
+from fixture_checks import fixture_check
 import re
 from pathlib import Path
 
@@ -20,10 +21,10 @@ def problems(source):
 def main():
     for attr in ["#[allow(dead_code)]", "#![allow(\n dead_code\n)]",
                  '#[cfg_attr(feature="a", allow(dead_code))]']:
-        assert list(problems(attr))
-        assert list(problems("// waiver\n" + attr))
-        assert not list(problems("// waiver #12\n" + attr))
-        assert not list(problems(attr + " // platform ABI"))
+        fixture_check(list(problems(attr)))
+        fixture_check(list(problems("// waiver\n" + attr)))
+        fixture_check(not list(problems("// waiver #12\n" + attr)))
+        fixture_check(not list(problems(attr + " // platform ABI")))
     errors = []
     for path in sorted(Path("crates").rglob("*.rs")):
         text = path.read_text()

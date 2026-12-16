@@ -1,5 +1,6 @@
 """Exercise the real client against disposable DAV servers through loopback TLS."""
 
+from fixture_checks import fixture_check
 import base64
 import http.client
 import os
@@ -102,7 +103,7 @@ try:
                     self.rfile.readline()
                     return
                 yield self.rfile.read(size)
-                assert self.rfile.read(2) == b"\r\n"
+                fixture_check(self.rfile.read(2), '==', b"\r\n")
 
         def forward(self):
             upstream = http.client.HTTPConnection("127.0.0.1", local, timeout=25)
@@ -123,9 +124,9 @@ try:
                     "PUT",
                     "DELETE",
                 ):
-                    assert app == "nextcloud" and self.headers.get(
+                    fixture_check(app == "nextcloud" and self.headers.get(
                         "If-Match", ""
-                    ).startswith('"')
+                    ).startswith('"'))
                     conflicts.append(self.command)
                     self.send_response(412)
                     self.send_header("Content-Length", "0")
@@ -139,7 +140,7 @@ try:
                 if self.command == "PUT":
                     attempts[self.path] = attempts.get(self.path, 0) + 1
                     if app == "apache" and not generic_drop:
-                        assert chunked and self.headers["If-None-Match"] == "*"
+                        fixture_check(chunked and self.headers["If-None-Match"] == "*")
                         next(payload)
                         generic_drop.append(self.path)
                         self.close_connection = True
@@ -174,11 +175,11 @@ try:
                     puts.append((self.path, chunked))
                 data = response.read()
                 if lose_reply:
-                    assert response.status == 201
+                    fixture_check(response.status, '==', 201)
                     self.close_connection = True
                     return
                 if self.command == "DELETE":
-                    assert response.status in (200, 204)
+                    fixture_check(response.status, 'in', (200, 204))
                     cleaned.append(self.path)
                     if len(sessions) == 5:
                         (case / '.cleaned').touch()
@@ -230,17 +231,17 @@ try:
             thread.join()
         if app == "nextcloud":
             assert len(sessions) == 5 and cleaned == sessions[-2:], (sessions, cleaned)
-            assert conflicts == ["PUT", "DELETE"]
+            fixture_check(conflicts, '==', ["PUT", "DELETE"])
             for i, session in enumerate(sessions):
-                assert attempts[session + "/00001"] == 1
-                assert attempts[session + "/00002"] == (2 if i in (1, 2) else 1)
-            assert request("GET", "/docs/cancelled.bin")[0] == 404
-            assert request("GET", "/docs/rejected.bin")[0] == 404
+                fixture_check(attempts[session + "/00001"], '==', 1)
+                fixture_check(attempts[session + "/00002"], '==', 2 if i in (1, 2) else 1)
+            fixture_check(request("GET", "/docs/cancelled.bin")[0], '==', 404)
+            fixture_check(request("GET", "/docs/rejected.bin")[0], '==', 404)
             for name in ["result", "interrupted", "lost-ack"]:
                 code, body = request("GET", "/docs/" + name + ".bin")
-                assert code == 200 and body == (case / "source").read_bytes()
+                fixture_check(code == 200 and body == (case / "source").read_bytes())
         else:
             assert generic_drop and len(puts) == 1 and puts[0][1], puts
-            assert attempts[generic_drop[0]] == 2
+            fixture_check(attempts[generic_drop[0]], '==', 2)
 finally:
     docker("rm", "-fv", cid)

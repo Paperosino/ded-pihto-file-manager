@@ -82,9 +82,11 @@ if gui:
     command = subprocess.check_output(
         ["ps", "-ww", "-p", str(os.getpid()), "-o", "args="]
     )
-    assert os.environ["HICS_PROTOCOL_FIXTURE"].encode() not in command
+    if not (os.environ['HICS_PROTOCOL_FIXTURE'].encode() not in command):
+        raise AssertionError("SMB os.environ['HICS_PROTOCOL_FIXTURE'].encode() not in command expected true, actual false")
     embedded = Path(os.environ["HICS_SMB_WORKER_SOURCE"])
-    assert embedded.read_text() == sys.argv[4]
+    if not (embedded.read_text() == sys.argv[4]):
+        raise AssertionError('SMB embedded.read_text() == sys.argv[4] expected true, actual false')
     runpy.run_path(str(embedded), run_name="__main__")
     sys.exit(0)
 main = runpy.run_path(worker)["run"]
@@ -105,7 +107,8 @@ if mode == "edited":
             ShareAccess=0,
         )
         try:
-            assert conn.write(handle, b"Z", 0) == 1
+            if not (conn.write(handle, b'Z', 0) == 1):
+                raise AssertionError("SMB conn.write(handle, b'Z', 0) == 1 expected true, actual false")
         finally:
             conn.close(handle)
         return original(conn, path, *args)
@@ -114,15 +117,19 @@ if mode == "edited":
         result = main()
 else:
     result = main()
-assert len(handles) == 1
-assert events.count(Commands.SMB2_FLUSH) == 1
-assert events.index(Commands.SMB2_FLUSH) < events.index("ack")
+if not (len(handles) == 1):
+    raise AssertionError('SMB len(handles) == 1 expected true, actual false')
+if not (events.count(Commands.SMB2_FLUSH) == 1):
+    raise AssertionError('SMB events.count(Commands.SMB2_FLUSH) == 1 expected true, actual false')
+if not (events.index(Commands.SMB2_FLUSH) < events.index('ack')):
+    raise AssertionError("SMB events.index(Commands.SMB2_FLUSH) < events.index('ack') expected true, actual false")
 if Commands.SMB2_WRITE in events:
-    assert max(
-        i for i, op in enumerate(events) if op == Commands.SMB2_WRITE
-    ) < events.index(Commands.SMB2_FLUSH)
+    if not (max((i for i, op in enumerate(events) if op == Commands.SMB2_WRITE)) < events.index(Commands.SMB2_FLUSH)):
+        raise AssertionError('SMB max((i for i, op in enumerate(events) if op == Commands.SMB2_WRITE)) < events.index(Commands.SMB2_FLUSH) expected true, actual false')
 if mode in ("normal", "empty", "short"):
-    assert events.index("ack") < events.index(Commands.SMB2_CLOSE)
+    if not (events.index('ack') < events.index(Commands.SMB2_CLOSE)):
+        raise AssertionError("SMB events.index('ack') < events.index(Commands.SMB2_CLOSE) expected true, actual false")
 if mode in ("flush", "after", "edited"):
-    assert "cut" in events
+    if not ('cut' in events):
+        raise AssertionError("SMB 'cut' in events expected true, actual false")
 print(result or "published")

@@ -1,4 +1,5 @@
 """Temporary Secret Service for GUI acceptance. Never use the desktop session bus."""
+from fixture_checks import fixture_check
 import contextlib
 import os
 import secrets
@@ -20,7 +21,7 @@ def isolated(env, case):
     with subprocess.Popen(['dbus-daemon', '--nofork', '--config-file=' + str(config),
                            '--print-address=1'], stdout=subprocess.PIPE, env=env) as daemon:
         try:
-            assert daemon.stdout.readline().startswith(address.encode())
+            fixture_check(daemon.stdout.readline().startswith(address.encode()))
             with subprocess.Popen(['gnome-keyring-daemon', '--foreground', '--unlock',
                                    '--components=secrets', '--control-directory', control],
                                   env=env, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
@@ -30,7 +31,7 @@ def isolated(env, case):
                     keyring.stdin.close()
                     subprocess.run(['gdbus', 'wait', '--session', '--timeout', '6',
                                     'org.freedesktop.secrets'], env=env, check=True, timeout=8)
-                    assert keyring.poll() is None
+                    fixture_check(keyring.poll(), 'is', None)
                     yield
                 finally:
                     keyring.terminate()
