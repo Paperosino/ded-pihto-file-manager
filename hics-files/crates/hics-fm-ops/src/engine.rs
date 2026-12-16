@@ -18,6 +18,8 @@ use std::{
 };
 use tokio::sync::{Mutex, Semaphore};
 mod move_undo;
+mod storage;
+pub use storage::{StorageAttempt, StorageOutcome};
 #[path = "retirement.rs"]
 mod retirement;
 use move_undo::MoveMode;
@@ -1105,7 +1107,8 @@ impl OperationEngine {
                             && source.inode == target.inode
                     })
                 },
-                MutationKind::Mkdir
+                MutationKind::Storage
+                | MutationKind::Mkdir
                 | MutationKind::CreateFile
                 | MutationKind::DeletePermanent
                 | MutationKind::DirectoryMetadata => false,

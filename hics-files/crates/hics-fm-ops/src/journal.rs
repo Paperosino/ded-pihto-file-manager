@@ -83,6 +83,8 @@ pub enum MutationKind {
     DeletePermanent,
     /// In-place user annotation. Never grants an inverse or removal capability.
     UserMetadata,
+    /// Remote request, with a closed action label instead of a local path.
+    Storage,
     /// In-place mode change.
     Permissions,
     /// Grouped two-phase rename, valid only with the version-three streamed header.
@@ -112,6 +114,22 @@ pub enum MutationKind {
     CopyFileUnsafe,
 }
 
+pub(crate) fn storage_action(action: &str) -> bool {
+    matches!(
+        action,
+        "upload"
+            | "copy"
+            | "replace"
+            | "rename"
+            | "renameReplace"
+            | "delete"
+            | "folder"
+            | "download"
+            | "importJpeg"
+            | "sendCamera"
+    )
+}
+
 impl MutationKind {
     /// Whether a completed operation of this kind may be assumed whole (REQ-OPS-950).
     ///
@@ -130,6 +148,7 @@ impl MutationKind {
             MutationKind::RestoreTrash => "restore-trash",
             MutationKind::Permissions => "permissions",
             MutationKind::UserMetadata => "user-metadata",
+            MutationKind::Storage => "storage",
             MutationKind::DeletePermanent => "delete-permanent-irreversible",
             MutationKind::BatchRename => "batch-rename",
             MutationKind::CopySymlink => "copy-symlink",
@@ -406,6 +425,7 @@ pub struct Journal {
     states: BTreeMap<OpId, State>,
     last_steps: BTreeMap<OpId, u64>,
     pending_annotations: BTreeMap<OpId, ObjectIdentity>,
+    pending_storage: std::collections::BTreeSet<OpId>,
     tail_offset: Option<usize>,
     poisoned: bool,
     read_only: bool,
@@ -521,6 +541,7 @@ impl Journal {
             states: BTreeMap::new(),
             last_steps: BTreeMap::new(),
             pending_annotations: BTreeMap::new(),
+            pending_storage: std::collections::BTreeSet::new(),
             tail_offset: None,
             poisoned: false,
             read_only: !write_access,
@@ -1200,8 +1221,10 @@ impl Journal {
                 if self.states.len() >= self.limits.operations {
                     return Err(JournalError::Capacity);
                 }
-                if !matches!(kind, MutationKind::Mkdir | MutationKind::CreateFile)
-                    != source.is_some()
+                if !matches!(
+                    kind,
+                    MutationKind::Mkdir | MutationKind::CreateFile | MutationKind::Storage
+                ) != source.is_some()
                 {
                     return Err(JournalError::Invalid("source/kind mismatch"));
                 }
@@ -1299,7 +1322,13 @@ impl Journal {
                 if let Some(source) = source {
                     uri(source)?;
                 }
-                uri(target)?;
+                if *kind == MutationKind::Storage {
+                    if observed.is_some() || !storage_action(target) {
+                        return Err(JournalError::Invalid("invalid storage intent"));
+                    }
+                } else {
+                    uri(target)?;
+                }
             },
             EventKind::Reviewed => {
                 if !self.unresolved().any(|id| id == event.op) {
@@ -1311,6 +1340,28 @@ impl Journal {
             kind => {
                 if self.state(event.op) != Some(State::Pending) {
                     return Err(JournalError::Invalid("event outside pending operation"));
+                }
+                if self.pending_storage.contains(&event.op) {
+                    let applied = self.last_steps.contains_key(&event.op);
+                    match kind {
+                        EventKind::StepDone {
+                            observed: None,
+                            step: 0,
+                            created: None,
+                            tmp: None,
+                            unsafe_direct: false,
+                        } if !applied => {},
+                        EventKind::Commit { items: 1, bytes: 0, warnings: None } if applied => {},
+                        EventKind::Abort { reason }
+                            if !applied
+                                && matches!(
+                                    reason.as_str(),
+                                    "storage.unconfirmed"
+                                        | "storage.cancelled_unconfirmed"
+                                        | "storage.timeout_unconfirmed"
+                                ) => {},
+                        _ => return Err(JournalError::Invalid("invalid storage transition")),
+                    }
                 }
                 if let Some(expected) = self.pending_annotations.get(&event.op) {
                     let applied = self.last_steps.contains_key(&event.op);
@@ -1372,11 +1423,14 @@ impl Journal {
             &event.kind
         {
             self.pending_annotations.insert(event.op, *id);
+        } else if matches!(&event.kind, EventKind::Begin { kind: MutationKind::Storage, .. }) {
+            self.pending_storage.insert(event.op);
         } else if matches!(
             event.kind,
             EventKind::Reviewed | EventKind::Commit { .. } | EventKind::Abort { .. }
         ) {
             self.pending_annotations.remove(&event.op);
+            self.pending_storage.remove(&event.op);
         }
         let state = match event.kind {
             EventKind::Begin { .. } | EventKind::BatchBegin { .. } => Some(State::Pending),

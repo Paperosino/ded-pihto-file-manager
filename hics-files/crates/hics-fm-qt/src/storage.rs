@@ -15,6 +15,7 @@ mod qobject {
         #[qproperty(QString, routes)]
         #[qproperty(QString, places)]
         #[qproperty(QString, devices)]
+        #[qproperty(bool, drive_unavailable, cxx_name = "driveUnavailable")]
         #[qproperty(QString, gvfs_rows, cxx_name = "gvfsRows")]
         #[qproperty(i32, mount_prompt, cxx_name = "mountPrompt")]
         #[qproperty(bool, waiting)]
@@ -84,6 +85,7 @@ pub struct StorageModelRust {
     routes: QString,
     places: QString,
     devices: QString,
+    drive_unavailable: bool,
     gvfs_rows: QString,
     gvfs_current: Option<String>,
     registry: CancellationToken,
@@ -251,6 +253,21 @@ impl qobject::StorageModel {
                     Task::Login(..)|Task::Camera(_)=>"list",
                     _=>"open",
                 }, browser.as_ref());
+            // Preparation, read-only bridges and previews are not mutations.
+            // Unknown actions fail closed in begin_storage before polling the protocol.
+            let mutation = match &task {
+                Task::SendCamera(_) => Some("sendCamera"),
+                Task::Transfer(action,..) if !action.starts_with("prepare-")
+                    && !matches!(action.as_str(),"external"|"bridge"|"releaseBridge") => Some(action.as_str()),
+                _ => None,
+            };
+            let admission = match mutation {
+                Some(action) => match crate::operations::engine().await {
+                    Ok(engine) => engine.begin_storage(action).await.map(Some),
+                    Err(error) => Err(error),
+                },
+                None => Ok(None),
+            };
             let seconds = if writing {300} else {30};
             let limit=Duration::from_secs(browser.as_ref().map_or(seconds, |b| b.operation_seconds(seconds)));
             // Keep a single heap allocation for the large, mutually exclusive
@@ -423,14 +440,38 @@ impl qobject::StorageModel {
             };
 
             let work = tokio::time::timeout(limit,hics_fm_storage::protocol::diagnosed(metric.observe(observed)));
-            let Some(outcome)=hics_fm_storage::metrics::until_leave(&token,work).await else {return;};
-            let (result,cause)=outcome.unwrap_or((Err(if writing && !download{"unconfirmed"}else{"timeout"}),None));
+            let (result,cause) = match admission {
+                Err(_) => {
+                    drop(work);
+                    (Err("storageJournal"),None)
+                },
+                Ok(attempt) => {
+                    use hics_fm_ops::StorageOutcome;
+                    let outcome=hics_fm_storage::metrics::until_leave(&token,work).await;
+                    let status=match &outcome {
+                        None => StorageOutcome::Cancelled,
+                        Some(Err(_)) => StorageOutcome::TimedOut,
+                        Some(Ok((Err(_),_))) => StorageOutcome::Unconfirmed,
+                        Some(Ok((Ok(_),_))) => StorageOutcome::Confirmed,
+                    };
+                    let recorded = match attempt {
+                        Some(intent) => intent.finish(status).await.is_ok(),
+                        None => true,
+                    };
+                    let Some(outcome)=outcome else {return;};
+                    if recorded {
+                        outcome.unwrap_or((Err(if writing && !download{"unconfirmed"}else{"timeout"}),None))
+                    } else {
+                        (Err("unconfirmed"),None)
+                    }
+                },
+            };
             let _=qt.queue(move |mut model|{ crate::require_gui_thread();
                 if token.is_cancelled(){return;}
                 model.as_mut().set_preliminary(QString::default());
                 model.as_mut().set_transfer_rate(QString::default());
-                if let Some(cause)=cause {
-                    model.as_mut().set_protocol_reason(QString::from(&cause.to_string()));
+                if let Some(hics_fm_vfs::VfsError::Protocol{scheme,reason})=cause {
+                    model.as_mut().set_protocol_reason(QString::from(&format!("{scheme} {reason}")));
                 }
                 if let Ok(value)=&result {
                     if let Some(path)=value["bridgePath"].as_str(){
@@ -596,10 +637,15 @@ impl qobject::StorageModel {
                                 .join(", ");
                             model.as_mut().set_holders(QString::from(&list));
                         }
-                        if let Some(code) = value["failure"].as_str() {
+                        // Local device discovery is independent of the remote session.
+                        // Preserve mounted shares when the system bus is unavailable.
+                        let drives_missing = value.get("rows").is_some()
+                            && value["failure"].as_str() == Some("unavailable");
+                        if let Some(code) = value["failure"].as_str().filter(|_| !drives_missing) {
                             model.as_mut().set_failure(QString::from(code));
                         }
                         if let Some(rows) = value.get("rows") {
+                            model.as_mut().set_drive_unavailable(drives_missing);
                             model.as_mut().set_devices(QString::from(&rows.to_string()));
                         }
                         model.as_mut().set_busy(false);
@@ -608,8 +654,8 @@ impl qobject::StorageModel {
                         }
                     },
                     Err(code) => {
-                        if let Some(cause)=cause {
-                            model.as_mut().set_protocol_reason(QString::from(&cause.to_string()));
+                        if let Some(hics_fm_vfs::VfsError::Protocol{scheme,reason})=cause {
+                            model.as_mut().set_protocol_reason(QString::from(&format!("{scheme} {reason}")));
                         }
                         model.as_mut().set_failure(QString::from(code));
                         model.set_busy(false);

@@ -4558,6 +4558,10 @@ Details: %2</source>
             <translation>Диск занят. Закройте открытые файлы и повторите попытку.</translation>
         </message>
         <message>
+            <source>Could not start the operation. Check the operation history and try again.</source>
+            <translation>Не удалось начать операцию. Проверьте историю операций и повторите попытку.</translation>
+        </message>
+        <message>
             <source>The system drive service is unavailable.</source>
             <translation>Системная служба дисков недоступна.</translation>
         </message>

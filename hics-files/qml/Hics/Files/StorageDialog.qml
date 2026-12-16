@@ -537,6 +537,7 @@ Dialog {
                 case "unsupported": return dialog.cameraListing ? qsTr("Read-only MTP import. Moving and renaming objects on the device are unavailable.") : address.text.trim().startsWith("smb://") && dialog.useNative ? qsTr("Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.") : qsTr("The GVfs provider for this protocol is unavailable.")
                 case "noBridge": return qsTr("Connected, but the GVfs file bridge is unavailable.")
                 case "connection": return qsTr("Could not connect. Check the address and sign in through the system.")
+                case "storageJournal": return qsTr("Could not start the operation. Check the operation history and try again.")
                 case "unavailable": return qsTr("The system drive service is unavailable.")
                 case "busy": return service.holders.length
                     //: %1 is diagnostic detail supplied by the operation or system service.
@@ -662,6 +663,15 @@ Dialog {
                     }
                 }
             }
+        }
+        Label {
+            objectName: "driveServiceWarning"
+            Layout.fillWidth: true
+            visible: !dialog.listing && !dialog.showNfs && service.driveUnavailable
+            text: qsTr("The system drive service is unavailable.")
+            color: Theme.error
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.AlertMessage
         }
         RowLayout {
             Layout.fillWidth: true
@@ -1119,7 +1129,7 @@ Dialog {
             spacing: Theme.spaceXS
             model: (service.devices.length ? JSON.parse(service.devices) : []).concat(service.gvfsRows.length ? JSON.parse(service.gvfsRows) : [])
             ScrollBar.vertical: ScrollBar {}
-            Label { anchors.centerIn: parent; visible: !volumes.count && !service.busy && !service.failure; text: qsTr("No drives or mounted shares found."); color: Theme.onSurfaceVariant; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
+            Label { anchors.centerIn: parent; visible: !volumes.count && !service.busy && !service.failure && !service.driveUnavailable; text: qsTr("No drives or mounted shares found."); color: Theme.onSurfaceVariant; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
             delegate: Rectangle {
                 id: volume
                 required property int index

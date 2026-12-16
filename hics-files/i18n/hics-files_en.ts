@@ -4517,6 +4517,10 @@ Details: %2</translation>
             <translation>The drive is busy. Close files on it and try again.</translation>
         </message>
         <message>
+            <source>Could not start the operation. Check the operation history and try again.</source>
+            <translation>Could not start the operation. Check the operation history and try again.</translation>
+        </message>
+        <message>
             <source>The system drive service is unavailable.</source>
             <translation>The system drive service is unavailable.</translation>
         </message>

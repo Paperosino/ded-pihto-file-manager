@@ -4558,6 +4558,10 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥé đŕíṽé íš ƀúšý. Ĉĺóšé ƒíĺéš óń íţ áńđ ţŕý áĝáíń.·················</translation>
         </message>
         <message>
+            <source>Could not start the operation. Check the operation history and try again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šţáŕţ ţĥé óṕéŕáţíóń. Ĉĥéĉķ ţĥé óṕéŕáţíóń ĥíšţóŕý áńđ ţŕý áĝáíń.·························</translation>
+        </message>
+        <message>
             <source>The system drive service is unavailable.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥé šýšţém đŕíṽé šéŕṽíĉé íš úńáṽáíĺáƀĺé.··············</translation>
         </message>

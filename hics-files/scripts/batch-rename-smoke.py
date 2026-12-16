@@ -13,6 +13,7 @@ import tomllib
 from pathlib import Path
 
 from fixture_inventory import inventory
+from storage_history import check_history
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, required=True)
@@ -164,6 +165,7 @@ try:
         final = inventory(home)
         assert final.pop(b'test.txt')[-1] == b'hello\n' and final == before
         result['status'] = 'passed'
+        check_history(journal, {'upload', 'download'})
         print('PASS: S3 paging, prefix, preview and download')
     elif a.flow == 'recent':
         xbel = private['data'] / 'recently-used.xbel'
@@ -222,10 +224,16 @@ try:
         expect_equal(final.pop(b'test.txt')[-1], b'hello\n', case=a.output.name)
         expect_equal(final, before, case=a.output.name)
         result['status'] = 'passed'
+        required = {'upload', 'download'}
+        if a.flow == 'smb':
+            required.update({'replace', 'delete', 'folder'})
+        check_history(journal, required)
         print('PASS: protocol transfer', a.flow)
     elif a.flow == 'dav':
         from dav_fixture import exercise
         exercise(env, binary, case)
+        count = check_history(journal, {'upload', 'download', 'folder', 'copy', 'replace', 'delete'})
+        print('PASS storage receipts:', count)
         expect_equal(inventory(home), before, case=a.output.name)
         result['status'] = 'passed'
         print('PASS: loopback HTTPS DAV authentication, navigation, preview and disconnect')

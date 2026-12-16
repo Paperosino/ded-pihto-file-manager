@@ -12053,7 +12053,7 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 153,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
     "Explicit allow_metadata_warnings permits only non-ACL xattr unsupported and exact SELinux/capability permission denial; fixed flags persist in validated Commit and appear in coherent report + actual CLI/Qt warning cards. ACL/data/other errors stay fatal, strict intent cannot silently lose metadata.",
@@ -12071,7 +12071,8 @@
     "hics-fm-cli/src/extract.rs. Separate journal IDs for staging and publication. A unified extraction ID is outstanding.",
     "hics-fm-cli/src/commands.rs. CLI reports the durable operation ID of each committed file, without a shared batch ID.",
     "docs/implementation/USER_METADATA_JOURNAL.md and crates/hics-fm-ops/src/metadata_edit.rs cover CLI annotation edits with one ULID, admission, identity, step and outcome.",
-    "MetadataRefusal in metadata_edit.rs classifies pre-publication errors without logging annotation contents. Uncertain changes remain open for review."
+    "MetadataRefusal in metadata_edit.rs classifies pre-publication errors without logging annotation contents. Uncertain changes remain open for review.",
+    "docs/implementation/STORAGE_HISTORY.md maps user file mutation entry points. Qt storage transfers and camera writes now require OperationEngine::begin_storage before polling. A durable ULID identifies command begin, confirmed step and commit or bounded unconfirmed abort. Interrupted attempts stay reviewable. Protocol parts remain backend-owned, without automatic inverse."
    ],
    "verification_evidence": [
     "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
@@ -12089,9 +12090,9 @@
     "scripts/test-headless-cli.py verifies a partial batch and four committed IDs against undo.jsonl. Cancellation latency not measured.",
     "scripts/tree-trash-smoke.py: 16 cases (ru narrow reduced and en standard, keyboard and context menu, files, links, directories and selected descendants). Frozen next row, focus, exact bytes and namespace, separate ULID begin/step/commit triples and three recorded anchors compared with lstat per published root.",
     "scripts/test-own-metadata.py journal lock, six malformed histories, SQLite failure and restart without replay. gui-smoke.py gui-reviewed verifies the metadata operation label in ru/en.",
-    "scripts/test-own-metadata.py injected EACCES, EOPNOTSUPP, ENODATA, ENOSPC, EROFS and EIO on fsetxattr. The CLI and journal agreed on op_id and the old comment was retained."
-   ],
-   "remaining": "Check correlation of start, errors, checkpoints and outcome across remaining storage, remote and interrupted operations."
+    "scripts/test-own-metadata.py injected EACCES, EOPNOTSUPP, ENODATA, ENOSPC, EROFS and EIO on fsetxattr. The CLI and journal agreed on op_id and the old comment was retained.",
+    "storage_journal integration tests cover all ten labels, interrupted replay, forbidden paths and failure classes. batch-rename-smoke.py with storage_history.py checks real WebDAV, FTP, FTPS, S3 and SMB command sequences in ru and en. CLI journal reopens all five en histories without warnings or pending records."
+   ]
   },
   {
    "id": "REQ-OPS-004",
@@ -12681,7 +12682,7 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 197,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "crates/hics-fm-ops/src/journal.rs: reservation-time retention for settled independent operations, locked replacement and replay; linked and recovery records protected",
     "hics-fm-ops/engine.rs: actual journaled mkdir/rename, reservations, bounded admission, owned completion and uncertain outcome",
@@ -12696,7 +12697,8 @@
     "Properties uses Mutation::Permissions for bit toggles, clearing special bits and octal edits. Begin records observed identity and old/requested modes. The local backend checks the held descriptor before chmod. StepDone records requested/applied modes after verification. This history is not a removal or an automatic inverse.",
     "hics-fm-cli/src/extract.rs. Journaled creation and rename of staging root only. No recursive Undo for extracted contents.",
     "hics-fm-cli/src/commands.rs. CLI copies, renames, same-mount moves and trash use the shared operation journal. No grouped Undo.",
-    "docs/implementation/USER_METADATA_JOURNAL.md and crates/hics-fm-ops/src/metadata_edit.rs cover CLI annotation edits with one ULID, admission, identity, step and outcome."
+    "docs/implementation/USER_METADATA_JOURNAL.md and crates/hics-fm-ops/src/metadata_edit.rs cover CLI annotation edits with one ULID, admission, identity, step and outcome.",
+    "docs/implementation/STORAGE_HISTORY.md maps user file mutation entry points. Qt storage transfers and camera writes now require OperationEngine::begin_storage before polling. A durable ULID identifies command begin, confirmed step and commit or bounded unconfirmed abort. Interrupted attempts stay reviewable. Protocol parts remain backend-owned, without automatic inverse."
    ],
    "verification_evidence": [
     "cargo test -p hics-fm-ops --locked: 7 focused tests PASS, reopen, torn commit prefixes, corruption, lock/perms, write and sync failure injection",
@@ -12711,9 +12713,9 @@
     "scripts/test-headless-cli.py verifies a partial batch and four committed IDs against undo.jsonl. Cancellation latency not measured.",
     "inherited_descriptor_does_not_extend_journal_ownership reproduced WouldBlock with a duplicated FD before the explicit owner unlock. The regression verifies both reader and writer handoff and protection of a subsequent writer.",
     "scripts/tree-trash-smoke.py: 16 cases (ru narrow reduced and en standard, keyboard and context menu, files, links, directories and selected descendants). Frozen next row, focus, exact bytes and namespace, separate ULID begin/step/commit triples and three recorded anchors compared with lstat per published root.",
-    "scripts/test-own-metadata.py journal lock, six malformed histories, SQLite failure and restart without replay. gui-smoke.py gui-reviewed verifies the metadata operation label in ru/en."
-   ],
-   "remaining": "Audit storage, remote and remaining mutation paths outside OperationEngine. CLI annotations are journaled for review without an automatic inverse."
+    "scripts/test-own-metadata.py journal lock, six malformed histories, SQLite failure and restart without replay. gui-smoke.py gui-reviewed verifies the metadata operation label in ru/en.",
+    "storage_journal integration tests cover all ten labels, interrupted replay, forbidden paths and failure classes. batch-rename-smoke.py with storage_history.py checks real WebDAV, FTP, FTPS, S3 and SMB command sequences in ru and en. CLI journal reopens all five en histories without warnings or pending records."
+   ]
   },
   {
    "id": "REQ-OPS-081",
@@ -13000,9 +13002,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1065,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "docs/implementation/STORAGE_HISTORY.md maps user file mutation entry points. Qt storage transfers and camera writes now require OperationEngine::begin_storage before polling. A durable ULID identifies command begin, confirmed step and commit or bounded unconfirmed abort. Interrupted attempts stay reviewable. Protocol parts remain backend-owned, without automatic inverse."
+   ],
+   "verification_evidence": [
+    "storage_journal integration tests cover all ten labels, interrupted replay, forbidden paths and failure classes. batch-rename-smoke.py with storage_history.py checks real WebDAV, FTP, FTPS, S3 and SMB command sequences in ru and en. CLI journal reopens all five en histories without warnings or pending records."
+   ]
   },
   {
    "id": "REQ-OPS-132",
