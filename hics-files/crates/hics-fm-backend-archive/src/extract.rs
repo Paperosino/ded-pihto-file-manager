@@ -301,6 +301,15 @@ impl Extraction {
                 ctx.check()?;
                 file.write_all(block)?;
             }
+            if let Some(seconds) = self.archive.records[index].modified {
+                use std::time::{Duration, UNIX_EPOCH};
+                let delta = Duration::from_secs(seconds.unsigned_abs());
+                file.set_modified(if seconds < 0 {
+                    UNIX_EPOCH - delta
+                } else {
+                    UNIX_EPOCH + delta
+                })?;
+            }
             file.sync_all()?;
             ctx.check()?;
             let actual = fs::statat(&parent, temporary.as_str(), fs::AtFlags::SYMLINK_NOFOLLOW)?;

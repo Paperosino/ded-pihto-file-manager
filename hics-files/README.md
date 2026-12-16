@@ -47,6 +47,8 @@ Qt 6.9, ядро Linux 6.18. Лицензия — GPL-3.0-or-later, постав
 
 Исходники находятся в `crates/`, QML — в `qml/Hics/Files/`.
 
+[Операции, поиск и сохранённые запросы без графической сессии](docs/implementation/HEADLESS_SEARCH.md) доступны через `hics-fm-cli`.
+
 Для [чтения ZIP и ZIP64](docs/implementation/ARCHIVE_READER.md) в CLI используйте команды `list`, `stat` и `read` с адресом `archive://`. Для распаковки в новую папку используйте `hics-fm-cli --op extract /path/data.zip --beside`.
 
 ```sh

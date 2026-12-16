@@ -11,13 +11,16 @@ static ISOLATE: AtomicBool = AtomicBool::new(false);
 const FLAG: &str = "--hics-document-text";
 const LIMIT: Duration = Duration::from_secs(2);
 
-/// Invoke once in the GUI executable, before creating the runtime.
+/// Invoke once in each search-capable executable, before creating the runtime.
 /// Returns the helper exit status only when invoked as a document child.
 pub fn document_process() -> Option<bool> {
     let mut args = std::env::args_os().skip(1);
     if args.next().is_none_or(|arg| arg != FLAG) {
         ISOLATE.store(true, Ordering::Release);
         return None;
+    }
+    if super::limit_index_heap().is_err() {
+        return Some(false);
     }
     let Some(ext) = args.next() else { return Some(false) };
     let Some(ext) = ext.to_str() else { return Some(false) };

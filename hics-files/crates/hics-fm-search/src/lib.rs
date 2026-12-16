@@ -3,6 +3,7 @@
 mod acceptance;
 mod background;
 mod recent;
+pub mod saved;
 pub use recent::{recent, recent_target};
 mod content;
 pub use background::maintain;
@@ -32,7 +33,7 @@ use tantivy::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 const MAX_ROWS: usize = hics_fm_core::DEFAULT_LIMIT;
 const MAX_DOCS: usize = 2_000_000;
-const VERSION: u64 = 8; // Cursor order now prioritises the Documents subtree.
+const VERSION: u64 = 9; // Indexed device/inode identity for both catalogs.
 struct Snapshot {
     index: Index,
     scan: Scan,
@@ -42,8 +43,9 @@ struct Snapshot {
     refreshed: usize,
     _guard: durable::IndexLock,
 }
-fn stamp(m: &fs::Metadata) -> (u64, i64, i64) {
-    (m.ino(), m.ctime(), m.ctime_nsec())
+type Stamp = (u64, u64, u64, i64, i64);
+fn stamp(m: &fs::Metadata) -> Stamp {
+    (m.dev(), m.ino(), m.len(), m.ctime(), m.ctime_nsec())
 }
 fn hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8] = b"0123456789abcdef";
@@ -482,6 +484,7 @@ fn run(
         let schema = snap.index.schema();
         let name = schema.get_field(if bytes.is_some() { "name_raw" } else { "name_ngram" })?;
         let path = schema.get_field("path_bytes")?;
+        let key = schema.get_field("file_key")?;
         let identity = schema.get_field(if full { "stamp" } else { "listing" })?;
         // Each search opens a fresh snapshot. follow() already watches for commits.
         // Per-query watcher threads otherwise outlive short queries and exhaust the data limit.
@@ -528,6 +531,8 @@ fn run(
             }
             let doc: TantivyDocument = searcher.doc(address)?;
             let bytes = doc.get_first(path).and_then(|v| v.as_bytes()).ok_or("missing path")?;
+            let stored_key =
+                doc.get_first(key).and_then(|v| v.as_bytes()).ok_or("missing file key")?;
             let p = Path::new(std::ffi::OsStr::from_bytes(bytes));
             if !p.starts_with(root) || (!full && !matches(p)?) {
                 continue;
@@ -536,7 +541,9 @@ fn run(
                 let stored =
                     doc.get_first(identity).and_then(|v| v.as_bytes()).ok_or("missing listing")?;
                 let listing: Listing = serde_json::from_slice(stored)?;
-                if visible(&root_fd, p.strip_prefix(root)?, &listing) {
+                if stored_key == durable::file_key(listing.device, listing.inode)
+                    && visible(&root_fd, p.strip_prefix(root)?, &listing)
+                {
                     rows.push((p.to_owned(), listing_hit(p, &listing)?));
                 } else {
                     scan.errors += 1;
@@ -545,20 +552,22 @@ fn run(
             }
             let stamp_bytes =
                 doc.get_first(identity).and_then(|v| v.as_bytes()).ok_or("missing stamp")?;
-            ranked.push((score, p.to_owned(), stamp_bytes.to_vec()));
+            ranked.push((score, p.to_owned(), stamp_bytes.to_vec(), stored_key.to_vec()));
         }
         // Rank before spending the 20-excerpt budget. Segment order must not
         // determine which equally relevant documents get a preview.
-        ranked.sort_by(|(a, p, _), (b, q, _)| {
+        ranked.sort_by(|(a, p, ..), (b, q, ..)| {
             b.total_cmp(a).then_with(|| result_key(p).cmp(&result_key(q)))
         });
-        for (_, path, expected) in ranked {
+        for (_, path, expected, key) in ranked {
             if cancel() {
                 return Err("cancelled".into());
             }
             let p = path.as_path();
             if let Ok(m) = p.symlink_metadata() {
-                if expected != serde_json::to_vec(&stamp(&m))? {
+                if key != durable::file_key(m.dev(), m.ino())
+                    || expected != serde_json::to_vec(&stamp(&m))?
+                {
                     scan.errors += 1;
                     continue;
                 }

@@ -1,6 +1,7 @@
 //! Local listing, metadata and explicit journal-review CLI.
 #![forbid(unsafe_code)]
 mod archive;
+mod commands;
 mod extract;
 #[cfg(feature = "gvfs")]
 mod gvfs;
@@ -19,25 +20,49 @@ use std::{
     process::ExitCode,
 };
 
+#[derive(Debug)]
+struct Usage(&'static str);
+impl std::fmt::Display for Usage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+impl Error for Usage {}
 fn main() -> ExitCode {
+    if let Some(ok) = hics_fm_search::document_process() {
+        return ExitCode::from(if ok { 0 } else { 3 });
+    }
     if let Err(release) = hics_fm_vfs::check_linux_release() {
         let _ = writeln!(
             io::stderr().lock(),
             "HICS Files requires Linux 6.18 or newer (uname -r: {release})"
         );
-        return ExitCode::FAILURE;
+        return ExitCode::from(3);
     }
     let mut op = env::args_os().skip(1);
-    if op.next().as_deref() == Some(std::ffi::OsStr::new("--op"))
-        && op.next().as_deref() == Some(std::ffi::OsStr::new("extract"))
-    {
-        return extract::run(op.collect());
+    if let Some(command) = op.next() {
+        if command == "--op"
+            || command == "--search"
+            || command == "--bench"
+            || command == "--saved"
+        {
+            return commands::run(command, op.collect());
+        }
     }
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             let _ = writeln!(io::stderr().lock(), "hics-fm-cli: {error}");
-            ExitCode::FAILURE
+            ExitCode::from(
+                if error.is::<Usage>()
+                    || error.is::<std::num::ParseIntError>()
+                    || error.is::<hics_fm_core::UriError>()
+                {
+                    2
+                } else {
+                    3
+                },
+            )
         },
     }
 }
@@ -52,7 +77,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         )?;
         writeln!(
             io::stdout().lock(),
-            "       hics-fm-cli --op extract SRC DST|--beside [--raw-names] [--confirm-ratio] [--json]\n       hics-fm-cli list|stat archive:///PATH.zip!/DIR/ [--hidden] [--json] [--encoding=cp866|cp1251] [--archive.max_chain_depth=2]\n       hics-fm-cli read archive:///PATH.zip!/FILE [--archive.max_chain_depth=2] [--archive.io_chunk_bytes=262144]"
+            "       hics-fm-cli --op copy|move SRC... DST [--dry-run] [--json]\n       hics-fm-cli --op rename SRC NEWNAME [--dry-run] [--json]\n       hics-fm-cli --op delete SRC... --trash [--dry-run] [--json]\n       hics-fm-cli --search QUERY --path DIR [--walk] [--json]\n       hics-fm-cli --saved list|add ID NAME QUERY DIR|export ID|import FILE|open ID|file FILE|remove ID\n       hics-fm-cli --bench archive ZIP [--iterations N] [--json]\n       hics-fm-cli --op extract SRC DST|--beside [--raw-names] [--confirm-ratio] [--json]\n       hics-fm-cli list|stat archive:///PATH.zip!/DIR/ [--hidden] [--json] [--encoding=cp866|cp1251] [--archive.max_chain_depth=2]\n       hics-fm-cli read archive:///PATH.zip!/FILE [--archive.max_chain_depth=2] [--archive.io_chunk_bytes=262144]"
         )?;
         #[cfg(feature = "gvfs")]
         writeln!(
@@ -72,11 +97,11 @@ fn run() -> Result<(), Box<dyn Error>> {
         return journal_command(args);
     }
     if command != "list" && command != "stat" && command != "read" {
-        return Err("unknown command; see --help".into());
+        return Err(crate::Usage("unknown command; see --help").into());
     }
-    let path = args.next().ok_or("missing path or archive URI")?;
+    let path = args.next().ok_or(crate::Usage("missing path or archive URI"))?;
     if command == "read" || path.as_bytes().starts_with(b"archive://") {
-        return archive::run(command.to_str().ok_or("invalid command")?, path, args);
+        return archive::run(command.to_str().ok_or(crate::Usage("invalid command"))?, path, args);
     }
     let mut json = false;
     let mut hidden = false;
@@ -88,11 +113,11 @@ fn run() -> Result<(), Box<dyn Error>> {
             Some("--hidden") if command == "list" => hidden = true,
             Some("--follow") if command == "stat" => follow = Follow::Follow,
             Some("--refresh") if command == "stat" => sync = StatSync::Refresh,
-            _ => return Err("unknown option".into()),
+            _ => return Err(crate::Usage("unknown option").into()),
         }
     }
     let uri = if path.as_bytes().starts_with(b"file://") {
-        Uri::parse(path.to_str().ok_or("URI must be valid UTF-8")?)?
+        Uri::parse(path.to_str().ok_or(crate::Usage("URI must be valid UTF-8"))?)?
     } else {
         Uri::from_absolute_bytes(path.as_bytes())?
     };
@@ -178,14 +203,14 @@ fn metadata_json(meta: &StatxLike, uri: &Uri) -> serde_json::Value {
 fn journal_command(
     mut args: impl Iterator<Item = std::ffi::OsString>,
 ) -> Result<(), Box<dyn Error>> {
-    let path = args.next().ok_or("missing absolute journal path")?;
+    let path = args.next().ok_or(crate::Usage("missing absolute journal path"))?;
     let mut json = false;
     let mut reviewed = None;
     while let Some(arg) = args.next() {
         match arg.to_str() {
             Some("--json") => json = true,
             Some("--ack-reviewed") if reviewed.is_none() => {
-                let id = args.next().ok_or("missing reviewed operation ID")?;
+                let id = args.next().ok_or(crate::Usage("missing reviewed operation ID"))?;
                 reviewed = Some(
                     hics_fm_ops::OpId::try_from(
                         id.into_string().map_err(|_| "operation ID must be UTF-8")?,
@@ -193,7 +218,7 @@ fn journal_command(
                     .map_err(|_| "invalid operation ID")?,
                 );
             },
-            _ => return Err("unknown or duplicate option".into()),
+            _ => return Err(crate::Usage("unknown or duplicate option").into()),
         }
     }
     let path = std::path::Path::new(&path);

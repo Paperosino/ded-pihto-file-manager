@@ -111,6 +111,24 @@ pub(super) struct Record {
     pub offset: u64,
     pub crc: u32,
     pub special: bool,
+    pub modified: Option<i64>,
+}
+// ZIP DOS dates are local wall time. A DST fold or gap is not a unique instant.
+fn dos_time(date: u16, time: u16) -> Option<i64> {
+    use chrono::{Local, TimeZone};
+    let date = u32::from(date);
+    let time = u32::from(time);
+    Local
+        .with_ymd_and_hms(
+            1980 + i32::try_from(date >> 9).ok()?,
+            (date >> 5) & 15,
+            date & 31,
+            time >> 11,
+            (time >> 5) & 63,
+            (time & 31) * 2,
+        )
+        .single()
+        .map(|instant| instant.timestamp())
 }
 fn extend(n: u32, extra: &mut &[u8]) -> Result<u64> {
     if n != u32::MAX {
@@ -136,12 +154,17 @@ fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
     let mut extra = &bytes[name_end..end];
     let mut zip64 = &[][..];
     let mut unicode = None;
+    let mut modified = None;
     while !extra.is_empty() {
         let tag = word(extra, 0)?;
         let n = usize::from(word(extra, 2)?);
         let value = extra.get(4..4 + n).ok_or(Error::Invalid("truncated extra field"))?;
         match tag {
             1 => zip64 = value,
+            0x5455 if value.first().is_some_and(|flags| flags & 1 != 0) => {
+                let stamp = i32::from_le_bytes(dword(value, 1)?.to_le_bytes());
+                modified = Some(i64::from(stamp));
+            },
             0x7075
                 if value.len() > 5 && value[0] == 1 && dword(value, 1)? == crc32fast::hash(raw) =>
             {
@@ -155,6 +178,9 @@ fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
             _ => {},
         }
         extra = &extra[4 + n..];
+    }
+    if modified.is_none() {
+        modified = dos_time(word(bytes, 14)?, word(bytes, 12)?);
     }
     let size = extend(dword(bytes, 24)?, &mut zip64)?;
     let compressed = extend(dword(bytes, 20)?, &mut zip64)?;
@@ -178,6 +204,7 @@ fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
             size,
             offset,
             special,
+            modified,
         },
         next,
     ))

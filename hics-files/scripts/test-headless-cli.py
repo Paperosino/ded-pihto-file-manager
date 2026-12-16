@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Real CLI, isolated state, no compositor or session bus."""
+import datetime
+import fcntl
+import shutil
+import time
+import tomllib
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+cli = Path(sys.argv[1]).resolve(strict=True)
+
+
+def call(*args, expected=0, zone="UTC"):
+    run = subprocess.run([cli, *args, "--json"], env=dict(env, TZ=zone),
+                         stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+    assert run.returncode == expected, (args, expected, run.returncode, run.stdout[-800:], run.stderr)
+    return [json.loads(line) for line in run.stdout.splitlines()]
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    env = {"HOME": tmp, "TMPDIR": tmp, "PATH": os.defpath, "LANG": "C.UTF-8"}
+    for sub in ("STATE", "CONFIG", "DATA", "CACHE"):
+        env["XDG_" + sub + "_HOME"] = str(root / sub)
+    src, dst = root / "src", root / "dst"
+    src.mkdir()
+    dst.mkdir()
+    first, second = src / "needle file", src / "second"
+    first.write_bytes(b"one")
+    second.write_bytes(b"two")
+    journal = root / "STATE/hics-fm/undo.jsonl"
+    call("--op", "copy", first, second, dst, "--dry-run")
+    duplicate = call("--op", "copy", first, first, dst, "--dry-run", expected=1)
+    assert duplicate[1]["target"] == (dst / first.name).as_uri()
+    call("--op", "move", src, src / "loop", "--dry-run", expected=3)
+    call("--op", "move", first, dst / "missing/sub", "--dry-run", expected=3)
+    assert not list(dst.iterdir()) and not journal.exists()
+    call("--op", "rename", first, "../escape", expected=2)
+    call("--op", "delete", second, expected=2)
+    call("--op", "copy", first, "relative", expected=2)
+    blocker = dst / second.name
+    blocker.symlink_to(first)
+    batch = call("--op", "copy", first, second, dst, expected=1)
+    assert batch[-1]["successful"] == batch[-1]["incomplete"] == 1, batch
+    assert [r["index"] for r in batch if r["event"] == "progress"] == [1, 2]
+    assert blocker.is_symlink() and first.read_bytes() == b"one"
+    copy = dst / first.name
+    assert copy.read_bytes() == first.read_bytes() and first.stat().st_ino != copy.stat().st_ino
+    call("--op", "copy", first, copy, expected=3)
+    renamed = dst / os.fsdecode(b"raw-\xff")
+    rename = call("--op", "rename", copy, renamed.name)
+    assert renamed.read_bytes() == b"one" and not copy.exists()
+    move = call("--op", "move", renamed, src)
+    moved = src / renamed.name
+    assert moved.read_bytes() == b"one" and not renamed.exists()
+    trash = call("--op", "delete", moved, "--trash")
+    assert not moved.exists() and (root / "DATA/Trash/files" / moved.name).read_bytes() == b"one"
+    history = [json.loads(row) for row in journal.read_text().splitlines()]
+    for rows in (batch, rename, move, trash):
+        op, = [r["op"] for r in rows if r["event"] == "committed"]
+        phases = [row["k"] for row in history if row["op"] == op]
+        assert len(op) == 26 and phases[0] == "op.begin" and phases[-1] == "op.commit", phases
+    print("PASS dry-run, all four exit codes, partial batch, symlink, raw bytes and shared journal")
+    for args, code in [((), 0), (("--walk",), 1)]:
+        result, = call("--search", "needle", "--path", src, *args, expected=code)
+        assert [r["uri"] for r in result["rows"]] == [first.as_uri()], result
+        assert result["partial"] == bool(code), result
+    print("PASS headless indexed and walk search")
+    sample = root / "times.zip"
+    with zipfile.ZipFile(sample, "w") as archive:
+        stamp = (2024, 1, 10, 4, 6, 8)
+        entry = zipfile.ZipInfo("utc", stamp)
+        entry.extra = struct.pack("<HHBi", 0x5455, 5, 1, -60)
+        archive.writestr(entry, b"a")
+        archive.writestr(zipfile.ZipInfo("local", stamp), b"b")
+        archive.writestr("implicit/child", b"c")
+    for zone, hours in [("UTC", 0), ("Asia/Tokyo", 9)]:
+        base = "archive://" + str(sample) + "!/"
+        rows, = call("list", base, zone=zone)
+        times = {row["name"]: row for row in rows}
+        expected = int(datetime.datetime(*stamp, tzinfo=datetime.timezone.utc).timestamp()) - hours*3600
+        assert times["implicit"]["mtime_display"] == "—" and times["implicit"]["mtime"] is None
+        assert times["utc"]["mtime"] == -60 and times["local"]["mtime"] == expected, rows
+        output = root / str(hours)
+        call("--op", "extract", sample, output, zone=zone)
+        assert (output / "local").stat().st_mtime == expected
+        assert (output / "utc").stat().st_mtime == -60
+    samples = call("--bench", "archive", sample, "--iterations", "3")
+    assert [r["iteration"] for r in samples] == [1, 2, 3] and all(r["entries"] == 3 for r in samples)
+    print("PASS ZIP mtime, unknown timestamps, two zones, extraction and benchmark")
+    index = root / "CACHE/hics-fm/index"
+    config = root / "CONFIG/hics-fm"
+    before = index.stat().st_mtime_ns
+    added, = call("--saved", "add", "find1", "Документы", "needle", src)
+    stored = config / "searches.toml"
+    original = stored.read_bytes()
+    assert tomllib.loads(original.decode())["search"] == [added]
+    assert stored.stat().st_mode & 0o077 == 0
+    call("--saved", "add", "find1", "Duplicate", "other", dst, expected=3)
+    assert original == stored.read_bytes()
+    portable = root / "needle.hicsquery"
+    portable.write_bytes(subprocess.check_output([cli, "--saved", "export", "find1"], env=env))
+    call("--saved", "remove", "find1")
+    assert call("--saved", "list") == [[]]
+    assert call("--saved", "import", portable) == [added]
+    assert call("--saved", "list") == [[added]] and index.stat().st_mtime_ns == before
+    for op, arg in [("file", portable), ("open", "find1")]:
+        result, = call("--saved", op, arg)
+        hit, = result["rows"]
+        assert hit["uri"] == first.as_uri()
+    call("--op", "copy", hit["uri"], root / "from-query")
+    assert (root / "from-query").read_bytes() == b"one"
+    portable.write_bytes(b"[[search]]\npassword = 'do-not-echo'")
+    assert "do-not-echo" not in str(call("--saved", "import", portable, expected=3))
+    assert call("--saved", "list") == [[added]]
+    print("PASS saved search round-trip, explicit open, real URI copy and malformed import")
+
+    (src / "broken.pdf").write_bytes(b"%PDF-1.7\nfindable\n%%EOF")
+    with zipfile.ZipFile(src / "real.odt", "w") as archive:
+        archive.writestr("content.xml", "<text:p>findable</text:p>")
+    text, = call("--search", "content:findable", "--path", src)
+    assert [row["name"] for row in text["rows"]] == ["real.odt"], text
+    print("PASS document helper with corrupt PDF beside valid ODT")
+    fd = os.open(index, os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        shutil.rmtree(index / "catalog-v3")
+        start = time.monotonic()
+        result, = call("--saved", "open", "find1", expected=1)
+        elapsed = time.monotonic() - start
+        assert result["indexUnavailable"] and result["partial"] and not result["indexed"]
+        assert result["rows"][0]["uri"] == first.as_uri() and elapsed < .2, (result, elapsed)
+    finally:
+        os.close(fd)
+    restored, = call("--saved", "open", "find1")
+    assert restored["indexed"] and not restored["partial"]
+    private = src / "private"
+    private.mkdir()
+    (private / ".hics-noindex").touch()
+    (private / "needle").touch()
+    result, = call("--saved", "open", "find1")
+    assert [r["uri"] for r in result["rows"]] == [first.as_uri()], result
+    assert (index / "catalog-v3").exists() and (index / "text-v3").exists()
+    (config / "config.toml").write_text("version = 1\n[search.index]\nenabled = false\n")
+    result, = call("--saved", "open", "find1", expected=1)
+    assert result["partial"] and not list(index.iterdir()), result
+    print("PASS locked rebuild, automatic recovery, directory opt-out and global purge")

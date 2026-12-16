@@ -1,0 +1,366 @@
+//! Headless adapters. The operation engine owns all filesystem mutations.
+use super::extract::{absolute, emit, journal};
+use hics_fm_backend_archive::{Address, Archive};
+use hics_fm_backend_local::LocalBackend;
+use hics_fm_core::{DirGeneration, Uri};
+use hics_fm_ops::{Limits, Mutation, OperationEngine, OperationError};
+use hics_fm_vfs::{CopyFileOptions, EntryKind, Follow, OpContext, StatSync, VfsBackend, VfsError};
+use serde_json::json;
+use std::{
+    ffi::{OsStr, OsString},
+    os::unix::ffi::OsStrExt,
+    path::Path,
+    process::ExitCode,
+    sync::Arc,
+    time::Instant,
+};
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
+enum Job {
+    Reported,
+    Search(Uri, String, bool),
+    Bench(Uri, u16),
+    Files { kind: String, sources: Vec<Uri>, dst: Option<Uri>, dry: bool },
+}
+
+fn path(uri: &Uri) -> &Path {
+    Path::new(OsStr::from_bytes(uri.local_bytes()))
+}
+fn parse(cmd: OsString, mut args: Vec<OsString>) -> Result<Job> {
+    args.retain(|a| a != "--json");
+    if cmd == "--search" {
+        let walk = args.last().is_some_and(|a| a == "--walk");
+        if walk {
+            args.pop();
+        }
+        if args.len() != 3 || args[1] != "--path" {
+            return Err("expected QUERY --path DIRECTORY [--walk]".into());
+        }
+        let query = args[0]
+            .to_str()
+            .filter(|s| !s.trim().is_empty())
+            .ok_or("expected nonempty UTF-8 query")?;
+        return Ok(Job::Search(absolute(&args[2])?, query.to_owned(), walk));
+    }
+    if cmd == "--bench" {
+        let n = match args.as_slice() {
+            [_, _] => 1,
+            [_, _, flag, count] if flag == "--iterations" => {
+                count.to_str().ok_or("invalid count")?.parse()?
+            },
+            _ => return Err("expected archive ZIP [--iterations N]".into()),
+        };
+        if args[0] != "archive" || !(1..=1000).contains(&n) {
+            return Err("expected archive with 1 to 1000 iterations".into());
+        }
+        return Ok(Job::Bench(absolute(&args[1])?, n));
+    }
+    let kind = args.first().and_then(|a| a.to_str()).ok_or("missing operation")?.to_owned();
+    let dry = args.iter().any(|a| a == "--dry-run");
+    let trash = args.iter().any(|a| a == "--trash");
+    if trash != (kind == "delete") {
+        return Err("delete requires --trash".into());
+    }
+    let mut operands: Vec<_> =
+        args.into_iter().skip(1).filter(|a| a != "--dry-run" && a != "--trash").collect();
+    let dst = match kind.as_str() {
+        "copy" | "move" if operands.len() >= 2 => {
+            Some(absolute(&operands.pop().ok_or("missing destination")?)?)
+        },
+        "rename" if operands.len() == 2 => {
+            let name = operands.pop().ok_or("missing name")?;
+            if name.as_bytes().starts_with(b"--") {
+                return Err("ambiguous option as name".into());
+            }
+            let src = absolute(&operands[0])?;
+            Some(absolute(path(&src).parent().ok_or("root")?.as_os_str())?.join(name.as_bytes())?)
+        },
+        "delete" if !operands.is_empty() => None,
+        _ => return Err("unknown operation or wrong argument count".into()),
+    };
+    let sources = operands.iter().map(|p| absolute(p)).collect::<Result<Vec<_>>>()?;
+    if sources.iter().any(|u| path(u).file_name().is_none()) {
+        return Err("cannot operate on root".into());
+    }
+    Ok(Job::Files { kind, sources, dst, dry })
+}
+
+async fn prepare(
+    kind: &str,
+    source: Uri,
+    dst: Option<&Uri>,
+    multiple: bool,
+    ctx: &OpContext,
+) -> Result<Mutation> {
+    let stat = LocalBackend.stat(&source, Follow::NoFollow, StatSync::Refresh, ctx.child()).await?;
+    let expected = stat.local_identity.ok_or("source identity unavailable")?;
+    let Some(dst) = dst else {
+        return Ok(Mutation::Trash { source, expected });
+    };
+    let container =
+        match LocalBackend.stat(dst, Follow::NoFollow, StatSync::Refresh, ctx.child()).await {
+            Ok(s) if s.kind == EntryKind::Directory && kind != "rename" => true,
+            Ok(_) => return Err("destination exists".into()),
+            Err(VfsError::NotFound { .. }) if !multiple => false,
+            Err(e) => return Err(e.into()),
+        };
+    let target = if container {
+        dst.join(path(&source).file_name().ok_or("missing leaf")?.as_bytes())?
+    } else {
+        dst.clone()
+    };
+    if container {
+        match LocalBackend.stat(&target, Follow::NoFollow, StatSync::Refresh, ctx.child()).await {
+            Err(VfsError::NotFound { .. }) => {},
+            Err(e) => return Err(e.into()),
+            Ok(_) => return Err("destination exists".into()),
+        }
+    }
+    let parent = absolute(path(&target).parent().ok_or("missing parent")?.as_os_str())?;
+    let directory = super::extract::identity(&parent, ctx).await?;
+    if kind != "copy" {
+        if (directory.device_major, directory.device_minor)
+            != (expected.device_major, expected.device_minor)
+            || directory.mount_id.zip(expected.mount_id).is_some_and(|(a, b)| a != b)
+        {
+            return Err("cross-mount move requires recovery support".into());
+        }
+        if stat.kind == EntryKind::Directory && path(&target).starts_with(path(&source)) {
+            return Err("cannot move a directory into itself".into());
+        }
+        return Ok(Mutation::Rename { source, target, expected_source: Some(expected) });
+    }
+    if stat.kind != EntryKind::File {
+        return Err("copy requires a regular file".into());
+    }
+    let mut options = CopyFileOptions::private_data();
+    options.expected_source = Some(expected);
+    options.expected_target_parent = Some(directory);
+    options.preserve_mode = true;
+    options.preserve_times = true;
+    options.preserve_xattrs = true;
+    options.preserve_acl = true;
+    options.strict_durability = true;
+    Ok(Mutation::CopyFile { source, target, options })
+}
+
+async fn files(
+    kind: String,
+    sources: Vec<Uri>,
+    dst: Option<Uri>,
+    dry: bool,
+    ctx: &OpContext,
+    changed: &mut bool,
+) -> Result<u8> {
+    let total = sources.len();
+    let mut plans = Vec::with_capacity(total);
+    let mut claimed = std::collections::BTreeSet::new();
+    for source in sources {
+        ctx.check()?;
+        let plan = prepare(&kind, source.clone(), dst.as_ref(), total > 1, ctx).await;
+        let plan = plan.and_then(|m| {
+            let destination = match &m {
+                Mutation::CopyFile { target, .. } | Mutation::Rename { target, .. } => target,
+                Mutation::Trash { source, .. } => source,
+                _ => return Err("unexpected mutation".into()),
+            };
+            if !claimed.insert(path(destination).to_path_buf()) {
+                return Err("duplicate batch destination".into());
+            }
+            Ok(m)
+        });
+        plans.push((source, plan));
+    }
+    let engine = if dry || plans.iter().all(|(_, p)| p.is_err()) {
+        None
+    } else {
+        Some(OperationEngine::open(journal()?, Arc::new(LocalBackend), Limits::default()).await?)
+    };
+    let mut done = 0usize;
+    for (index, (source, plan)) in plans.into_iter().enumerate() {
+        ctx.check()?;
+        emit(json!({"event":"progress","index":index+1,"total":total,"source":source.as_str()}))?;
+        let mutation = match plan {
+            Ok(m) => m,
+            Err(e) => {
+                emit(json!({"event":"refused","reason":e.to_string()}))?;
+                continue;
+            },
+        };
+        if let Some(engine) = &engine {
+            match engine.execute(mutation, ctx.child()).await {
+                Ok(receipt) => {
+                    *changed = true;
+                    emit(
+                        json!({"event":"committed","op":receipt.op.to_string(),"target":receipt.target.as_str(),"bytes":receipt.copied.map(|r|r.logical_bytes)}),
+                    )?;
+                },
+                Err(OperationError::Uncertain { op, detail }) => {
+                    *changed = true;
+                    emit(json!({"event":"uncertain","op":op.to_string(),"reason":detail}))?;
+                    break;
+                },
+                Err(e) => {
+                    emit(json!({"event":"refused","reason":e.to_string()}))?;
+                    continue;
+                },
+            }
+        } else {
+            let destination = match &mutation {
+                Mutation::CopyFile { target, .. } | Mutation::Rename { target, .. } => {
+                    Some(target.as_str())
+                },
+                _ => None,
+            };
+            emit(json!({"event":"planned","source":source.as_str(),"target":destination}))?;
+        }
+        done += 1;
+    }
+    let status = if done == total {
+        0
+    } else if done > 0 || *changed {
+        1
+    } else {
+        3
+    };
+    emit(
+        json!({"event":"result","status":status,"dry_run":dry,"successful":done,"incomplete":total-done}),
+    )?;
+    Ok(status)
+}
+
+async fn execute(job: Job, ctx: OpContext, changed: &mut bool) -> Result<u8> {
+    match job {
+        Job::Reported => {},
+        Job::Files { kind, sources, dst, dry } => {
+            return files(kind, sources, dst, dry, &ctx, changed).await;
+        },
+        Job::Search(root, query, walk) => {
+            let result = tokio::task::spawn_blocking(move || {
+                let result =
+                    hics_fm_search::search(root.as_str(), &query, walk, || ctx.check().is_err())?;
+                ctx.check()?;
+                Ok::<_, Box<dyn std::error::Error + Send + Sync>>(result)
+            })
+            .await??;
+            let report: serde_json::Value = serde_json::from_str(&result)?;
+            let partial = report["partial"] == true
+                || report["needsIndex"] == true
+                || report["cleanupFailed"] == true;
+            emit(report)?;
+            return Ok(u8::from(partial));
+        },
+        Job::Bench(src, n) => {
+            tokio::task::spawn_blocking(move||->Result<()>{
+                for i in 1..=n{
+                    ctx.check()?;
+                    let address=Address::parse(&format!("archive://{}!/",&src.as_str()["file://".len()..]),2)?;
+                    let start=Instant::now();
+                    let archive=Archive::open(address)?;
+                    let open=start.elapsed();
+                    let start=Instant::now();
+                    let entries=archive.list()?;
+                    let list=start.elapsed();
+                    emit(json!({"event":"sample","iteration":i,"entries":entries.len(),"open_us":open.as_micros(),"list_us":list.as_micros()}))?;
+                }
+                Ok(())
+            }).await??;
+        },
+    }
+    Ok(0)
+}
+
+pub(super) fn run(command: OsString, mut args: Vec<OsString>) -> ExitCode {
+    if command == "--op" && args.first().is_some_and(|s| s == "extract") {
+        return super::extract::run(args.split_off(1));
+    }
+    let job = if command == "--saved" {
+        match saved(args) {
+            Ok(job) => job,
+            Err(e) => {
+                let _ = emit(json!({"event":"failed","reason":e.to_string()}));
+                return ExitCode::from(if e.is::<crate::Usage>() { 2 } else { 3 });
+            },
+        }
+    } else {
+        match parse(command, args) {
+            Ok(job) => job,
+            Err(e) => {
+                let _ = emit(json!({"event":"usage","reason":e.to_string()}));
+                return ExitCode::from(2);
+            },
+        }
+    };
+    let mut changed = false;
+    let result = (|| -> Result<u8> {
+        if matches!(job, Job::Search(..)) {
+            hics_fm_search::limit_index_heap()?;
+        }
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        rt.block_on(async {
+            let ctx = OpContext::new(DirGeneration(1));
+            let token = ctx.cancellation.clone();
+            let work = execute(job, ctx, &mut changed);
+            tokio::pin!(work);
+            tokio::select! {
+                result=&mut work=>result,
+                _=tokio::signal::ctrl_c()=>{token.cancel();work.await}
+            }
+        })
+    })();
+    match result {
+        Ok(code) => ExitCode::from(code),
+        Err(e) => {
+            let _ = emit(json!({"event":"failed","reason":e.to_string()}));
+            ExitCode::from(if changed { 1 } else { 3 })
+        },
+    }
+}
+
+fn saved(args: Vec<OsString>) -> Result<Job> {
+    use hics_fm_search::saved::{self, SavedSearch};
+    use std::io::{self, Write};
+    let args = args
+        .iter()
+        .filter(|a| *a != "--json")
+        .map(|a| a.to_str().ok_or("expected UTF-8"))
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let find = |id: &str| -> Result<SavedSearch> {
+        saved::list()?.into_iter().find(|r| r.id == id).ok_or_else(|| "unknown search".into())
+    };
+    match args.as_slice() {
+        ["list"] => emit(json!(saved::list()?))?,
+        ["export", id] => io::stdout().lock().write_all(find(id)?.export().as_bytes())?,
+        ["remove", id] => {
+            saved::update(id, None)?;
+            emit(json!({"removed":id}))?;
+        },
+        ["add", id, name, query, root] => {
+            let row = SavedSearch {
+                id: id.to_string(),
+                name: name.to_string(),
+                query: query.to_string(),
+                scope: format!("subtree:{root}"),
+                icon: "folder-search".into(),
+                show_in_places: false,
+            };
+            saved::update(id, Some(&row))?;
+            emit(json!(row))?;
+        },
+        ["import", file] if Path::new(file).is_absolute() => {
+            let row = saved::portable(Path::new(file))?;
+            saved::update(&row.id, Some(&row))?;
+            emit(json!(row))?;
+        },
+        ["open", id] => {
+            let row = find(id)?;
+            return Ok(Job::Search(row.location()?, row.query, false));
+        },
+        ["file", file] if Path::new(file).is_absolute() => {
+            let row = saved::portable(Path::new(file))?;
+            return Ok(Job::Search(row.location()?, row.query, false));
+        },
+        _ => return Err(crate::Usage("invalid saved search arguments").into()),
+    }
+    Ok(Job::Reported)
+}

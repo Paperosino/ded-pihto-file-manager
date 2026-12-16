@@ -1584,6 +1584,7 @@ dependencies = [
 name = "hics-fm-backend-archive"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "crc32fast",
  "encoding_rs",
  "flate2",
@@ -1625,11 +1626,13 @@ dependencies = [
 name = "hics-fm-cli"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "hics-fm-backend-archive",
  "hics-fm-backend-gvfs",
  "hics-fm-backend-local",
  "hics-fm-core",
  "hics-fm-ops",
+ "hics-fm-search",
  "hics-fm-vfs",
  "rustix 1.1.2",
  "serde_json",

@@ -705,36 +705,52 @@
    "source": "docs/spec/24-api-for-hics.md",
    "line": 266,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-cli/src/commands.rs and extract.rs. OperationEngine handles copy, same-mount move, rename, trash and staging/publication of ZIP directories."
+   ],
+   "verification_evidence": [
+    "scripts/test-headless-cli.py. Matched the operation IDs and terminal journal events to actual filesystem changes. ZIP stages covered by scripts/test-archive-extract.py. See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-API-051",
    "source": "docs/spec/24-api-for-hics.md",
    "line": 267,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-cli/src/commands.rs and extract.rs. 0 success, 1 incomplete or uncertain, 2 misuse, 3 failure."
+   ],
+   "verification_evidence": [
+    "scripts/test-headless-cli.py. Success, partial batch with a symlink conflict, invalid rename and occupied destination. Walk-only search is explicitly partial. See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-API-052",
    "source": "docs/spec/24-api-for-hics.md",
    "line": 268,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-cli/src/commands.rs and extract.rs. JSON lines expose source index, total, committed target and ID, refusals and final counts."
+   ],
+   "verification_evidence": [
+    "scripts/test-headless-cli.py. Parsed the progress and final counters for two inputs and checked file bytes and journal IDs. See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-API-053",
    "source": "docs/spec/24-api-for-hics.md",
    "line": 269,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-cli/src/commands.rs and extract.rs. Commands for operations, local index/walk and ZIP benchmark run without a graphical application."
+   ],
+   "verification_evidence": [
+    "scripts/test-headless-cli.py. Isolated environment excludes display variables and session bus for all three command families. See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-API-054",
@@ -1292,9 +1308,13 @@
    "source": "docs/spec/16-archives.md",
    "line": 479,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-backend-archive/src. Each decode owns a private snapshot capped at 64 MiB with no reusable decompression cache. Extraction drops each member before decoding the next."
+   ],
+   "verification_evidence": [
+    "scripts/test-archive-sequential.py checked 12 identical 8 MiB entries. Read volume covered every compressed payload, peak child RSS 27716 KiB, 12 SHA-256 matches. See docs/implementation/ARCHIVE_READER.md."
+   ]
   },
   {
    "id": "REQ-ARCV-020",
@@ -1546,9 +1566,13 @@
    "source": "docs/spec/16-archives.md",
    "line": 875,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-backend-archive/src. index.rs reads signed 0x5455 mtime before local DOS wall time. extract.rs sets ordinary file mtime before sync."
+   ],
+   "verification_evidence": [
+    "scripts/test-headless-cli.py checked UTC and Asia/Tokyo, negative timestamp and local DOS time on disk. See docs/implementation/ARCHIVE_READER.md."
+   ]
   },
   {
    "id": "REQ-ARCV-042",
@@ -1787,18 +1811,26 @@
    "source": "docs/spec/16-archives.md",
    "line": 1210,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-backend-archive/src. Archive::list measured separately from open in --bench archive."
+   ],
+   "verification_evidence": [
+    "scripts/bench-archive-cli.py release, 10000 entries in each of five cold-file trials. Largest listing 8.875 ms. See docs/implementation/ARCHIVE_READER.md."
+   ]
   },
   {
    "id": "REQ-ARCV-067",
    "source": "docs/spec/16-archives.md",
    "line": 1211,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-backend-archive/src. Archive::open measured separately on ZIP central directory with 10000 entries."
+   ],
+   "verification_evidence": [
+    "scripts/bench-archive-cli.py release, five trials with fincore verifying zero pages resident before each open. Maximum 9.235 ms. See docs/implementation/ARCHIVE_READER.md."
+   ]
   },
   {
    "id": "REQ-ARCV-068",
@@ -11831,7 +11863,8 @@
     "OperationEngine::copy_tree executes validated TreePlan through MkdirChecked/CopyFile/CopySymlink/Hardlink/DirectoryMetadata; ancestry and parent/source guards before each step, no-clobber, completed receipts retained on failure. Backend only; GUI and grouped durable lifecycle not connected. See TREE_COPY.md.",
     "COPY_UI.md: CopyJob now preflights bounded directory TreePlans, executes them through shared copy_tree, and copies literal symlinks. Shared no-clobber/keep-both naming retries tree root only before any successful step. Partial completedSteps retained in reports with refresh and explicit partial text; typed DestinationInsideSource has Russian UI message. Detailed tree live progress and grouped Undo/resume remain open.",
     "Qt model/mutations.rs sends confirmed Shift+Delete to OperationEngine::execute. DeletePermanent logs captured identity, same source and affected leaf, ULID, step without a created object, and terminal outcome. No move parents or inverse authority.",
-    "hics-fm-cli/src/extract.rs. Separate journal IDs for staging and publication. A unified extraction ID is outstanding."
+    "hics-fm-cli/src/extract.rs. Separate journal IDs for staging and publication. A unified extraction ID is outstanding.",
+    "hics-fm-cli/src/commands.rs. CLI reports the durable operation ID of each committed file, without a shared batch ID."
    ],
    "verification_evidence": [
     "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
@@ -11845,7 +11878,8 @@
     "218 workspace tests PASS; tree_execute three actual filesystem integrations cover nested/raw/symlink/hardlink/mode/journal reopen, self/existing/order/cancel refusal and partial outcomes on source replacement. Updated targeted tests PASS after validation budget refinement; no native crash/performance acceptance.",
     "221 workspace tests PASS; strict all-target Clippy and offline locked build checked. Actual QML COPY_TREE narrow/reduced-motion fixture copies injected captured external directory/link sources, verifies new hardlink group, literal symlinks, durable terminals and root no-clobber. 103-source legacy keep-both/report/restart/error-retry GUI regression PASS. Tree preview cap/search and report save/load tests PASS. Offscreen software renderer, not native platform/crash/performance acceptance.",
     "crates/hics-fm-ops/tests/permanent.rs covers substitution, journal capacity, cancellation, symlink, refused undo after restart and two incomplete journal prefixes. HICS_FM_SMOKE_TRASH checks the actual file and JSONL sequence.",
-    "scripts/test-archive-extract.py checks op.begin/op.commit and cancellation after first created event."
+    "scripts/test-archive-extract.py checks op.begin/op.commit and cancellation after first created event.",
+    "scripts/test-headless-cli.py verifies a partial batch and four committed IDs against undo.jsonl. Cancellation latency not measured."
    ],
    "remaining": "Local Copy To now supports regular files, prepared directory trees and literal symbolic links. Full grouped progress/report browsing/Undo/resume, merge/replace conflicts, separately selected hardlink groups, unreadable-file retained FD, special files, efficient shared ancestry policy, remote filesystem and native metadata/race/crash/power-loss/visual acceptance remain incomplete. Prior evidence describes earlier slices, not the current UI boundary."
   },
@@ -11859,13 +11893,15 @@
     "crates/hics-fm-backend-local/src/copy.rs + hics-fm-vfs/src/copy.rs: explicit single regular-file copy, O_TMPFILE/linkat no-clobber publication, reflink/CFR/sendfile/buffer chain, sparse extents, selected mode/times, strict durability result boundary. See docs/implementation/COPY.md.",
     "OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
     "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
-    "hics-fm-cli/src/extract.rs. SIGINT during ZIP writes preserves staging. No worst-case latency bound established."
+    "hics-fm-cli/src/extract.rs. SIGINT during ZIP writes preserves staging. No worst-case latency bound established.",
+    "hics-fm-cli/src/commands.rs. CLI forwards SIGINT cancellation to the shared operation context. No worst-case latency guarantee."
    ],
    "verification_evidence": [
     "87 workspace tests PASS; real-file copy integrations and deterministic cancellation/source-target-parent substitution tests; explicit sendfile/buffer tests. No hardware cancellation/performance/power-loss acceptance.",
     "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
     "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
-    "scripts/test-archive-extract.py checks op.begin/op.commit and cancellation after first created event."
+    "scripts/test-archive-extract.py checks op.begin/op.commit and cancellation after first created event.",
+    "scripts/test-headless-cli.py verifies a partial batch and four committed IDs against undo.jsonl. Cancellation latency not measured."
    ],
    "remaining": "Only mkdir/rename and single regular-file copy are journaled. Explicit limited xattr/SELinux-capability warning policy and durable CLI/GUI warning history now work; full user metadata default/security semantics, ACL degradation, owner/special bits/hardlinks, directory ACLs, copy/paste UI/clipboard, recursion, named-temp fallback, batch/priority/byte credits, live progress/conflicts/resume/Undo, rotation/retention, automatic recovery, large-history UI and native FS/power-loss/performance acceptance remain incomplete."
   },
@@ -12445,7 +12481,8 @@
     "Purge and empty_all now record each confirmed trash pair with a separate DeletePermanent ULID.",
     "Qt trash, restore and alternate restore now use OperationEngine. StepDone records the backend-selected collision name and optional inverse anchors.",
     "Properties uses Mutation::Permissions for bit toggles, clearing special bits and octal edits. Begin records observed identity and old/requested modes. The local backend checks the held descriptor before chmod. StepDone records requested/applied modes after verification. This history is not a removal or an automatic inverse.",
-    "hics-fm-cli/src/extract.rs. Journaled creation and rename of staging root only. No recursive Undo for extracted contents."
+    "hics-fm-cli/src/extract.rs. Journaled creation and rename of staging root only. No recursive Undo for extracted contents.",
+    "hics-fm-cli/src/commands.rs. CLI copies, renames, same-mount moves and trash use the shared operation journal. No grouped Undo."
    ],
    "verification_evidence": [
     "cargo test -p hics-fm-ops --locked: 7 focused tests PASS, reopen, torn commit prefixes, corruption, lock/perms, write and sync failure injection",
@@ -12456,7 +12493,8 @@
     "crates/hics-fm-ops/tests/permanent.rs covers substitution, journal capacity, cancellation, symlink, refused undo after restart and two incomplete journal prefixes. HICS_FM_SMOKE_TRASH checks the actual file and JSONL sequence.",
     "TRASH_AND_VIEW_ACCEPTANCE.md, permanent.rs and test-model-publication.sh cover restart, substitutions, Delete + Ctrl+Z and alternate restore.",
     "hics-fm-ops/tests/permissions.rs, hics-fm-vfs/tests/contracts.rs c47 and HICS_FM_SMOKE_PERMISSIONS check stale mode, replacement, cancellation, symlink, insufficient journal capacity, malformed replay, reopen and the on-disk 04755 → 04751 → 0751 → 0640 sequence.",
-    "scripts/test-archive-extract.py checks op.begin/op.commit and cancellation after first created event."
+    "scripts/test-archive-extract.py checks op.begin/op.commit and cancellation after first created event.",
+    "scripts/test-headless-cli.py verifies a partial batch and four committed IDs against undo.jsonl. Cancellation latency not measured."
    ],
    "remaining": "Check storage, remote and remaining metadata mutations outside OperationEngine. Mode edits through Properties are journaled."
   },
@@ -14603,9 +14641,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1237,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-search/src/saved.rs and CLI --saved. Bounded searches.toml under XDG_CONFIG_HOME/hics-fm with exclusive update and atomic publication."
+   ],
+   "verification_evidence": [
+    "scripts/test-headless-cli.py. Round-trip with Cyrillic name. Duplicate and malformed import leave previous entries intact. See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-064",
@@ -14851,18 +14893,26 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1493,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-search/src/durable.rs schema 9. Refresh replaces dirty-parent postings and deletes the single-link identity term before add. Multi-link entries retain aliases in other directories. Recheck whole-second ctime."
+   ],
+   "verification_evidence": [
+    "scripts/test-removal-guest.sh. Real ext4 reuse of inode 19, old name absent and new one visible on incremental refresh. Alias preservation tested separately in acceptance.rs. See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-086",
    "source": "docs/spec/09-search-and-index.md",
    "line": 1494,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-search/src/durable.rs schema 9. Nonblocking catalog lock with live name fallback while a writer holds its transaction."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-search/src/acceptance.rs. name_search_does_not_wait_for_pending_commit held an actual prepared commit while querying a one-file tree, verified hit and elapsed <200ms. This is a lock wait test, not a latency bound for large walks. See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-087",
@@ -14904,9 +14954,13 @@
    "source": "docs/spec/09-search-and-index.md",
    "line": 1498,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-search/src/durable.rs schema 9. Name searches use the bounded live walker when catalog ownership is unavailable."
+   ],
+   "verification_evidence": [
+    "scripts/test-headless-cli.py. Removed the name catalog under the writer lock, verified partial live result and automatic return to indexed results on release. See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-091",
@@ -14952,9 +15006,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1107,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-search/src/durable.rs schema 9. Tantivy indexes and stores the full dev/ino pair within each root. Separate path field and distinct hardlink names."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-search/src/acceptance.rs. inode_term_survives_bulk_rename_and_preserves_aliases verified 1000 renamed files, original identity term, hardlink and replacement. Previously FieldNotFound(file_key). See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-112",
@@ -15001,9 +15059,13 @@
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 989,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-search/src/durable.rs schema 9. Tantivy indexes and stores the full dev/ino pair within each root. Separate path field and distinct hardlink names."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-search/src/acceptance.rs. inode_term_survives_bulk_rename_and_preserves_aliases verified 1000 renamed files, original identity term, hardlink and replacement. Previously FieldNotFound(file_key). See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-SEARCH-212",
@@ -15032,9 +15094,13 @@
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 992,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-search/src/extractor.rs dispatches PDF and Office parsers in a child before runtime startup in both executables. 2s deadline, 96 MiB data cap and no core dumps."
+   ],
+   "verification_evidence": [
+    "scripts/test-headless-cli.py. Malformed PDF beside searchable ODT. strace confirmed child executions and RLIMIT_DATA. stalled_child_is_reaped_on_timeout_and_cancellation verifies termination. See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-SEC-001",
@@ -15547,18 +15613,26 @@
    "source": "docs/spec/20-security.md",
    "line": 201,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-search/src/lib.rs honors .hics-noindex and search.index.enabled in version 1 settings."
+   ],
+   "verification_evidence": [
+    "scripts/test-headless-cli.py. A private subtree did not add its matching row. Global opt-out removed indexes and reported fallback. See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-SEC-144",
    "source": "docs/spec/20-security.md",
    "line": 202,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-search/src/durable.rs purges owned name and content slots under exclusive lock, preserving unrelated files."
+   ],
+   "verification_evidence": [
+    "scripts/test-headless-cli.py. Built both indexes, disabled indexing and verified the private index directory had zero entries. See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-SEL-001",
@@ -18510,9 +18584,13 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 155,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-search/src/saved.rs and CLI --saved. Serializes name, raw query, subtree scope, ID, icon and sidebar preference."
+   ],
+   "verification_evidence": [
+    "scripts/test-headless-cli.py. Parsed persisted TOML and compared every field to the definition returned on add. See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-SRC-083",
@@ -18528,18 +18606,26 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 157,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-search/src/saved.rs and CLI --saved. Only explicit open or file starts a query. Startup, listing and import read no results."
+   ],
+   "verification_evidence": [
+    "scripts/test-headless-cli.py. List and import round-trip without index directory changes, explicit open returned the selected source. See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-SRC-085",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 158,
    "level": "MAY",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-search/src/saved.rs and CLI --saved. Export writes a single human-readable TOML record."
+   ],
+   "verification_evidence": [
+    "scripts/test-headless-cli.py. Export, remove, import and open a portable .hicsquery. See docs/implementation/HEADLESS_SEARCH.md."
+   ]
   },
   {
    "id": "REQ-SRC-101",

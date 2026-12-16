@@ -521,3 +521,82 @@ fn busy_index_walk_is_marked_partial_and_recovers() -> Result<()> {
     assert_eq!(restored["partial"], false, "fresh complete index clears fallback state");
     Ok(())
 }
+
+#[test]
+fn inode_term_survives_bulk_rename_and_preserves_aliases() -> Result<()> {
+    use tantivy::{Term, collector::Count};
+    let root = tempfile::tempdir()?;
+    let cache = tempfile::tempdir()?;
+    let dir = root.path();
+    for i in 0..1000 {
+        fs::write(dir.join(format!("oldneedle{i}")), b"file")?;
+    }
+    let observed = dir.join("oldneedle0").metadata()?;
+    let key = [observed.dev().to_be_bytes(), observed.ino().to_be_bytes()].concat();
+    let hits = || -> Result<usize> {
+        let idx = Index::open_in_dir(cache.path().join("catalog-v3"))?;
+        let field = idx.schema().get_field("file_key")?;
+        let term = TermQuery::new(Term::from_field_bytes(field, &key), IndexRecordOption::Basic);
+        Ok(idx.reader()?.searcher().search(&term, &Count)?)
+    };
+    let search = |s| query(dir, Some(cache.path()), s);
+    assert_eq!(
+        search("oldneedle")?["rows"].as_array().map(Vec::len),
+        Some(1000),
+        "initial 1000 names"
+    );
+    assert_eq!(hits()?, 1, "single initial document for observed dev/ino");
+    for i in 0..1000 {
+        fs::rename(dir.join(format!("oldneedle{i}")), dir.join(format!("newneedle{i}")))?;
+    }
+    let report = search("newneedle")?;
+    assert_eq!(report["rows"].as_array().map(Vec::len), Some(1000), "1000 new names after refresh");
+    assert_eq!(report["reused"], true, "rename refresh should reuse the catalog");
+    assert_eq!(search("oldneedle")?["rows"], json!([]), "no stale aliases after 1000 renames");
+    assert_eq!(hits()?, 1, "renamed file has one document for original key");
+    fs::hard_link(dir.join("newneedle0"), dir.join("aliasneedle"))?;
+    assert_eq!(
+        search("aliasneedle")?["rows"].as_array().map(Vec::len),
+        Some(1),
+        "hardlink is discoverable"
+    );
+    assert_eq!(hits()?, 2, "both distinct directory entries share the same identity term");
+    fs::remove_file(dir.join("newneedle0"))?;
+    fs::write(dir.join("newneedle0"), b"replacement")?;
+    let _report = search("needle")?;
+    assert_eq!(hits()?, 1, "replacement does not inherit the still-live original key");
+    Ok(())
+}
+
+#[test]
+fn name_search_does_not_wait_for_pending_commit() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let cache = tempfile::tempdir()?;
+    fs::write(dir.path().join("needle.txt"), b"data")?;
+    let _baseline = query(dir.path(), Some(cache.path()), "needle")?;
+    let guard = durable::exclusive(cache.path())?;
+    let index = Index::open_in_dir(cache.path().join("catalog-v3"))?;
+    let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
+    let commit = writer.prepare_commit()?;
+    let start = Instant::now();
+    let answer: Json = serde_json::from_str(&with_fallback(
+        dir.path(),
+        "needle",
+        Ok(cache.path().into()),
+        true,
+        || false,
+    )?)?;
+    let elapsed = start.elapsed();
+    assert_eq!(
+        answer["rows"][0]["name"], "needle.txt",
+        "live hit while prepared commit holds catalog"
+    );
+    assert_eq!(answer["partial"], true, "report fallback during commit");
+    assert!(
+        elapsed < Duration::from_millis(200),
+        "one-file search with pending commit took {elapsed:?}, expected <200ms"
+    );
+    commit.abort()?;
+    drop(guard);
+    Ok(())
+}

@@ -73,6 +73,8 @@ pub struct Entry {
     pub uri: String,
     /// Explicit or implied directory.
     pub directory: bool,
+    /// Unix seconds, absent for implicit directories or invalid local dates.
+    pub modified: Option<i64>,
     /// Uncompressed size for a file.
     pub size: Option<u64>,
     /// ZIP method number.
@@ -240,6 +242,7 @@ impl Archive {
                 original: if implied { full.clone() } else { record.raw.clone() },
                 uri,
                 directory,
+                modified: if implied { None } else { record.modified },
                 size: (!directory).then_some(record.size),
                 method: (!directory).then_some(record.method),
                 encrypted: !directory && record.flags & 1 != 0,

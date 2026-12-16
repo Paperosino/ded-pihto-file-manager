@@ -7,7 +7,7 @@ use std::os::unix::ffi::OsStringExt;
 #[derive(Serialize, Deserialize, PartialEq, Eq)]
 struct GlobalIgnore {
     path: Vec<u8>,
-    stamp: Option<(u64, i64, i64)>,
+    stamp: Option<Stamp>,
 }
 fn global_ignore(respect: bool) -> Option<GlobalIgnore> {
     if !respect {
@@ -34,7 +34,7 @@ struct Record {
     #[serde(default)]
     clean_prefix: bool,
     dirs: std::collections::BTreeSet<Vec<u8>>,
-    stamps: Vec<(Vec<u8>, (u64, i64, i64))>,
+    stamps: Vec<(Vec<u8>, Stamp)>,
 }
 impl Record {
     fn remember(&mut self, path: &Path, m: &fs::Metadata) {
@@ -93,6 +93,7 @@ fn schema() -> Schema {
     b.add_text_field("name_ngram", options);
     b.add_text_field("content", tantivy::schema::TEXT);
     b.add_bytes_field("parent", tantivy::schema::INDEXED);
+    b.add_bytes_field("file_key", tantivy::schema::INDEXED | STORED);
     b.add_bytes_field("path_bytes", STORED);
     b.add_bytes_field("stamp", STORED);
     b.add_bytes_field("listing", STORED);
@@ -150,7 +151,7 @@ fn reopen(
         return Err("stale index".into());
     }
     // Never trust an on-disk flag. Recheck after a restart or segment change.
-    type Files = Vec<(PathBuf, (u64, i64, i64))>;
+    type Files = Vec<(PathBuf, Stamp)>;
     static VERIFIED: std::sync::Mutex<Files> = std::sync::Mutex::new(Vec::new());
     files.sort_unstable();
     let mut previous = VERIFIED.lock().map_err(|_| "verification lock")?;
@@ -353,6 +354,11 @@ pub(super) fn obtain(
     Ok(Snapshot { index, scan, mount, reused: false, refreshed, resumed, _guard: guard })
 }
 
+// Each catalog is scoped to one root. Keep the two 64-bit components lossless.
+pub(super) fn file_key(device: u64, inode: u64) -> [u8; 16] {
+    ((u128::from(device) << 64) | u128::from(inode)).to_be_bytes()
+}
+
 fn document(
     index: &Index,
     root: &Path,
@@ -372,6 +378,7 @@ fn document(
     let mut doc = TantivyDocument::default();
     doc.add_text(raw, hex(filename(p)?));
     doc.add_text(name, name_key(p)?);
+    doc.add_bytes(schema.get_field("file_key")?, file_key(m.dev(), m.ino()));
     doc.add_bytes(path, p.as_os_str().as_bytes());
     doc.add_u64(version, VERSION);
     if full {
@@ -406,7 +413,9 @@ fn refresh(
         }
         let path = Path::new(std::ffi::OsStr::from_bytes(raw));
         let current = path.symlink_metadata();
-        if current.as_ref().is_ok_and(|m| stamp(m) == *old) {
+        // Old ext4 inodes only have whole-second ctime. An unlink and
+        // immediate reuse can leave the entire parent stamp unchanged.
+        if current.as_ref().is_ok_and(|m| stamp(m) == *old && m.ctime_nsec() != 0) {
             continue;
         }
         if record.cursor.is_some()
@@ -432,6 +441,7 @@ fn refresh(
     }
     let fd = fs::File::open(&root)?;
     let parent = index.schema().get_field("parent")?;
+    let key = index.schema().get_field("file_key")?;
     let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
     let mut last = Instant::now();
     let mut delta = Vec::new();
@@ -463,6 +473,12 @@ fn refresh(
             }
             if background {
                 std::thread::park_timeout(Duration::from_millis(5));
+            }
+            // A fresh build has no old postings. During a refresh remove the
+            // old identity before inserting its replacement. With multiple hard
+            // links only invalidate the parent above, preserving other aliases.
+            if m.nlink() == 1 {
+                writer.delete_term(Term::from_field_bytes(key, &file_key(m.dev(), m.ino())));
             }
             writer.add_document(document(index, &root, &fd, p, m, record.content, cancel)?)?;
             if last.elapsed() >= CHECKPOINT_INTERVAL {

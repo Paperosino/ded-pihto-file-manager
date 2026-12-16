@@ -24,7 +24,7 @@ struct Request {
     beside: bool,
     options: ExtractionOptions,
 }
-fn absolute(path: &OsStr) -> Result<Uri> {
+pub(super) fn absolute(path: &OsStr) -> Result<Uri> {
     let uri = if path.as_bytes().starts_with(b"file://") {
         Uri::parse(path.to_str().ok_or("invalid file URI")?)?
     } else {
@@ -68,7 +68,7 @@ fn parse(args: Vec<OsString>) -> Result<Request> {
     let parent = absolute(path.parent().ok_or("missing parent")?.as_os_str())?;
     Ok(Request { source, parent, name, beside, options })
 }
-fn journal() -> Result<PathBuf> {
+pub(super) fn journal() -> Result<PathBuf> {
     let root = env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
@@ -81,7 +81,7 @@ fn journal() -> Result<PathBuf> {
         .ok_or("absolute state directory required")?;
     Ok(root.join("hics-fm/undo.jsonl"))
 }
-async fn identity(uri: &Uri, ctx: &OpContext) -> Result<LocalIdentity> {
+pub(super) async fn identity(uri: &Uri, ctx: &OpContext) -> Result<LocalIdentity> {
     let stat = LocalBackend.stat(uri, Follow::NoFollow, StatSync::Refresh, ctx.child()).await?;
     if stat.kind != hics_fm_vfs::EntryKind::Directory {
         return Err("expected directory".into());
@@ -127,7 +127,7 @@ fn pin(uri: &Uri, id: LocalIdentity) -> Result<File> {
     }
     Ok(file)
 }
-fn emit(value: serde_json::Value) -> io::Result<()> {
+pub(super) fn emit(value: serde_json::Value) -> io::Result<()> {
     writeln!(io::stdout().lock(), "{value}")
 }
 

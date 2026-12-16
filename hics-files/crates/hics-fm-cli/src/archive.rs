@@ -16,7 +16,7 @@ pub(super) fn run(
     let mut hidden = false;
     let mut json = false;
     for arg in args {
-        let arg = arg.to_str().ok_or("invalid archive option")?;
+        let arg = arg.to_str().ok_or(crate::Usage("invalid archive option"))?;
         match arg {
             "--hidden" if command == "list" => hidden = true,
             "--json" if !read => json = true,
@@ -28,19 +28,20 @@ pub(super) fn run(
             _ if arg.starts_with("--archive.max_chain_depth=") => {
                 depth = arg.trim_start_matches("--archive.max_chain_depth=").parse()?;
                 if !(1..=8).contains(&depth) {
-                    return Err("archive depth must be 1..8".into());
+                    return Err(crate::Usage("archive depth must be 1..8").into());
                 }
             },
-            _ => return Err("unknown archive option".into()),
+            _ => return Err(crate::Usage("unknown archive option").into()),
         }
     }
-    let mut address = Address::parse(path.to_str().ok_or("archive URI must be text")?, depth)?;
+    let mut address =
+        Address::parse(path.to_str().ok_or(crate::Usage("archive URI must be text"))?, depth)?;
     let selected = if command == "stat" { address.select_parent() } else { None };
     let mut archive = Archive::open_with_chunk(address, chunk)?;
     let mut out = io::BufWriter::new(io::stdout().lock());
     if read {
         if io::stdout().is_terminal() {
-            return Err("redirect binary archive output to a file or pipe".into());
+            return Err(crate::Usage("redirect binary archive output to a file or pipe").into());
         }
         io::copy(&mut archive.open_entry()?, &mut out)?;
     } else {
@@ -90,6 +91,7 @@ fn metadata(entry: &hics_fm_backend_archive::Entry) -> serde_json::Value {
         "name":entry.label,"encoding_uncertain":entry.uncertain,
         "original_bytes":entry.original,"encoding":entry.encoding,"uri":entry.uri,
         "directory":entry.directory,"size":entry.size,"method":entry.method,
-        "encrypted":entry.encrypted
+        "encrypted":entry.encrypted,"mtime":entry.modified,
+        "mtime_display":entry.modified.and_then(|t|chrono::DateTime::from_timestamp(t,0)).map_or_else(||"—".to_string(),|d|d.to_rfc3339())
     })
 }

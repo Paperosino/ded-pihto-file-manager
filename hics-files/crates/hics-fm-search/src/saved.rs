@@ -1,0 +1,191 @@
+//! Saved local searches. Reading definitions never executes a query or visits a scope.
+use hics_fm_core::Uri;
+use rustix::fs::{FlockOperation, flock};
+use std::{
+    env,
+    fs::{self, File, OpenOptions},
+    io::{self, Read, Write},
+    os::unix::fs::OpenOptionsExt,
+    path::{Path, PathBuf},
+};
+use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
+
+const MAX: u64 = 1024 * 1024;
+type Result<T> = super::Result<T>;
+
+/// Persisted query and display metadata. Scope is an absolute subtree, never a command.
+#[derive(Clone, serde::Serialize)]
+pub struct SavedSearch {
+    /// Stable identifier independent of display name.
+    pub id: String,
+    /// User-visible title.
+    pub name: String,
+    /// Raw query as accepted by the search engine.
+    pub query: String,
+    /// Subtree location.
+    pub scope: String,
+    /// Symbolic icon.
+    pub icon: String,
+    /// User preference for the places sidebar.
+    pub show_in_places: bool,
+}
+impl SavedSearch {
+    /// Validate the local scope without filesystem access.
+    pub fn location(&self) -> Result<Uri> {
+        let raw = self.scope.strip_prefix("subtree:").ok_or("expected subtree scope")?;
+        if raw.split('/').any(|s| matches!(s, "." | "..")) || raw == "/" {
+            return Err("invalid scope".into());
+        }
+        Ok(Uri::from_absolute_bytes(raw.as_bytes())?)
+    }
+    fn parse(t: &Table) -> Result<Self> {
+        let get = |key: &str| -> Result<String> {
+            let v = t.get(key).and_then(Item::as_str).ok_or("missing saved search field")?;
+            if v.trim().is_empty() || v.len() > 4096 || v.chars().any(char::is_control) {
+                return Err("invalid saved search field".into());
+            }
+            Ok(v.to_owned())
+        };
+        let row = Self {
+            id: get("id")?,
+            name: get("name")?,
+            query: get("query")?,
+            scope: get("scope")?,
+            icon: get("icon")?,
+            show_in_places: t
+                .get("show_in_places")
+                .and_then(Item::as_bool)
+                .ok_or("missing visibility")?,
+        };
+        row.location()?;
+        if row.name.len() > 256
+            || [&row.icon, &row.id].iter().any(|s| {
+                s.len() > 128 || !s.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+            })
+        {
+            return Err("invalid saved search identifier, name or icon".into());
+        }
+        Ok(row)
+    }
+    fn table(&self) -> Table {
+        let mut t = Table::new();
+        for (k, v) in [
+            ("id", &self.id),
+            ("name", &self.name),
+            ("query", &self.query),
+            ("scope", &self.scope),
+            ("icon", &self.icon),
+        ] {
+            t[k] = value(v.as_str());
+        }
+        t["show_in_places"] = value(self.show_in_places);
+        t
+    }
+    /// Export one record as portable TOML.
+    pub fn export(&self) -> String {
+        let mut doc = DocumentMut::new();
+        let mut rows = ArrayOfTables::new();
+        rows.push(self.table());
+        doc["search"] = Item::ArrayOfTables(rows);
+        doc.to_string()
+    }
+}
+fn directory() -> Result<PathBuf> {
+    let base = env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| {
+            env::var_os("HOME")
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .map(|p| p.join(".config"))
+        })
+        .ok_or("missing config root")?;
+    Ok(base.join("hics-fm"))
+}
+fn read(path: &Path) -> Result<DocumentMut> {
+    let file = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err("expected regular saved search file".into());
+    }
+    let mut text = String::new();
+    file.take(MAX + 1).read_to_string(&mut text)?;
+    if text.len() as u64 > MAX {
+        return Err("saved searches exceed size limit".into());
+    }
+    text.parse().map_err(|_| "invalid saved search TOML".into())
+}
+fn load(dir: &Path) -> Result<DocumentMut> {
+    match read(&dir.join("searches.toml")) {
+        Err(e)
+            if e.downcast_ref::<io::Error>()
+                .is_some_and(|x| x.kind() == io::ErrorKind::NotFound) =>
+        {
+            Ok(DocumentMut::new())
+        },
+        other => other,
+    }
+}
+fn rows(doc: &DocumentMut) -> Result<Vec<SavedSearch>> {
+    let Some(item) = doc.get("search") else { return Ok(Vec::new()) };
+    let tables = item.as_array_of_tables().ok_or("invalid search list")?;
+    if tables.len() > 500 {
+        return Err("too many searches".into());
+    }
+    let mut ids = std::collections::BTreeSet::new();
+    let mut result = Vec::new();
+    for t in tables {
+        let row = SavedSearch::parse(t)?;
+        if !ids.insert(row.id.clone()) {
+            return Err("duplicate saved search ID".into());
+        }
+        result.push(row);
+    }
+    Ok(result)
+}
+/// Read saved search metadata without starting the index.
+pub fn list() -> Result<Vec<SavedSearch>> {
+    rows(&load(&directory()?)?)
+}
+/// Read one portable definition. Callers must explicitly request execution.
+pub fn portable(path: &Path) -> Result<SavedSearch> {
+    let mut entries = rows(&read(path)?)?;
+    if entries.len() != 1 {
+        return Err("expected one saved search".into());
+    }
+    entries.pop().ok_or_else(|| "missing search".into())
+}
+/// Add a validated definition or remove a single ID under a directory lock.
+pub fn update(id: &str, add: Option<&SavedSearch>) -> Result<()> {
+    let dir = directory()?;
+    fs::create_dir_all(&dir)?;
+    let guard = File::open(&dir)?;
+    flock(&guard, FlockOperation::NonBlockingLockExclusive)?;
+    let mut doc = load(&dir)?;
+    let existing = rows(&doc)?;
+    let pos = existing.iter().position(|row| row.id == id);
+    let tables = doc
+        .entry("search")
+        .or_insert(Item::ArrayOfTables(ArrayOfTables::new()))
+        .as_array_of_tables_mut()
+        .ok_or("invalid search table")?;
+    match (add, pos) {
+        (Some(row), None) if row.id == id => tables.push(row.table()),
+        (None, Some(i)) => tables.remove(i),
+        _ => return Err("duplicate or unknown saved search ID".into()),
+    }
+    rows(&doc)?;
+    let data = doc.to_string();
+    if data.len() as u64 > MAX {
+        return Err("saved searches exceed size limit".into());
+    }
+    let mut tmp = tempfile::NamedTempFile::new_in(&dir)?;
+    tmp.write_all(data.as_bytes())?;
+    tmp.as_file().sync_all()?;
+    tmp.persist(dir.join("searches.toml"))?;
+    guard.sync_all()?;
+    Ok(())
+}

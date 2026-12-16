@@ -28,6 +28,8 @@ install_guest_test metadata -p hics-fm-backend-local --test metadata
 install_guest_test trash -p hics-fm-backend-local --test trash
 install_guest_test space -p hics-fm-backend-local --test copy_space
 install_guest_test thumbs -p hics-fm-core --lib
+cargo build --offline --locked -p hics-fm-cli
+strip -o "$work/root/usr/bin/hics-fm-cli" "$CARGO_TARGET_DIR/debug/hics-fm-cli"
 cargo build --offline --locked -p hics-fm-backend-local --example removal_guest
 binary="$CARGO_TARGET_DIR/debug/examples/removal_guest"
 touch "$work/root/removal-guest"
@@ -36,7 +38,7 @@ chmod 755 "$work/root"/{data,data/Trash}
 cd "$work"
 cp "$binary" root/usr/bin/check
 strip root/usr/bin/check
-for i in bash mkdir mount chmod touch setpriv chattr dd ln truncate stat sync; do cp -L "/usr/bin/$i" root/usr/bin/; done
+for i in bash mkdir mount chmod touch setpriv chattr dd ln truncate stat sync rm; do cp -L "/usr/bin/$i" root/usr/bin/; done
 for i in bin lib lib64; do ln -s "usr/${i%64}" "root/$i"; done
 for i in root/usr/bin/*; do ldd "$i"; done | awk '/=> \//{print $3}' | sort -u | xargs -r cp -L -t root/usr/lib/
 cp -L /lib64/ld-linux-x86-64.so.2 root/usr/lib/
@@ -59,6 +61,20 @@ chmod 0755 /mnt
 HICS_FM_TEST_TRASHLESS_MOUNT=/mnt setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/trash a_tree_from_a_trashless_mount --nocapture
 TMPDIR=/mnt /usr/bin/metadata an_absent_btime --nocapture
 chmod 1777 /mnt
+# Separate source and catalog. Legacy ext4 inodes have whole-second ctime.
+mkdir /mnt/reuse /catalog
+chmod 0700 /catalog
+printf original >/mnt/reuse/oldneedle
+old=$(stat -c %i /mnt/reuse/oldneedle)
+lookup() { HOME=/catalog XDG_CACHE_HOME=/catalog/cache /usr/bin/hics-fm-cli --search needle --path /mnt/reuse --json; }
+before=$(lookup)
+[[ $before == *oldneedle* && $before == *'"indexed":true'* ]]
+rm /mnt/reuse/oldneedle
+printf replacement >/mnt/reuse/newneedle
+[[ $(stat -c %i /mnt/reuse/newneedle) == "$old" ]]
+after=$(lookup)
+[[ $after == *newneedle* && $after != *oldneedle* && $after == *'"refreshed":1'* && $after == *'"partial":false'* ]]
+echo "PASS guest ext4 inode reuse"
 touch /mnt/foreign-mode
 chmod 0644 /mnt/foreign-mode
 setpriv --reuid=1000 --regid=1000 --clear-groups /usr/bin/check chmod
@@ -89,12 +105,12 @@ echo "PASS guest protected foreign payload"
 /usr/bin/check readonly
 GUEST
 chmod +x root/init
-mkfs.ext4 -q -F -d root root.img 192M
+mkfs.ext4 -q -F -d root root.img 256M
 mkfs.ext4 -q -I 128 -b 4096 -m 0 -F cache.img 24M
 timeout 35 qemu-system-x86_64 -accel kvm -cpu host -m 384 -smp 2 -kernel "/lib/modules/$(uname -r)/vmlinuz" \
     -drive file=root.img,if=virtio,format=raw -drive file=cache.img,if=virtio,format=raw \
     -net none -display none -serial stdio -no-reboot -append 'root=/dev/vda rw init=/init console=ttyS0 quiet panic=1' >boot.log 2>&1
-if ! grep -q '^PASS guest chmod foreign owner' boot.log || ! grep -q 'observed ENOSPC after publishing' boot.log || grep -q SKIPPED boot.log || [[ $(grep -c 'test result: ok. 1 passed' boot.log) != 6 ]] ||
+if ! grep -q '^PASS guest ext4 inode reuse' boot.log || ! grep -q '^PASS guest chmod foreign owner' boot.log || ! grep -q 'observed ENOSPC after publishing' boot.log || grep -q SKIPPED boot.log || [[ $(grep -c 'test result: ok. 1 passed' boot.log) != 6 ]] ||
    ! grep -q '^PASS guest protected foreign payload' boot.log; then
     tail -50 boot.log
     exit 1

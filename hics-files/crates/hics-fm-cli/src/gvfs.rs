@@ -21,7 +21,7 @@ fn entry(info: Info) -> serde_json::Value {
 pub(super) fn run(
     mut args: impl Iterator<Item = std::ffi::OsString>,
 ) -> Result<(), Box<dyn Error>> {
-    let command = args.next().ok_or("expected gvfs mounts, monitor, list or stat")?;
+    let command = args.next().ok_or(crate::Usage("expected gvfs mounts, monitor, list or stat"))?;
     let cx = OpContext::new(DirGeneration(1));
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     let mut out = io::BufWriter::new(io::stdout().lock());
@@ -43,16 +43,16 @@ pub(super) fn run(
         return Ok(());
     }
     if command != "list" && command != "stat" {
-        return Err("expected gvfs mounts, monitor, list or stat".into());
+        return Err(crate::Usage("expected gvfs mounts, monitor, list or stat").into());
     }
-    let key = args.next().ok_or("missing mount ID from gvfs mounts")?;
-    let path = args.next().ok_or("missing absolute path within the mount")?;
+    let key = args.next().ok_or(crate::Usage("missing mount ID from gvfs mounts"))?;
+    let path = args.next().ok_or(crate::Usage("missing absolute path within the mount"))?;
     let policy = match args.next() {
         None => StatPolicy::CheapOnly,
         Some(arg) if arg == "--full" && command == "list" && args.next().is_none() => {
             StatPolicy::Full
         },
-        _ => return Err("only gvfs list accepts --full".into()),
+        _ => return Err(crate::Usage("only gvfs list accepts --full").into()),
     };
     let mount = runtime
         .block_on(mounts(&cx))?
