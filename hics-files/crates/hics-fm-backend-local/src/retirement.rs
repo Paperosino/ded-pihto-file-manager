@@ -502,14 +502,37 @@ fn claim(
         },
     };
     let durability = private.sync_all().and_then(|()| prepared.parent.sync_all());
+    let confirmed = if restored { None } else { confirmed_payload(&private, observed) };
+    // Readback and both syncs can take arbitrarily long. A pinned descriptor alone
+    // cannot tell us whether the recovery path still works or the old name is free.
+    let mut detail = detail;
     let disposition = if restored {
         RetirementDisposition::RestoredChanged
     } else if verification_passed && durability.is_ok() {
-        RetirementDisposition::RetainedVerified
+        let original = crate::sys::stat_at(
+            prepared.parent.as_raw_fd(),
+            prepared.name.as_bytes(),
+            Follow::NoFollow,
+            StatSync::Refresh,
+        );
+        let conflict = if confirmed.as_ref() != Some(&payload) {
+            Some("recovery path changed or became inaccessible")
+        } else if !matches!(original, Err(ref e) if e.raw_os_error() == Some(libc::ENOENT)) {
+            Some("original name occupied or inaccessible")
+        } else if check_destination(&prepared).is_err() {
+            Some("destination changed during final directory sync")
+        } else {
+            None
+        };
+        if let Some(reason) = conflict {
+            detail = format!("{reason}; manual review required; no data purged");
+            RetirementDisposition::RetainedChanged
+        } else {
+            RetirementDisposition::RetainedVerified
+        }
     } else {
         RetirementDisposition::RetainedChanged
     };
-    let confirmed = if restored { None } else { confirmed_payload(&private, observed) };
     let detail = format!(
         "{detail}; intended payload={payload}; confirmed current payload={}",
         confirmed.as_ref().map_or_else(|| "unknown or restored".to_owned(), ToString::to_string)

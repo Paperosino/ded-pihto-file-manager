@@ -767,3 +767,67 @@ async fn destination_parent_swap_after_claim_restores_the_original() -> TestResu
     assert_eq!(fs::read(displaced.join("file"))?, b"selected", "displaced copy must survive");
     Ok(())
 }
+
+#[tokio::test]
+async fn recreated_source_name_requires_review_even_after_matching_readback() -> TestResult {
+    let f = Fixture::new()?;
+    let result = claim(f.prepare().await?, b".hics-retained-test".to_vec(), &context(), |stage| {
+        if matches!(stage, ClaimStage::AfterRename) {
+            symlink("missing-foreign-target", &f.source)?;
+        }
+        Ok(())
+    })?;
+    assert_eq!(
+        result.disposition,
+        RetirementDisposition::RetainedChanged,
+        "an occupied source name must prevent clean verification: {result:?}"
+    );
+    assert_eq!(
+        fs::read_link(&f.source)?,
+        Path::new("missing-foreign-target"),
+        "foreign link at {:?}",
+        f.source
+    );
+    assert_eq!(
+        fs::read(f._root.path().join(".hics-retained-test/payload/file"))?,
+        b"verified bytes",
+        "lost original: {result:?}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn relocated_quarantine_cannot_be_reported_as_verified_at_intended_path() -> TestResult {
+    let f = Fixture::new()?;
+    let private = f._root.path().join(".hics-retained-test");
+    let moved = f._root.path().join("moved");
+    let result = claim(f.prepare().await?, b".hics-retained-test".to_vec(), &context(), |stage| {
+        if matches!(stage, ClaimStage::AfterRename) {
+            fs::rename(&private, &moved)?;
+            fs::create_dir(&private)?;
+            fs::write(private.join("payload"), b"foreign")?;
+        }
+        Ok(())
+    })?;
+    assert_eq!(
+        result.disposition,
+        RetirementDisposition::RetainedChanged,
+        "relocated recovery directory must not pass verification: {result:?}"
+    );
+    assert_eq!(
+        result.payload,
+        Some(uri(&moved.join("payload"))?),
+        "must identify moved payload: {result:?}"
+    );
+    assert_eq!(
+        fs::read(private.join("payload"))?,
+        b"foreign",
+        "foreign replacement in {private:?}"
+    );
+    assert_eq!(
+        fs::read(moved.join("payload/file"))?,
+        b"verified bytes",
+        "lost original in {moved:?}"
+    );
+    Ok(())
+}

@@ -134,3 +134,18 @@ Final run: 991 tests passed, 4 skipped for unavailable filesystem fixtures
 (two full-volume cases, a mount without trash and missing birth time).
 Strict Clippy, rustdoc, registry validation and 14 test-runner checks passed.
 The GUI run recorded 28 passes including repeat runs and layout variants.
+
+## Сверка после синхронизации каталогов
+
+Два теста с контролируемой подстановкой после rename воспроизвели
+ложный RetainedVerified. В первом случае по исходному имени создана
+битая символическая ссылка. Во втором приватный каталог перемещён
+и по прежнему адресу создан другой payload. До правки прошли 27 из 29
+проверок retirement, после правки прошли все 29.
+
+После синхронизации каталогов проверяются подтверждённый адрес payload,
+отсутствие исходного имени через stat без перехода по ссылке и видимое
+назначение. Только ENOENT считается свободным именем. При расхождении
+возвращается RetainedChanged с причиной. Оригинал и посторонние записи
+сохраняются. Эти наблюдения не дают атомарной гарантии на будущее.
+Автоматического удаления и терминального успеха для EXDEV пока нет.

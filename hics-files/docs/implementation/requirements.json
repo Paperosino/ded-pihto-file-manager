@@ -11678,10 +11678,12 @@
    "status": "partial",
    "implementation_evidence": [
     "operations.rs and move_tree.rs route eligible file receipts and directories to descriptor-pinned readback and recoverable retention. Both Move and cut/paste share this path.",
-    "backend-local/src/retirement.rs revalidates the visible destination parent and entry before claim, after claim and after readback."
+    "backend-local/src/retirement.rs revalidates the visible destination parent and entry before claim, after claim and after readback.",
+    "After directory sync retirement rechecks the confirmed payload URI, requires ENOENT at the original name without following links and verifies the visible destination again."
    ],
    "verification_evidence": [
-    "scripts/gui-crossfs-move.py covers files, directories, empty directories, all three explicit restores and a simulated hardlink refusal. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+    "scripts/gui-crossfs-move.py covers files, directories, empty directories, all three explicit restores and a simulated hardlink refusal. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md.",
+    "Retirement tests: 27/29 before, 29/29 after. Recreated original symlink and relocated recovery directory both yield RetainedChanged. See MOVE_AND_RENAME_ACCEPTANCE.md."
    ],
    "remaining": "Verified source stays in private recovery storage and requires review. No automatic purge or successful terminal move for EXDEV.",
    "previous_evidence": {
