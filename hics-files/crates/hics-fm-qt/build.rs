@@ -254,6 +254,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ),
         )
         .qobject_header("cpp/palette.h")
+        .qobject_header("cpp/desktop_progress.h")
         .qobject_header("cpp/portal_client.h")
         .qobject_header("cpp/clipboard_reader.h")
         .qobject_header("cpp/clipboard_barrier.h")
@@ -282,6 +283,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .file("cpp/passive_tap_observer.cpp")
                 .file("cpp/filename_paste_policy.cpp")
                 .file("cpp/palette.cpp")
+                .file("cpp/desktop_progress.cpp")
                 .file("cpp/portal_client.cpp")
                 .file("cpp/clipboard_reader.cpp")
                 .file("cpp/clipboard_barrier.cpp")

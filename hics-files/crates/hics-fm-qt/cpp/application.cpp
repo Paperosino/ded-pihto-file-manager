@@ -1,3 +1,4 @@
+#include "desktop_progress.h"
 #include <QFontDatabase>
 #include <QScreen>
 #include <QRegularExpression>
@@ -343,6 +344,7 @@ void load_ui(QQmlApplicationEngine& engine) {
     qmlRegisterType<hics::PassiveTapObserver>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "PassiveTapObserver");
     qmlRegisterType<hics::FilenamePastePolicy>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "FilenamePastePolicy");
     const auto dateLocale = install_translations();
+    engine.rootContext()->setContextProperty("desktopProgress", new hics::DesktopProgress(&engine));
     engine.rootContext()->setContextProperty("cutLifecycle", &ClipboardIntentTracker::instance());
     engine.rootContext()->setContextProperty("fileClipboardReader", new WaylandClipboardReader(&engine));
     engine.rootContext()->setContextProperty("hicsPalette", new HicsPalette(&engine));
@@ -6952,6 +6954,72 @@ void SmokeProbe::check() {
             if (dialog->property("conflictsLeft").toInt()!=copied) {
                 qWarning()<<"wrong conflict count"<<dialog->property("conflictsLeft")<<copied;
                 QCoreApplication::exit(255);return;
+            }
+            static int comparisonStage = 0;
+            auto* action = root->findChild<QQuickItem*>("copyCompare");
+            if (comparisonStage == 0) {
+                comparisonStage = -1;
+                m_copyJobGrab = window->contentItem()->grabToImage();
+                if (!m_copyJobGrab) { QCoreApplication::exit(255); return; }
+                connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+                    m_copyJobGrab.clear();
+                    comparisonStage = -2;
+                    check();
+                });
+                return;
+            }
+            if (comparisonStage == -1) return;
+            if (comparisonStage == -2) {
+                comparisonStage = 1;
+                connect(job,SIGNAL(conflictDetailChanged()),this,SLOT(check()),Qt::QueuedConnection);
+                if (!action || !click(action)) { qWarning()<<"compare click failed"; QCoreApplication::exit(255); }
+                return;
+            }
+            if (comparisonStage == 1) {
+                const auto bytes = job->property("conflictDetail").toString().toUtf8();
+                if (bytes.isEmpty()) return;
+                const auto pair = QJsonDocument::fromJson(bytes).object();
+                const auto left = pair.value("left").toObject();
+                const auto right = pair.value("right").toObject();
+                if (!dialog->property("comparing").toBool() || left.value("size").toString().isEmpty()
+                    || left.value("size") != right.value("size") || left.value("kind") != right.value("kind")
+                    || left.value("seconds").toString().isEmpty() || right.value("seconds").toString().isEmpty()
+                    || !pair.value("candidate").toString().contains("(2)")) {
+                    qWarning()<<"invalid conflict facts"<<pair.keys(); QCoreApplication::exit(255); return;
+                }
+                if (qEnvironmentVariableIsSet("HICS_FM_CONFLICT_IMAGES")) {
+                    const auto state = dialog->property("comparisonState").toString();
+                    if (state != "ready/ready") {
+                        static QString last;
+                        if (last != state) { qInfo()<<"comparison image state"<<state; last=state; }
+                        QTimer::singleShot(16, this, &SmokeProbe::check);
+                        return;
+                    }
+                }
+                comparisonStage = 2;
+                m_copyJobGrab = window->contentItem()->grabToImage();
+                if (!m_copyJobGrab) { QCoreApplication::exit(255); return; }
+                connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+                    if (!m_copyJobGrab->saveToFile(m_output+".comparison.png")) { QCoreApplication::exit(255); return; }
+                    m_copyJobGrab.clear();
+                    comparisonStage = 3;
+                    check();
+                });
+                return;
+            }
+            if (comparisonStage == 2) return;
+            if (comparisonStage == 3) {
+                if (!action) { QCoreApplication::exit(255); return; }
+                action->forceActiveFocus();
+                QKeyEvent press(QEvent::KeyPress,Qt::Key_Space,Qt::NoModifier);
+                QKeyEvent release(QEvent::KeyRelease,Qt::Key_Space,Qt::NoModifier);
+                QCoreApplication::sendEvent(window,&press);
+                QCoreApplication::sendEvent(window,&release);
+                if (dialog->property("comparing").toBool()) {
+                    qWarning()<<"comparison did not close on Space"; QCoreApplication::exit(255); return;
+                }
+                comparisonStage = 4;
+                qInfo()<<"PASS conflict comparison, pointer open and keyboard close";
             }
             qInfo()<<"PASS recounted conflicts before second copy"<<copied;
         }

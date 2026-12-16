@@ -9,6 +9,7 @@ mod qobject {
     extern "RustQt" {
         #[qobject]
         #[qml_element]
+        #[qproperty(QString, conflict_detail, cxx_name = "conflictDetail")]
         #[qproperty(QString, conflict_rows, cxx_name = "conflictRows")]
         #[qproperty(bool, busy)]
         #[qproperty(QString, snapshot)]
@@ -25,6 +26,14 @@ mod qobject {
         #[qproperty(bool, report_loading, cxx_name = "reportLoading")]
         #[qproperty(bool, pause_requested, cxx_name = "pauseRequested")]
         type CopyJob = super::CopyJobRust;
+        #[qinvokable]
+        #[cxx_name = "compareConflict"]
+        fn compare_conflict(
+            self: Pin<&mut CopyJob>,
+            sources: &QString,
+            target: &QString,
+            index: i32,
+        );
         #[qinvokable]
         #[cxx_name = "inspectConflicts"]
         fn inspect_conflicts(self: Pin<&mut CopyJob>, sources: &QString, target: &QString);
@@ -104,6 +113,8 @@ pub struct CopyJobRust {
     // Exact request that produced a warning, consumed by the next start only.
     space_prompt: Option<(String, String, bool, bool)>,
     conflict_rows: QString,
+    conflict_detail: QString,
+    detail_probe: CancellationToken,
     probe: CancellationToken,
     busy: bool,
     pause_requested: bool,
@@ -131,6 +142,7 @@ pub struct CopyJobRust {
 }
 impl Drop for CopyJobRust {
     fn drop(&mut self) {
+        self.detail_probe.cancel();
         self.probe.cancel();
         self.cancellation.cancel();
         self.page_cancellation.cancel();

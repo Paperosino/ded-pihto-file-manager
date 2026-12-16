@@ -308,6 +308,13 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         # A tiny file cannot distinguish exact-byte feedback from rounded sizes.
         (home / "file10.txt").write_bytes(b"a" * 1_234_567)
 
+    conflict_images = os.environ.get("HICS_FM_CONFLICT_IMAGES") == "1"
+    if conflict_images:
+        if not all(os.environ.get(key) == "1" for key in ("HICS_FM_TEST_CONFLICTS", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_COPY_JOB")):
+            raise SystemExit("image comparison requires the copy conflict acceptance path")
+        write_bmp(home / "file2.txt", (0, 255, 0))
+        write_bmp(home / "file10.txt", (0, 255, 0))
+        image_fixture = (home / "file2.txt").read_bytes()
     os.utime(home / "file2.txt", ns=(1_700_000_000_000_000_100, 1_700_000_000_000_000_100))
     os.utime(home / "file10.txt", ns=(1_700_000_000_000_000_200, 1_700_000_000_000_000_200))
     if os.getenv("HICS_FM_TEST_DETAILS") == "1":
@@ -493,6 +500,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         ),
         HICS_FM_TEST_DESTINATION_URI=(home / folder_name).as_uri() if raw_destination else "",
     )
+    if long_copy and os.environ.get("HICS_FM_PROGRESS_TEST_BUS"):
+        bus_path = Path(os.environ["HICS_FM_PROGRESS_TEST_BUS"])
+        fixture_check(bus_path.parent.parent == Path(tempfile.gettempdir()) and bus_path.is_socket())
+        environment["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=" + str(bus_path)
     if undo_move:
         fixture_check(move_probe and undo_move in ("key", "pointer", "conflict"))
         environment["HICS_FM_TEST_MOVE_SOURCE"] = "file2.txt"
@@ -1190,9 +1201,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             copy_target /= "Новая папка"
             fixture_check(copy_target.is_dir())
             expect_equal((home / "folder/occupied").read_bytes(), b"existing target", case=args.output.name)
-        expect_equal((copy_target / "file2.txt").read_bytes(), b"second file", case=args.output.name)
-        expect_equal((copy_target / "file10.txt").read_bytes(), b"#!/bin/sh\n", case=args.output.name)
-        expect_equal((home / "file2.txt").read_bytes(), b"second file", case=args.output.name)
+        expect_equal((copy_target / "file2.txt").read_bytes(), (image_fixture if conflict_images else b"second file"), case=args.output.name)
+        expect_equal((copy_target / "file10.txt").read_bytes(), (image_fixture if conflict_images else b"#!/bin/sh\n"), case=args.output.name)
+        expect_equal((home / "file2.txt").read_bytes(), (image_fixture if conflict_images else b"second file"), case=args.output.name)
         records = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
         sources = {(home / "file2.txt").as_uri(), (home / "file10.txt").as_uri()}
         if long_copy:
@@ -1220,8 +1231,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         expect_equal(sum(event["k"] == "op.commit" and event["op"] in copy_ids for event in records), (500 if long_copy else len(sources) * (2 if rename_copy else 1)), case=args.output.name)
         if rename_copy:
             fixture_check((copy_target / "file2 (2).txt").is_dir())
-            expect_equal((copy_target / "file2 (3).txt").read_bytes(), b"second file", case=args.output.name)
-            expect_equal((copy_target / "file10 (2).txt").read_bytes(), b"#!/bin/sh\n", case=args.output.name)
+            expect_equal((copy_target / "file2 (3).txt").read_bytes(), (image_fixture if conflict_images else b"second file"), case=args.output.name)
+            expect_equal((copy_target / "file10 (2).txt").read_bytes(), (image_fixture if conflict_images else b"#!/bin/sh\n"), case=args.output.name)
             if raw_clipboard:
                 renamed_raw = Path(os.fsdecode(os.fsencode(copy_target) + b"/raw-\xff (2).txt"))
                 expect_equal(renamed_raw.read_bytes(), b"", case=args.output.name)

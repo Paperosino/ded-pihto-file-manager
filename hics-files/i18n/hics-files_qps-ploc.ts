@@ -150,6 +150,63 @@
             <translation>Ĥíĉš Fíĺéš: Ƒíĺéš, ƒóĺđéŕš áńđ šýmƀóĺíĉ ĺíńķš áŕé ĉóṕíéđ. Éẋíšţíńĝ óƀĵéĉţš áŕé ńéṽéŕ óṽéŕŵŕíţţéń.·····························</translation>
         </message>
         <message>
+            <source>Hide comparison</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíđé ĉómṕáŕíšóń·····</translation>
+        </message>
+        <message>
+            <source>Compare</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáŕé··</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš··</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéẋţ·</translation>
+        </message>
+        <message>
+            <source>Comparison unavailable. Refresh the folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáŕíšóń úńáṽáíĺáƀĺé. Ŕéƒŕéšĥ ţĥé ƒóĺđéŕ.···············</translation>
+        </message>
+        <message>
+            <source>Source</source>
+            <translation>Ĥíĉš Fíĺéš: Šóúŕĉé··</translation>
+        </message>
+        <message>
+            <source>Existing item</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋíšţíńĝ íţém····</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé·</translation>
+        </message>
+        <message>
+            <source>Folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ··</translation>
+        </message>
+        <message>
+            <source>Symbolic link</source>
+            <translation>Ĥíĉš Fíĺéš: Šýmƀóĺíĉ ĺíńķ····</translation>
+        </message>
+        <message>
+            <source>Other</source>
+            <translation>Ĥíĉš Fíĺéš: Óţĥéŕ·</translation>
+        </message>
+        <message>
+            <source>The existing item will stay unchanged. This copy will be skipped.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé éẋíšţíńĝ íţém ŵíĺĺ šţáý úńĉĥáńĝéđ. Ţĥíš ĉóṕý ŵíĺĺ ƀé šķíṕṕéđ.······················</translation>
+        </message>
+        <message>
+            <source>Suggested name: %1</source>
+            <extracomment>%1 is the proposed filename, including its extension.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Šúĝĝéšţéđ ńámé: %1······</translation>
+        </message>
+        <message>
+            <source>A free name will be checked when copying.</source>
+            <translation>Ĥíĉš Fíĺéš: Á ƒŕéé ńámé ŵíĺĺ ƀé ĉĥéĉķéđ ŵĥéń ĉóṕýíńĝ.··············</translation>
+        </message>
+        <message>
             <source>Destination folder</source>
             <translation>Ĥíĉš Fíĺéš: Đéšţíńáţíóń ƒóĺđéŕ······</translation>
         </message>
@@ -1324,6 +1381,10 @@
             <source>%7. %1. %2. %3. %4 of %5. %6</source>
             <extracomment>%7 name, %1 type, %2 size, %3 date, %4 position, %5 total, %6 selection.</extracomment>
             <translation>Ĥíĉš Fíĺéš: %7. %1. %2. %3. %4 óƒ %5. %6·········</translation>
+        </message>
+        <message>
+            <source>File operations</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé óṕéŕáţíóńš·····</translation>
         </message>
         <message>
             <source>Gallery</source>

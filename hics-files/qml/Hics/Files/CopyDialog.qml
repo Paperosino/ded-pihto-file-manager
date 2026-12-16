@@ -45,7 +45,33 @@ Dialog {
     }
     readonly property var conflicts: job.conflictRows.length ? JSON.parse(job.conflictRows) : null
     readonly property int conflictsLeft: conflicts === null ? -1 : conflicts.filter(i => !job.busy || i >= report.processed).length
+    readonly property string comparisonState: {
+        if (!comparing || !pair) return "inactive"
+        if (comparisonCards.count !== 2) return "loading"
+        return [comparisonCards.itemAt(0)?.previewState, comparisonCards.itemAt(1)?.previewState].join("/")
+    }
+    property int resumeSourceIndex: -1
+    function refreshObservedFolder() {
+        if (comparing && conflicts && pairIndex < conflicts.length)
+            resumeSourceIndex = conflicts[pairIndex]
+        if (!job.busy) job.inspectConflicts(visible ? sourcesJson : "", path.text)
+    }
+    onConflictsChanged: {
+        if (!conflicts || resumeSourceIndex < 0) return
+        const next = conflicts.indexOf(resumeSourceIndex)
+        resumeSourceIndex = -1
+        showComparison(next)
+    }
+    property int pairIndex: -1
+    readonly property bool comparing: pairIndex >= 0 && canBrowse && conflictsLeft > 0
+    readonly property var pair: comparing && job.conflictDetail.length ? JSON.parse(job.conflictDetail) : null
+    function showComparison(index) {
+        pairIndex = index
+        job.compareConflict(index < 0 ? "" : sourcesJson, path.text, index < 0 ? -1 : conflicts[index])
+    }
     function refreshConflicts() {
+        resumeSourceIndex = -1
+        if (pairIndex >= 0) showComparison(-1)
         if (!job.busy) job.inspectConflicts(visible ? sourcesJson : "", path.text)
     }
     onVisibleChanged: Qt.callLater(refreshConflicts)
@@ -67,7 +93,7 @@ Dialog {
     FolderModel {
         id: destination
         objectName: "copyDestinationModel"
-        onRefreshApplied: dialog.refreshConflicts()
+        onRefreshApplied: dialog.refreshObservedFolder()
         onLocationChanged: if (!dialog.pathEdited) path.text = location
         onCreatingDirectoryChanged: {
             if (!creatingDirectory && dialog.visible && dialog.creatingTarget && creationError.length)
@@ -99,19 +125,138 @@ Dialog {
                 //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                 qsTr("Selected: %Ln", "", Number(dialog.sourcesJson.length ? JSON.parse(dialog.sourcesJson).length : 0) || 0); color: Theme.mOnSurface; wrapMode: Text.Wrap }
             Label { Layout.fillWidth: true; visible: !dialog.sourcesJson.length; text: qsTr("Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run."); color: Theme.error; wrapMode: Text.Wrap }
-            Label { Layout.fillWidth: true; visible: dialog.report.phase === 0; text: qsTr("Files, folders and symbolic links are copied. Existing objects are never overwritten."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
-            Label {
-                objectName: "copyConflictCount"
+            Label { Layout.fillWidth: true; visible: dialog.report.phase === 0 && dialog.conflictsLeft <= 0; text: qsTr("Files, folders and symbolic links are copied. Existing objects are never overwritten."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            RowLayout {
                 Layout.fillWidth: true
                 visible: dialog.report.phase !== 6 && dialog.sourcesJson.length > 2
-                text: dialog.conflictsLeft >= 0
-                    //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
-                    ? (job.busy ? qsTr("Remaining name conflicts: %n", "", dialog.conflictsLeft)
-                                //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
-                                : qsTr("Name conflicts if copied now: %n", "", dialog.conflictsLeft))
-                    : job.conflictRows.length ? qsTr("Conflict count unavailable") : qsTr("Checking for conflicts…")
-                color: dialog.conflictsLeft > 0 ? Theme.primary : Theme.mOnSurfaceVariant
-                wrapMode: Text.Wrap
+                Label {
+                    objectName: "copyConflictCount"
+                    Layout.fillWidth: true
+                    text: dialog.conflictsLeft >= 0
+                        //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
+                        ? (job.busy ? qsTr("Remaining name conflicts: %n", "", dialog.conflictsLeft)
+                                    //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
+                                    : qsTr("Name conflicts if copied now: %n", "", dialog.conflictsLeft))
+                        : job.conflictRows.length ? qsTr("Conflict count unavailable") : qsTr("Checking for conflicts…")
+                    color: dialog.conflictsLeft > 0 ? Theme.primary : Theme.mOnSurfaceVariant
+                    wrapMode: Text.Wrap
+                }
+                ToolbarButton {
+                    id: compareAction
+                    compact: dialog.width < 560
+                    visible: dialog.canBrowse && dialog.conflictsLeft > 0
+                    objectName: "copyCompare"
+                    text: dialog.comparing ? qsTr("Hide comparison") : qsTr("Compare")
+                    symbol: "compare_arrows"
+                    onClicked: dialog.showComparison(dialog.comparing ? -1 : 0)
+                }
+                ToolbarButton {
+                    compact: dialog.width < 560
+                    visible: dialog.comparing && dialog.conflictsLeft > 1
+                    text: qsTr("Previous")
+                    symbol: "chevron_left"
+                    enabled: dialog.pairIndex > 0
+                    onClicked: dialog.showComparison(dialog.pairIndex - 1)
+                }
+                ToolbarButton {
+                    compact: dialog.width < 560
+                    visible: dialog.comparing && dialog.conflictsLeft > 1
+                    text: qsTr("Next")
+                    symbol: "chevron_right"
+                    enabled: dialog.pairIndex + 1 < dialog.conflictsLeft
+                    onClicked: dialog.showComparison(dialog.pairIndex + 1)
+                }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: dialog.comparing
+                Label {
+                    Layout.fillWidth: true
+                    visible: !dialog.pair
+                    text: job.conflictDetail.length ? qsTr("Comparison unavailable. Refresh the folder.") : qsTr("Checking for conflicts…")
+                    color: Theme.mOnSurfaceVariant
+                    wrapMode: Text.Wrap
+                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: width < 500 ? 1 : 2
+                    columnSpacing: Theme.small
+                    rowSpacing: Theme.small
+                    Repeater {
+                        id: comparisonCards
+                        model: dialog.pair ? [dialog.pair.left, dialog.pair.right] : []
+                        delegate: Rectangle {
+                            id: side
+                            required property int index
+                            required property var modelData
+                            readonly property string previewState: picture.status === Image.Ready ? "ready" : thumb.busy ? "loading" : thumb.kind + "-" + thumb.errorCode
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            implicitHeight: facts.implicitHeight + 2 * Theme.small
+                            radius: Theme.radiusMedium
+                            color: Theme.surfaceContainerHighest
+                            ColumnLayout {
+                                id: facts
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: Theme.small
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    PreviewModel {
+                                        id: thumb
+                                        Component.onCompleted: if (side.modelData.kind === "file") inspectThumbnail(side.modelData.uri)
+                                        Component.onDestruction: cancel()
+                                    }
+                                    Image {
+                                        id: picture
+                                        visible: source.toString().length > 0
+                                        source: thumb.imageSource
+                                        Layout.preferredWidth: 64
+                                        Layout.preferredHeight: 64
+                                        fillMode: Image.PreserveAspectFit
+                                        asynchronous: true
+                                    }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: side.index === 0 ? qsTr("Source") : qsTr("Existing item")
+                                        font.bold: true
+                                        color: Theme.mOnSurface
+                                        wrapMode: Text.Wrap
+                                    }
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: Format.displayPath(side.modelData.uri)
+                                    textFormat: Text.PlainText
+                                    color: Theme.mOnSurfaceVariant
+                                    wrapMode: Text.WrapAnywhere
+                                }
+                                Label {
+                                    objectName: side.index === 0 ? "copySourceFacts" : "copyExistingFacts"
+                                    Layout.fillWidth: true
+                                    readonly property string kind: side.modelData.kind === "file" ? qsTr("File") : side.modelData.kind === "folder" ? qsTr("Folder") : side.modelData.kind === "link" ? qsTr("Symbolic link") : qsTr("Other")
+                                    text: kind + " · " + dialog.sizeText(side.modelData.size) + "\n" + (side.modelData.seconds ? Format.exactTimeText(side.modelData.seconds, side.modelData.nanos) : "—")
+                                    textFormat: Text.PlainText
+                                    color: Theme.mOnSurface
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+                        }
+                    }
+                }
+                Label {
+                    objectName: "copyComparisonOutcome"
+                    Layout.fillWidth: true
+                    visible: !!dialog.pair
+                    text: !keepBoth.checked ? qsTr("The existing item will stay unchanged. This copy will be skipped.")
+                        //: %1 is the proposed filename, including its extension.
+                        : dialog.pair && dialog.pair.candidate ? qsTr("Suggested name: %1").arg(Format.displayName(dialog.pair.candidate))
+                        : qsTr("A free name will be checked when copying.")
+                    textFormat: Text.PlainText
+                    color: Theme.primary
+                    wrapMode: Text.Wrap
+                }
             }
             Label { text: qsTr("Destination folder"); color: Theme.mOnSurfaceVariant }
             RowLayout {

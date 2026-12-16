@@ -149,6 +149,63 @@
             <translation>Files, folders and symbolic links are copied. Existing objects are never overwritten.</translation>
         </message>
         <message>
+            <source>Hide comparison</source>
+            <translation>Hide comparison</translation>
+        </message>
+        <message>
+            <source>Compare</source>
+            <translation>Compare</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Previous</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Next</translation>
+        </message>
+        <message>
+            <source>Comparison unavailable. Refresh the folder.</source>
+            <translation>Comparison unavailable. Refresh the folder.</translation>
+        </message>
+        <message>
+            <source>Source</source>
+            <translation>Source</translation>
+        </message>
+        <message>
+            <source>Existing item</source>
+            <translation>Existing item</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>File</translation>
+        </message>
+        <message>
+            <source>Folder</source>
+            <translation>Folder</translation>
+        </message>
+        <message>
+            <source>Symbolic link</source>
+            <translation>Symbolic link</translation>
+        </message>
+        <message>
+            <source>Other</source>
+            <translation>Other</translation>
+        </message>
+        <message>
+            <source>The existing item will stay unchanged. This copy will be skipped.</source>
+            <translation>The existing item will stay unchanged. This copy will be skipped.</translation>
+        </message>
+        <message>
+            <source>Suggested name: %1</source>
+            <extracomment>%1 is the proposed filename, including its extension.</extracomment>
+            <translation>Suggested name: %1</translation>
+        </message>
+        <message>
+            <source>A free name will be checked when copying.</source>
+            <translation>A free name will be checked when copying.</translation>
+        </message>
+        <message>
             <source>Destination folder</source>
             <translation>Destination folder</translation>
         </message>
@@ -1311,6 +1368,10 @@
             <source>%7. %1. %2. %3. %4 of %5. %6</source>
             <extracomment>%7 name, %1 type, %2 size, %3 date, %4 position, %5 total, %6 selection.</extracomment>
             <translation>%7. %1. %2. %3. %4 of %5. %6</translation>
+        </message>
+        <message>
+            <source>File operations</source>
+            <translation>File operations</translation>
         </message>
         <message>
             <source>Gallery</source>

@@ -150,6 +150,63 @@
             <translation>Копируются файлы, папки и символические ссылки. Существующие объекты не перезаписываются.</translation>
         </message>
         <message>
+            <source>Hide comparison</source>
+            <translation>Скрыть сравнение</translation>
+        </message>
+        <message>
+            <source>Compare</source>
+            <translation>Сравнить</translation>
+        </message>
+        <message>
+            <source>Previous</source>
+            <translation>Назад</translation>
+        </message>
+        <message>
+            <source>Next</source>
+            <translation>Далее</translation>
+        </message>
+        <message>
+            <source>Comparison unavailable. Refresh the folder.</source>
+            <translation>Сравнение недоступно. Обновите папку.</translation>
+        </message>
+        <message>
+            <source>Source</source>
+            <translation>Источник</translation>
+        </message>
+        <message>
+            <source>Existing item</source>
+            <translation>В папке назначения</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>Файл</translation>
+        </message>
+        <message>
+            <source>Folder</source>
+            <translation>Папка</translation>
+        </message>
+        <message>
+            <source>Symbolic link</source>
+            <translation>Символическая ссылка</translation>
+        </message>
+        <message>
+            <source>Other</source>
+            <translation>Другой тип</translation>
+        </message>
+        <message>
+            <source>The existing item will stay unchanged. This copy will be skipped.</source>
+            <translation>Существующий объект останется без изменений. Эта копия не будет создана.</translation>
+        </message>
+        <message>
+            <source>Suggested name: %1</source>
+            <extracomment>%1 is the proposed filename, including its extension.</extracomment>
+            <translation>Предложенное имя: %1</translation>
+        </message>
+        <message>
+            <source>A free name will be checked when copying.</source>
+            <translation>Свободное имя будет проверено при копировании.</translation>
+        </message>
+        <message>
             <source>Destination folder</source>
             <translation>Папка назначения</translation>
         </message>
@@ -1324,6 +1381,10 @@
             <source>%7. %1. %2. %3. %4 of %5. %6</source>
             <extracomment>%7 name, %1 type, %2 size, %3 date, %4 position, %5 total, %6 selection.</extracomment>
             <translation>%7. %1. %2. %3. %4 из %5. %6</translation>
+        </message>
+        <message>
+            <source>File operations</source>
+            <translation>Файловые операции</translation>
         </message>
         <message>
             <source>Gallery</source>

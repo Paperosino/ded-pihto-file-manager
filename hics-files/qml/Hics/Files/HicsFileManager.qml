@@ -274,6 +274,26 @@ ApplicationWindow {
         const assertive = stage === "done" && ((Number(failed) || 0) > 0 || (error && error.length) > 0)
         announce(message, assertive)
     }
+    // A background copy keeps publishing when its dialog closes. Only numeric
+    // progress and translated labels leave the process, never file paths.
+    function publishDesktopProgress() {
+        const copying = copyDialog.reportJob.busy
+        const report = copying ? copyDialog.report : pasteReport
+        const active = copying || pasteJob.busy
+        const total = Number(report.total || 0)
+        let fraction = 0
+        if (total > 0 && report.phase === 2) {
+            const size = Number(report.currentTotalBytes || 0)
+            const portion = size > 0 ? Math.min(1, Number(report.currentBytes || 0) / size) : 0
+            fraction = (Number(report.processed || 0) + portion) / total
+        }
+        desktopProgress.update(active, fraction, window.title, qsTr("File operations"))
+    }
+    Connections {
+        target: copyDialog.reportJob
+        function onBusyChanged() { Qt.callLater(window.publishDesktopProgress) }
+        function onSnapshotChanged() { Qt.callLater(window.publishDesktopProgress) }
+    }
     /// Advance the announcement to the state of the real paste job (REQ-A11Y-025). The
     /// job reports its snapshot on every file; the milestone only moves at a boundary, so
     /// a long copy cannot produce one message per file (REQ-A11Y-027).
@@ -294,8 +314,8 @@ ApplicationWindow {
     }
     Connections {
         target: pasteJob
-        function onSnapshotChanged() { window.publishProgress() }
-        function onBusyChanged() { window.publishProgress(); if (!pasteJob.busy) batchRenameModel.restoreUndo() }
+        function onSnapshotChanged() { window.publishProgress(); Qt.callLater(window.publishDesktopProgress) }
+        function onBusyChanged() { window.publishProgress(); Qt.callLater(window.publishDesktopProgress); if (!pasteJob.busy) batchRenameModel.restoreUndo() }
     }
     /// An error is Assertive and is spoken even when the same text was already spoken as
     /// progress (REQ-A11Y-026): it interrupts instead of queueing behind it.

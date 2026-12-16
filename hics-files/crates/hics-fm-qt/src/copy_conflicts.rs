@@ -59,6 +59,97 @@ async fn conflicts(sources: &str, target: &str, context: &OpContext) -> Option<V
     Some(conflicts)
 }
 
+impl qobject::CopyJob {
+    pub fn compare_conflict(
+        mut self: Pin<&mut Self>,
+        sources: &QString,
+        target: &QString,
+        index: i32,
+    ) {
+        self.rust().detail_probe.cancel();
+        let token = CancellationToken::new();
+        self.as_mut().rust_mut().detail_probe = token.clone();
+        self.as_mut().set_conflict_detail(QString::default());
+        let (Ok(index), Some(runtime)) = (usize::try_from(index), crate::RUNTIME.get()) else {
+            return;
+        };
+        let qt = self.qt_thread();
+        let sources = sources.to_string();
+        let target = target.to_string();
+        runtime.spawn(async move {
+            let mut context = OpContext::new(DirGeneration(0));
+            context.cancellation = token.clone();
+            context.deadline = Some(Instant::now() + std::time::Duration::from_secs(5));
+            let result = comparison(&sources, &target, index, &context).await;
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if !token.is_cancelled() {
+                    model.as_mut().set_conflict_detail(QString::from(&json!(result).to_string()));
+                }
+            });
+        });
+    }
+}
+
+async fn facts(uri: &Uri, ctx: &OpContext) -> Option<Value> {
+    ctx.check().ok()?;
+    let info =
+        LocalBackend.stat(uri, Follow::NoFollow, StatSync::Refresh, ctx.child()).await.ok()?;
+    let kind = match info.kind {
+        EntryKind::File => "file",
+        EntryKind::Directory => "folder",
+        EntryKind::Symlink => "link",
+        _ => "other",
+    };
+    Some(json!({"uri":uri.as_str(),"kind":kind,"size":info.size.map(|n|n.to_string()),
+        "seconds":info.mtime.map(|t|t.sec.to_string()),"nanos":info.mtime.map(|t|t.nsec)}))
+}
+
+async fn comparison(sources: &str, target: &str, index: usize, ctx: &OpContext) -> Option<Value> {
+    ctx.check().ok()?;
+    let (items, dir) = parse_request(sources, target).ok()?;
+    let source = &items.get(index)?.uri;
+    let leaf = source.local_bytes().rsplit(|b| *b == b'/').next()?;
+    let name = EntryName::new(leaf.to_vec()).ok()?;
+    let child = |leaf: &[u8]| {
+        let mut bytes = dir.local_bytes().to_vec();
+        if !bytes.ends_with(b"/") {
+            bytes.push(b'/');
+        }
+        bytes.extend_from_slice(leaf);
+        Uri::from_absolute_bytes(&bytes).ok()
+    };
+    let dest = child(leaf)?;
+    let left = facts(source, ctx).await?;
+    let right = facts(&dest, ctx).await?;
+    // This is a hint only. The copy engine must recheck the selected policy
+    // and publish with no-replace even if the user inspected this pair.
+    let mut candidate = None;
+    let limit = LocalBackend
+        .filesystem_space(&dir, ctx.child())
+        .await
+        .ok()
+        .and_then(|s| s.max_name_bytes)
+        .and_then(|n| usize::try_from(n).ok())
+        .filter(|n| *n > 0);
+    if let Some(max) = limit {
+        for n in 2..=10_000 {
+            ctx.check().ok()?;
+            let Some(numbered) = name.numbered(n, max) else { break };
+            let path = child(numbered.as_bytes())?;
+            match LocalBackend.stat(&path, Follow::NoFollow, StatSync::Refresh, ctx.child()).await {
+                Ok(_) => continue,
+                Err(VfsError::NotFound { .. }) => {
+                    candidate = Some(numbered.display().into_owned());
+                    break;
+                },
+                Err(_) => break,
+            }
+        }
+    }
+    Some(json!({"left":left,"right":right,"candidate":candidate}))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,6 +177,40 @@ mod tests {
             None,
             "cancellation must not imply no conflicts"
         );
+        Ok(())
+    }
+    #[tokio::test]
+    async fn comparison_previews_without_mutations_and_preserves_links()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let source = dir.path().join("photo.bmp");
+        let target = dir.path().join("folder");
+        std::fs::create_dir(&target)?;
+        std::fs::write(&source, b"abc")?;
+        std::fs::write(target.join("photo.bmp"), b"12345")?;
+        symlink("missing", target.join("photo (2).bmp"))?;
+        let inputs = copy_sources::encode(&[Source {
+            uri: Uri::from_absolute_bytes(source.as_os_str().as_encoded_bytes())?,
+            expected: None,
+        }])?;
+        let ctx = OpContext::new(DirGeneration(0));
+        let path = target.to_string_lossy();
+        let pair = comparison(&inputs, &path, 0, &ctx).await.ok_or("no comparison")?;
+        assert_eq!(pair["left"]["size"], "3");
+        assert_eq!(pair["right"]["size"], "5");
+        assert_eq!(pair["candidate"], "photo (3).bmp");
+        for side in ["left", "right"] {
+            assert_eq!(pair[side]["kind"], "file");
+            assert!(pair[side]["seconds"].is_string(), "missing timestamp for {side}");
+        }
+        assert_eq!(std::fs::read_dir(&target)?.count(), 2);
+        assert_eq!(std::fs::read(target.join("photo.bmp"))?, b"12345");
+        std::fs::remove_file(target.join("photo.bmp"))?;
+        symlink("missing", target.join("photo.bmp"))?;
+        let pair = comparison(&inputs, &path, 0, &ctx).await.ok_or("dangling link")?;
+        assert_eq!(pair["right"]["kind"], "link");
+        ctx.cancellation.cancel();
+        assert_eq!(comparison(&inputs, &path, 0, &ctx).await, None);
         Ok(())
     }
 }
