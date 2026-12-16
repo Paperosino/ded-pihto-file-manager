@@ -101,6 +101,8 @@ use tokio_util::sync::CancellationToken;
 
 #[derive(Default)]
 pub struct CopyJobRust {
+    // Exact request that produced a warning, consumed by the next start only.
+    space_prompt: Option<(String, String, bool, bool)>,
     conflict_rows: QString,
     probe: CancellationToken,
     busy: bool,
@@ -137,6 +139,7 @@ impl Drop for CopyJobRust {
 impl qobject::CopyJob {
     pub fn reset(mut self: Pin<&mut Self>) {
         if !*self.busy() {
+            self.as_mut().rust_mut().space_prompt = None;
             self.as_mut().set_snapshot(QString::default());
         }
     }
@@ -425,6 +428,16 @@ impl qobject::CopyJob {
         let sources = sources.to_string();
         let target = target.to_string();
         let mut context = OpContext::new(DirGeneration(serial));
+        let confirmed = self.as_mut().rust_mut().space_prompt.take().filter(
+            |(old_sources, old_target, old_keep, _)| {
+                allow_low_space
+                    && old_sources == &sources
+                    && old_target == &target
+                    && *old_keep == keep_both
+            },
+        );
+        let allow_low_space = confirmed.is_some();
+        context.direct_copy_confirmed = confirmed.is_some_and(|(_, _, _, short)| short);
         context.destination_guard = guard;
         let pause = Arc::new(CopyPause::default());
         context.copy_pause = Some(pause.clone());
@@ -488,6 +501,9 @@ impl qobject::CopyJob {
                 report.changed || report.copied > 0 || (report.phase == 5 && report.total > 0);
             let snapshot = report.encode(true);
             let summary = report.encode(false);
+            let prompt = (report.phase == 6).then(|| {
+                (sources, target.clone(), keep_both, report.space_warning_kind == "short")
+            });
             let archive = if report.phase == 6 {
                 None
             } else {
@@ -502,6 +518,7 @@ impl qobject::CopyJob {
                 if job.rust().serial != serial {
                     return;
                 }
+                job.as_mut().rust_mut().space_prompt = prompt;
                 if let Some(archive) = archive {
                     job.rust().page_cancellation.cancel();
                     job.as_mut().rust_mut().last_report = Some(archive);
@@ -668,7 +685,7 @@ impl Report {
         self.snapshot_value(rows).to_string()
     }
     fn snapshot_value(&self, rows: bool) -> Value {
-        json!({"bytesTotal":self.bytes_total.map(|n|n.to_string()),"uncertainDirect":self.uncertain_direct.as_ref().map(|(uri,count)|json!({"uri":uri,"bytes":count.to_string()})),"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"directCopies":self.direct_copies,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"unprocessed":self.total.saturating_sub(self.processed),"copied":self.copied,"failed":self.failed,"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
+        json!({"bytesTotal":self.bytes_total.map(|n|n.to_string()),"uncertainDirect":self.uncertain_direct.as_ref().map(|(uri,count)|json!({"uri":uri,"bytes":count.to_string()})),"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.data_bytes.unwrap_or(self.transfer.logical_bytes).to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"directCopies":self.direct_copies,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"unprocessed":self.total.saturating_sub(self.processed),"copied":self.copied,"failed":self.failed,"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
     }
     fn committed(
         &mut self,
@@ -686,6 +703,10 @@ impl Report {
             }
             if let Some(copy) = receipt.copied {
                 row.insert("logicalBytes".into(), Value::String(copy.logical_bytes.to_string()));
+                if let Some(holes) = copy.hole_bytes.filter(|&n| n <= copy.logical_bytes) {
+                    row.insert("dataBytes".into(), json!((copy.logical_bytes - holes).to_string()));
+                    row.insert("holeBytes".into(), json!(holes.to_string()));
+                }
                 row.insert("metadataWarnings".into(), json!({"xattrsUnsupported":copy.warnings.xattrs_unsupported,"selinuxDenied":copy.warnings.selinux_denied,"capabilitiesDenied":copy.warnings.capabilities_denied}));
             }
         }

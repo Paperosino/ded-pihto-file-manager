@@ -49,6 +49,8 @@ pub(super) async fn run_batch(
         report.phase = 4;
         return report;
     }
+    let allow_reflink =
+        tokio::task::spawn_blocking(crate::preferences::allow_reflink).await.unwrap_or(false);
     let mounts = hics_fm_vfs::mounts::MountPlan::load().await;
     let target_identity = match preflight_step(
         &context,
@@ -498,6 +500,7 @@ pub(super) async fn run_batch(
             },
         };
         let mut options = CopyFileOptions::private_data();
+        options.reflink = allow_reflink;
         options.expected_source = metadata.local_identity;
         options.expected_target_parent = Some(target_identity);
         options.preserve_mode = true;

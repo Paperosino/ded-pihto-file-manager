@@ -390,6 +390,23 @@ fn read(path: &Path) -> Result<Option<Vec<u8>>, Failure> {
     Ok(Some(bytes))
 }
 
+/// Read once per job on a blocking worker. An unreadable policy must
+/// never silently opt the user back into sharing extents.
+pub(crate) fn allow_reflink() -> bool {
+    let Some(path) = config_path() else { return false };
+    let bytes = match read(&path) {
+        Ok(None) => return true,
+        Ok(Some(bytes)) => bytes,
+        Err(_) => return false,
+    };
+    let Ok(doc) = decode(&bytes) else { return false };
+    doc.get("ops")
+        .and_then(|ops| ops.get("copy"))
+        .and_then(|copy| copy.get("reflink"))
+        .and_then(toml_edit::Item::as_bool)
+        .unwrap_or(true)
+}
+
 /// Called on a preview worker on a cache miss. Never open the user's file in tests.
 pub(crate) fn thumbnail_policy(path: Option<&Path>) -> hics_fm_core::FailPolicy {
     let mut policy = hics_fm_core::FailPolicy::default();
@@ -417,6 +434,18 @@ fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
     })?;
     if document.get("version").and_then(toml_edit::Item::as_integer) != Some(1) {
         return Err(Failure::new("version", "unsupported or missing config version"));
+    }
+    if let Some(ops) = document.get("ops") {
+        if ops.as_table_like().is_none() {
+            return Err(Failure::new("invalid", "ops must be a TOML table"));
+        }
+        if let Some(copy) = ops.get("copy") {
+            if copy.as_table_like().is_none()
+                || copy.get("reflink").is_some_and(|item| item.as_bool().is_none())
+            {
+                return Err(Failure::new("invalid", "ops.copy.reflink must be a boolean"));
+            }
+        }
     }
     if let Some(search) = document.get("search") {
         let table = search

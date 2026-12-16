@@ -9440,18 +9440,26 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1215,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "CopyProgress tracks extent bytes independently from logical recovery offsets. CopyDialog bounds the current file ratio to [0,1] with pinned source size as denominator."
+   ],
+   "verification_evidence": [
+    "Local sparse copy test compares data bytes to size minus skipped ranges. VFS tests cover 90% holes, stale offsets, retry and u64 overflow."
+   ]
   },
   {
    "id": "REQ-META-087",
    "source": "docs/spec/08-metadata.md",
    "line": 1216,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Local file receipts split logical size into transferred data and skipped ranges. CopyReportDialog displays localized values. Legacy and clone records without measured counts omit the pair."
+   ],
+   "verification_evidence": [
+    "scripts/gui-smoke.py --copy-reflink false with REPORT_PAGES, COPY_JOB, COPY_RENAME and COPY_REPORT: 103 rows, 4096 data + 8384512 skipped, archived reload, QML detail formatting. report_store rejects inconsistent, incomplete and overflowing counts."
+   ]
   },
   {
    "id": "REQ-META-088",
@@ -9497,18 +9505,26 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1289,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "[ops.copy] reflink=false is read once per GUI batch. Local file transfers bypass both FICLONE and range offload. See docs/implementation/INDEPENDENT_COPY.md."
+   ],
+   "verification_evidence": [
+    "clone_policy_tracks_real_filesystem_support_and_byte_fallback failed on CopyFileRange before the fix. scripts/gui-smoke.py --copy-reflink true/false verified policy for five regular and recursive intents per run and independent edits."
+   ]
   },
   {
    "id": "REQ-META-092",
    "source": "docs/spec/08-metadata.md",
    "line": 1309,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "HicsFileManager.qml operationCounts reports processed, skipped and failed entries. Permanent deletion commits do not credit logical file length as reclaimed disk space."
+   ],
+   "verification_evidence": [
+    "HICS_FM_SMOKE_TRASH=1 scripts/gui-smoke.py --shared-delete hardlink and reflink on Btrfs verified both surviving private fixture data and no reclaimed-byte credit after actual Shift+Delete."
+   ]
   },
   {
    "id": "REQ-META-093",
@@ -9706,16 +9722,18 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1580,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "crates/hics-fm-qt/cpp/format.cpp and docs/implementation/DISPLAY_SIZES.md support HICS_FM_SIZE_UNITS=bytes, iec and si. QML properties, list and gallery suppress duplicate exact counts.",
-    "View > File size units uses HicsMenuItem choices, committed asynchronously by PreferencesModel as view.size_units. FormatHelper refreshes open panes without resetting models. An unset key falls back to HICS_FM_SIZE_UNITS."
+    "View > File size units uses HicsMenuItem choices, committed asynchronously by PreferencesModel as view.size_units. FormatHelper refreshes open panes without resetting models. An unset key falls back to HICS_FM_SIZE_UNITS.",
+    "User decision 2026-12-16: SI is the default in §13.1 and I18N-012. Core SizeFormat and the GUI agree. An explicit IEC or exact-byte choice persists."
    ],
    "verification_evidence": [
     "scripts/test-file-locales.sh plus gui-smoke.py HICS_FM_SMOKE_PROPERTIES=1 in ru/en for bytes, iec and si, including folder size cancellation and restart.",
-    "scripts/preferences-smoke.py ru and narrow en exercised mouse, arrow/Space, both list delegates, fresh process reload of si/iec/bytes, preservation of unrelated settings and failed write without changing policy."
-   ],
-   "remaining": "META-109 mandates IEC by default while I18N-012 mandates SI. The UI preserves its existing SI default in the absence of both config and environment overrides."
+    "scripts/preferences-smoke.py ru and narrow en exercised mouse, arrow/Space, both list delegates, fresh process reload of si/iec/bytes, preservation of unrelated settings and failed write without changing policy.",
+    "Core default_decimal_and_explicit_binary_units_have_distinct_thresholds, preferences-smoke.py ru for both panes, failed write and restart, GUI FORMAT in ru and en.",
+    "Actual ru preferences-smoke.py before and after restart, both panes, 1536 bytes: 1,54 кБ, 1,50 КиБ or 1 536 Б. smoke_format.inc checks literal Russian prefixes for SI, IEC, rates, paired space and u128 totals."
+   ]
   },
   {
    "id": "REQ-META-110",
@@ -11995,20 +12013,21 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 151,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
     "No publication on an unmeasured destination. Direct publication preserves errno and reports a published failure.",
     "crates/hics-fm-backend-local/src/copy.rs + hics-fm-vfs/src/copy.rs: explicit single regular-file copy, O_TMPFILE/linkat no-clobber publication, reflink/CFR/sendfile/buffer chain, sparse extents, selected mode/times, strict durability result boundary. See docs/implementation/COPY.md.",
     "OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
-    "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open."
+    "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
+    "User decision 2026-12-16: only explicitly confirmed direct writes under OPS-947/948 are exempt. CopyJob consumes the pending prompt for matching sources, target and conflict policy. The local backend refuses a late downgrade before exclusive creation when consent is absent."
    ],
    "verification_evidence": [
     "Guest ext4 exhaustion left a zero-byte published file. Source and preexisting sentinel survived. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md.",
     "87 workspace tests PASS; real-file copy integrations and deterministic cancellation/source-target-parent substitution tests; explicit sendfile/buffer tests. No hardware cancellation/performance/power-loss acceptance.",
     "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
-    "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance."
-   ],
-   "remaining": "The direct mode mandated by OPS-947 exposes the final name before all bytes are written. Interrupted direct publication conflicts with the unconditional final-name guarantee."
+    "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
+    "direct_sparse_copy_preserves_extents_identity_and_exclusive_name covers refusal with no file, confirmed write via child context and occupied name. HICS_FM_SMOKE_SPACE_WARNING verifies warning, cancellation and unchanged source/destination."
+   ]
   },
   {
    "id": "REQ-OPS-002",
@@ -12051,7 +12070,8 @@
     "Qt model/mutations.rs sends confirmed Shift+Delete to OperationEngine::execute. DeletePermanent logs captured identity, same source and affected leaf, ULID, step without a created object, and terminal outcome. No move parents or inverse authority.",
     "hics-fm-cli/src/extract.rs. Separate journal IDs for staging and publication. A unified extraction ID is outstanding.",
     "hics-fm-cli/src/commands.rs. CLI reports the durable operation ID of each committed file, without a shared batch ID.",
-    "docs/implementation/USER_METADATA_JOURNAL.md and crates/hics-fm-ops/src/metadata_edit.rs cover CLI annotation edits with one ULID, admission, identity, step and outcome."
+    "docs/implementation/USER_METADATA_JOURNAL.md and crates/hics-fm-ops/src/metadata_edit.rs cover CLI annotation edits with one ULID, admission, identity, step and outcome.",
+    "MetadataRefusal in metadata_edit.rs classifies pre-publication errors without logging annotation contents. Uncertain changes remain open for review."
    ],
    "verification_evidence": [
     "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
@@ -12068,9 +12088,10 @@
     "scripts/test-archive-extract.py checks op.begin/op.commit and cancellation after first created event.",
     "scripts/test-headless-cli.py verifies a partial batch and four committed IDs against undo.jsonl. Cancellation latency not measured.",
     "scripts/tree-trash-smoke.py: 16 cases (ru narrow reduced and en standard, keyboard and context menu, files, links, directories and selected descendants). Frozen next row, focus, exact bytes and namespace, separate ULID begin/step/commit triples and three recorded anchors compared with lstat per published root.",
-    "scripts/test-own-metadata.py journal lock, six malformed histories, SQLite failure and restart without replay. gui-smoke.py gui-reviewed verifies the metadata operation label in ru/en."
+    "scripts/test-own-metadata.py journal lock, six malformed histories, SQLite failure and restart without replay. gui-smoke.py gui-reviewed verifies the metadata operation label in ru/en.",
+    "scripts/test-own-metadata.py injected EACCES, EOPNOTSUPP, ENODATA, ENOSPC, EROFS and EIO on fsetxattr. The CLI and journal agreed on op_id and the old comment was retained."
    ],
-   "remaining": "Check correlation of start, errors, checkpoints and outcome across remaining storage, remote and interrupted operations. Metadata refusal records have a generic reason."
+   "remaining": "Check correlation of start, errors, checkpoints and outcome across remaining storage, remote and interrupted operations."
   },
   {
    "id": "REQ-OPS-004",
@@ -13355,7 +13376,8 @@
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
-    "[ops-944] copy.rs gains direct_copy, which writes to the final name with O_EXCL when the measurement says there is no room for a second copy."
+    "[ops-944] copy.rs gains direct_copy, which writes to the final name with O_EXCL when the measurement says there is no room for a second copy.",
+    "OpContext.direct_copy_confirmed defaults to false. Only confirmation of a short-space warning grants direct publication for the matching GUI request. Missing measurements never grant consent."
    ],
    "verification_evidence": [
     "[ops-944] tests/copy_space.rs on the small tmpfs writes 32 KiB with 44 KiB free, where a staging copy cannot fit."

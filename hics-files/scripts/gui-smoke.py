@@ -22,7 +22,11 @@ parser.add_argument("--cli-binary", type=Path, default=root / "target/debug/hics
 parser.add_argument("--live-times", action="store_true", help="separate real 30s clock/activation acceptance (up to 60s)")
 parser.add_argument("--weston-prefix", type=Path, help="Private native Weston prefix; use with --live-times or --standalone")
 parser.add_argument("--standalone", action="store_true", help="Native Wayland folder sort without shell, X11 or portal services")
+parser.add_argument("--shared-delete", choices=("hardlink", "reflink"))
+parser.add_argument("--copy-reflink", choices=("true", "false"))
 args = parser.parse_args()
+if args.copy_reflink and os.environ.get("HICS_FM_SMOKE_COPY_JOB") != "1":
+    parser.error("--copy-reflink requires COPY_JOB")
 if args.standalone:
     if not args.weston_prefix or args.live_times or args.journal_fixture or any(
             key.startswith("HICS_FM_SMOKE_") for key in os.environ):
@@ -126,6 +130,19 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         for index in range(payload_count):
             (home / f"payload-{index:04}.bin").write_bytes(index.to_bytes(2, "big") * 8192)
     trash_probe = os.environ.get("HICS_FM_SMOKE_TRASH") == "1"
+    if args.shared_delete:
+        if not trash_probe or os.environ.get("HICS_FM_TEST_TRASH_UNDO") == "1":
+            parser.error("--shared-delete requires the permanent deletion scenario")
+        victim = home / "file10.txt"
+        survivor = private / "retained-file"
+        original_data = bytes(range(256)) * 1024
+        victim.write_bytes(original_data)
+        if args.shared_delete == "hardlink":
+            os.link(victim, survivor)
+            expect_equal(victim.stat().st_nlink, 2, case="hardlink setup")
+        else:
+            subprocess.run(["cp", "--reflink=always", "--", victim, survivor], check=True, timeout=10)
+            assert not victim.samefile(survivor), "clone must have its own inode"
     undo_move = os.environ.get("HICS_FM_TEST_MOVE_UNDO", "")
     move_probe = os.environ.get("HICS_FM_SMOKE_MOVE") == "1"
     report_probe = os.environ.get("HICS_FM_SMOKE_COPY_REPORT") == "1"
@@ -139,7 +156,14 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         if not report_probe or os.environ.get("HICS_FM_SMOKE_COPY_RENAME") != "1":
             raise SystemExit("report pages requires real COPY_REPORT and COPY_RENAME fixture")
         for index in range(100):
-            (home / f"report-{index:04}.txt").write_text(f"report fixture {index}")
+            fixture = home / f"report-{index:04}.txt"
+            fixture.write_text(f"report fixture {index}")
+            # Results follow processing order. Put sparse files on every page
+            # so the first two pages exercise the QML detail formatter.
+            if args.copy_reflink == "false":
+                with fixture.open("ab") as sparse:
+                    sparse.truncate((8 << 20) if index == 0 else (64 << 10))
+        sparse_fixture = home / "report-0000.txt"
     poll_probe = os.environ.get("HICS_FM_SMOKE_POLL") == "1"
     watch_probe = os.environ.get("HICS_FM_SMOKE_WATCH") == "1" or poll_probe
     refresh_probe = os.environ.get("HICS_FM_SMOKE_REFRESH") == "1" or watch_probe
@@ -701,6 +725,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if os.environ.get("HICS_FM_SMOKE_VERBOSE") == "1":
         print("probe flags:", {k: v for k, v in environment.items() if k.startswith("HICS_FM_SMOKE_")})
     broken_views = os.environ.get("HICS_FM_SMOKE_VIEWSTATE_CORRUPT") == "1"
+    if args.copy_reflink:
+        policy = private / "config/hics-fm/config.toml"
+        policy.parent.mkdir(parents=True, exist_ok=True)
+        with policy.open("x") as stream:
+            stream.write(f"version = 1\n[ops.copy]\nreflink = {args.copy_reflink}\n")
     broken_views_path = private / "config/hics-fm/views.json"
     broken_views_body = b"{intentionally broken view preferences"
     if broken_views:
@@ -1001,6 +1030,14 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         expect_equal(Path(str(output)+".report.png").read_bytes()[:8], b"\x89PNG\r\n\x1a\n", case=args.output.name)
         if report_pages_probe:
             expect_equal(len(saved_report["results"]), 103, case=args.output.name)
+            if args.copy_reflink == "false":
+                row = next(r for r in successes if r["uri"] == sparse_fixture.as_uri())
+                data, holes = int(row["dataBytes"]), int(row["holeBytes"])
+                expect_equal(int(row["logicalBytes"]), sparse_fixture.stat().st_size, case="logical size")
+                expect_equal(data + holes, 8 << 20, case="extent totals")
+                assert 0 < data < holes, ("sparse fixture lost holes", data, holes)
+                assert "PASS sparse ranges rendered in report details" in result.stderr, result.stderr[-1000:]
+                print("PASS sparse data and holes", data, holes)
             for suffix in (".report-results.png", ".report-details.png"):
                 expect_equal(Path(str(output)+suffix).read_bytes()[:8], b"\x89PNG\r\n\x1a\n", case=args.output.name)
         before_report = report_path.read_bytes()
@@ -1196,6 +1233,16 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             assert any(r["kind"] == "hardlink" for r in records if r["k"] == "op.begin")
             expect_equal(sum(r["kind"] == "directory_metadata" for r in tree_begins), 2, case=args.output.name)
             print("PASS: real QML copy job recursively copies injected captured directory/link fixtures, preserves new hardlink group, refuses existing roots")
+        if args.copy_reflink:
+            begins = [e for e in records if e["k"] == "op.begin" and e["kind"] == "copy"]
+            assert len(begins) >= 2, "expected at least two journaled file copies"
+            if tree_probe:
+                assert any(e in tree_begins for e in begins), "missing recursive copy policy"
+            for event in begins:
+                expect_equal(event["copy"]["reflink"], args.copy_reflink == "true", case=event["op"])
+            (copy_target / "file2.txt").write_bytes(b"edited")
+            expect_equal((home / "file2.txt").read_bytes(), b"second file", case=args.output.name)
+            print("PASS copy policy", args.copy_reflink, "records", len(begins))
         print("PASS: actual copy files, source/conflict preservation and durable copy terminals")
     if refresh_probe and os.environ.get("HICS_FM_SMOKE_SORT_ANCHOR") == "1":
         assert (home / "item-0090.txt").exists() and not (home / "!inserted.txt").exists()
@@ -1311,6 +1358,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         sequence = [e for e in events if e["op"] == begin["op"]]
         assert [e["k"] for e in sequence] == ["op.begin", "step.done", "op.commit"], sequence
         assert sequence[1].get("created") is None and sequence[1].get("observed") is None
+        if args.shared_delete:
+            expect_equal(survivor.read_bytes(), original_data, case=args.shared_delete)
+            expect_equal(survivor.stat().st_nlink, 1, case=args.shared_delete)
+            expect_equal(sequence[-1]["bytes"], 0, case="no credited reclaimed bytes")
+            print("PASS retained shared file after deletion", args.shared_delete)
         print("PASS: confirmed permanent deletion recorded without inverse authority")
         assert (home / folder_name).is_dir(), "the folder must be untouched"
     if environment.get("HICS_FM_SMOKE_COLUMNS") == "1":

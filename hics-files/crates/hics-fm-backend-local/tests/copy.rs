@@ -98,9 +98,15 @@ async fn sparse_and_all_hole_files_do_not_materialize_holes() -> TestResult {
     file.write_all_at(b"last", size - 4096)?;
     let mut options = CopyFileOptions::private_data();
     options.reflink = false;
-    let receipt =
-        LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, context()).await?;
+    let progress = std::sync::Arc::new(hics_fm_vfs::CopyProgress::default());
+    let mut ctx = context();
+    ctx.copy_progress = Some(progress.clone());
+    let receipt = LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, ctx).await?;
     assert_eq!(receipt.logical_bytes, size);
+    let holes = receipt.hole_bytes.ok_or("missing extent accounting")?;
+    assert_eq!(progress.snapshot().total_bytes, Some(size));
+    assert_eq!(progress.snapshot().data_bytes, Some(size - holes));
+    assert!(holes > size / 2 && holes < size, "expected sparse data and holes, got {holes}/{size}");
     assert!(receipt.sparse_preserved, "sparse transfer lost its preservation flag");
     let output = File::open(&target)?;
     let metadata = output.metadata()?;
@@ -300,6 +306,14 @@ async fn clone_policy_tracks_real_filesystem_support_and_byte_fallback() -> Test
         let receipt =
             LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, context()).await?;
         assert_eq!(receipt.method == CopyMethod::Reflink, enabled && supported);
+        assert_eq!(receipt.hole_bytes, (!(enabled && supported)).then_some(0));
+        if !enabled {
+            assert_eq!(
+                receipt.method,
+                CopyMethod::Buffered,
+                "independent copy requires explicit byte transfer"
+            );
+        }
         assert_eq!(std::fs::read(&target)?, payload);
         File::options().write(true).open(target)?.write_all_at(b"edit", 128)?;
         assert_eq!(std::fs::read(&source)?, payload);

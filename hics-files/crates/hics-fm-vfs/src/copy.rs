@@ -7,7 +7,8 @@ pub struct CopyFileOptions {
     pub expected_source: Option<crate::LocalIdentity>,
     /// Destination directory identity captured before the batch; checked on its opened FD.
     pub expected_target_parent: Option<crate::LocalIdentity>,
-    /// Attempt whole-file copy-on-write cloning before byte transfer.
+    /// Permit cloning. When false, local copies use explicit buffered I/O
+    /// even for filesystems that can clone ranges transparently.
     pub reflink: bool,
     /// Preserve holes using extent discovery; unsupported discovery fails explicitly.
     pub preserve_sparse: bool,
@@ -87,6 +88,9 @@ pub struct CopyReceipt {
     pub published_identity: Option<crate::LocalIdentity>,
     /// Final logical size, including holes.
     pub logical_bytes: u64,
+    /// Logical bytes skipped as holes during transfer. None for whole-file
+    /// clones and backends without extent accounting. Not physical allocation.
+    pub hole_bytes: Option<u64>,
     /// Final transfer path used.
     pub method: CopyMethod,
     /// Hole preservation was requested and supported (or whole-file cloning was used).
@@ -132,6 +136,7 @@ impl CopyReceipt {
     pub fn new(logical_bytes: u64, method: CopyMethod, sparse_preserved: bool) -> Self {
         Self {
             logical_bytes,
+            hole_bytes: None,
             method,
             sparse_preserved,
             published_identity: None,
@@ -168,6 +173,9 @@ pub struct CopyProgressSnapshot {
     pub attempt: u64,
     /// Logical bytes staged so far; not physical disk/network traffic.
     pub logical_bytes: u64,
+    /// Measured data bytes for an extent-aware transfer. None when the
+    /// backend reports logical progress only (e.g. whole-file cloning).
+    pub data_bytes: Option<u64>,
     /// Pinned source length, once known. Unknown is distinct from an empty file.
     pub total_bytes: Option<u64>,
     /// Data transfer or nonterminal finalization.
@@ -204,12 +212,14 @@ impl CopyProgress {
             // Exhausted telemetry identity never wraps into an old observation epoch.
             state.total_bytes = None;
             state.logical_bytes = 0;
+            state.data_bytes = None;
             state.stage = CopyStage::Preparing;
             return;
         };
         *state = CopyProgressSnapshot {
             attempt,
             logical_bytes: 0,
+            data_bytes: None,
             total_bytes: Some(total_bytes),
             stage: CopyStage::Data,
         };
@@ -223,6 +233,21 @@ impl CopyProgress {
             }
         }
     }
+    /// Advance past one non-overlapping chunk, including any holes before
+    /// the new offset. Retain the logical offset separately for recovery.
+    pub fn advance_extent(&self, end: u64, written: u64) {
+        let mut state = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if state.stage != CopyStage::Data {
+            return;
+        }
+        if let Some(total) = state.total_bytes {
+            let next = end.min(total).max(state.logical_bytes);
+            let delta = written.min(next - state.logical_bytes);
+            state.data_bytes = Some(state.data_bytes.unwrap_or(state.logical_bytes) + delta);
+            state.logical_bytes = next;
+        }
+    }
+
     /// Data is staged, but checks/fsync/publication and the engine's journal may still fail.
     pub fn finalizing(&self) {
         let mut state = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -254,6 +279,21 @@ mod progress_tests {
             assert_eq!(exhausted.snapshot().total_bytes, None);
             assert_eq!(exhausted.snapshot().stage, CopyStage::Preparing);
         }
+    }
+    #[test]
+    fn sparse_progress_excludes_skipped_bytes_and_deduplicates_offsets() {
+        let progress = CopyProgress::default();
+        progress.begin(1000);
+        progress.advance_extent(950, 50);
+        progress.advance_extent(950, 50);
+        progress.advance_extent(800, 700);
+        assert_eq!(progress.snapshot().data_bytes, Some(50));
+        progress.advance_extent(u64::MAX, u64::MAX);
+        progress.finalizing();
+        assert_eq!(progress.snapshot().data_bytes, Some(100));
+        assert_eq!(progress.snapshot().logical_bytes, 1000);
+        progress.begin(100);
+        assert_eq!(progress.snapshot().data_bytes, None);
     }
     #[test]
     fn attempt_progress_is_bounded_monotonic_and_never_a_success_receipt() {

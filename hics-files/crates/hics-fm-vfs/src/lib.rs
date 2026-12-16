@@ -372,6 +372,9 @@ pub struct OpContext {
     pub deadline: Option<Instant>,
     /// Directory epoch.
     pub generation: DirGeneration,
+    /// One job explicitly confirmed the low-space warning. Never inferred
+    /// from a capacity measurement, persisted, or inherited by a new job.
+    pub direct_copy_confirmed: bool,
     /// Optional latest-value observation for a single copy attempt.
     pub copy_progress: Option<std::sync::Arc<CopyProgress>>,
     /// Immutable destination-directory observation for guarded GUI transfers.
@@ -392,6 +395,7 @@ impl OpContext {
             cancellation: CancellationToken::new(),
             deadline: None,
             generation,
+            direct_copy_confirmed: false,
             copy_progress: None,
             destination_guard: None,
             batch_directory: None,
@@ -406,6 +410,7 @@ impl OpContext {
             cancellation: self.cancellation.child_token(),
             deadline: self.deadline,
             generation: self.generation,
+            direct_copy_confirmed: self.direct_copy_confirmed,
             copy_progress: self.copy_progress.clone(),
             destination_guard: self.destination_guard.clone(),
             batch_directory: self.batch_directory.clone(),

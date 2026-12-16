@@ -181,6 +181,13 @@ fn validate(report: &Value) -> io::Result<String> {
                 }
             }
         }
+        if row.get("dataBytes").is_some() || row.get("holeBytes").is_some() {
+            let count = |key: &str| row.get(key)?.as_str()?.parse::<u64>().ok();
+            let total = count("dataBytes").and_then(|n| n.checked_add(count("holeBytes")?));
+            if total.is_none() || total != count("logicalBytes") {
+                return Err(invalid(&crate::model::message("report_bytes", &[]).to_string()));
+            }
+        }
         if row.get("uncertain").is_some_and(|v| !v.is_boolean()) {
             return Err(invalid(&crate::model::message("report_uncertain", &[]).to_string()));
         }
@@ -308,6 +315,20 @@ mod tests {
         assert_eq!(summary["error"], report["summary"]["error"]);
         Ok(())
     }
+    #[test]
+    fn extent_totals_must_be_complete_and_match_the_logical_size() {
+        let mut report = valid_report();
+        assert!(validate(&report).is_ok(), "legacy report without extent counts");
+        report["results"][0]["holeBytes"] = json!("23");
+        assert!(validate(&report).is_err(), "missing data count");
+        report["results"][0]["dataBytes"] = json!("100");
+        assert!(validate(&report).is_ok(), "100 bytes plus 23 skipped bytes");
+        for bad in ["101", "-1", "18446744073709551615"] {
+            report["results"][0]["dataBytes"] = json!(bad);
+            assert!(validate(&report).is_err(), "invalid extent value {bad}");
+        }
+    }
+
     #[test]
     fn damaged_or_inconsistent_archives_are_rejected_without_rewriting()
     -> Result<(), Box<dyn std::error::Error>> {

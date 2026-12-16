@@ -56,13 +56,10 @@ async fn a_copy_into_a_nearly_full_filesystem_still_finishes() -> Result<(), Tes
         return Ok(());
     }
 
+    let mut confirmed = OpContext::new(hics_fm_core::DirGeneration(1));
+    confirmed.direct_copy_confirmed = true;
     let result = backend
-        .copy_file(
-            &uri(&source)?,
-            &uri(&target)?,
-            CopyFileOptions::private_data(),
-            OpContext::new(hics_fm_core::DirGeneration(1)),
-        )
+        .copy_file(&uri(&source)?, &uri(&target)?, CopyFileOptions::private_data(), confirmed)
         .await;
     if space.available_bytes >= 128 * 1024 {
         let receipt = result?;

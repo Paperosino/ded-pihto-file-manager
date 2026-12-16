@@ -32,14 +32,15 @@ impl TransferEstimate {
             self.baseline = None;
             return Estimate::default();
         };
-        if sample.stage != CopyStage::Data || sample.attempt == 0 || sample.logical_bytes > total {
+        let transferred = sample.data_bytes.unwrap_or(sample.logical_bytes);
+        if sample.stage != CopyStage::Data || sample.attempt == 0 || transferred > total {
             self.baseline = None;
             return Estimate::default();
         }
         let reset = self.baseline.as_ref().is_none_or(|previous| {
             previous.attempt != sample.attempt
                 || previous.total != total
-                || previous.previous_bytes > sample.logical_bytes
+                || previous.previous_bytes > transferred
                 || now < previous.previous_at
         });
         if reset {
@@ -48,7 +49,7 @@ impl TransferEstimate {
                 total,
                 started: now,
                 previous_at: now,
-                previous_bytes: sample.logical_bytes,
+                previous_bytes: transferred,
                 last_advance: now,
                 ema: None,
             });
@@ -60,7 +61,7 @@ impl TransferEstimate {
         let elapsed = now.duration_since(previous.previous_at).as_secs_f64();
         if elapsed > 0.0 {
             // Subtract integers first so small advances near u64::MAX are not rounded away.
-            let delta = sample.logical_bytes - previous.previous_bytes;
+            let delta = transferred - previous.previous_bytes;
             let instantaneous = delta as f64 / elapsed;
             if delta > 0 {
                 previous.last_advance = now;
@@ -72,7 +73,7 @@ impl TransferEstimate {
                 None => None,
             };
             previous.previous_at = now;
-            previous.previous_bytes = sample.logical_bytes;
+            previous.previous_bytes = transferred;
         }
         if now.duration_since(previous.last_advance) >= STALE_AFTER {
             return Estimate { stalled: true, ..Estimate::default() };
@@ -80,8 +81,8 @@ impl TransferEstimate {
         let speed = previous.ema.filter(|rate| rate.is_finite() && *rate > 0.0);
         let eta = speed.and_then(|rate| {
             let old_enough = now.duration_since(previous.started) >= MIN_ETA_AGE;
-            let enough_data = u128::from(sample.logical_bytes) * 100 >= u128::from(total) * 5;
-            let remaining = total - sample.logical_bytes;
+            let enough_data = u128::from(transferred) * 100 >= u128::from(total) * 5;
+            let remaining = total.saturating_sub(sample.logical_bytes);
             if !old_enough || !enough_data || remaining == 0 {
                 return None;
             }
@@ -129,6 +130,7 @@ mod tests {
         CopyProgressSnapshot {
             attempt,
             logical_bytes: bytes,
+            data_bytes: None,
             total_bytes: Some(total),
             stage: CopyStage::Data,
         }

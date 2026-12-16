@@ -61,6 +61,8 @@ for lang in en ru; do
 done
 HICS_FM_SMOKE_NAV=1 HICS_FM_SMOKE_NARROW=1 HICS_FM_UI_LANGUAGE=ru \
   python3 -B scripts/gui-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/breadcrumbs.png"
+HICS_FM_SMOKE_COPY_JOB=1 HICS_FM_SMOKE_COPY_TREE=1 python3 -B scripts/gui-smoke.py --copy-reflink false --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/independent-copy.png"
+HICS_FM_SMOKE_COPY_JOB=1 HICS_FM_SMOKE_COPY_RENAME=1 HICS_FM_SMOKE_COPY_REPORT=1 HICS_FM_SMOKE_REPORT_PAGES=1 python3 -B scripts/gui-smoke.py --copy-reflink false --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/sparse-report.png"
 HICS_FM_SMOKE_FOCUS=1 python3 -B scripts/gui-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/focus.png"
 HICS_FM_SMOKE_PERMISSIONS=1 python3 -B scripts/gui-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$out/permissions.png"
 bash scripts/test-command-palette.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out/palette" functional

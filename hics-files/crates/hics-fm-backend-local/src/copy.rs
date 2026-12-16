@@ -265,6 +265,11 @@ fn copy_inner(
     let direct = decision.mode == hics_fm_core::CopyMode::Direct;
     let mut named_stage = None;
     let output = if direct {
+        // Capacity can drop after the UI preflight, including between tree entries.
+        // Never downgrade to a visible partial file without explicit consent.
+        if !context.direct_copy_confirmed {
+            return Err(map_target(io::Error::from_raw_os_error(libc::ENOSPC)));
+        }
         opened(
             &target,
             &target_name,
@@ -292,6 +297,7 @@ fn copy_inner(
             Err(error) => return Err(map_target(error)),
         }
     };
+    let mut data_bytes = 0u64;
     let prepared = (|| -> Result<_, VfsError> {
         if let Some(progress) = &context.copy_progress {
             progress.begin(initial.size());
@@ -317,13 +323,21 @@ fn copy_inner(
         }
         if !cloned {
             let mut position = 0;
-            let mut paths = TransferPaths { cfr: true, sendfile: true, buffer: Vec::new() };
+            // copy_file_range may clone extents too. An independent copy
+            // always materializes data through the bounded read/write path.
+            let mut paths = TransferPaths {
+                cfr: options.reflink,
+                sendfile: options.reflink,
+                buffer: Vec::new(),
+            };
             let mut extent_count = 0;
             while position < size {
                 context.blocking_copy_step()?;
                 if options.preserve_sparse && extent_count >= MAX_EXTENTS {
                     // Keep the copied prefix. Never issue another extent query on the tail.
-                    method = stream_sparse_tail(&source, &output, position, size, context, from)?;
+                    data_bytes +=
+                        stream_sparse_tail(&source, &output, position, size, context, from)?;
+                    method = CopyMethod::Buffered;
                     break;
                 }
                 let (start, end) = if options.preserve_sparse {
@@ -332,9 +346,10 @@ fn copy_inner(
                         Ok(n) => n,
                         Err(e) if e.raw_os_error() == Some(libc::ENXIO) => break,
                         Err(e) if capability_error(&e) => {
-                            method = stream_sparse_tail(
+                            data_bytes += stream_sparse_tail(
                                 &source, &output, position, size, context, from,
                             )?;
+                            method = CopyMethod::Buffered;
                             break;
                         },
                         Err(e) => return Err(VfsError::from_io(e, from)),
@@ -345,9 +360,10 @@ fn copy_inner(
                     let end = match seek(&source, start, libc::SEEK_HOLE) {
                         Ok(n) => n.min(size),
                         Err(e) if capability_error(&e) => {
-                            method = stream_sparse_tail(
+                            data_bytes += stream_sparse_tail(
                                 &source, &output, position, size, context, from,
                             )?;
+                            method = CopyMethod::Buffered;
                             break;
                         },
                         Err(e) => return Err(VfsError::from_io(e, from)),
@@ -370,11 +386,16 @@ fn copy_inner(
                             other => other,
                         }
                     })?;
+                // Each verified extent is disjoint and bounded by the signed file size.
+                data_bytes += end.abs_diff(start);
                 position = end;
             }
         }
         output.set_len(initial.size()).map_err(map_target)?;
         if let Some(progress) = &context.copy_progress {
+            if !cloned {
+                progress.advance_extent(initial.size(), 0);
+            }
             progress.finalizing();
         }
         checkpoint(Checkpoint::DataComplete);
@@ -493,6 +514,9 @@ fn copy_inner(
     if direct {
         receipt = receipt.with_safety(hics_fm_vfs::CopySafety::Direct);
     }
+    if !cloned {
+        receipt.hole_bytes = initial.size().checked_sub(data_bytes);
+    }
     receipt.published_identity = published_identity;
     receipt.warnings = warnings;
     Ok(receipt)
@@ -514,7 +538,8 @@ fn stream_sparse_tail(
     size: i64,
     context: &OpContext,
     from: &Uri,
-) -> Result<CopyMethod, VfsError> {
+) -> Result<u64, VfsError> {
+    let mut written = 0u64;
     let checked = |n: i64| u64::try_from(n).map_err(|e| VfsError::InvalidInput(e.to_string()));
     let mut at = checked(position)?;
     let end = checked(size)?;
@@ -529,12 +554,14 @@ fn stream_sparse_tail(
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
             Err(e) => return Err(VfsError::from_io(e, from)),
         };
+        let previous = written;
         let mut pending = 0;
         let mut pos = 0;
         while pos < n {
             let next = n.min(pos + 4096 - (((at % 4096) as usize + pos) % 4096));
             if buf[pos..next].iter().all(|b| *b == 0) {
                 if pending < pos {
+                    written += (pos - pending) as u64;
                     write_chunk(
                         &buf[pending..pos],
                         at + pending as u64,
@@ -546,15 +573,16 @@ fn stream_sparse_tail(
             }
             pos = next;
         }
+        written += (n - pending) as u64;
         write_chunk(&buf[pending..n], at + pending as u64, context, |data, offset| {
             output.write_at(data, offset)
         })?;
         at += n as u64;
         if let Some(progress) = &context.copy_progress {
-            progress.advance_to(at);
+            progress.advance_extent(at, written - previous);
         }
     }
-    Ok(CopyMethod::Buffered)
+    Ok(written)
 }
 
 fn write_chunk(
@@ -660,8 +688,9 @@ impl TransferPaths {
             }
             position += i64::try_from(n).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
             if let Some(progress) = &context.copy_progress {
-                progress.advance_to(
+                progress.advance_extent(
                     u64::try_from(position).map_err(|e| VfsError::InvalidInput(e.to_string()))?,
+                    n.unsigned_abs() as u64,
                 );
             }
         }
@@ -732,7 +761,8 @@ mod tests {
         input.write_all_at(b"end", u64::try_from(size)? - 3)?;
         output.write_all_at(b"prefix", 0)?;
         let result = stream_sparse_tail(&input, &output, 6, size, &context(), &from)?;
-        assert_eq!(result, CopyMethod::Buffered, "extent budget exhausted");
+        // Starting at byte 6 splits the last page after six zero bytes.
+        assert_eq!(result, 31 - 6, "only the final nonzero fragment is written");
         let mut expected = vec![0; usize::try_from(size)?];
         expected[..6].copy_from_slice(b"prefix");
         expected[usize::try_from(size)? - 3..].copy_from_slice(b"end");
@@ -816,13 +846,22 @@ mod tests {
         file.set_permissions(Permissions::from_mode(0o640))?;
         let mut policy = options();
         policy.preserve_mode = true;
+        let low = hics_fm_core::choose_mode(1 << 22, Some(0), 1 << 30);
+        let refused = copy_inner(&uri(&src)?, &uri(&dst)?, policy, low, &context(), |_| {});
+        assert!(
+            refused.is_err(),
+            "unexpected direct publication without confirmation: {refused:?}"
+        );
+        hics_fm_test_fs::assert_absent!(dst, "unconfirmed direct copy created a file");
+        let mut confirmed = context();
+        confirmed.direct_copy_confirmed = true;
         let copy = || -> TestResult {
             let receipt = copy_inner(
                 &uri(&src)?,
                 &uri(&dst)?,
                 policy,
                 hics_fm_core::choose_mode(1 << 22, Some(0), 1 << 30),
-                &context(),
+                &confirmed.child(),
                 |_| {},
             )?;
             assert!(receipt.sparse_preserved, "sparse copy receipt lost hole preservation");
@@ -859,6 +898,7 @@ mod tests {
         std::fs::write(&replacement, b"other")?;
         let mut swap = Ok(());
         let mut ctx = context();
+        ctx.direct_copy_confirmed = true;
         let progress = std::sync::Arc::new(hics_fm_vfs::CopyProgress::default());
         ctx.copy_progress = Some(progress.clone());
         let result = copy_inner(

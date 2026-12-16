@@ -7090,6 +7090,21 @@ void SmokeProbe::check() {
             if(job->property("reportLoading").toBool() || job->property("reportPage").toString().isEmpty())return;
             const auto page=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();
             if(page["problems"].toBool() || !job->property("reportPageError").toString().isEmpty() || page["count"].toInt()!=m_expected){QCoreApplication::exit(394);return;}
+            for (const auto& value : page["rows"].toArray()) {
+                const auto row = value.toObject();
+                if (row["holeBytes"].toString().toULongLong() == 0) continue;
+                auto* dialog = root->findChild<QObject*>("copyReportDialog");
+                QVariant detail;
+                FormatHelper format;
+                if (!dialog || !QMetaObject::invokeMethod(dialog, "fullText", Q_RETURN_ARG(QVariant,detail),
+                        Q_ARG(QVariant,QVariant(row.toVariantMap())))
+                    || !detail.toString().contains(format.dataSizeText(row["dataBytes"].toString()))
+                    || !detail.toString().contains(format.dataSizeText(row["holeBytes"].toString()))) {
+                    QCoreApplication::exit(924);
+                    return;
+                }
+                std::fprintf(stderr, "PASS sparse ranges rendered in report details\n");
+            }
             if(m_copyReportStage==20 && page["pages"].toInt()>1){m_reportFirstUri=page["rows"].toArray().at(0).toObject()["uri"].toString();m_copyReportStage=21;if(!click("copyReportNext")){QCoreApplication::exit(395);return;}return;}
             if(m_copyReportStage==21 && (page["page"].toInt()!=1 || page["rows"].toArray().at(0).toObject()["uri"].toString()==m_reportFirstUri)){QCoreApplication::exit(396);return;}
             m_copyReportStage=22;QMetaObject::invokeMethod(job,"loadReportPage",Q_ARG(int,0),Q_ARG(bool,false));

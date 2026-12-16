@@ -35,6 +35,10 @@ Dialog {
         if (row.targetUri) lines.push(qsTr("Destination: %1").arg(Format.displayPath(row.targetUri)))
         //: %1 is the operation identifier.
         if (row.operationId) lines.push(qsTr("Operation: %1").arg(row.operationId))
+        if (row.holeBytes !== undefined && row.dataBytes !== undefined) {
+            //: %1 and %2 are localized amounts of data and skipped sparse ranges.
+            lines.push(qsTr("Transferred data: %1 · Holes: %2").arg(Format.dataSizeText(row.dataBytes)).arg(Format.dataSizeText(row.holeBytes)))
+        }
         //: %1 is a localized storage amount including the unit.
         if (row.logicalBytes !== undefined) lines.push(qsTr("Data size: %1").arg(Format.dataSizeText(typeof row.logicalBytes === "string" ? row.logicalBytes : "") || qsTr("Unavailable")))
         if (row.metadataWarnings) {

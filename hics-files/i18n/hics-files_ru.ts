@@ -453,6 +453,11 @@
             <translation>Операция: %1</translation>
         </message>
         <message>
+            <source>Transferred data: %1 · Holes: %2</source>
+            <extracomment>%1 and %2 are localized amounts of data and skipped sparse ranges.</extracomment>
+            <translation>Передано данных: %1 · Пропуски: %2</translation>
+        </message>
+        <message>
             <source>Data size: %1</source>
             <extracomment>%1 is a localized storage amount including the unit.</extracomment>
             <translation>Объём данных: %1</translation>
