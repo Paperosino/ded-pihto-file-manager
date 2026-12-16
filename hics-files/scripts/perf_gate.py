@@ -28,8 +28,10 @@ def exceptions(config, today):
     if set(config) - {"entry"} or not isinstance(config.get("entry", []), list):
         raise ValueError("expected [[entry]]")
     for row in config.get("entry", []):
-        if set(row) != {"bench", "reason", "expires", "max_regression_pct"}:
-            raise ValueError("each exception needs bench, reason, expires, max_regression_pct")
+        if set(row) != {"bench", "owner", "reason", "expires", "max_regression_pct"}:
+            raise ValueError("each exception needs bench, owner, reason, expires, max_regression_pct")
+        if not isinstance(row["owner"], str) or not row["owner"].strip():
+            raise ValueError("missing rollback owner")
         name, reason, limit = row["bench"], row["reason"], row["max_regression_pct"]
         if not isinstance(reason, str) or not reason.strip() or name not in NAMES or name in limits:
             raise ValueError(f"{name}: duplicate, unknown or missing reason")

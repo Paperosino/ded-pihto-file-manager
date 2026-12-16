@@ -1,0 +1,25 @@
+name: HICS Files review
+on:
+  schedule:
+    - cron: '15 3 * * *'
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+    paths:
+      - 'hics-files/**'
+      - '.github/workflows/files-review.yml'
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -B hics-files/scripts/test-review-policy.py
+      - run: python3 -B hics-files/scripts/test-perf-gate.py
+      - run: python3 -B hics-files/scripts/review_policy.py --deadlines
+      - if: github.event_name == 'pull_request'
+        run: python3 -B hics-files/scripts/review_policy.py

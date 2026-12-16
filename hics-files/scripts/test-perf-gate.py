@@ -12,7 +12,7 @@ def report(ns):
 class Gates(unittest.TestCase):
     def setUp(self):
         self.today = dt.date(2026, 12, 16)
-        self.row = dict(bench="batch/regex", reason="fixture", max_regression_pct=25, expires="2026-12-17")
+        self.row = dict(bench="batch/regex", owner="qa", reason="fixture", max_regression_pct=25, expires="2026-12-17")
 
     def test_median_and_nearest_rank_p95(self):
         stats = summarize(list(range(20, 0, -1)))
@@ -38,7 +38,7 @@ class Gates(unittest.TestCase):
         for key in self.row:
             with self.assertRaises(ValueError):
                 exceptions({"entry": [{k:v for k,v in self.row.items() if k != key}]}, self.today)
-        for change in (dict(reason="  "),dict(expires="2026-12-15"),dict(bench="unknown"),
+        for change in (dict(owner=" "), dict(owner=None), dict(reason="  "),dict(expires="2026-12-15"),dict(bench="unknown"),
                        dict(max_regression_pct=15),dict(expires="forever")):
             with self.assertRaises(ValueError):
                 exceptions({"entry": [self.row | change]}, self.today)
