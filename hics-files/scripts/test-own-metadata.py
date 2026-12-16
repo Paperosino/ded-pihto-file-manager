@@ -2,6 +2,7 @@
 """Exercise the CLI against private real files and an isolated SQLite cache."""
 import fcntl
 import json
+from fixture_checks import expect_equal
 import os
 from pathlib import Path
 import random
@@ -34,16 +35,16 @@ with tempfile.TemporaryDirectory() as tmp:
         finally:
             db.close()
 
-    assert call()["values"] == {}
+    expect_equal(call()["values"], {}, case="call()['values']")
     os.setxattr(item, b"user.\xff", b"private")
     os.setxattr(item, "user.xdg.tags", rb"One\,Two,three\\four")
     assert not journal.exists(), "read-only metadata request created history"
     first = call("tag-add", "Работа")
-    assert first["values"]["tags"] == ["One,Two", "three\\four", "Работа"]
+    expect_equal(first["values"]["tags"], ["One,Two", "three\\four", "Работа"], case="first['values']['tags']")
     assert journal.is_file(), "CLI mutation has no journal"
     records = [json.loads(row) for row in journal.read_bytes().splitlines()]
     assert [r["k"] for r in records] == ["op.begin", "step.done", "op.commit"], records
-    assert {r["op"] for r in records} == {first["op_id"]}
+    expect_equal({r["op"] for r in records}, {first["op_id"]}, case="{r['op'] for r in records}")
     begin, step, commit = records
     assert begin["kind"] == "user_metadata" and begin["source"] == begin["target"] == item.as_uri()
     assert begin["observed"] == step["observed"] and step["observed"]["inode"] == item.stat().st_ino
@@ -69,15 +70,15 @@ with tempfile.TemporaryDirectory() as tmp:
     assert call()["values"] == first["values"] and journal.read_bytes() == snapshot
     print("PASS journal admission, raw identity, no value leakage and no mutation under contention")
     call("tag-add", "РАБОТА")
-    assert os.getxattr(item, "user.xdg.tags") == r"One\,Two,three\\four,Работа".encode()
+    expect_equal(os.getxattr(item, "user.xdg.tags"), r"One\,Two,three\\four,Работа".encode(), case="os.getxattr(item, 'user.xdg.tags')")
     call("tag-add", "ё"*32)
     assert "ё"*32 in call()["values"]["tags"]
     call("tag-remove", "ё"*32)
     for bad in [" bad", "bad ", "a,b", "", "ё"*33, "\n", b"\xff"]:
         call("tag-add", bad, status=2 if isinstance(bad, bytes) else 3)
     call("tag-remove", "работа")
-    assert os.getxattr(item, "user.xdg.tags") == rb"One\,Two,three\\four"
-    assert os.getxattr(item, b"user.\xff") == b"private"
+    expect_equal(os.getxattr(item, "user.xdg.tags"), rb"One\,Two,three\\four", case="os.getxattr(item, 'user.xdg.tags')")
+    expect_equal(os.getxattr(item, b"user.\xff"), b"private", case="os.getxattr(item, b'user.\\xff')")
     for i in range(204):
         os.setxattr(item, f"user.zz-{i:03}", b"private")
     listing = call("names")
@@ -90,8 +91,8 @@ with tempfile.TemporaryDirectory() as tmp:
         call(action, value)
         assert os.getxattr(item, key) == value.encode() and indexed()[key] == value, key
     for n in range(6):
-        assert call("rating", str(n))["values"]["rating"] == n
-        assert os.getxattr(item, "user.hics.rating") == str(n).encode()
+        expect_equal(call("rating", str(n))["values"]["rating"], n, case="call('rating', str(n))['values']['rating']")
+        expect_equal(os.getxattr(item, "user.hics.rating"), str(n).encode(), case="os.getxattr(item, 'user.hics.rating')")
     call("rating", "4")
     before = indexed()
     for action, value in [("fields", '{"k":"' + "x"*9216 + '"}'), ("fields", '{"X":"a"}'),
@@ -99,8 +100,8 @@ with tempfile.TemporaryDirectory() as tmp:
                           ("rating", "6"), ("xdg-rating", "-1"), ("color", "bogus")]:
         call(action, value, status=3)
     assert "64 KiB" in call("comment", "x"*65537, status=3)["reason"]
-    assert before == indexed()
-    assert database.stat().st_mode & 0o077 == 0
+    expect_equal(before, indexed(), case='before')
+    expect_equal(database.stat().st_mode & 0o077, 0, case='database.stat().st_mode & 63')
     previous = database.stat().st_mtime_ns
     call()
     assert database.stat().st_mtime_ns == previous, "unchanged reads should not rewrite SQLite"
@@ -111,18 +112,18 @@ with tempfile.TemporaryDirectory() as tmp:
         raw = bytes(rng.randrange(128) for _ in range(rng.randrange(1, 200)))
         os.setxattr(item, "user.xdg.rating", raw)
         assert 0 <= call()["values"]["xdg-rating"] <= 10
-        assert os.getxattr(item, "user.xdg.rating") == raw
+        expect_equal(os.getxattr(item, "user.xdg.rating"), raw, case="os.getxattr(item, 'user.xdg.rating')")
     os.setxattr(item, "user.xdg.rating", b"998")
-    assert call(warning=True)["values"]["xdg-rating"] == 10
-    assert os.getxattr(item, "user.xdg.rating") == b"998"
+    expect_equal(call(warning=True)["values"]["xdg-rating"], 10, case="call(warning=True)['values']['xdg-rating']")
+    expect_equal(os.getxattr(item, "user.xdg.rating"), b"998", case="os.getxattr(item, 'user.xdg.rating')")
     os.setxattr(item, "user.xdg.rating", b"5")
     os.setxattr(item, "user.hics.comment", b"changed externally")
-    assert call()["values"]["comment"] == "changed externally"
-    assert indexed()["user.hics.comment"] == "changed externally"
+    expect_equal(call()["values"]["comment"], "changed externally", case="call()['values']['comment']")
+    expect_equal(indexed()["user.hics.comment"], "changed externally", case="indexed()['user.hics.comment']")
     os.removexattr(item, "user.hics.comment")
     report = call()
     assert report["detached"] == ["comment"] and not report["portable"]
-    assert report["values"]["comment"] == "changed externally"
+    expect_equal(report["values"]["comment"], "changed externally", case="report['values']['comment']")
     assert "user.hics.comment" not in os.listxattr(item)
     print("PASS SQLite rebuild, two ratings, clamping, schema, external replacement and detached state")
     # Exercise the actual CLI with descriptor-level failure injection. Only the child
@@ -152,12 +153,12 @@ with tempfile.TemporaryDirectory() as tmp:
         assert terminal["k"] == "op.abort" and terminal["op"] == failed["op_id"], terminal
         assert terminal["reason"] == "metadata." + code, (failure, terminal)
         assert b"not-published" not in journal.read_bytes(), "refusal leaked annotation"
-        assert os.getxattr(mixed, "user.hics.comment") == b"native"
+        expect_equal(os.getxattr(mixed, "user.hics.comment"), b"native", case="os.getxattr(mixed, 'user.hics.comment')")
         assert "user.xdg.tags" not in os.listxattr(mixed)
         os.setxattr(mixed, "user.xdg.tags", b"external")
-        assert call(path=mixed)["values"]["tags"] == ["external"]
+        expect_equal(call(path=mixed)["values"]["tags"], ["external"], case="call(path=mixed)['values']['tags']")
         os.removexattr(mixed, "user.xdg.tags")
-        assert call(path=mixed)["detached"] == ["tags"]
+        expect_equal(call(path=mixed)["detached"], ["tags"], case="call(path=mixed)['detached']")
         assert "user.xdg.tags" not in os.listxattr(mixed)
     print("PASS EACCES and ENOTSUP fallback, per-field portability and external xattr precedence")
 
@@ -197,8 +198,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert pending["target"] == review.as_uri(), pending
     call("comment", "blocked", path=review, status=3)
     assert not history("--ack-reviewed", pending["op"])["pending"]
-    assert call(path=review)["values"]["comment"] == "review-private-value"
-    assert review.read_bytes() == b"untouched"
+    expect_equal(call(path=review)["values"]["comment"], "review-private-value", case="call(path=review)['values']['comment']")
+    expect_equal(review.read_bytes(), b"untouched", case='review.read_bytes()')
     print("PASS failed SQLite commit after xattr publication: restart, admission block, review without replay")
 
     link = root / "link"
@@ -223,7 +224,7 @@ with tempfile.TemporaryDirectory() as tmp:
                             env=dict(env, LD_PRELOAD=str(shim), HICS_FM_DISABLE_IO_URING="1"), capture_output=True, timeout=10)
     assert result.returncode == 0, (result.returncode, result.stderr)
     report = json.loads(result.stdout)
-    assert len(report) == 100
+    expect_equal(len(report), 100, case='len(report)')
     for i, row in enumerate(report):
         assert row["name"] == f"row-{i:03}" and row["metadata_available"] == (i != 42), row
         assert row["size"] == (None if i == 42 else i), row

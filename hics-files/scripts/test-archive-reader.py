@@ -3,6 +3,7 @@
 import binascii
 import io
 import json
+from fixture_checks import expect_equal
 import os
 from pathlib import Path
 import struct
@@ -94,7 +95,7 @@ with tempfile.TemporaryDirectory(prefix="fm-archives-") as temp:
     rows = listing(base)
     assert len(rows) == 10_000 and len(set(row["uri"] for row in rows)) == 10_000, len(rows)
     assert Path("/proc/self/mountinfo").read_bytes() == before and list(root.iterdir()) == [path]
-    assert invoke("read", rows[0]["uri"]) == PAYLOAD
+    expect_equal(invoke("read", rows[0]["uri"]), PAYLOAD, case="invoke('read', rows[0]['uri'])")
     path.write_bytes(path.read_bytes()[:-1])
     invoke("list", base, fail=b"directory")
     photo = root / "photo.zip"
@@ -102,7 +103,7 @@ with tempfile.TemporaryDirectory(prefix="fm-archives-") as temp:
     invoke("list", "archive://" + quote(str(photo)) + "!/", fail=b"not a ZIP")
     nested = "archive://archive%3A%2F%2F" + quote(str(path), safe="") + "!/inner.zip!/x"
     path.write_bytes(archive([("inner.zip", archive([("x", PAYLOAD)]))]))
-    assert invoke("read", nested) == PAYLOAD
+    expect_equal(invoke("read", nested), PAYLOAD, case="invoke('read', nested)")
     invoke("read", nested, "--archive.max_chain_depth=1", fail=b"archive.max_chain_depth")
     for method in (9, 98):
         path.write_bytes(member(b"data", method=method))
@@ -116,7 +117,7 @@ with tempfile.TemporaryDirectory(prefix="fm-archives-") as temp:
     entry, = listing(folder["uri"])
     assert entry["uri"] == base + quote_from_bytes(raw.replace(b"\\", b"/")), entry
     assert bytes(entry["original_bytes"]) == raw, entry
-    assert invoke("read", entry["uri"]) == PAYLOAD
+    expect_equal(invoke("read", entry["uri"]), PAYLOAD, case="invoke('read', entry['uri'])")
     path.write_bytes(contents.replace(PAYLOAD, b"X" * len(PAYLOAD)))
     invoke("read", entry["uri"], fail=b"CRC")
     encoding_matrix()
@@ -129,7 +130,7 @@ with tempfile.TemporaryDirectory(prefix="fm-archives-") as temp:
         writer.start_dir = (1 << 32) + 32
         writer.writestr("last", PAYLOAD)
     assert path.stat().st_size > 1 << 32, path.stat()
-    assert invoke("read", base + "last") == PAYLOAD
+    expect_equal(invoke("read", base + "last"), PAYLOAD, case="invoke('read', base + 'last')")
     print("PASS ZIP64 offsets and count, central CRC, nesting, unsupported methods and direct listing")
     # Short legacy names must share the choice for the whole archive.
     names = [f"ф{i:03}" for i in range(200)]
@@ -142,7 +143,7 @@ with tempfile.TemporaryDirectory(prefix="fm-archives-") as temp:
     assert len({row["encoding"] for row in listed}) == 1, listed[:3]
     assert all(row["encoding_uncertain"] for row in listed)
     alternate = json.loads(invoke("list", base, "--json", "--encoding=cp1251"))
-    assert [r["uri"] for r in alternate] == [r["uri"] for r in listed]
+    expect_equal([r["uri"] for r in alternate], [r["uri"] for r in listed], case="[r['uri'] for r in alternate]")
     assert alternate[0]["name"] == "д000" and not alternate[0]["encoding_uncertain"]
     mixed = [f"{'абвгдеёжзийклмнопрстуфхцчшщъыьэюя'[i % 33]}{i:03}" for i in range(200)]
     for codec in ("cp866", "cp1251"):
@@ -158,17 +159,17 @@ with tempfile.TemporaryDirectory(prefix="fm-archives-") as temp:
     invoke("list", base, fail=b"shadows")
     payload = bytes(range(256)) * 5000
     path.write_bytes(archive([("large", payload), ("empty", b"")]))
-    assert invoke("read", base + "empty") == b""
+    expect_equal(invoke("read", base + "empty"), b"", case="invoke('read', base + 'empty')")
     for chunk in (4096, 262144, 1048576):
         assert invoke("read", base + "large", f"--archive.io_chunk_bytes={chunk}") == payload, chunk
     invoke("read", base + "large", "--archive.io_chunk_bytes=0", fail=b"io_chunk_bytes")
     print("PASS 200 short legacy names, normalized collisions and three input block sizes")
     path.write_bytes(archive([("a/.dot", PAYLOAD), ("b/", b""), ("a/plain", b"x")]))
-    assert len(listing(base + "a/")) == 1
+    expect_equal(len(listing(base + "a/")), 1, case="len(listing(base + 'a/'))")
     assert len(json.loads(invoke("list", base + "a/", "--hidden", "--json"))) == 2
-    assert json.loads(invoke("stat", base, "--json")) == {"directory": True, "children": 2}
+    expect_equal(json.loads(invoke("stat", base, "--json")), {"directory": True, "children": 2}, case="json.loads(invoke('stat', base, '--json'))")
     assert json.loads(invoke("stat", base + "a/.dot", "--json"))["size"] == len(PAYLOAD)
-    assert listing(base + "b/") == []
+    expect_equal(listing(base + "b/"), [], case="listing(base + 'b/')")
     invoke("list", base + "missing", "--json", fail=b"not found")
     invoke("stat", base + "missing", "--json", fail=b"not found")
     print("PASS root, hidden entries, empty subdirectory, stat and no partial JSON on failure")

@@ -2,6 +2,7 @@
 """Exercise the CLI against private, generated ZIPs. Never extract into an existing tree."""
 import binascii
 import json
+from fixture_checks import expect_equal
 import os
 from pathlib import Path
 import pty
@@ -75,7 +76,7 @@ with tempfile.TemporaryDirectory(prefix="fm-extract-") as work:
         output = root / ("example" if n == 1 else "example (2)")
         rows = invoke("--beside", mask=mask)
         assert path_of(rows[-1]["output"]) == output and rows[0]["items"] == 5, rows
-        assert (output / "dir/item").read_bytes() == b"exact"
+        expect_equal((output / "dir/item").read_bytes(), b"exact", case="(output / 'dir/item').read_bytes()")
         assert (output / "empty").is_dir() and (output / "a/b").read_bytes() == b"normalized"
         for name, mode in (("dir", 0o755), ("empty", 0o755), ("dir/item", 0o644)):
             actual = stat.S_IMODE((output / name).stat().st_mode)
@@ -86,7 +87,7 @@ with tempfile.TemporaryDirectory(prefix="fm-extract-") as work:
             assert phases[0] == "op.begin" and phases[-1] == "op.commit", (op, phases)
         assert not path_of(rows[1]["staging"]).exists()
     invoke(root / "example", expected=3)
-    assert (root / "example/dir/item").read_bytes() == b"exact"
+    expect_equal((root / "example/dir/item").read_bytes(), b"exact", case="(root / 'example/dir/item').read_bytes()")
     print("PASS beside suffix, empty directories, umasks, no-clobber and durable journal")
     victim = root / "outside"
     victim.write_bytes(b"untouched")
@@ -108,21 +109,21 @@ with tempfile.TemporaryDirectory(prefix="fm-extract-") as work:
         warnings.filterwarnings("ignore", message="Duplicate name")
         write([("same.txt", b"one"), ("same.txt", b"two")])
     rows = invoke(root / "copies")
-    assert (root / "copies/same.txt").read_bytes() == b"one"
-    assert (root / "copies/same (2).txt").read_bytes() == b"two"
-    assert [r["renamed"] for r in rows if r["event"] == "created"] == [False, True]
+    expect_equal((root / "copies/same.txt").read_bytes(), b"one", case="(root / 'copies/same.txt').read_bytes()")
+    expect_equal((root / "copies/same (2).txt").read_bytes(), b"two", case="(root / 'copies/same (2).txt').read_bytes()")
+    expect_equal([r["renamed"] for r in rows if r["event"] == "created"], [False, True], case="[r['renamed'] for r in rows if r['event'] == 'created']")
     write([(unicode_name("aa", "имя.txt"), b"a"), (unicode_name("bb", "имя.txt"), b"b")])
     rows = invoke(root / "unicode")
-    assert (root / "unicode/имя.txt").read_bytes() == b"a"
-    assert (root / "unicode/имя (2).txt").read_bytes() == b"b"
+    expect_equal((root / "unicode/имя.txt").read_bytes(), b"a", case="(root / 'unicode/имя.txt').read_bytes()")
+    expect_equal((root / "unicode/имя (2).txt").read_bytes(), b"b", case="(root / 'unicode/имя (2).txt').read_bytes()")
     assert rows[-2]["renamed"], rows
     write([("XXXXXX", b"raw")])
     raw = "пример".encode("cp866")
     source.write_bytes(source.read_bytes().replace(b"XXXXXX", raw))
     invoke(root / "decoded", "--encoding=cp866")
     invoke(root / "original", "--raw-names")
-    assert (root / "decoded/пример").read_bytes() == b"raw"
-    assert os.listdir(os.fsencode(root / "original")) == [raw]
+    expect_equal((root / "decoded/пример").read_bytes(), b"raw", case="(root / 'decoded/пример').read_bytes()")
+    expect_equal(os.listdir(os.fsencode(root / "original")), [raw], case="os.listdir(os.fsencode(root / 'original'))")
     print("PASS duplicate paths, transcoding collisions, CP866 and byte-exact extraction")
     write([("good", b"kept"), ("bad", b"wrong-crc")])
     source.write_bytes(source.read_bytes().replace(b"wrong-crc", b"wrong-CRC"))
@@ -165,5 +166,5 @@ with tempfile.TemporaryDirectory(prefix="fm-extract-") as work:
     failure = json.loads(rest.splitlines()[-1])
     assert proc.returncode == 1 and failure["event"] == "failed", (failure, err)
     assert not (root / "cancelled").exists()
-    assert (path_of(failure["staging"]) / "0").read_bytes() == b"complete"
+    expect_equal((path_of(failure["staging"]) / "0").read_bytes(), b"complete", case="(path_of(failure['staging']) / '0').read_bytes()")
     print("PASS interrupt after first verified file, explicit partial status, no published target")

@@ -29,6 +29,7 @@ bash scripts/check-deps-graph.sh
 bash scripts/test-mount-cache.sh
 bash scripts/test-trash-claims.sh
 cargo build --offline --locked -p hics-fm-cli
+python3 -B scripts/test-cli-metadata.py
 python3 -B scripts/test-archive-reader.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
 python3 -B scripts/test-archive-extract.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
 python3 -B scripts/test-headless-cli.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
@@ -95,6 +96,7 @@ for lang in en ru; do
 done
 python3 -B scripts/tree-trash-smoke.py --binary "$app" --output "$out/tree-trash" --language ru --narrow --reduced
 python3 -B scripts/places-bookmarks-smoke.py --binary "$app" --output "$out/places-alt" --alternate-keys --narrow --reduced
+python3 -B scripts/places-bookmarks-smoke.py --binary "$app" --output "$out/places-import" --import-places
 for mode in TYPEAHEAD REFRESH; do
   env HICS_FM_TEST_ALT_KEYS=1 "HICS_FM_SMOKE_$mode=1" python3 -B scripts/gui-smoke.py \
     --binary "$app" --output "$out/alt-$mode.png"

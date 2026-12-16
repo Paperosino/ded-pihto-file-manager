@@ -6,6 +6,7 @@ import shutil
 import time
 import tomllib
 import json
+from fixture_checks import expect_equal
 import os
 from pathlib import Path
 import struct
@@ -38,7 +39,7 @@ with tempfile.TemporaryDirectory() as tmp:
     journal = root / "STATE/hics-fm/undo.jsonl"
     call("--op", "copy", first, second, dst, "--dry-run")
     duplicate = call("--op", "copy", first, first, dst, "--dry-run", expected=1)
-    assert duplicate[1]["target"] == (dst / first.name).as_uri()
+    expect_equal(duplicate[1]["target"], (dst / first.name).as_uri(), case="duplicate[1]['target']")
     call("--op", "move", src, src / "loop", "--dry-run", expected=3)
     call("--op", "move", first, dst / "missing/sub", "--dry-run", expected=3)
     assert not list(dst.iterdir()) and not journal.exists()
@@ -49,7 +50,7 @@ with tempfile.TemporaryDirectory() as tmp:
     blocker.symlink_to(first)
     batch = call("--op", "copy", first, second, dst, expected=1)
     assert batch[-1]["successful"] == batch[-1]["incomplete"] == 1, batch
-    assert [r["index"] for r in batch if r["event"] == "progress"] == [1, 2]
+    expect_equal([r["index"] for r in batch if r["event"] == "progress"], [1, 2], case="[r['index'] for r in batch if r['event'] == 'progress']")
     assert blocker.is_symlink() and first.read_bytes() == b"one"
     copy = dst / first.name
     assert copy.read_bytes() == first.read_bytes() and first.stat().st_ino != copy.stat().st_ino
@@ -90,8 +91,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert times["utc"]["mtime"] == -60 and times["local"]["mtime"] == expected, rows
         output = root / str(hours)
         call("--op", "extract", sample, output, zone=zone)
-        assert (output / "local").stat().st_mtime == expected
-        assert (output / "utc").stat().st_mtime == -60
+        expect_equal((output / "local").stat().st_mtime, expected, case="(output / 'local').stat().st_mtime")
+        expect_equal((output / "utc").stat().st_mtime, -60, case="(output / 'utc').stat().st_mtime")
     samples = call("--bench", "archive", sample, "--iterations", "3")
     assert [r["iteration"] for r in samples] == [1, 2, 3] and all(r["entries"] == 3 for r in samples)
     print("PASS ZIP mtime, unknown timestamps, two zones, extraction and benchmark")
@@ -101,25 +102,25 @@ with tempfile.TemporaryDirectory() as tmp:
     added, = call("--saved", "add", "find1", "Документы", "needle", src)
     stored = config / "searches.toml"
     original = stored.read_bytes()
-    assert tomllib.loads(original.decode())["search"] == [added]
-    assert stored.stat().st_mode & 0o077 == 0
+    expect_equal(tomllib.loads(original.decode())["search"], [added], case="tomllib.loads(original.decode())['search']")
+    expect_equal(stored.stat().st_mode & 0o077, 0, case='stored.stat().st_mode & 63')
     call("--saved", "add", "find1", "Duplicate", "other", dst, expected=3)
-    assert original == stored.read_bytes()
+    expect_equal(original, stored.read_bytes(), case='original')
     portable = root / "needle.hicsquery"
     portable.write_bytes(subprocess.check_output([cli, "--saved", "export", "find1"], env=env))
     call("--saved", "remove", "find1")
-    assert call("--saved", "list") == [[]]
-    assert call("--saved", "import", portable) == [added]
+    expect_equal(call("--saved", "list"), [[]], case="call('--saved', 'list')")
+    expect_equal(call("--saved", "import", portable), [added], case="call('--saved', 'import', portable)")
     assert call("--saved", "list") == [[added]] and index.stat().st_mtime_ns == before
     for op, arg in [("file", portable), ("open", "find1")]:
         result, = call("--saved", op, arg)
         hit, = result["rows"]
-        assert hit["uri"] == first.as_uri()
+        expect_equal(hit["uri"], first.as_uri(), case="hit['uri']")
     call("--op", "copy", hit["uri"], root / "from-query")
-    assert (root / "from-query").read_bytes() == b"one"
+    expect_equal((root / "from-query").read_bytes(), b"one", case="(root / 'from-query').read_bytes()")
     portable.write_bytes(b"[[search]]\npassword = 'do-not-echo'")
     assert "do-not-echo" not in str(call("--saved", "import", portable, expected=3))
-    assert call("--saved", "list") == [[added]]
+    expect_equal(call("--saved", "list"), [[added]], case="call('--saved', 'list')")
     print("PASS saved search round-trip, explicit open, real URI copy and malformed import")
 
     (src / "broken.pdf").write_bytes(b"%PDF-1.7\nfindable\n%%EOF")

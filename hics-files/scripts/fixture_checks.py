@@ -13,8 +13,8 @@ def describe(value):
     if isinstance(value, (tuple, list)):
         sample = ", ".join(describe(item) for item in value[:5])
         return f"{type(value).__name__}[{len(value)}]({sample})"
-    if isinstance(value, dict):
-        return f"dict[{len(value)}] {describe(repr(value))}"
+    if isinstance(value, (dict, set, frozenset)):
+        return f"{type(value).__name__}[{len(value)}] {describe(repr(value))}"
     if isinstance(value, (int, float, bool, type(None))):
         return repr(value)
     return type(value).__name__

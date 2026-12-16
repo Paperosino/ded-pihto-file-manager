@@ -18714,18 +18714,26 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 131,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "PlacesSidebar.qml invokes PlacesModel.importBookmarks on a worker. bookmark_import.rs reads GTK 3 and top-level KDE XBEL entries with byte and depth bounds. See places-bookmarks-sidebar-notes.md."
+   ],
+   "verification_evidence": [
+    "scripts/places-bookmarks-smoke.py --import-places, ru and narrow reduced en. Pointer input, raw %FF, XML title entity, unmodified inputs and atomic refusal of truncated XBEL."
+   ]
   },
   {
    "id": "REQ-SRC-045",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 132,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "bookmarks.rs merges unique canonical URIs under the store lock. Existing IDs and labels survive. PlacesSidebar shows import, duplicate and skipped counts."
+   ],
+   "verification_evidence": [
+    "scripts/places-bookmarks-smoke.py --import-places exercised 2 added and 2 duplicates, then Space after restart with 4 duplicates and no rewrite. Legacy CRUD passed in both widths."
+   ]
   },
   {
    "id": "REQ-SRC-060",
@@ -19130,9 +19138,10 @@
     "tooling/assertion-debt.toml reduced by 185 assertions across 35 files. scripts/check-test-suite.py guards per-file counts.",
     "199 additional bare assertions addressed across 22 files. scripts/test-check-test-suite.py rejects ambiguous symlink_metadata().is_err() as proof of absence. Five affected assertions in four test files now require nonfollowing absence.",
     "524 previously inventoried sites in 28 Rust files now have context or direct comparisons. 13 additional false-absence tests detected by the new gate were corrected. scripts/test-check-test-suite.py verifies raw byte literals and truncated logs. Real negative rustc --test fixture retained both a dangling-link path with NotFound mismatch and failed byte-count comparison.",
-    "scripts/test-fixture-checks.py, AST comparison of operands, and GUI runs for selection, copy, trash, cross-device file move, batch rename, raw configuration and pane session. Remaining bare Python assertions 724 → 605."
+    "scripts/test-fixture-checks.py, AST comparison of operands, and GUI runs for selection, copy, trash, cross-device file move, batch rename, raw configuration and pane session. Remaining bare Python assertions 724 → 605.",
+    "53 CLI and archive equality checks retain the AST operands and use redacted fixture diagnostics. test-cli-metadata.py uses the configured target and reports raw path and symlink invariants. Six suites passed, 545 bare Python assertions remain."
    ],
-   "remaining": "Zero bare assert! calls in scanned Rust test modules. This does not prove complete diagnostics for every failure. An AST audit found 605 Python assertions without explicit messages. Dynamic inputs and actual values still need review in Rust, Python and GUI probes."
+   "remaining": "Zero bare assert! calls in scanned Rust test modules. This does not prove complete diagnostics for every failure. An AST audit found 545 Python assertions without explicit messages. Dynamic inputs and actual values still need review in Rust, Python and GUI probes."
   },
   {
    "id": "REQ-TEST-007",
