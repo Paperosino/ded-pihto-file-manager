@@ -181,3 +181,15 @@ fn local_uri_roundtrips_delimiters_and_binary_names() {
         assert!(EntryName::new(input.to_vec()).is_err(), "P-05 must reject {input:?}");
     }
 }
+
+// Synthetic replay contract for the literal %2F filename from the F-07 corpus.
+#[test]
+fn regression_9cdd19f8a04e() {
+    let input = include_bytes!(
+        "../../../fuzz/regressions/uri/9cdd19f8a04e5ad3bcf89805fded768b83331eb5c8d261901a3a230c3e2b6c47"
+    );
+    let text = std::str::from_utf8(input).expect("ASCII URI fixture");
+    let parsed = Uri::parse(text).expect("valid literal percent escape");
+    assert_eq!(parsed.local_bytes(), b"/example/%2F", "single decode for {text}");
+    assert_eq!(parsed.as_str(), text, "round trip for {text}");
+}
