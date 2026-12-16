@@ -611,6 +611,19 @@ pub trait VfsBackend: Send + Sync + 'static {
         })
     }
 
+    /// Purge a confirmed trash pair. An ambiguous partial purge must require review.
+    fn purge_trash_checked(
+        &self,
+        _entry: TrashEntry,
+        _expected: LocalIdentity,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "purge_trash_checked", scheme: "unknown" })
+        })
+    }
+
     /// Permanently unlink only the confirmed non-directory identity, without following a link.
     fn unlink_checked(
         &self,
@@ -787,4 +800,23 @@ mod source_identity_tests {
             assert!(!full.matches_observation(changed));
         }
     }
+}
+
+/// One entry of `<trash>/info/<name>.trashinfo`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrashEntry {
+    /// File name shared by `files/<name>` and `info/<name>.trashinfo`, exact bytes.
+    pub name: std::ffi::OsString,
+    /// Absolute original path, decoded bytes resolved against a known base if relative.
+    pub original: std::path::PathBuf,
+    /// Local-time deletion stamp exactly as recorded.
+    pub deletion_date: String,
+    /// Absolute path of the `.trashinfo` file backing this entry.
+    pub info_path: std::path::PathBuf,
+    /// Absolute path of the object inside `files/`.
+    pub object_path: std::path::PathBuf,
+    /// `(device, inode)` of the `.trashinfo` that was read. Removal goes through this
+    /// identity: unlinking by pathname after another instance re-created the entry would
+    /// delete that newer entry's description and orphan its object.
+    pub info_identity: (u64, u64),
 }

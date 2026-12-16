@@ -32,6 +32,13 @@ const RUNNING: u32 = 4;
 /// Single-object namespace intent. No replacement, recursive mkdir, or implicit shell.
 #[derive(Clone, Debug)]
 pub enum Mutation {
+    /// Confirmed removal of the exact trashed payload and its description.
+    PurgeTrash {
+        /// Entry carrying the original info identity and raw paths.
+        entry: Box<hics_fm_vfs::TrashEntry>,
+        /// Identity of the payload observed in the trash.
+        expected: hics_fm_vfs::LocalIdentity,
+    },
     /// Explicitly confirmed permanent removal, never offered as Undo.
     DeletePermanent {
         /// Captured leaf URI.
@@ -425,6 +432,12 @@ impl OperationEngine {
         self.ready()?;
         context.check()?;
         let (source, target, kind) = match &mutation {
+            Mutation::PurgeTrash { entry, .. } => {
+                let uri =
+                    Uri::from_absolute_bytes(entry.object_path.as_os_str().as_encoded_bytes())
+                        .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+                (Some(uri.clone()), uri, MutationKind::DeletePermanent)
+            },
             Mutation::DeletePermanent { source, .. } => {
                 (Some(source.clone()), source.clone(), MutationKind::DeletePermanent)
             },
@@ -505,6 +518,11 @@ impl OperationEngine {
             None
         };
         let expected_source = source_metadata.as_ref().and_then(|metadata| metadata.local_identity);
+        if let Mutation::PurgeTrash { expected, .. } = &mutation {
+            if !expected_source.is_some_and(|actual| expected.matches_observation(actual)) {
+                return Err(VfsError::SourceChanged { uri: target.clone() }.into());
+            }
+        }
         if let Mutation::DeletePermanent { source, expected } = &mutation {
             if !expected_source.is_some_and(|actual| expected.matches_observation(actual))
                 || !source_metadata.as_ref().is_some_and(|m| {
@@ -748,6 +766,15 @@ impl OperationEngine {
                         },
                         Err(error) => Err(error),
                     }
+                },
+                Mutation::PurgeTrash { entry, .. } => match expected_source {
+                    Some(id) => self
+                        .0
+                        .backend
+                        .purge_trash_checked(*entry, id, context.child())
+                        .await
+                        .map(|()| None),
+                    None => Err(VfsError::SourceChanged { uri: target.clone() }),
                 },
                 Mutation::DeletePermanent { source, .. } => match expected_source {
                     Some(id) => self

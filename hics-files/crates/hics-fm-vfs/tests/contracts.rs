@@ -170,3 +170,23 @@ async fn c43_unlink_checked_refuses_unsupported_and_cancelled_requests() -> Test
     assert!(matches!(fs.unlink_checked(&path, id, cancelled).await, Err(VfsError::Cancelled)));
     Ok(())
 }
+
+#[tokio::test]
+async fn c44_purge_is_not_simulated_by_unlink() -> Test {
+    let fs = FakeVfs::new(42, || 7, 5);
+    let id =
+        LocalIdentity { device_major: 0, device_minor: 1, inode: 1, mount_id: None, birth: None };
+    let entry = Box::new(TrashEntry {
+        name: "item".into(),
+        original: "/item".into(),
+        deletion_date: String::new(),
+        info_path: "/Trash/info/item.trashinfo".into(),
+        object_path: "/Trash/files/item".into(),
+        info_identity: (1, 2),
+    });
+    assert!(matches!(
+        fs.purge_trash_checked(*entry, id, cx()).await,
+        Err(VfsError::Unsupported { op: "purge_trash_checked", .. })
+    ));
+    Ok(())
+}

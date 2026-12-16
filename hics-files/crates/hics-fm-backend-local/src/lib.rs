@@ -118,6 +118,18 @@ impl VfsBackend for LocalBackend {
         rename::rename(from.clone(), to.clone(), flags, context)
     }
 
+    fn purge_trash_checked(
+        &self,
+        entry: hics_fm_vfs::TrashEntry,
+        expected: hics_fm_vfs::LocalIdentity,
+        context: OpContext,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+        blocking::run_mutation(context, move |cx| {
+            cx.check()?;
+            trash::purge_checked(&entry, Some(expected))
+        })
+    }
+
     fn unlink_checked(
         &self,
         uri: &Uri,

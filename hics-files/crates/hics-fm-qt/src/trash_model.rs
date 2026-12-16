@@ -76,7 +76,14 @@ pub struct TrashModelRust {
 // The UI carries an opaque string, never a lossy filename or a JS number.
 // Include the trash root and the observed record identity across confirmation.
 fn entry_key(entry: &trash::TrashEntry) -> String {
-    serde_json::json!([entry.info_path.as_os_str().as_bytes(), entry.info_identity]).to_string()
+    use std::os::unix::fs::MetadataExt;
+    let payload = entry
+        .object_path
+        .symlink_metadata()
+        .ok()
+        .map(|m| (m.dev(), m.ino(), m.ctime(), m.ctime_nsec()));
+    serde_json::json!([entry.info_path.as_os_str().as_bytes(), entry.info_identity, payload])
+        .to_string()
 }
 
 /// One trash entry serialised for QML.
@@ -188,11 +195,65 @@ fn alternative_path(original: &Path) -> std::io::Result<PathBuf> {
     Err(std::io::ErrorKind::AlreadyExists.into())
 }
 
+async fn purge_confirmed(keys: Vec<String>) -> Result<(), String> {
+    use hics_fm_vfs::{Follow, OpContext, StatSync, VfsBackend};
+    let entries = tokio::task::spawn_blocking(move || {
+        let mut pending: std::collections::HashSet<_> = keys.into_iter().collect();
+        let mut matched = Vec::new();
+        for location in visible_trashes() {
+            let (items, _) = trash::list(&location).map_err(|e| e.to_string())?;
+            for entry in items {
+                let key = entry_key(&entry);
+                if pending.remove(&key) {
+                    matched.push((key, entry));
+                }
+            }
+        }
+        if !pending.is_empty() {
+            return Err(std::io::Error::from(std::io::ErrorKind::NotFound).to_string());
+        }
+        Ok(matched)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let engine = crate::operations::engine().await.map_err(|e| e.to_string())?;
+    for (key, entry) in entries {
+        let uri = hics_fm_core::Uri::from_absolute_bytes(entry.object_path.as_os_str().as_bytes())
+            .map_err(|e| e.to_string())?;
+        let cx = OpContext::new(hics_fm_core::DirGeneration(0));
+        let expected = hics_fm_backend_local::LocalBackend
+            .stat(&uri, Follow::NoFollow, StatSync::Refresh, cx.child())
+            .await
+            .map_err(|e| e.to_string())?
+            .local_identity
+            .ok_or_else(|| "missing trash identity".to_owned())?;
+        let entry =
+            tokio::task::spawn_blocking(move || (entry_key(&entry) == key).then_some(entry))
+                .await
+                .map_err(|e| e.to_string())?
+                .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound).to_string())?;
+        engine
+            .execute(hics_fm_ops::Mutation::PurgeTrash { entry: Box::new(entry), expected }, cx)
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 impl qobject::TrashModel {
     /// Run one job on the blocking pool, then reload the snapshot.
-    fn run_job<F>(mut self: Pin<&mut Self>, job: F)
+    fn run_job<F>(self: Pin<&mut Self>, job: F)
     where
         F: FnOnce() -> Result<(), String> + Send + 'static,
+    {
+        self.run_async(async move {
+            tokio::task::spawn_blocking(job).await.map_err(|error| error.to_string())?
+        });
+    }
+
+    fn run_async<F>(mut self: Pin<&mut Self>, job: F)
+    where
+        F: std::future::Future<Output = Result<(), String>> + Send + 'static,
     {
         if *self.busy() {
             return;
@@ -204,10 +265,7 @@ impl qobject::TrashModel {
         self.as_mut().set_busy(true);
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let outcome = tokio::task::spawn_blocking(job)
-                .await
-                .map_err(|error| error.to_string())
-                .and_then(|result| result);
+            let outcome = job.await;
             let snapshot = tokio::task::spawn_blocking(read_trash)
                 .await
                 .map_err(|error| error.to_string())
@@ -274,32 +332,29 @@ impl qobject::TrashModel {
 
     /// Permanently delete one entry.
     pub fn purge(self: Pin<&mut Self>, name: &QString) {
-        let name = name.to_string();
-        self.run_job(move || {
-            find_entry(&name)
-                .and_then(|entry| trash::purge(&entry).map_err(|error| error.to_string()))
-        });
+        let key = name.to_string();
+        self.run_async(async move { purge_confirmed(vec![key]).await });
     }
 
-    /// Permanently delete everything in the home trash.
+    /// Only purge entries displayed at confirmation. Later arrivals are untouched.
     pub fn empty_all(self: Pin<&mut Self>) {
-        self.run_job(|| {
-            // “Empty the trash” clears every visible trash, not only the home one: an
-            // entry the panel shows must be removable from the panel.
-            let mut failures = Vec::new();
-            let mut entries = Vec::new();
-            for location in visible_trashes() {
-                match trash::list(&location) {
-                    Ok((found, _)) => entries.extend(found),
-                    Err(error) => failures.push(format!("{}: {error}", location.root.display())),
-                }
-            }
-            for entry in &entries {
-                if let Err(error) = trash::purge(entry) {
-                    failures.push(format!("{}: {error}", entry.original.display()));
-                }
-            }
-            if failures.is_empty() { Ok(()) } else { Err(failures.join("\n")) }
+        let snapshot = self.entries().to_string();
+        self.run_async(async move {
+            let keys = tokio::task::spawn_blocking(move || {
+                let rows: Vec<serde_json::Value> =
+                    serde_json::from_str(&snapshot).map_err(|e| e.to_string())?;
+                rows.into_iter()
+                    .map(|row| {
+                        row["key"]
+                            .as_str()
+                            .map(str::to_owned)
+                            .ok_or_else(|| "invalid trash key".to_owned())
+                    })
+                    .collect::<Result<Vec<_>, String>>()
+            })
+            .await
+            .map_err(|e| e.to_string())??;
+            purge_confirmed(keys).await
         });
     }
 

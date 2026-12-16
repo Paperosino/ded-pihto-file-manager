@@ -118,3 +118,58 @@ async fn incomplete_delete_history_blocks_replay_and_preserves_a_reused_name() -
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn purge_requires_the_original_pair_and_never_follows_a_nested_link() -> Test {
+    use std::os::unix::fs::MetadataExt;
+    let root = tempfile::tempdir()?;
+    let trash = root.path().join("Trash");
+    fs::create_dir_all(trash.join("files/folder"))?;
+    fs::create_dir(trash.join("info"))?;
+    let object = trash.join("files/folder");
+    let info = trash.join("info/folder.trashinfo");
+    let outside = root.path().join("outside");
+    fs::write(&outside, b"survivor")?;
+    symlink(&outside, object.join("alias"))?;
+    fs::write(object.join("item"), b"data")?;
+    fs::write(&info, b"[Trash Info]\nPath=/folder\nDeletionDate=2026-03-01T10:11:12\n")?;
+    let meta = info.symlink_metadata()?;
+    let entry = Box::new(hics_fm_vfs::TrashEntry {
+        name: "folder".into(),
+        original: "/folder".into(),
+        deletion_date: "2026-03-01T10:11:12".into(),
+        info_path: info.clone(),
+        object_path: object.clone(),
+        info_identity: (meta.dev(), meta.ino()),
+    });
+    let Mutation::DeletePermanent { expected, .. } = capture(&object).await? else {
+        return Err("capture".into());
+    };
+    let journal = root.path().join("state/undo.jsonl");
+    let engine =
+        OperationEngine::open(journal.clone(), Arc::new(LocalBackend), Limits::default()).await?;
+    let request = Mutation::PurgeTrash { entry, expected };
+    let saved = root.path().join("saved");
+    fs::rename(&info, &saved)?;
+    fs::write(&info, b"replacement")?;
+    assert!(engine.execute(request.clone(), cx()).await.is_err());
+    assert_eq!(fs::read(&info)?, b"replacement");
+    assert_eq!(fs::read(object.join("item"))?, b"data");
+    fs::rename(&saved, &info)?;
+    fs::rename(&object, &saved)?;
+    fs::create_dir(&object)?;
+    assert!(engine.execute(request.clone(), cx()).await.is_err());
+    assert!(object.is_dir() && info.is_file());
+    fs::remove_dir(&object)?;
+    fs::rename(&saved, &object)?;
+    let op = engine.execute(request, cx()).await?.op;
+    assert!(!object.try_exists()? && !info.try_exists()?);
+    assert_eq!(fs::read(&outside)?, b"survivor");
+    assert_eq!(engine.latest_undo().await?, None);
+    drop(engine);
+    let engine = OperationEngine::open(journal, Arc::new(LocalBackend), Limits::default()).await?;
+    assert_eq!(engine.latest_undo().await?, None);
+    assert!(engine.undo_move(op, cx()).await.is_err());
+    assert!(!object.try_exists()? && !info.try_exists()?);
+    Ok(())
+}

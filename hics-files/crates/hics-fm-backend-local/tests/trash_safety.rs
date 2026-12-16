@@ -221,11 +221,17 @@ fn purge_of_a_forged_dot_entry_cannot_escape_files() -> TestResult {
     assert!(layout.info().is_dir(), "the info directory must never be removed");
     assert!(info_path.is_file(), "a refused purge keeps its info");
 
-    // The guard is not a blanket refusal: a plain leaf name is still purged.
-    let real = synthetic_entry(OsStr::new("payload"), &info_path, &layout.files().join("payload"));
+    // A valid leaf paired with someone else's description must also be refused.
+    let mismatched =
+        synthetic_entry(OsStr::new("payload"), &info_path, &layout.files().join("payload"));
+    assert!(trash::purge(&mismatched).is_err());
+    assert!(info_path.is_file() && layout.files().join("payload/inner").is_file());
+    let matching = layout.info().join("payload.trashinfo");
+    fs::rename(&info_path, &matching)?;
+    let real = synthetic_entry(OsStr::new("payload"), &matching, &layout.files().join("payload"));
     trash::purge(&real)?;
     assert!(!layout.files().join("payload").exists(), "the plain leaf must be purged");
-    assert!(!info_path.exists(), "the plain leaf's sidecar must be purged too");
+    assert!(!matching.exists(), "the plain leaf's sidecar must be purged too");
     Ok(())
 }
 

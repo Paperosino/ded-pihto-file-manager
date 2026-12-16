@@ -38,24 +38,7 @@ const GROUP_HEADER: &str = "[Trash Info]";
 /// Longest `.trashinfo` body accepted from another application.
 const MAX_INFO_BYTES: u64 = 64 * 1024;
 
-/// One entry of `<trash>/info/<name>.trashinfo`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TrashEntry {
-    /// File name shared by `files/<name>` and `info/<name>.trashinfo`, exact bytes.
-    pub name: OsString,
-    /// Absolute original path, decoded bytes resolved against a known base if relative.
-    pub original: PathBuf,
-    /// Local-time deletion stamp exactly as recorded.
-    pub deletion_date: String,
-    /// Absolute path of the `.trashinfo` file backing this entry.
-    pub info_path: PathBuf,
-    /// Absolute path of the object inside `files/`.
-    pub object_path: PathBuf,
-    /// `(device, inode)` of the `.trashinfo` that was read. Removal goes through this
-    /// identity: unlinking by pathname after another instance re-created the entry would
-    /// delete that newer entry's description and orphan its object.
-    pub info_identity: (u64, u64),
-}
+pub use hics_fm_vfs::TrashEntry;
 
 /// A trash directory pair (`files/` and `info/`) plus where it was found.
 #[derive(Debug, Clone)]
@@ -1012,6 +995,15 @@ pub fn restore(entry: &TrashEntry, destination: &Path) -> Result<(), VfsError> {
 /// This is the explicit "empty trash" path (REQ-OPS-064): callers must confirm it and
 /// must never bind it to the plain Delete key.
 pub fn purge(entry: &TrashEntry) -> Result<(), VfsError> {
+    purge_checked(entry, None)
+}
+
+/// Confirm both names before touching the payload. A stale record must not
+/// remove a later object that reused its basename.
+pub(crate) fn purge_checked(
+    entry: &TrashEntry,
+    expected: Option<LocalIdentity>,
+) -> Result<(), VfsError> {
     // The object is addressed by the opened `files/` directory plus the entry's own name,
     // never by `entry.object_path` alone: a constructed or stale entry whose name is `..`
     // or contains `/` would otherwise resolve to the trash root and delete its neighbours
@@ -1021,24 +1013,53 @@ pub fn purge(entry: &TrashEntry) -> Result<(), VfsError> {
         .object_path
         .parent()
         .ok_or_else(|| invalid("a trashed object must live inside a files/ directory"))?;
+    let root = files_dir.parent().ok_or_else(|| invalid("missing trash root"))?;
+    if expected.is_some() && !usable_existing_trash(root, current_uid()) {
+        return Err(invalid("invalid trash root"));
+    }
+    let mut info = entry.name.clone();
+    info.push(".trashinfo");
+    if files_dir != root.join("files")
+        || entry.object_path != files_dir.join(&entry.name)
+        || entry.info_path != root.join("info").join(info)
+    {
+        return Err(invalid("inconsistent trash pair"));
+    }
+    let record = entry.info_path.symlink_metadata().map_err(|e| io_error(e, &entry.info_path))?;
+    if !record.is_file() || (record.dev(), record.ino()) != entry.info_identity {
+        return Err(invalid("trashinfo replaced before purge"));
+    }
     // Hold `files/` open for the whole operation: classification and removal then use the
     // same directory, so re-pointing a parent path cannot redirect either step.
     let files_dir = open_directory(files_dir)?;
     // Classify through the pinned directory with `statx(AT_SYMLINK_NOFOLLOW)`: the same
     // descriptor performs the removal, so a replaced name cannot change the decision.
-    let observed =
-        crate::sys::stat_listing_at(files_dir.as_raw_fd(), name.as_bytes(), StatSync::Refresh)
-            .map_err(|error| io_error(error, &entry.object_path))?;
+    let observed = crate::sys::stat_at(
+        files_dir.as_raw_fd(),
+        name.as_bytes(),
+        Follow::NoFollow,
+        StatSync::Refresh,
+    )
+    .map_err(|e| io_error(e, &entry.object_path))?;
+    let uri = Uri::from_absolute_bytes(entry.object_path.as_os_str().as_bytes())
+        .map_err(|e| invalid(e.to_string()))?;
+    if expected.is_some_and(|id| {
+        !observed.local_identity.is_some_and(|actual| id.matches_observation(actual))
+    }) {
+        return Err(VfsError::SourceChanged { uri });
+    }
     if observed.kind == EntryKind::Directory {
         // Only a real directory (never a symlink) is removed with its contents. The name is
         // one validated component inside the pinned files/ directory, so the recursive
         // removal stays inside the trash.
-        let path = entry.object_path.clone();
-        fs::remove_dir_all(&path).map_err(|error| io_error(error, &path))?;
+        let path =
+            PathBuf::from(format!("/proc/self/fd/{}", files_dir.as_raw_fd())).join(&entry.name);
+        fs::remove_dir_all(&path)
+            .map_err(|source| VfsError::Published { uri: uri.clone(), source })?;
     } else {
         unlink_at(&files_dir, &name, &entry.object_path)?;
     }
-    remove_info(entry)
+    remove_info(entry).map_err(|error| VfsError::Published { uri, source: io::Error::other(error) })
 }
 
 /// The entry's raw name as a single, non-special path component.
