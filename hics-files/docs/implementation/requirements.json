@@ -3643,27 +3643,39 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 904,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qa/domain/src/properties.rs. Proptest exercises local URI serialization and normalization, raw leaf names, natural order including transitivity, and eight further checks in the P-01 through P-12 suite."
+   ],
+   "verification_evidence": [
+    "scripts/check-domain.py passed 2048 cases per property and two deterministic tests. A deliberately inverted P-01 failed in a disposable copy."
+   ]
   },
   {
    "id": "REQ-ENG-111",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 905,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qa/domain/src/properties.rs. Constructive strategies include raw 0xff, leading zeroes, dot segments and empty collections. Deterministic tests cover reserved names, delimiters and both sides of each size unit transition."
+   ],
+   "verification_evidence": [
+    "scripts/check-domain.py passed 2048 cases per property and two deterministic tests. A deliberately inverted P-01 failed in a disposable copy."
+   ]
   },
   {
    "id": "REQ-ENG-112",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 906,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/check-domain.py, .githooks/pre-commit and .github/workflows/domain-properties.yml. Proptest persists minimized seeds. The staged hook rejects untracked or unstaged regression data and PR CI archives failing inputs."
+   ],
+   "verification_evidence": [
+    "scripts/test-check-domain.py exercised untracked, staged, missing test and deletion cases. A disposable inverted P-01 produced properties.txt and the repaired copy replayed it successfully."
+   ]
   },
   {
    "id": "REQ-ENG-113",
@@ -19217,9 +19229,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 285,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qa/domain/src/properties.rs. The executable test names p_01 through p_12 map one-to-one to §4.2. The runner compares compiled test IDs with the complete expected set."
+   ],
+   "verification_evidence": [
+    "scripts/check-domain.py passed 2048 cases per property and two deterministic tests. A deliberately inverted P-01 failed in a disposable copy."
+   ]
   },
   {
    "id": "REQ-TEST-022",
@@ -19270,9 +19286,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 290,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/check-domain.py, .githooks/pre-commit and .github/workflows/domain-properties.yml. Tracked qa/domain/proptest-regressions directory. The staged hook and PR base comparison reject removal of saved cc seed lines."
+   ],
+   "verification_evidence": [
+    "scripts/test-check-domain.py exercised untracked, staged, missing test and deletion cases. A disposable inverted P-01 produced properties.txt and the repaired copy replayed it successfully."
+   ]
   },
   {
    "id": "REQ-TEST-027",

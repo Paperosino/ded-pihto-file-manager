@@ -1,0 +1,13 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "hics-domain-properties"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[dev-dependencies]
+hics-fm-core = { path = "../../crates/hics-fm-core" }
+proptest = { version = "1.6", default-features = false, features = ["std"] }
