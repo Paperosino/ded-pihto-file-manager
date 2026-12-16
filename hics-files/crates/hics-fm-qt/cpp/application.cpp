@@ -224,11 +224,16 @@ void announceToAccessibility(const QString& text, bool assertive) {
 // (The recorder lives outside this anonymous namespace, below.)
 } // namespace
 
+bool AnnounceBridge::navigationSpeechEnabled() const {
+    return QAccessible::isActive() || qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPEECH") == 1;
+}
+
 void AnnounceBridge::nativeAnnounce(const QString& text, bool assertive) {
     // The one place the window's text reaches AT, and what the probe reads back.
     if (text.trimmed().isEmpty()) return;
     announceToAccessibility(text, assertive);
-    record(text, assertive);
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_A11Y") || qEnvironmentVariableIsSet("HICS_FM_SMOKE_SPEECH"))
+        record(text, assertive);
 }
 
 void AnnounceBridge::extendQmlObject(QObject* object, const QString& extensionName) {
@@ -764,6 +769,41 @@ void SmokeProbe::check() {
             m_announceBridge = m_engine.rootContext()->contextProperty("extension").value<QObject*>();
             if (!m_announceBridge || !root->findChild<QObject*>("announceBridge")) { QCoreApplication::exit(690); return; }
         }
+    }
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPEECH") == 1 && m_speechStage < 3) {
+        auto* recorder = qobject_cast<AnnounceBridge*>(m_engine.rootContext()->contextProperty("extension").value<QObject*>());
+        auto* view = root->findChild<QQuickItem*>("folderView");
+        if (!recorder || !view) { QCoreApplication::exit(715); return; }
+        if (!m_speechStage) {
+            m_speechStage = 1;
+            connect(recorder,&AnnounceBridge::spokenChanged,this,&SmokeProbe::check,Qt::QueuedConnection);
+        }
+        if (model->property("busy").toBool() || model->property("count").toInt() != 3) return;
+        const auto text = recorder->spokenTexts();
+        const auto folder = view->property("accessibilityDescription").toString();
+        if (m_speechStage == 1) {
+            if (text.isEmpty() || !text.last().contains(folder)) return;
+            m_speechStage = 2;
+            m_speechStart = text.size();
+            view->forceActiveFocus();
+            for (auto key : {Qt::Key_Home, Qt::Key_Down, Qt::Key_Down}) {
+                QKeyEvent press(QEvent::KeyPress,key,Qt::NoModifier);
+                QKeyEvent release(QEvent::KeyRelease,key,Qt::NoModifier);
+                QCoreApplication::sendEvent(window,&press);
+                QCoreApplication::sendEvent(window,&release);
+            }
+            return;
+        }
+        if (text.size() <= m_speechStart) return;
+        const auto last = text.last();
+        if (text.size()!=m_speechStart+1 || !last.contains("file10.txt") || last.contains("file2.txt")
+            || last.contains("text/plain") || !last.contains("3") || recorder->spokenAssertive().last()
+            || std::count_if(text.begin(),text.end(),[&](const auto& t){return t.contains(folder);})!=1) {
+            qWarning()<<"unexpected cursor speech"<<text;
+            QCoreApplication::exit(716);return;
+        }
+        qInfo()<<"PASS one folder and one settled cursor announcement"<<text;
+        m_speechStage = 3;
     }
     // This probe owns its polling, readiness and deadline, including secondary-pane
     // listing. Generic early returns below must not consume its only pending tick.
@@ -3436,6 +3476,7 @@ void SmokeProbe::check() {
         // English must not. A catalog with empty or missing forms would fail here even
         // though lrelease considers it complete.
         const auto pluralFor = [](int count) {
+            //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
             return QCoreApplication::translate("TrashPanel", "Items: %n", nullptr, count);
         };
         const auto one = pluralFor(1);
@@ -3461,7 +3502,7 @@ void SmokeProbe::check() {
         std::fprintf(stderr, "PASS: plural forms in %s\n", qPrintable(expected));
         // Size formatting (REQ-I18N-012/013): SI units by default, exact bytes kept.
         FormatHelper format;
-        //: Probe values are fixed so the assertion is about formatting, not about a file.
+        // Probe values are fixed so the assertion is about formatting, not about a file.
         const auto size1034 = format.dataSize(1034);
         const auto sizeMega = format.dataSize(1048576);
         const auto exact = format.exactBytes(1234567);

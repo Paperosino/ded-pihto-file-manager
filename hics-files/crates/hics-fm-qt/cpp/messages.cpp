@@ -74,24 +74,43 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("rename.spec_limit")) return tr("The rename rules exceed the size limit.");
     if (key == QLatin1String("rename.duplicate_source")) return tr("The same item was selected twice.");
     if (key == QLatin1String("rename.suffix_overflow")) return tr("No available number for a unique name.");
+    //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("batch_rename_preview_failed")) return tr("Could not preview the selected renames: %1").arg(parts.value(0));
+    //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("batch_rename_failed")) return tr("Could not complete the batch rename: %1").arg(parts.value(0));
+    //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("batch_rename_undo_failed")) return tr("Could not undo the batch rename: %1").arg(parts.value(0));
+    //: %1 is the filename length in bytes, %2 the filesystem limit.
     if (key == QLatin1String("entry_name_too_long")) return tr("The name is too long for this folder (%1 bytes, %2 characters).").arg(parts.value(0), parts.value(1));
+    //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("create_file_failed")) return tr("Could not create the file: %1").arg(parts.value(0));
+    //: %1 is the operation ID, %2 the diagnostic detail.
     if (key == QLatin1String("namespace_uncertain")) return tr("The outcome of operation %1 is unconfirmed. Files may have changed. Cancel editing and refresh the folder. %2").arg(parts.value(0), parts.value(1));
+    //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("namespace_worker_failed")) return tr("The engine did not confirm the outcome. Files may have changed. Cancel editing and refresh the folder. %1").arg(parts.value(0));
+    //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("namespace_journal_failed")) return tr("The operation journal is unavailable; no file change was started. %1").arg(parts.value(0));
+    //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("rename_failed")) return tr("Could not rename: %1").arg(parts.value(0));
+    //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("create_directory_failed")) return tr("Could not create the folder: %1").arg(parts.value(0));
+    //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("paste_failed")) return tr("Could not paste this item.\n%1").arg(parts.value(0));
+    //: %1 is the operation identifier.
     if (key == QLatin1String("paste_retained")) return tr("The copy was created, but the move was not completed. The source was kept. Operation: %1").arg(parts.value(0));
+    //: %1 source, %2 destination, %3 retained location, %4 diagnostic detail.
     if (key == QLatin1String("move_retained_review")) return tr("The copy was created, but the move needs review. Source data was retained; nothing was purged.\nSource: %1\nDestination: %2\nRetained location: %3\n%4").arg(parts.value(0), parts.value(1), parts.value(2), parts.value(3));
+    //: %1 is the source and %2 the destination. Where present, %3 gives diagnostic detail.
     if (key == QLatin1String("move_links_incomplete")) return tr("Move stopped. Hard link preservation could not be confirmed. The source was kept at %1. Check the partial copy at %2.\n%3").arg(parts.value(0), parts.value(1), parts.value(2));
+    //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("move_tree_incomplete")) return tr("The move was not completed. Check the source and destination before retrying.\n%1").arg(parts.value(0));
+    //: %1 is the source and %2 the destination. Where present, %3 gives diagnostic detail.
     if (key == QLatin1String("move_source_kept")) return tr("The copy was created, but the move was not completed. The source was not removed. Check both locations before retrying.\nSource: %1\nDestination: %2\n%3").arg(parts.value(0), parts.value(1), parts.value(2));
+    //: %1 is a folder or file location. Preserve its spelling.
     if (key == QLatin1String("restore_source_done")) return tr("The source was restored to %1. The destination copy was kept.").arg(parts.value(0));
+    //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("restore_source_failed")) return tr("The source restore was not confirmed. Check the operation journal before retrying.\n%1").arg(parts.value(0));
+    //: %1 is the recorded claim, %2 the observed path, %3 diagnostic detail.
     if (key == QLatin1String("restore_source_unknown")) return tr("The restore outcome is unknown; no rollback is assumed. Check these locations before reviewing the operation.\nRecorded claim: %1\nLast observed location: %2\n%3").arg(parts.value(0), parts.value(1), parts.value(2));
     if (key == QLatin1String("invalid_byte_name")) {
         return tr("Invalid byte name. Use \\xHH, \\n, \\r, \\t, \\u{HEX} or \\\\. "
@@ -108,18 +127,22 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("properties_invalid_uri")) return tr("Cannot show properties for this address.");
     if (key == QLatin1String("copy_target_identity")) return tr("Cannot verify the destination folder’s identity.");
     if (key == QLatin1String("copy_target_kind")) return tr("Choose an existing folder instead of a link or file.");
+    //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("copy_unavailable")) return tr("The destination folder is unavailable. %1").arg(arguments);
     if (key == QLatin1String("copy_paste_changed")) return tr("The destination folder changed. Paste stopped.");
     if (key == QLatin1String("copy_missing_source")) return tr("Refresh the folder and select the item again to confirm its identity.");
     if (key == QLatin1String("copy_folder_identity")) return tr("Cannot verify the folder’s identity.");
     if (key == QLatin1String("copy_limit")) return tr("The copy plan exceeds 100,000 items or 16 MiB of paths. Select fewer items.");
     if (key == QLatin1String("copy_readonly")) return tr("The destination file system is read-only.");
+    //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("copy_lost")) return tr("The destination folder is no longer available. %1").arg(arguments);
     if (key == QLatin1String("copy_special")) return tr("Copying special files is not supported yet.");
     if (key == QLatin1String("copy_invalid_name")) return tr("The source name is invalid.");
     if (key == QLatin1String("copy_empty_result")) return tr("The folder copy returned no results.");
     if (key == QLatin1String("copy_done")) return tr("Copied");
+    //: %1 is the final filename. Preserve surrounding bidi isolates.
     if (key == QLatin1String("copy_renamed")) return tr("Copied as ⁨%1⁩").arg(arguments);
+    //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("copy_stopped")) return tr("Operations stopped. Some files may have been copied. Check the log before retrying. %1").arg(arguments);
     if (key == QLatin1String("copy_empty_copy")) return tr("The copy returned no results.");
     if (key == QLatin1String("copy_empty_tree")) return tr("The folder copy plan is empty.");
@@ -135,8 +158,10 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("copy_changed")) return tr("The source changed. Refresh the folder and try copying again.");
     if (key == QLatin1String("copy_cancelled")) return tr("Copying cancelled. Completed copies were kept.");
     if (key == QLatin1String("copy_done_metadata")) return tr("Copied. Some metadata could not be copied. Check the log.");
+    //: %1 is the final filename. Preserve surrounding bidi isolates.
     if (key == QLatin1String("copy_renamed_metadata")) return tr("Copied as ⁨%1⁩. Some metadata could not be copied. Check the log.").arg(arguments);
     if (key == QLatin1String("copy_done_attributes")) return tr("Copied. Some extended attributes were lost. Check the log.");
+    //: %1 is the final filename. Preserve surrounding bidi isolates.
     if (key == QLatin1String("copy_renamed_attributes")) return tr("Copied as ⁨%1⁩. Some extended attributes were lost. Check the log.").arg(arguments);
     if (key == QLatin1String("report_limit")) return tr("The report exceeds 64 MiB. The previous file is unchanged.");
     if (key == QLatin1String("report_private")) return tr("Use a private directory for reports, not a symbolic link. The existing file is unchanged.");

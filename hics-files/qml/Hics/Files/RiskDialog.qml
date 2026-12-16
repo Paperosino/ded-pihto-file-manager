@@ -27,6 +27,7 @@ Dialog {
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.width: 1; border.color: Theme.outlineVariant }
     header: Label { text: qsTr("Choose an application"); font.pixelSize: 22; color: Theme.mOnSurface; padding: 24; bottomPadding: 12 }
     contentItem: Label {
+        //: %1 is a displayed file or folder name.
         text: qsTr("The file \"%1\" may contain commands. Open it in an application you trust.").arg(Format.displayName(dialog.fileName))
         textFormat: Text.PlainText
         wrapMode: Text.Wrap

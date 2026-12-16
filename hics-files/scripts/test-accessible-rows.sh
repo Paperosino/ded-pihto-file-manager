@@ -40,3 +40,23 @@ for name, desc, _, _ in rows:
 print(f"PASS {lang} accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements")
 PY
 done
+for lang in en ru; do
+    log="$out/speech-$lang.log"
+    QT_ACCESSIBILITY=1 HICS_FM_SMOKE_SPEECH=1 HICS_FM_UI_LANGUAGE="$lang" \
+        python3 -B scripts/gui-smoke.py --binary "$app" --output "$out/speech-$lang.png" >"$log" 2>&1 || {
+        cat "$log" >&2
+        exit 1
+    }
+    python3 -B - "$lang" "$log" <<'PY'
+from pathlib import Path
+import sys
+lang, path = sys.argv[1:]
+lines = [line for line in Path(path).read_text().splitlines() if "PASS one folder and one settled cursor" in line]
+assert len(lines) == 1, (lang, lines)
+spoken = " ".join(lines[0].split())
+tokens = ("1,23 МБ", "3 из 3", "Выбрано") if lang == "ru" else ("1.23 MB", "3 of 3", "Selected")
+assert all(token in spoken for token in (*tokens, "file10.txt")), (lang, spoken)
+assert "file2.txt" not in spoken and "text/plain" not in spoken, spoken
+print("PASS", lang, "coalesced cursor and folder speech")
+PY
+done

@@ -18,6 +18,7 @@ Rectangle {
         ? qsTr("Restoring names after interruption…")
         : renameModel.undoPercent === 100 ? qsTr("Verifying changes…")
         : stopping ? qsTr("Stopping undo…")
+        //: %1 is a percentage without the percent sign.
         : qsTr("Undoing changes — %1%").arg(Format.number(renameModel.undoPercent))
     function stopUndo() {
         if (!awaitingUndo || stopping || renameModel.undoPercent < 0 || renameModel.undoPercent === 100) return

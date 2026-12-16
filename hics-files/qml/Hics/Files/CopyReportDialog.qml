@@ -29,9 +29,13 @@ Dialog {
         }
     }
     function fullText(row) {
+        //: %1 is a folder or file location. Preserve its spelling.
         const lines = [row.detail || "", "", qsTr("Source: %1").arg(Format.displayPath(row.uri))]
+        //: %1 is a folder or file location. Preserve its spelling.
         if (row.targetUri) lines.push(qsTr("Destination: %1").arg(Format.displayPath(row.targetUri)))
+        //: %1 is the operation identifier.
         if (row.operationId) lines.push(qsTr("Operation: %1").arg(row.operationId))
+        //: %1 is a localized storage amount including the unit.
         if (row.logicalBytes !== undefined) lines.push(qsTr("Data size: %1").arg(Format.dataSizeText(typeof row.logicalBytes === "string" ? row.logicalBytes : "") || qsTr("Unavailable")))
         if (row.metadataWarnings) {
             if (row.metadataWarnings.xattrsUnsupported) lines.push(qsTr("Extended attributes were not preserved: the filesystem does not support them."))
@@ -39,6 +43,7 @@ Dialog {
             if (row.metadataWarnings.capabilitiesDenied) lines.push(qsTr("Saving file capabilities is denied by the current permissions."))
         }
         if (row.completedSteps) {
+            //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
             lines.push("", qsTr("Tree steps completed: %Ln", "", Number(row.completedStepCount || row.completedSteps.length) || 0))
             for (const step of row.completedSteps) lines.push(step.operationId + " → " + Format.displayPath(step.targetUri))
             if (row.completedStepCount > row.completedSteps.length) lines.push(qsTr("The first 25 steps are shown. The full list is in the saved JSON report."))
@@ -65,7 +70,9 @@ Dialog {
     contentItem: ColumnLayout {
         spacing: Theme.spaceS
         Label { visible: !dialog.showResults; Layout.fillWidth: true; text: dialog.summary.phase === 4 ? qsTr("Job cancelled. Completed copies are kept.") : dialog.summary.phase === 5 ? qsTr("Operations stopped. The reason is listed below.") : dialog.summary.failed > 0 ? qsTr("Finished with errors.") : qsTr("Copy finished."); color: dialog.summary.failed > 0 || dialog.summary.phase === 5 ? Theme.error : Theme.mOnSurface; wrapMode: Text.Wrap }
-        Label { objectName: "copyReportSummary"; Layout.fillWidth: true; text: qsTr("Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3", "", Number(dialog.summary.copied) || 0).arg(Format.number(dialog.summary.failed)).arg(Format.number(dialog.summary.warnings)).arg(Format.number(Math.max(0, dialog.summary.total - dialog.summary.processed))); color: Theme.mOnSurface; wrapMode: Text.Wrap }
+        Label { objectName: "copyReportSummary"; Layout.fillWidth: true; text:
+            //: %Ln counts copies. %1, %2 and %3 count errors, warnings and skipped entries.
+            qsTr("Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3", "", Number(dialog.summary.copied) || 0).arg(Format.number(dialog.summary.failed)).arg(Format.number(dialog.summary.warnings)).arg(Format.number(Math.max(0, dialog.summary.total - dialog.summary.processed))); color: Theme.mOnSurface; wrapMode: Text.Wrap }
 
         ScrollView {
             id: reportScroll
@@ -179,6 +186,7 @@ Dialog {
                             selectionColor: Theme.primaryContainer
                             selectedTextColor: Theme.mOnSurface
                             background: Rectangle { color: Theme.surfaceContainerLow; radius: Theme.radiusSmall }
+                            //: %1 is diagnostic detail supplied by the operation or system service.
                             Accessible.name: qsTr("Result details: %1").arg(resultRow.modelData.name ? Format.displayName(resultRow.modelData.name) : Format.displayPath(resultRow.modelData.uri))
                         }
                     }
@@ -189,7 +197,9 @@ Dialog {
             Layout.fillWidth: true
             visible: dialog.showResults
             ToolbarButton { objectName: "copyReportPrevious"; text: qsTr("Back"); enabled: !dialog.searchPending && dialog.pageIndex > 0; onClicked: dialog.loadPage(dialog.pageIndex - 1) }
-            Label { objectName: "copyReportPagination"; Layout.fillWidth: true; text: dialog.searchPending ? qsTr("Search…") : qsTr("Page %1 of %2 · Total: %Ln", "", Number(dialog.pageData.count) || 0).arg(Format.number(dialog.pageData.page + 1)).arg(Format.number(dialog.pageData.pages)); color: Theme.mOnSurfaceVariant; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
+            Label { objectName: "copyReportPagination"; Layout.fillWidth: true; text: dialog.searchPending ? qsTr("Search…") :
+                //: %1 is the page number. %Ln counts pages unless %2 gives the page count, then it counts entries.
+                qsTr("Page %1 of %2 · Total: %Ln", "", Number(dialog.pageData.count) || 0).arg(Format.number(dialog.pageData.page + 1)).arg(Format.number(dialog.pageData.pages)); color: Theme.mOnSurfaceVariant; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
             ToolbarButton { objectName: "copyReportNext"; text: qsTr("Next"); enabled: !dialog.searchPending && dialog.pageIndex + 1 < dialog.pageData.pages; onClicked: dialog.loadPage(dialog.pageIndex + 1) }
         }
         ToolbarButton { objectName: "saveCopyReport"; visible: !dialog.showResults; text: dialog.copyJob.savingReport ? qsTr("Saving…") : qsTr("Save the full report"); enabled: dialog.copyJob.hasReport && !dialog.copyJob.savingReport; onClicked: dialog.copyJob.saveReport() }

@@ -1,4 +1,13 @@
 use super::*;
+
+/// Preserve display facts from the same observation as the selection token.
+/// Never resolve a row by path on the accessibility thread.
+pub(super) struct Observation {
+    snapshot: String,
+    bytes: Option<u64>,
+    modified: Option<i64>,
+}
+
 impl qobject::FolderModel {
     pub(super) fn tree_context_order(&self) -> Vec<(String, hics_fm_vfs::LocalIdentity)> {
         let Some(root) = self.rust().uri.as_ref() else { return Vec::new() };
@@ -7,7 +16,7 @@ impl qobject::FolderModel {
             self.rust().tree_sources.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         rows.into_iter()
             .filter_map(|row| {
-                let source = crate::copy_sources::decode(sources.get(row.uri.as_str())?)
+                let source = crate::copy_sources::decode(&sources.get(row.uri.as_str())?.snapshot)
                     .ok()?
                     .into_iter()
                     .next()?;
@@ -178,7 +187,14 @@ impl qobject::FolderModel {
                     if source_bytes > 16 * 1024 * 1024 || sources.len() >= 100_000 {
                         break;
                     }
-                    sources.insert(uri.to_string(), snapshot);
+                    sources.insert(
+                        uri.to_string(),
+                        Observation {
+                            snapshot,
+                            bytes: entry.size,
+                            modified: entry.modified.map(|time| time.sec),
+                        },
+                    );
                 }
             }
         }
@@ -290,7 +306,7 @@ impl qobject::FolderModel {
                         != Some(uri.as_str().trim_end_matches('/'))
                 });
                 let mut source_bytes: usize =
-                    sources.iter().map(|(uri, snapshot)| uri.len() + snapshot.len()).sum();
+                    sources.iter().map(|(uri, snapshot)| uri.len() + snapshot.snapshot.len()).sum();
                 for value in &values {
                     let Some(snapshot) = value["sourceSnapshot"].as_str() else { continue };
                     let Ok(decoded) = crate::copy_sources::decode(snapshot) else { continue };
@@ -303,7 +319,14 @@ impl qobject::FolderModel {
                         if source_bytes > 16 * 1024 * 1024 || sources.len() >= 100_000 {
                             break;
                         }
-                        sources.insert(decoded[0].uri.to_string(), snapshot.to_string());
+                        sources.insert(
+                            decoded[0].uri.to_string(),
+                            Observation {
+                                snapshot: snapshot.to_string(),
+                                bytes: value["sizeBytes"].as_u64(),
+                                modified: value["modified"].as_i64(),
+                            },
+                        );
                     }
                 }
                 state.set_children_raw(&uri, children);
@@ -322,6 +345,7 @@ impl qobject::FolderModel {
             .rows(&root)
             .into_iter()
             .map(|row| {
+                let facts = sources.get(row.uri.as_str());
                 serde_json::json!({
                     "name": row.name,
                     "depth": row.depth,
@@ -331,7 +355,9 @@ impl qobject::FolderModel {
                     "empty": row.empty,
                     "failed": row.failed,
                     "uri": row.uri.as_str(),
-                    "sourceSnapshot": sources.get(row.uri.as_str()).map(String::as_str).unwrap_or(""),
+                    "sourceSnapshot": facts.map(|f| f.snapshot.as_str()).unwrap_or(""),
+                    "bytes":facts.and_then(|f|f.bytes).map(|v|v.to_string()),
+                    "modified":facts.and_then(|f|f.modified).map(|v|v.to_string()),
                 })
             })
             .collect();

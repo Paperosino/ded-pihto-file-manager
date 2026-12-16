@@ -425,16 +425,22 @@ Dialog {
             color: Theme.primary
             objectName: "remoteNotice"
             textFormat: Text.PlainText
+            //: %1 is a displayed file or folder name.
             text: service.notice.startsWith("backup:") ? qsTr("Renamed. Previous file: %1").arg(service.notice.slice(7)) :
                 service.notice.startsWith("sending:") ?
+                //: %1 is the transferred amount and %2 the total.
                 qsTr("Sent to device: %1 of %2").arg(service.notice.split(":")[1]).arg(service.notice.split(":")[2]) :
                 service.notice.startsWith("sent:") ?
+                //: %Ln counts files sent, %1 is the target folder.
                 qsTr("Files sent: %Ln · Folder: %1", "", Number(service.notice.split(":")[1]) || 0).arg(service.notice.split(":")[2]) :
                 service.notice.startsWith("photos:") ?
+                //: %1 is the current count or position, %Ln the total number of entries.
                 qsTr("JPEG files saved: %1 of %Ln", "", Number(service.notice.split(":")[2]) || 0).arg(service.notice.split(":")[1]) :
                 service.notice.startsWith("import:") ?
+                //: %1 is the transferred amount and %2 the total.
                 qsTr("Importing file 1 of 1 · %1 of %2").arg(Format.dataSizeText(service.notice.split(":")[1])).arg(Format.dataSizeText(service.notice.split(":")[2])) :
                 service.notice.startsWith("uploadRetry")
+                //: %1 is a one-based step in the indicated range.
                 ? qsTr("Connection interrupted. Retrying upload (%1 of 5)…").arg(service.notice.slice(-1)) :
                 service.notice === "launched" ? qsTr("Sent the address to the default application.") :
                 service.notice === "renamed" ? qsTr("Object renamed.") :
@@ -494,6 +500,7 @@ Dialog {
             textFormat: Text.PlainText
             text: !visible ? "" : stalled
                 ? qsTr("Slow connection · No progress for 10 seconds")
+                //: %1 is a formatted transfer value. Where present, %2 estimates remaining time.
                 : qsTr("%1/s · Time remaining: %2").arg(Format.dataSizeText(parts[0])).arg(parts[1] || "—")
             Accessible.name: text
         }
@@ -502,13 +509,15 @@ Dialog {
             objectName: "storageError"
             textFormat: Text.PlainText
             visible: !service.waiting && (service.failure.length > 0 || dialog.needsLogin)
-            text: service.protocolReason && !dialog.needsLogin ? message + " · " + service.protocolReason : message
+            //: %1 is the leading label or value, %2 its accompanying detail. Localize the separator.
+            text: service.protocolReason && !dialog.needsLogin ? Format.pair(qsTr("%1 · %2"), message, service.protocolReason) : message
             readonly property string message: {
                 if (dialog.needsLogin) return qsTr("Select anonymous access or enter a username.")
                 if (dialog.sshOffer) return qsTr("First SSH connection. Verify this SHA-256 fingerprint with the server owner before saving the key.")
                 if (service.failure.startsWith("certificate:"))
                     return dialog.offeredHash ? qsTr("Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.") : ""
                 switch (service.failure) {
+                //: %1 is diagnostic detail supplied by the operation or system service.
                 case "smbReferral": return qsTr("Cannot reach the SMB folder or its DFS target. Check the path and server availability. %1").arg(Format.displayPath(address.text.trim()))
                 case "tlsProfile": return qsTr("Check the WebDAV TLS profile and certificate file permissions.")
                 case "profile": return qsTr("Could not update saved places.")
@@ -530,6 +539,7 @@ Dialog {
                 case "connection": return qsTr("Could not connect. Check the address and sign in through the system.")
                 case "unavailable": return qsTr("The system drive service is unavailable.")
                 case "busy": return service.holders.length
+                    //: %1 is diagnostic detail supplied by the operation or system service.
                     ? qsTr("The drive is busy. Close files or wait, then retry. Process IDs: %1").arg(service.holders)
                     : qsTr("The drive is busy. Close files on it and try again.")
                 case "offline": return qsTr("Server unreachable. Check the server name and network.")
@@ -624,8 +634,10 @@ Dialog {
                         enabled: !service.busy
                         text: {
                             const endpoint = place.modelData.user
+                                //: %1 is the leading label or value, %2 its accompanying detail. Localize the separator.
                                 ? qsTr("%1 · %2").arg(place.modelData.user).arg(place.modelData.address)
                                 : place.modelData.address
+                            //: %1 describes the cached offline endpoint.
                             return place.down ? qsTr("Offline · %1").arg(endpoint) : endpoint
                         }
                         symbol: place.down ? "error" : "folder"
@@ -679,7 +691,8 @@ Dialog {
                 visible: remoteList.count > 8 && !dialog.document && !dialog.editing
                 color: Theme.onSurfaceVariant
                 font.family: Theme.fontFamily
-                text: (remoteList.settledFirst + 1) + " / " + remoteList.count
+                //: Remote list position %1 and total rows %2.
+                text: Format.pair(qsTr("%1 / %2"), Format.number(remoteList.settledFirst + 1), Format.number(remoteList.count))
             }
             ToolbarButton {
                 id: filterButton
@@ -711,6 +724,7 @@ Dialog {
             wrapMode: Text.Wrap
             color: Theme.onPrimaryContainer
             background: Rectangle { radius: Theme.radiusMedium; color: Theme.primaryContainer }
+            //: %1 describes the cached offline snapshot.
             text: dialog.offline ? qsTr("Offline · Saved on %1 · Read only").arg(Qt.formatDateTime(new Date(dialog.listing.saved * 1000), "dd.MM.yyyy HH:mm")) : ""
         }
         Label {
@@ -743,14 +757,21 @@ Dialog {
                 const parts = []
                 if (dialog.listing?.pending) parts.push(qsTr("Checking free space…"))
                 if (dialog.gvfsListing) parts.push(qsTr("GVfs · Folder browsing only"))
-                if (dialog.cameraListing) parts.push(qsTr("MTP · Read-only import · %Ln files", "", Number(dialog.listing.items.filter(item => !item.folder).length) || 0))
+                if (dialog.cameraListing) {
+                    const files = dialog.listing.items.filter(item => !item.folder)
+                    //: %Ln counts importable files, excluding folders on the camera.
+                    parts.push(qsTr("MTP · Read-only import · %Ln files", "", files.length))
+                }
                 if (dialog.cameraListing && dialog.listing.caps?.deviceMove === false)
                     parts.push(qsTr("This device does not support moving files."))
                 if (dialog.listing?.available != null)
+                    //: %1 is a localized storage amount including the unit.
                     parts.push(qsTr("Available ≈ %1").arg(Format.dataSizeText(dialog.listing.available)))
                 if (dialog.listing?.used != null)
+                    //: %1 is a localized storage amount including the unit.
                     parts.push(qsTr("Used ≈ %1").arg(Format.dataSizeText(dialog.listing.used)))
                 if (dialog.listing?.skipped)
+                    //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                     parts.push(qsTr("Unrecognized entries: %Ln", "", Number(dialog.listing.skipped) || 0))
                 if (dialog.smbShare)
                     parts.push(qsTr("Signed SMB connection"))
@@ -800,9 +821,12 @@ Dialog {
                 maximumLineCount: dialog.editing === "renameReplace" ? 6 : 3
                 elide: Text.ElideMiddle
                 text: dialog.editing === "renameReplace"
+                    //: %1 names the existing target, %2 the proposed replacement.
                     ? qsTr("Replace “%1” with “%2”? Without atomic rename, the target may temporarily disappear. Its previous contents will stay in an HICS-backup file.").arg(Format.displayName(dialog.confirmedName)).arg(Format.displayName(dialog.listing?.items[dialog.editIndex]?.label || ""))
                     : dialog.editing === "delete"
+                    //: %1 is a displayed file or folder name.
                     ? qsTr("Delete “%1” from the server? This cannot be undone here.").arg(Format.displayName(dialog.confirmedName))
+                    //: %1 names the existing target, %2 the proposed replacement.
                     : qsTr("Replace “%1” on the server with “%2”?").arg(Format.displayName(dialog.confirmedName)).arg(Format.displayName(dialog.uploadName))
             }
             RowLayout {
@@ -853,7 +877,10 @@ Dialog {
             visible: !dialog.gvfsListing && !dialog.offline && !!dialog.listing && !dialog.document && !dialog.confirming && dialog.editing !== "rename"
             text: dialog.editing === "upload" && dialog.ftpFamily
                 ? qsTr("FTP adds a unique prefix to avoid overwriting a file.")
-                : dialog.editing === "upload" ? qsTr("Source: %1").arg(Format.displayName(dialog.uploadName)) : qsTr("Download to %1").arg(Format.displayPath(dialog.localPath))
+                //: %1 is a folder or file location. Preserve its spelling.
+                : dialog.editing === "upload" ? qsTr("Source: %1").arg(Format.displayName(dialog.uploadName)) :
+                    //: %1 is a folder or file location. Preserve its spelling.
+                    qsTr("Download to %1").arg(Format.displayPath(dialog.localPath))
             color: Theme.onSurfaceVariant
             textFormat: Text.PlainText
             wrapMode: dialog.ftpFamily && dialog.editing === "upload" ? Text.Wrap : Text.NoWrap
@@ -1116,7 +1143,7 @@ Dialog {
                     id: volumeMenu
                     width: Math.min(dialog.width, Math.max(implicitWidth, Theme.space2XL * 10))
                     HicsMenuItem {
-                        text: volume.modelData.uri || volume.modelData.gvfs ? qsTr("Open") : qsTr("Mount")
+                        text: volume.modelData.uri || volume.modelData.gvfs ? qsTr("Open", "verb") : qsTr("Mount")
                         symbol: "folder"
                         onTriggered: volume.perform(volume.modelData.uri ? "open" : "mount")
                     }
@@ -1149,6 +1176,7 @@ Dialog {
                         objectName: "cameraSend-" + volume.index
                         visible: !!volume.modelData.mtp && dialog.exportCount > 0
                         enabled: !service.busy
+                        //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                         text: qsTr("Send files (%Ln)", "", Number(dialog.exportCount) || 0)
                         symbol: "upload"
                         compact: dialog.width < 720
@@ -1165,7 +1193,7 @@ Dialog {
                     }
                     ToolbarButton {
                         objectName: "openVolume-" + volume.index
-                        text: volume.modelData.uri || volume.modelData.gvfs ? qsTr("Open") : qsTr("Mount")
+                        text: volume.modelData.uri || volume.modelData.gvfs ? qsTr("Open", "verb") : qsTr("Mount")
                         symbol: "folder"
                         compact: dialog.width < 460
                         enabled: !service.busy

@@ -727,7 +727,7 @@ FocusScope {
                         Item { Layout.fillWidth: true }
                         ToolbarButton {
                             objectName: "columnsPreviewOpen"
-                            text: qsTr("Open")
+                            text: qsTr("Open", "verb")
                             enabled: columns.interactionEnabled && columns.previewSnapshot.length > 0
                             onClicked: {
                                 if (columns.activeDirectoryModel
@@ -949,6 +949,7 @@ FocusScope {
                                 Accessible.name: row.name
                                 Accessible.selectable: true
                                 Accessible.selected: row.isSelected
+                                SelectionMark { selected: row.isSelected }
                                 Accessible.focused: card.active && columns.activeFocus && files.currentIndex === row.index
                                 width: files.width
                                 height: columns.rowHeight
@@ -976,7 +977,7 @@ FocusScope {
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontNormal
                                     }
-                                    Label { objectName: "cutVisualBadge"; visible: row.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
+                                    Label { objectName: "cutVisualBadge"; visible: row.cutPending; text: qsTr("Cut", "state"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
                                     MaterialIcon { visible: row.isDirectory; symbol: "chevron_right"; color: Theme.mOnSurfaceVariant; font.pixelSize: 18 }
                                 }
                                 HoverHandler { id: hover }

@@ -822,6 +822,7 @@ FocusScope {
     readonly property string accessibilityFolderName: activeLocation && directoryModel
         ? directoryModel.folderLabel(activeLocation) : ""
     readonly property string accessibilityName: accessibilityFolderName.length
+        //: %1 is a folder or file location. Preserve its spelling.
         ? qsTr("Contents of folder %1").arg(Format.displayName(accessibilityFolderName))
         : qsTr("Folder contents")
     /// Description for assistive technology (spec 21 §3.2 and REQ-A11Y-018): how many
@@ -832,8 +833,9 @@ FocusScope {
         const sortField = activeDirectoryModel && activeDirectoryModel.sortField !== undefined
             ? activeDirectoryModel.sortField : 0
         const field = sortField === 3 ? qsTr("on disk") : sortField === 1 ? qsTr("size") : sortField === 2 ? qsTr("modified") : qsTr("name")
-        //% "The entry count is plural; the control says how many entries are visible."
+        //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
         const entries = qsTr("%n entries", "", count)
+        //: %1 describes the folder contents and %2 the current sort order.
         return qsTr("%1, sorted by %2").arg(entries).arg(field)
     }
     readonly property string zoomFolder: activeLocation.length
@@ -906,6 +908,7 @@ FocusScope {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         padding: Theme.small
+        //: %1 is a pixel measurement. Keep the unit separate.
         text: qsTr("Icon size: %1 px").arg(Format.number(root.iconSize))
         color: Theme.mOnSurface
         background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.width: 1; border.color: Theme.outlineVariant }
@@ -922,7 +925,9 @@ FocusScope {
     readonly property bool typeAheadComposing: typeInput.inputMethodComposing
     readonly property bool typeAheadActivationReady: !typeInput.text.length || (!activeDirectoryModel.typeAheadSearching && activeDirectoryModel.typeAheadMatch.length > 0 && !activeDirectoryModel.typeAheadError.length)
     readonly property string typeAheadStatus: typeInput.inputMethodComposing
+        //: %1 and %2 are adjacent input fragments. Keep them together.
         ? qsTr("Input: \"%1%2\"").arg(typeInput.text).arg(typeInput.preeditText)
+        //: %1 is the typed prefix and %2 the matching entry.
         : typeInput.text.length ? qsTr("Prefix: \"%1\" → %2").arg(typeInput.text).arg(activeDirectoryModel.typeAheadError || activeDirectoryModel.typeAheadMatch || (activeDirectoryModel.typeAheadSearching ? qsTr("Search…") : qsTr("No matches"))) : ""
     property int previousPrefixLength: 0
     property bool typeAheadReverse: false
@@ -1311,13 +1316,13 @@ FocusScope {
         property string targetUri: ""
         property string targetName: ""
         property bool targetDirectory: false
-        HicsMenuItem { text: qsTr("Open"); symbol: "folder_open"; onTriggered: root.treeActivationRequested(treeContext.targetUri, treeContext.targetName) }
+        HicsMenuItem { text: qsTr("Open", "verb"); symbol: "folder_open"; onTriggered: root.treeActivationRequested(treeContext.targetUri, treeContext.targetName) }
         HicsMenuItem { text: qsTr("Open with…"); symbol: "open_in_new"; enabled: !treeContext.targetDirectory; onTriggered: root.treeOpenWithRequested(treeContext.targetUri, treeContext.targetName) }
         HicsMenuItem { text: qsTr("Quick preview"); symbol: "visibility"; onTriggered: root.treeQuickViewRequested(treeContext.targetUri, treeContext.targetName, treeContext.targetDirectory) }
         MenuSeparator {}
         HicsMenuItem { objectName: "treeRenameAction"; text: qsTr("Rename"); symbol: "edit"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing && !root.activeDirectoryModel.creatingDirectory && !root.externalModalOpen && !root.newFolderEditing && !root.renamingEntry; onTriggered: root.beginRename() }
         HicsMenuItem { text: qsTr("Copy"); symbol: "content_copy"; enabled: root.selectionCount > 0; onTriggered: root.copySelectedFiles() }
-        HicsMenuItem { objectName: "treeCutFilesAction"; text: qsTr("Cut"); symbol: "content_cut"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.cutSelectedFiles() }
+        HicsMenuItem { objectName: "treeCutFilesAction"; text: qsTr("Cut", "verb"); symbol: "content_cut"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.cutSelectedFiles() }
         HicsMenuItem { objectName: "treePasteFilesAction"; text: qsTr("Paste"); symbol: "content_paste"; enabled: root.pasteEnabled; onTriggered: root.requestPaste() }
         HicsMenuItem { text: qsTr("Copy to…"); symbol: "file_copy"; enabled: root.selectionCount > 0; onTriggered: root.copyToRequested() }
         HicsMenuItem { objectName: "treeMoveToAction"; text: qsTr("Move to…"); symbol: "drive_file_move"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.moveToRequested() }
@@ -1412,11 +1417,11 @@ FocusScope {
         // Chrome (membrane plate, fillet, M03 transitions) comes from HicsMenu.
         MenuItem { objectName: "entryRenameAction"; text: qsTr("Rename"); enabled: root.selectionCount > 0 && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginRename() }
         MenuItem { text: qsTr("Create folder"); enabled: !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
-        MenuItem { text: qsTr("Open"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, false) }
+        MenuItem { text: qsTr("Open", "verb"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, false) }
         MenuItem { text: qsTr("Open with…"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, true) }
         MenuSeparator {}
         MenuItem { objectName: "copyFilesAction"; text: qsTr("Copy"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionFiles() }
-        MenuItem { objectName: "cutFilesAction"; text: qsTr("Cut"); enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.cutSelectedFiles() }
+        MenuItem { objectName: "cutFilesAction"; text: qsTr("Cut", "verb"); enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.cutSelectedFiles() }
         HicsMenuItem {
             objectName: "pasteIntoFolderAction"
             text: qsTr("Paste into folder")

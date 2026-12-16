@@ -12,6 +12,7 @@ Dialog {
     property string entryUri: ""
     property bool directory: false
     /// The name a screen reader hears: the dialog kind and the file being previewed.
+    //: %1 is a displayed file or folder name.
     readonly property string accessibleName: entryName.length ? qsTr("Quick view: %1").arg(Format.displayName(entryName)) : qsTr("Quick view")
     property bool imageFailed: false
     property Item returnFocusItem

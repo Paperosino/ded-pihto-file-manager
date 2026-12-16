@@ -95,7 +95,9 @@ Dialog {
             id: contents
             width: scroll.availableWidth
             spacing: Theme.small
-            Label { Layout.fillWidth: true; text: qsTr("Selected: %Ln", "", Number(dialog.sourcesJson.length ? JSON.parse(dialog.sourcesJson).length : 0) || 0); color: Theme.mOnSurface; wrapMode: Text.Wrap }
+            Label { Layout.fillWidth: true; text:
+                //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
+                qsTr("Selected: %Ln", "", Number(dialog.sourcesJson.length ? JSON.parse(dialog.sourcesJson).length : 0) || 0); color: Theme.mOnSurface; wrapMode: Text.Wrap }
             Label { Layout.fillWidth: true; visible: !dialog.sourcesJson.length; text: qsTr("Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run."); color: Theme.error; wrapMode: Text.Wrap }
             Label { Layout.fillWidth: true; visible: dialog.report.phase === 0; text: qsTr("Files, folders and symbolic links are copied. Existing objects are never overwritten."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label {
@@ -103,7 +105,9 @@ Dialog {
                 Layout.fillWidth: true
                 visible: dialog.report.phase !== 6 && dialog.sourcesJson.length > 2
                 text: dialog.conflictsLeft >= 0
+                    //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                     ? (job.busy ? qsTr("Remaining name conflicts: %n", "", dialog.conflictsLeft)
+                                //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                                 : qsTr("Name conflicts if copied now: %n", "", dialog.conflictsLeft))
                     : job.conflictRows.length ? qsTr("Conflict count unavailable") : qsTr("Checking for conflicts…")
                 color: dialog.conflictsLeft > 0 ? Theme.primary : Theme.mOnSurfaceVariant
@@ -157,7 +161,9 @@ Dialog {
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: dialog.creatingTarget
-                Label { Layout.fillWidth: true; text: qsTr("New folder in %1").arg(Format.displayPath(destination.location)); textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Theme.mOnSurfaceVariant }
+                Label { Layout.fillWidth: true; text:
+                    //: %1 is a folder or file location. Preserve its spelling.
+                    qsTr("New folder in %1").arg(Format.displayPath(destination.location)); textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Theme.mOnSurfaceVariant }
                 TextField {
                     id: targetName
                     objectName: "copyNewFolderName"
@@ -232,7 +238,9 @@ Dialog {
                     x: Qt.application.layoutDirection === Qt.RightToLeft ? parent.width - width : 0
                 }
             }
-            Label { objectName: "copyPreflightProgress"; Layout.fillWidth: true; visible: job.busy && dialog.report.phase === 1; text: qsTr("Sources checked: %1 of %Ln", "", Number(dialog.report.total) || 0).arg(Format.number(dialog.report.checkedSources || 0)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { objectName: "copyPreflightProgress"; Layout.fillWidth: true; visible: job.busy && dialog.report.phase === 1; text:
+                //: %1 is the current count or position, %Ln the total number of entries.
+                qsTr("Sources checked: %1 of %Ln", "", Number(dialog.report.total) || 0).arg(Format.number(dialog.report.checkedSources || 0)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             // REQ-OPS-951: a direct copy is named, not folded into the total. "5 copied"
             // must not hide that one of them could be incomplete after an interruption.
             Label {
@@ -243,6 +251,7 @@ Dialog {
                 color: Theme.error
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.AlertMessage
+                //: %n counts files written directly, without staging.
                 text: qsTr("%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.", "", Number(dialog.report.directCopies))
             }
             Label {
@@ -254,6 +263,7 @@ Dialog {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.AlertMessage
+                //: %1 is the confirmed data amount and %2 the incomplete destination path.
                 text: record ? qsTr("Direct write interrupted. Confirmed data: %1. Check the destination for an incomplete file: %2")
                     .arg(dialog.sizeText(record.bytes)).arg(Format.displayPath(record.uri)) : ""
             }
@@ -271,6 +281,7 @@ Dialog {
                 Label {
                     objectName: "copyLogicalTotal"
                     Layout.fillWidth: true
+                    //: %1 is a localized storage amount including the unit.
                     text: dialog.report.bytesTotal ? qsTr("Data to copy: %1").arg(dialog.sizeText(dialog.report.bytesTotal))
                         : qsTr("Total data size unknown")
                     color: Theme.mOnSurfaceVariant
@@ -280,11 +291,14 @@ Dialog {
             Label {
                 objectName: "copyNotProcessed"
                 visible: dialog.report.phase >= 3 && dialog.report.phase <= 5
+                //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                 text: qsTr("Not processed: %n", "", dialog.report.unprocessed || 0)
                 color: Theme.mOnSurfaceVariant
                 Layout.fillWidth: true
             }
-            Label { objectName: "copyHumanSummary"; Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text: qsTr("Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5", "", Number(dialog.report.total) || 0).arg(Format.number(dialog.report.processed)).arg(Format.number(dialog.report.copied)).arg(Format.number(dialog.report.failed)).arg(Format.number(dialog.report.warnings)).arg(dialog.sizeText(dialog.report.bytes)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { objectName: "copyHumanSummary"; Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text:
+                //: %1 of %Ln processed, %2 copied, %3 errors, %4 warnings, %5 additional progress detail.
+                qsTr("Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5", "", Number(dialog.report.total) || 0).arg(Format.number(dialog.report.processed)).arg(Format.number(dialog.report.copied)).arg(Format.number(dialog.report.failed)).arg(Format.number(dialog.report.warnings)).arg(dialog.sizeText(dialog.report.bytes)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label {
                 objectName: "copyTransferProgress"
                 Layout.fillWidth: true
@@ -292,6 +306,7 @@ Dialog {
                 text: dialog.report.currentIsTree ? qsTr("Copying folder contents and preserving metadata… Detailed tree progress is not available yet.") : dialog.report.currentStage === "finalizing"
                     ? qsTr("Data prepared · Verifying and saving the result…")
                     : dialog.report.currentTotalBytes !== null && dialog.report.currentTotalBytes !== undefined
+                        //: %1 is the transferred amount and %2 the total.
                         ? qsTr("Current file: prepared %1 of %2").arg(dialog.sizeText(dialog.report.currentBytes)).arg(dialog.sizeText(dialog.report.currentTotalBytes))
                         : qsTr("Preparing the current file…")
                 color: Theme.mOnSurfaceVariant
@@ -327,8 +342,10 @@ Dialog {
                     const rate = dialog.speedText(Number(dialog.report.currentSpeedBps))
                     if (dialog.report.currentEtaSeconds > 0) {
                         const seconds = Number(dialog.report.currentEtaSeconds).toLocaleString(Qt.locale(), "f", 0)
+                        //: %1 is a formatted transfer value. Where present, %2 estimates remaining time.
                         return qsTr("Preparation rate: %1 · current file about %2 s left").arg(rate).arg(seconds)
                     }
+                    //: %1 is a formatted transfer value. Where present, %2 estimates remaining time.
                     return qsTr("Preparation rate: %1").arg(rate)
                 }
                 color: Theme.mOnSurfaceVariant
@@ -349,7 +366,9 @@ Dialog {
                 }
             }
             Label { Layout.fillWidth: true; visible: job.busy && dialog.report.current.length > 0; text: dialog.report.current; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.mOnSurfaceVariant }
-            Label { objectName: "copyHumanSpace"; Layout.fillWidth: true; visible: !!dialog.report.availableBytes && dialog.report.phase !== 6; text: qsTr("Data estimate: %1 · Available to you: %2").arg(dialog.sizeText(dialog.report.requiredBytes)).arg(dialog.sizeText(dialog.report.availableBytes)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { objectName: "copyHumanSpace"; Layout.fillWidth: true; visible: !!dialog.report.availableBytes && dialog.report.phase !== 6; text:
+                //: %1 is the estimated storage requirement, %2 the available space.
+                qsTr("Data estimate: %1 · Available to you: %2").arg(dialog.sizeText(dialog.report.requiredBytes)).arg(dialog.sizeText(dialog.report.availableBytes)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             // REQ-OPS-948: the mode, the reason and the consequence, before anything is
             // copied. The text is built here so it is translated like every other string.
             Label {
@@ -363,6 +382,7 @@ Dialog {
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.AlertMessage
                 text: dialog.report.spaceWarningKind === "short"
+                    //: %1 is the estimated storage requirement, %2 the available space.
                     ? qsTr("Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?")
                         .arg(space[0] || qsTr("unknown")).arg(space[1] || qsTr("unknown"))
                     : qsTr("The size of every file could not be determined, so free space is no guarantee. Continue?")

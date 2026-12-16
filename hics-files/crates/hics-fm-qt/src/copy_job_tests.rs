@@ -1386,3 +1386,6 @@ async fn ten_sources_one_unreadable_preserves_all_report_outcomes() -> Result<()
     }
     Ok(())
 }
+
+#[path = "copy_group_tests.rs"]
+mod groups;

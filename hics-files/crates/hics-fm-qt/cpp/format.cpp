@@ -133,6 +133,7 @@ QString FormatHelper::dataRate(double bytesPerSecond) const
 {
     if (!std::isfinite(bytesPerSecond) || bytesPerSecond <= 0) return {};
     const QString size = dataSizeText(QString::number(std::floor(bytesPerSecond), 'f', 0));
+    //: %1 is a formatted transfer value. Where present, %2 estimates remaining time.
     return size.isEmpty() ? QString() : tr("%1/s").arg(size);
 }
 QString FormatHelper::exactBytesText(const QString& decimal) const

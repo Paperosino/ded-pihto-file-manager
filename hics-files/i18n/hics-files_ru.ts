@@ -43,10 +43,6 @@
             <translation>Не удалось подготовить просмотр.</translation>
         </message>
         <message>
-            <source>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</source>
-            <translation>Не удалось сохранить выделение папки в кэше. Снимите или уменьшите выделение перед открытием другой папки.</translation>
-        </message>
-        <message>
             <source>All cached folders are in use. Finish an operation or narrow the window before opening another folder.</source>
             <translation>Все папки в кэше используются. Завершите операцию или сузьте окно перед открытием следующей папки.</translation>
         </message>
@@ -92,7 +88,13 @@
         </message>
         <message>
             <source>Open</source>
+            <comment>verb</comment>
             <translation>Открыть</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <comment>state</comment>
+            <translation>Вырезано</translation>
         </message>
         <message>
             <source>Narrower column</source>
@@ -103,20 +105,12 @@
             <translation>Расширить колонку</translation>
         </message>
         <message>
-            <source>Cut</source>
-            <translation>Вырезано</translation>
-        </message>
-        <message>
             <source>This column was released from the cache.</source>
             <translation>Эта колонка выгружена из кэша.</translation>
         </message>
         <message>
             <source>Loading…</source>
             <translation>Загрузка…</translation>
-        </message>
-        <message>
-            <source>Empty folder</source>
-            <translation>Пустая папка</translation>
         </message>
     </context>
     <context>
@@ -127,6 +121,7 @@
         </message>
         <message>
             <source>Data to copy: %1</source>
+            <extracomment>%1 is a localized storage amount including the unit.</extracomment>
             <translation>Объём данных: %1</translation>
         </message>
         <message>
@@ -139,6 +134,7 @@
         </message>
         <message numerus="yes">
             <source>Selected: %Ln</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Выделено: %Ln</numerusform>
                 <numerusform>Выделено: %Ln</numerusform>
@@ -174,15 +170,12 @@
             <translation>Создать папку здесь</translation>
         </message>
         <message>
-            <source>Keep both</source>
-            <translation>Сохранять оба</translation>
-        </message>
-        <message>
             <source>When names collide, add a number before the extension for every file in this job. Existing files are not modified.</source>
             <translation>При совпадении имени добавлять номер перед расширением для всех файлов этого задания. Существующие файлы не изменяются.</translation>
         </message>
         <message>
             <source>New folder in %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Новая папка в %1</translation>
         </message>
         <message>
@@ -247,6 +240,7 @@
         </message>
         <message numerus="yes">
             <source>Sources checked: %1 of %Ln</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
             <translation>
                 <numerusform>Проверено источников: %1 из %Ln</numerusform>
                 <numerusform>Проверено источников: %1 из %Ln</numerusform>
@@ -255,10 +249,12 @@
         </message>
         <message>
             <source>Direct write interrupted. Confirmed data: %1. Check the destination for an incomplete file: %2</source>
+            <extracomment>%1 is the confirmed data amount and %2 the incomplete destination path.</extracomment>
             <translation>Прямая запись прервана. Подтверждено данных: %1. Проверьте, не остался ли неполный файл по адресу %2</translation>
         </message>
         <message numerus="yes">
             <source>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</source>
+            <extracomment>%n counts files written directly, without staging.</extracomment>
             <translation>
                 <numerusform>%n файл записан без промежуточной копии и может оказаться неполным, если копирование было прервано.</numerusform>
                 <numerusform>%n файла записаны без промежуточной копии и могут оказаться неполными, если копирование было прервано.</numerusform>
@@ -267,6 +263,7 @@
         </message>
         <message numerus="yes">
             <source>Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5</source>
+            <extracomment>%1 of %Ln processed, %2 copied, %3 errors, %4 warnings, %5 additional progress detail.</extracomment>
             <translation>
                 <numerusform>Обработано %1 из %Ln · Скопировано %2 · Ошибок %3 · Предупреждений %4 · %5</numerusform>
                 <numerusform>Обработано %1 из %Ln · Скопировано %2 · Ошибок %3 · Предупреждений %4 · %5</numerusform>
@@ -283,6 +280,7 @@
         </message>
         <message>
             <source>Current file: prepared %1 of %2</source>
+            <extracomment>%1 is the transferred amount and %2 the total.</extracomment>
             <translation>Текущий файл: подготовлено %1 из %2</translation>
         </message>
         <message>
@@ -295,10 +293,12 @@
         </message>
         <message>
             <source>Preparation rate: %1 · current file about %2 s left</source>
+            <extracomment>%1 is a formatted transfer value. Where present, %2 estimates remaining time.</extracomment>
             <translation>Темп подготовки: %1 · текущий файл: ещё около %2 с</translation>
         </message>
         <message>
             <source>Preparation rate: %1</source>
+            <extracomment>%1 is a formatted transfer value. Where present, %2 estimates remaining time.</extracomment>
             <translation>Темп подготовки: %1</translation>
         </message>
         <message>
@@ -307,10 +307,12 @@
         </message>
         <message>
             <source>Data estimate: %1 · Available to you: %2</source>
+            <extracomment>%1 is the estimated storage requirement, %2 the available space.</extracomment>
             <translation>Оценка объёма: %1 · Доступно: %2</translation>
         </message>
         <message>
             <source>Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?</source>
+            <extracomment>%1 is the estimated storage requirement, %2 the available space.</extracomment>
             <translation>Недостаточно места для безопасного копирования: нужно %1, доступно %2. Копия будет записана напрямую, и прерывание может оставить неполный файл. Продолжить?</translation>
         </message>
         <message>
@@ -371,6 +373,7 @@
         </message>
         <message numerus="yes">
             <source>Remaining name conflicts: %n</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Осталось конфликтов имён: %n</numerusform>
                 <numerusform>Осталось конфликтов имён: %n</numerusform>
@@ -379,6 +382,7 @@
         </message>
         <message numerus="yes">
             <source>Name conflicts if copied now: %n</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Конфликтов при копировании сейчас: %n</numerusform>
                 <numerusform>Конфликтов при копировании сейчас: %n</numerusform>
@@ -387,6 +391,7 @@
         </message>
         <message numerus="yes">
             <source>Not processed: %n</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Не обработано: %n</numerusform>
                 <numerusform>Не обработано: %n</numerusform>
@@ -434,18 +439,22 @@
         </message>
         <message>
             <source>Source: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Источник: %1</translation>
         </message>
         <message>
             <source>Destination: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Назначение: %1</translation>
         </message>
         <message>
             <source>Operation: %1</source>
+            <extracomment>%1 is the operation identifier.</extracomment>
             <translation>Операция: %1</translation>
         </message>
         <message>
             <source>Data size: %1</source>
+            <extracomment>%1 is a localized storage amount including the unit.</extracomment>
             <translation>Объём данных: %1</translation>
         </message>
         <message>
@@ -466,6 +475,7 @@
         </message>
         <message numerus="yes">
             <source>Tree steps completed: %Ln</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Выполнено шагов дерева: %Ln</numerusform>
                 <numerusform>Выполнено шагов дерева: %Ln</numerusform>
@@ -498,6 +508,7 @@
         </message>
         <message numerus="yes">
             <source>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</source>
+            <extracomment>%Ln counts copies. %1, %2 and %3 count errors, warnings and skipped entries.</extracomment>
             <translation>
                 <numerusform>Скопировано: %Ln · Ошибок: %1 · Предупреждений: %2 · Не обработано: %3</numerusform>
                 <numerusform>Скопировано: %Ln · Ошибок: %1 · Предупреждений: %2 · Не обработано: %3</numerusform>
@@ -546,6 +557,7 @@
         </message>
         <message>
             <source>Result details: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Подробности результата: %1</translation>
         </message>
         <message>
@@ -558,6 +570,7 @@
         </message>
         <message numerus="yes">
             <source>Page %1 of %2 · Total: %Ln</source>
+            <extracomment>%1 is the page number. %Ln counts pages unless %2 gives the page count, then it counts entries.</extracomment>
             <translation>
                 <numerusform>Страница %1 из %2 · Всего: %Ln</numerusform>
                 <numerusform>Страница %1 из %2 · Всего: %Ln</numerusform>
@@ -597,18 +610,22 @@
         <name>FileDelegate</name>
         <message>
             <source>Link target: %1</source>
+            <extracomment>%1 is the displayed path from the symbolic link target column.</extracomment>
             <translation>Цель ссылки: %1</translation>
         </message>
         <message>
             <source>Owner: %1</source>
+            <extracomment>%1 is the file owner from the optional owner column.</extracomment>
             <translation>Владелец: %1</translation>
         </message>
         <message>
             <source>On disk: %1</source>
+            <extracomment>%1 is a localized storage amount including the unit.</extracomment>
             <translation>Занято на диске: %1</translation>
         </message>
         <message>
             <source>modified %1</source>
+            <extracomment>%1 is a localized modification date.</extracomment>
             <translation>изменён %1</translation>
         </message>
         <message>
@@ -616,24 +633,28 @@
             <translation>вырезано</translation>
         </message>
         <message>
-            <source>Cut</source>
-            <translation>Вырезано</translation>
-        </message>
-        <message>
             <source>%1 (%2 bytes) · on disk: %3 (%4 bytes)</source>
+            <extracomment>%1 and %2 are logical size and bytes, %3 and %4 allocated size and bytes.</extracomment>
             <translation>%1 (%2 байт) · на диске: %3 (%4 байт)</translation>
         </message>
         <message>
             <source>%1 (%2 bytes)</source>
+            <extracomment>%1 is the human-readable size, %2 the exact byte count.</extracomment>
             <translation>%1 (%2 байт)</translation>
         </message>
         <message numerus="yes">
             <source>%1 · %Ln links</source>
+            <extracomment>%1 is the file type. %Ln counts hard links.</extracomment>
             <translation>
                 <numerusform>%1 · %Ln ссылка</numerusform>
                 <numerusform>%1 · %Ln ссылки</numerusform>
                 <numerusform>%1 · %Ln ссылок</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <comment>state</comment>
+            <translation>Вырезано</translation>
         </message>
         <message>
             <source>File</source>
@@ -657,22 +678,20 @@
         </message>
         <message>
             <source>Not valid UTF-8. Bytes: %1</source>
+            <extracomment>%1 displays raw filename bytes.</extracomment>
             <translation>Не является UTF-8. Байты: %1</translation>
         </message>
         <message>
             <source>An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
             <translation>Особое имя показано без управляющих символов. Точные байты доступны в URI и свойствах: %1</translation>
-        </message>
-        <message>
-            <source>Exact URI: %1</source>
-            <translation>Точный URI: %1</translation>
         </message>
     </context>
     <context>
         <name>FileView</name>
         <message>
             <source>on disk</source>
-            <translation>занято</translation>
+            <translation>размер на диске</translation>
         </message>
         <message>
             <source>size</source>
@@ -684,7 +703,7 @@
         </message>
         <message>
             <source>modified</source>
-            <translation>изменение</translation>
+            <translation>дата изменения</translation>
         </message>
         <message>
             <source>Folder contents</source>
@@ -692,10 +711,12 @@
         </message>
         <message>
             <source>Contents of folder %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Содержимое папки %1</translation>
         </message>
         <message numerus="yes">
             <source>%n entries</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>%n запись</numerusform>
                 <numerusform>%n записи</numerusform>
@@ -704,7 +725,8 @@
         </message>
         <message>
             <source>%1, sorted by %2</source>
-            <translation>%1, сортировка по %2</translation>
+            <extracomment>%1 describes the folder contents and %2 the current sort order.</extracomment>
+            <translation>%1. Критерий сортировки — %2</translation>
         </message>
         <message>
             <source>New folder</source>
@@ -712,14 +734,17 @@
         </message>
         <message>
             <source>Icon size: %1 px</source>
+            <extracomment>%1 is a pixel measurement. Keep the unit separate.</extracomment>
             <translation>Размер значков: %1 px</translation>
         </message>
         <message>
             <source>Input: "%1%2"</source>
+            <extracomment>%1 and %2 are adjacent input fragments. Keep them together.</extracomment>
             <translation>Ввод: «%1%2»</translation>
         </message>
         <message>
             <source>Prefix: "%1" → %2</source>
+            <extracomment>%1 is the typed prefix and %2 the matching entry.</extracomment>
             <translation>Набор: «%1» → %2</translation>
         </message>
         <message>
@@ -729,10 +754,6 @@
         <message>
             <source>No matches</source>
             <translation>Совпадений нет</translation>
-        </message>
-        <message>
-            <source>Open</source>
-            <translation>Открыть</translation>
         </message>
         <message>
             <source>Open with…</source>
@@ -745,10 +766,6 @@
         <message>
             <source>Copy</source>
             <translation>Копировать</translation>
-        </message>
-        <message>
-            <source>Cut</source>
-            <translation>Вырезать</translation>
         </message>
         <message>
             <source>Paste</source>
@@ -791,6 +808,16 @@
             <translation>Переименовать</translation>
         </message>
         <message>
+            <source>Open</source>
+            <comment>verb</comment>
+            <translation>Открыть</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <comment>verb</comment>
+            <translation>Вырезать</translation>
+        </message>
+        <message>
             <source>Move to…</source>
             <translation>Переместить в…</translation>
         </message>
@@ -813,26 +840,6 @@
         <message>
             <source>Loading…</source>
             <translation>Загрузка…</translation>
-        </message>
-        <message>
-            <source>Show hidden files</source>
-            <translation>Показать скрытые файлы</translation>
-        </message>
-        <message>
-            <source>Clear filter</source>
-            <translation>Сбросить фильтр</translation>
-        </message>
-        <message>
-            <source>Retry</source>
-            <translation>Повторить</translation>
-        </message>
-        <message>
-            <source>Empty folder</source>
-            <translation>Папка пуста</translation>
-        </message>
-        <message>
-            <source>All items are hidden</source>
-            <translation>Все объекты скрыты</translation>
         </message>
         <message>
             <source>The destination is unavailable.</source>
@@ -876,10 +883,12 @@
         </message>
         <message>
             <source>Filter by name…</source>
+            <extracomment>Placeholder shown while the filter is empty.</extracomment>
             <translation>Фильтр по имени…</translation>
         </message>
         <message>
             <source>Aa</source>
+            <extracomment>Aa toggles case sensitivity, off by default.</extracomment>
             <translation>Aa</translation>
         </message>
         <message>
@@ -902,10 +911,6 @@
     <context>
         <name>FolderTree</name>
         <message>
-            <source>Operations on a nested selection are not available yet.</source>
-            <translation>Операции над вложенным выделением пока недоступны.</translation>
-        </message>
-        <message>
             <source>Collapse folder</source>
             <translation>Свернуть папку</translation>
         </message>
@@ -919,6 +924,7 @@
         </message>
         <message>
             <source>Cut</source>
+            <comment>state</comment>
             <translation>Вырезано</translation>
         </message>
         <message>
@@ -1017,10 +1023,6 @@
             <translation>Повторить</translation>
         </message>
         <message>
-            <source>Cut</source>
-            <translation>Вырезано</translation>
-        </message>
-        <message>
             <source>Only the first 256 KiB or 5,000 lines are shown.</source>
             <translation>Показаны только первые 256 КиБ или 5000 строк.</translation>
         </message>
@@ -1033,10 +1035,6 @@
             <translation>Метаданные файла</translation>
         </message>
         <message>
-            <source>Open</source>
-            <translation>Открыть</translation>
-        </message>
-        <message>
             <source>Quick preview</source>
             <translation>Быстрый предпросмотр</translation>
         </message>
@@ -1046,11 +1044,17 @@
         </message>
         <message numerus="yes">
             <source>%1 of %Ln</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
             <translation>
                 <numerusform>%1 из %Ln</numerusform>
                 <numerusform>%1 из %Ln</numerusform>
                 <numerusform>%1 из %Ln</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <comment>verb</comment>
+            <translation>Открыть</translation>
         </message>
         <message>
             <source>Retry thumbnail</source>
@@ -1059,6 +1063,11 @@
         <message>
             <source>Name</source>
             <translation>Имя</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <comment>state</comment>
+            <translation>Вырезано</translation>
         </message>
         <message>
             <source>Type</source>
@@ -1084,6 +1093,11 @@
             <translation>Достигнут минимальный размер значков</translation>
         </message>
         <message>
+            <source>Cut</source>
+            <comment>verb</comment>
+            <translation>Вырезать</translation>
+        </message>
+        <message>
             <source>Maximum icon size</source>
             <translation>Достигнут максимальный размер значков</translation>
         </message>
@@ -1106,10 +1120,6 @@
         <message>
             <source>Copy path</source>
             <translation>Копировать путь</translation>
-        </message>
-        <message>
-            <source>Cut</source>
-            <translation>Вырезать</translation>
         </message>
         <message>
             <source>Select by pattern…</source>
@@ -1200,7 +1210,7 @@
             <translation>Найти файлы</translation>
         </message>
         <message>
-            <source>Дед Пихто — Файлы</source>
+            <source>Ded Pikhto — Files</source>
             <translation>Дед Пихто — Файлы</translation>
         </message>
         <message>
@@ -1256,10 +1266,6 @@
             <translation>Снять выделение</translation>
         </message>
         <message>
-            <source>View</source>
-            <translation>Вид</translation>
-        </message>
-        <message>
             <source>Icons</source>
             <translation>Значки</translation>
         </message>
@@ -1270,6 +1276,44 @@
         <message>
             <source>Columns</source>
             <translation>Колонки</translation>
+        </message>
+        <message>
+            <source>%2. %1</source>
+            <extracomment>%2 identifies the folder and %1 includes the visible count and sort key.</extracomment>
+            <translation>%2. %1</translation>
+        </message>
+        <message>
+            <source>Folder</source>
+            <translation>Папка</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>Файл</translation>
+        </message>
+        <message>
+            <source>Folder size not calculated</source>
+            <translation>Размер папки не вычислен</translation>
+        </message>
+        <message>
+            <source>Size unavailable</source>
+            <translation>Размер неизвестен</translation>
+        </message>
+        <message>
+            <source>Date unavailable</source>
+            <translation>Дата неизвестна</translation>
+        </message>
+        <message>
+            <source>Selected</source>
+            <translation>Выбрано</translation>
+        </message>
+        <message>
+            <source>Not selected</source>
+            <translation>Не выбрано</translation>
+        </message>
+        <message>
+            <source>%7. %1. %2. %3. %4 of %5. %6</source>
+            <extracomment>%7 name, %1 type, %2 size, %3 date, %4 position, %5 total, %6 selection.</extracomment>
+            <translation>%7. %1. %2. %3. %4 из %5. %6</translation>
         </message>
         <message>
             <source>Gallery</source>
@@ -1297,6 +1341,7 @@
         </message>
         <message>
             <source>Sort: %1, %2</source>
+            <extracomment>%1 is the sort key and %2 the direction.</extracomment>
             <translation>Сортировка: %1, %2</translation>
         </message>
         <message>
@@ -1348,10 +1393,6 @@
             <translation>Отменить сортировку</translation>
         </message>
         <message>
-            <source>Open</source>
-            <translation>Открыть</translation>
-        </message>
-        <message>
             <source>Open with…</source>
             <translation>Открыть с…</translation>
         </message>
@@ -1400,6 +1441,11 @@
             <translation>Обновить</translation>
         </message>
         <message>
+            <source>%1. %2</source>
+            <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
+            <translation>%1. %2</translation>
+        </message>
+        <message>
             <source>Close</source>
             <translation>Закрыть</translation>
         </message>
@@ -1409,11 +1455,17 @@
         </message>
         <message numerus="yes">
             <source>Paste: %1 of %Ln</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
             <translation>
                 <numerusform>Вставка: %1 из %Ln</numerusform>
                 <numerusform>Вставка: %1 из %Ln</numerusform>
                 <numerusform>Вставка: %1 из %Ln</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>%1: %2</source>
+            <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
+            <translation>%1: %2</translation>
         </message>
         <message>
             <source>Cancel</source>
@@ -1441,6 +1493,7 @@
         </message>
         <message numerus="yes">
             <source>Selected: %1 of %Ln · auto-refresh by polling</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
             <translation>
                 <numerusform>Выделено: %1 из %Ln · автообновление опросом</numerusform>
                 <numerusform>Выделено: %1 из %Ln · автообновление опросом</numerusform>
@@ -1449,42 +1502,16 @@
         </message>
         <message numerus="yes">
             <source>Selected: %1 of %Ln</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
             <translation>
                 <numerusform>Выделено: %1 из %Ln</numerusform>
                 <numerusform>Выделено: %1 из %Ln</numerusform>
                 <numerusform>Выделено: %1 из %Ln</numerusform>
             </translation>
-        </message>
-        <message>
-            <source>modified %1</source>
-            <translation>изменён %1</translation>
-        </message>
-        <message>
-            <source>cut</source>
-            <translation>вырезано</translation>
-        </message>
-        <message>
-            <source>Contents of folder %1</source>
-            <translation>Содержимое папки %1</translation>
-        </message>
-        <message>
-            <source>Folder contents</source>
-            <translation>Содержимое папки</translation>
-        </message>
-        <message numerus="yes">
-            <source>%n entries</source>
-            <translation>
-                <numerusform>%n запись</numerusform>
-                <numerusform>%n записи</numerusform>
-                <numerusform>%n записей</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>%1, sorted by %2</source>
-            <translation>%1, сортировка по %2</translation>
         </message>
         <message numerus="yes">
             <source>Copying %n entries started</source>
+            <extracomment>"The copy job started; %n is the number of entries."</extracomment>
             <translation>
                 <numerusform>Копирование %n записи начато</numerusform>
                 <numerusform>Копирование %n записей начато</numerusform>
@@ -1497,6 +1524,7 @@
         </message>
         <message numerus="yes">
             <source>Copying finished with errors, %n entries processed</source>
+            <extracomment>"The copy job finished with errors; %n is the number of entries processed."</extracomment>
             <translation>
                 <numerusform>Копирование завершено с ошибками, обработана %n запись</numerusform>
                 <numerusform>Копирование завершено с ошибками, обработано %n записи</numerusform>
@@ -1505,6 +1533,7 @@
         </message>
         <message numerus="yes">
             <source>Copying finished, %n entries</source>
+            <extracomment>"The copy job finished; %n is the number of entries it processed."</extracomment>
             <translation>
                 <numerusform>Копирование завершено, %n запись</numerusform>
                 <numerusform>Копирование завершено, %n записи</numerusform>
@@ -1513,6 +1542,7 @@
         </message>
         <message numerus="yes">
             <source>Copying %1, %n entries processed</source>
+            <extracomment>"An intermediate copy milestone; %1 is 25, 50 or 75; %n is the number processed."</extracomment>
             <translation>
                 <numerusform>Копирование %1, обработана %n запись</numerusform>
                 <numerusform>Копирование %1, обработано %n записи</numerusform>
@@ -1521,6 +1551,7 @@
         </message>
         <message>
             <source>%1%</source>
+            <extracomment>%1 is a percentage without the percent sign.</extracomment>
             <translation>%1%</translation>
         </message>
         <message>
@@ -1532,53 +1563,50 @@
             <translation>Выбранную запись не удалось удалить окончательно.</translation>
         </message>
         <message>
-            <source>Quick view: %1</source>
-            <translation>Быстрый просмотр: %1</translation>
+            <source>Open files and folders with one click</source>
+            <translation>Открывать файлы и папки одним щелчком</translation>
         </message>
         <message>
-            <source>Quick view</source>
-            <translation>Быстрый просмотр</translation>
+            <source>Open</source>
+            <comment>verb</comment>
+            <translation>Открыть</translation>
         </message>
         <message>
-        <source>Open files and folders with one click</source>
-        <translation>Открывать файлы и папки одним щелчком</translation>
-    </message>
-    <message>
-        <source>Saving preferences…</source>
-        <translation>Сохранение настроек…</translation>
-    </message>
-    <message>
-        <source>Loading preferences…</source>
-        <translation>Загрузка настроек…</translation>
-    </message>
-    <message>
-        <source>Preferences are invalid. Defaults are used; changing this setting will save a backup.</source>
-        <translation>Настройки повреждены. Используются значения по умолчанию; при изменении этой настройки будет сохранена резервная копия.</translation>
-    </message>
-    <message>
-        <source>Unsupported settings version. A backup was saved. Defaults are active.</source>
-        <translation>Версия настроек не поддерживается. Резервная копия сохранена. Действуют настройки по умолчанию.</translation>
-    </message>
-    <message>
-        <source>Preferences are too large to load. Reduce config.toml to 1 MiB or less.</source>
-        <translation>Файл настроек слишком велик. Уменьшите config.toml до 1 МиБ или менее.</translation>
-    </message>
-    <message>
-        <source>Could not read preferences. The previous setting is still active.</source>
-        <translation>Не удалось прочитать настройки. Предыдущая настройка остаётся активной.</translation>
-    </message>
-    <message>
-        <source>Could not save preferences. The previous setting is still active.</source>
-        <translation>Не удалось сохранить настройки. Предыдущая настройка остаётся активной.</translation>
-    </message>
-    <message>
-        <source>Preferences worker is unavailable. Retry loading preferences.</source>
-        <translation>Обработчик настроек недоступен. Повторите загрузку настроек.</translation>
-    </message>
-    <message>
-        <source>Retry</source>
-        <translation>Повторить</translation>
-    </message>
+            <source>Saving preferences…</source>
+            <translation>Сохранение настроек…</translation>
+        </message>
+        <message>
+            <source>Loading preferences…</source>
+            <translation>Загрузка настроек…</translation>
+        </message>
+        <message>
+            <source>Preferences are invalid. Defaults are used; changing this setting will save a backup.</source>
+            <translation>Настройки повреждены. Используются значения по умолчанию; при изменении этой настройки будет сохранена резервная копия.</translation>
+        </message>
+        <message>
+            <source>Unsupported settings version. A backup was saved. Defaults are active.</source>
+            <translation>Версия настроек не поддерживается. Резервная копия сохранена. Действуют настройки по умолчанию.</translation>
+        </message>
+        <message>
+            <source>Preferences are too large to load. Reduce config.toml to 1 MiB or less.</source>
+            <translation>Файл настроек слишком велик. Уменьшите config.toml до 1 МиБ или менее.</translation>
+        </message>
+        <message>
+            <source>Could not read preferences. The previous setting is still active.</source>
+            <translation>Не удалось прочитать настройки. Предыдущая настройка остаётся активной.</translation>
+        </message>
+        <message>
+            <source>Could not save preferences. The previous setting is still active.</source>
+            <translation>Не удалось сохранить настройки. Предыдущая настройка остаётся активной.</translation>
+        </message>
+        <message>
+            <source>Preferences worker is unavailable. Retry loading preferences.</source>
+            <translation>Обработчик настроек недоступен. Повторите загрузку настроек.</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Повторить</translation>
+        </message>
         <message>
             <source>View settings could not be loaded</source>
             <translation>Не удалось загрузить настройки вида</translation>
@@ -1609,6 +1637,7 @@
         </message>
         <message numerus="yes">
             <source>Selected outside this view: %Ln. Actions affect visible selected items only.</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Выделено вне этого вида: %Ln. Действия затрагивают только видимые выделенные объекты.</numerusform>
                 <numerusform>Выделено вне этого вида: %Ln. Действия затрагивают только видимые выделенные объекты.</numerusform>
@@ -1619,40 +1648,41 @@
             <source>Clear all selection</source>
             <translation>Снять всё выделение</translation>
         </message>
-    <message>
-        <source>Split view</source>
-        <translation>Две панели</translation>
-    </message>
-    <message>
-        <source>Copy to other panel</source>
-        <translation>Копировать в другую панель</translation>
-    </message>
-    <message>
-        <source>Copy to other panel: %1</source>
-        <translation>Копировать в другую панель: %1</translation>
-    </message>
-    <message>
-        <source>View: %1</source>
-        <translation>Вид: %1</translation>
-    </message>
-    <message>
-        <source>View options</source>
-        <translation>Параметры вида</translation>
-    </message>
-    <message>
-        <source>The selection could not be captured. Select the files again.</source>
-        <translation>Не удалось зафиксировать выделение. Выберите файлы заново.</translation>
-    </message>
-    <message>
-        <source>Keep current panel: %1</source>
-        <translation>Оставить текущую панель: %1</translation>
-    </message>
-    <message>
-        <source>Close other panel: %1</source>
-        <translation>Закрыть другую панель: %1</translation>
-    </message>
-    <message numerus="yes">
+        <message>
+            <source>Split view</source>
+            <translation>Две панели</translation>
+        </message>
+        <message>
+            <source>Copy to other panel: %1</source>
+            <extracomment>%1 identifies the affected pane.</extracomment>
+            <translation>Копировать в другую панель: %1</translation>
+        </message>
+        <message>
+            <source>View: %1</source>
+            <extracomment>%1 names the display mode.</extracomment>
+            <translation>Вид: %1</translation>
+        </message>
+        <message>
+            <source>View options</source>
+            <translation>Параметры вида</translation>
+        </message>
+        <message>
+            <source>The selection could not be captured. Select the files again.</source>
+            <translation>Не удалось зафиксировать выделение. Выберите файлы заново.</translation>
+        </message>
+        <message>
+            <source>Keep current panel: %1</source>
+            <extracomment>%1 identifies the affected pane.</extracomment>
+            <translation>Оставить текущую панель: %1</translation>
+        </message>
+        <message>
+            <source>Close other panel: %1</source>
+            <extracomment>%1 identifies the affected pane.</extracomment>
+            <translation>Закрыть другую панель: %1</translation>
+        </message>
+        <message numerus="yes">
             <source>Copying %1 of %Ln · Show details</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
             <translation>
                 <numerusform>Копирование: %1 из %Ln · Подробнее</numerusform>
                 <numerusform>Копирование: %1 из %Ln · Подробнее</numerusform>
@@ -1673,6 +1703,7 @@
         </message>
         <message numerus="yes">
             <source>Processed: %Ln · Not processed: %1 · Failed: %2</source>
+            <extracomment>%Ln counts processed entries, %1 skipped entries, %2 failures.</extracomment>
             <translation>
                 <numerusform>Обработано: %Ln · Не обработано: %1 · Ошибок: %2</numerusform>
                 <numerusform>Обработано: %Ln · Не обработано: %1 · Ошибок: %2</numerusform>
@@ -1681,6 +1712,7 @@
         </message>
         <message numerus="yes">
             <source>Processing %n items</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Обработка %n объекта</numerusform>
                 <numerusform>Обработка %n объектов</numerusform>
@@ -1729,6 +1761,7 @@
         </message>
         <message>
             <source>%1 px/s</source>
+            <extracomment>%1 is a pixel measurement. Keep the unit separate.</extracomment>
             <translation>%1 пикс/с</translation>
         </message>
         <message>
@@ -1774,7 +1807,7 @@
             <source>Link target</source>
             <translation>Цель ссылки</translation>
         </message>
-</context>
+    </context>
     <context>
         <name>MoveDialog</name>
         <message>
@@ -1801,18 +1834,6 @@
             <source>Move here</source>
             <translation>Переместить сюда</translation>
         </message>
-        <message>
-            <source>Places</source>
-            <translation>Места</translation>
-        </message>
-        <message>
-            <source>Select only the name when renaming files</source>
-            <translation>Выделять только имя при переименовании файлов</translation>
-        </message>
-        <message>
-            <source>Create file</source>
-            <translation>Создать файл</translation>
-        </message>
     </context>
     <context>
         <name>NewFolderEditor</name>
@@ -1831,6 +1852,11 @@
         <message>
             <source>Create file</source>
             <translation>Создать файл</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <comment>verb</comment>
+            <translation>Вырезать</translation>
         </message>
         <message>
             <source>New name</source>
@@ -1862,6 +1888,7 @@
         </message>
         <message>
             <source>Byte name: %1 — one byte, %2 — newline, %3 — backslash. Escape sequences keep the original bytes.</source>
+            <extracomment>%1, %2 and %3 are literal byte escape examples. Preserve their order.</extracomment>
             <translation>Байтовое имя: %1 — один байт, %2 — перевод строки, %3 — обратная косая черта. Экранирование сохраняет исходные байты.</translation>
         </message>
         <message>
@@ -1879,10 +1906,6 @@
         <message>
             <source>Redo</source>
             <translation>Повторить</translation>
-        </message>
-        <message>
-            <source>Cut</source>
-            <translation>Вырезать</translation>
         </message>
         <message>
             <source>Copy</source>
@@ -1905,22 +1928,23 @@
             <translation>Для вставки нужны полные escape-последовательности байтов. Выделите последовательность целиком или сначала исправьте байтовое имя.</translation>
         </message>
         <message>
-      <source>Reading clipboard…</source>
-      <translation>Чтение буфера обмена…</translation>
-    </message>
-    <message>
-      <source>Could not read clipboard. Try copying the text again.</source>
-      <translation>Не удалось прочитать буфер обмена. Скопируйте текст ещё раз.</translation>
-    </message>
-    <message>
-      <source>Name</source>
-      <translation>Имя</translation>
-    </message>
-</context>
+            <source>Reading clipboard…</source>
+            <translation>Чтение буфера обмена…</translation>
+        </message>
+        <message>
+            <source>Could not read clipboard. Try copying the text again.</source>
+            <translation>Не удалось прочитать буфер обмена. Скопируйте текст ещё раз.</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>Имя</translation>
+        </message>
+    </context>
     <context>
         <name>PermanentDeleteDialog</name>
         <message numerus="yes">
             <source>%1 and %Ln more</source>
+            <extracomment>%1 summarizes the visible names. %Ln counts additional entries.</extracomment>
             <translation>
                 <numerusform>%1 и ещё %Ln</numerusform>
                 <numerusform>%1 и ещё %Ln</numerusform>
@@ -1946,6 +1970,7 @@
         </message>
         <message numerus="yes">
             <source>To be deleted: %n</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Будет удалено: %n</numerusform>
                 <numerusform>Будет удалено: %n</numerusform>
@@ -1960,27 +1985,12 @@
             <source>Delete forever</source>
             <translation>Удалить навсегда</translation>
         </message>
-        <message>
-            <source>New file name</source>
-            <translation>Имя нового файла</translation>
-        </message>
-        <message>
-            <source>Create file</source>
-            <translation>Создать файл</translation>
-        </message>
-        <message>
-            <source>Discard file creation</source>
-            <translation>Отменить создание файла</translation>
-        </message>
-        <message>
-            <source>Creating file…</source>
-            <translation>Создание файла…</translation>
-        </message>
     </context>
     <context>
         <name>PropertiesDialog</name>
         <message>
             <source>… %1 more</source>
+            <extracomment>%1 is the count of additional names omitted from the list.</extracomment>
             <translation>… ещё %1</translation>
         </message>
         <message>
@@ -2001,10 +2011,12 @@
         </message>
         <message>
             <source>Hole at %1 · %2</source>
+            <extracomment>%1 is the exact byte offset and %2 the human-readable length.</extracomment>
             <translation>Пропуск с %1 · %2</translation>
         </message>
         <message>
             <source>Data at %1 · %2</source>
+            <extracomment>%1 is a byte offset and %2 the length of the data extent.</extracomment>
             <translation>Данные с %1 · %2</translation>
         </message>
         <message>
@@ -2033,6 +2045,7 @@
         </message>
         <message>
             <source>Extended attributes (%1)</source>
+            <extracomment>%1 is the number of attribute names on this file.</extracomment>
             <translation>Расширенные атрибуты (%1)</translation>
         </message>
         <message>
@@ -2049,6 +2062,7 @@
         </message>
         <message>
             <source>Space used (unique files): %1 (%2 bytes)</source>
+            <extracomment>%1 is the human-readable size, %2 the exact byte count.</extracomment>
             <translation>Занято без повторного учёта ссылок: %1 (%2 байт)</translation>
         </message>
         <message>
@@ -2062,6 +2076,7 @@
         <message>
             <source>%1
 Default ACLs apply only to newly created items. Existing items keep their permissions.</source>
+            <extracomment>%1 is the ACL summary. Keep the line break before the explanation.</extracomment>
             <translation>%1
 Списки доступа по умолчанию действуют только для новых объектов. Права существующих объектов сохраняются.</translation>
         </message>
@@ -2139,6 +2154,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>%1 (%2 bytes)</source>
+            <extracomment>%1 is the human-readable size, %2 the exact byte count.</extracomment>
             <translation>%1 (%2 байт)</translation>
         </message>
         <message>
@@ -2207,6 +2223,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>%1: %2</source>
+            <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
             <translation>%1: %2</translation>
         </message>
         <message>
@@ -2259,10 +2276,12 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>%1 of 5</source>
+            <extracomment>%1 is a file rating on the indicated scale.</extracomment>
             <translation>%1 из 5</translation>
         </message>
         <message>
             <source>%1 of 10</source>
+            <extracomment>%1 is a file rating on the indicated scale.</extracomment>
             <translation>%1 из 10</translation>
         </message>
         <message>
@@ -2274,6 +2293,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <name>QuickView</name>
         <message>
             <source>Quick view: %1</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
             <translation>Быстрый просмотр: %1</translation>
         </message>
         <message>
@@ -2409,6 +2429,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message numerus="yes">
             <source>Shown: %1 of %Ln</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
             <translation>
                 <numerusform>Показано: %1 из %Ln</numerusform>
                 <numerusform>Показано: %1 из %Ln</numerusform>
@@ -2461,6 +2482,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message numerus="yes">
             <source>Steps written: %Ln. Outcome not confirmed.</source>
+            <extracomment>%Ln is the number of journaled steps, not confirmed changes.</extracomment>
             <translation>
                 <numerusform>Записано шагов: %Ln. Исход не подтверждён.</numerusform>
                 <numerusform>Записано шагов: %Ln. Исход не подтверждён.</numerusform>
@@ -2469,10 +2491,12 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Recovery claim recorded before restore: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Промежуточное расположение, записанное до восстановления: %1</translation>
         </message>
         <message>
             <source>Last observed location: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Последнее подтверждённое расположение: %1</translation>
         </message>
         <message>
@@ -2517,14 +2541,17 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Original source: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Исходное расположение: %1</translation>
         </message>
         <message>
             <source>Intended location: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Намеченное расположение: %1</translation>
         </message>
         <message>
             <source>Location observed during the operation: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Расположение, проверенное во время операции: %1</translation>
         </message>
         <message>
@@ -2592,6 +2619,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>The file "%1" may contain commands. Open it in an application you trust.</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
             <translation>Файл «%1» может содержать команды. Откройте его в приложении, которому доверяете.</translation>
         </message>
         <message>
@@ -2620,6 +2648,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message numerus="yes">
             <source>Items: %n</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Объект: %n</numerusform>
                 <numerusform>Объектов: %n</numerusform>
@@ -2657,10 +2686,6 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Корзина пуста.</translation>
         </message>
         <message>
-            <source>Empty the trash permanently</source>
-            <translation>Очистить корзину безвозвратно</translation>
-        </message>
-        <message>
             <source>Empty the trash…</source>
             <translation>Очистить корзину…</translation>
         </message>
@@ -2682,6 +2707,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Delete "%1" permanently? It cannot be restored.</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
             <translation>Удалить «%1» навсегда? Восстановить его будет нельзя.</translation>
         </message>
         <message>
@@ -2690,6 +2716,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>"%1" already exists. Restore under a different name?</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
             <translation>«%1» уже существует. Восстановить под другим именем?</translation>
         </message>
         <message>
@@ -2705,42 +2732,52 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <name>hics</name>
         <message>
             <source>Could not measure the available destination space. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось определить свободное место в папке назначения. %1</translation>
         </message>
         <message>
             <source>Could not construct the destination address. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось составить адрес назначения. %1</translation>
         </message>
         <message>
             <source>Could not check the source. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось проверить источник. %1</translation>
         </message>
         <message>
             <source>Could not complete the copy. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось завершить копирование. %1</translation>
         </message>
         <message>
             <source>Could not open this item. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось открыть объект. %1</translation>
         </message>
         <message>
             <source>Could not open this location. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось открыть это расположение. %1</translation>
         </message>
         <message>
             <source>Could not sort the folder. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось отсортировать содержимое папки. %1</translation>
         </message>
         <message>
             <source>Could not change hidden file visibility. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось изменить видимость скрытых файлов. %1</translation>
         </message>
         <message>
             <source>Could not find a matching name. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось выполнить поиск по имени. %1</translation>
         </message>
         <message>
             <source>Could not prepare the new folder’s address. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось подготовить адрес новой папки. %1</translation>
         </message>
         <message>
@@ -2801,6 +2838,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Could not refresh the folder. Showing the previous listing. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось обновить папку; показан предыдущий снимок: %1</translation>
         </message>
         <message>
@@ -2809,10 +2847,12 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Automatic refresh is unavailable. Press F5 to refresh manually. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Автообновление недоступно: %1. Обновляйте папку вручную (F5).</translation>
         </message>
         <message>
             <source>Automatic refresh stopped. Reopen the folder. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Автообновление остановлено: %1. Откройте папку заново.</translation>
         </message>
         <message>
@@ -2949,6 +2989,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>%1… See the JSON report for the full explanation.</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>%1… Полная причина сохранена в JSON-отчёте.</translation>
         </message>
         <message>
@@ -3025,10 +3066,12 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Could not prepare the search query. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось подготовить запрос: %1</translation>
         </message>
         <message>
             <source>Could not prepare the report field. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось подготовить поле отчёта: %1</translation>
         </message>
         <message>
@@ -3085,6 +3128,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Could not load the saved report. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось загрузить сохранённый отчёт: %1</translation>
         </message>
         <message>
@@ -3093,6 +3137,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>The report was written, but it might not survive a power failure. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Отчёт записан, но сохранность после сбоя питания не подтверждена: %1</translation>
         </message>
         <message>
@@ -3101,6 +3146,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Could not save the report. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось сохранить отчёт: %1</translation>
         </message>
         <message>
@@ -3109,6 +3155,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Failed to read the report page. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось прочитать страницу отчёта: %1</translation>
         </message>
         <message>
@@ -3145,6 +3192,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>%1 Completed steps: %2. Part of the folder tree was created and will not be rolled back automatically.</source>
+            <extracomment>%1 is the failure description, %2 is the number of completed steps.</extracomment>
             <translation>%1 Выполнено шагов: %2. Часть дерева уже создана; автоматического отката нет.</translation>
         </message>
         <message>
@@ -3157,6 +3205,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>The destination folder is unavailable. %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Папка назначения недоступна: %1</translation>
         </message>
         <message>
@@ -3181,6 +3230,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>The destination folder is no longer available. %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Папка назначения больше недоступна: %1</translation>
         </message>
         <message>
@@ -3201,10 +3251,12 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Copied as ⁨%1⁩</source>
+            <extracomment>%1 is the final filename. Preserve surrounding bidi isolates.</extracomment>
             <translation>Скопировано как ⁨%1⁩</translation>
         </message>
         <message>
             <source>Operations stopped. Some files may have been copied. Check the log before retrying. %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Операции остановлены. Проверьте журнал перед повторным запуском; часть файлов могла быть скопирована. %1</translation>
         </message>
         <message>
@@ -3265,6 +3317,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Copied as ⁨%1⁩. Some metadata could not be copied. Check the log.</source>
+            <extracomment>%1 is the final filename. Preserve surrounding bidi isolates.</extracomment>
             <translation>Скопировано как ⁨%1⁩. Есть предупреждения метаданных. Проверьте журнал.</translation>
         </message>
         <message>
@@ -3273,6 +3326,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Copied as ⁨%1⁩. Some extended attributes were lost. Check the log.</source>
+            <extracomment>%1 is the final filename. Preserve surrounding bidi isolates.</extracomment>
             <translation>Скопировано как ⁨%1⁩. Часть расширенных атрибутов не сохранена. Проверьте журнал.</translation>
         </message>
         <message>
@@ -3298,6 +3352,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Could not paste this item.
 %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Не удалось вставить этот объект.
 %1</translation>
         </message>
@@ -3311,6 +3366,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>The copy was created, but the move was not completed. The source was kept. Operation: %1</source>
+            <extracomment>%1 is the operation identifier.</extracomment>
             <translation>Копия создана, но перемещение не завершено. Источник сохранён. Операция: %1</translation>
         </message>
         <message>
@@ -3323,6 +3379,7 @@ Source: %1
 Destination: %2
 Retained location: %3
 %4</source>
+            <extracomment>%1 source, %2 destination, %3 retained location, %4 diagnostic detail.</extracomment>
             <translation>Копия создана, но перенос требует проверки. Исходные данные сохранены; ничего не удалено окончательно.
 Источник: %1
 Назначение: %2
@@ -3332,12 +3389,14 @@ Retained location: %3
         <message>
             <source>Move stopped. Hard link preservation could not be confirmed. The source was kept at %1. Check the partial copy at %2.
 %3</source>
+            <extracomment>%1 is the source and %2 the destination. Where present, %3 gives diagnostic detail.</extracomment>
             <translation>Перенос остановлен. Не удалось подтвердить сохранение жёстких ссылок. Источник оставлен на месте (%1). Проверьте неполную копию (%2).
 %3</translation>
         </message>
         <message>
             <source>The move was not completed. Check the source and destination before retrying.
 %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Перенос не завершён. Проверьте источник и назначение перед повторной попыткой.
 %1</translation>
         </message>
@@ -3346,6 +3405,7 @@ Retained location: %3
 Source: %1
 Destination: %2
 %3</source>
+            <extracomment>%1 is the source and %2 the destination. Where present, %3 gives diagnostic detail.</extracomment>
             <translation>Копия создана, но перемещение не завершено. Источник не удалён. Проверьте оба расположения перед повторной попыткой.
 Источник: %1
 Назначение: %2
@@ -3353,11 +3413,13 @@ Destination: %2
         </message>
         <message>
             <source>The source was restored to %1. The destination copy was kept.</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Источник восстановлен в %1. Копия в назначении сохранена.</translation>
         </message>
         <message>
             <source>The source restore was not confirmed. Check the operation journal before retrying.
 %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Восстановление источника не подтверждено. Проверьте журнал операций перед повторной попыткой.
 %1</translation>
         </message>
@@ -3366,6 +3428,7 @@ Destination: %2
 Recorded claim: %1
 Last observed location: %2
 %3</source>
+            <extracomment>%1 is the recorded claim, %2 the observed path, %3 diagnostic detail.</extracomment>
             <translation>Результат восстановления неизвестен; откат не подтверждён. Проверьте эти расположения перед подтверждением проверки.
 Записанное промежуточное расположение: %1
 Последнее подтверждённое расположение: %2
@@ -3515,10 +3578,6 @@ Last observed location: %2
             <translation>Система сняла бит set-user-ID, set-group-ID или sticky при изменении прав: владелец не вправе его иметь.</translation>
         </message>
         <message>
-            <source>Permissions of a symbolic link cannot be changed. Its target keeps the permissions it has.</source>
-            <translation>Права символической ссылки изменить нельзя. Права её цели остаются прежними.</translation>
-        </message>
-        <message>
             <source>You do not have permission to move this object to the trash.</source>
             <translation>Нет прав на перемещение этого объекта в корзину.</translation>
         </message>
@@ -3536,6 +3595,7 @@ Last observed location: %2
         </message>
         <message>
             <source>The item is busy. A process has it open (PID %1).</source>
+            <extracomment>%1 is the numeric ID of a process with the file open, not necessarily a lock owner.</extracomment>
             <translation>Объект занят. Он открыт процессом с PID %1.</translation>
         </message>
         <message>
@@ -3631,16 +3691,18 @@ Last observed location: %2
         <message>
             <source>The source was kept. A possibly incomplete copy remains in the trash at %1. Review both locations before continuing.
 Details: %2</source>
+            <extracomment>%1 is the retained copy URI; %2 is a technical diagnostic.</extracomment>
             <translation>Исходный объект сохранён. В корзине по адресу %1 осталась копия, которая может быть неполной. Проверьте оба расположения перед продолжением.
 Подробности: %2</translation>
         </message>
         <message>
-        <source>The source has changed. Refresh the folder and select the object again.</source>
-        <translation>Источник изменился. Обновите папку и выберите объект заново.</translation>
-    </message>
+            <source>The source has changed. Refresh the folder and select the object again.</source>
+            <translation>Источник изменился. Обновите папку и выберите объект заново.</translation>
+        </message>
         <message>
             <source>The object may have moved to %1, but its identity could not be confirmed. Check the original location and the trash before continuing.
 Details: %2</source>
+            <extracomment>%1 is the possible trash destination URI; %2 is a technical diagnostic.</extracomment>
             <translation>Возможно, объект перемещён в %1, но подтвердить его идентичность не удалось. Перед продолжением проверьте исходное расположение и корзину.
 Подробности: %2</translation>
         </message>
@@ -3650,6 +3712,7 @@ Details: %2</source>
         </message>
         <message>
             <source>The name is too long for this folder (%1 bytes, %2 characters).</source>
+            <extracomment>%1 is the filename length in bytes, %2 the filesystem limit.</extracomment>
             <translation>Имя слишком длинное для этой папки (%1 байт, %2 символов).</translation>
         </message>
         <message>
@@ -3670,10 +3733,12 @@ Details: %2</source>
         </message>
         <message>
             <source>The outcome of operation %1 is unconfirmed. Files may have changed. Cancel editing and refresh the folder. %2</source>
+            <extracomment>%1 is the operation ID, %2 the diagnostic detail.</extracomment>
             <translation>Результат операции %1 не подтверждён. Файлы могли измениться. Отмените редактирование и обновите папку. %2</translation>
         </message>
         <message>
             <source>The engine did not confirm the outcome. Files may have changed. Cancel editing and refresh the folder. %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Движок не подтвердил результат. Файлы могли измениться. Отмените редактирование и обновите папку. %1</translation>
         </message>
         <message>
@@ -3682,14 +3747,17 @@ Details: %2</source>
         </message>
         <message>
             <source>The operation journal is unavailable; no file change was started. %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Журнал операций недоступен; изменение файлов не запускалось. %1</translation>
         </message>
         <message>
             <source>Could not rename: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Не удалось переименовать: %1</translation>
         </message>
         <message>
             <source>Could not create the folder: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Не удалось создать папку: %1</translation>
         </message>
         <message>
@@ -3702,25 +3770,30 @@ Details: %2</source>
         </message>
         <message>
             <source>Could not create the file: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Не удалось создать файл: %1</translation>
         </message>
         <message>
             <source>Could not preview the selected renames: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Не удалось подготовить предварительный просмотр переименования выбранных объектов: %1</translation>
         </message>
         <message>
             <source>Could not complete the batch rename: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Не удалось завершить групповое переименование: %1</translation>
         </message>
         <message>
             <source>Could not undo the batch rename: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Не удалось отменить групповое переименование: %1</translation>
         </message>
         <message>
             <source>Cannot undo the rename because this item changed: %1</source>
+            <extracomment>%1 is a technical diagnostic; the user-facing explanation is translated.</extracomment>
             <translation>Не удалось отменить переименование. Объект изменился: %1</translation>
         </message>
-</context>
+    </context>
     <context>
         <name>PlacesSidebar</name>
         <message>
@@ -3772,10 +3845,6 @@ Details: %2</source>
             <translation>Переместить вверх</translation>
         </message>
         <message>
-            <source>Open</source>
-            <translation>Открыть</translation>
-        </message>
-        <message>
             <source>Places</source>
             <translation>Места</translation>
         </message>
@@ -3800,8 +3869,9 @@ Details: %2</source>
             <translation>Эта папка недоступна. Закладка сохранена.</translation>
         </message>
         <message>
-            <source>Unavailable</source>
-            <translation>Недоступно</translation>
+            <source>Open</source>
+            <comment>verb</comment>
+            <translation>Открыть</translation>
         </message>
         <message>
             <source>Updating places…</source>
@@ -3809,14 +3879,17 @@ Details: %2</source>
         </message>
         <message>
             <source>Move %1 to %2</source>
+            <extracomment>%1 is the source and %2 the destination. Where present, %3 gives diagnostic detail.</extracomment>
             <translation>Переместить «%1» к «%2»</translation>
         </message>
         <message>
             <source>%1, unavailable</source>
+            <extracomment>%1 identifies the unavailable item for assistive technology.</extracomment>
             <translation>%1, недоступно</translation>
         </message>
         <message>
             <source>%1 — unavailable</source>
+            <extracomment>%1 identifies the unavailable item for assistive technology.</extracomment>
             <translation>%1 — недоступно</translation>
         </message>
     </context>
@@ -3864,6 +3937,1221 @@ Details: %2</source>
         </message>
     </context>
     <context>
+        <name>BatchUndoBar</name>
+        <message>
+            <source>Undo move</source>
+            <translation>Отменить перемещение</translation>
+        </message>
+        <message>
+            <source>Item moved.</source>
+            <translation>Объект перемещён.</translation>
+        </message>
+        <message>
+            <source>Restoring names after interruption…</source>
+            <translation>Восстанавливаем имена после прерывания…</translation>
+        </message>
+        <message>
+            <source>Verifying changes…</source>
+            <translation>Проверяем изменения…</translation>
+        </message>
+        <message>
+            <source>Undoing changes — %1%</source>
+            <extracomment>%1 is a percentage without the percent sign.</extracomment>
+            <translation>Отменяем изменения — %1%</translation>
+        </message>
+        <message>
+            <source>Stopping undo…</source>
+            <translation>Останавливаем отмену…</translation>
+        </message>
+        <message>
+            <source>Stop undo</source>
+            <translation>Остановить отмену</translation>
+        </message>
+        <message>
+            <source>Dismiss</source>
+            <translation>Скрыть</translation>
+        </message>
+        <message>
+            <source>Undo all renames</source>
+            <translation>Отменить все переименования</translation>
+        </message>
+        <message>
+            <source>Items renamed.</source>
+            <translation>Объекты переименованы.</translation>
+        </message>
+    </context>
+    <context>
+        <name>FolderPlaceholder</name>
+        <message>
+            <source>Search home folder</source>
+            <translation>Искать в домашней папке</translation>
+        </message>
+        <message>
+            <source>Properties</source>
+            <translation>Свойства</translation>
+        </message>
+        <message>
+            <source>The folder did not respond in time. Retry or go to the parent folder.</source>
+            <translation>Папка не ответила вовремя. Повторите попытку или перейдите в родительскую папку.</translation>
+        </message>
+        <message>
+            <source>The server lost the file handle. Reopen the folder.</source>
+            <translation>Сервер потерял ссылку на файл. Откройте папку заново.</translation>
+        </message>
+        <message>
+            <source>The file system disconnected. Remount it and retry.</source>
+            <translation>Файловая система отключена. Подключите её заново и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>This folder no longer exists.</source>
+            <translation>Этой папки больше нет.</translation>
+        </message>
+        <message>
+            <source>Access denied to this folder.</source>
+            <translation>Нет доступа к папке.</translation>
+        </message>
+        <message>
+            <source>No matches for “%1”</source>
+            <extracomment>%1 is the literal search query.</extracomment>
+            <translation>Ничего не найдено по запросу «%1»</translation>
+        </message>
+        <message>
+            <source>All items are hidden</source>
+            <translation>Все объекты скрыты</translation>
+        </message>
+        <message>
+            <source>Empty folder</source>
+            <translation>Папка пуста</translation>
+        </message>
+        <message>
+            <source>Go to parent folder</source>
+            <translation>К родительской папке</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>Clear filter</source>
+            <translation>Сбросить фильтр</translation>
+        </message>
+        <message>
+            <source>Show hidden files</source>
+            <translation>Показать скрытые файлы</translation>
+        </message>
+        <message>
+            <source>Create folder</source>
+            <translation>Создать папку</translation>
+        </message>
+        <message>
+            <source>Paste</source>
+            <translation>Вставить</translation>
+        </message>
+    </context>
+    <context>
+        <name>SearchDialog</name>
+        <message>
+            <source>Searching by name without the index. Results may be incomplete.</source>
+            <translation>Поиск по имени без индекса. Результаты могут быть неполными.</translation>
+        </message>
+        <message numerus="yes">
+            <source>Search incomplete. Access denied for %Ln items.</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
+            <translation>
+                <numerusform>Поиск не завершён. Нет доступа к %Ln объекту.</numerusform>
+                <numerusform>Поиск не завершён. Нет доступа к %Ln объектам.</numerusform>
+                <numerusform>Поиск не завершён. Нет доступа к %Ln объектам.</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Recent files</source>
+            <translation>Недавние файлы</translation>
+        </message>
+        <message>
+            <source>Some recent entries could not be displayed.</source>
+            <translation>Часть недавних записей не удалось показать.</translation>
+        </message>
+        <message>
+            <source>This file is unavailable.</source>
+            <translation>Файл недоступен.</translation>
+        </message>
+        <message>
+            <source>Loading…</source>
+            <translation>Загрузка…</translation>
+        </message>
+        <message>
+            <source>%1 — %2</source>
+            <extracomment>%1 is the matched name, %2 the parent folder.</extracomment>
+            <translation>%1 — %2</translation>
+        </message>
+        <message>
+            <source>No recent files.</source>
+            <translation>Нет недавних файлов.</translation>
+        </message>
+        <message>
+            <source>Search without the index</source>
+            <translation>Искать без индекса</translation>
+        </message>
+        <message>
+            <source>Try again</source>
+            <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>No matches in the index.</source>
+            <translation>В индексе ничего не найдено.</translation>
+        </message>
+        <message>
+            <source>No matching files.</source>
+            <translation>Подходящих файлов нет.</translation>
+        </message>
+        <message>
+            <source>Index unavailable. Showing results from a folder scan.</source>
+            <translation>Индекс недоступен. Показаны результаты обхода папок.</translation>
+        </message>
+        <message>
+            <source>Index</source>
+            <translation>Индекс</translation>
+        </message>
+        <message>
+            <source>Folder scan</source>
+            <translation>Обход</translation>
+        </message>
+        <message>
+            <source>Indexing is off. The old index could not be deleted.</source>
+            <translation>Индексация отключена. Не удалось удалить старый индекс.</translation>
+        </message>
+        <message>
+            <source>Search is unavailable.</source>
+            <translation>Поиск недоступен.</translation>
+        </message>
+        <message>
+            <source>%1 · Show in folder</source>
+            <extracomment>%1 is the result label preceding the reveal action.</extracomment>
+            <translation>%1 · Показать в папке</translation>
+        </message>
+        <message>
+            <source>Searching the index…</source>
+            <translation>Поиск по индексу…</translation>
+        </message>
+        <message>
+            <source>Searching folders…</source>
+            <translation>Обход папок…</translation>
+        </message>
+        <message>
+            <source>Without index</source>
+            <translation>Без индекса</translation>
+        </message>
+        <message>
+            <source>Home folder</source>
+            <translation>Домашняя папка</translation>
+        </message>
+        <message>
+            <source>This folder and subfolders</source>
+            <translation>Здесь и во вложенных папках</translation>
+        </message>
+        <message>
+            <source>Search by name</source>
+            <translation>Поиск по имени</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Find files</source>
+            <translation>Найти файлы</translation>
+        </message>
+        <message>
+            <source>This folder is excluded from search.</source>
+            <translation>Эта папка исключена из поиска.</translation>
+        </message>
+        <message numerus="yes">
+            <source>Search limit reached. Checked %Ln entries, found %1, errors: %2.</source>
+            <extracomment>%Ln counts examined entries. Numbered values give search statistics.</extracomment>
+            <translation>
+                <numerusform>Достигнут предел поиска. Проверено %Ln, найдено %1, ошибок %2.</numerusform>
+                <numerusform>Достигнут предел поиска. Проверено %Ln, найдено %1, ошибок %2.</numerusform>
+                <numerusform>Достигнут предел поиска. Проверено %Ln, найдено %1, ошибок %2.</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>Search incomplete. Checked %Ln entries, errors: %1.</source>
+            <extracomment>%Ln counts examined entries. Numbered values give search statistics.</extracomment>
+            <translation>
+                <numerusform>Поиск выполнен частично. Проверено %Ln, ошибок %1.</numerusform>
+                <numerusform>Поиск выполнен частично. Проверено %Ln, ошибок %1.</numerusform>
+                <numerusform>Поиск выполнен частично. Проверено %Ln, ошибок %1.</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Delete index</source>
+            <translation>Удалить индекс</translation>
+        </message>
+        <message>
+            <source>Search for words in files</source>
+            <translation>Введите слова из файла</translation>
+        </message>
+        <message>
+            <source>File contents</source>
+            <translation>Содержимое файлов</translation>
+        </message>
+        <message>
+            <source>Index deleted.</source>
+            <translation>Индекс удалён.</translation>
+        </message>
+        <message>
+            <source>Text, PDF and office documents up to 8 MiB. The index stays on this device.</source>
+            <translation>Текст, PDF и офисные документы до 8 МиБ. Индекс хранится на этом устройстве.</translation>
+        </message>
+        <message>
+            <source>Enable indexing in settings to search file contents.</source>
+            <translation>Для поиска по содержимому включите индексацию в настройках.</translation>
+        </message>
+    </context>
+    <context>
+        <name>StorageDialog</name>
+        <message>
+            <source>Renamed. Previous file: %1</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
+            <translation>Имя изменено. Прежний файл: %1</translation>
+        </message>
+        <message>
+            <source>Rename not confirmed. Refresh and check both names and the HICS-backup file.</source>
+            <translation>Переименование не подтверждено. Обновите список и проверьте оба имени и файл HICS-backup.</translation>
+        </message>
+        <message>
+            <source>Replace “%1” with “%2”? Without atomic rename, the target may temporarily disappear. Its previous contents will stay in an HICS-backup file.</source>
+            <extracomment>%1 names the existing target, %2 the proposed replacement.</extracomment>
+            <translation>Заменить «%1» файлом «%2»? Без атомарного переименования файл назначения может временно исчезнуть. Прежнее содержимое останется в файле HICS-backup.</translation>
+        </message>
+        <message>
+            <source>Sent to device: %1 of %2</source>
+            <extracomment>%1 is the transferred amount and %2 the total.</extracomment>
+            <translation>Отправлено на устройство: %1 из %2</translation>
+        </message>
+        <message numerus="yes">
+            <source>Files sent: %Ln · Folder: %1</source>
+            <extracomment>%Ln counts files sent, %1 is the target folder.</extracomment>
+            <translation>
+                <numerusform>Отправлено файлов: %Ln · Папка: %1</numerusform>
+                <numerusform>Отправлено файлов: %Ln · Папка: %1</numerusform>
+                <numerusform>Отправлено файлов: %Ln · Папка: %1</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Transfer not confirmed. Check the HICS folder on the device before retrying.</source>
+            <translation>Передача не подтверждена. Перед повтором проверьте папку HICS на устройстве.</translation>
+        </message>
+        <message numerus="yes">
+            <source>Send files (%Ln)</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
+            <translation>
+                <numerusform>Отправить файлы (%Ln)</numerusform>
+                <numerusform>Отправить файлы (%Ln)</numerusform>
+                <numerusform>Отправить файлы (%Ln)</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>This device does not support moving files.</source>
+            <translation>Устройство не поддерживает перемещение файлов.</translation>
+        </message>
+        <message>
+            <source>The camera contents changed or the device disconnected. Reopen import to refresh the list.</source>
+            <translation>Содержимое камеры изменилось или устройство отключилось. Откройте импорт снова, чтобы обновить список.</translation>
+        </message>
+        <message>
+            <source>Check the SFTP jump route in sftp-jumps.toml and its file permissions.</source>
+            <translation>Проверьте маршрут SFTP в sftp-jumps.toml и права доступа к файлу.</translation>
+        </message>
+        <message>
+            <source>Read-only MTP import. Moving and renaming objects on the device are unavailable.</source>
+            <translation>MTP работает в режиме импорта. Перемещение и переименование файлов на устройстве недоступны.</translation>
+        </message>
+        <message numerus="yes">
+            <source>JPEG files saved: %1 of %Ln</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
+            <translation>
+                <numerusform>Сохранено файлов JPEG: %1 из %Ln</numerusform>
+                <numerusform>Сохранено файлов JPEG: %1 из %Ln</numerusform>
+                <numerusform>Сохранено файлов JPEG: %1 из %Ln</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Import all JPEG files</source>
+            <translation>Импортировать все файлы JPEG</translation>
+        </message>
+        <message>
+            <source>Checking free space…</source>
+            <translation>Проверяем свободное место…</translation>
+        </message>
+        <message>
+            <source>Cannot reach the SMB folder or its DFS target. Check the path and server availability. %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
+            <translation>Папка SMB или целевой сервер DFS недоступны. Проверьте путь и подключение к серверу. %1</translation>
+        </message>
+        <message>
+            <source>Could not open this file. Check the default application for this file type.</source>
+            <translation>Не удалось открыть файл. Проверьте приложение по умолчанию для этого типа файлов.</translation>
+        </message>
+        <message>
+            <source>Sent the address to the default application.</source>
+            <translation>Адрес передан приложению по умолчанию.</translation>
+        </message>
+        <message>
+            <source>Open in the default application</source>
+            <translation>Открыть в приложении по умолчанию</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Повторить</translation>
+        </message>
+        <message>
+            <source>Waiting for a connection. Retry starts this transfer from the beginning.</source>
+            <translation>Ожидание подключения. При повторе передача начнётся сначала.</translation>
+        </message>
+        <message>
+            <source>Slow connection · No progress for 10 seconds</source>
+            <translation>Медленное соединение · Нет прогресса 10 секунд</translation>
+        </message>
+        <message>
+            <source>%1/s · Time remaining: %2</source>
+            <extracomment>%1 is a formatted transfer value. Where present, %2 estimates remaining time.</extracomment>
+            <translation>%1/с · Осталось: %2</translation>
+        </message>
+        <message>
+            <source>S3 · Folders are key prefixes. Rename by copying and deleting in versioned buckets only (up to 8 MiB).</source>
+            <translation>S3 · Папки — префиксы ключей. Переименование через копирование и удаление доступно только с версионированием, до 8 МиБ.</translation>
+        </message>
+        <message>
+            <source>Non-atomic rename. The copy is verified before the source version is permanently deleted. Older versions may reappear. Tags and access rules are not copied.</source>
+            <translation>Переименование неатомарно. После проверки копии исходная версия удаляется навсегда. Может появиться старая версия. Теги и правила доступа не переносятся.</translation>
+        </message>
+        <message>
+            <source>Copy and delete</source>
+            <translation>Копировать и удалить</translation>
+        </message>
+        <message>
+            <source>Rename object</source>
+            <translation>Переименовать объект</translation>
+        </message>
+        <message>
+            <source>Object renamed.</source>
+            <translation>Объект переименован.</translation>
+        </message>
+        <message>
+            <source>Rename requires a versioned object. The source was kept.</source>
+            <translation>Для переименования нужна версия объекта. Источник сохранён.</translation>
+        </message>
+        <message>
+            <source>Only objects up to 8 MiB can be renamed.</source>
+            <translation>Можно переименовать объекты до 8 МиБ.</translation>
+        </message>
+        <message>
+            <source>The copy could not be verified or the source changed. The source was not deleted. Check both names.</source>
+            <translation>Не удалось проверить копию или источник изменился. Источник не удалён. Проверьте оба имени.</translation>
+        </message>
+        <message>
+            <source>The copy was made. Another version is visible under the old name. Refresh the folder.</source>
+            <translation>Копия создана. Под старым именем видна другая версия. Обновите папку.</translation>
+        </message>
+        <message>
+            <source>Check the WebDAV TLS profile and certificate file permissions.</source>
+            <translation>Проверьте профиль TLS для WebDAV и права доступа к файлам сертификата и ключа.</translation>
+        </message>
+        <message>
+            <source>Filter by name…</source>
+            <translation>Фильтр по имени…</translation>
+        </message>
+        <message>
+            <source>No matches</source>
+            <translation>Нет совпадений</translation>
+        </message>
+        <message>
+            <source>Cannot read network.toml. Using default providers.</source>
+            <translation>Не удалось прочитать network.toml. Используются стандартные настройки подключений.</translation>
+        </message>
+        <message>
+            <source>Import files</source>
+            <translation>Импорт файлов</translation>
+        </message>
+        <message>
+            <source>Importing file 1 of 1 · %1 of %2</source>
+            <extracomment>%1 is the transferred amount and %2 the total.</extracomment>
+            <translation>Импорт файла 1 из 1 · %1 из %2</translation>
+        </message>
+        <message numerus="yes">
+            <source>MTP · Read-only import · %Ln files</source>
+            <extracomment>%Ln counts importable files, excluding folders on the camera.</extracomment>
+            <translation>
+                <numerusform>MTP · Только импорт · %Ln файл</numerusform>
+                <numerusform>MTP · Только импорт · %Ln файла</numerusform>
+                <numerusform>MTP · Только импорт · %Ln файлов</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Camera import is unavailable. Use Open to connect through GVfs.</source>
+            <translation>Импорт недоступен. Нажмите «Открыть», чтобы подключиться через GVfs.</translation>
+        </message>
+        <message>
+            <source>Device disconnected. Reconnect it and reopen import.</source>
+            <translation>Устройство отключено. Подключите его снова и откройте импорт.</translation>
+        </message>
+        <message>
+            <source>Read-only mount · closes after 10 minutes of inactivity</source>
+            <translation>Только чтение · отключится через 10 минут бездействия</translation>
+        </message>
+        <message>
+            <source>Mounted file path</source>
+            <translation>Путь к подключённому файлу</translation>
+        </message>
+        <message>
+            <source>Copy path</source>
+            <translation>Копировать путь</translation>
+        </message>
+        <message>
+            <source>FUSE is unavailable. Check hics-fm-fuse and fusermount3, or open the file directly here.</source>
+            <translation>FUSE недоступна. Проверьте hics-fm-fuse и fusermount3 или откройте файл прямо здесь.</translation>
+        </message>
+        <message>
+            <source>Mount read-only</source>
+            <translation>Подключить только для чтения</translation>
+        </message>
+        <message>
+            <source>Unmount</source>
+            <translation>Размонтировать</translation>
+        </message>
+        <message>
+            <source>Mount</source>
+            <translation>Смонтировать</translation>
+        </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Обновить</translation>
+        </message>
+        <message>
+            <source>Waiting for the system…</source>
+            <translation>Ожидание ответа системы…</translation>
+        </message>
+        <message>
+            <source>The operation failed. Refresh and try again.</source>
+            <translation>Операция не выполнена. Обновите список и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>The request timed out. Refresh to check the result.</source>
+            <translation>Время ожидания истекло. Обновите список, чтобы проверить результат.</translation>
+        </message>
+        <message>
+            <source>The drive changed. Refresh the list before trying again.</source>
+            <translation>Диск изменился. Обновите список и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Permission to manage the drive was denied.</source>
+            <translation>Нет разрешения на управление диском.</translation>
+        </message>
+        <message>
+            <source>The drive is busy. Close files on it and try again.</source>
+            <translation>Диск занят. Закройте открытые файлы и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>The system drive service is unavailable.</source>
+            <translation>Системная служба дисков недоступна.</translation>
+        </message>
+        <message>
+            <source>Could not connect. Check the address and sign in through the system.</source>
+            <translation>Не удалось подключиться. Проверьте адрес и выполните вход через систему.</translation>
+        </message>
+        <message>
+            <source>Connected, but the GVfs file bridge is unavailable.</source>
+            <translation>Подключение установлено, но файловый мост GVfs недоступен.</translation>
+        </message>
+        <message>
+            <source>The GVfs provider for this protocol is unavailable.</source>
+            <translation>Для этого протокола нет доступного модуля GVfs.</translation>
+        </message>
+        <message>
+            <source>Enter a server address without credentials or query parameters.</source>
+            <translation>Введите адрес сервера без учётных данных и параметров запроса.</translation>
+        </message>
+        <message>
+            <source>Connect</source>
+            <translation>Подключиться</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Server address without a password</source>
+            <translation>Адрес сервера без пароля</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Network and drives</source>
+            <translation>Сеть и диски</translation>
+        </message>
+        <message>
+            <source>The drive is busy. Close files or wait, then retry. Process IDs: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
+            <translation>Диск занят. Закройте файлы или подождите и повторите попытку. PID процессов: %1</translation>
+        </message>
+        <message>
+            <source>Server unreachable. Check the server name and network.</source>
+            <translation>Сервер недоступен. Проверьте имя сервера и подключение к сети.</translation>
+        </message>
+        <message>
+            <source>The server refused the connection. Check the service and port.</source>
+            <translation>Сервер отклонил подключение. Проверьте службу и порт.</translation>
+        </message>
+        <message>
+            <source>The remote folder was not found.</source>
+            <translation>Папка на сервере не найдена.</translation>
+        </message>
+        <message>
+            <source>Connection cancelled.</source>
+            <translation>Подключение отменено.</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <comment>verb</comment>
+            <translation>Открыть</translation>
+        </message>
+        <message>
+            <source>Eject</source>
+            <translation>Извлечь</translation>
+        </message>
+        <message>
+            <source>The drive state could not be verified. Refresh before retrying.</source>
+            <translation>Не удалось проверить состояние диска. Обновите список перед повторной попыткой.</translation>
+        </message>
+        <message>
+            <source>Drives and mounted shares</source>
+            <translation>Диски и сетевые папки</translation>
+        </message>
+        <message>
+            <source>No drives or mounted shares found.</source>
+            <translation>Диски и подключённые сетевые папки не найдены.</translation>
+        </message>
+        <message>
+            <source>GVfs · Folder browsing only</source>
+            <translation>GVfs · Только просмотр папок</translation>
+        </message>
+        <message>
+            <source>Sign in to the server</source>
+            <translation>Вход на сервер</translation>
+        </message>
+        <message>
+            <source>Domain and username</source>
+            <translation>Домен и имя пользователя</translation>
+        </message>
+        <message>
+            <source>Username</source>
+            <translation>Имя пользователя</translation>
+        </message>
+        <message>
+            <source>Password</source>
+            <translation>Пароль</translation>
+        </message>
+        <message>
+            <source>Use GVfs</source>
+            <translation>Через GVfs</translation>
+        </message>
+        <message>
+            <source>Check your username and password.</source>
+            <translation>Проверьте имя пользователя и пароль.</translation>
+        </message>
+        <message>
+            <source>SSH host key unknown or changed. Verify the server in known_hosts.</source>
+            <translation>Ключ SSH неизвестен или изменился. Проверьте сервер в known_hosts.</translation>
+        </message>
+        <message>
+            <source>The server response is too large.</source>
+            <translation>Слишком большой ответ сервера.</translation>
+        </message>
+        <message>
+            <source>Only UTF-8 text can be previewed.</source>
+            <translation>Предпросмотр доступен только для текста UTF-8.</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Назад</translation>
+        </message>
+        <message>
+            <source>%1 / %2</source>
+            <extracomment>Remote list position %1 and total rows %2.</extracomment>
+            <translation>%1 / %2</translation>
+        </message>
+        <message>
+            <source>Disconnect</source>
+            <translation>Отключиться</translation>
+        </message>
+        <message>
+            <source>This folder is empty.</source>
+            <translation>В этой папке пусто.</translation>
+        </message>
+        <message>
+            <source>Download</source>
+            <translation>Скачать</translation>
+        </message>
+        <message>
+            <source>Download to %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
+            <translation>Скачать в %1</translation>
+        </message>
+        <message>
+            <source>That name is taken. The existing file was kept.</source>
+            <translation>Имя занято. Существующий файл сохранён.</translation>
+        </message>
+        <message>
+            <source>Upload selection</source>
+            <translation>Загрузить выбранный файл</translation>
+        </message>
+        <message>
+            <source>Use keyring</source>
+            <translation>Связка ключей</translation>
+        </message>
+        <message>
+            <source>The file changed. Refresh the folder and try again.</source>
+            <translation>Файл изменился. Обновите папку и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Connection interrupted. Resuming download…</source>
+            <translation>Связь прервана. Возобновляем скачивание…</translation>
+        </message>
+        <message>
+            <source>Used ≈ %1</source>
+            <extracomment>%1 is a localized storage amount including the unit.</extracomment>
+            <translation>Занято ≈ %1</translation>
+        </message>
+        <message>
+            <source>Available ≈ %1</source>
+            <extracomment>%1 is a localized storage amount including the unit.</extracomment>
+            <translation>Свободно ≈ %1</translation>
+        </message>
+        <message>
+            <source>Delete from server</source>
+            <translation>Удалить с сервера</translation>
+        </message>
+        <message>
+            <source>Replace with selection</source>
+            <translation>Заменить выбранным файлом</translation>
+        </message>
+        <message>
+            <source>Delete</source>
+            <translation>Удалить</translation>
+        </message>
+        <message>
+            <source>Replace</source>
+            <translation>Заменить</translation>
+        </message>
+        <message>
+            <source>Replace “%1” on the server with “%2”?</source>
+            <extracomment>%1 names the existing target, %2 the proposed replacement.</extracomment>
+            <translation>Заменить «%1» на сервере файлом «%2»?</translation>
+        </message>
+        <message>
+            <source>Delete “%1” from the server? This cannot be undone here.</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
+            <translation>Удалить «%1» с сервера? Отменить это действие здесь нельзя.</translation>
+        </message>
+        <message>
+            <source>File replaced on the server.</source>
+            <translation>Файл заменён на сервере.</translation>
+        </message>
+        <message>
+            <source>File deleted from the server.</source>
+            <translation>Файл удалён с сервера.</translation>
+        </message>
+        <message>
+            <source>There is not enough space on the server.</source>
+            <translation>На сервере недостаточно места.</translation>
+        </message>
+        <message>
+            <source>The file is locked on the server. Close it in the other application and retry.</source>
+            <translation>Файл заблокирован на сервере. Закройте его в другом приложении и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Could not confirm cleanup. Temporary data may remain on the server.</source>
+            <translation>Не удалось подтвердить очистку. На сервере могли остаться временные данные.</translation>
+        </message>
+        <message>
+            <source>Connection interrupted. Retrying upload (%1 of 5)…</source>
+            <extracomment>%1 is a one-based step in the indicated range.</extracomment>
+            <translation>Связь прервана. Повторяем отправку (попытка %1 из 5)…</translation>
+        </message>
+        <message>
+            <source>FTP adds a unique prefix to avoid overwriting a file.</source>
+            <translation>При отправке по FTP к имени добавится уникальный префикс для защиты от перезаписи.</translation>
+        </message>
+        <message>
+            <source>Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.</source>
+            <translation>Не удалось согласовать подключение с подписью SMB2 или SMB3. SMB1 отключён.</translation>
+        </message>
+        <message>
+            <source>FTPS requires a trusted certificate and encryption for both connections.</source>
+            <translation>Для FTPS нужны доверенный сертификат и шифрование каналов управления и данных.</translation>
+        </message>
+        <message>
+            <source>Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.</source>
+            <translation>Сверьте отпечаток SHA-256 с владельцем сервера. Для доверия на один сеанс введите пароль повторно.</translation>
+        </message>
+        <message>
+            <source>Trust for this session</source>
+            <translation>Доверять на этот сеанс</translation>
+        </message>
+        <message>
+            <source>Implicit TLS</source>
+            <translation>Неявный TLS</translation>
+        </message>
+        <message>
+            <source>Check the server folder before retrying. A backup named hics-backup-… may remain.</source>
+            <translation>Перед повтором проверьте папку на сервере. Там могла остаться резервная копия hics-backup-…</translation>
+        </message>
+        <message>
+            <source>The connection was interrupted. The original file is back in place. Retry the replacement.</source>
+            <translation>Связь прервалась. Исходный файл на месте. Повторите замену.</translation>
+        </message>
+        <message>
+            <source>SMB writes require the smbprotocol Python package.</source>
+            <translation>Для записи по SMB нужен пакет Python smbprotocol.</translation>
+        </message>
+        <message>
+            <source>Interrupted replacement checked. The folder is up to date.</source>
+            <translation>Прерванная замена проверена. Содержимое папки обновлено.</translation>
+        </message>
+        <message>
+            <source>Replacement unresolved. Check the files and backups before retrying.</source>
+            <translation>Замена не завершена. Проверьте файлы и резервные копии перед повтором.</translation>
+        </message>
+        <message>
+            <source>First SSH connection. Verify this SHA-256 fingerprint with the server owner before saving the key.</source>
+            <translation>Первое подключение по SSH. Перед сохранением ключа сверьте отпечаток SHA-256 с владельцем сервера.</translation>
+        </message>
+        <message>
+            <source>Save SSH key and connect</source>
+            <translation>Сохранить ключ SSH и подключиться</translation>
+        </message>
+        <message>
+            <source>Mount the export in a terminal with administrator rights, then reconnect. The app does not run this command.</source>
+            <translation>Смонтируйте ресурс в терминале с правами администратора и подключитесь снова. Приложение не выполняет эту команду.</translation>
+        </message>
+        <message>
+            <source>Recommended options</source>
+            <translation>Рекомендуемые параметры</translation>
+        </message>
+        <message>
+            <source>Copy command</source>
+            <translation>Копировать команду</translation>
+        </message>
+        <message>
+            <source>Choose a valid name. Check the characters, length and ending.</source>
+            <translation>Проверьте символы, длину и окончание имени.</translation>
+        </message>
+        <message>
+            <source>The server lost the file handle. Refresh the mount list and reopen the folder.</source>
+            <translation>Сервер потерял ссылку на файл. Обновите список томов и снова откройте папку.</translation>
+        </message>
+        <message>
+            <source>The file system disconnected. Remount it outside the app, then refresh the list.</source>
+            <translation>Файловая система отключена. Подключите её заново вне приложения и обновите список.</translation>
+        </message>
+        <message>
+            <source>S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.</source>
+            <translation>Объектное хранилище S3 · Только чтение. Папки — префиксы ключей. Переименование требует копирования и удаления в два этапа.</translation>
+        </message>
+        <message>
+            <source>Access key ID</source>
+            <translation>Идентификатор ключа</translation>
+        </message>
+        <message>
+            <source>Secret access key</source>
+            <translation>Секретный ключ</translation>
+        </message>
+        <message>
+            <source>s3://server/bucket/ · HTTPS, us-east-1. Select anonymous access for public buckets.</source>
+            <translation>s3://сервер/бакет/ · HTTPS, us-east-1. Для публичного доступа выберите анонимный вход.</translation>
+        </message>
+        <message>
+            <source>MTP support is missing. Install the GVfs MTP provider and reconnect.</source>
+            <translation>Нет поддержки MTP. Установите модуль MTP для GVfs и подключитесь снова.</translation>
+        </message>
+        <message>
+            <source>The MTP device is unavailable. Unlock it, select file transfer and refresh.</source>
+            <translation>Устройство MTP недоступно. Разблокируйте его, выберите передачу файлов и обновите список.</translation>
+        </message>
+        <message>
+            <source>Save place</source>
+            <translation>Сохранить место</translation>
+        </message>
+        <message>
+            <source>Remove place and snapshot</source>
+            <translation>Удалить место и снимок</translation>
+        </message>
+        <message>
+            <source>Last listing</source>
+            <translation>Последний список</translation>
+        </message>
+        <message>
+            <source>Offline · Saved on %1 · Read only</source>
+            <extracomment>%1 describes the cached offline snapshot.</extracomment>
+            <translation>Нет связи · Данные от %1 · Только чтение</translation>
+        </message>
+        <message>
+            <source>No saved listing. Connect to refresh it.</source>
+            <translation>Список не сохранён. Подключитесь, чтобы обновить его.</translation>
+        </message>
+        <message>
+            <source>Could not update saved places.</source>
+            <translation>Не удалось обновить сохранённые места.</translation>
+        </message>
+        <message>
+            <source>Connection unavailable. Nothing was queued.</source>
+            <translation>Подключение недоступно. Операция не поставлена в очередь.</translation>
+        </message>
+        <message>
+            <source>Anonymous access</source>
+            <translation>Анонимный вход</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>Подключение…</translation>
+        </message>
+        <message>
+            <source>Select anonymous access or enter a username.</source>
+            <translation>Выберите анонимный вход или укажите пользователя.</translation>
+        </message>
+        <message>
+            <source>Saved listing</source>
+            <translation>Сохранённый список</translation>
+        </message>
+        <message>
+            <source>Close snapshot</source>
+            <translation>Закрыть снимок</translation>
+        </message>
+        <message>
+            <source>Signed SMB connection</source>
+            <translation>SMB · подпись включена</translation>
+        </message>
+        <message numerus="yes">
+            <source>Unrecognized entries: %Ln</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
+            <translation>
+                <numerusform>Нераспознанных записей: %Ln</numerusform>
+                <numerusform>Нераспознанных записей: %Ln</numerusform>
+                <numerusform>Нераспознанных записей: %Ln</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Access to the shared file was denied.</source>
+            <translation>Нет доступа к файлу на сетевом ресурсе.</translation>
+        </message>
+        <message>
+            <source>The Samba client is unavailable. Install the Samba Python bindings or use GVfs.</source>
+            <translation>Клиент Samba недоступен. Установите модуль Samba для Python или используйте GVfs.</translation>
+        </message>
+        <message>
+            <source>FTP upload interrupted. It cannot be resumed safely. A partial file may remain on the server.</source>
+            <translation>Отправка по FTP прервана. Безопасно продолжить её нельзя. На сервере могла остаться часть файла.</translation>
+        </message>
+        <message>
+            <source>FTP sends your password and files without encryption.</source>
+            <translation>FTP передаёт пароль и файлы без шифрования.</translation>
+        </message>
+        <message>
+            <source>Saved password removed.</source>
+            <translation>Сохранённый пароль удалён.</translation>
+        </message>
+        <message>
+            <source>New name</source>
+            <translation>Новое имя</translation>
+        </message>
+        <message>
+            <source>Make a copy</source>
+            <translation>Создать копию</translation>
+        </message>
+        <message>
+            <source>Leave the password blank to use the saved one. A new password is saved after sign-in.</source>
+            <translation>Оставьте поле пароля пустым, чтобы использовать сохранённый. Новый пароль сохранится после входа.</translation>
+        </message>
+        <message>
+            <source>Forget password</source>
+            <translation>Забыть пароль</translation>
+        </message>
+        <message>
+            <source>New folder</source>
+            <translation>Новая папка</translation>
+        </message>
+        <message>
+            <source>Created on the server.</source>
+            <translation>Создано на сервере.</translation>
+        </message>
+        <message>
+            <source>Transfer interrupted. A temporary file may remain on the server.</source>
+            <translation>Передача прервана. На сервере мог остаться временный файл.</translation>
+        </message>
+        <message>
+            <source>Source: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
+            <translation>Источник: %1</translation>
+        </message>
+        <message>
+            <source>Saved to the local folder.</source>
+            <translation>Сохранено в локальной папке.</translation>
+        </message>
+        <message>
+            <source>SSH agent</source>
+            <translation>SSH-агент</translation>
+        </message>
+        <message>
+            <source>The system keyring is unavailable. No password was saved.</source>
+            <translation>Связка ключей недоступна. Пароль не сохранён.</translation>
+        </message>
+        <message>
+            <source>Upload</source>
+            <translation>Загрузить</translation>
+        </message>
+        <message>
+            <source>Create</source>
+            <translation>Создать</translation>
+        </message>
+        <message>
+            <source>The SSH agent has no usable key or is unavailable.</source>
+            <translation>SSH-агент недоступен или не найден подходящий ключ.</translation>
+        </message>
+        <message>
+            <source>Cannot access the local file or safely create a copy here.</source>
+            <translation>Не удалось открыть локальный файл или безопасно создать копию.</translation>
+        </message>
+        <message>
+            <source>No saved password for this address and username.</source>
+            <translation>Нет сохранённого пароля для этого адреса и пользователя.</translation>
+        </message>
+        <message>
+            <source>Check the destination before retrying. The transfer could not be confirmed.</source>
+            <translation>Проверьте папку назначения перед повтором. Результат передачи неизвестен.</translation>
+        </message>
+        <message>
+            <source>Connected · Remote folder</source>
+            <translation>Подключено · Удалённая папка</translation>
+        </message>
+        <message>
+            <source>Offline · %1</source>
+            <extracomment>%1 describes the cached offline endpoint.</extracomment>
+            <translation>Нет подключения · %1</translation>
+        </message>
+        <message>
+            <source>%1 · %2</source>
+            <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
+            <translation>%1 · %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>ArchiveActions</name>
+        <message>
+            <source>Extract</source>
+            <translation>Распаковать</translation>
+        </message>
+    </context>
+    <context>
+        <name>FormatHelper</name>
+        <message>
+            <source>B</source>
+            <translation>Б</translation>
+        </message>
+        <message>
+            <source>%1/s</source>
+            <extracomment>%1 is a formatted transfer value. Where present, %2 estimates remaining time.</extracomment>
+            <translation>%1/с</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::ClipboardPipeReader</name>
+        <message>
+            <source>Clipboard reading was cancelled because the data or destination changed.</source>
+            <translation>Чтение буфера обмена отменено: данные или цель изменились.</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::FolderModelShim</name>
+        <message>
+            <source>The selection is too large to copy as text (4 MiB limit).</source>
+            <translation>Выделение слишком велико для копирования текста (лимит 4 МиБ).</translation>
+        </message>
+        <message>
+            <source>The selection exceeds the file clipboard limit of 4 MiB.</source>
+            <translation>Выделение слишком велико для файлового буфера (лимит 4 МиБ).</translation>
+        </message>
+        <message>
+            <source>Could not prepare files for the clipboard: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
+            <translation>Не удалось подготовить файловый буфер: %1</translation>
+        </message>
+        <message>
+            <source>Clipboard preparation was cancelled because the clipboard changed or another copy started.</source>
+            <translation>Подготовка отменена: буфер изменился или начато другое копирование.</translation>
+        </message>
+        <message>
+            <source>The clipboard counter is exhausted. Restart the application.</source>
+            <translation>Счётчик буфера обмена исчерпан. Перезапустите приложение.</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::PortalClient</name>
+        <message>
+            <source>Opening the file timed out</source>
+            <translation>Время ожидания открытия файла истекло</translation>
+        </message>
+        <message>
+            <source>The request counter is exhausted</source>
+            <translation>Исчерпан счётчик запросов</translation>
+        </message>
+        <message>
+            <source>Could not open the file in the application</source>
+            <translation>Не удалось открыть файл в приложении</translation>
+        </message>
+        <message>
+            <source>Could not transfer the file descriptor</source>
+            <translation>Не удалось передать дескриптор файла</translation>
+        </message>
+        <message>
+            <source>Could not subscribe to the file opening service response</source>
+            <translation>Не удалось подписаться на ответ службы открытия</translation>
+        </message>
+        <message>
+            <source>Could not check whether application selection is supported</source>
+            <translation>Не удалось проверить поддержку выбора приложения</translation>
+        </message>
+        <message>
+            <source>The service does not support application selection</source>
+            <translation>Служба не поддерживает выбор приложения</translation>
+        </message>
+        <message>
+            <source>The file opening service returned an invalid request ID</source>
+            <translation>Служба открытия вернула неверный идентификатор запроса</translation>
+        </message>
+        <message>
+            <source>The file opening service stopped</source>
+            <translation>Служба открытия файлов была остановлена</translation>
+        </message>
+        <message>
+            <source>The file opening service is unavailable</source>
+            <translation>Служба открытия файлов недоступна</translation>
+        </message>
+        <message>
+            <source>File opening service: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
+            <translation>Служба открытия файлов: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::WaylandClipboardReader</name>
+        <message>
+            <source>External file paste requires a runtime with native clipboard support.</source>
+            <translation>Вставка файлов из других приложений требует поддержки системного буфера обмена.</translation>
+        </message>
+        <message>
+            <source>The clipboard is empty or has changed.</source>
+            <translation>Буфер обмена пуст или изменился.</translation>
+        </message>
+        <message>
+            <source>Focus the window and try pasting again.</source>
+            <translation>Дайте окну фокус и повторите вставку.</translation>
+        </message>
+        <message>
+            <source>The clipboard source timed out.</source>
+            <translation>Источник буфера обмена не ответил вовремя.</translation>
+        </message>
+        <message>
+            <source>Could not request the current clipboard contents.</source>
+            <translation>Не удалось запросить актуальный буфер обмена.</translation>
+        </message>
+        <message>
+            <source>Could not start reading the clipboard.</source>
+            <translation>Не удалось начать чтение буфера обмена.</translation>
+        </message>
+        <message>
+            <source>Could not create the clipboard pipe.</source>
+            <translation>Не удалось создать канал буфера обмена.</translation>
+        </message>
+        <message>
+            <source>The clipboard request was cancelled or the source did not respond.</source>
+            <translation>Ожидание буфера обмена отменено или источник не ответил.</translation>
+        </message>
+        <message>
+            <source>Waiting for clipboard data was cancelled.</source>
+            <translation>Ожидание буфера обмена отменено.</translation>
+        </message>
+        <message>
+            <source>Waiting for the copy was cancelled.</source>
+            <translation>Ожидание копирования отменено.</translation>
+        </message>
+        <message>
+            <source>The clipboard was not ready after 5 seconds. Try pasting again.</source>
+            <translation>Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку.</translation>
+        </message>
+        <message>
+            <source>The Wayland file clipboard is unavailable. Focus the window and try pasting again.</source>
+            <translation>Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку.</translation>
+        </message>
+        <message>
+            <source>Clipboard reading was cancelled because the data or destination changed.</source>
+            <translation>Чтение буфера обмена отменено: данные или цель изменились.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CommandPalette</name>
+        <message>
+            <source>Search commands</source>
+            <translation>Поиск команд</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>No commands found. Try other words.</source>
+            <translation>Команды не найдены. Попробуйте другие слова.</translation>
+        </message>
+        <message>
+            <source>Search keyboard shortcuts</source>
+            <translation>Поиск сочетаний клавиш</translation>
+        </message>
+        <message>
+            <source>@ Filter   / Search   ~/ Folder</source>
+            <translation>@ Фильтр   / Поиск   ~/ Папка</translation>
+        </message>
+        <message>
+            <source>Recent commands</source>
+            <translation>Недавние команды</translation>
+        </message>
+        <message>
+            <source>All commands</source>
+            <translation>Все команды</translation>
+        </message>
+    </context>
+    <context>
+        <name>BlobMembraneFixture</name>
+        <message>
+            <source>SDF membrane</source>
+            <translation>SDF-мембрана</translation>
+        </message>
+        <message>
+            <source>Fallback surface</source>
+            <translation>Резервная поверхность</translation>
+        </message>
+        <message numerus="yes">
+            <source>%n shapes merged</source>
+            <extracomment>%n counts shapes combined in the membrane rendering demo.</extracomment>
+            <translation>
+                <numerusform>Объединена %n фигура</numerusform>
+                <numerusform>Объединены %n фигуры</numerusform>
+                <numerusform>Объединено %n фигур</numerusform>
+            </translation>
+        </message>
+    </context>
+    <context>
         <name>BatchRenameDialog</name>
         <message>
             <source>Undo move</source>
@@ -3879,6 +5167,7 @@ Details: %2</source>
         </message>
         <message>
             <source>Undoing changes — %1%</source>
+            <extracomment>%1 is a percentage without the percent sign.</extracomment>
             <translation>Отменяем изменения — %1%</translation>
         </message>
         <message>
@@ -3923,6 +5212,7 @@ Details: %2</source>
         </message>
         <message>
             <source>Could not save or load rename presets: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Не удалось сохранить или загрузить наборы настроек переименования: %1</translation>
         </message>
         <message>
@@ -4047,6 +5337,7 @@ Details: %2</source>
         </message>
         <message numerus="yes">
             <source>%Ln items · %1 unchanged · %2 conflicts</source>
+            <extracomment>%Ln counts all rename candidates, %1 unchanged names and %2 conflicts.</extracomment>
             <translation>
                 <numerusform>Объектов: %Ln · без изменений: %1 · конфликтов: %2</numerusform>
                 <numerusform>Объектов: %Ln · без изменений: %1 · конфликтов: %2</numerusform>
@@ -4063,6 +5354,7 @@ Details: %2</source>
         </message>
         <message>
             <source>Cannot rename this item: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Не удалось переименовать этот объект: %1</translation>
         </message>
         <message>
@@ -4075,6 +5367,7 @@ Details: %2</source>
         </message>
         <message numerus="yes">
             <source>Page %1 of %Ln</source>
+            <extracomment>%1 is the page number. %Ln counts pages unless %2 gives the page count, then it counts entries.</extracomment>
             <translation>
                 <numerusform>Страница %1 из %Ln</numerusform>
                 <numerusform>Страница %1 из %Ln</numerusform>
@@ -4107,6 +5400,7 @@ Details: %2</source>
         </message>
         <message>
             <source>Letter case (%1)</source>
+            <extracomment>%1 is the locale used for case conversion.</extracomment>
             <translation>Регистр букв (%1)</translation>
         </message>
         <message>
@@ -4145,1170 +5439,10 @@ Details: %2</source>
             <source>A name cannot contain a slash or NUL.</source>
             <translation>Имя не может содержать косую черту или нулевой байт.</translation>
         </message>
-    </context>
-    <context>
-        <name>BatchUndoBar</name>
         <message>
-            <source>Undo move</source>
-            <translation>Отменить перемещение</translation>
-        </message>
-        <message>
-            <source>Item moved.</source>
-            <translation>Объект перемещён.</translation>
-        </message>
-        <message>
-            <source>Restoring names after interruption…</source>
-            <translation>Восстанавливаем имена после прерывания…</translation>
-        </message>
-        <message>
-            <source>Verifying changes…</source>
-            <translation>Проверяем изменения…</translation>
-        </message>
-        <message>
-            <source>Undoing changes — %1%</source>
-            <translation>Отменяем изменения — %1%</translation>
-        </message>
-        <message>
-            <source>Stopping undo…</source>
-            <translation>Останавливаем отмену…</translation>
-        </message>
-        <message>
-            <source>Stop undo</source>
-            <translation>Остановить отмену</translation>
-        </message>
-        <message>
-            <source>Dismiss</source>
-            <translation>Скрыть</translation>
-        </message>
-        <message>
-            <source>Undo all renames</source>
-            <translation>Отменить все переименования</translation>
-        </message>
-        <message>
-            <source>Items renamed.</source>
-            <translation>Объекты переименованы.</translation>
-        </message>
-    </context>
-    <context>
-        <name>FolderPlaceholder</name>
-        <message>
-            <source>Search home folder</source>
-            <translation>Искать в домашней папке</translation>
-        </message>
-        <message>
-            <source>Properties</source>
-            <translation>Свойства</translation>
-        </message>
-        <message>
-            <source>The folder did not respond in time. Retry or go to the parent folder.</source>
-            <translation>Папка не ответила вовремя. Повторите попытку или перейдите в родительскую папку.</translation>
-        </message>
-        <message>
-            <source>The server lost the file handle. Reopen the folder.</source>
-            <translation>Сервер потерял ссылку на файл. Откройте папку заново.</translation>
-        </message>
-        <message>
-            <source>The file system disconnected. Remount it and retry.</source>
-            <translation>Файловая система отключена. Подключите её заново и повторите попытку.</translation>
-        </message>
-        <message>
-            <source>This folder no longer exists.</source>
-            <translation>Этой папки больше нет.</translation>
-        </message>
-        <message>
-            <source>Access denied to this folder.</source>
-            <translation>Нет доступа к папке.</translation>
-        </message>
-        <message>
-            <source>No matches for “%1”</source>
-            <translation>Ничего не найдено по запросу «%1»</translation>
-        </message>
-        <message>
-            <source>All items are hidden</source>
-            <translation>Все объекты скрыты</translation>
-        </message>
-        <message>
-            <source>Empty folder</source>
-            <translation>Папка пуста</translation>
-        </message>
-        <message>
-            <source>Go to parent folder</source>
-            <translation>К родительской папке</translation>
-        </message>
-        <message>
-            <source>Retry</source>
-            <translation>Повторить</translation>
-        </message>
-        <message>
-            <source>Clear filter</source>
-            <translation>Сбросить фильтр</translation>
-        </message>
-        <message>
-            <source>Show hidden files</source>
-            <translation>Показать скрытые файлы</translation>
-        </message>
-        <message>
-            <source>Create folder</source>
-            <translation>Создать папку</translation>
-        </message>
-        <message>
-            <source>Paste</source>
-            <translation>Вставить</translation>
-        </message>
-    </context>
-    <context>
-        <name>SearchDialog</name>
-        <message>
-            <source>Searching by name without the index. Results may be incomplete.</source>
-            <translation>Поиск по имени без индекса. Результаты могут быть неполными.</translation>
-        </message>
-        <message numerus="yes">
-            <source>Search incomplete. Access denied for %Ln items.</source>
-            <translation>
-                <numerusform>Поиск не завершён. Нет доступа к %Ln объекту.</numerusform>
-                <numerusform>Поиск не завершён. Нет доступа к %Ln объектам.</numerusform>
-                <numerusform>Поиск не завершён. Нет доступа к %Ln объектам.</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>Recent files</source>
-            <translation>Недавние файлы</translation>
-        </message>
-        <message>
-            <source>Some recent entries could not be displayed.</source>
-            <translation>Часть недавних записей не удалось показать.</translation>
-        </message>
-        <message>
-            <source>This file is unavailable.</source>
-            <translation>Файл недоступен.</translation>
-        </message>
-        <message>
-            <source>Loading…</source>
-            <translation>Загрузка…</translation>
-        </message>
-        <message>
-            <source>No recent files.</source>
-            <translation>Нет недавних файлов.</translation>
-        </message>
-        <message>
-            <source>Search without the index</source>
-            <translation>Искать без индекса</translation>
-        </message>
-        <message>
-            <source>Try again</source>
-            <translation>Повторить</translation>
-        </message>
-        <message>
-            <source>No matches in the index.</source>
-            <translation>В индексе ничего не найдено.</translation>
-        </message>
-        <message>
-            <source>No matching files.</source>
-            <translation>Подходящих файлов нет.</translation>
-        </message>
-        <message>
-            <source>Index unavailable. Showing results from a folder scan.</source>
-            <translation>Индекс недоступен. Показаны результаты обхода папок.</translation>
-        </message>
-        <message>
-            <source>Index</source>
-            <translation>Индекс</translation>
-        </message>
-        <message>
-            <source>Folder scan</source>
-            <translation>Обход</translation>
-        </message>
-        <message>
-            <source>Indexing is off. The old index could not be deleted.</source>
-            <translation>Индексация отключена. Не удалось удалить старый индекс.</translation>
-        </message>
-        <message>
-            <source>Search is unavailable.</source>
-            <translation>Поиск недоступен.</translation>
-        </message>
-        <message>
-            <source>%1 · Show in folder</source>
-            <translation>%1 · Показать в папке</translation>
-        </message>
-        <message>
-            <source>Searching the index…</source>
-            <translation>Поиск по индексу…</translation>
-        </message>
-        <message>
-            <source>Searching folders…</source>
-            <translation>Обход папок…</translation>
-        </message>
-        <message>
-            <source>Without index</source>
-            <translation>Без индекса</translation>
-        </message>
-        <message>
-            <source>Home folder</source>
-            <translation>Домашняя папка</translation>
-        </message>
-        <message>
-            <source>This folder and subfolders</source>
-            <translation>Здесь и во вложенных папках</translation>
-        </message>
-        <message>
-            <source>Search by name</source>
-            <translation>Поиск по имени</translation>
-        </message>
-        <message>
-            <source>Close</source>
-            <translation>Закрыть</translation>
-        </message>
-        <message>
-            <source>Find files</source>
-            <translation>Найти файлы</translation>
-        </message>
-        <message>
-            <source>This folder is excluded from search.</source>
-            <translation>Эта папка исключена из поиска.</translation>
-        </message>
-        <message numerus="yes">
-            <source>Search limit reached. Checked %Ln entries, found %1, errors: %2.</source>
-            <translation>
-                <numerusform>Достигнут предел поиска. Проверено %Ln, найдено %1, ошибок %2.</numerusform>
-                <numerusform>Достигнут предел поиска. Проверено %Ln, найдено %1, ошибок %2.</numerusform>
-                <numerusform>Достигнут предел поиска. Проверено %Ln, найдено %1, ошибок %2.</numerusform>
-            </translation>
-        </message>
-        <message numerus="yes">
-            <source>Search incomplete. Checked %Ln entries, errors: %1.</source>
-            <translation>
-                <numerusform>Поиск выполнен частично. Проверено %Ln, ошибок %1.</numerusform>
-                <numerusform>Поиск выполнен частично. Проверено %Ln, ошибок %1.</numerusform>
-                <numerusform>Поиск выполнен частично. Проверено %Ln, ошибок %1.</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>Delete index</source>
-            <translation>Удалить индекс</translation>
-        </message>
-        <message>
-            <source>Search for words in files</source>
-            <translation>Введите слова из файла</translation>
-        </message>
-        <message>
-            <source>File contents</source>
-            <translation>Содержимое файлов</translation>
-        </message>
-        <message>
-            <source>Index deleted.</source>
-            <translation>Индекс удалён.</translation>
-        </message>
-        <message>
-            <source>Text, PDF and office documents up to 8 MiB. The index stays on this device.</source>
-            <translation>Текст, PDF и офисные документы до 8 МиБ. Индекс хранится на этом устройстве.</translation>
-        </message>
-        <message>
-            <source>Enable indexing in settings to search file contents.</source>
-            <translation>Для поиска по содержимому включите индексацию в настройках.</translation>
-        </message>
-    </context>
-    <context>
-        <name>StorageDialog</name>
-        <message>
-            <source>Renamed. Previous file: %1</source>
-            <translation>Имя изменено. Прежний файл: %1</translation>
-        </message>
-        <message>
-            <source>Rename not confirmed. Refresh and check both names and the HICS-backup file.</source>
-            <translation>Переименование не подтверждено. Обновите список и проверьте оба имени и файл HICS-backup.</translation>
-        </message>
-        <message>
-            <source>Replace “%1” with “%2”? Without atomic rename, the target may temporarily disappear. Its previous contents will stay in an HICS-backup file.</source>
-            <translation>Заменить «%1» файлом «%2»? Без атомарного переименования файл назначения может временно исчезнуть. Прежнее содержимое останется в файле HICS-backup.</translation>
-        </message>
-        <message>
-            <source>Sent to device: %1 of %2</source>
-            <translation>Отправлено на устройство: %1 из %2</translation>
-        </message>
-        <message numerus="yes">
-            <source>Files sent: %Ln · Folder: %1</source>
-            <translation>
-                <numerusform>Отправлено файлов: %Ln · Папка: %1</numerusform>
-                <numerusform>Отправлено файлов: %Ln · Папка: %1</numerusform>
-                <numerusform>Отправлено файлов: %Ln · Папка: %1</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>Transfer not confirmed. Check the HICS folder on the device before retrying.</source>
-            <translation>Передача не подтверждена. Перед повтором проверьте папку HICS на устройстве.</translation>
-        </message>
-        <message numerus="yes">
-            <source>Send files (%Ln)</source>
-            <translation>
-                <numerusform>Отправить файлы (%Ln)</numerusform>
-                <numerusform>Отправить файлы (%Ln)</numerusform>
-                <numerusform>Отправить файлы (%Ln)</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>This device does not support moving files.</source>
-            <translation>Устройство не поддерживает перемещение файлов.</translation>
-        </message>
-        <message>
-            <source>The camera contents changed or the device disconnected. Reopen import to refresh the list.</source>
-            <translation>Содержимое камеры изменилось или устройство отключилось. Откройте импорт снова, чтобы обновить список.</translation>
-        </message>
-        <message>
-            <source>Check the SFTP jump route in sftp-jumps.toml and its file permissions.</source>
-            <translation>Проверьте маршрут SFTP в sftp-jumps.toml и права доступа к файлу.</translation>
-        </message>
-        <message>
-            <source>Read-only MTP import. Moving and renaming objects on the device are unavailable.</source>
-            <translation>MTP работает в режиме импорта. Перемещение и переименование файлов на устройстве недоступны.</translation>
-        </message>
-        <message numerus="yes">
-            <source>JPEG files saved: %1 of %Ln</source>
-            <translation>
-                <numerusform>Сохранено файлов JPEG: %1 из %Ln</numerusform>
-                <numerusform>Сохранено файлов JPEG: %1 из %Ln</numerusform>
-                <numerusform>Сохранено файлов JPEG: %1 из %Ln</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>Import all JPEG files</source>
-            <translation>Импортировать все файлы JPEG</translation>
-        </message>
-        <message>
-            <source>Checking free space…</source>
-            <translation>Проверяем свободное место…</translation>
-        </message>
-        <message>
-            <source>Cannot reach the SMB folder or its DFS target. Check the path and server availability. %1</source>
-            <translation>Папка SMB или целевой сервер DFS недоступны. Проверьте путь и подключение к серверу. %1</translation>
-        </message>
-        <message>
-            <source>Could not open this file. Check the default application for this file type.</source>
-            <translation>Не удалось открыть файл. Проверьте приложение по умолчанию для этого типа файлов.</translation>
-        </message>
-        <message>
-            <source>Sent the address to the default application.</source>
-            <translation>Адрес передан приложению по умолчанию.</translation>
-        </message>
-        <message>
-            <source>Open in the default application</source>
-            <translation>Открыть в приложении по умолчанию</translation>
-        </message>
-        <message>
-            <source>Retry</source>
-            <translation>Повторить</translation>
-        </message>
-        <message>
-            <source>Waiting for a connection. Retry starts this transfer from the beginning.</source>
-            <translation>Ожидание подключения. При повторе передача начнётся сначала.</translation>
-        </message>
-        <message>
-            <source>Slow connection · No progress for 10 seconds</source>
-            <translation>Медленное соединение · Нет прогресса 10 секунд</translation>
-        </message>
-        <message>
-            <source>%1/s · Time remaining: %2</source>
-            <translation>%1/с · Осталось: %2</translation>
-        </message>
-        <message>
-            <source>S3 · Folders are key prefixes. Rename by copying and deleting in versioned buckets only (up to 8 MiB).</source>
-            <translation>S3 · Папки — префиксы ключей. Переименование через копирование и удаление доступно только с версионированием, до 8 МиБ.</translation>
-        </message>
-        <message>
-            <source>Non-atomic rename. The copy is verified before the source version is permanently deleted. Older versions may reappear. Tags and access rules are not copied.</source>
-            <translation>Переименование неатомарно. После проверки копии исходная версия удаляется навсегда. Может появиться старая версия. Теги и правила доступа не переносятся.</translation>
-        </message>
-        <message>
-            <source>Copy and delete</source>
-            <translation>Копировать и удалить</translation>
-        </message>
-        <message>
-            <source>Rename object</source>
-            <translation>Переименовать объект</translation>
-        </message>
-        <message>
-            <source>Object renamed.</source>
-            <translation>Объект переименован.</translation>
-        </message>
-        <message>
-            <source>Rename requires a versioned object. The source was kept.</source>
-            <translation>Для переименования нужна версия объекта. Источник сохранён.</translation>
-        </message>
-        <message>
-            <source>Only objects up to 8 MiB can be renamed.</source>
-            <translation>Можно переименовать объекты до 8 МиБ.</translation>
-        </message>
-        <message>
-            <source>The copy could not be verified or the source changed. The source was not deleted. Check both names.</source>
-            <translation>Не удалось проверить копию или источник изменился. Источник не удалён. Проверьте оба имени.</translation>
-        </message>
-        <message>
-            <source>The copy was made. Another version is visible under the old name. Refresh the folder.</source>
-            <translation>Копия создана. Под старым именем видна другая версия. Обновите папку.</translation>
-        </message>
-        <message>
-            <source>Check the WebDAV TLS profile and certificate file permissions.</source>
-            <translation>Проверьте профиль TLS для WebDAV и права доступа к файлам сертификата и ключа.</translation>
-        </message>
-        <message>
-            <source>Filter by name…</source>
-            <translation>Фильтр по имени…</translation>
-        </message>
-        <message>
-            <source>No matches</source>
-            <translation>Нет совпадений</translation>
-        </message>
-        <message>
-            <source>Cannot read network.toml. Using default providers.</source>
-            <translation>Не удалось прочитать network.toml. Используются стандартные настройки подключений.</translation>
-        </message>
-        <message>
-            <source>Import files</source>
-            <translation>Импорт файлов</translation>
-        </message>
-        <message>
-            <source>Importing file 1 of 1 · %1 of %2</source>
-            <translation>Импорт файла 1 из 1 · %1 из %2</translation>
-        </message>
-        <message numerus="yes">
-            <source>MTP · Read-only import · %Ln files</source>
-            <translation>
-                <numerusform>MTP · Только импорт · %Ln файл</numerusform>
-                <numerusform>MTP · Только импорт · %Ln файла</numerusform>
-                <numerusform>MTP · Только импорт · %Ln файлов</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>Camera import is unavailable. Use Open to connect through GVfs.</source>
-            <translation>Импорт недоступен. Нажмите «Открыть», чтобы подключиться через GVfs.</translation>
-        </message>
-        <message>
-            <source>Device disconnected. Reconnect it and reopen import.</source>
-            <translation>Устройство отключено. Подключите его снова и откройте импорт.</translation>
-        </message>
-        <message>
-            <source>Read-only mount · closes after 10 minutes of inactivity</source>
-            <translation>Только чтение · отключится через 10 минут бездействия</translation>
-        </message>
-        <message>
-            <source>Mounted file path</source>
-            <translation>Путь к подключённому файлу</translation>
-        </message>
-        <message>
-            <source>Copy path</source>
-            <translation>Копировать путь</translation>
-        </message>
-        <message>
-            <source>FUSE is unavailable. Check hics-fm-fuse and fusermount3, or open the file directly here.</source>
-            <translation>FUSE недоступна. Проверьте hics-fm-fuse и fusermount3 или откройте файл прямо здесь.</translation>
-        </message>
-        <message>
-            <source>Mount read-only</source>
-            <translation>Подключить только для чтения</translation>
-        </message>
-        <message>
-            <source>Unmount</source>
-            <translation>Размонтировать</translation>
-        </message>
-        <message>
-            <source>Mount</source>
-            <translation>Смонтировать</translation>
-        </message>
-        <message>
-            <source>Open</source>
-            <translation>Открыть</translation>
-        </message>
-        <message>
-            <source>Refresh</source>
-            <translation>Обновить</translation>
-        </message>
-        <message>
-            <source>Waiting for the system…</source>
-            <translation>Ожидание ответа системы…</translation>
-        </message>
-        <message>
-            <source>The operation failed. Refresh and try again.</source>
-            <translation>Операция не выполнена. Обновите список и повторите попытку.</translation>
-        </message>
-        <message>
-            <source>The request timed out. Refresh to check the result.</source>
-            <translation>Время ожидания истекло. Обновите список, чтобы проверить результат.</translation>
-        </message>
-        <message>
-            <source>The drive changed. Refresh the list before trying again.</source>
-            <translation>Диск изменился. Обновите список и повторите попытку.</translation>
-        </message>
-        <message>
-            <source>Permission to manage the drive was denied.</source>
-            <translation>Нет разрешения на управление диском.</translation>
-        </message>
-        <message>
-            <source>The drive is busy. Close files on it and try again.</source>
-            <translation>Диск занят. Закройте открытые файлы и повторите попытку.</translation>
-        </message>
-        <message>
-            <source>The system drive service is unavailable.</source>
-            <translation>Системная служба дисков недоступна.</translation>
-        </message>
-        <message>
-            <source>Could not connect. Check the address and sign in through the system.</source>
-            <translation>Не удалось подключиться. Проверьте адрес и выполните вход через систему.</translation>
-        </message>
-        <message>
-            <source>Connected, but the GVfs file bridge is unavailable.</source>
-            <translation>Подключение установлено, но файловый мост GVfs недоступен.</translation>
-        </message>
-        <message>
-            <source>The GVfs provider for this protocol is unavailable.</source>
-            <translation>Для этого протокола нет доступного модуля GVfs.</translation>
-        </message>
-        <message>
-            <source>Enter a server address without credentials or query parameters.</source>
-            <translation>Введите адрес сервера без учётных данных и параметров запроса.</translation>
-        </message>
-        <message>
-            <source>Connect</source>
-            <translation>Подключиться</translation>
-        </message>
-        <message>
-            <source>Cancel</source>
-            <translation>Отмена</translation>
-        </message>
-        <message>
-            <source>Server address without a password</source>
-            <translation>Адрес сервера без пароля</translation>
-        </message>
-        <message>
-            <source>Close</source>
-            <translation>Закрыть</translation>
-        </message>
-        <message>
-            <source>Network and drives</source>
-            <translation>Сеть и диски</translation>
-        </message>
-        <message>
-            <source>The drive is busy. Close files or wait, then retry. Process IDs: %1</source>
-            <translation>Диск занят. Закройте файлы или подождите и повторите попытку. PID процессов: %1</translation>
-        </message>
-        <message>
-            <source>Server unreachable. Check the server name and network.</source>
-            <translation>Сервер недоступен. Проверьте имя сервера и подключение к сети.</translation>
-        </message>
-        <message>
-            <source>The server refused the connection. Check the service and port.</source>
-            <translation>Сервер отклонил подключение. Проверьте службу и порт.</translation>
-        </message>
-        <message>
-            <source>The remote folder was not found.</source>
-            <translation>Папка на сервере не найдена.</translation>
-        </message>
-        <message>
-            <source>Connection cancelled.</source>
-            <translation>Подключение отменено.</translation>
-        </message>
-        <message>
-            <source>Eject</source>
-            <translation>Извлечь</translation>
-        </message>
-        <message>
-            <source>The drive state could not be verified. Refresh before retrying.</source>
-            <translation>Не удалось проверить состояние диска. Обновите список перед повторной попыткой.</translation>
-        </message>
-        <message>
-            <source>Drives and mounted shares</source>
-            <translation>Диски и сетевые папки</translation>
-        </message>
-        <message>
-            <source>No drives or mounted shares found.</source>
-            <translation>Диски и подключённые сетевые папки не найдены.</translation>
-        </message>
-        <message>
-            <source>GVfs · Folder browsing only</source>
-            <translation>GVfs · Только просмотр папок</translation>
-        </message>
-        <message>
-            <source>Sign in to the server</source>
-            <translation>Вход на сервер</translation>
-        </message>
-        <message>
-            <source>Domain and username</source>
-            <translation>Домен и имя пользователя</translation>
-        </message>
-        <message>
-            <source>Username</source>
-            <translation>Имя пользователя</translation>
-        </message>
-        <message>
-            <source>Password</source>
-            <translation>Пароль</translation>
-        </message>
-        <message>
-            <source>Use GVfs</source>
-            <translation>Через GVfs</translation>
-        </message>
-        <message>
-            <source>Check your username and password.</source>
-            <translation>Проверьте имя пользователя и пароль.</translation>
-        </message>
-        <message>
-            <source>SSH host key unknown or changed. Verify the server in known_hosts.</source>
-            <translation>Ключ SSH неизвестен или изменился. Проверьте сервер в known_hosts.</translation>
-        </message>
-        <message>
-            <source>The server response is too large.</source>
-            <translation>Слишком большой ответ сервера.</translation>
-        </message>
-        <message>
-            <source>Only UTF-8 text can be previewed.</source>
-            <translation>Предпросмотр доступен только для текста UTF-8.</translation>
-        </message>
-        <message>
-            <source>Back</source>
-            <translation>Назад</translation>
-        </message>
-        <message>
-            <source>Disconnect</source>
-            <translation>Отключиться</translation>
-        </message>
-        <message>
-            <source>This folder is empty.</source>
-            <translation>В этой папке пусто.</translation>
-        </message>
-        <message>
-            <source>Download</source>
-            <translation>Скачать</translation>
-        </message>
-        <message>
-            <source>Download to %1</source>
-            <translation>Скачать в %1</translation>
-        </message>
-        <message>
-            <source>That name is taken. The existing file was kept.</source>
-            <translation>Имя занято. Существующий файл сохранён.</translation>
-        </message>
-        <message>
-            <source>Upload selection</source>
-            <translation>Загрузить выбранный файл</translation>
-        </message>
-        <message>
-            <source>Use keyring</source>
-            <translation>Связка ключей</translation>
-        </message>
-        <message>
-            <source>The file changed. Refresh the folder and try again.</source>
-            <translation>Файл изменился. Обновите папку и повторите попытку.</translation>
-        </message>
-        <message>
-            <source>Connection interrupted. Resuming download…</source>
-            <translation>Связь прервана. Возобновляем скачивание…</translation>
-        </message>
-        <message>
-            <source>Used ≈ %1</source>
-            <translation>Занято ≈ %1</translation>
-        </message>
-        <message>
-            <source>Available ≈ %1</source>
-            <translation>Свободно ≈ %1</translation>
-        </message>
-        <message>
-            <source>Delete from server</source>
-            <translation>Удалить с сервера</translation>
-        </message>
-        <message>
-            <source>Replace with selection</source>
-            <translation>Заменить выбранным файлом</translation>
-        </message>
-        <message>
-            <source>Delete</source>
-            <translation>Удалить</translation>
-        </message>
-        <message>
-            <source>Replace</source>
-            <translation>Заменить</translation>
-        </message>
-        <message>
-            <source>Replace “%1” on the server with “%2”?</source>
-            <translation>Заменить «%1» на сервере файлом «%2»?</translation>
-        </message>
-        <message>
-            <source>Delete “%1” from the server? This cannot be undone here.</source>
-            <translation>Удалить «%1» с сервера? Отменить это действие здесь нельзя.</translation>
-        </message>
-        <message>
-            <source>File replaced on the server.</source>
-            <translation>Файл заменён на сервере.</translation>
-        </message>
-        <message>
-            <source>File deleted from the server.</source>
-            <translation>Файл удалён с сервера.</translation>
-        </message>
-        <message>
-            <source>There is not enough space on the server.</source>
-            <translation>На сервере недостаточно места.</translation>
-        </message>
-        <message>
-            <source>The file is locked on the server. Close it in the other application and retry.</source>
-            <translation>Файл заблокирован на сервере. Закройте его в другом приложении и повторите попытку.</translation>
-        </message>
-        <message>
-            <source>Could not confirm cleanup. Temporary data may remain on the server.</source>
-            <translation>Не удалось подтвердить очистку. На сервере могли остаться временные данные.</translation>
-        </message>
-        <message>
-            <source>Connection interrupted. Retrying upload (%1 of 5)…</source>
-            <translation>Связь прервана. Повторяем отправку (попытка %1 из 5)…</translation>
-        </message>
-        <message>
-            <source>FTP adds a unique prefix to avoid overwriting a file.</source>
-            <translation>При отправке по FTP к имени добавится уникальный префикс для защиты от перезаписи.</translation>
-        </message>
-        <message>
-            <source>Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.</source>
-            <translation>Не удалось согласовать подключение с подписью SMB2 или SMB3. SMB1 отключён.</translation>
-        </message>
-        <message>
-            <source>FTPS requires a trusted certificate and encryption for both connections.</source>
-            <translation>Для FTPS нужны доверенный сертификат и шифрование каналов управления и данных.</translation>
-        </message>
-        <message>
-            <source>Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.</source>
-            <translation>Сверьте отпечаток SHA-256 с владельцем сервера. Для доверия на один сеанс введите пароль повторно.</translation>
-        </message>
-        <message>
-            <source>Trust for this session</source>
-            <translation>Доверять на этот сеанс</translation>
-        </message>
-        <message>
-            <source>Implicit TLS</source>
-            <translation>Неявный TLS</translation>
-        </message>
-        <message>
-            <source>Check the server folder before retrying. A backup named hics-backup-… may remain.</source>
-            <translation>Перед повтором проверьте папку на сервере. Там могла остаться резервная копия hics-backup-…</translation>
-        </message>
-        <message>
-            <source>The connection was interrupted. The original file is back in place. Retry the replacement.</source>
-            <translation>Связь прервалась. Исходный файл на месте. Повторите замену.</translation>
-        </message>
-        <message>
-            <source>SMB writes require the smbprotocol Python package.</source>
-            <translation>Для записи по SMB нужен пакет Python smbprotocol.</translation>
-        </message>
-        <message>
-            <source>Interrupted replacement checked. The folder is up to date.</source>
-            <translation>Прерванная замена проверена. Содержимое папки обновлено.</translation>
-        </message>
-        <message>
-            <source>Replacement unresolved. Check the files and backups before retrying.</source>
-            <translation>Замена не завершена. Проверьте файлы и резервные копии перед повтором.</translation>
-        </message>
-        <message>
-            <source>First SSH connection. Verify this SHA-256 fingerprint with the server owner before saving the key.</source>
-            <translation>Первое подключение по SSH. Перед сохранением ключа сверьте отпечаток SHA-256 с владельцем сервера.</translation>
-        </message>
-        <message>
-            <source>Save SSH key and connect</source>
-            <translation>Сохранить ключ SSH и подключиться</translation>
-        </message>
-        <message>
-            <source>Mount the export in a terminal with administrator rights, then reconnect. The app does not run this command.</source>
-            <translation>Смонтируйте ресурс в терминале с правами администратора и подключитесь снова. Приложение не выполняет эту команду.</translation>
-        </message>
-        <message>
-            <source>Recommended options</source>
-            <translation>Рекомендуемые параметры</translation>
-        </message>
-        <message>
-            <source>Copy command</source>
-            <translation>Копировать команду</translation>
-        </message>
-        <message>
-            <source>Choose a valid name. Check the characters, length and ending.</source>
-            <translation>Проверьте символы, длину и окончание имени.</translation>
-        </message>
-        <message>
-            <source>The server lost the file handle. Refresh the mount list and reopen the folder.</source>
-            <translation>Сервер потерял ссылку на файл. Обновите список томов и снова откройте папку.</translation>
-        </message>
-        <message>
-            <source>The file system disconnected. Remount it outside the app, then refresh the list.</source>
-            <translation>Файловая система отключена. Подключите её заново вне приложения и обновите список.</translation>
-        </message>
-        <message>
-            <source>S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.</source>
-            <translation>Объектное хранилище S3 · Только чтение. Папки — префиксы ключей. Переименование требует копирования и удаления в два этапа.</translation>
-        </message>
-        <message>
-            <source>Access key ID</source>
-            <translation>Идентификатор ключа</translation>
-        </message>
-        <message>
-            <source>Secret access key</source>
-            <translation>Секретный ключ</translation>
-        </message>
-        <message>
-            <source>s3://server/bucket/ · HTTPS, us-east-1. Select anonymous access for public buckets.</source>
-            <translation>s3://сервер/бакет/ · HTTPS, us-east-1. Для публичного доступа выберите анонимный вход.</translation>
-        </message>
-        <message>
-            <source>MTP support is missing. Install the GVfs MTP provider and reconnect.</source>
-            <translation>Нет поддержки MTP. Установите модуль MTP для GVfs и подключитесь снова.</translation>
-        </message>
-        <message>
-            <source>The MTP device is unavailable. Unlock it, select file transfer and refresh.</source>
-            <translation>Устройство MTP недоступно. Разблокируйте его, выберите передачу файлов и обновите список.</translation>
-        </message>
-        <message>
-            <source>Save place</source>
-            <translation>Сохранить место</translation>
-        </message>
-        <message>
-            <source>Remove place and snapshot</source>
-            <translation>Удалить место и снимок</translation>
-        </message>
-        <message>
-            <source>Last listing</source>
-            <translation>Последний список</translation>
-        </message>
-        <message>
-            <source>Offline · Saved on %1 · Read only</source>
-            <translation>Нет связи · Данные от %1 · Только чтение</translation>
-        </message>
-        <message>
-            <source>No saved listing. Connect to refresh it.</source>
-            <translation>Список не сохранён. Подключитесь, чтобы обновить его.</translation>
-        </message>
-        <message>
-            <source>Could not update saved places.</source>
-            <translation>Не удалось обновить сохранённые места.</translation>
-        </message>
-        <message>
-            <source>Connection unavailable. Nothing was queued.</source>
-            <translation>Подключение недоступно. Операция не поставлена в очередь.</translation>
-        </message>
-        <message>
-            <source>Anonymous access</source>
-            <translation>Анонимный вход</translation>
-        </message>
-        <message>
-            <source>Connecting…</source>
-            <translation>Подключение…</translation>
-        </message>
-        <message>
-            <source>Offline</source>
-            <translation>Нет связи</translation>
-        </message>
-        <message>
-            <source>Connected</source>
-            <translation>Подключено</translation>
-        </message>
-        <message>
-            <source>Select anonymous access or enter a username.</source>
-            <translation>Выберите анонимный вход или укажите пользователя.</translation>
-        </message>
-        <message>
-            <source>Saved listing</source>
-            <translation>Сохранённый список</translation>
-        </message>
-        <message>
-            <source>Close snapshot</source>
-            <translation>Закрыть снимок</translation>
-        </message>
-        <message>
-            <source>Signed SMB connection</source>
-            <translation>SMB · подпись включена</translation>
-        </message>
-        <message numerus="yes">
-            <source>Unrecognized entries: %Ln</source>
-            <translation>
-                <numerusform>Нераспознанных записей: %Ln</numerusform>
-                <numerusform>Нераспознанных записей: %Ln</numerusform>
-                <numerusform>Нераспознанных записей: %Ln</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>Access to the shared file was denied.</source>
-            <translation>Нет доступа к файлу на сетевом ресурсе.</translation>
-        </message>
-        <message>
-            <source>The Samba client is unavailable. Install the Samba Python bindings or use GVfs.</source>
-            <translation>Клиент Samba недоступен. Установите модуль Samba для Python или используйте GVfs.</translation>
-        </message>
-        <message>
-            <source>FTP upload interrupted. It cannot be resumed safely. A partial file may remain on the server.</source>
-            <translation>Отправка по FTP прервана. Безопасно продолжить её нельзя. На сервере могла остаться часть файла.</translation>
-        </message>
-        <message>
-            <source>FTP sends your password and files without encryption.</source>
-            <translation>FTP передаёт пароль и файлы без шифрования.</translation>
-        </message>
-        <message>
-            <source>Saved password removed.</source>
-            <translation>Сохранённый пароль удалён.</translation>
-        </message>
-        <message>
-            <source>New name</source>
-            <translation>Новое имя</translation>
-        </message>
-        <message>
-            <source>Make a copy</source>
-            <translation>Создать копию</translation>
-        </message>
-        <message>
-            <source>Leave the password blank to use the saved one. A new password is saved after sign-in.</source>
-            <translation>Оставьте поле пароля пустым, чтобы использовать сохранённый. Новый пароль сохранится после входа.</translation>
-        </message>
-        <message>
-            <source>Forget password</source>
-            <translation>Забыть пароль</translation>
-        </message>
-        <message>
-            <source>New folder</source>
-            <translation>Новая папка</translation>
-        </message>
-        <message>
-            <source>Created on the server.</source>
-            <translation>Создано на сервере.</translation>
-        </message>
-        <message>
-            <source>Transfer interrupted. A temporary file may remain on the server.</source>
-            <translation>Передача прервана. На сервере мог остаться временный файл.</translation>
-        </message>
-        <message>
-            <source>Source: %1</source>
-            <translation>Источник: %1</translation>
-        </message>
-        <message>
-            <source>Remote folder</source>
-            <translation>Сетевая папка</translation>
-        </message>
-        <message>
-            <source>Saved to the local folder.</source>
-            <translation>Сохранено в локальной папке.</translation>
-        </message>
-        <message>
-            <source>SSH agent</source>
-            <translation>SSH-агент</translation>
-        </message>
-        <message>
-            <source>The system keyring is unavailable. No password was saved.</source>
-            <translation>Связка ключей недоступна. Пароль не сохранён.</translation>
-        </message>
-        <message>
-            <source>Upload</source>
-            <translation>Загрузить</translation>
-        </message>
-        <message>
-            <source>Create</source>
-            <translation>Создать</translation>
-        </message>
-        <message>
-            <source>The SSH agent has no usable key or is unavailable.</source>
-            <translation>SSH-агент недоступен или не найден подходящий ключ.</translation>
-        </message>
-        <message>
-            <source>Cannot access the local file or safely create a copy here.</source>
-            <translation>Не удалось открыть локальный файл или безопасно создать копию.</translation>
-        </message>
-        <message>
-            <source>No saved password for this address and username.</source>
-            <translation>Нет сохранённого пароля для этого адреса и пользователя.</translation>
-        </message>
-        <message>
-            <source>Check the destination before retrying. The transfer could not be confirmed.</source>
-            <translation>Проверьте папку назначения перед повтором. Результат передачи неизвестен.</translation>
-        </message>
-        <message>
-            <source>Connected · Remote folder</source>
-            <translation>Подключено · Удалённая папка</translation>
-        </message>
-        <message>
-            <source>Offline · %1</source>
-            <translation>Нет подключения · %1</translation>
-        </message>
-        <message>
-            <source>%1 · %2</source>
-            <translation>%1 · %2</translation>
-        </message>
-    </context>
-    <context>
-        <name>ArchiveActions</name>
-        <message>
-            <source>Extract</source>
-            <translation>Распаковать</translation>
-        </message>
-    </context>
-    <context>
-        <name>FormatHelper</name>
-        <message>
-            <source>B</source>
-            <translation>Б</translation>
-        </message>
-        <message>
-            <source>%1/s</source>
-            <translation>%1/с</translation>
-        </message>
-    </context>
-    <context>
-        <name>hics::ClipboardPipeReader</name>
-        <message>
-            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
-            <translation>Чтение буфера обмена отменено: данные или цель изменились.</translation>
-        </message>
-    </context>
-    <context>
-        <name>hics::FolderModelShim</name>
-        <message>
-            <source>Выделение слишком велико для копирования текста (лимит 4 МиБ).</source>
-            <translation>Выделение слишком велико для копирования текста (лимит 4 МиБ).</translation>
-        </message>
-        <message>
-            <source>Выделение слишком велико для файлового буфера (лимит 4 МиБ).</source>
-            <translation>Выделение слишком велико для файлового буфера (лимит 4 МиБ).</translation>
-        </message>
-        <message>
-            <source>Не удалось подготовить файловый буфер: %1</source>
-            <translation>Не удалось подготовить файловый буфер: %1</translation>
-        </message>
-        <message>
-            <source>Подготовка отменена: буфер изменился или начато другое копирование.</source>
-            <translation>Подготовка отменена: буфер изменился или начато другое копирование.</translation>
-        </message>
-        <message>
-            <source>Счётчик буфера обмена исчерпан. Перезапустите приложение.</source>
-            <translation>Счётчик буфера обмена исчерпан. Перезапустите приложение.</translation>
-        </message>
-    </context>
-    <context>
-        <name>hics::PortalClient</name>
-        <message>
-            <source>Время ожидания открытия файла истекло</source>
-            <translation>Время ожидания открытия файла истекло</translation>
-        </message>
-        <message>
-            <source>Исчерпан счётчик запросов</source>
-            <translation>Исчерпан счётчик запросов</translation>
-        </message>
-        <message>
-            <source>Не удалось открыть файл в приложении</source>
-            <translation>Не удалось открыть файл в приложении</translation>
-        </message>
-        <message>
-            <source>Не удалось передать дескриптор файла</source>
-            <translation>Не удалось передать дескриптор файла</translation>
-        </message>
-        <message>
-            <source>Не удалось подписаться на ответ службы открытия</source>
-            <translation>Не удалось подписаться на ответ службы открытия</translation>
-        </message>
-        <message>
-            <source>Не удалось проверить поддержку выбора приложения</source>
-            <translation>Не удалось проверить поддержку выбора приложения</translation>
-        </message>
-        <message>
-            <source>Служба не поддерживает выбор приложения</source>
-            <translation>Служба не поддерживает выбор приложения</translation>
-        </message>
-        <message>
-            <source>Служба открытия вернула неверный идентификатор запроса</source>
-            <translation>Служба открытия вернула неверный идентификатор запроса</translation>
-        </message>
-        <message>
-            <source>Служба открытия файлов была остановлена</source>
-            <translation>Служба открытия файлов была остановлена</translation>
-        </message>
-        <message>
-            <source>Служба открытия файлов недоступна</source>
-            <translation>Служба открытия файлов недоступна</translation>
-        </message>
-        <message>
-            <source>Служба открытия файлов: %1</source>
-            <translation>Служба открытия файлов: %1</translation>
-        </message>
-    </context>
-    <context>
-        <name>hics::WaylandClipboardReader</name>
-        <message>
-            <source>External file paste requires a runtime with native clipboard support.</source>
-            <translation>Вставка файлов из других приложений требует поддержки системного буфера обмена.</translation>
-        </message>
-        <message>
-            <source>Буфер обмена пуст или изменился.</source>
-            <translation>Буфер обмена пуст или изменился.</translation>
-        </message>
-        <message>
-            <source>Дайте окну фокус и повторите вставку.</source>
-            <translation>Дайте окну фокус и повторите вставку.</translation>
-        </message>
-        <message>
-            <source>Источник буфера обмена не ответил вовремя.</source>
-            <translation>Источник буфера обмена не ответил вовремя.</translation>
-        </message>
-        <message>
-            <source>Не удалось запросить актуальный буфер обмена.</source>
-            <translation>Не удалось запросить актуальный буфер обмена.</translation>
-        </message>
-        <message>
-            <source>Не удалось начать чтение буфера обмена.</source>
-            <translation>Не удалось начать чтение буфера обмена.</translation>
-        </message>
-        <message>
-            <source>Не удалось создать канал буфера обмена.</source>
-            <translation>Не удалось создать канал буфера обмена.</translation>
-        </message>
-        <message>
-            <source>Ожидание буфера обмена отменено или источник не ответил.</source>
-            <translation>Ожидание буфера обмена отменено или источник не ответил.</translation>
-        </message>
-        <message>
-            <source>Ожидание буфера обмена отменено.</source>
-            <translation>Ожидание буфера обмена отменено.</translation>
-        </message>
-        <message>
-            <source>Ожидание копирования отменено.</source>
-            <translation>Ожидание копирования отменено.</translation>
-        </message>
-        <message>
-            <source>Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку.</source>
-            <translation>Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку.</translation>
-        </message>
-        <message>
-            <source>Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку.</source>
-            <translation>Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку.</translation>
-        </message>
-        <message>
-            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
-            <translation>Чтение буфера обмена отменено: данные или цель изменились.</translation>
-        </message>
-    </context>
-    <context>
-        <name>CommandPalette</name>
-        <message>
-            <source>Search commands</source>
-            <translation>Поиск команд</translation>
-        </message>
-        <message>
-            <source>Close</source>
-            <translation>Закрыть</translation>
-        </message>
-        <message>
-            <source>No commands found. Try other words.</source>
-            <translation>Команды не найдены. Попробуйте другие слова.</translation>
-        </message>
-        <message>
-            <source>Search keyboard shortcuts</source>
-            <translation>Поиск сочетаний клавиш</translation>
-        </message>
-        <message>
-            <source>@ Filter   / Search   ~/ Folder</source>
-            <translation>@ Фильтр   / Поиск   ~/ Папка</translation>
-        </message>
-        <message>
-            <source>Recent commands</source>
-            <translation>Недавние команды</translation>
-        </message>
-        <message>
-            <source>All commands</source>
-            <translation>Все команды</translation>
+            <source>%1 → %2</source>
+            <extracomment>%1 is the original name and %2 the proposed name.</extracomment>
+            <translation>%1 → %2</translation>
         </message>
     </context>
 </TS>

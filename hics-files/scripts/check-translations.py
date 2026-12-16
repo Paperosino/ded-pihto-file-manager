@@ -56,6 +56,20 @@ def placeholders(text: str) -> list[str]:
     return PLACEHOLDER.findall(text)
 
 
+def read_glossary(path: Path) -> dict[str, str]:
+    terms = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("| ") or line.startswith("| English |"):
+            continue
+        source, target = (cell.strip().casefold() for cell in line.strip("|").split("|"))
+        if not source or not target or source in terms:
+            raise ValueError(f"{path}: invalid glossary entry {line!r}")
+        terms[source] = target
+    if not {"folder", "trash", "eject", "extract"} <= terms.keys():
+        raise ValueError(f"{path}: incomplete glossary")
+    return terms
+
+
 def check_catalog(path: Path, language: str, problems: list[str]) -> int:
     """Return the number of messages checked."""
     try:
@@ -64,6 +78,7 @@ def check_catalog(path: Path, language: str, problems: list[str]) -> int:
         problems.append(f"{path}: not valid XML: {error}")
         return 0
     root = tree.getroot()
+    terms = read_glossary(Path(__file__).resolve().parents[1] / "i18n/glossary.md")
     # TS language metadata is authoritative; retain the caller's filename fallback.
     language = root.get("language", language).replace("-", "_").split("_")[0]
     checked = 0
@@ -112,6 +127,8 @@ def check_catalog(path: Path, language: str, problems: list[str]) -> int:
         if message_id:
             ids.add(message_id)
 
+        if translation_el.get("type") in {"vanished", "obsolete"}:
+            problems.append(f"{path}: stale translation {source!r} (REQ-ENG-167)")
         numerus = translation_el.findall("numerusform")
         plural = message.get("numerus") == "yes"
         has_n = any(token in ("%n", "%Ln") for token in placeholders(source))
@@ -148,24 +165,19 @@ def check_catalog(path: Path, language: str, problems: list[str]) -> int:
             action = source.replace("&", "").strip().casefold().replace("…", "...")
             label = translation.replace("&", "").strip().casefold()
             # Match complete action labels, not substrings in descriptive sentences.
-            terms = {"file": "файл", "folder": "папка", "trash": "корзина", "bookmark": "закладка",
-                     "search": "поиск", "filter": "фильтр", "copy": "копировать", "cut": "вырезать",
-                     "paste": "вставить", "move": "переместить", "rename": "переименовать",
-                     "properties": "свойства", "permissions": "права", "owner": "владелец",
-                     "size": "размер", "undo": "отменить", "redo": "повторить", "skip": "пропустить",
-                     "overwrite": "заменить", "path": "путь", "location": "расположение",
-                     "mount": "смонтировать", "resume": "возобновить", "merge": "дополнить"}
             term = terms.get(action.rstrip("."))
             context = contexts.get(message, "")
-            if action == "cut" and context in {"FileDelegate", "FolderTree", "GalleryView", "ColumnsView", "HicsFileManager"} and label == "вырезано":
-                term = label  # state badge
+            if action == "cut" and (message.findtext("comment") == "state"
+                                    or (source == "cut" and context == "FileDelegate")):
+                term = "вырезано"
             if action == "rename" and context in {"NewFolderEditor", "RecoveryDialog"}:
                 term = "переименование"  # dialog title
             if action == "permissions" and label == "права доступа":
                 term = label
             if term and label.rstrip("….") != term:
                 problems.append(f"{path}: {source!r} must be «{term}», got {translation!r}")
-            for verb, expected in (("eject", "извлечь"), ("extract", "распаковать")):
+            for verb in ("eject", "extract"):
+                expected = terms[verb]
                 if re.match(rf"^{verb}\b", action) and not re.match(rf"^{expected}\b", label):
                     problems.append(f"{path}: '{verb}' must be «{expected}», got {translation!r}")
 
@@ -241,6 +253,22 @@ def check_message_construction(root: Path, problems: list[str]) -> None:
     """Catch the fragment and raw diagnostic paths that bypass lupdate."""
     qml = root / "qml/Hics/Files"
     rust = root / "crates/hics-fm-qt/src"
+    # Literal visible labels bypass extraction. TextMetrics only measures symbol
+    # widths, and a list of protocol schemes is data, not a localizable label.
+    labels = re.compile(r"""(?:^|[;{])\s*(?:text|title|placeholderText|toolTip|ToolTip\.text|Accessible\.(?:name|description))\s*:\s*(["'])([^"'\n]+)\1""", re.M)
+    for path in sorted(qml.rglob("*.qml")):
+        text = path.read_text(encoding="utf-8")
+        for match in labels.finditer(text):
+            value = match[2]
+            if value == "{name}-#" and path.name == "BatchRenameDialog.qml":
+                continue  # executable rename expression, not a label
+            if not any(c.isalpha() for c in value) or re.fullmatch(r"[a-z0-9+.-]+://(?: · [a-z0-9+.-]+://)*", value):
+                continue
+            block = text[:match.start(1)].rsplit("{", 1)
+            if len(block) == 2 and block[0].rstrip().endswith("TextMetrics") and "}" not in block[1]:
+                continue
+            line = text.count("\n", 0, match.start()) + 1
+            problems.append(f"{path}:{line}: untranslated visible label {value!r} (REQ-ENG-168)")
     rules = [
         (qml, "*.qml", r'\+\s*qsTr\s*\(|\bqsTr\s*\("(?:[^"\\]|\\.)*"\)\s*\+'),
         (rust, "*.rs", r'\bset_\w*(?:error|status)\(\s*QString::from\(\s*(?:&error\.to_string\(\)|"[^"\n]*\s[^"\n]*")'),
@@ -258,6 +286,15 @@ def check_message_construction(root: Path, problems: list[str]) -> None:
                 problems.append(f"{path}:{line}: use one translated template with parameters (REQ-I18N-003)")
 
 
+def check_source_notes(path: Path, problems: list[str]) -> None:
+    for message in ET.parse(path).findall(".//message"):
+        text = message.findtext("source", "")
+        if re.search("[А-Яа-яЁё]", text):
+            problems.append(f"non-English source {text!r} (REQ-ENG-165)")
+        if placeholders(text) and not message.findtext("extracomment", "").strip():
+            problems.append(f"missing translator note for {text!r} (REQ-I18N-005)")
+
+
 def check_qml_contexts(directory: Path, problems: list[str]) -> None:
     qml = directory.parent / "qml/Hics/Files"
     if not qml.is_dir():  # isolated catalog checker fixtures
@@ -271,9 +308,10 @@ def check_qml_contexts(directory: Path, problems: list[str]) -> None:
         source = Path(scratch) / "qml.ts"
         inputs = [str(qml)]
         cpp = directory.parent / "crates/hics-fm-qt/cpp"
-        inputs.extend(str(unit) for unit in sorted(cpp.glob("*.cpp")) if unit.name != "application.cpp")
+        inputs.extend(str(unit) for unit in sorted(cpp.glob("*.cpp")))
         subprocess.run([tool, *inputs, "-no-obsolete", "-ts", str(source)],
                        check=True, capture_output=True, timeout=60)
+        check_source_notes(source, problems)
         required = lookup_keys(source)
         if not required:
             problems.append("lupdate found no QML messages")

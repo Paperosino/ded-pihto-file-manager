@@ -29,6 +29,12 @@ public:
     /// A missing or negative size yields an empty string, never `0 B`.
     Q_INVOKABLE QString dataSize(qint64 bytes) const;
 
+    /// Substitute all user strings at once. A filename such as "%2" must
+    /// never be reinterpreted as a placeholder for a later argument.
+    Q_INVOKABLE QString pair(const QString& pattern, const QString& first, const QString& second) const {
+        return pattern.arg(first, second);
+    }
+
     /// Human-readable unsigned u128 decimal size. Invalid/missing input stays unknown.
     /// Only the displayed approximation is rounded; the decimal source is never converted by JS.
     Q_INVOKABLE QString dataSizeText(const QString& decimal) const;

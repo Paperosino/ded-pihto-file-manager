@@ -41,6 +41,42 @@ class CatalogGateTests(unittest.TestCase):
             self.assertEqual(len(problems), 5, problems)
             self.assertTrue(all("REQ-I18N-003" in problem for problem in problems))
 
+    def test_stale_entries_and_untranslated_visible_labels(self):
+        for state in ("vanished", "obsolete"):
+            xml = message().replace("<translation>", f'<translation type="{state}">')
+            self.assertTrue(any("ENG-167" in issue for issue in self.check(xml)), state)
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            qml = root / "qml/Hics/Files"
+            qml.mkdir(parents=True)
+            (qml / "Pane.qml").write_text(
+                'Label { text: "Copy here" }\nToolTip.text: "Paste"\nAccessible.name: "Rename"\n'
+                'Label { text: qsTr("New folder") }\nTextMetrics {\ntext: "folder"\n}\n')
+            problems = []
+            gate.check_message_construction(root, problems)
+            self.assertEqual(len(problems), 3, problems)
+            self.assertTrue(all("ENG-168" in problem for problem in problems))
+            glossary = root / "bad.md"
+            glossary.write_text("| File | Файл |\n| File | Документ |\n")
+            with self.assertRaises(ValueError):
+                gate.read_glossary(glossary)
+
+    def test_cut_state_and_action_are_not_interchangeable(self):
+        for role, correct, wrong in (("state", "Вырезано", "Вырезать"), ("verb", "Вырезать", "Вырезано")):
+            comment = f"<comment>{role}</comment>"
+            self.assertEqual(self.check(message("Cut", correct, comment=comment), "ru_RU"), [], role)
+            self.assertTrue(self.check(message("Cut", wrong, comment=comment), "ru_RU"), role)
+
+    def test_extracted_source_language_and_notes(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "notes.ts"
+            path.write_text("<TS>" + message("Открыть") + message("File %1") +
+                            message("Path %1", comment="<extracomment>%1 is a path.</extracomment>") + "</TS>")
+            problems = []
+            gate.check_source_notes(path, problems)
+            self.assertEqual([item.split()[-1] for item in problems], ["(REQ-ENG-165)", "(REQ-I18N-005)"])
+
+
     def test_pseudo_preserves_all_qt_placeholders(self):
         spec = importlib.util.spec_from_file_location("make_pseudo", Path(__file__).with_name("make-pseudolocale.py"))
         generator = importlib.util.module_from_spec(spec)

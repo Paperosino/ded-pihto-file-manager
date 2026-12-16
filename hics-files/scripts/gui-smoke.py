@@ -278,7 +278,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         with (home / "file2.txt").open("r+b") as source:
             source.truncate(space_source_size)
 
-    if os.getenv("HICS_FM_SMOKE_A11Y") == "1":
+    if os.getenv("HICS_FM_SMOKE_A11Y") == "1" or os.getenv("HICS_FM_SMOKE_SPEECH") == "1":
         # A tiny file cannot distinguish exact-byte feedback from rounded sizes.
         (home / "file10.txt").write_bytes(b"a" * 1_234_567)
 

@@ -190,8 +190,11 @@ Dialog {
             objectName: "searchIncomplete"
             text: dialog.report.excluded ? qsTr("This folder is excluded from search.")
                 : dialog.report.denied > 0 && !dialog.report.limited && dialog.report.errors === dialog.report.denied
+                    //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                     ? qsTr("Search incomplete. Access denied for %Ln items.", "", Number(dialog.report.denied) || 0)
+                //: %Ln counts examined entries. Numbered values give search statistics.
                 : dialog.report.limited ? qsTr("Search limit reached. Checked %Ln entries, found %1, errors: %2.", "", Number(dialog.report.visited) || 0).arg(Format.number(results.count)).arg(Format.number(dialog.report.errors))
+                //: %Ln counts examined entries. Numbered values give search statistics.
                 : qsTr("Search incomplete. Checked %Ln entries, errors: %1.", "", Number(dialog.report.visited) || 0).arg(Format.number(dialog.report.errors))
             color: Theme.error
             wrapMode: Text.Wrap
@@ -222,9 +225,11 @@ Dialog {
                     objectName: "searchResult-" + index
                     width: ListView.view.width
                     padding: Theme.padM
-                    Accessible.name: modelData.name + " — " + modelData.folder
+                    //: %1 is the matched name, %2 the parent folder.
+                    Accessible.name: Format.pair(qsTr("%1 — %2"), modelData.name, modelData.folder)
                     readonly property string origin: dialog.recentMode ? qsTr("Recent files")
                         : dialog.report.indexed ? qsTr("Index") : qsTr("Folder scan")
+                    //: %1 is the result label preceding the reveal action.
                     Accessible.description: qsTr("%1 · Show in folder").arg(origin)
                     onClicked: dialog.pick(modelData)
                     background: Rectangle {

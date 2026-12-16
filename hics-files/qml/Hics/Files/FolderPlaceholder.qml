@@ -25,6 +25,7 @@ EmptyState {
         : issue === "stale" ? qsTr("The server lost the file handle. Reopen the folder.")
         : issue === "disconnected" ? qsTr("The file system disconnected. Remount it and retry.")
         : issue === "denied" ? qsTr("Access denied to this folder.") : issue ? owner.error
+        //: %1 is the literal search query.
         : query.length ? qsTr("No matches for “%1”").arg(query)
         : owner.totalCount ? qsTr("All items are hidden") : qsTr("Empty folder")
     primaryText: action === "properties" ? qsTr("Properties") : action === "up" ? qsTr("Go to parent folder") : action === "retry" ? qsTr("Retry")

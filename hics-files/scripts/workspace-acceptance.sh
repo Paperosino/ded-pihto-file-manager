@@ -11,6 +11,8 @@ esac
 exec 9>/var/tmp/dpfm/qa.lock
 flock -w 900 9
 bash .githooks/pre-commit
+bash scripts/update-translations.sh --check
+python3 -B scripts/test-check-translations.py
 cargo clippy --workspace --all-targets --all-features --offline --locked -- -D warnings
 cargo test --locked --offline -p hics-fm-vfs --example registry
 cargo test --locked --offline -p hics-fm-vfs --doc
@@ -19,6 +21,7 @@ python3 -B scripts/perf_gate.py --validate
 python3 -B scripts/test-check-test-suite.py
 python3 -B scripts/test-copy-messages.py
 bash scripts/check-deps-graph.sh
+bash scripts/test-mount-cache.sh
 cargo build --offline --locked -p hics-fm-cli
 python3 -B scripts/test-archive-reader.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
 python3 -B scripts/test-archive-extract.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"

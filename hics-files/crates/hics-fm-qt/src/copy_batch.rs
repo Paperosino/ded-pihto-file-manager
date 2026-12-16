@@ -1,5 +1,10 @@
 //! Execution and publication of a preflighted local copy batch.
 use super::*;
+
+#[path = "copy_window.rs"]
+mod window;
+use window::{Group, Window};
+
 // Construct the next request only after the pause boundary, and keep progress live
 // while an already issued request completes. No future is dropped to fake a pause.
 async fn preflight_step<T, F: std::future::Future<Output = Result<T, VfsError>>>(
@@ -96,6 +101,7 @@ pub(super) async fn run_batch(
     let mut tree_uri_bytes = 0_usize;
     let mut group = Vec::new().into_iter();
     let mut next_group = 0;
+    let mut metadata_window = Window::new();
     for (index, captured) in sources.iter().enumerate() {
         let source = &captured.uri;
         if context.check().is_err() {
@@ -110,7 +116,7 @@ pub(super) async fn run_batch(
             let prefix = &bytes[..bytes.iter().rposition(|b| *b == b'/').map_or(0, |i| i + 1)];
             let siblings = sources[index..]
                 .iter()
-                .take(1024)
+                .take(metadata_window.0)
                 .take_while(|item| {
                     item.uri
                         .local_bytes()
@@ -125,20 +131,42 @@ pub(super) async fn run_batch(
                 if let Some(request) =
                     backend.stat_siblings(&siblings, StatSync::Refresh, 64, context.child())
                 {
+                    let started = Instant::now();
                     match preflight_step(&context, || request, &mut report, &mut last, progress)
                         .await
                     {
-                        Ok(rows) if rows.len() == siblings.len() => group = rows.into_iter(),
+                        Err(VfsError::SourceChanged { .. }) => {
+                            report.phase = 5;
+                            report.error = copy_text("copy_source_identity", &[]);
+                            return report;
+                        },
+                        Ok(rows) if rows.len() == siblings.len() => {
+                            metadata_window.observe(
+                                rows.len(),
+                                started.elapsed(),
+                                rows.iter().any(Result::is_err),
+                            );
+                            group = rows.into_iter();
+                        },
                         Err(VfsError::Cancelled | VfsError::Timeout) => {
                             report.phase = 4;
                             return report;
                         },
-                        _ => {},
+                        _ => metadata_window.observe(siblings.len(), started.elapsed(), true),
                     }
                 }
             }
         }
-        let observed = if let Some(row) = group.next() {
+        // Retry only failed observations, before any mutation. Cancellation and
+        // source substitution are terminal evidence and must never be masked by a retry.
+        let grouped = group.next().filter(|row| {
+            matches!(
+                row,
+                Ok(_)
+                    | Err(VfsError::Cancelled | VfsError::Timeout | VfsError::SourceChanged { .. })
+            )
+        });
+        let observed = if let Some(row) = grouped {
             preflight_step(&context, || async move { row }, &mut report, &mut last, progress).await
         } else {
             preflight_step(
@@ -354,11 +382,9 @@ pub(super) async fn run_batch(
     // re-measured as the batch proceeds, and an element that no longer fits stops it with an
     // honest report instead of a run of identical failures.
     let mut published = BTreeMap::<_, (Uri, Option<hics_fm_vfs::LocalIdentity>, _)>::new();
-    const GROUP_BYTES: u64 = 256 * 1024 * 1024;
     let mut context = context;
-    let mut group_bytes = 0;
-    let mut group_len = 0;
-    let mut shared_supported = true;
+    let mut groups =
+        Group::new(report.total > 1 && !batch.allow_low_space && mounts.lookup(&target).is_none());
     for (index, (captured, metadata)) in sources.into_iter().zip(preflight).enumerate() {
         let source = captured.uri;
         let regular = metadata
@@ -366,31 +392,8 @@ pub(super) async fn run_batch(
             .ok()
             .filter(|m| m.kind == EntryKind::File)
             .and_then(|m| m.size)
-            .filter(|size| *size <= GROUP_BYTES);
-        if let Some(bytes) = regular {
-            if group_len == 1024 || group_bytes + bytes > GROUP_BYTES {
-                group_len = 0;
-                group_bytes = 0;
-                context.batch_directory = None;
-            }
-            if group_len == 0
-                && shared_supported
-                && report.total > 1
-                && !batch.allow_low_space
-                && mounts.lookup(&target).is_none()
-            {
-                let fd =
-                    hics_fm_backend_local::batch_directory(target.clone(), context.child()).await;
-                shared_supported = fd.is_some();
-                context.batch_directory = fd.map(|file| (target.clone(), file));
-            }
-            group_len += 1;
-            group_bytes += bytes;
-        } else {
-            context.batch_directory = None;
-            group_len = 0;
-            group_bytes = 0;
-        }
+            .filter(|_| mounts.lookup(&source).is_none());
+        groups.admit(regular, report.failed, &target, &mut context).await;
         let group = metadata
             .as_ref()
             .ok()

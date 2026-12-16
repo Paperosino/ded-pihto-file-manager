@@ -70,6 +70,7 @@ Dialog {
                 // `totalSize` is bound asynchronously; an undefined read must not throw.
                 text: (trashModel.totalSize || "").length > 0 && trashModel.totalSize !== "0"
                     ? qsTr("Items: %n · %1", "", trashModel.count).arg(Format.dataSizeText(trashModel.totalSize))
+                    //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                     : qsTr("Items: %n", "", trashModel.count)
                 color: Theme.mOnSurfaceVariant
             }
@@ -314,6 +315,7 @@ Dialog {
             spacing: Theme.spaceM
             Label {
                 Layout.fillWidth: true
+                //: %1 is a displayed file or folder name.
                 text: qsTr("Delete \"%1\" permanently? It cannot be restored.").arg(Format.displayPath(panel.pendingOriginal))
                 color: Theme.mOnSurface
                 wrapMode: Text.WrapAnywhere
@@ -355,6 +357,7 @@ Dialog {
             spacing: Theme.spaceM
             Label {
                 Layout.fillWidth: true
+                //: %1 is a displayed file or folder name.
                 text: qsTr("\"%1\" already exists. Restore under a different name?").arg(Format.displayPath(panel.pendingOriginal))
                 color: Theme.mOnSurface
                 wrapMode: Text.WrapAnywhere

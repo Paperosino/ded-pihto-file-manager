@@ -115,7 +115,27 @@ struct Snapshot {
     raw: Arc<[u8]>,
 }
 
-static CACHE: Mutex<Option<Snapshot>> = Mutex::new(None);
+// All readers share one generation and one read budget, including failed attempts.
+// Never return a stale plan while waiting for the next permitted read.
+struct Cache {
+    current: Option<Snapshot>,
+    next_read: Option<std::time::Instant>,
+}
+static CACHE: Mutex<Cache> = Mutex::new(Cache { current: None, next_read: None });
+
+fn wait_for_read(deadline: std::time::Instant) -> std::io::Result<()> {
+    // Only the elected blocking reader waits. Use a monotonic deadline so
+    // signals cannot shorten the interval or restart the entire timeout.
+    use rustix::event::{Timespec, poll};
+    while let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) {
+        let timeout = Timespec::try_from(left).map_err(std::io::Error::other)?;
+        match poll(&mut [], Some(&timeout)) {
+            Ok(_) | Err(rustix::io::Errno::INTR) => {},
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(())
+}
 
 // Linux proc mounts reports changes via POLLPRI. Poll the descriptor used to
 // read the snapshot, so a change during parsing cannot be missed.
@@ -127,24 +147,31 @@ fn changed(file: &File) -> std::io::Result<bool> {
 
 fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
     let mut cache = CACHE.lock().map_err(|_| std::io::Error::other("mount cache poisoned"))?;
-    if let Some(current) = cache.as_ref() {
+    if let Some(current) = cache.current.as_ref() {
         if matches!(changed(&current.file), Ok(false)) {
             return Ok(select(current));
         }
     }
     // A poll consumes the event. Never reuse that generation after a failed reload.
-    *cache = None;
+    cache.current = None;
     const MAX: u64 = 8 * 1024 * 1024;
     for _ in 0..3 {
-        let file = File::open("/proc/self/mountinfo")?;
+        if let Some(deadline) = cache.next_read {
+            wait_for_read(deadline)?;
+        }
+        let opened = File::open("/proc/self/mountinfo");
+        cache.next_read = Some(std::time::Instant::now() + std::time::Duration::from_secs(1));
+        let file = opened?;
         let mut bytes = Vec::new();
-        (&file).take(MAX + 1).read_to_end(&mut bytes)?;
+        let result = (&file).take(MAX + 1).read_to_end(&mut bytes);
+        cache.next_read = Some(std::time::Instant::now() + std::time::Duration::from_secs(1));
+        result?;
         if bytes.len() as u64 > MAX || !bytes.ends_with(b"\n") {
             return Err(std::io::Error::other("incomplete mount table"));
         }
         let plan = MountPlan::read(bytes.as_slice())?;
         if !changed(&file)? {
-            return Ok(select(cache.insert(Snapshot { file, plan, raw: bytes.into() })));
+            return Ok(select(cache.current.insert(Snapshot { file, plan, raw: bytes.into() })));
         }
     }
     Err(std::io::Error::other("unstable mount table"))
@@ -228,7 +255,19 @@ impl MountPlan {
     }
     /// Read mount metadata off the runtime thread.
     pub async fn load() -> Self {
-        tokio::task::spawn_blocking(cached_plan).await.ok().and_then(Result::ok).unwrap_or_default()
+        // Avoid filling the blocking pool with waiters during a mount storm.
+        // Transfer the permit into the worker so cancelling a waiter cannot
+        // admit a second worker before the original one has finished.
+        static READERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+        let Ok(permit) = READERS.acquire().await else { return Self::default() };
+        tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            cached_plan()
+        })
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .unwrap_or_default()
     }
     /// Return the most specific volume and its current Linux mount ID.
     #[must_use]
@@ -255,21 +294,32 @@ mod tests {
         let remote = hics_fm_core::Uri::parse("file:///share/data")?;
         let local = hics_fm_core::Uri::parse("file:///share/cache/data")?;
         let mut parent = crate::OpContext::new(hics_fm_core::DirGeneration(1));
-        assert!(plan.copy_context(&local, &local, &parent).deadline.is_none());
+        assert!(
+            plan.copy_context(&local, &local, &parent).deadline.is_none(),
+            "local submount {local} inherited an NFS deadline"
+        );
         for (src, dst) in [(&local, &remote), (&remote, &local)] {
             let now = std::time::Instant::now();
             let child = plan.copy_context(src, dst, &parent);
             assert!(
                 child.deadline.is_some_and(|end| end >= now + std::time::Duration::from_secs(30)
-                    && end <= std::time::Instant::now() + std::time::Duration::from_secs(30))
+                    && end <= std::time::Instant::now() + std::time::Duration::from_secs(30)),
+                "NFS {src} to {dst} must use a 30s budget, got {:?}",
+                child.deadline
             );
             assert_eq!(child.child().deadline, child.deadline);
         }
         parent.deadline = Some(std::time::Instant::now());
         let child = plan.copy_context(&remote, &local, &parent);
-        assert!(matches!(child.blocking_copy_step(), Err(crate::VfsError::Timeout)));
+        assert!(
+            matches!(child.blocking_copy_step(), Err(crate::VfsError::Timeout)),
+            "expired NFS deadline did not stop the copy"
+        );
         parent.cancellation.cancel();
-        assert!(matches!(child.check(), Err(crate::VfsError::Cancelled)));
+        assert!(
+            matches!(child.check(), Err(crate::VfsError::Cancelled)),
+            "parent cancellation did not reach the NFS child"
+        );
         Ok(())
     }
 
@@ -328,7 +378,7 @@ mod escape_tests {
 #[test]
 fn mount_cache_stable_lookup_loop() -> std::io::Result<()> {
     let mut first = cached_plan()?;
-    assert!(!first.0.is_empty());
+    assert!(!first.0.is_empty(), "expected at least the namespace root mount");
     let mut reused = 0;
     for _ in 0..10_000 {
         let next = cached_plan()?;
@@ -338,6 +388,6 @@ fn mount_cache_stable_lookup_loop() -> std::io::Result<()> {
         first = next;
     }
     // A concurrent mount is legal. Only require some sharing across calls.
-    assert!(reused > 0);
+    assert!(reused > 0, "none of the 10000 consecutive lookups shared a snapshot");
     Ok(())
 }

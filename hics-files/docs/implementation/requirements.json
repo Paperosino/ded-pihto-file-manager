@@ -18,9 +18,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 37,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "QML/C++ catalogs use translatable whole messages including dynamic labels, file status and operation details."
+   ],
+   "verification_evidence": [
+    "scripts/update-translations.sh --check, scripts/test-check-translations.py, scripts/test-file-locales.sh and scripts/test-localized-transfers.sh. Extraction covers both shipping languages."
+   ]
   },
   {
    "id": "REQ-A11Y-003",
@@ -191,18 +195,26 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 229,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.qml and folder_model_shim.cpp speechRow use cached metadata and localized position, state, date, kind and size."
+   ],
+   "verification_evidence": [
+    "scripts/test-accessible-rows.sh exercises the en/ru Qt announcement channel with Home and rapid Down keys, one folder and one final row. Does not measure external speech synthesis."
+   ]
   },
   {
    "id": "REQ-A11Y-019",
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 230,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "HicsFileManager.qml restarts a 120 ms cursor announcement timer, reading only the latest active row."
+   ],
+   "verification_evidence": [
+    "scripts/test-accessible-rows.sh exercises the en/ru Qt announcement channel with Home and rapid Down keys, one folder and one final row. Does not measure external speech synthesis."
+   ]
   },
   {
    "id": "REQ-A11Y-020",
@@ -222,9 +234,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 232,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "HicsFileManager.qml waits for the folder to settle and deduplicates location announcements with entry count and sort key."
+   ],
+   "verification_evidence": [
+    "scripts/test-accessible-rows.sh exercises the en/ru Qt announcement channel with Home and rapid Down keys, one folder and one final row. Does not measure external speech synthesis."
+   ]
   },
   {
    "id": "REQ-A11Y-022",
@@ -332,9 +348,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 306,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/SelectionMark.qml adds an inset capsule independent of focus and background in FileDelegate, FolderTree, ColumnsView and GalleryView."
+   ],
+   "verification_evidence": [
+    "scripts/gui-smoke.py SELECTION, VIEWS, TREE, COLUMNS and GALLERY plus inspection of selected and focused rows in the speech fixture."
+   ]
   },
   {
    "id": "REQ-A11Y-032",
@@ -3445,18 +3465,26 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 766,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "QML uses qsTr templates and Format.pair for parameterized visible strings including rename previews, status and search."
+   ],
+   "verification_evidence": [
+    "scripts/update-translations.sh --check, scripts/test-check-translations.py, scripts/test-file-locales.sh and scripts/test-localized-transfers.sh. Extraction covers both shipping languages."
+   ]
   },
   {
    "id": "REQ-ENG-093",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 767,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Visible literals in text, title, placeholderText, ToolTip.text and accessibility labels fail the QML gate."
+   ],
+   "verification_evidence": [
+    "scripts/update-translations.sh --check, scripts/test-check-translations.py, scripts/test-file-locales.sh and scripts/test-localized-transfers.sh. Extraction covers both shipping languages."
+   ]
   },
   {
    "id": "REQ-ENG-094",
@@ -4118,81 +4146,117 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1259,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Clipboard and portal sources use English keys. scripts/check-translations.py checks freshly extracted sources for Cyrillic."
+   ],
+   "verification_evidence": [
+    "scripts/update-translations.sh --check, scripts/test-check-translations.py, scripts/test-file-locales.sh and scripts/test-localized-transfers.sh. Extraction covers both shipping languages."
+   ]
   },
   {
    "id": "REQ-ENG-166",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1260,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/workspace-acceptance.sh runs scripts/update-translations.sh --check, extracting QML and C++ with lupdate into a scratch copy of i18n."
+   ],
+   "verification_evidence": [
+    "scripts/update-translations.sh --check, scripts/test-check-translations.py, scripts/test-file-locales.sh and scripts/test-localized-transfers.sh. Extraction covers both shipping languages."
+   ]
   },
   {
    "id": "REQ-ENG-167",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1261,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Stale messages are rejected and CI compares extracted catalogs and compiled QM files against versioned files."
+   ],
+   "verification_evidence": [
+    "scripts/update-translations.sh --check, scripts/test-check-translations.py, scripts/test-file-locales.sh and scripts/test-localized-transfers.sh. Extraction covers both shipping languages."
+   ]
   },
   {
    "id": "REQ-ENG-168",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1262,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/check-translations.py treats untranslated literal labels as errors."
+   ],
+   "verification_evidence": [
+    "scripts/update-translations.sh --check, scripts/test-check-translations.py, scripts/test-file-locales.sh and scripts/test-localized-transfers.sh. Extraction covers both shipping languages."
+   ]
   },
   {
    "id": "REQ-ENG-169",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1263,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Localized templates replace joins in StorageDialog, SearchDialog, BatchRenameDialog and other labels, including numerus for shape counts."
+   ],
+   "verification_evidence": [
+    "scripts/update-translations.sh --check, scripts/test-check-translations.py, scripts/test-file-locales.sh and scripts/test-localized-transfers.sh. Extraction covers both shipping languages."
+   ]
   },
   {
    "id": "REQ-ENG-170",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1264,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Open and Cut use qsTr disambiguation, verb for commands and state for the Cut badge."
+   ],
+   "verification_evidence": [
+    "scripts/update-translations.sh --check, scripts/test-check-translations.py, scripts/test-file-locales.sh and scripts/test-localized-transfers.sh. Extraction covers both shipping languages."
+   ]
   },
   {
    "id": "REQ-ENG-171",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1265,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Translator notes before parameterized strings explain arguments and special cases such as byte escapes and bidi isolation."
+   ],
+   "verification_evidence": [
+    "scripts/update-translations.sh --check, scripts/test-check-translations.py, scripts/test-file-locales.sh and scripts/test-localized-transfers.sh. Extraction covers both shipping languages."
+   ]
   },
   {
    "id": "REQ-ENG-172",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1266,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "i18n/glossary.md supplies the checked RU terms and explains differences between badge and command labels."
+   ],
+   "verification_evidence": [
+    "scripts/update-translations.sh --check, scripts/test-check-translations.py, scripts/test-file-locales.sh and scripts/test-localized-transfers.sh. Extraction covers both shipping languages."
+   ]
   },
   {
    "id": "REQ-ENG-173",
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 1267,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "../.github/workflows/pseudolocale.yml runs scripts/test-pseudo-controls.py for QML pull requests on hosted runners."
+   ],
+   "verification_evidence": [
+    "Local Qt Quick run with 135 expanded button captions at two font sizes and a clipping negative control. scripts/test-pseudolocale.sh checks the application status line. Hosted workflow not executed locally."
+   ]
   },
   {
    "id": "REQ-ENG-174",
@@ -4535,9 +4599,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 395,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/check-translations.py requires nonempty extracomment on every extracted substitution, including numerus."
+   ],
+   "verification_evidence": [
+    "scripts/update-translations.sh --check, scripts/test-check-translations.py, scripts/test-file-locales.sh and scripts/test-localized-transfers.sh. Extraction covers both shipping languages."
+   ]
   },
   {
    "id": "REQ-I18N-006",
@@ -4650,9 +4718,13 @@
    "source": "docs/spec/21-accessibility-i18n.md",
    "line": 431,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Numeric labels use complete templates, including %n shapes merged in BlobMembraneFixture.qml and pagination in StorageDialog.qml."
+   ],
+   "verification_evidence": [
+    "scripts/update-translations.sh --check, scripts/test-check-translations.py, scripts/test-file-locales.sh and scripts/test-localized-transfers.sh. Extraction covers both shipping languages."
+   ]
   },
   {
    "id": "REQ-I18N-011",
@@ -12072,13 +12144,15 @@
    "status": "partial",
    "implementation_evidence": [
     "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
-    "crates/hics-fm-qt/src/copy_batch.rs groups adjacent sibling preflight via VfsBackend::stat_siblings and shared parent fd."
+    "crates/hics-fm-qt/src/copy_batch.rs groups adjacent sibling preflight via VfsBackend::stat_siblings and shared parent fd.",
+    "copy_window.rs sizes metadata groups and bounds destination handle reuse by bytes, latency and errors. copy_batch.rs falls back before mutation for failed metadata observations."
    ],
    "verification_evidence": [
     "copy_batch.rs groups regular files and shares a filesystem-checked destination descriptor. The shared directory replacement test checks the live parent again before publication.",
-    "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance."
+    "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
+    "copy_group_tests.rs checks malformed and unsupported responses, source substitution and a 128-file run with one occupied destination."
    ],
-   "remaining": "Grouped statx preflight does not establish grouped transfer, group progress or a single Undo record."
+   "remaining": "Adaptive metadata groups and directory handle reuse do not yet establish grouped data transfer, group progress or a single Undo record."
   },
   {
    "id": "REQ-OPS-022",
@@ -13476,18 +13550,26 @@
    "source": "docs/spec/19-performance.md",
    "line": 380,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/src/copy_window.rs and copy_batch.rs adapt sibling preflight and destination reuse independently, 16..1024 entries with a separate byte cap."
+   ],
+   "verification_evidence": [
+    "copy_window_adapts_at_the_latency_boundary_and_stays_bounded, transfer_groups_respect_size_limits_and_reset_after_failure and copy_group_tests.rs exercise the controller and real files."
+   ]
   },
   {
    "id": "REQ-PERF-016",
    "source": "docs/spec/19-performance.md",
    "line": 381,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-vfs/src/mounts.rs serializes shared snapshots and rate-limits even failed opens and immediate POLLPRI invalidation."
+   ],
+   "verification_evidence": [
+    "scripts/test-mount-cache.sh traces 10000 stable lookups and repeated injected invalidations, checking every open interval."
+   ]
   },
   {
    "id": "REQ-PERF-017",
@@ -18955,7 +19037,7 @@
     "scripts/check-test-suite.py --ci counted 1039 bare assertions in 109 files after adding context to 70 checks across copy_job_tests.rs and five backend-local test modules.",
     "report_store.rs verifies the complete localized truncation message. scripts/check-test-suite.py --ci counted 1038 bare assertions in 109 files."
    ],
-   "remaining": "1038 bare assertions remain in the Rust inventory. Manual assessment of actual/expected values and inputs for all frameworks is still outstanding. The per-file count cannot detect exchanges inside one file."
+   "remaining": "1029 bare assertions remain in the Rust inventory. Manual assessment of actual/expected values and inputs for all frameworks is still outstanding. The per-file count cannot detect exchanges inside one file."
   },
   {
    "id": "REQ-TEST-007",

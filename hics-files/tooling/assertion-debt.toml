@@ -56,7 +56,6 @@
 "crates/hics-fm-ops/tests/tree_execute.rs" = 10
 "crates/hics-fm-ops/tests/tree_plan.rs" = 21
 "crates/hics-fm-qt/src/bookmarks.rs" = 9
-"crates/hics-fm-qt/src/catalog.rs" = 3
 "crates/hics-fm-qt/src/copy_sources.rs" = 9
 "crates/hics-fm-qt/src/important_places_watch.rs" = 12
 "crates/hics-fm-qt/src/model/destructive_sources_tests.rs" = 12
@@ -104,7 +103,6 @@
 "crates/hics-fm-storage/tests/admission.rs" = 3
 "crates/hics-fm-vfs/examples/registry.rs" = 7
 "crates/hics-fm-vfs/src/lib.rs" = 4
-"crates/hics-fm-vfs/src/mounts.rs" = 6
 "crates/hics-fm-vfs/src/mounts/priority.rs" = 4
 "crates/hics-fm-vfs/src/pause.rs" = 10
 "crates/hics-fm-vfs/src/registry.rs" = 3

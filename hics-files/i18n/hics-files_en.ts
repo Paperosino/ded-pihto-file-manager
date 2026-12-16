@@ -43,10 +43,6 @@
             <translation>The preview could not be prepared.</translation>
         </message>
         <message>
-            <source>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</source>
-            <translation>The folder's selection cannot be cached. Clear or reduce it before opening another folder.</translation>
-        </message>
-        <message>
             <source>All cached folders are in use. Finish an operation or narrow the window before opening another folder.</source>
             <translation>All cached folders are in use. Finish an operation or narrow the window before opening another folder.</translation>
         </message>
@@ -92,7 +88,13 @@
         </message>
         <message>
             <source>Open</source>
+            <comment>verb</comment>
             <translation>Open</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <comment>state</comment>
+            <translation>Cut</translation>
         </message>
         <message>
             <source>Narrower column</source>
@@ -103,20 +105,12 @@
             <translation>Wider column</translation>
         </message>
         <message>
-            <source>Cut</source>
-            <translation>Cut</translation>
-        </message>
-        <message>
             <source>This column was released from the cache.</source>
             <translation>This column was released from the cache.</translation>
         </message>
         <message>
             <source>Loading…</source>
             <translation>Loading…</translation>
-        </message>
-        <message>
-            <source>Empty folder</source>
-            <translation>Empty folder</translation>
         </message>
     </context>
     <context>
@@ -127,6 +121,7 @@
         </message>
         <message>
             <source>Data to copy: %1</source>
+            <extracomment>%1 is a localized storage amount including the unit.</extracomment>
             <translation>Data to copy: %1</translation>
         </message>
         <message>
@@ -139,6 +134,7 @@
         </message>
         <message numerus="yes">
             <source>Selected: %Ln</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Selected: %Ln</numerusform>
                 <numerusform>Selected: %Ln</numerusform>
@@ -173,15 +169,12 @@
             <translation>Create folder here</translation>
         </message>
         <message>
-            <source>Keep both</source>
-            <translation>Keep both</translation>
-        </message>
-        <message>
             <source>When names collide, add a number before the extension for every file in this job. Existing files are not modified.</source>
             <translation>When names collide, add a number before the extension for every file in this job. Existing files are not modified.</translation>
         </message>
         <message>
             <source>New folder in %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>New folder in %1</translation>
         </message>
         <message>
@@ -246,6 +239,7 @@
         </message>
         <message numerus="yes">
             <source>Sources checked: %1 of %Ln</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
             <translation>
                 <numerusform>Sources checked: %1 of %Ln</numerusform>
                 <numerusform>Sources checked: %1 of %Ln</numerusform>
@@ -253,10 +247,12 @@
         </message>
         <message>
             <source>Direct write interrupted. Confirmed data: %1. Check the destination for an incomplete file: %2</source>
+            <extracomment>%1 is the confirmed data amount and %2 the incomplete destination path.</extracomment>
             <translation>Direct write interrupted. Confirmed data: %1. Check the destination for an incomplete file: %2</translation>
         </message>
         <message numerus="yes">
             <source>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</source>
+            <extracomment>%n counts files written directly, without staging.</extracomment>
             <translation>
                 <numerusform>%n file was written without a staging copy and may be incomplete if the copy was interrupted.</numerusform>
                 <numerusform>%n files were written without a staging copy and may be incomplete if the copy was interrupted.</numerusform>
@@ -264,6 +260,7 @@
         </message>
         <message numerus="yes">
             <source>Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5</source>
+            <extracomment>%1 of %Ln processed, %2 copied, %3 errors, %4 warnings, %5 additional progress detail.</extracomment>
             <translation>
                 <numerusform>Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5</numerusform>
                 <numerusform>Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5</numerusform>
@@ -279,6 +276,7 @@
         </message>
         <message>
             <source>Current file: prepared %1 of %2</source>
+            <extracomment>%1 is the transferred amount and %2 the total.</extracomment>
             <translation>Current file: prepared %1 of %2</translation>
         </message>
         <message>
@@ -291,10 +289,12 @@
         </message>
         <message>
             <source>Preparation rate: %1 · current file about %2 s left</source>
+            <extracomment>%1 is a formatted transfer value. Where present, %2 estimates remaining time.</extracomment>
             <translation>Preparation rate: %1 · current file about %2 s left</translation>
         </message>
         <message>
             <source>Preparation rate: %1</source>
+            <extracomment>%1 is a formatted transfer value. Where present, %2 estimates remaining time.</extracomment>
             <translation>Preparation rate: %1</translation>
         </message>
         <message>
@@ -303,10 +303,12 @@
         </message>
         <message>
             <source>Data estimate: %1 · Available to you: %2</source>
+            <extracomment>%1 is the estimated storage requirement, %2 the available space.</extracomment>
             <translation>Data estimate: %1 · Available to you: %2</translation>
         </message>
         <message>
             <source>Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?</source>
+            <extracomment>%1 is the estimated storage requirement, %2 the available space.</extracomment>
             <translation>Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?</translation>
         </message>
         <message>
@@ -367,6 +369,7 @@
         </message>
         <message numerus="yes">
             <source>Remaining name conflicts: %n</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Remaining name conflicts: %n</numerusform>
                 <numerusform>Remaining name conflicts: %n</numerusform>
@@ -374,6 +377,7 @@
         </message>
         <message numerus="yes">
             <source>Name conflicts if copied now: %n</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Name conflicts if copied now: %n</numerusform>
                 <numerusform>Name conflicts if copied now: %n</numerusform>
@@ -381,6 +385,7 @@
         </message>
         <message numerus="yes">
             <source>Not processed: %n</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Not processed: %n</numerusform>
                 <numerusform>Not processed: %n</numerusform>
@@ -427,18 +432,22 @@
         </message>
         <message>
             <source>Source: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Source: %1</translation>
         </message>
         <message>
             <source>Destination: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Destination: %1</translation>
         </message>
         <message>
             <source>Operation: %1</source>
+            <extracomment>%1 is the operation identifier.</extracomment>
             <translation>Operation: %1</translation>
         </message>
         <message>
             <source>Data size: %1</source>
+            <extracomment>%1 is a localized storage amount including the unit.</extracomment>
             <translation>Data size: %1</translation>
         </message>
         <message>
@@ -459,6 +468,7 @@
         </message>
         <message numerus="yes">
             <source>Tree steps completed: %Ln</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Tree steps completed: %Ln</numerusform>
                 <numerusform>Tree steps completed: %Ln</numerusform>
@@ -490,6 +500,7 @@
         </message>
         <message numerus="yes">
             <source>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</source>
+            <extracomment>%Ln counts copies. %1, %2 and %3 count errors, warnings and skipped entries.</extracomment>
             <translation>
                 <numerusform>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</numerusform>
                 <numerusform>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</numerusform>
@@ -537,6 +548,7 @@
         </message>
         <message>
             <source>Result details: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Result details: %1</translation>
         </message>
         <message>
@@ -549,6 +561,7 @@
         </message>
         <message numerus="yes">
             <source>Page %1 of %2 · Total: %Ln</source>
+            <extracomment>%1 is the page number. %Ln counts pages unless %2 gives the page count, then it counts entries.</extracomment>
             <translation>
                 <numerusform>Page %1 of %2 · Total: %Ln</numerusform>
                 <numerusform>Page %1 of %2 · Total: %Ln</numerusform>
@@ -587,18 +600,22 @@
         <name>FileDelegate</name>
         <message>
             <source>Link target: %1</source>
+            <extracomment>%1 is the displayed path from the symbolic link target column.</extracomment>
             <translation>Link target: %1</translation>
         </message>
         <message>
             <source>Owner: %1</source>
+            <extracomment>%1 is the file owner from the optional owner column.</extracomment>
             <translation>Owner: %1</translation>
         </message>
         <message>
             <source>On disk: %1</source>
+            <extracomment>%1 is a localized storage amount including the unit.</extracomment>
             <translation>On disk: %1</translation>
         </message>
         <message>
             <source>modified %1</source>
+            <extracomment>%1 is a localized modification date.</extracomment>
             <translation>modified %1</translation>
         </message>
         <message>
@@ -606,23 +623,27 @@
             <translation>cut</translation>
         </message>
         <message>
-            <source>Cut</source>
-            <translation>Cut</translation>
-        </message>
-        <message>
             <source>%1 (%2 bytes) · on disk: %3 (%4 bytes)</source>
+            <extracomment>%1 and %2 are logical size and bytes, %3 and %4 allocated size and bytes.</extracomment>
             <translation>%1 (%2 bytes) · on disk: %3 (%4 bytes)</translation>
         </message>
         <message>
             <source>%1 (%2 bytes)</source>
+            <extracomment>%1 is the human-readable size, %2 the exact byte count.</extracomment>
             <translation>%1 (%2 bytes)</translation>
         </message>
         <message numerus="yes">
             <source>%1 · %Ln links</source>
+            <extracomment>%1 is the file type. %Ln counts hard links.</extracomment>
             <translation>
                 <numerusform>%1 · %Ln link</numerusform>
                 <numerusform>%1 · %Ln links</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <comment>state</comment>
+            <translation>Cut</translation>
         </message>
         <message>
             <source>File</source>
@@ -646,15 +667,13 @@
         </message>
         <message>
             <source>Not valid UTF-8. Bytes: %1</source>
+            <extracomment>%1 displays raw filename bytes.</extracomment>
             <translation>Not valid UTF-8. Bytes: %1</translation>
         </message>
         <message>
             <source>An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
             <translation>An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1</translation>
-        </message>
-        <message>
-            <source>Exact URI: %1</source>
-            <translation>Exact URI: %1</translation>
         </message>
     </context>
     <context>
@@ -681,10 +700,12 @@
         </message>
         <message>
             <source>Contents of folder %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Contents of folder %1</translation>
         </message>
         <message numerus="yes">
             <source>%n entries</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>%n entry</numerusform>
                 <numerusform>%n entries</numerusform>
@@ -692,6 +713,7 @@
         </message>
         <message>
             <source>%1, sorted by %2</source>
+            <extracomment>%1 describes the folder contents and %2 the current sort order.</extracomment>
             <translation>%1, sorted by %2</translation>
         </message>
         <message>
@@ -700,14 +722,17 @@
         </message>
         <message>
             <source>Icon size: %1 px</source>
+            <extracomment>%1 is a pixel measurement. Keep the unit separate.</extracomment>
             <translation>Icon size: %1 px</translation>
         </message>
         <message>
             <source>Input: "%1%2"</source>
+            <extracomment>%1 and %2 are adjacent input fragments. Keep them together.</extracomment>
             <translation>Input: "%1%2"</translation>
         </message>
         <message>
             <source>Prefix: "%1" → %2</source>
+            <extracomment>%1 is the typed prefix and %2 the matching entry.</extracomment>
             <translation>Prefix: "%1" → %2</translation>
         </message>
         <message>
@@ -717,10 +742,6 @@
         <message>
             <source>No matches</source>
             <translation>No matches</translation>
-        </message>
-        <message>
-            <source>Open</source>
-            <translation>Open</translation>
         </message>
         <message>
             <source>Open with…</source>
@@ -733,10 +754,6 @@
         <message>
             <source>Copy</source>
             <translation>Copy</translation>
-        </message>
-        <message>
-            <source>Cut</source>
-            <translation>Cut</translation>
         </message>
         <message>
             <source>Paste</source>
@@ -779,6 +796,16 @@
             <translation>Rename</translation>
         </message>
         <message>
+            <source>Open</source>
+            <comment>verb</comment>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <comment>verb</comment>
+            <translation>Cut</translation>
+        </message>
+        <message>
             <source>Move to…</source>
             <translation>Move to…</translation>
         </message>
@@ -801,26 +828,6 @@
         <message>
             <source>Loading…</source>
             <translation>Loading…</translation>
-        </message>
-        <message>
-            <source>Show hidden files</source>
-            <translation>Show hidden files</translation>
-        </message>
-        <message>
-            <source>Clear filter</source>
-            <translation>Clear filter</translation>
-        </message>
-        <message>
-            <source>Retry</source>
-            <translation>Retry</translation>
-        </message>
-        <message>
-            <source>Empty folder</source>
-            <translation>Empty folder</translation>
-        </message>
-        <message>
-            <source>All items are hidden</source>
-            <translation>All items are hidden</translation>
         </message>
         <message>
             <source>The destination is unavailable.</source>
@@ -864,10 +871,12 @@
         </message>
         <message>
             <source>Filter by name…</source>
+            <extracomment>Placeholder shown while the filter is empty.</extracomment>
             <translation>Filter by name…</translation>
         </message>
         <message>
             <source>Aa</source>
+            <extracomment>Aa toggles case sensitivity, off by default.</extracomment>
             <translation>Aa</translation>
         </message>
         <message>
@@ -890,10 +899,6 @@
     <context>
         <name>FolderTree</name>
         <message>
-            <source>Operations on a nested selection are not available yet.</source>
-            <translation>Operations on a nested selection are not available yet.</translation>
-        </message>
-        <message>
             <source>Collapse folder</source>
             <translation>Collapse folder</translation>
         </message>
@@ -907,6 +912,7 @@
         </message>
         <message>
             <source>Cut</source>
+            <comment>state</comment>
             <translation>Cut</translation>
         </message>
         <message>
@@ -1005,10 +1011,6 @@
             <translation>Retry</translation>
         </message>
         <message>
-            <source>Cut</source>
-            <translation>Cut</translation>
-        </message>
-        <message>
             <source>Only the first 256 KiB or 5,000 lines are shown.</source>
             <translation>Only the first 256 KiB or 5,000 lines are shown.</translation>
         </message>
@@ -1021,10 +1023,6 @@
             <translation>File metadata</translation>
         </message>
         <message>
-            <source>Open</source>
-            <translation>Open</translation>
-        </message>
-        <message>
             <source>Quick preview</source>
             <translation>Quick preview</translation>
         </message>
@@ -1034,10 +1032,16 @@
         </message>
         <message numerus="yes">
             <source>%1 of %Ln</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
             <translation>
                 <numerusform>%1 of %Ln</numerusform>
                 <numerusform>%1 of %Ln</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <comment>verb</comment>
+            <translation>Open</translation>
         </message>
         <message>
             <source>Retry thumbnail</source>
@@ -1046,6 +1050,11 @@
         <message>
             <source>Name</source>
             <translation>Name</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <comment>state</comment>
+            <translation>Cut</translation>
         </message>
         <message>
             <source>Type</source>
@@ -1071,6 +1080,11 @@
             <translation>Minimum icon size</translation>
         </message>
         <message>
+            <source>Cut</source>
+            <comment>verb</comment>
+            <translation>Cut</translation>
+        </message>
+        <message>
             <source>Maximum icon size</source>
             <translation>Maximum icon size</translation>
         </message>
@@ -1093,10 +1107,6 @@
         <message>
             <source>Copy path</source>
             <translation>Copy path</translation>
-        </message>
-        <message>
-            <source>Cut</source>
-            <translation>Cut</translation>
         </message>
         <message>
             <source>Select by pattern…</source>
@@ -1187,7 +1197,7 @@
             <translation>Find files</translation>
         </message>
         <message>
-            <source>Дед Пихто — Файлы</source>
+            <source>Ded Pikhto — Files</source>
             <translation>Дед Пихто — Файлы</translation>
         </message>
         <message>
@@ -1243,10 +1253,6 @@
             <translation>Deselect</translation>
         </message>
         <message>
-            <source>View</source>
-            <translation>View</translation>
-        </message>
-        <message>
             <source>Icons</source>
             <translation>Icons</translation>
         </message>
@@ -1257,6 +1263,44 @@
         <message>
             <source>Columns</source>
             <translation>Columns</translation>
+        </message>
+        <message>
+            <source>%2. %1</source>
+            <extracomment>%2 identifies the folder and %1 includes the visible count and sort key.</extracomment>
+            <translation>%2. %1</translation>
+        </message>
+        <message>
+            <source>Folder</source>
+            <translation>Folder</translation>
+        </message>
+        <message>
+            <source>File</source>
+            <translation>File</translation>
+        </message>
+        <message>
+            <source>Folder size not calculated</source>
+            <translation>Folder size not calculated</translation>
+        </message>
+        <message>
+            <source>Size unavailable</source>
+            <translation>Size unavailable</translation>
+        </message>
+        <message>
+            <source>Date unavailable</source>
+            <translation>Date unavailable</translation>
+        </message>
+        <message>
+            <source>Selected</source>
+            <translation>Selected</translation>
+        </message>
+        <message>
+            <source>Not selected</source>
+            <translation>Not selected</translation>
+        </message>
+        <message>
+            <source>%7. %1. %2. %3. %4 of %5. %6</source>
+            <extracomment>%7 name, %1 type, %2 size, %3 date, %4 position, %5 total, %6 selection.</extracomment>
+            <translation>%7. %1. %2. %3. %4 of %5. %6</translation>
         </message>
         <message>
             <source>Gallery</source>
@@ -1284,6 +1328,7 @@
         </message>
         <message>
             <source>Sort: %1, %2</source>
+            <extracomment>%1 is the sort key and %2 the direction.</extracomment>
             <translation>Sort: %1, %2</translation>
         </message>
         <message>
@@ -1335,10 +1380,6 @@
             <translation>Clear sorting</translation>
         </message>
         <message>
-            <source>Open</source>
-            <translation>Open</translation>
-        </message>
-        <message>
             <source>Open with…</source>
             <translation>Open with…</translation>
         </message>
@@ -1387,6 +1428,11 @@
             <translation>Refresh</translation>
         </message>
         <message>
+            <source>%1. %2</source>
+            <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
+            <translation>%1. %2</translation>
+        </message>
+        <message>
             <source>Close</source>
             <translation>Close</translation>
         </message>
@@ -1396,10 +1442,16 @@
         </message>
         <message numerus="yes">
             <source>Paste: %1 of %Ln</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
             <translation>
                 <numerusform>Paste: %1 of %Ln</numerusform>
                 <numerusform>Paste: %1 of %Ln</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>%1: %2</source>
+            <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
+            <translation>%1: %2</translation>
         </message>
         <message>
             <source>Cancel</source>
@@ -1427,6 +1479,7 @@
         </message>
         <message numerus="yes">
             <source>Selected: %1 of %Ln · auto-refresh by polling</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
             <translation>
                 <numerusform>Selected: %1 of %Ln · auto-refresh by polling</numerusform>
                 <numerusform>Selected: %1 of %Ln · auto-refresh by polling</numerusform>
@@ -1434,40 +1487,15 @@
         </message>
         <message numerus="yes">
             <source>Selected: %1 of %Ln</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
             <translation>
                 <numerusform>Selected: %1 of %Ln</numerusform>
                 <numerusform>Selected: %1 of %Ln</numerusform>
             </translation>
-        </message>
-        <message>
-            <source>modified %1</source>
-            <translation>modified %1</translation>
-        </message>
-        <message>
-            <source>cut</source>
-            <translation>cut</translation>
-        </message>
-        <message>
-            <source>Contents of folder %1</source>
-            <translation>Contents of folder %1</translation>
-        </message>
-        <message>
-            <source>Folder contents</source>
-            <translation>Folder contents</translation>
-        </message>
-        <message numerus="yes">
-            <source>%n entries</source>
-            <translation>
-                <numerusform>%n entry</numerusform>
-                <numerusform>%n entries</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>%1, sorted by %2</source>
-            <translation>%1, sorted by %2</translation>
         </message>
         <message numerus="yes">
             <source>Copying %n entries started</source>
+            <extracomment>"The copy job started; %n is the number of entries."</extracomment>
             <translation>
                 <numerusform>Copying %n entry started</numerusform>
                 <numerusform>Copying %n entries started</numerusform>
@@ -1479,6 +1507,7 @@
         </message>
         <message numerus="yes">
             <source>Copying finished with errors, %n entries processed</source>
+            <extracomment>"The copy job finished with errors; %n is the number of entries processed."</extracomment>
             <translation>
                 <numerusform>Copying finished with errors, %n entry processed</numerusform>
                 <numerusform>Copying finished with errors, %n entries processed</numerusform>
@@ -1486,6 +1515,7 @@
         </message>
         <message numerus="yes">
             <source>Copying finished, %n entries</source>
+            <extracomment>"The copy job finished; %n is the number of entries it processed."</extracomment>
             <translation>
                 <numerusform>Copying finished, %n entry</numerusform>
                 <numerusform>Copying finished, %n entries</numerusform>
@@ -1493,6 +1523,7 @@
         </message>
         <message numerus="yes">
             <source>Copying %1, %n entries processed</source>
+            <extracomment>"An intermediate copy milestone; %1 is 25, 50 or 75; %n is the number processed."</extracomment>
             <translation>
                 <numerusform>Copying %1, %n entry processed</numerusform>
                 <numerusform>Copying %1, %n entries processed</numerusform>
@@ -1500,6 +1531,7 @@
         </message>
         <message>
             <source>%1%</source>
+            <extracomment>%1 is a percentage without the percent sign.</extracomment>
             <translation>%1%</translation>
         </message>
         <message>
@@ -1511,53 +1543,50 @@
             <translation>The selected entry could not be deleted permanently.</translation>
         </message>
         <message>
-            <source>Quick view: %1</source>
-            <translation>Quick view: %1</translation>
+            <source>Open files and folders with one click</source>
+            <translation>Open files and folders with one click</translation>
         </message>
         <message>
-            <source>Quick view</source>
-            <translation>Quick view</translation>
+            <source>Open</source>
+            <comment>verb</comment>
+            <translation>Open</translation>
         </message>
         <message>
-        <source>Open files and folders with one click</source>
-        <translation>Open files and folders with one click</translation>
-    </message>
-    <message>
-        <source>Saving preferences…</source>
-        <translation>Saving preferences…</translation>
-    </message>
-    <message>
-        <source>Loading preferences…</source>
-        <translation>Loading preferences…</translation>
-    </message>
-    <message>
-        <source>Preferences are invalid. Defaults are used; changing this setting will save a backup.</source>
-        <translation>Preferences are invalid. Defaults are used; changing this setting will save a backup.</translation>
-    </message>
-    <message>
-        <source>Unsupported settings version. A backup was saved. Defaults are active.</source>
-        <translation>Unsupported settings version. A backup was saved. Defaults are active.</translation>
-    </message>
-    <message>
-        <source>Preferences are too large to load. Reduce config.toml to 1 MiB or less.</source>
-        <translation>Preferences are too large to load. Reduce config.toml to 1 MiB or less.</translation>
-    </message>
-    <message>
-        <source>Could not read preferences. The previous setting is still active.</source>
-        <translation>Could not read preferences. The previous setting is still active.</translation>
-    </message>
-    <message>
-        <source>Could not save preferences. The previous setting is still active.</source>
-        <translation>Could not save preferences. The previous setting is still active.</translation>
-    </message>
-    <message>
-        <source>Preferences worker is unavailable. Retry loading preferences.</source>
-        <translation>Preferences worker is unavailable. Retry loading preferences.</translation>
-    </message>
-    <message>
-        <source>Retry</source>
-        <translation>Retry</translation>
-    </message>
+            <source>Saving preferences…</source>
+            <translation>Saving preferences…</translation>
+        </message>
+        <message>
+            <source>Loading preferences…</source>
+            <translation>Loading preferences…</translation>
+        </message>
+        <message>
+            <source>Preferences are invalid. Defaults are used; changing this setting will save a backup.</source>
+            <translation>Preferences are invalid. Defaults are used; changing this setting will save a backup.</translation>
+        </message>
+        <message>
+            <source>Unsupported settings version. A backup was saved. Defaults are active.</source>
+            <translation>Unsupported settings version. A backup was saved. Defaults are active.</translation>
+        </message>
+        <message>
+            <source>Preferences are too large to load. Reduce config.toml to 1 MiB or less.</source>
+            <translation>Preferences are too large to load. Reduce config.toml to 1 MiB or less.</translation>
+        </message>
+        <message>
+            <source>Could not read preferences. The previous setting is still active.</source>
+            <translation>Could not read preferences. The previous setting is still active.</translation>
+        </message>
+        <message>
+            <source>Could not save preferences. The previous setting is still active.</source>
+            <translation>Could not save preferences. The previous setting is still active.</translation>
+        </message>
+        <message>
+            <source>Preferences worker is unavailable. Retry loading preferences.</source>
+            <translation>Preferences worker is unavailable. Retry loading preferences.</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Retry</translation>
+        </message>
         <message>
             <source>View settings could not be loaded</source>
             <translation>View settings could not be loaded</translation>
@@ -1588,6 +1617,7 @@
         </message>
         <message numerus="yes">
             <source>Selected outside this view: %Ln. Actions affect visible selected items only.</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Selected outside this view: %Ln. Actions affect visible selected items only.</numerusform>
                 <numerusform>Selected outside this view: %Ln. Actions affect visible selected items only.</numerusform>
@@ -1597,40 +1627,41 @@
             <source>Clear all selection</source>
             <translation>Clear all selection</translation>
         </message>
-    <message>
-        <source>Split view</source>
-        <translation>Split view</translation>
-    </message>
-    <message>
-        <source>Copy to other panel</source>
-        <translation>Copy to other panel</translation>
-    </message>
-    <message>
-        <source>Copy to other panel: %1</source>
-        <translation>Copy to other panel: %1</translation>
-    </message>
-    <message>
-        <source>View: %1</source>
-        <translation>View: %1</translation>
-    </message>
-    <message>
-        <source>View options</source>
-        <translation>View options</translation>
-    </message>
-    <message>
-        <source>The selection could not be captured. Select the files again.</source>
-        <translation>The selection could not be captured. Select the files again.</translation>
-    </message>
-    <message>
-        <source>Keep current panel: %1</source>
-        <translation>Keep current panel: %1</translation>
-    </message>
-    <message>
-        <source>Close other panel: %1</source>
-        <translation>Close other panel: %1</translation>
-    </message>
-    <message numerus="yes">
+        <message>
+            <source>Split view</source>
+            <translation>Split view</translation>
+        </message>
+        <message>
+            <source>Copy to other panel: %1</source>
+            <extracomment>%1 identifies the affected pane.</extracomment>
+            <translation>Copy to other panel: %1</translation>
+        </message>
+        <message>
+            <source>View: %1</source>
+            <extracomment>%1 names the display mode.</extracomment>
+            <translation>View: %1</translation>
+        </message>
+        <message>
+            <source>View options</source>
+            <translation>View options</translation>
+        </message>
+        <message>
+            <source>The selection could not be captured. Select the files again.</source>
+            <translation>The selection could not be captured. Select the files again.</translation>
+        </message>
+        <message>
+            <source>Keep current panel: %1</source>
+            <extracomment>%1 identifies the affected pane.</extracomment>
+            <translation>Keep current panel: %1</translation>
+        </message>
+        <message>
+            <source>Close other panel: %1</source>
+            <extracomment>%1 identifies the affected pane.</extracomment>
+            <translation>Close other panel: %1</translation>
+        </message>
+        <message numerus="yes">
             <source>Copying %1 of %Ln · Show details</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
             <translation>
                 <numerusform>Copying %1 of %Ln · Show details</numerusform>
                 <numerusform>Copying %1 of %Ln · Show details</numerusform>
@@ -1650,6 +1681,7 @@
         </message>
         <message numerus="yes">
             <source>Processed: %Ln · Not processed: %1 · Failed: %2</source>
+            <extracomment>%Ln counts processed entries, %1 skipped entries, %2 failures.</extracomment>
             <translation>
                 <numerusform>Processed: %Ln · Not processed: %1 · Failed: %2</numerusform>
                 <numerusform>Processed: %Ln · Not processed: %1 · Failed: %2</numerusform>
@@ -1657,6 +1689,7 @@
         </message>
         <message numerus="yes">
             <source>Processing %n items</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Processing %n item</numerusform>
                 <numerusform>Processing %n items</numerusform>
@@ -1704,6 +1737,7 @@
         </message>
         <message>
             <source>%1 px/s</source>
+            <extracomment>%1 is a pixel measurement. Keep the unit separate.</extracomment>
             <translation>%1 px/s</translation>
         </message>
         <message>
@@ -1749,7 +1783,7 @@
             <source>Link target</source>
             <translation>Link target</translation>
         </message>
-</context>
+    </context>
     <context>
         <name>MoveDialog</name>
         <message>
@@ -1776,18 +1810,6 @@
             <source>Move here</source>
             <translation>Move here</translation>
         </message>
-        <message>
-            <source>Places</source>
-            <translation>Places</translation>
-        </message>
-        <message>
-            <source>Select only the name when renaming files</source>
-            <translation>Select only the name when renaming files</translation>
-        </message>
-        <message>
-            <source>Create file</source>
-            <translation>Create file</translation>
-        </message>
     </context>
     <context>
         <name>NewFolderEditor</name>
@@ -1806,6 +1828,11 @@
         <message>
             <source>Create file</source>
             <translation>Create file</translation>
+        </message>
+        <message>
+            <source>Cut</source>
+            <comment>verb</comment>
+            <translation>Cut</translation>
         </message>
         <message>
             <source>New name</source>
@@ -1837,6 +1864,7 @@
         </message>
         <message>
             <source>Byte name: %1 — one byte, %2 — newline, %3 — backslash. Escape sequences keep the original bytes.</source>
+            <extracomment>%1, %2 and %3 are literal byte escape examples. Preserve their order.</extracomment>
             <translation>Byte name: %1 — one byte, %2 — newline, %3 — backslash. Escape sequences keep the original bytes.</translation>
         </message>
         <message>
@@ -1854,10 +1882,6 @@
         <message>
             <source>Redo</source>
             <translation>Redo</translation>
-        </message>
-        <message>
-            <source>Cut</source>
-            <translation>Cut</translation>
         </message>
         <message>
             <source>Copy</source>
@@ -1880,22 +1904,23 @@
             <translation>Paste needs complete byte escapes. Select the complete escape sequence or correct the byte name first.</translation>
         </message>
         <message>
-      <source>Reading clipboard…</source>
-      <translation>Reading clipboard…</translation>
-    </message>
-    <message>
-      <source>Could not read clipboard. Try copying the text again.</source>
-      <translation>Could not read clipboard. Try copying the text again.</translation>
-    </message>
-    <message>
-      <source>Name</source>
-      <translation>Name</translation>
-    </message>
-</context>
+            <source>Reading clipboard…</source>
+            <translation>Reading clipboard…</translation>
+        </message>
+        <message>
+            <source>Could not read clipboard. Try copying the text again.</source>
+            <translation>Could not read clipboard. Try copying the text again.</translation>
+        </message>
+        <message>
+            <source>Name</source>
+            <translation>Name</translation>
+        </message>
+    </context>
     <context>
         <name>PermanentDeleteDialog</name>
         <message numerus="yes">
             <source>%1 and %Ln more</source>
+            <extracomment>%1 summarizes the visible names. %Ln counts additional entries.</extracomment>
             <translation>
                 <numerusform>%1 and %Ln more</numerusform>
                 <numerusform>%1 and %Ln more</numerusform>
@@ -1919,6 +1944,7 @@
         </message>
         <message numerus="yes">
             <source>To be deleted: %n</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>To be deleted: %n</numerusform>
                 <numerusform>To be deleted: %n</numerusform>
@@ -1932,27 +1958,12 @@
             <source>Delete forever</source>
             <translation>Delete forever</translation>
         </message>
-        <message>
-            <source>New file name</source>
-            <translation>New file name</translation>
-        </message>
-        <message>
-            <source>Create file</source>
-            <translation>Create file</translation>
-        </message>
-        <message>
-            <source>Discard file creation</source>
-            <translation>Discard file creation</translation>
-        </message>
-        <message>
-            <source>Creating file…</source>
-            <translation>Creating file…</translation>
-        </message>
     </context>
     <context>
         <name>PropertiesDialog</name>
         <message>
             <source>… %1 more</source>
+            <extracomment>%1 is the count of additional names omitted from the list.</extracomment>
             <translation>… %1 more</translation>
         </message>
         <message>
@@ -1973,10 +1984,12 @@
         </message>
         <message>
             <source>Hole at %1 · %2</source>
+            <extracomment>%1 is the exact byte offset and %2 the human-readable length.</extracomment>
             <translation>Hole at %1 · %2</translation>
         </message>
         <message>
             <source>Data at %1 · %2</source>
+            <extracomment>%1 is a byte offset and %2 the length of the data extent.</extracomment>
             <translation>Data at %1 · %2</translation>
         </message>
         <message>
@@ -2005,6 +2018,7 @@
         </message>
         <message>
             <source>Extended attributes (%1)</source>
+            <extracomment>%1 is the number of attribute names on this file.</extracomment>
             <translation>Extended attributes (%1)</translation>
         </message>
         <message>
@@ -2021,6 +2035,7 @@
         </message>
         <message>
             <source>Space used (unique files): %1 (%2 bytes)</source>
+            <extracomment>%1 is the human-readable size, %2 the exact byte count.</extracomment>
             <translation>Space used (unique files): %1 (%2 bytes)</translation>
         </message>
         <message>
@@ -2034,6 +2049,7 @@
         <message>
             <source>%1
 Default ACLs apply only to newly created items. Existing items keep their permissions.</source>
+            <extracomment>%1 is the ACL summary. Keep the line break before the explanation.</extracomment>
             <translation>%1
 Default ACLs apply only to newly created items. Existing items keep their permissions.</translation>
         </message>
@@ -2111,6 +2127,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>%1 (%2 bytes)</source>
+            <extracomment>%1 is the human-readable size, %2 the exact byte count.</extracomment>
             <translation>%1 (%2 bytes)</translation>
         </message>
         <message>
@@ -2179,6 +2196,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>%1: %2</source>
+            <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
             <translation>%1: %2</translation>
         </message>
         <message>
@@ -2231,10 +2249,12 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>%1 of 5</source>
+            <extracomment>%1 is a file rating on the indicated scale.</extracomment>
             <translation>%1 of 5</translation>
         </message>
         <message>
             <source>%1 of 10</source>
+            <extracomment>%1 is a file rating on the indicated scale.</extracomment>
             <translation>%1 of 10</translation>
         </message>
         <message>
@@ -2246,6 +2266,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <name>QuickView</name>
         <message>
             <source>Quick view: %1</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
             <translation>Quick view: %1</translation>
         </message>
         <message>
@@ -2381,6 +2402,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message numerus="yes">
             <source>Shown: %1 of %Ln</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
             <translation>
                 <numerusform>Shown: %1 of %Ln</numerusform>
                 <numerusform>Shown: %1 of %Ln</numerusform>
@@ -2432,6 +2454,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message numerus="yes">
             <source>Steps written: %Ln. Outcome not confirmed.</source>
+            <extracomment>%Ln is the number of journaled steps, not confirmed changes.</extracomment>
             <translation>
                 <numerusform>Steps written: %Ln. Outcome not confirmed.</numerusform>
                 <numerusform>Steps written: %Ln. Outcome not confirmed.</numerusform>
@@ -2439,10 +2462,12 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Recovery claim recorded before restore: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Recovery claim recorded before restore: %1</translation>
         </message>
         <message>
             <source>Last observed location: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Last observed location: %1</translation>
         </message>
         <message>
@@ -2487,14 +2512,17 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Original source: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Original source: %1</translation>
         </message>
         <message>
             <source>Intended location: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Intended location: %1</translation>
         </message>
         <message>
             <source>Location observed during the operation: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>Location observed during the operation: %1</translation>
         </message>
         <message>
@@ -2562,6 +2590,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>The file "%1" may contain commands. Open it in an application you trust.</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
             <translation>The file "%1" may contain commands. Open it in an application you trust.</translation>
         </message>
         <message>
@@ -2589,6 +2618,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message numerus="yes">
             <source>Items: %n</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
             <translation>
                 <numerusform>Item: %n</numerusform>
                 <numerusform>Items: %n</numerusform>
@@ -2624,10 +2654,6 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>The trash is empty.</translation>
         </message>
         <message>
-            <source>Empty the trash permanently</source>
-            <translation>Empty the trash permanently</translation>
-        </message>
-        <message>
             <source>Empty the trash…</source>
             <translation>Empty the trash…</translation>
         </message>
@@ -2649,6 +2675,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Delete "%1" permanently? It cannot be restored.</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
             <translation>Delete "%1" permanently? It cannot be restored.</translation>
         </message>
         <message>
@@ -2657,6 +2684,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>"%1" already exists. Restore under a different name?</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
             <translation>"%1" already exists. Restore under a different name?</translation>
         </message>
         <message>
@@ -2672,42 +2700,52 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <name>hics</name>
         <message>
             <source>Could not measure the available destination space. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not measure the available destination space. %1</translation>
         </message>
         <message>
             <source>Could not construct the destination address. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not construct the destination address. %1</translation>
         </message>
         <message>
             <source>Could not check the source. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not check the source. %1</translation>
         </message>
         <message>
             <source>Could not complete the copy. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not complete the copy. %1</translation>
         </message>
         <message>
             <source>Could not open this item. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not open this item. %1</translation>
         </message>
         <message>
             <source>Could not open this location. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not open this location. %1</translation>
         </message>
         <message>
             <source>Could not sort the folder. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not sort the folder. %1</translation>
         </message>
         <message>
             <source>Could not change hidden file visibility. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not change hidden file visibility. %1</translation>
         </message>
         <message>
             <source>Could not find a matching name. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not find a matching name. %1</translation>
         </message>
         <message>
             <source>Could not prepare the new folder’s address. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not prepare the new folder’s address. %1</translation>
         </message>
         <message>
@@ -2768,6 +2806,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Could not refresh the folder. Showing the previous listing. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not refresh the folder. Showing the previous listing. %1</translation>
         </message>
         <message>
@@ -2776,10 +2815,12 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Automatic refresh is unavailable. Press F5 to refresh manually. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Automatic refresh is unavailable. Press F5 to refresh manually. %1</translation>
         </message>
         <message>
             <source>Automatic refresh stopped. Reopen the folder. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Automatic refresh stopped. Reopen the folder. %1</translation>
         </message>
         <message>
@@ -2916,6 +2957,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>%1… See the JSON report for the full explanation.</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>%1… See the JSON report for the full explanation.</translation>
         </message>
         <message>
@@ -2992,10 +3034,12 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Could not prepare the search query. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not prepare the search query. %1</translation>
         </message>
         <message>
             <source>Could not prepare the report field. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not prepare the report field. %1</translation>
         </message>
         <message>
@@ -3052,6 +3096,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Could not load the saved report. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not load the saved report. %1</translation>
         </message>
         <message>
@@ -3060,6 +3105,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>The report was written, but it might not survive a power failure. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>The report was written, but it might not survive a power failure. %1</translation>
         </message>
         <message>
@@ -3068,6 +3114,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Could not save the report. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not save the report. %1</translation>
         </message>
         <message>
@@ -3076,6 +3123,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Failed to read the report page. %1</source>
+            <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Failed to read the report page. %1</translation>
         </message>
         <message>
@@ -3112,6 +3160,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>%1 Completed steps: %2. Part of the folder tree was created and will not be rolled back automatically.</source>
+            <extracomment>%1 is the failure description, %2 is the number of completed steps.</extracomment>
             <translation>%1 Completed steps: %2. Part of the folder tree was created and will not be rolled back automatically.</translation>
         </message>
         <message>
@@ -3124,6 +3173,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>The destination folder is unavailable. %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>The destination folder is unavailable. %1</translation>
         </message>
         <message>
@@ -3148,6 +3198,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>The destination folder is no longer available. %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>The destination folder is no longer available. %1</translation>
         </message>
         <message>
@@ -3168,10 +3219,12 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Copied as ⁨%1⁩</source>
+            <extracomment>%1 is the final filename. Preserve surrounding bidi isolates.</extracomment>
             <translation>Copied as ⁨%1⁩</translation>
         </message>
         <message>
             <source>Operations stopped. Some files may have been copied. Check the log before retrying. %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Operations stopped. Some files may have been copied. Check the log before retrying. %1</translation>
         </message>
         <message>
@@ -3232,6 +3285,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Copied as ⁨%1⁩. Some metadata could not be copied. Check the log.</source>
+            <extracomment>%1 is the final filename. Preserve surrounding bidi isolates.</extracomment>
             <translation>Copied as ⁨%1⁩. Some metadata could not be copied. Check the log.</translation>
         </message>
         <message>
@@ -3240,6 +3294,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>Copied as ⁨%1⁩. Some extended attributes were lost. Check the log.</source>
+            <extracomment>%1 is the final filename. Preserve surrounding bidi isolates.</extracomment>
             <translation>Copied as ⁨%1⁩. Some extended attributes were lost. Check the log.</translation>
         </message>
         <message>
@@ -3265,6 +3320,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Could not paste this item.
 %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Could not paste this item.
 %1</translation>
         </message>
@@ -3278,6 +3334,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>The copy was created, but the move was not completed. The source was kept. Operation: %1</source>
+            <extracomment>%1 is the operation identifier.</extracomment>
             <translation>The copy was created, but the move was not completed. The source was kept. Operation: %1</translation>
         </message>
         <message>
@@ -3290,6 +3347,7 @@ Source: %1
 Destination: %2
 Retained location: %3
 %4</source>
+            <extracomment>%1 source, %2 destination, %3 retained location, %4 diagnostic detail.</extracomment>
             <translation>The copy was created, but the move needs review. Source data was retained; nothing was purged.
 Source: %1
 Destination: %2
@@ -3299,12 +3357,14 @@ Retained location: %3
         <message>
             <source>Move stopped. Hard link preservation could not be confirmed. The source was kept at %1. Check the partial copy at %2.
 %3</source>
+            <extracomment>%1 is the source and %2 the destination. Where present, %3 gives diagnostic detail.</extracomment>
             <translation>Move stopped. Hard link preservation could not be confirmed. The source was kept at %1. Check the partial copy at %2.
 %3</translation>
         </message>
         <message>
             <source>The move was not completed. Check the source and destination before retrying.
 %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>The move was not completed. Check the source and destination before retrying.
 %1</translation>
         </message>
@@ -3313,6 +3373,7 @@ Retained location: %3
 Source: %1
 Destination: %2
 %3</source>
+            <extracomment>%1 is the source and %2 the destination. Where present, %3 gives diagnostic detail.</extracomment>
             <translation>The copy was created, but the move was not completed. The source was not removed. Check both locations before retrying.
 Source: %1
 Destination: %2
@@ -3320,11 +3381,13 @@ Destination: %2
         </message>
         <message>
             <source>The source was restored to %1. The destination copy was kept.</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
             <translation>The source was restored to %1. The destination copy was kept.</translation>
         </message>
         <message>
             <source>The source restore was not confirmed. Check the operation journal before retrying.
 %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>The source restore was not confirmed. Check the operation journal before retrying.
 %1</translation>
         </message>
@@ -3333,6 +3396,7 @@ Destination: %2
 Recorded claim: %1
 Last observed location: %2
 %3</source>
+            <extracomment>%1 is the recorded claim, %2 the observed path, %3 diagnostic detail.</extracomment>
             <translation>The restore outcome is unknown; no rollback is assumed. Check these locations before reviewing the operation.
 Recorded claim: %1
 Last observed location: %2
@@ -3482,10 +3546,6 @@ Last observed location: %2
             <translation>The system removed the set-user-ID, set-group-ID or sticky bit when the permissions changed, because the owner is not allowed to hold it.</translation>
         </message>
         <message>
-            <source>Permissions of a symbolic link cannot be changed. Its target keeps the permissions it has.</source>
-            <translation>Permissions of a symbolic link cannot be changed. Its target keeps the permissions it has.</translation>
-        </message>
-        <message>
             <source>You do not have permission to move this object to the trash.</source>
             <translation>You do not have permission to move this object to the trash.</translation>
         </message>
@@ -3503,6 +3563,7 @@ Last observed location: %2
         </message>
         <message>
             <source>The item is busy. A process has it open (PID %1).</source>
+            <extracomment>%1 is the numeric ID of a process with the file open, not necessarily a lock owner.</extracomment>
             <translation>The item is busy. A process has it open (PID %1).</translation>
         </message>
         <message>
@@ -3596,16 +3657,18 @@ Last observed location: %2
         <message>
             <source>The source was kept. A possibly incomplete copy remains in the trash at %1. Review both locations before continuing.
 Details: %2</source>
+            <extracomment>%1 is the retained copy URI; %2 is a technical diagnostic.</extracomment>
             <translation>The source was kept. A possibly incomplete copy remains in the trash at %1. Review both locations before continuing.
 Details: %2</translation>
         </message>
         <message>
-        <source>The source has changed. Refresh the folder and select the object again.</source>
-        <translation>The source has changed. Refresh the folder and select the object again.</translation>
-    </message>
+            <source>The source has changed. Refresh the folder and select the object again.</source>
+            <translation>The source has changed. Refresh the folder and select the object again.</translation>
+        </message>
         <message>
             <source>The object may have moved to %1, but its identity could not be confirmed. Check the original location and the trash before continuing.
 Details: %2</source>
+            <extracomment>%1 is the possible trash destination URI; %2 is a technical diagnostic.</extracomment>
             <translation>The object may have moved to %1, but its identity could not be confirmed. Check the original location and the trash before continuing.
 Details: %2</translation>
         </message>
@@ -3615,6 +3678,7 @@ Details: %2</translation>
         </message>
         <message>
             <source>The name is too long for this folder (%1 bytes, %2 characters).</source>
+            <extracomment>%1 is the filename length in bytes, %2 the filesystem limit.</extracomment>
             <translation>The name is too long for this folder (%1 bytes, %2 characters).</translation>
         </message>
         <message>
@@ -3635,10 +3699,12 @@ Details: %2</translation>
         </message>
         <message>
             <source>The outcome of operation %1 is unconfirmed. Files may have changed. Cancel editing and refresh the folder. %2</source>
+            <extracomment>%1 is the operation ID, %2 the diagnostic detail.</extracomment>
             <translation>The outcome of operation %1 is unconfirmed. Files may have changed. Cancel editing and refresh the folder. %2</translation>
         </message>
         <message>
             <source>The engine did not confirm the outcome. Files may have changed. Cancel editing and refresh the folder. %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>The engine did not confirm the outcome. Files may have changed. Cancel editing and refresh the folder. %1</translation>
         </message>
         <message>
@@ -3647,14 +3713,17 @@ Details: %2</translation>
         </message>
         <message>
             <source>The operation journal is unavailable; no file change was started. %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>The operation journal is unavailable; no file change was started. %1</translation>
         </message>
         <message>
             <source>Could not rename: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Could not rename: %1</translation>
         </message>
         <message>
             <source>Could not create the folder: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Could not create the folder: %1</translation>
         </message>
         <message>
@@ -3667,25 +3736,30 @@ Details: %2</translation>
         </message>
         <message>
             <source>Could not create the file: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Could not create the file: %1</translation>
         </message>
         <message>
             <source>Could not preview the selected renames: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Could not preview the selected renames: %1</translation>
         </message>
         <message>
             <source>Could not complete the batch rename: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Could not complete the batch rename: %1</translation>
         </message>
         <message>
             <source>Could not undo the batch rename: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Could not undo the batch rename: %1</translation>
         </message>
         <message>
             <source>Cannot undo the rename because this item changed: %1</source>
+            <extracomment>%1 is a technical diagnostic; the user-facing explanation is translated.</extracomment>
             <translation>Cannot undo the rename because this item changed: %1</translation>
         </message>
-</context>
+    </context>
     <context>
         <name>PlacesSidebar</name>
         <message>
@@ -3737,10 +3811,6 @@ Details: %2</translation>
             <translation>Move up</translation>
         </message>
         <message>
-            <source>Open</source>
-            <translation>Open</translation>
-        </message>
-        <message>
             <source>Places</source>
             <translation>Places</translation>
         </message>
@@ -3765,8 +3835,9 @@ Details: %2</translation>
             <translation>This folder is unavailable. The bookmark has been kept.</translation>
         </message>
         <message>
-            <source>Unavailable</source>
-            <translation>Unavailable</translation>
+            <source>Open</source>
+            <comment>verb</comment>
+            <translation>Open</translation>
         </message>
         <message>
             <source>Updating places…</source>
@@ -3774,14 +3845,17 @@ Details: %2</translation>
         </message>
         <message>
             <source>Move %1 to %2</source>
+            <extracomment>%1 is the source and %2 the destination. Where present, %3 gives diagnostic detail.</extracomment>
             <translation>Move %1 to %2</translation>
         </message>
         <message>
             <source>%1, unavailable</source>
+            <extracomment>%1 identifies the unavailable item for assistive technology.</extracomment>
             <translation>%1, unavailable</translation>
         </message>
         <message>
             <source>%1 — unavailable</source>
+            <extracomment>%1 identifies the unavailable item for assistive technology.</extracomment>
             <translation>%1 — unavailable</translation>
         </message>
     </context>
@@ -3829,6 +3903,1212 @@ Details: %2</translation>
         </message>
     </context>
     <context>
+        <name>BatchUndoBar</name>
+        <message>
+            <source>Undo move</source>
+            <translation>Undo move</translation>
+        </message>
+        <message>
+            <source>Item moved.</source>
+            <translation>Item moved.</translation>
+        </message>
+        <message>
+            <source>Restoring names after interruption…</source>
+            <translation>Restoring names after interruption…</translation>
+        </message>
+        <message>
+            <source>Verifying changes…</source>
+            <translation>Verifying changes…</translation>
+        </message>
+        <message>
+            <source>Undoing changes — %1%</source>
+            <extracomment>%1 is a percentage without the percent sign.</extracomment>
+            <translation>Undoing changes — %1%</translation>
+        </message>
+        <message>
+            <source>Stopping undo…</source>
+            <translation>Stopping undo…</translation>
+        </message>
+        <message>
+            <source>Stop undo</source>
+            <translation>Stop undo</translation>
+        </message>
+        <message>
+            <source>Dismiss</source>
+            <translation>Dismiss</translation>
+        </message>
+        <message>
+            <source>Undo all renames</source>
+            <translation>Undo all renames</translation>
+        </message>
+        <message>
+            <source>Items renamed.</source>
+            <translation>Items renamed.</translation>
+        </message>
+    </context>
+    <context>
+        <name>FolderPlaceholder</name>
+        <message>
+            <source>Search home folder</source>
+            <translation>Search home folder</translation>
+        </message>
+        <message>
+            <source>Properties</source>
+            <translation>Properties</translation>
+        </message>
+        <message>
+            <source>The folder did not respond in time. Retry or go to the parent folder.</source>
+            <translation>The folder did not respond in time. Retry or go to the parent folder.</translation>
+        </message>
+        <message>
+            <source>The server lost the file handle. Reopen the folder.</source>
+            <translation>The server lost the file handle. Reopen the folder.</translation>
+        </message>
+        <message>
+            <source>The file system disconnected. Remount it and retry.</source>
+            <translation>The file system disconnected. Remount it and retry.</translation>
+        </message>
+        <message>
+            <source>This folder no longer exists.</source>
+            <translation>This folder no longer exists.</translation>
+        </message>
+        <message>
+            <source>Access denied to this folder.</source>
+            <translation>Access denied to this folder.</translation>
+        </message>
+        <message>
+            <source>No matches for “%1”</source>
+            <extracomment>%1 is the literal search query.</extracomment>
+            <translation>No matches for “%1”</translation>
+        </message>
+        <message>
+            <source>All items are hidden</source>
+            <translation>All items are hidden</translation>
+        </message>
+        <message>
+            <source>Empty folder</source>
+            <translation>Empty folder</translation>
+        </message>
+        <message>
+            <source>Go to parent folder</source>
+            <translation>Go to parent folder</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <source>Clear filter</source>
+            <translation>Clear filter</translation>
+        </message>
+        <message>
+            <source>Show hidden files</source>
+            <translation>Show hidden files</translation>
+        </message>
+        <message>
+            <source>Create folder</source>
+            <translation>Create folder</translation>
+        </message>
+        <message>
+            <source>Paste</source>
+            <translation>Paste</translation>
+        </message>
+    </context>
+    <context>
+        <name>SearchDialog</name>
+        <message>
+            <source>Searching by name without the index. Results may be incomplete.</source>
+            <translation>Searching by name without the index. Results may be incomplete.</translation>
+        </message>
+        <message numerus="yes">
+            <source>Search incomplete. Access denied for %Ln items.</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
+            <translation>
+                <numerusform>Search incomplete. Access denied for %Ln item.</numerusform>
+                <numerusform>Search incomplete. Access denied for %Ln items.</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Recent files</source>
+            <translation>Recent files</translation>
+        </message>
+        <message>
+            <source>Some recent entries could not be displayed.</source>
+            <translation>Some recent entries could not be displayed.</translation>
+        </message>
+        <message>
+            <source>This file is unavailable.</source>
+            <translation>This file is unavailable.</translation>
+        </message>
+        <message>
+            <source>Loading…</source>
+            <translation>Loading…</translation>
+        </message>
+        <message>
+            <source>%1 — %2</source>
+            <extracomment>%1 is the matched name, %2 the parent folder.</extracomment>
+            <translation>%1 — %2</translation>
+        </message>
+        <message>
+            <source>No recent files.</source>
+            <translation>No recent files.</translation>
+        </message>
+        <message>
+            <source>Search without the index</source>
+            <translation>Search without the index</translation>
+        </message>
+        <message>
+            <source>Try again</source>
+            <translation>Try again</translation>
+        </message>
+        <message>
+            <source>No matches in the index.</source>
+            <translation>No matches in the index.</translation>
+        </message>
+        <message>
+            <source>No matching files.</source>
+            <translation>No matching files.</translation>
+        </message>
+        <message>
+            <source>Index unavailable. Showing results from a folder scan.</source>
+            <translation>Index unavailable. Showing results from a folder scan.</translation>
+        </message>
+        <message>
+            <source>Index</source>
+            <translation>Index</translation>
+        </message>
+        <message>
+            <source>Folder scan</source>
+            <translation>Folder scan</translation>
+        </message>
+        <message>
+            <source>Indexing is off. The old index could not be deleted.</source>
+            <translation>Indexing is off. The old index could not be deleted.</translation>
+        </message>
+        <message>
+            <source>Search is unavailable.</source>
+            <translation>Search is unavailable.</translation>
+        </message>
+        <message>
+            <source>%1 · Show in folder</source>
+            <extracomment>%1 is the result label preceding the reveal action.</extracomment>
+            <translation>%1 · Show in folder</translation>
+        </message>
+        <message>
+            <source>Searching the index…</source>
+            <translation>Searching the index…</translation>
+        </message>
+        <message>
+            <source>Searching folders…</source>
+            <translation>Searching folders…</translation>
+        </message>
+        <message>
+            <source>Without index</source>
+            <translation>Without index</translation>
+        </message>
+        <message>
+            <source>Home folder</source>
+            <translation>Home folder</translation>
+        </message>
+        <message>
+            <source>This folder and subfolders</source>
+            <translation>This folder and subfolders</translation>
+        </message>
+        <message>
+            <source>Search by name</source>
+            <translation>Search by name</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Find files</source>
+            <translation>Find files</translation>
+        </message>
+        <message>
+            <source>This folder is excluded from search.</source>
+            <translation>This folder is excluded from search.</translation>
+        </message>
+        <message numerus="yes">
+            <source>Search limit reached. Checked %Ln entries, found %1, errors: %2.</source>
+            <extracomment>%Ln counts examined entries. Numbered values give search statistics.</extracomment>
+            <translation>
+                <numerusform>Search limit reached. Checked %Ln entry, found %1, errors: %2.</numerusform>
+                <numerusform>Search limit reached. Checked %Ln entries, found %1, errors: %2.</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
+            <source>Search incomplete. Checked %Ln entries, errors: %1.</source>
+            <extracomment>%Ln counts examined entries. Numbered values give search statistics.</extracomment>
+            <translation>
+                <numerusform>Search incomplete. Checked %Ln entry, errors: %1.</numerusform>
+                <numerusform>Search incomplete. Checked %Ln entries, errors: %1.</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Delete index</source>
+            <translation>Delete index</translation>
+        </message>
+        <message>
+            <source>Search for words in files</source>
+            <translation>Search for words in files</translation>
+        </message>
+        <message>
+            <source>File contents</source>
+            <translation>File contents</translation>
+        </message>
+        <message>
+            <source>Index deleted.</source>
+            <translation>Index deleted.</translation>
+        </message>
+        <message>
+            <source>Text, PDF and office documents up to 8 MiB. The index stays on this device.</source>
+            <translation>Text, PDF and office documents up to 8 MiB. The index stays on this device.</translation>
+        </message>
+        <message>
+            <source>Enable indexing in settings to search file contents.</source>
+            <translation>Enable indexing in settings to search file contents.</translation>
+        </message>
+    </context>
+    <context>
+        <name>StorageDialog</name>
+        <message>
+            <source>Renamed. Previous file: %1</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
+            <translation>Renamed. Previous file: %1</translation>
+        </message>
+        <message>
+            <source>Rename not confirmed. Refresh and check both names and the HICS-backup file.</source>
+            <translation>Rename not confirmed. Refresh and check both names and the HICS-backup file.</translation>
+        </message>
+        <message>
+            <source>Replace “%1” with “%2”? Without atomic rename, the target may temporarily disappear. Its previous contents will stay in an HICS-backup file.</source>
+            <extracomment>%1 names the existing target, %2 the proposed replacement.</extracomment>
+            <translation>Replace “%1” with “%2”? Without atomic rename, the target may temporarily disappear. Its previous contents will stay in an HICS-backup file.</translation>
+        </message>
+        <message>
+            <source>Sent to device: %1 of %2</source>
+            <extracomment>%1 is the transferred amount and %2 the total.</extracomment>
+            <translation>Sent to device: %1 of %2</translation>
+        </message>
+        <message numerus="yes">
+            <source>Files sent: %Ln · Folder: %1</source>
+            <extracomment>%Ln counts files sent, %1 is the target folder.</extracomment>
+            <translation>
+                <numerusform>Files sent: %Ln · Folder: %1</numerusform>
+                <numerusform>Files sent: %Ln · Folder: %1</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Transfer not confirmed. Check the HICS folder on the device before retrying.</source>
+            <translation>Transfer not confirmed. Check the HICS folder on the device before retrying.</translation>
+        </message>
+        <message numerus="yes">
+            <source>Send files (%Ln)</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
+            <translation>
+                <numerusform>Send files (%Ln)</numerusform>
+                <numerusform>Send files (%Ln)</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>This device does not support moving files.</source>
+            <translation>This device does not support moving files.</translation>
+        </message>
+        <message>
+            <source>The camera contents changed or the device disconnected. Reopen import to refresh the list.</source>
+            <translation>The camera contents changed or the device disconnected. Reopen import to refresh the list.</translation>
+        </message>
+        <message>
+            <source>Check the SFTP jump route in sftp-jumps.toml and its file permissions.</source>
+            <translation>Check the SFTP jump route in sftp-jumps.toml and its file permissions.</translation>
+        </message>
+        <message>
+            <source>Read-only MTP import. Moving and renaming objects on the device are unavailable.</source>
+            <translation>Read-only MTP import. Moving and renaming objects on the device are unavailable.</translation>
+        </message>
+        <message numerus="yes">
+            <source>JPEG files saved: %1 of %Ln</source>
+            <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
+            <translation>
+                <numerusform>JPEG files saved: %1 of %Ln</numerusform>
+                <numerusform>JPEG files saved: %1 of %Ln</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Import all JPEG files</source>
+            <translation>Import all JPEG files</translation>
+        </message>
+        <message>
+            <source>Checking free space…</source>
+            <translation>Checking free space…</translation>
+        </message>
+        <message>
+            <source>Cannot reach the SMB folder or its DFS target. Check the path and server availability. %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
+            <translation>Cannot reach the SMB folder or its DFS target. Check the path and server availability. %1</translation>
+        </message>
+        <message>
+            <source>Could not open this file. Check the default application for this file type.</source>
+            <translation>Could not open this file. Check the default application for this file type.</translation>
+        </message>
+        <message>
+            <source>Sent the address to the default application.</source>
+            <translation>Sent the address to the default application.</translation>
+        </message>
+        <message>
+            <source>Open in the default application</source>
+            <translation>Open in the default application</translation>
+        </message>
+        <message>
+            <source>Retry</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <source>Waiting for a connection. Retry starts this transfer from the beginning.</source>
+            <translation>Waiting for a connection. Retry starts this transfer from the beginning.</translation>
+        </message>
+        <message>
+            <source>Slow connection · No progress for 10 seconds</source>
+            <translation>Slow connection · No progress for 10 seconds</translation>
+        </message>
+        <message>
+            <source>%1/s · Time remaining: %2</source>
+            <extracomment>%1 is a formatted transfer value. Where present, %2 estimates remaining time.</extracomment>
+            <translation>%1/s · Time remaining: %2</translation>
+        </message>
+        <message>
+            <source>S3 · Folders are key prefixes. Rename by copying and deleting in versioned buckets only (up to 8 MiB).</source>
+            <translation>S3 · Folders are key prefixes. Rename by copying and deleting in versioned buckets only (up to 8 MiB).</translation>
+        </message>
+        <message>
+            <source>Non-atomic rename. The copy is verified before the source version is permanently deleted. Older versions may reappear. Tags and access rules are not copied.</source>
+            <translation>Non-atomic rename. The copy is verified before the source version is permanently deleted. Older versions may reappear. Tags and access rules are not copied.</translation>
+        </message>
+        <message>
+            <source>Copy and delete</source>
+            <translation>Copy and delete</translation>
+        </message>
+        <message>
+            <source>Rename object</source>
+            <translation>Rename object</translation>
+        </message>
+        <message>
+            <source>Object renamed.</source>
+            <translation>Object renamed.</translation>
+        </message>
+        <message>
+            <source>Rename requires a versioned object. The source was kept.</source>
+            <translation>Rename requires a versioned object. The source was kept.</translation>
+        </message>
+        <message>
+            <source>Only objects up to 8 MiB can be renamed.</source>
+            <translation>Only objects up to 8 MiB can be renamed.</translation>
+        </message>
+        <message>
+            <source>The copy could not be verified or the source changed. The source was not deleted. Check both names.</source>
+            <translation>The copy could not be verified or the source changed. The source was not deleted. Check both names.</translation>
+        </message>
+        <message>
+            <source>The copy was made. Another version is visible under the old name. Refresh the folder.</source>
+            <translation>The copy was made. Another version is visible under the old name. Refresh the folder.</translation>
+        </message>
+        <message>
+            <source>Check the WebDAV TLS profile and certificate file permissions.</source>
+            <translation>Check the WebDAV TLS profile and certificate file permissions.</translation>
+        </message>
+        <message>
+            <source>Filter by name…</source>
+            <translation>Filter by name…</translation>
+        </message>
+        <message>
+            <source>No matches</source>
+            <translation>No matches</translation>
+        </message>
+        <message>
+            <source>Cannot read network.toml. Using default providers.</source>
+            <translation>Cannot read network.toml. Using default providers.</translation>
+        </message>
+        <message>
+            <source>Import files</source>
+            <translation>Import files</translation>
+        </message>
+        <message>
+            <source>Importing file 1 of 1 · %1 of %2</source>
+            <extracomment>%1 is the transferred amount and %2 the total.</extracomment>
+            <translation>Importing file 1 of 1 · %1 of %2</translation>
+        </message>
+        <message numerus="yes">
+            <source>MTP · Read-only import · %Ln files</source>
+            <extracomment>%Ln counts importable files, excluding folders on the camera.</extracomment>
+            <translation>
+                <numerusform>MTP · Read-only import · %Ln file</numerusform>
+                <numerusform>MTP · Read-only import · %Ln files</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Camera import is unavailable. Use Open to connect through GVfs.</source>
+            <translation>Camera import is unavailable. Use Open to connect through GVfs.</translation>
+        </message>
+        <message>
+            <source>Device disconnected. Reconnect it and reopen import.</source>
+            <translation>Device disconnected. Reconnect it and reopen import.</translation>
+        </message>
+        <message>
+            <source>Read-only mount · closes after 10 minutes of inactivity</source>
+            <translation>Read-only mount · closes after 10 minutes of inactivity</translation>
+        </message>
+        <message>
+            <source>Mounted file path</source>
+            <translation>Mounted file path</translation>
+        </message>
+        <message>
+            <source>Copy path</source>
+            <translation>Copy path</translation>
+        </message>
+        <message>
+            <source>FUSE is unavailable. Check hics-fm-fuse and fusermount3, or open the file directly here.</source>
+            <translation>FUSE is unavailable. Check hics-fm-fuse and fusermount3, or open the file directly here.</translation>
+        </message>
+        <message>
+            <source>Mount read-only</source>
+            <translation>Mount read-only</translation>
+        </message>
+        <message>
+            <source>Unmount</source>
+            <translation>Unmount</translation>
+        </message>
+        <message>
+            <source>Mount</source>
+            <translation>Mount</translation>
+        </message>
+        <message>
+            <source>Refresh</source>
+            <translation>Refresh</translation>
+        </message>
+        <message>
+            <source>Waiting for the system…</source>
+            <translation>Waiting for the system…</translation>
+        </message>
+        <message>
+            <source>The operation failed. Refresh and try again.</source>
+            <translation>The operation failed. Refresh and try again.</translation>
+        </message>
+        <message>
+            <source>The request timed out. Refresh to check the result.</source>
+            <translation>The request timed out. Refresh to check the result.</translation>
+        </message>
+        <message>
+            <source>The drive changed. Refresh the list before trying again.</source>
+            <translation>The drive changed. Refresh the list before trying again.</translation>
+        </message>
+        <message>
+            <source>Permission to manage the drive was denied.</source>
+            <translation>Permission to manage the drive was denied.</translation>
+        </message>
+        <message>
+            <source>The drive is busy. Close files on it and try again.</source>
+            <translation>The drive is busy. Close files on it and try again.</translation>
+        </message>
+        <message>
+            <source>The system drive service is unavailable.</source>
+            <translation>The system drive service is unavailable.</translation>
+        </message>
+        <message>
+            <source>Could not connect. Check the address and sign in through the system.</source>
+            <translation>Could not connect. Check the address and sign in through the system.</translation>
+        </message>
+        <message>
+            <source>Connected, but the GVfs file bridge is unavailable.</source>
+            <translation>Connected, but the GVfs file bridge is unavailable.</translation>
+        </message>
+        <message>
+            <source>The GVfs provider for this protocol is unavailable.</source>
+            <translation>The GVfs provider for this protocol is unavailable.</translation>
+        </message>
+        <message>
+            <source>Enter a server address without credentials or query parameters.</source>
+            <translation>Enter a server address without credentials or query parameters.</translation>
+        </message>
+        <message>
+            <source>Connect</source>
+            <translation>Connect</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Server address without a password</source>
+            <translation>Server address without a password</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Network and drives</source>
+            <translation>Network and drives</translation>
+        </message>
+        <message>
+            <source>The drive is busy. Close files or wait, then retry. Process IDs: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
+            <translation>The drive is busy. Close files or wait, then retry. Process IDs: %1</translation>
+        </message>
+        <message>
+            <source>Server unreachable. Check the server name and network.</source>
+            <translation>Server unreachable. Check the server name and network.</translation>
+        </message>
+        <message>
+            <source>The server refused the connection. Check the service and port.</source>
+            <translation>The server refused the connection. Check the service and port.</translation>
+        </message>
+        <message>
+            <source>The remote folder was not found.</source>
+            <translation>The remote folder was not found.</translation>
+        </message>
+        <message>
+            <source>Connection cancelled.</source>
+            <translation>Connection cancelled.</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <comment>verb</comment>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>Eject</source>
+            <translation>Eject</translation>
+        </message>
+        <message>
+            <source>The drive state could not be verified. Refresh before retrying.</source>
+            <translation>The drive state could not be verified. Refresh before retrying.</translation>
+        </message>
+        <message>
+            <source>Drives and mounted shares</source>
+            <translation>Drives and mounted shares</translation>
+        </message>
+        <message>
+            <source>No drives or mounted shares found.</source>
+            <translation>No drives or mounted shares found.</translation>
+        </message>
+        <message>
+            <source>GVfs · Folder browsing only</source>
+            <translation>GVfs · Folder browsing only</translation>
+        </message>
+        <message>
+            <source>Sign in to the server</source>
+            <translation>Sign in to the server</translation>
+        </message>
+        <message>
+            <source>Domain and username</source>
+            <translation>Domain and username</translation>
+        </message>
+        <message>
+            <source>Username</source>
+            <translation>Username</translation>
+        </message>
+        <message>
+            <source>Password</source>
+            <translation>Password</translation>
+        </message>
+        <message>
+            <source>Use GVfs</source>
+            <translation>Use GVfs</translation>
+        </message>
+        <message>
+            <source>Check your username and password.</source>
+            <translation>Check your username and password.</translation>
+        </message>
+        <message>
+            <source>SSH host key unknown or changed. Verify the server in known_hosts.</source>
+            <translation>SSH host key unknown or changed. Verify the server in known_hosts.</translation>
+        </message>
+        <message>
+            <source>The server response is too large.</source>
+            <translation>The server response is too large.</translation>
+        </message>
+        <message>
+            <source>Only UTF-8 text can be previewed.</source>
+            <translation>Only UTF-8 text can be previewed.</translation>
+        </message>
+        <message>
+            <source>Back</source>
+            <translation>Back</translation>
+        </message>
+        <message>
+            <source>%1 / %2</source>
+            <extracomment>Remote list position %1 and total rows %2.</extracomment>
+            <translation>%1 / %2</translation>
+        </message>
+        <message>
+            <source>Disconnect</source>
+            <translation>Disconnect</translation>
+        </message>
+        <message>
+            <source>This folder is empty.</source>
+            <translation>This folder is empty.</translation>
+        </message>
+        <message>
+            <source>Download</source>
+            <translation>Download</translation>
+        </message>
+        <message>
+            <source>Download to %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
+            <translation>Download to %1</translation>
+        </message>
+        <message>
+            <source>That name is taken. The existing file was kept.</source>
+            <translation>That name is taken. The existing file was kept.</translation>
+        </message>
+        <message>
+            <source>Upload selection</source>
+            <translation>Upload selection</translation>
+        </message>
+        <message>
+            <source>Use keyring</source>
+            <translation>Use keyring</translation>
+        </message>
+        <message>
+            <source>The file changed. Refresh the folder and try again.</source>
+            <translation>The file changed. Refresh the folder and try again.</translation>
+        </message>
+        <message>
+            <source>Connection interrupted. Resuming download…</source>
+            <translation>Connection interrupted. Resuming download…</translation>
+        </message>
+        <message>
+            <source>Used ≈ %1</source>
+            <extracomment>%1 is a localized storage amount including the unit.</extracomment>
+            <translation>Used ≈ %1</translation>
+        </message>
+        <message>
+            <source>Available ≈ %1</source>
+            <extracomment>%1 is a localized storage amount including the unit.</extracomment>
+            <translation>Available ≈ %1</translation>
+        </message>
+        <message>
+            <source>Delete from server</source>
+            <translation>Delete from server</translation>
+        </message>
+        <message>
+            <source>Replace with selection</source>
+            <translation>Replace with selection</translation>
+        </message>
+        <message>
+            <source>Delete</source>
+            <translation>Delete</translation>
+        </message>
+        <message>
+            <source>Replace</source>
+            <translation>Replace</translation>
+        </message>
+        <message>
+            <source>Replace “%1” on the server with “%2”?</source>
+            <extracomment>%1 names the existing target, %2 the proposed replacement.</extracomment>
+            <translation>Replace “%1” on the server with “%2”?</translation>
+        </message>
+        <message>
+            <source>Delete “%1” from the server? This cannot be undone here.</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
+            <translation>Delete “%1” from the server? This cannot be undone here.</translation>
+        </message>
+        <message>
+            <source>File replaced on the server.</source>
+            <translation>File replaced on the server.</translation>
+        </message>
+        <message>
+            <source>File deleted from the server.</source>
+            <translation>File deleted from the server.</translation>
+        </message>
+        <message>
+            <source>There is not enough space on the server.</source>
+            <translation>There is not enough space on the server.</translation>
+        </message>
+        <message>
+            <source>The file is locked on the server. Close it in the other application and retry.</source>
+            <translation>The file is locked on the server. Close it in the other application and retry.</translation>
+        </message>
+        <message>
+            <source>Could not confirm cleanup. Temporary data may remain on the server.</source>
+            <translation>Could not confirm cleanup. Temporary data may remain on the server.</translation>
+        </message>
+        <message>
+            <source>Connection interrupted. Retrying upload (%1 of 5)…</source>
+            <extracomment>%1 is a one-based step in the indicated range.</extracomment>
+            <translation>Connection interrupted. Retrying upload (%1 of 5)…</translation>
+        </message>
+        <message>
+            <source>FTP adds a unique prefix to avoid overwriting a file.</source>
+            <translation>FTP adds a unique prefix to avoid overwriting a file.</translation>
+        </message>
+        <message>
+            <source>Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.</source>
+            <translation>Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.</translation>
+        </message>
+        <message>
+            <source>FTPS requires a trusted certificate and encryption for both connections.</source>
+            <translation>FTPS requires a trusted certificate and encryption for both connections.</translation>
+        </message>
+        <message>
+            <source>Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.</source>
+            <translation>Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.</translation>
+        </message>
+        <message>
+            <source>Trust for this session</source>
+            <translation>Trust for this session</translation>
+        </message>
+        <message>
+            <source>Implicit TLS</source>
+            <translation>Implicit TLS</translation>
+        </message>
+        <message>
+            <source>Check the server folder before retrying. A backup named hics-backup-… may remain.</source>
+            <translation>Check the server folder before retrying. A backup named hics-backup-… may remain.</translation>
+        </message>
+        <message>
+            <source>The connection was interrupted. The original file is back in place. Retry the replacement.</source>
+            <translation>The connection was interrupted. The original file is back in place. Retry the replacement.</translation>
+        </message>
+        <message>
+            <source>SMB writes require the smbprotocol Python package.</source>
+            <translation>SMB writes require the smbprotocol Python package.</translation>
+        </message>
+        <message>
+            <source>Interrupted replacement checked. The folder is up to date.</source>
+            <translation>Interrupted replacement checked. The folder is up to date.</translation>
+        </message>
+        <message>
+            <source>Replacement unresolved. Check the files and backups before retrying.</source>
+            <translation>Replacement unresolved. Check the files and backups before retrying.</translation>
+        </message>
+        <message>
+            <source>First SSH connection. Verify this SHA-256 fingerprint with the server owner before saving the key.</source>
+            <translation>First SSH connection. Verify this SHA-256 fingerprint with the server owner before saving the key.</translation>
+        </message>
+        <message>
+            <source>Save SSH key and connect</source>
+            <translation>Save SSH key and connect</translation>
+        </message>
+        <message>
+            <source>Mount the export in a terminal with administrator rights, then reconnect. The app does not run this command.</source>
+            <translation>Mount the export in a terminal with administrator rights, then reconnect. The app does not run this command.</translation>
+        </message>
+        <message>
+            <source>Recommended options</source>
+            <translation>Recommended options</translation>
+        </message>
+        <message>
+            <source>Copy command</source>
+            <translation>Copy command</translation>
+        </message>
+        <message>
+            <source>Choose a valid name. Check the characters, length and ending.</source>
+            <translation>Choose a valid name. Check the characters, length and ending.</translation>
+        </message>
+        <message>
+            <source>The server lost the file handle. Refresh the mount list and reopen the folder.</source>
+            <translation>The server lost the file handle. Refresh the mount list and reopen the folder.</translation>
+        </message>
+        <message>
+            <source>The file system disconnected. Remount it outside the app, then refresh the list.</source>
+            <translation>The file system disconnected. Remount it outside the app, then refresh the list.</translation>
+        </message>
+        <message>
+            <source>S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.</source>
+            <translation>S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.</translation>
+        </message>
+        <message>
+            <source>Access key ID</source>
+            <translation>Access key ID</translation>
+        </message>
+        <message>
+            <source>Secret access key</source>
+            <translation>Secret access key</translation>
+        </message>
+        <message>
+            <source>s3://server/bucket/ · HTTPS, us-east-1. Select anonymous access for public buckets.</source>
+            <translation>s3://server/bucket/ · HTTPS, us-east-1. Select anonymous access for public buckets.</translation>
+        </message>
+        <message>
+            <source>MTP support is missing. Install the GVfs MTP provider and reconnect.</source>
+            <translation>MTP support is missing. Install the GVfs MTP provider and reconnect.</translation>
+        </message>
+        <message>
+            <source>The MTP device is unavailable. Unlock it, select file transfer and refresh.</source>
+            <translation>The MTP device is unavailable. Unlock it, select file transfer and refresh.</translation>
+        </message>
+        <message>
+            <source>Save place</source>
+            <translation>Save place</translation>
+        </message>
+        <message>
+            <source>Remove place and snapshot</source>
+            <translation>Remove place and snapshot</translation>
+        </message>
+        <message>
+            <source>Last listing</source>
+            <translation>Last listing</translation>
+        </message>
+        <message>
+            <source>Offline · Saved on %1 · Read only</source>
+            <extracomment>%1 describes the cached offline snapshot.</extracomment>
+            <translation>Offline · Saved on %1 · Read only</translation>
+        </message>
+        <message>
+            <source>No saved listing. Connect to refresh it.</source>
+            <translation>No saved listing. Connect to refresh it.</translation>
+        </message>
+        <message>
+            <source>Could not update saved places.</source>
+            <translation>Could not update saved places.</translation>
+        </message>
+        <message>
+            <source>Connection unavailable. Nothing was queued.</source>
+            <translation>Connection unavailable. Nothing was queued.</translation>
+        </message>
+        <message>
+            <source>Anonymous access</source>
+            <translation>Anonymous access</translation>
+        </message>
+        <message>
+            <source>Connecting…</source>
+            <translation>Connecting…</translation>
+        </message>
+        <message>
+            <source>Select anonymous access or enter a username.</source>
+            <translation>Select anonymous access or enter a username.</translation>
+        </message>
+        <message>
+            <source>Saved listing</source>
+            <translation>Saved listing</translation>
+        </message>
+        <message>
+            <source>Close snapshot</source>
+            <translation>Close snapshot</translation>
+        </message>
+        <message>
+            <source>Signed SMB connection</source>
+            <translation>Signed SMB connection</translation>
+        </message>
+        <message numerus="yes">
+            <source>Unrecognized entries: %Ln</source>
+            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
+            <translation>
+                <numerusform>Unrecognized entries: %Ln</numerusform>
+                <numerusform>Unrecognized entries: %Ln</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>Access to the shared file was denied.</source>
+            <translation>Access to the shared file was denied.</translation>
+        </message>
+        <message>
+            <source>The Samba client is unavailable. Install the Samba Python bindings or use GVfs.</source>
+            <translation>The Samba client is unavailable. Install the Samba Python bindings or use GVfs.</translation>
+        </message>
+        <message>
+            <source>FTP upload interrupted. It cannot be resumed safely. A partial file may remain on the server.</source>
+            <translation>FTP upload interrupted. It cannot be resumed safely. A partial file may remain on the server.</translation>
+        </message>
+        <message>
+            <source>FTP sends your password and files without encryption.</source>
+            <translation>FTP sends your password and files without encryption.</translation>
+        </message>
+        <message>
+            <source>Saved password removed.</source>
+            <translation>Saved password removed.</translation>
+        </message>
+        <message>
+            <source>New name</source>
+            <translation>New name</translation>
+        </message>
+        <message>
+            <source>Make a copy</source>
+            <translation>Make a copy</translation>
+        </message>
+        <message>
+            <source>Leave the password blank to use the saved one. A new password is saved after sign-in.</source>
+            <translation>Leave the password blank to use the saved one. A new password is saved after sign-in.</translation>
+        </message>
+        <message>
+            <source>Forget password</source>
+            <translation>Forget password</translation>
+        </message>
+        <message>
+            <source>New folder</source>
+            <translation>New folder</translation>
+        </message>
+        <message>
+            <source>Created on the server.</source>
+            <translation>Created on the server.</translation>
+        </message>
+        <message>
+            <source>Transfer interrupted. A temporary file may remain on the server.</source>
+            <translation>Transfer interrupted. A temporary file may remain on the server.</translation>
+        </message>
+        <message>
+            <source>Source: %1</source>
+            <extracomment>%1 is a folder or file location. Preserve its spelling.</extracomment>
+            <translation>Source: %1</translation>
+        </message>
+        <message>
+            <source>Saved to the local folder.</source>
+            <translation>Saved to the local folder.</translation>
+        </message>
+        <message>
+            <source>SSH agent</source>
+            <translation>SSH agent</translation>
+        </message>
+        <message>
+            <source>The system keyring is unavailable. No password was saved.</source>
+            <translation>The system keyring is unavailable. No password was saved.</translation>
+        </message>
+        <message>
+            <source>Upload</source>
+            <translation>Upload</translation>
+        </message>
+        <message>
+            <source>Create</source>
+            <translation>Create</translation>
+        </message>
+        <message>
+            <source>The SSH agent has no usable key or is unavailable.</source>
+            <translation>The SSH agent has no usable key or is unavailable.</translation>
+        </message>
+        <message>
+            <source>Cannot access the local file or safely create a copy here.</source>
+            <translation>Cannot access the local file or safely create a copy here.</translation>
+        </message>
+        <message>
+            <source>No saved password for this address and username.</source>
+            <translation>No saved password for this address and username.</translation>
+        </message>
+        <message>
+            <source>Check the destination before retrying. The transfer could not be confirmed.</source>
+            <translation>Check the destination before retrying. The transfer could not be confirmed.</translation>
+        </message>
+        <message>
+            <source>Connected · Remote folder</source>
+            <translation>Connected · Remote folder</translation>
+        </message>
+        <message>
+            <source>Offline · %1</source>
+            <extracomment>%1 describes the cached offline endpoint.</extracomment>
+            <translation>Offline · %1</translation>
+        </message>
+        <message>
+            <source>%1 · %2</source>
+            <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
+            <translation>%1 · %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>ArchiveActions</name>
+        <message>
+            <source>Extract</source>
+            <translation>Extract</translation>
+        </message>
+    </context>
+    <context>
+        <name>FormatHelper</name>
+        <message>
+            <source>B</source>
+            <translation>B</translation>
+        </message>
+        <message>
+            <source>%1/s</source>
+            <extracomment>%1 is a formatted transfer value. Where present, %2 estimates remaining time.</extracomment>
+            <translation>%1/s</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::ClipboardPipeReader</name>
+        <message>
+            <source>Clipboard reading was cancelled because the data or destination changed.</source>
+            <translation>Clipboard reading was cancelled because the data or destination changed.</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::FolderModelShim</name>
+        <message>
+            <source>The selection is too large to copy as text (4 MiB limit).</source>
+            <translation>The selection is too large to copy as text (4 MiB limit).</translation>
+        </message>
+        <message>
+            <source>The selection exceeds the file clipboard limit of 4 MiB.</source>
+            <translation>The selection exceeds the file clipboard limit of 4 MiB.</translation>
+        </message>
+        <message>
+            <source>Could not prepare files for the clipboard: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
+            <translation>Could not prepare files for the clipboard: %1</translation>
+        </message>
+        <message>
+            <source>Clipboard preparation was cancelled because the clipboard changed or another copy started.</source>
+            <translation>Clipboard preparation was cancelled because the clipboard changed or another copy started.</translation>
+        </message>
+        <message>
+            <source>The clipboard counter is exhausted. Restart the application.</source>
+            <translation>The clipboard counter is exhausted. Restart the application.</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::PortalClient</name>
+        <message>
+            <source>Opening the file timed out</source>
+            <translation>Opening the file timed out</translation>
+        </message>
+        <message>
+            <source>The request counter is exhausted</source>
+            <translation>The request counter is exhausted</translation>
+        </message>
+        <message>
+            <source>Could not open the file in the application</source>
+            <translation>Could not open the file in the application</translation>
+        </message>
+        <message>
+            <source>Could not transfer the file descriptor</source>
+            <translation>Could not transfer the file descriptor</translation>
+        </message>
+        <message>
+            <source>Could not subscribe to the file opening service response</source>
+            <translation>Could not subscribe to the file opening service response</translation>
+        </message>
+        <message>
+            <source>Could not check whether application selection is supported</source>
+            <translation>Could not check whether application selection is supported</translation>
+        </message>
+        <message>
+            <source>The service does not support application selection</source>
+            <translation>The service does not support application selection</translation>
+        </message>
+        <message>
+            <source>The file opening service returned an invalid request ID</source>
+            <translation>The file opening service returned an invalid request ID</translation>
+        </message>
+        <message>
+            <source>The file opening service stopped</source>
+            <translation>The file opening service stopped</translation>
+        </message>
+        <message>
+            <source>The file opening service is unavailable</source>
+            <translation>The file opening service is unavailable</translation>
+        </message>
+        <message>
+            <source>File opening service: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
+            <translation>File opening service: %1</translation>
+        </message>
+    </context>
+    <context>
+        <name>hics::WaylandClipboardReader</name>
+        <message>
+            <source>External file paste requires a runtime with native clipboard support.</source>
+            <translation>External file paste requires a runtime with native clipboard support.</translation>
+        </message>
+        <message>
+            <source>The clipboard is empty or has changed.</source>
+            <translation>The clipboard is empty or has changed.</translation>
+        </message>
+        <message>
+            <source>Focus the window and try pasting again.</source>
+            <translation>Focus the window and try pasting again.</translation>
+        </message>
+        <message>
+            <source>The clipboard source timed out.</source>
+            <translation>The clipboard source timed out.</translation>
+        </message>
+        <message>
+            <source>Could not request the current clipboard contents.</source>
+            <translation>Could not request the current clipboard contents.</translation>
+        </message>
+        <message>
+            <source>Could not start reading the clipboard.</source>
+            <translation>Could not start reading the clipboard.</translation>
+        </message>
+        <message>
+            <source>Could not create the clipboard pipe.</source>
+            <translation>Could not create the clipboard pipe.</translation>
+        </message>
+        <message>
+            <source>The clipboard request was cancelled or the source did not respond.</source>
+            <translation>The clipboard request was cancelled or the source did not respond.</translation>
+        </message>
+        <message>
+            <source>Waiting for clipboard data was cancelled.</source>
+            <translation>Waiting for clipboard data was cancelled.</translation>
+        </message>
+        <message>
+            <source>Waiting for the copy was cancelled.</source>
+            <translation>Waiting for the copy was cancelled.</translation>
+        </message>
+        <message>
+            <source>The clipboard was not ready after 5 seconds. Try pasting again.</source>
+            <translation>The clipboard was not ready after 5 seconds. Try pasting again.</translation>
+        </message>
+        <message>
+            <source>The Wayland file clipboard is unavailable. Focus the window and try pasting again.</source>
+            <translation>The Wayland file clipboard is unavailable. Focus the window and try pasting again.</translation>
+        </message>
+        <message>
+            <source>Clipboard reading was cancelled because the data or destination changed.</source>
+            <translation>Clipboard reading was cancelled because the data or destination changed.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CommandPalette</name>
+        <message>
+            <source>Search commands</source>
+            <translation>Search commands</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>No commands found. Try other words.</source>
+            <translation>No commands found. Try other words.</translation>
+        </message>
+        <message>
+            <source>Search keyboard shortcuts</source>
+            <translation>Search keyboard shortcuts</translation>
+        </message>
+        <message>
+            <source>@ Filter   / Search   ~/ Folder</source>
+            <translation>@ Filter   / Search   ~/ Folder</translation>
+        </message>
+        <message>
+            <source>Recent commands</source>
+            <translation>Recent commands</translation>
+        </message>
+        <message>
+            <source>All commands</source>
+            <translation>All commands</translation>
+        </message>
+    </context>
+    <context>
+        <name>BlobMembraneFixture</name>
+        <message>
+            <source>SDF membrane</source>
+            <translation>SDF membrane</translation>
+        </message>
+        <message>
+            <source>Fallback surface</source>
+            <translation>Fallback surface</translation>
+        </message>
+        <message numerus="yes">
+            <source>%n shapes merged</source>
+            <extracomment>%n counts shapes combined in the membrane rendering demo.</extracomment>
+            <translation>
+                <numerusform>%n shape merged</numerusform>
+                <numerusform>%n shapes merged</numerusform>
+            </translation>
+        </message>
+    </context>
+    <context>
         <name>BatchRenameDialog</name>
         <message>
             <source>Undo move</source>
@@ -3844,6 +5124,7 @@ Details: %2</translation>
         </message>
         <message>
             <source>Undoing changes — %1%</source>
+            <extracomment>%1 is a percentage without the percent sign.</extracomment>
             <translation>Undoing changes — %1%</translation>
         </message>
         <message>
@@ -3888,6 +5169,7 @@ Details: %2</translation>
         </message>
         <message>
             <source>Could not save or load rename presets: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Could not save or load rename presets: %1</translation>
         </message>
         <message>
@@ -4012,6 +5294,7 @@ Details: %2</translation>
         </message>
         <message numerus="yes">
             <source>%Ln items · %1 unchanged · %2 conflicts</source>
+            <extracomment>%Ln counts all rename candidates, %1 unchanged names and %2 conflicts.</extracomment>
             <translation>
                 <numerusform>%Ln item · %1 unchanged · Conflicts: %2</numerusform>
                 <numerusform>%Ln items · %1 unchanged · Conflicts: %2</numerusform>
@@ -4027,6 +5310,7 @@ Details: %2</translation>
         </message>
         <message>
             <source>Cannot rename this item: %1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
             <translation>Cannot rename this item: %1</translation>
         </message>
         <message>
@@ -4039,6 +5323,7 @@ Details: %2</translation>
         </message>
         <message numerus="yes">
             <source>Page %1 of %Ln</source>
+            <extracomment>%1 is the page number. %Ln counts pages unless %2 gives the page count, then it counts entries.</extracomment>
             <translation>
                 <numerusform>Page %1 of %Ln</numerusform>
                 <numerusform>Page %1 of %Ln</numerusform>
@@ -4070,6 +5355,7 @@ Details: %2</translation>
         </message>
         <message>
             <source>Letter case (%1)</source>
+            <extracomment>%1 is the locale used for case conversion.</extracomment>
             <translation>Letter case (%1)</translation>
         </message>
         <message>
@@ -4108,1162 +5394,10 @@ Details: %2</translation>
             <source>A name cannot contain a slash or NUL.</source>
             <translation>A name cannot contain a slash or NUL.</translation>
         </message>
-    </context>
-    <context>
-        <name>BatchUndoBar</name>
         <message>
-            <source>Undo move</source>
-            <translation>Undo move</translation>
-        </message>
-        <message>
-            <source>Item moved.</source>
-            <translation>Item moved.</translation>
-        </message>
-        <message>
-            <source>Restoring names after interruption…</source>
-            <translation>Restoring names after interruption…</translation>
-        </message>
-        <message>
-            <source>Verifying changes…</source>
-            <translation>Verifying changes…</translation>
-        </message>
-        <message>
-            <source>Undoing changes — %1%</source>
-            <translation>Undoing changes — %1%</translation>
-        </message>
-        <message>
-            <source>Stopping undo…</source>
-            <translation>Stopping undo…</translation>
-        </message>
-        <message>
-            <source>Stop undo</source>
-            <translation>Stop undo</translation>
-        </message>
-        <message>
-            <source>Dismiss</source>
-            <translation>Dismiss</translation>
-        </message>
-        <message>
-            <source>Undo all renames</source>
-            <translation>Undo all renames</translation>
-        </message>
-        <message>
-            <source>Items renamed.</source>
-            <translation>Items renamed.</translation>
-        </message>
-    </context>
-    <context>
-        <name>FolderPlaceholder</name>
-        <message>
-            <source>Search home folder</source>
-            <translation>Search home folder</translation>
-        </message>
-        <message>
-            <source>Properties</source>
-            <translation>Properties</translation>
-        </message>
-        <message>
-            <source>The folder did not respond in time. Retry or go to the parent folder.</source>
-            <translation>The folder did not respond in time. Retry or go to the parent folder.</translation>
-        </message>
-        <message>
-            <source>The server lost the file handle. Reopen the folder.</source>
-            <translation>The server lost the file handle. Reopen the folder.</translation>
-        </message>
-        <message>
-            <source>The file system disconnected. Remount it and retry.</source>
-            <translation>The file system disconnected. Remount it and retry.</translation>
-        </message>
-        <message>
-            <source>This folder no longer exists.</source>
-            <translation>This folder no longer exists.</translation>
-        </message>
-        <message>
-            <source>Access denied to this folder.</source>
-            <translation>Access denied to this folder.</translation>
-        </message>
-        <message>
-            <source>No matches for “%1”</source>
-            <translation>No matches for “%1”</translation>
-        </message>
-        <message>
-            <source>All items are hidden</source>
-            <translation>All items are hidden</translation>
-        </message>
-        <message>
-            <source>Empty folder</source>
-            <translation>Empty folder</translation>
-        </message>
-        <message>
-            <source>Go to parent folder</source>
-            <translation>Go to parent folder</translation>
-        </message>
-        <message>
-            <source>Retry</source>
-            <translation>Retry</translation>
-        </message>
-        <message>
-            <source>Clear filter</source>
-            <translation>Clear filter</translation>
-        </message>
-        <message>
-            <source>Show hidden files</source>
-            <translation>Show hidden files</translation>
-        </message>
-        <message>
-            <source>Create folder</source>
-            <translation>Create folder</translation>
-        </message>
-        <message>
-            <source>Paste</source>
-            <translation>Paste</translation>
-        </message>
-    </context>
-    <context>
-        <name>SearchDialog</name>
-        <message>
-            <source>Searching by name without the index. Results may be incomplete.</source>
-            <translation>Searching by name without the index. Results may be incomplete.</translation>
-        </message>
-        <message numerus="yes">
-            <source>Search incomplete. Access denied for %Ln items.</source>
-            <translation>
-                <numerusform>Search incomplete. Access denied for %Ln item.</numerusform>
-                <numerusform>Search incomplete. Access denied for %Ln items.</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>Recent files</source>
-            <translation>Recent files</translation>
-        </message>
-        <message>
-            <source>Some recent entries could not be displayed.</source>
-            <translation>Some recent entries could not be displayed.</translation>
-        </message>
-        <message>
-            <source>This file is unavailable.</source>
-            <translation>This file is unavailable.</translation>
-        </message>
-        <message>
-            <source>Loading…</source>
-            <translation>Loading…</translation>
-        </message>
-        <message>
-            <source>No recent files.</source>
-            <translation>No recent files.</translation>
-        </message>
-        <message>
-            <source>Search without the index</source>
-            <translation>Search without the index</translation>
-        </message>
-        <message>
-            <source>Try again</source>
-            <translation>Try again</translation>
-        </message>
-        <message>
-            <source>No matches in the index.</source>
-            <translation>No matches in the index.</translation>
-        </message>
-        <message>
-            <source>No matching files.</source>
-            <translation>No matching files.</translation>
-        </message>
-        <message>
-            <source>Index unavailable. Showing results from a folder scan.</source>
-            <translation>Index unavailable. Showing results from a folder scan.</translation>
-        </message>
-        <message>
-            <source>Index</source>
-            <translation>Index</translation>
-        </message>
-        <message>
-            <source>Folder scan</source>
-            <translation>Folder scan</translation>
-        </message>
-        <message>
-            <source>Indexing is off. The old index could not be deleted.</source>
-            <translation>Indexing is off. The old index could not be deleted.</translation>
-        </message>
-        <message>
-            <source>Search is unavailable.</source>
-            <translation>Search is unavailable.</translation>
-        </message>
-        <message>
-            <source>%1 · Show in folder</source>
-            <translation>%1 · Show in folder</translation>
-        </message>
-        <message>
-            <source>Searching the index…</source>
-            <translation>Searching the index…</translation>
-        </message>
-        <message>
-            <source>Searching folders…</source>
-            <translation>Searching folders…</translation>
-        </message>
-        <message>
-            <source>Without index</source>
-            <translation>Without index</translation>
-        </message>
-        <message>
-            <source>Home folder</source>
-            <translation>Home folder</translation>
-        </message>
-        <message>
-            <source>This folder and subfolders</source>
-            <translation>This folder and subfolders</translation>
-        </message>
-        <message>
-            <source>Search by name</source>
-            <translation>Search by name</translation>
-        </message>
-        <message>
-            <source>Close</source>
-            <translation>Close</translation>
-        </message>
-        <message>
-            <source>Find files</source>
-            <translation>Find files</translation>
-        </message>
-        <message>
-            <source>This folder is excluded from search.</source>
-            <translation>This folder is excluded from search.</translation>
-        </message>
-        <message numerus="yes">
-            <source>Search limit reached. Checked %Ln entries, found %1, errors: %2.</source>
-            <translation>
-                <numerusform>Search limit reached. Checked %Ln entry, found %1, errors: %2.</numerusform>
-                <numerusform>Search limit reached. Checked %Ln entries, found %1, errors: %2.</numerusform>
-            </translation>
-        </message>
-        <message numerus="yes">
-            <source>Search incomplete. Checked %Ln entries, errors: %1.</source>
-            <translation>
-                <numerusform>Search incomplete. Checked %Ln entry, errors: %1.</numerusform>
-                <numerusform>Search incomplete. Checked %Ln entries, errors: %1.</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>Delete index</source>
-            <translation>Delete index</translation>
-        </message>
-        <message>
-            <source>Search for words in files</source>
-            <translation>Search for words in files</translation>
-        </message>
-        <message>
-            <source>File contents</source>
-            <translation>File contents</translation>
-        </message>
-        <message>
-            <source>Index deleted.</source>
-            <translation>Index deleted.</translation>
-        </message>
-        <message>
-            <source>Text, PDF and office documents up to 8 MiB. The index stays on this device.</source>
-            <translation>Text, PDF and office documents up to 8 MiB. The index stays on this device.</translation>
-        </message>
-        <message>
-            <source>Enable indexing in settings to search file contents.</source>
-            <translation>Enable indexing in settings to search file contents.</translation>
-        </message>
-    </context>
-    <context>
-        <name>StorageDialog</name>
-        <message>
-            <source>Renamed. Previous file: %1</source>
-            <translation>Renamed. Previous file: %1</translation>
-        </message>
-        <message>
-            <source>Rename not confirmed. Refresh and check both names and the HICS-backup file.</source>
-            <translation>Rename not confirmed. Refresh and check both names and the HICS-backup file.</translation>
-        </message>
-        <message>
-            <source>Replace “%1” with “%2”? Without atomic rename, the target may temporarily disappear. Its previous contents will stay in an HICS-backup file.</source>
-            <translation>Replace “%1” with “%2”? Without atomic rename, the target may temporarily disappear. Its previous contents will stay in an HICS-backup file.</translation>
-        </message>
-        <message>
-            <source>Sent to device: %1 of %2</source>
-            <translation>Sent to device: %1 of %2</translation>
-        </message>
-        <message numerus="yes">
-            <source>Files sent: %Ln · Folder: %1</source>
-            <translation>
-                <numerusform>Files sent: %Ln · Folder: %1</numerusform>
-                <numerusform>Files sent: %Ln · Folder: %1</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>Transfer not confirmed. Check the HICS folder on the device before retrying.</source>
-            <translation>Transfer not confirmed. Check the HICS folder on the device before retrying.</translation>
-        </message>
-        <message numerus="yes">
-            <source>Send files (%Ln)</source>
-            <translation>
-                <numerusform>Send files (%Ln)</numerusform>
-                <numerusform>Send files (%Ln)</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>This device does not support moving files.</source>
-            <translation>This device does not support moving files.</translation>
-        </message>
-        <message>
-            <source>The camera contents changed or the device disconnected. Reopen import to refresh the list.</source>
-            <translation>The camera contents changed or the device disconnected. Reopen import to refresh the list.</translation>
-        </message>
-        <message>
-            <source>Check the SFTP jump route in sftp-jumps.toml and its file permissions.</source>
-            <translation>Check the SFTP jump route in sftp-jumps.toml and its file permissions.</translation>
-        </message>
-        <message>
-            <source>Read-only MTP import. Moving and renaming objects on the device are unavailable.</source>
-            <translation>Read-only MTP import. Moving and renaming objects on the device are unavailable.</translation>
-        </message>
-        <message numerus="yes">
-            <source>JPEG files saved: %1 of %Ln</source>
-            <translation>
-                <numerusform>JPEG files saved: %1 of %Ln</numerusform>
-                <numerusform>JPEG files saved: %1 of %Ln</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>Import all JPEG files</source>
-            <translation>Import all JPEG files</translation>
-        </message>
-        <message>
-            <source>Checking free space…</source>
-            <translation>Checking free space…</translation>
-        </message>
-        <message>
-            <source>Cannot reach the SMB folder or its DFS target. Check the path and server availability. %1</source>
-            <translation>Cannot reach the SMB folder or its DFS target. Check the path and server availability. %1</translation>
-        </message>
-        <message>
-            <source>Could not open this file. Check the default application for this file type.</source>
-            <translation>Could not open this file. Check the default application for this file type.</translation>
-        </message>
-        <message>
-            <source>Sent the address to the default application.</source>
-            <translation>Sent the address to the default application.</translation>
-        </message>
-        <message>
-            <source>Open in the default application</source>
-            <translation>Open in the default application</translation>
-        </message>
-        <message>
-            <source>Retry</source>
-            <translation>Retry</translation>
-        </message>
-        <message>
-            <source>Waiting for a connection. Retry starts this transfer from the beginning.</source>
-            <translation>Waiting for a connection. Retry starts this transfer from the beginning.</translation>
-        </message>
-        <message>
-            <source>Slow connection · No progress for 10 seconds</source>
-            <translation>Slow connection · No progress for 10 seconds</translation>
-        </message>
-        <message>
-            <source>%1/s · Time remaining: %2</source>
-            <translation>%1/s · Time remaining: %2</translation>
-        </message>
-        <message>
-            <source>S3 · Folders are key prefixes. Rename by copying and deleting in versioned buckets only (up to 8 MiB).</source>
-            <translation>S3 · Folders are key prefixes. Rename by copying and deleting in versioned buckets only (up to 8 MiB).</translation>
-        </message>
-        <message>
-            <source>Non-atomic rename. The copy is verified before the source version is permanently deleted. Older versions may reappear. Tags and access rules are not copied.</source>
-            <translation>Non-atomic rename. The copy is verified before the source version is permanently deleted. Older versions may reappear. Tags and access rules are not copied.</translation>
-        </message>
-        <message>
-            <source>Copy and delete</source>
-            <translation>Copy and delete</translation>
-        </message>
-        <message>
-            <source>Rename object</source>
-            <translation>Rename object</translation>
-        </message>
-        <message>
-            <source>Object renamed.</source>
-            <translation>Object renamed.</translation>
-        </message>
-        <message>
-            <source>Rename requires a versioned object. The source was kept.</source>
-            <translation>Rename requires a versioned object. The source was kept.</translation>
-        </message>
-        <message>
-            <source>Only objects up to 8 MiB can be renamed.</source>
-            <translation>Only objects up to 8 MiB can be renamed.</translation>
-        </message>
-        <message>
-            <source>The copy could not be verified or the source changed. The source was not deleted. Check both names.</source>
-            <translation>The copy could not be verified or the source changed. The source was not deleted. Check both names.</translation>
-        </message>
-        <message>
-            <source>The copy was made. Another version is visible under the old name. Refresh the folder.</source>
-            <translation>The copy was made. Another version is visible under the old name. Refresh the folder.</translation>
-        </message>
-        <message>
-            <source>Check the WebDAV TLS profile and certificate file permissions.</source>
-            <translation>Check the WebDAV TLS profile and certificate file permissions.</translation>
-        </message>
-        <message>
-            <source>Filter by name…</source>
-            <translation>Filter by name…</translation>
-        </message>
-        <message>
-            <source>No matches</source>
-            <translation>No matches</translation>
-        </message>
-        <message>
-            <source>Cannot read network.toml. Using default providers.</source>
-            <translation>Cannot read network.toml. Using default providers.</translation>
-        </message>
-        <message>
-            <source>Import files</source>
-            <translation>Import files</translation>
-        </message>
-        <message>
-            <source>Importing file 1 of 1 · %1 of %2</source>
-            <translation>Importing file 1 of 1 · %1 of %2</translation>
-        </message>
-        <message numerus="yes">
-            <source>MTP · Read-only import · %Ln files</source>
-            <translation>
-                <numerusform>MTP · Read-only import · %Ln file</numerusform>
-                <numerusform>MTP · Read-only import · %Ln files</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>Camera import is unavailable. Use Open to connect through GVfs.</source>
-            <translation>Camera import is unavailable. Use Open to connect through GVfs.</translation>
-        </message>
-        <message>
-            <source>Device disconnected. Reconnect it and reopen import.</source>
-            <translation>Device disconnected. Reconnect it and reopen import.</translation>
-        </message>
-        <message>
-            <source>Read-only mount · closes after 10 minutes of inactivity</source>
-            <translation>Read-only mount · closes after 10 minutes of inactivity</translation>
-        </message>
-        <message>
-            <source>Mounted file path</source>
-            <translation>Mounted file path</translation>
-        </message>
-        <message>
-            <source>Copy path</source>
-            <translation>Copy path</translation>
-        </message>
-        <message>
-            <source>FUSE is unavailable. Check hics-fm-fuse and fusermount3, or open the file directly here.</source>
-            <translation>FUSE is unavailable. Check hics-fm-fuse and fusermount3, or open the file directly here.</translation>
-        </message>
-        <message>
-            <source>Mount read-only</source>
-            <translation>Mount read-only</translation>
-        </message>
-        <message>
-            <source>Unmount</source>
-            <translation>Unmount</translation>
-        </message>
-        <message>
-            <source>Mount</source>
-            <translation>Mount</translation>
-        </message>
-        <message>
-            <source>Open</source>
-            <translation>Open</translation>
-        </message>
-        <message>
-            <source>Refresh</source>
-            <translation>Refresh</translation>
-        </message>
-        <message>
-            <source>Waiting for the system…</source>
-            <translation>Waiting for the system…</translation>
-        </message>
-        <message>
-            <source>The operation failed. Refresh and try again.</source>
-            <translation>The operation failed. Refresh and try again.</translation>
-        </message>
-        <message>
-            <source>The request timed out. Refresh to check the result.</source>
-            <translation>The request timed out. Refresh to check the result.</translation>
-        </message>
-        <message>
-            <source>The drive changed. Refresh the list before trying again.</source>
-            <translation>The drive changed. Refresh the list before trying again.</translation>
-        </message>
-        <message>
-            <source>Permission to manage the drive was denied.</source>
-            <translation>Permission to manage the drive was denied.</translation>
-        </message>
-        <message>
-            <source>The drive is busy. Close files on it and try again.</source>
-            <translation>The drive is busy. Close files on it and try again.</translation>
-        </message>
-        <message>
-            <source>The system drive service is unavailable.</source>
-            <translation>The system drive service is unavailable.</translation>
-        </message>
-        <message>
-            <source>Could not connect. Check the address and sign in through the system.</source>
-            <translation>Could not connect. Check the address and sign in through the system.</translation>
-        </message>
-        <message>
-            <source>Connected, but the GVfs file bridge is unavailable.</source>
-            <translation>Connected, but the GVfs file bridge is unavailable.</translation>
-        </message>
-        <message>
-            <source>The GVfs provider for this protocol is unavailable.</source>
-            <translation>The GVfs provider for this protocol is unavailable.</translation>
-        </message>
-        <message>
-            <source>Enter a server address without credentials or query parameters.</source>
-            <translation>Enter a server address without credentials or query parameters.</translation>
-        </message>
-        <message>
-            <source>Connect</source>
-            <translation>Connect</translation>
-        </message>
-        <message>
-            <source>Cancel</source>
-            <translation>Cancel</translation>
-        </message>
-        <message>
-            <source>Server address without a password</source>
-            <translation>Server address without a password</translation>
-        </message>
-        <message>
-            <source>Close</source>
-            <translation>Close</translation>
-        </message>
-        <message>
-            <source>Network and drives</source>
-            <translation>Network and drives</translation>
-        </message>
-        <message>
-            <source>The drive is busy. Close files or wait, then retry. Process IDs: %1</source>
-            <translation>The drive is busy. Close files or wait, then retry. Process IDs: %1</translation>
-        </message>
-        <message>
-            <source>Server unreachable. Check the server name and network.</source>
-            <translation>Server unreachable. Check the server name and network.</translation>
-        </message>
-        <message>
-            <source>The server refused the connection. Check the service and port.</source>
-            <translation>The server refused the connection. Check the service and port.</translation>
-        </message>
-        <message>
-            <source>The remote folder was not found.</source>
-            <translation>The remote folder was not found.</translation>
-        </message>
-        <message>
-            <source>Connection cancelled.</source>
-            <translation>Connection cancelled.</translation>
-        </message>
-        <message>
-            <source>Eject</source>
-            <translation>Eject</translation>
-        </message>
-        <message>
-            <source>The drive state could not be verified. Refresh before retrying.</source>
-            <translation>The drive state could not be verified. Refresh before retrying.</translation>
-        </message>
-        <message>
-            <source>Drives and mounted shares</source>
-            <translation>Drives and mounted shares</translation>
-        </message>
-        <message>
-            <source>No drives or mounted shares found.</source>
-            <translation>No drives or mounted shares found.</translation>
-        </message>
-        <message>
-            <source>GVfs · Folder browsing only</source>
-            <translation>GVfs · Folder browsing only</translation>
-        </message>
-        <message>
-            <source>Sign in to the server</source>
-            <translation>Sign in to the server</translation>
-        </message>
-        <message>
-            <source>Domain and username</source>
-            <translation>Domain and username</translation>
-        </message>
-        <message>
-            <source>Username</source>
-            <translation>Username</translation>
-        </message>
-        <message>
-            <source>Password</source>
-            <translation>Password</translation>
-        </message>
-        <message>
-            <source>Use GVfs</source>
-            <translation>Use GVfs</translation>
-        </message>
-        <message>
-            <source>Check your username and password.</source>
-            <translation>Check your username and password.</translation>
-        </message>
-        <message>
-            <source>SSH host key unknown or changed. Verify the server in known_hosts.</source>
-            <translation>SSH host key unknown or changed. Verify the server in known_hosts.</translation>
-        </message>
-        <message>
-            <source>The server response is too large.</source>
-            <translation>The server response is too large.</translation>
-        </message>
-        <message>
-            <source>Only UTF-8 text can be previewed.</source>
-            <translation>Only UTF-8 text can be previewed.</translation>
-        </message>
-        <message>
-            <source>Back</source>
-            <translation>Back</translation>
-        </message>
-        <message>
-            <source>Disconnect</source>
-            <translation>Disconnect</translation>
-        </message>
-        <message>
-            <source>This folder is empty.</source>
-            <translation>This folder is empty.</translation>
-        </message>
-        <message>
-            <source>Download</source>
-            <translation>Download</translation>
-        </message>
-        <message>
-            <source>Download to %1</source>
-            <translation>Download to %1</translation>
-        </message>
-        <message>
-            <source>That name is taken. The existing file was kept.</source>
-            <translation>That name is taken. The existing file was kept.</translation>
-        </message>
-        <message>
-            <source>Upload selection</source>
-            <translation>Upload selection</translation>
-        </message>
-        <message>
-            <source>Use keyring</source>
-            <translation>Use keyring</translation>
-        </message>
-        <message>
-            <source>The file changed. Refresh the folder and try again.</source>
-            <translation>The file changed. Refresh the folder and try again.</translation>
-        </message>
-        <message>
-            <source>Connection interrupted. Resuming download…</source>
-            <translation>Connection interrupted. Resuming download…</translation>
-        </message>
-        <message>
-            <source>Used ≈ %1</source>
-            <translation>Used ≈ %1</translation>
-        </message>
-        <message>
-            <source>Available ≈ %1</source>
-            <translation>Available ≈ %1</translation>
-        </message>
-        <message>
-            <source>Delete from server</source>
-            <translation>Delete from server</translation>
-        </message>
-        <message>
-            <source>Replace with selection</source>
-            <translation>Replace with selection</translation>
-        </message>
-        <message>
-            <source>Delete</source>
-            <translation>Delete</translation>
-        </message>
-        <message>
-            <source>Replace</source>
-            <translation>Replace</translation>
-        </message>
-        <message>
-            <source>Replace “%1” on the server with “%2”?</source>
-            <translation>Replace “%1” on the server with “%2”?</translation>
-        </message>
-        <message>
-            <source>Delete “%1” from the server? This cannot be undone here.</source>
-            <translation>Delete “%1” from the server? This cannot be undone here.</translation>
-        </message>
-        <message>
-            <source>File replaced on the server.</source>
-            <translation>File replaced on the server.</translation>
-        </message>
-        <message>
-            <source>File deleted from the server.</source>
-            <translation>File deleted from the server.</translation>
-        </message>
-        <message>
-            <source>There is not enough space on the server.</source>
-            <translation>There is not enough space on the server.</translation>
-        </message>
-        <message>
-            <source>The file is locked on the server. Close it in the other application and retry.</source>
-            <translation>The file is locked on the server. Close it in the other application and retry.</translation>
-        </message>
-        <message>
-            <source>Could not confirm cleanup. Temporary data may remain on the server.</source>
-            <translation>Could not confirm cleanup. Temporary data may remain on the server.</translation>
-        </message>
-        <message>
-            <source>Connection interrupted. Retrying upload (%1 of 5)…</source>
-            <translation>Connection interrupted. Retrying upload (%1 of 5)…</translation>
-        </message>
-        <message>
-            <source>FTP adds a unique prefix to avoid overwriting a file.</source>
-            <translation>FTP adds a unique prefix to avoid overwriting a file.</translation>
-        </message>
-        <message>
-            <source>Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.</source>
-            <translation>Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.</translation>
-        </message>
-        <message>
-            <source>FTPS requires a trusted certificate and encryption for both connections.</source>
-            <translation>FTPS requires a trusted certificate and encryption for both connections.</translation>
-        </message>
-        <message>
-            <source>Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.</source>
-            <translation>Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.</translation>
-        </message>
-        <message>
-            <source>Trust for this session</source>
-            <translation>Trust for this session</translation>
-        </message>
-        <message>
-            <source>Implicit TLS</source>
-            <translation>Implicit TLS</translation>
-        </message>
-        <message>
-            <source>Check the server folder before retrying. A backup named hics-backup-… may remain.</source>
-            <translation>Check the server folder before retrying. A backup named hics-backup-… may remain.</translation>
-        </message>
-        <message>
-            <source>The connection was interrupted. The original file is back in place. Retry the replacement.</source>
-            <translation>The connection was interrupted. The original file is back in place. Retry the replacement.</translation>
-        </message>
-        <message>
-            <source>SMB writes require the smbprotocol Python package.</source>
-            <translation>SMB writes require the smbprotocol Python package.</translation>
-        </message>
-        <message>
-            <source>Interrupted replacement checked. The folder is up to date.</source>
-            <translation>Interrupted replacement checked. The folder is up to date.</translation>
-        </message>
-        <message>
-            <source>Replacement unresolved. Check the files and backups before retrying.</source>
-            <translation>Replacement unresolved. Check the files and backups before retrying.</translation>
-        </message>
-        <message>
-            <source>First SSH connection. Verify this SHA-256 fingerprint with the server owner before saving the key.</source>
-            <translation>First SSH connection. Verify this SHA-256 fingerprint with the server owner before saving the key.</translation>
-        </message>
-        <message>
-            <source>Save SSH key and connect</source>
-            <translation>Save SSH key and connect</translation>
-        </message>
-        <message>
-            <source>Mount the export in a terminal with administrator rights, then reconnect. The app does not run this command.</source>
-            <translation>Mount the export in a terminal with administrator rights, then reconnect. The app does not run this command.</translation>
-        </message>
-        <message>
-            <source>Recommended options</source>
-            <translation>Recommended options</translation>
-        </message>
-        <message>
-            <source>Copy command</source>
-            <translation>Copy command</translation>
-        </message>
-        <message>
-            <source>Choose a valid name. Check the characters, length and ending.</source>
-            <translation>Choose a valid name. Check the characters, length and ending.</translation>
-        </message>
-        <message>
-            <source>The server lost the file handle. Refresh the mount list and reopen the folder.</source>
-            <translation>The server lost the file handle. Refresh the mount list and reopen the folder.</translation>
-        </message>
-        <message>
-            <source>The file system disconnected. Remount it outside the app, then refresh the list.</source>
-            <translation>The file system disconnected. Remount it outside the app, then refresh the list.</translation>
-        </message>
-        <message>
-            <source>S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.</source>
-            <translation>S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.</translation>
-        </message>
-        <message>
-            <source>Access key ID</source>
-            <translation>Access key ID</translation>
-        </message>
-        <message>
-            <source>Secret access key</source>
-            <translation>Secret access key</translation>
-        </message>
-        <message>
-            <source>s3://server/bucket/ · HTTPS, us-east-1. Select anonymous access for public buckets.</source>
-            <translation>s3://server/bucket/ · HTTPS, us-east-1. Select anonymous access for public buckets.</translation>
-        </message>
-        <message>
-            <source>MTP support is missing. Install the GVfs MTP provider and reconnect.</source>
-            <translation>MTP support is missing. Install the GVfs MTP provider and reconnect.</translation>
-        </message>
-        <message>
-            <source>The MTP device is unavailable. Unlock it, select file transfer and refresh.</source>
-            <translation>The MTP device is unavailable. Unlock it, select file transfer and refresh.</translation>
-        </message>
-        <message>
-            <source>Save place</source>
-            <translation>Save place</translation>
-        </message>
-        <message>
-            <source>Remove place and snapshot</source>
-            <translation>Remove place and snapshot</translation>
-        </message>
-        <message>
-            <source>Last listing</source>
-            <translation>Last listing</translation>
-        </message>
-        <message>
-            <source>Offline · Saved on %1 · Read only</source>
-            <translation>Offline · Saved on %1 · Read only</translation>
-        </message>
-        <message>
-            <source>No saved listing. Connect to refresh it.</source>
-            <translation>No saved listing. Connect to refresh it.</translation>
-        </message>
-        <message>
-            <source>Could not update saved places.</source>
-            <translation>Could not update saved places.</translation>
-        </message>
-        <message>
-            <source>Connection unavailable. Nothing was queued.</source>
-            <translation>Connection unavailable. Nothing was queued.</translation>
-        </message>
-        <message>
-            <source>Anonymous access</source>
-            <translation>Anonymous access</translation>
-        </message>
-        <message>
-            <source>Connecting…</source>
-            <translation>Connecting…</translation>
-        </message>
-        <message>
-            <source>Offline</source>
-            <translation>Offline</translation>
-        </message>
-        <message>
-            <source>Connected</source>
-            <translation>Connected</translation>
-        </message>
-        <message>
-            <source>Select anonymous access or enter a username.</source>
-            <translation>Select anonymous access or enter a username.</translation>
-        </message>
-        <message>
-            <source>Saved listing</source>
-            <translation>Saved listing</translation>
-        </message>
-        <message>
-            <source>Close snapshot</source>
-            <translation>Close snapshot</translation>
-        </message>
-        <message>
-            <source>Signed SMB connection</source>
-            <translation>Signed SMB connection</translation>
-        </message>
-        <message numerus="yes">
-            <source>Unrecognized entries: %Ln</source>
-            <translation>
-                <numerusform>Unrecognized entries: %Ln</numerusform>
-                <numerusform>Unrecognized entries: %Ln</numerusform>
-            </translation>
-        </message>
-        <message>
-            <source>Access to the shared file was denied.</source>
-            <translation>Access to the shared file was denied.</translation>
-        </message>
-        <message>
-            <source>The Samba client is unavailable. Install the Samba Python bindings or use GVfs.</source>
-            <translation>The Samba client is unavailable. Install the Samba Python bindings or use GVfs.</translation>
-        </message>
-        <message>
-            <source>FTP upload interrupted. It cannot be resumed safely. A partial file may remain on the server.</source>
-            <translation>FTP upload interrupted. It cannot be resumed safely. A partial file may remain on the server.</translation>
-        </message>
-        <message>
-            <source>FTP sends your password and files without encryption.</source>
-            <translation>FTP sends your password and files without encryption.</translation>
-        </message>
-        <message>
-            <source>Saved password removed.</source>
-            <translation>Saved password removed.</translation>
-        </message>
-        <message>
-            <source>New name</source>
-            <translation>New name</translation>
-        </message>
-        <message>
-            <source>Make a copy</source>
-            <translation>Make a copy</translation>
-        </message>
-        <message>
-            <source>Leave the password blank to use the saved one. A new password is saved after sign-in.</source>
-            <translation>Leave the password blank to use the saved one. A new password is saved after sign-in.</translation>
-        </message>
-        <message>
-            <source>Forget password</source>
-            <translation>Forget password</translation>
-        </message>
-        <message>
-            <source>New folder</source>
-            <translation>New folder</translation>
-        </message>
-        <message>
-            <source>Created on the server.</source>
-            <translation>Created on the server.</translation>
-        </message>
-        <message>
-            <source>Transfer interrupted. A temporary file may remain on the server.</source>
-            <translation>Transfer interrupted. A temporary file may remain on the server.</translation>
-        </message>
-        <message>
-            <source>Source: %1</source>
-            <translation>Source: %1</translation>
-        </message>
-        <message>
-            <source>Remote folder</source>
-            <translation>Remote folder</translation>
-        </message>
-        <message>
-            <source>Saved to the local folder.</source>
-            <translation>Saved to the local folder.</translation>
-        </message>
-        <message>
-            <source>SSH agent</source>
-            <translation>SSH agent</translation>
-        </message>
-        <message>
-            <source>The system keyring is unavailable. No password was saved.</source>
-            <translation>The system keyring is unavailable. No password was saved.</translation>
-        </message>
-        <message>
-            <source>Upload</source>
-            <translation>Upload</translation>
-        </message>
-        <message>
-            <source>Create</source>
-            <translation>Create</translation>
-        </message>
-        <message>
-            <source>The SSH agent has no usable key or is unavailable.</source>
-            <translation>The SSH agent has no usable key or is unavailable.</translation>
-        </message>
-        <message>
-            <source>Cannot access the local file or safely create a copy here.</source>
-            <translation>Cannot access the local file or safely create a copy here.</translation>
-        </message>
-        <message>
-            <source>No saved password for this address and username.</source>
-            <translation>No saved password for this address and username.</translation>
-        </message>
-        <message>
-            <source>Check the destination before retrying. The transfer could not be confirmed.</source>
-            <translation>Check the destination before retrying. The transfer could not be confirmed.</translation>
-        </message>
-        <message>
-            <source>Connected · Remote folder</source>
-            <translation>Connected · Remote folder</translation>
-        </message>
-        <message>
-            <source>Offline · %1</source>
-            <translation>Offline · %1</translation>
-        </message>
-        <message>
-            <source>%1 · %2</source>
-            <translation>%1 · %2</translation>
-        </message>
-    </context>
-    <context>
-        <name>ArchiveActions</name>
-        <message>
-            <source>Extract</source>
-            <translation>Extract</translation>
-        </message>
-    </context>
-    <context>
-        <name>FormatHelper</name>
-        <message>
-            <source>B</source>
-            <translation>B</translation>
-        </message>
-        <message>
-            <source>%1/s</source>
-            <translation>%1/s</translation>
-        </message>
-    </context>
-    <context>
-        <name>hics::ClipboardPipeReader</name>
-        <message>
-            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
-            <translation>Clipboard reading was cancelled because the data or destination changed.</translation>
-        </message>
-    </context>
-    <context>
-        <name>hics::FolderModelShim</name>
-        <message>
-            <source>Выделение слишком велико для копирования текста (лимит 4 МиБ).</source>
-            <translation>The selection is too large to copy as text (4 MiB limit).</translation>
-        </message>
-        <message>
-            <source>Выделение слишком велико для файлового буфера (лимит 4 МиБ).</source>
-            <translation>The selection exceeds the file clipboard limit of 4 MiB.</translation>
-        </message>
-        <message>
-            <source>Не удалось подготовить файловый буфер: %1</source>
-            <translation>Could not prepare files for the clipboard: %1</translation>
-        </message>
-        <message>
-            <source>Подготовка отменена: буфер изменился или начато другое копирование.</source>
-            <translation>Clipboard preparation was cancelled because the clipboard changed or another copy started.</translation>
-        </message>
-        <message>
-            <source>Счётчик буфера обмена исчерпан. Перезапустите приложение.</source>
-            <translation>The clipboard counter is exhausted. Restart the application.</translation>
-        </message>
-    </context>
-    <context>
-        <name>hics::PortalClient</name>
-        <message>
-            <source>Время ожидания открытия файла истекло</source>
-            <translation>Opening the file timed out</translation>
-        </message>
-        <message>
-            <source>Исчерпан счётчик запросов</source>
-            <translation>The request counter is exhausted</translation>
-        </message>
-        <message>
-            <source>Не удалось открыть файл в приложении</source>
-            <translation>Could not open the file in the application</translation>
-        </message>
-        <message>
-            <source>Не удалось передать дескриптор файла</source>
-            <translation>Could not transfer the file descriptor</translation>
-        </message>
-        <message>
-            <source>Не удалось подписаться на ответ службы открытия</source>
-            <translation>Could not subscribe to the file opening service response</translation>
-        </message>
-        <message>
-            <source>Не удалось проверить поддержку выбора приложения</source>
-            <translation>Could not check whether application selection is supported</translation>
-        </message>
-        <message>
-            <source>Служба не поддерживает выбор приложения</source>
-            <translation>The service does not support application selection</translation>
-        </message>
-        <message>
-            <source>Служба открытия вернула неверный идентификатор запроса</source>
-            <translation>The file opening service returned an invalid request ID</translation>
-        </message>
-        <message>
-            <source>Служба открытия файлов была остановлена</source>
-            <translation>The file opening service stopped</translation>
-        </message>
-        <message>
-            <source>Служба открытия файлов недоступна</source>
-            <translation>The file opening service is unavailable</translation>
-        </message>
-        <message>
-            <source>Служба открытия файлов: %1</source>
-            <translation>File opening service: %1</translation>
-        </message>
-    </context>
-    <context>
-        <name>hics::WaylandClipboardReader</name>
-        <message>
-            <source>External file paste requires a runtime with native clipboard support.</source>
-            <translation>External file paste requires a runtime with native clipboard support.</translation>
-        </message>
-        <message>
-            <source>Буфер обмена пуст или изменился.</source>
-            <translation>The clipboard is empty or has changed.</translation>
-        </message>
-        <message>
-            <source>Дайте окну фокус и повторите вставку.</source>
-            <translation>Focus the window and try pasting again.</translation>
-        </message>
-        <message>
-            <source>Источник буфера обмена не ответил вовремя.</source>
-            <translation>The clipboard source timed out.</translation>
-        </message>
-        <message>
-            <source>Не удалось запросить актуальный буфер обмена.</source>
-            <translation>Could not request the current clipboard contents.</translation>
-        </message>
-        <message>
-            <source>Не удалось начать чтение буфера обмена.</source>
-            <translation>Could not start reading the clipboard.</translation>
-        </message>
-        <message>
-            <source>Не удалось создать канал буфера обмена.</source>
-            <translation>Could not create the clipboard pipe.</translation>
-        </message>
-        <message>
-            <source>Ожидание буфера обмена отменено или источник не ответил.</source>
-            <translation>The clipboard request was cancelled or the source did not respond.</translation>
-        </message>
-        <message>
-            <source>Ожидание буфера обмена отменено.</source>
-            <translation>Waiting for clipboard data was cancelled.</translation>
-        </message>
-        <message>
-            <source>Ожидание копирования отменено.</source>
-            <translation>Waiting for the copy was cancelled.</translation>
-        </message>
-        <message>
-            <source>Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку.</source>
-            <translation>The clipboard was not ready after 5 seconds. Try pasting again.</translation>
-        </message>
-        <message>
-            <source>Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку.</source>
-            <translation>The Wayland file clipboard is unavailable. Focus the window and try pasting again.</translation>
-        </message>
-        <message>
-            <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
-            <translation>Clipboard reading was cancelled because the data or destination changed.</translation>
-        </message>
-    </context>
-    <context>
-        <name>CommandPalette</name>
-        <message>
-            <source>Search commands</source>
-            <translation>Search commands</translation>
-        </message>
-        <message>
-            <source>Close</source>
-            <translation>Close</translation>
-        </message>
-        <message>
-            <source>No commands found. Try other words.</source>
-            <translation>No commands found. Try other words.</translation>
-        </message>
-        <message>
-            <source>Search keyboard shortcuts</source>
-            <translation>Search keyboard shortcuts</translation>
-        </message>
-        <message>
-            <source>@ Filter   / Search   ~/ Folder</source>
-            <translation>@ Filter   / Search   ~/ Folder</translation>
-        </message>
-        <message>
-            <source>Recent commands</source>
-            <translation>Recent commands</translation>
-        </message>
-        <message>
-            <source>All commands</source>
-            <translation>All commands</translation>
+            <source>%1 → %2</source>
+            <extracomment>%1 is the original name and %2 the proposed name.</extracomment>
+            <translation>%1 → %2</translation>
         </message>
     </context>
 </TS>

@@ -34,14 +34,15 @@ Item {
         spacing: Theme.spaceS
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: root.shaderPath ? "SDF membrane" : "fallback surface"
+            text: root.shaderPath ? qsTr("SDF membrane") : qsTr("Fallback surface")
             color: Theme.primary
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontLarge
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: root.shapeCount + " shapes merged"
+            //: %n counts shapes combined in the membrane rendering demo.
+            text: qsTr("%n shapes merged", "", root.shapeCount)
             color: Theme.onSurfaceVariant
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontNormal

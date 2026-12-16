@@ -102,7 +102,7 @@ ApplicationWindow {
     height: 760
     minimumWidth: 640
     minimumHeight: 480
-    title: qsTr("Дед Пихто — Файлы")
+    title: qsTr("Ded Pikhto — Files")
     // REQ-I18N-024: the whole layout mirrors for a right-to-left UI. Icons, numbers,
     // paths and shortcuts explicitly opt out where the spec says so (§4.6); everything
     // else inherits the mirrored order.
@@ -129,6 +129,72 @@ ApplicationWindow {
         announcementAssertive = assertive === true
         announcement = message
         extension.announce(message, assertive === true)
+    }
+    // A folder transition supersedes cursor speech. Defer until busy has
+    // settled so streamed inserts never announce intermediate counts.
+    property string lastSpokenFolder: ""
+    readonly property string speechLocation: activeFileView?.activeLocation ?? ""
+    readonly property int speechIndex: activeFileView?.readyTreeItem?.currentIndex
+        ?? activeFileView?.readyColumnsItem?.currentIndex ?? activeFileView?.currentIndex ?? -1
+    function speakFolder() {
+        if (!speechLocation || !folder || folder.busy || folder.error.length
+                || speechLocation === lastSpokenFolder || window.anyModalOpen) return
+        lastSpokenFolder = speechLocation
+        cursorSpeech.stop()
+        if (extension.navigationSpeechEnabled()) {
+            //: %2 identifies the folder and %1 includes the visible count and sort key.
+            window.announce(Format.pair(qsTr("%2. %1"), activeFileView.accessibilityDescription, activeFileView.accessibilityName), false)
+        }
+    }
+    onSpeechLocationChanged: Qt.callLater(window.speakFolder)
+    Connections {
+        target: window.folder
+        function onBusyChanged() {
+            if (window.folder.busy) cursorSpeech.stop()
+            else Qt.callLater(window.speakFolder)
+        }
+    }
+    onSpeechIndexChanged: {
+        if (speechIndex < 0 || !folder || folder.busy || anyModalOpen || !activeFileView.activeFocus
+                || !extension.navigationSpeechEnabled()) return
+        cursorSpeech.owner = activeFileView
+        cursorSpeech.location = speechLocation
+        cursorSpeech.index = speechIndex
+        cursorSpeech.restart()
+    }
+    Timer {
+        id: cursorSpeech
+        property var owner
+        property string location
+        property int index
+        interval: 120
+        onTriggered: {
+            if (!owner || owner !== window.activeFileView || !owner.activeFocus || window.anyModalOpen
+                    || index !== window.speechIndex || location !== window.speechLocation
+                    || !window.folder || window.folder.busy || owner.newFolderEditing
+                    || owner.contextMenuShowing || !extension.navigationSpeechEnabled()) return
+            const tree = owner.readyTreeItem
+            let row
+            if (tree) {
+                const child = tree.rows[index]
+                if (!child) return
+                row = {name: child.name, directory: child.directory, bytes: child.bytes, modified: child.modified,
+                    selected: tree.selectedUris.includes(child.uri)}
+            } else {
+                row = window.folder.speechRow(index)
+            }
+            if (!row?.name) return
+            const kind = row.type || (row.directory ? qsTr("Folder") : qsTr("File"))
+            const size = row.directory ? qsTr("Folder size not calculated")
+                : (row.bytes ? Format.dataSizeText(row.bytes) : qsTr("Size unavailable"))
+            const date = row.modified ? Format.relativeTimeText(row.modified) : qsTr("Date unavailable")
+            const state = row.selected ? qsTr("Selected") : qsTr("Not selected")
+            //: %7 name, %1 type, %2 size, %3 date, %4 position, %5 total, %6 selection.
+            const description = qsTr("%7. %1. %2. %3. %4 of %5. %6")
+                .arg(kind).arg(size).arg(date)
+                .arg(Format.number(index + 1)).arg(Format.number(owner.entryCount)).arg(state).arg(Format.displayName(row.name))
+            window.announce(description, false)
+        }
     }
     /// The milestone already spoken for the current paste job: "" (nothing), "start",
     /// "25", "50", "75" or "done" (REQ-A11Y-025).
@@ -163,7 +229,9 @@ ApplicationWindow {
         // REQ-A11Y-028: the percentages exist only when the user asked for them.
         if (!verboseProgress) return ""
         //: "An intermediate copy milestone; %1 is 25, 50 or 75; %n is the number processed."
-        return qsTr("Copying %1, %n entries processed", "", Number(processed) || 0).arg(qsTr("%1%").arg(stage))
+        return qsTr("Copying %1, %n entries processed", "", Number(processed) || 0).arg(
+            //: %1 is a percentage without the percent sign.
+            qsTr("%1%").arg(stage))
     }
     function announceProgress(stage, processed, total, failed, error) {
         if (stage === announcedPasteStage) return
@@ -521,6 +589,7 @@ ApplicationWindow {
         syncWatchActivity()
     }
     function operationCounts(total, processed, failed) {
+        //: %Ln counts processed entries, %1 skipped entries, %2 failures.
         return qsTr("Processed: %Ln · Not processed: %1 · Failed: %2", "", Number(processed) || 0).arg(Format.number(Math.max(0, total - processed))).arg(Format.number(failed))
     }
     function showMutationResult(source) {
@@ -947,6 +1016,7 @@ ApplicationWindow {
                     objectName: "viewButton"
                     text: activeFileView.iconsActive ? qsTr("Icons") : activeFileView.columnsActive ? qsTr("Columns")
                         : activeFileView.galleryActive ? qsTr("Gallery") : activeFileView.treeActive ? qsTr("Tree") : qsTr("List")
+                    //: %1 names the display mode.
                     Accessible.name: qsTr("View: %1").arg(text)
                     toolTipText: Accessible.name
                     trailingSymbol: "expand_more"
@@ -1060,6 +1130,7 @@ ApplicationWindow {
                                     model: [400, 800, 1200, 1600, 2000]
                                     delegate: HicsMenuItem {
                                         required property int modelData
+                                        //: %1 is a pixel measurement. Keep the unit separate.
                                         text: qsTr("%1 px/s").arg(modelData)
                                         checkable: true
                                         checked: hicsPreferences.scrollLimit === modelData
@@ -1112,6 +1183,7 @@ ApplicationWindow {
                     anchors.fill: parent
                     visible: !folder.sorting && !folder.refreshing
                     objectName: "sortButton"
+                    //: %1 is the sort key and %2 the direction.
                     text: qsTr("Sort: %1, %2").arg(folder.sortField === 3 ? qsTr("on disk") : folder.sortField === 1 ? qsTr("size") : folder.sortField === 2 ? qsTr("modified") : qsTr("name")).arg(folder.sortDescending ? qsTr("descending") : qsTr("ascending"))
                     symbol: folder.sortDescending ? "arrow_downward" : "arrow_upward"
                     compact: true
@@ -1151,7 +1223,7 @@ ApplicationWindow {
                     }
                 }
                 ToolbarButton {
-                    text: qsTr("Open")
+                    text: qsTr("Open", "verb")
                     symbol: "open_in_new"
                     compact: true
                     enabled: !folder.busy && activeFileView.currentIndex >= 0
@@ -1165,7 +1237,7 @@ ApplicationWindow {
                         palette.highlightedText: Theme.mOnSurface
                         font.family: Theme.fontFamily
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
-                        MenuItem { text: qsTr("Open"); onTriggered: window.activateRow(activeFileView.currentIndex, false) }
+                        MenuItem { text: qsTr("Open", "verb"); onTriggered: window.activateRow(activeFileView.currentIndex, false) }
                         MenuItem { text: qsTr("Open with…"); onTriggered: window.activateRow(activeFileView.currentIndex, true) }
                     }
                 }
@@ -1194,9 +1266,11 @@ ApplicationWindow {
                 ToolbarButton {
                     objectName: "splitPanelButton"
                     text: window.splitOpen
+                        //: %1 identifies the affected pane.
                         ? qsTr("Keep current panel: %1").arg(Format.displayPath(window.activeFileView.activeLocation))
                         : qsTr("Split view")
                     Accessible.description: window.splitOpen
+                        //: %1 identifies the affected pane.
                         ? qsTr("Close other panel: %1").arg(window.otherFileView ? window.otherFileView.activeLocation : "") : ""
                     toolTipText: window.splitOpen ? text + "\n" + Accessible.description : text
                     symbol: "view_column"
@@ -1204,7 +1278,9 @@ ApplicationWindow {
                     checked: window.splitOpen
                     onClicked: registry.dispatch("split")
                 }
-                ToolbarButton { objectName: "copyToOtherPanelButton"; text: qsTr("Copy to other panel: %1").arg(window.otherFileView ? window.otherFileView.activeLocation : ""); symbol: "file_copy"; compact: true; visible: window.splitOpen; enabled: activeFileView.selectionCount > 0 && !folder.busy && window.otherFileView && !window.otherFileView.activeDirectoryModel.busy && window.otherFileView.activeDirectoryModel.location.length > 0 && !window.anyModalOpen; onClicked: window.sendToOtherPanel() }
+                ToolbarButton { objectName: "copyToOtherPanelButton"; text:
+                    //: %1 identifies the affected pane.
+                    qsTr("Copy to other panel: %1").arg(window.otherFileView ? window.otherFileView.activeLocation : ""); symbol: "file_copy"; compact: true; visible: window.splitOpen; enabled: activeFileView.selectionCount > 0 && !folder.busy && window.otherFileView && !window.otherFileView.activeDirectoryModel.busy && window.otherFileView.activeDirectoryModel.location.length > 0 && !window.anyModalOpen; onClicked: window.sendToOtherPanel() }
                 ToolbarButton { objectName: "propertiesButton"; text: qsTr("Properties"); symbol: "info"; compact: true; enabled: (activeFileView.treeActive ? activeFileView.treeCurrentUri.length > 0 : activeFileView.currentIndex >= 0 && activeFileView.currentIndex < folder.count) && !folder.busy; onClicked: window.showProperties() }
                 ToolbarButton { objectName: "trashButton"; text: qsTr("Trash"); symbol: "delete"; compact: true; onClicked: trashPanel.open() }
                 ToolbarButton { objectName: "recoveryButton"; text: qsTr("Operation journal"); symbol: "history"; compact: true; onClicked: recoveryDialog.open() }
@@ -1229,7 +1305,8 @@ ApplicationWindow {
             color: Theme.mErrorContainer
             radius: Theme.radiusMedium
             Accessible.role: Accessible.AlertMessage
-            Accessible.name: viewStateNoticeTitle.text + ". " + viewStateNoticeMessage.text
+            //: %1 is the leading label or value, %2 its accompanying detail. Localize the separator.
+            Accessible.name: Format.pair(qsTr("%1. %2"), viewStateNoticeTitle.text, viewStateNoticeMessage.text)
             ScrollView {
                 id: viewStateNoticeScroll
                 objectName: "viewStateNoticeScroll"
@@ -1626,6 +1703,7 @@ ApplicationWindow {
             enabled: !window.anyModalOpen
             symbol: copyDialog.reportJob.busy ? "content_copy" : copyDialog.report.failed ? "warning" : "history"
             text: copyDialog.reportJob.busy
+                //: %1 is the current count or position, %Ln the total number of entries.
                 ? qsTr("Copying %1 of %Ln · Show details", "", Number(copyDialog.report.total) || 0).arg(Format.number(copyDialog.report.processed))
                 : qsTr("Copy report · Show details")
             contentColor: Theme.onPrimaryContainer
@@ -1647,6 +1725,7 @@ ApplicationWindow {
                 objectName: "pasteStatusLabel"
                 Layout.fillWidth: true
                 text: window.pasteView ? qsTr("Reading clipboard…") : pasteJob.busy
+                    //: %1 is the current count or position, %Ln the total number of entries.
                     ? qsTr("Paste: %1 of %Ln", "", Number(window.pasteReport.total || 0) || 0).arg(Format.number(window.pasteReport.processed || 0))
                     : window.operationCounts(window.pasteReport.total || 0, window.pasteReport.processed || 0, window.pasteReport.failed || 0)
                 color: Theme.mOnSurfaceVariant
@@ -1680,7 +1759,8 @@ ApplicationWindow {
                         Label {
                             required property var modelData
                             Layout.fillWidth: true
-                            text: (modelData.name || "") + ": " + (modelData.detail || modelData.status || "")
+                            //: %1 is the leading label or value, %2 its accompanying detail. Localize the separator.
+                            text: Format.pair(qsTr("%1: %2"), modelData.name || "", modelData.detail || modelData.status || "")
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             maximumLineCount: 3
@@ -1713,6 +1793,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 color: Theme.mOnSurfaceVariant
+                //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                 text: qsTr("Processing %n items", "", window.selectionStatusModel.trashTotal)
                 wrapMode: Text.Wrap
             }
@@ -1739,6 +1820,7 @@ ApplicationWindow {
             objectName: "retainedSelectionNotice"
             Layout.fillWidth: true
             visible: window.selectionStatusView.offProjectionSelectionCount > 0
+            //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
             text: qsTr("Selected outside this view: %Ln. Actions affect visible selected items only.", "", Number(window.selectionStatusView.offProjectionSelectionCount) || 0)
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
@@ -1768,11 +1850,13 @@ ApplicationWindow {
         }
         Label {
             objectName: "statusLabel"
-            //: The status line may be elided; the pseudolocale probe asserts `truncated`
+            // The status line may be elided; the pseudolocale probe asserts `truncated`
             // is false at the default width (REQ-I18N-042).
             readonly property bool truncated: contentWidth > width + 1
             Layout.fillWidth: true; textFormat: Text.PlainText; elide: Text.ElideRight; text: window.selectionStatusView.typeAheadStatus || (window.selectionStatusModel.busy ? qsTr("Reading folder…") : window.selectionStatusModel.clipboardBusy ? qsTr("Preparing clipboard…") : window.selectionStatusModel.sorting ? qsTr("Sorting…") : window.selectionStatusModel.refreshing ? qsTr("Refreshing folder…") : (window.selectionStatusModel.watchMechanism === "polling"
+            //: %1 is the current count or position, %Ln the total number of entries.
             ? qsTr("Selected: %1 of %Ln · auto-refresh by polling", "", Number(window.selectionStatusView.statusTotal) || 0).arg(Format.number(window.selectionStatusView.selectionCount))
+            //: %1 is the current count or position, %Ln the total number of entries.
             : qsTr("Selected: %1 of %Ln", "", Number(window.selectionStatusView.statusTotal) || 0).arg(Format.number(window.selectionStatusView.selectionCount)))); color: Theme.mOnSurfaceVariant }
     }
     TapHandler { enabled: !window.anyModalOpen; acceptedButtons: Qt.BackButton; onTapped: activeFileView.navigateBack() }
@@ -2078,7 +2162,7 @@ ApplicationWindow {
             action("rename", qsTr("Rename"), "edit", ["F2"], needsSelection, () => activeFileView.beginRename()),
             action("copy", qsTr("Copy"), "content_copy", ["Ctrl+C", "Ctrl+Insert"], needsSelection, () => activeFileView.copySelectedFiles()),
             action("copyTo", qsTr("Copy to…"), "file_copy", [], needsSelection, () => window.showCopyDialog()),
-            action("cut", qsTr("Cut"), "content_cut", ["Ctrl+X"], needsSelection, () => activeFileView.cutSelectedFiles()),
+            action("cut", qsTr("Cut", "verb"), "content_cut", ["Ctrl+X"], needsSelection, () => activeFileView.cutSelectedFiles()),
             action("copyPath", qsTr("Copy path"), "link", ["Ctrl+Shift+C"], needsSelection, () => activeFileView.copySelectedText(false)),
             action("copyName", qsTr("Copy name"), "text_fields", ["Ctrl+Alt+C"], needsSelection, () => activeFileView.copySelectedText(true)),
             action("paste", qsTr("Paste"), "content_paste", ["Ctrl+V"], busy || (folder.trashing || !window.pasteJobsIdle ? qsTr("Wait for the current operation to finish") : ""), () => activeFileView.requestPaste()),

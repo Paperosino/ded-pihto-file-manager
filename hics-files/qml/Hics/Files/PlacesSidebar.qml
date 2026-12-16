@@ -110,7 +110,7 @@ Rectangle {
     HicsMenu {
         id: placeMenu
         objectName: "placeMenu"
-        HicsMenuItem { text: qsTr("Open"); symbol: "folder_open"; enabled: sidebar.contextRow !== null && sidebar.contextRow.available; onTriggered: sidebar.choose(sidebar.contextRow) }
+        HicsMenuItem { text: qsTr("Open", "verb"); symbol: "folder_open"; enabled: sidebar.contextRow !== null && sidebar.contextRow.available; onTriggered: sidebar.choose(sidebar.contextRow) }
         HicsMenuItem { text: qsTr("Rename bookmark"); symbol: "edit"; enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkId.length > 0 && !sidebar.places.busy; onTriggered: sidebar.rename(sidebar.contextRow) }
         HicsMenuItem { text: qsTr("Move up"); symbol: "arrow_upward"; enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkIndex > 0 && !sidebar.places.busy; onTriggered: sidebar.places.moveBookmark(sidebar.contextRow.bookmarkId, -1) }
         HicsMenuItem { text: qsTr("Move down"); symbol: "arrow_downward"; enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkId.length > 0 && !sidebar.places.busy; onTriggered: sidebar.places.moveBookmark(sidebar.contextRow.bookmarkId, 1) }
@@ -239,6 +239,7 @@ Rectangle {
                         x: Math.max(-dragPoint.x + Theme.spaceS, Math.min(Theme.spaceS, destinations.width - width - dragPoint.x - Theme.spaceS))
                         y: -height - Theme.spaceS
                         width: Math.min(implicitWidth, destinations.width - Theme.spaceM)
+                        //: %1 is the source and %2 the destination. Where present, %3 gives diagnostic detail.
                         text: sidebar.dropLabel.length ? qsTr("Move %1 to %2").arg(Format.displayName(sidebar.draggedLabel)).arg(Format.displayName(sidebar.dropLabel)) : sidebar.draggedLabel
                         color: Theme.mOnPrimaryContainer
                         padding: Theme.spaceS
@@ -328,6 +329,7 @@ Rectangle {
                     objectName: "place-" + destination.model.id
                     anchors.fill: parent
                     text: sidebar.labelFor(destination.record)
+                    //: %1 identifies the unavailable item for assistive technology.
                     toolTipText: destination.model.available ? destination.model.uri : qsTr("%1 — unavailable").arg(Format.displayPath(destination.model.uri))
                     symbol: sidebar.iconFor(destination.record)
                     trailingSymbol: destination.model.available ? "" : "warning"
@@ -339,6 +341,7 @@ Rectangle {
                         MaterialIcon { visible: !destination.model.available; symbol: "warning"; color: Theme.mOnSurfaceVariant }
                     }
                     Accessible.role: Accessible.ListItem
+                    //: %1 identifies the unavailable item for assistive technology.
                     Accessible.name: destination.model.available ? text : qsTr("%1, unavailable").arg(Format.displayName(text))
                     onClicked: { destinations.currentIndex = destination.index; destinations.forceActiveFocus(); sidebar.choose(destination.record) }
                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: { destinations.currentIndex = destination.index; sidebar.contextRow = destination.record; placeMenu.popup(button) } }

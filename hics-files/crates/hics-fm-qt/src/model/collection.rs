@@ -50,6 +50,8 @@ pub(super) async fn list_tree_children(
                     "uri": child.as_str(),
                     "directory": directory,
                     "sourceSnapshot": snapshot,
+                    "sizeBytes":entry.size,
+                    "modified":entry.modified.map(|time|time.sec),
                 });
                 rows.push((directory, entry.name, data));
             }

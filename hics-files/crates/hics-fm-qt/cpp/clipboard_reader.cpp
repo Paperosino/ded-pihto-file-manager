@@ -64,7 +64,7 @@ ClipboardReadResult receive(ReadJob& job, const std::atomic_bool& cancel, std::c
     while (remaining) {
         if (cancel.load()) return fail("Чтение буфера обмена отменено.");
         const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now()).count();
-        if (left <= 0) return fail("Источник буфера обмена не ответил вовремя.");
+        if (left <= 0) return fail("The clipboard source timed out.");
         const int ready = ::poll(polling.data(), polling.size(), static_cast<int>(std::min<qint64>(left, 50)));
         if (ready < 0) {
             if (errno == EINTR) continue;
@@ -102,7 +102,7 @@ ClipboardPipeReader::ClipboardPipeReader(QObject* parent) : QObject(parent) {
         m_busy = false;emit busyChanged();
         if (!guard || m_cancel != token) return; // A busyChanged handler can destroy/restart us.
         m_cancel.reset();
-        if (token->load()) emit failed(tr("Чтение буфера обмена отменено: данные или цель изменились."));
+        if (token->load()) emit failed(tr("Clipboard reading was cancelled because the data or destination changed."));
         else if (!result.error.isEmpty()) emit failed(result.error);
         else emit ready(result.uris, result.cut);
     });
@@ -148,14 +148,14 @@ struct WaylandClipboardReader::State {
 WaylandClipboardReader::WaylandClipboardReader(QObject* parent) : QObject(parent), m_state(std::make_unique<State>(*this)) {
     m_copyTimeout.setSingleShot(true);
     connect(&m_copyTimeout,&QTimer::timeout,this,[this] {
-        if (m_waitingCopy) finish({},false,tr("Подготовка буфера обмена не завершилась за 5 секунд. Повторите вставку."));
+        if (m_waitingCopy) finish({},false,tr("The clipboard was not ready after 5 seconds. Try pasting again."));
     });
     connect(&ClipboardIntentTracker::instance(),&ClipboardIntentTracker::changed,this,&WaylandClipboardReader::checkCopy);
     connect(&m_barrier,&ClipboardBarrier::finished,this,[this](bool success) {
         if (!m_request) return;
-        if (!success || m_request->load()) { finish({},false,tr("Ожидание буфера обмена отменено или источник не ответил."));return; }
+        if (!success || m_request->load()) { finish({},false,tr("The clipboard request was cancelled or the source did not respond."));return; }
         const auto remaining = 5000 - m_elapsed.elapsed();
-        if (remaining <= 0) { finish({},false,tr("Источник буфера обмена не ответил вовремя."));return; }
+        if (remaining <= 0) { finish({},false,tr("The clipboard source timed out."));return; }
         receiveOffer(static_cast<int>(remaining));
     });
     connect(&m_reader,&ClipboardPipeReader::ready,this,[this](const QStringList& uris,bool cut) { finish(uris,cut,{}); });
@@ -176,7 +176,7 @@ void WaylandClipboardReader::cancel() {
         m_waitingCopy=false;m_copyTimeout.stop();
         const auto token = m_request;
         QMetaObject::invokeMethod(this,[this,token] {
-            if (m_request == token) finish({},false,tr("Ожидание копирования отменено."));
+            if (m_request == token) finish({},false,tr("Waiting for the copy was cancelled."));
         },Qt::QueuedConnection);
     }
     m_barrier.cancel();m_reader.cancel();
@@ -219,7 +219,7 @@ void WaylandClipboardReader::finish(const QStringList& uris, bool cut, const QSt
     QPointer<WaylandClipboardReader> guard(this);
     emit busyChanged();
     if (!guard || m_readEpoch != token) return; // A handler may destroy us or begin a newer request.
-    if (token->load()) emit failed(tr("Чтение буфера обмена отменено: данные или цель изменились."));
+    if (token->load()) emit failed(tr("Clipboard reading was cancelled because the data or destination changed."));
     else if (!error.isEmpty()) emit failed(error);
     else {
         if (receipt) {
@@ -246,7 +246,7 @@ bool WaylandClipboardReader::read() {
     if (busy() || m_reader.busy() || m_barrier.busy()) return false;
     m_state->updateSeat();
     if (!m_state->display || !qGuiApp->focusWindow()) {
-        emit failed(tr("Файловый буфер Wayland недоступен. Дайте окну фокус и повторите вставку."));return false;
+        emit failed(tr("The Wayland file clipboard is unavailable. Focus the window and try pasting again."));return false;
     }
     m_lastReadReceipt.clear();
     m_request = std::make_shared<std::atomic_bool>(false);
@@ -273,18 +273,18 @@ void WaylandClipboardReader::startBarrier() {
     if (!m_request) return;
     if (ClipboardIntentTracker::instance().latest() != m_copyBaseline
         || (m_copyIntent && m_copyIntent->status == ClipboardIntent::Failed)) m_request->store(true);
-    if (m_request->load() || !qGuiApp->focusWindow()) { finish({},false,tr("Ожидание буфера обмена отменено."));return; }
+    if (m_request->load() || !qGuiApp->focusWindow()) { finish({},false,tr("Waiting for clipboard data was cancelled."));return; }
     const auto remaining = 5000 - m_elapsed.elapsed();
-    if (remaining <= 0) { finish({},false,tr("Источник буфера обмена не ответил вовремя."));return; }
+    if (remaining <= 0) { finish({},false,tr("The clipboard source timed out."));return; }
     // Collect Qt selection notifications before capturing the exact foreign MIME identity.
-    if (!m_barrier.start(m_state->display,static_cast<int>(remaining))) finish({},false,tr("Не удалось запросить актуальный буфер обмена."));
+    if (!m_barrier.start(m_state->display,static_cast<int>(remaining))) finish({},false,tr("Could not request the current clipboard contents."));
 }
 void WaylandClipboardReader::receiveOffer(int timeoutMs) {
     // Self-paste has an immutable eager snapshot; this never substitutes for
     // a transfer from a foreign owner.
     if (ClipboardIntentTracker::instance().ownsPublished(m_copyBaseline) && m_copyBaseline->snapshot) {
         m_ownSnapshotRead = true;
-        if (!m_reader.startSnapshot(m_copyBaseline)) finish({},false,tr("Не удалось начать чтение буфера обмена."));
+        if (!m_reader.startSnapshot(m_copyBaseline)) finish({},false,tr("Could not start reading the clipboard."));
         return;
     }
     // This function is provided by the versioned private Qt runtime patch. Stock
@@ -296,11 +296,11 @@ void WaylandClipboardReader::receiveOffer(int timeoutMs) {
         finish({},false,tr("External file paste requires a runtime with native clipboard support."));return;
     }
     if (!qGuiApp->focusWindow()) {
-        finish({},false,tr("Дайте окну фокус и повторите вставку."));return;
+        finish({},false,tr("Focus the window and try pasting again."));return;
     }
     m_foreignRead = true;
     m_foreignMime = QGuiApplication::clipboard()->mimeData();
-    if (!m_foreignMime) { finish({},false,tr("Буфер обмена пуст или изменился."));return; }
+    if (!m_foreignMime) { finish({},false,tr("The clipboard is empty or has changed."));return; }
     // Metadata only. No QMimeData::data()/retrieveData in the GUI thread.
     const auto types = m_foreignMime->formats();
     std::array<int, 4> readFds{-1,-1,-1,-1}, writeFds{-1,-1,-1,-1};
@@ -312,7 +312,7 @@ void WaylandClipboardReader::receiveOffer(int timeoutMs) {
         if (::pipe2(fds, O_CLOEXEC) < 0) {
             for (int fd : readFds) if (fd >= 0) ::close(fd);
             for (int fd : writeFds) if (fd >= 0) ::close(fd);
-            finish({},false,tr("Не удалось создать канал буфера обмена."));return;
+            finish({},false,tr("Could not create the clipboard pipe."));return;
         }
         readFds[i] = fds[0];writeFds[i] = fds[1];
     }
@@ -321,7 +321,7 @@ void WaylandClipboardReader::receiveOffer(int timeoutMs) {
     const auto token = m_reader.start(readFds,timeoutMs);
     if (!guard || !token) {
         for (int fd : writeFds) if (fd >= 0) ::close(fd);
-        if (guard) finish({},false,tr("Не удалось начать чтение буфера обмена."));
+        if (guard) finish({},false,tr("Could not start reading the clipboard."));
         return;
     }
     if (!m_reader.isCurrent(token)) { for (int fd : writeFds) if (fd >= 0) ::close(fd);return; }

@@ -288,7 +288,9 @@ Dialog {
                     ActionButton { objectName: "batchRenameSavePreset"; text: qsTr("Save preset"); enabled: presetName.text.trim().length > 0 && !hicsPreferences.busy && !dialog.composing; onClicked: hicsPreferences.saveRenamePreset(presetName.text, JSON.stringify(dialog.settings())) }
                     ActionButton { symbol: "delete"; text: qsTr("Delete preset"); enabled: presetPicker.currentIndex >= 0 && !hicsPreferences.busy; onClicked: hicsPreferences.removeRenamePreset(dialog.presets[presetPicker.currentIndex].name) }
                 }
-                Label { Layout.fillWidth: true; visible: hicsPreferences.error.length > 0; text: qsTr("Could not save or load rename presets: %1").arg(hicsPreferences.details); color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                Label { Layout.fillWidth: true; visible: hicsPreferences.error.length > 0; text:
+                    //: %1 is diagnostic detail supplied by the operation or system service.
+                    qsTr("Could not save or load rename presets: %1").arg(hicsPreferences.details); color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
@@ -329,14 +331,18 @@ Dialog {
                 GridLayout {
                     Layout.fillWidth: true
                     columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
-                    Label { text: dialog.transformLocale === Qt.locale().name ? qsTr("Letter case") : qsTr("Letter case (%1)").arg(dialog.transformLocale); textFormat: Text.PlainText; Layout.maximumWidth: settingsColumn.width / 3; elide: Text.ElideRight; color: Theme.mOnSurfaceVariant }
+                    Label { text: dialog.transformLocale === Qt.locale().name ? qsTr("Letter case") :
+                        //: %1 is the locale used for case conversion.
+                        qsTr("Letter case (%1)").arg(dialog.transformLocale); textFormat: Text.PlainText; Layout.maximumWidth: settingsColumn.width / 3; elide: Text.ElideRight; color: Theme.mOnSurfaceVariant }
                     Choice { id: letterCase; objectName: "batchRenameCase"; Layout.fillWidth: true; model: [qsTr("Unchanged"), qsTr("UPPERCASE"), qsTr("lowercase"), qsTr("Title Case"), qsTr("Sentence case")]; onActivated: dialog.updatePreview() }
                     Label { text: qsTr("Conflicts"); color: Theme.mOnSurfaceVariant }
                     Choice { id: conflicts; objectName: "batchRenameConflicts"; Layout.fillWidth: true; model: [qsTr("Block application"), qsTr("Add a suffix"), qsTr("Exclude conflicting items")]; onActivated: dialog.updatePreview() }
                 }
             }
         }
-        Label { Layout.fillWidth: true; text: qsTr("%Ln items · %1 unchanged · %2 conflicts", "", Number(dialog.report.total || 0) || 0).arg(Format.number(dialog.report.unchanged || 0)).arg(Format.number(dialog.report.conflicts || 0)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+        Label { Layout.fillWidth: true; text:
+            //: %Ln counts all rename candidates, %1 unchanged names and %2 conflicts.
+            qsTr("%Ln items · %1 unchanged · %2 conflicts", "", Number(dialog.report.total || 0) || 0).arg(Format.number(dialog.report.unchanged || 0)).arg(Format.number(dialog.report.conflicts || 0)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
         Label { Layout.fillWidth: true; visible: dialog.renameModel.error.length > 0; text: dialog.renameModel.error; color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
         Label { Layout.fillWidth: true; visible: !!dialog.report.outcome; text: dialog.report.outcome === "undone" ? qsTr("All renames were undone.") : qsTr("All items were renamed. You can undo the entire operation."); color: Theme.mOnSurface; wrapMode: Text.Wrap }
         ListView {
@@ -360,8 +366,12 @@ Dialog {
                     id: row
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Theme.spaceM }
                     spacing: Theme.spaceXS
-                    Label { Layout.fillWidth: true; text: modelData.old + " → " + (modelData.new === null ? "—" : modelData.new); color: modelData.verdict === "Unchanged" || modelData.verdict === "Excluded" ? Theme.mOnSurfaceVariant : Theme.mOnSurface; wrapMode: Text.Wrap; textFormat: Text.PlainText }
-                    Label { Layout.fillWidth: true; visible: !!modelData.error; text: qsTr("Cannot rename this item: %1").arg(dialog.describeIssue(modelData.error)); color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                    Label { Layout.fillWidth: true; text: Format.pair(
+                        //: %1 is the original name and %2 the proposed name.
+                        qsTr("%1 → %2"), modelData.old, modelData.new === null ? "—" : modelData.new); color: modelData.verdict === "Unchanged" || modelData.verdict === "Excluded" ? Theme.mOnSurfaceVariant : Theme.mOnSurface; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                    Label { Layout.fillWidth: true; visible: !!modelData.error; text:
+                        //: %1 is diagnostic detail supplied by the operation or system service.
+                        qsTr("Cannot rename this item: %1").arg(dialog.describeIssue(modelData.error)); color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
                     Label { visible: modelData.verdict === "Excluded"; text: qsTr("Excluded"); color: Theme.mOnSurfaceVariant }
                 }
             }
@@ -370,6 +380,7 @@ Dialog {
             visible: dialog.rows.length > 200
             Layout.fillWidth: true
             ActionButton { text: qsTr("Previous"); enabled: dialog.page > 0; onClicked: { --dialog.page; preview.positionViewAtBeginning() } }
+            //: %1 is the page number. %Ln counts pages unless %2 gives the page count, then it counts entries.
             Label { text: qsTr("Page %1 of %Ln", "", Number(Math.ceil(dialog.rows.length / 200)) || 0).arg(Format.number(dialog.page + 1)); color: Theme.mOnSurfaceVariant; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
             ActionButton { text: qsTr("Next"); enabled: (dialog.page + 1) * 200 < dialog.rows.length; onClicked: { ++dialog.page; preview.positionViewAtBeginning() } }
         }
@@ -381,6 +392,7 @@ Dialog {
                 text: dialog.renameModel.undoPercent === -1 ? qsTr("Processing…")
                     : dialog.renameModel.undoPercent === -2 ? qsTr("Restoring names after interruption…")
                     : dialog.renameModel.undoPercent === 100 ? qsTr("Verifying changes…")
+                    //: %1 is a percentage without the percent sign.
                     : qsTr("Undoing changes — %1%").arg(Format.number(dialog.renameModel.undoPercent))
                 color: Theme.mOnSurfaceVariant
             }

@@ -182,12 +182,12 @@ Item {
                     }
                 }
             }
-            //: Placeholder shown while the filter needle is empty.
             Label {
                 anchors.fill: parent
                 anchors.leftMargin: Theme.spaceS
                 verticalAlignment: Text.AlignVCenter
                 visible: needle.text.length === 0
+                //: Placeholder shown while the filter is empty.
                 text: qsTr("Filter by name…")
                 color: Theme.mOnSurfaceVariant
                 font.family: Theme.fontFamily
@@ -208,9 +208,9 @@ Item {
             cursorShape: Qt.IBeamCursor
             onClicked: needle.focusError()
         }
-        //: Aa toggles case sensitivity; off means case-insensitive (the default).
         ToolbarButton {
             objectName: "filterCase"
+            //: Aa toggles case sensitivity, off by default.
             text: qsTr("Aa")
             checkable: true
             checked: bar.caseSensitive

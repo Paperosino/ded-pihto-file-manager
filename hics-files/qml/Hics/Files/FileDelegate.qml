@@ -48,6 +48,7 @@ Rectangle {
     // makes the indicator visible on a freshly opened folder.
     border.width: controller.cursorRow === index && controller.activeFocus ? 2 : 0
     border.color: Theme.primary
+    SelectionMark { selected: row.isSelected; horizontal: row.controller.icons }
     Item {
         visible: !row.controller.icons
         anchors.fill: parent
@@ -110,7 +111,7 @@ Rectangle {
                 }
                 // REQ-A11Y-012: the Cut badge repeats what the row's description and its
                 // dimmed name already say.
-                Label { id: badge; objectName: "cutVisualBadge"; visible: row.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall; Accessible.ignored: true }
+                Label { id: badge; objectName: "cutVisualBadge"; visible: row.cutPending; text: qsTr("Cut", "state"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall; Accessible.ignored: true }
             }
         }
         // REQ-VIEW-035: a numeric column is right-aligned. A directory has no size of its
@@ -166,6 +167,7 @@ Rectangle {
             // REQ-META-119: a regular file shows its localized type description, more than
             // "File"; kinds that are not regular files keep their own names.
             text: row.linkBadge.length
+                //: %1 is the file type. %Ln counts hard links.
                 ? qsTr("%1 · %Ln links", "", Number(row.linkBadge) || 0).arg(row.typeDescription.length ? row.typeDescription : qsTr("File"))
                 : row.kindId === "directory" ? qsTr("Folder")
                 : row.kindId === "symlink" ? qsTr("Link")
@@ -264,7 +266,7 @@ Rectangle {
             objectName: "cutVisualBadge"
             // REQ-A11Y-012: a kind badge under the icon, already in the row description.
             Accessible.ignored: true
-            text: row.cutPending ? qsTr("Cut") : row.isDirectory ? qsTr("Folder") : qsTr("File")
+            text: row.cutPending ? qsTr("Cut", "state") : row.isDirectory ? qsTr("Folder") : qsTr("File")
             color: Theme.mOnSurfaceVariant
             horizontalAlignment: Text.AlignHCenter
             Layout.fillWidth: true
@@ -285,13 +287,17 @@ Rectangle {
                 const exact = Format.exactBytesText(row.sizeBytes)
                 if (!exact.length) return ""
                 if (row.allocatedBytes.length && row.allocatedBytes !== row.sizeBytes) {
+                    //: %1 and %2 are logical size and bytes, %3 and %4 allocated size and bytes.
                     return qsTr("%1 (%2 bytes) · on disk: %3 (%4 bytes)").arg(Format.dataSizeText(row.sizeBytes)).arg(exact)
                         .arg(Format.dataSizeText(row.allocatedBytes)).arg(Format.exactBytesText(row.allocatedBytes))
                 }
+                //: %1 is the human-readable size, %2 the exact byte count.
                 return qsTr("%1 (%2 bytes)").arg(Format.dataSizeText(row.sizeBytes)).arg(exact)
             }
             if (showTime) return Format.exactTimeText(row.modifiedText, row.modifiedNsec)
+            //: %1 displays raw filename bytes.
             if (row.nameHex.length) return qsTr("Not valid UTF-8. Bytes: %1").arg(row.nameHex)
+            //: %1 is a displayed file or folder name.
             return qsTr("An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1").arg(Format.displayPath(row.entryUri))
         }
     }
@@ -309,9 +315,11 @@ Rectangle {
     }
     readonly property string accessibilityItemDescription: {
         const parts = [itemKindText]
+        //: %1 is a localized storage amount including the unit.
         if (controller.activeDirectoryModel.sortField === 3 && allocatedBytes.length) parts.push(qsTr("On disk: %1").arg(Format.dataSizeText(allocatedBytes)))
         const sizeText = Format.dataSizeText(sizeBytes)
         if (!isDirectory && kindId !== "directory" && sizeText.length) parts.push(sizeText)
+        //: %1 is a localized modification date.
         if (modifiedAvailable) parts.push(qsTr("modified %1").arg(Format.relativeTimeText(modifiedText)))
         if (ownerSlot.visible && detailsLoader.item?.owner)
             //: %1 is the file owner from the optional owner column.

@@ -40,19 +40,17 @@ pub struct Required {
 
 /// The view container: name and description (REQ-A11Y-008/011).
 ///
-/// These strings are translated in `HicsFileManager.qml`, whose context they carry, and
-/// read by the `FileView` element it contains; the properties are passed down the element
-/// tree. A screen reader gets them from the tree either way.
+/// FileView owns both the accessible name and its description.
 const VIEW_CONTAINER: &[Required] = &[
-    Required { context: "HicsFileManager", source: "Contents of folder %1" },
-    Required { context: "HicsFileManager", source: "Folder contents" },
-    Required { context: "HicsFileManager", source: "%1, sorted by %2" },
+    Required { context: "FileView", source: "Contents of folder %1" },
+    Required { context: "FileView", source: "Folder contents" },
+    Required { context: "FileView", source: "%1, sorted by %2" },
     // The sort field is one of three words inside the description above.
-    Required { context: "HicsFileManager", source: "name" },
-    Required { context: "HicsFileManager", source: "size" },
-    Required { context: "HicsFileManager", source: "modified" },
+    Required { context: "FileView", source: "name" },
+    Required { context: "FileView", source: "size" },
+    Required { context: "FileView", source: "modified" },
     // The count is a plural: Russian needs three forms for it to read naturally.
-    Required { context: "HicsFileManager", source: "%n entries" },
+    Required { context: "FileView", source: "%n entries" },
 ];
 
 /// The row: `Description` is the kind, the size and the date (REQ-A11Y-009/010). The
@@ -63,21 +61,13 @@ const ROW: &[Required] = &[
     Required { context: "FileDelegate", source: "%1 (%2 bytes)" },
 ];
 
-/// The date inside a row description: `qsTr("modified %1")` is written in the delegate's
-/// description binding in `HicsFileManager.qml`, so that is the context it was extracted
-/// under. It is separate from `ROW` only because it comes from a different binding.
-const ROW_DATE: Required = Required { context: "HicsFileManager", source: "modified %1" };
+/// The row date is translated in the delegate alongside the file kind.
+const ROW_DATE: Required = Required { context: "FileDelegate", source: "modified %1" };
 
-/// The modal (REQ-A11Y-016): the dialog announces the entry it shows. Its name is
-/// translated in `QuickView.qml` and announced by the window's `announceOpened`. The two
-/// strings sit in the `HicsFileManager` context because they were first extracted from the
-/// window's `announceOpened` call; the QML asks them of `QuickView`. Qt's lookup is by
-/// context and source, so the announcement finds them under the name they were extracted
-/// with — a context rename in the extractor would be the change that breaks it, and this
-/// list is what would notice.
+/// The window announces the name constructed inside QuickView.
 const MODAL: &[Required] = &[
-    Required { context: "HicsFileManager", source: "Quick view: %1" },
-    Required { context: "HicsFileManager", source: "Quick view" },
+    Required { context: "QuickView", source: "Quick view: %1" },
+    Required { context: "QuickView", source: "Quick view" },
 ];
 
 /// Every string this check requires, in the contexts the QML calls them from.
@@ -313,7 +303,7 @@ mod tests {
     #[test]
     fn russian_plural_for_the_entry_count_has_three_forms() {
         let catalog = parse(RU_TS);
-        let forms = catalog["HicsFileManager"]["%n entries"].split('\u{1f}').collect::<Vec<_>>();
+        let forms = catalog["FileView"]["%n entries"].split('\u{1f}').collect::<Vec<_>>();
         assert_eq!(forms.len(), 3, "{forms:?}");
         assert!(forms.iter().all(|form| form.contains("%n")), "{forms:?}");
     }
@@ -325,11 +315,29 @@ mod tests {
         // though the translation exists. This is the failure the module was written for.
         let catalog = parse(RU_TS);
         let wrong = Required { context: "FileView", source: "Folder" };
-        assert!(matches!(check(&catalog, &[wrong]), Err((_, Missing::Source))));
+        assert!(
+            matches!(check(&catalog, &[wrong]), Err((_, Missing::Source))),
+            "unexpected lookup result for {} in {}: {:?}",
+            wrong.source,
+            wrong.context,
+            check(&catalog, &[wrong])
+        );
         let wrong_context = Required { context: "FolderTree", source: "Folder" };
-        assert!(matches!(check(&catalog, &[wrong_context]), Err((_, Missing::Source))));
+        assert!(
+            matches!(check(&catalog, &[wrong_context]), Err((_, Missing::Source))),
+            "unexpected lookup result for {} in {}: {:?}",
+            wrong_context.source,
+            wrong_context.context,
+            check(&catalog, &[wrong_context])
+        );
         let right = Required { context: "FileDelegate", source: "Folder" };
-        assert!(check(&catalog, &[right]).is_ok());
+        assert!(
+            check(&catalog, &[right]).is_ok(),
+            "unexpected lookup result for {} in {}: {:?}",
+            right.source,
+            right.context,
+            check(&catalog, &[right])
+        );
     }
 
     #[test]

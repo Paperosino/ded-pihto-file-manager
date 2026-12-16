@@ -343,6 +343,7 @@ FocusScope {
                         Label {
                             Layout.fillWidth: true
                             visible: !gallery.metadataBesidePreview
+                            //: %1 is the current count or position, %Ln the total number of entries.
                             text: gallery.currentIndex >= 0 ? qsTr("%1 of %Ln", "", Number(gallery.directoryModel.count) || 0).arg(Format.number(gallery.currentIndex + 1)) : ""
                             wrapMode: Text.Wrap
                             color: Theme.mOnSurfaceVariant
@@ -364,7 +365,7 @@ FocusScope {
                                 Accessible.name: qsTr("Name")
                             }
                         }
-                        Label { objectName: "cutVisualBadge"; visible: gallery.entryCutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
+                        Label { objectName: "cutVisualBadge"; visible: gallery.entryCutPending; text: qsTr("Cut", "state"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
                         PropertyField {
                             objectName: "galleryMetadataType"
                             Layout.fillWidth: true
@@ -416,7 +417,7 @@ FocusScope {
                 width: previewSurface.width
                 visible: !gallery.renameActionsActive
                 Item { Layout.fillWidth: true }
-                ToolbarButton { objectName: "galleryOpen"; text: qsTr("Open"); enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.activationRequested(gallery.currentIndex) }
+                ToolbarButton { objectName: "galleryOpen"; text: qsTr("Open", "verb"); enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.activationRequested(gallery.currentIndex) }
                 ToolbarButton { text: qsTr("Quick preview"); compact: gallery.width < 500; symbol: "visibility"; enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.quickViewRequested(gallery.currentIndex) }
                 ToolbarButton { objectName: "galleryProperties"; text: qsTr("Properties"); compact: gallery.width < 500; symbol: "info"; enabled: gallery.interactionEnabled && !!gallery.entryUri; onClicked: gallery.propertiesRequested(gallery.currentIndex) }
                 Item { Layout.fillWidth: true }
@@ -425,6 +426,7 @@ FocusScope {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 visible: gallery.metadataBesidePreview && !gallery.renameActionsActive
+                //: %1 is the current count or position, %Ln the total number of entries.
                 text: gallery.currentIndex >= 0 ? qsTr("%1 of %Ln", "", Number(gallery.directoryModel.count) || 0).arg(Format.number(gallery.currentIndex + 1)) : ""
                 color: Theme.mOnSurfaceVariant
             }
@@ -469,6 +471,7 @@ FocusScope {
                 Accessible.role: Accessible.ListItem
                 Accessible.name: name
                 Accessible.selected: isSelected
+                SelectionMark { selected: card.isSelected; horizontal: true }
                 Accessible.onPressAction: gallery.choose(index, 0)
                 ColumnLayout {
                     anchors.fill: parent
@@ -483,7 +486,7 @@ FocusScope {
                 onDoubleTapped: if (!point.modifiers) gallery.activationRequested(card.index)
                 }
                 TapHandler { enabled: gallery.interactionEnabled; acceptedButtons: Qt.RightButton; onTapped: { if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return; if (!card.isSelected) gallery.choose(card.index, 0); else { gallery.interacted(); gallery.currentIndex = card.index; gallery.directoryModel.moveSelectionCursor(card.index) } const p = card.mapToItem(null, point.position.x, point.position.y); gallery.contextMenuRequested(card.index, p.x, p.y) } }
-                Label { objectName: "cutVisualBadge"; z: 1; anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Theme.spaceS; visible: card.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurface; font.pixelSize: Theme.fontSmall; background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall } }
+                Label { objectName: "cutVisualBadge"; z: 1; anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Theme.spaceS; visible: card.cutPending; text: qsTr("Cut", "state"); textFormat: Text.PlainText; color: Theme.mOnSurface; font.pixelSize: Theme.fontSmall; background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall } }
                 Loader {
                     objectName: "galleryRibbonThumbnail"
                     asynchronous: true

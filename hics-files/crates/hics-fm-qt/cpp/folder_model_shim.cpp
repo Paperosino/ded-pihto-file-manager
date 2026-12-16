@@ -64,13 +64,13 @@ FolderModelShim::FolderModelShim(QObject* parent) : QAbstractListModel(parent) {
     (void)ClipboardIntentTracker::instance();
     auto stale = [this] {
         if (!m_pendingClipboard && m_clipboardError.isEmpty())
-            m_clipboardError = tr("Подготовка отменена: буфер изменился или начато другое копирование.");
+            m_clipboardError = tr("Clipboard preparation was cancelled because the clipboard changed or another copy started.");
     };
     connect(&m_clipboard, &QFutureWatcher<QString>::finished, this, [this, stale] {
         auto completed = m_clipboard.future();
         const auto text = completed.takeResult();
         if (!ClipboardIntentTracker::instance().current(m_clipboardTicket)) stale();
-        else if (text.isNull()) m_clipboardError = tr("Выделение слишком велико для копирования текста (лимит 4 МиБ).");
+        else if (text.isNull()) m_clipboardError = tr("The selection is too large to copy as text (4 MiB limit).");
         else {
             auto* mime = new QMimeData();mime->setText(text);
             QPointer<FolderModelShim> guard(this);
@@ -181,12 +181,12 @@ void FolderModelShim::queueClipboardSnapshot(const QVector<QString>& uris, Clipb
         if (!ticket) {
             ticket = ClipboardIntentTracker::instance().begin();
             m_pendingClipboard.reset();m_clipboardError.clear();
-            if (!ticket) { m_clipboardError = tr("Счётчик буфера обмена исчерпан. Перезапустите приложение.");emit clipboardChanged();return; }
+            if (!ticket) { m_clipboardError = tr("The clipboard counter is exhausted. Restart the application.");emit clipboardChanged();return; }
         }
         const bool files = kind == ClipboardKind::Files || kind == ClipboardKind::CutFiles;
         const qsizetype multiplier = files ? 3 : 2;
         if (uri.size() > (limit - size - 8) / multiplier) {
-            m_clipboardError = files ? tr("Выделение слишком велико для файлового буфера (лимит 4 МиБ).") : tr("Выделение слишком велико для копирования текста (лимит 4 МиБ).");
+            m_clipboardError = files ? tr("The selection exceeds the file clipboard limit of 4 MiB.") : tr("The selection is too large to copy as text (4 MiB limit).");
             ClipboardIntentTracker::instance().fail(ticket);
             emit clipboardChanged();return;
         }
@@ -203,7 +203,7 @@ void FolderModelShim::finishClipboard() {
     if (m_pendingClipboard) {
         auto pending = std::move(*m_pendingClipboard);m_pendingClipboard.reset();
         if (ClipboardIntentTracker::instance().current(pending.ticket)) { startClipboard(std::move(pending));return; }
-        if (m_clipboardError.isEmpty()) m_clipboardError = tr("Подготовка отменена: буфер изменился или начато другое копирование.");
+        if (m_clipboardError.isEmpty()) m_clipboardError = tr("Clipboard preparation was cancelled because the clipboard changed or another copy started.");
     }
     m_clipboardBusy = false;emit clipboardChanged();
 }
@@ -246,11 +246,20 @@ void FolderModelShim::startClipboard(ClipboardJob job) {
                     std::move(result.uriList), result.gnome.mid(cut ? 3 : 4), std::move(result.text)});
             }
         } catch (const std::exception& error) {
-            result.error = tr("Не удалось подготовить файловый буфер: %1").arg(QString::fromUtf8(error.what()));
+            //: %1 is diagnostic detail supplied by the operation or system service.
+            result.error = tr("Could not prepare files for the clipboard: %1").arg(QString::fromUtf8(error.what()));
         }
         return result;
     }));
     emit clipboardChanged();
+}
+// Read the projection only after the cursor settles. No delegate lookup or I/O.
+QVariantMap FolderModelShim::speechRow(int row) const {
+    const auto item = index(row, 0);
+    if (!item.isValid()) return {};
+    return {{"name",data(item,NameRole)}, {"type",data(item,TypeDescriptionRole)},
+            {"directory",data(item,IsDirectoryRole)}, {"selected",data(item,SelectedRole)},
+            {"bytes",data(item,SizeBytesRole)}, {"modified",data(item,ModifiedTextRole)}};
 }
 QVariant FolderModelShim::data(const QModelIndex& index, int role) const {
     if (!index.isValid() || index.column() != 0 || index.row() < 0 || index.row() >= count()) return {};

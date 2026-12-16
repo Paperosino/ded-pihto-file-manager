@@ -32,6 +32,7 @@ signals:
     void spokenChanged();
 public slots:
     /// One publication, in the order AT received them.
+    Q_INVOKABLE bool navigationSpeechEnabled() const;
     Q_INVOKABLE void nativeAnnounce(const QString& text, bool assertive);
     /// Install this recorder as the window's speaker property (the QML extension object).
     Q_INVOKABLE void extendQmlObject(QObject* object, const QString& extensionName);
@@ -123,6 +124,8 @@ private:
     bool m_viewStateChecked = false;
     bool m_captionChecked = false;
     bool m_keysChecked = false;
+    int m_speechStage = 0;
+    qsizetype m_speechStart = 0;
     int m_a11yStage = 0;
     int m_a11yRetries = 0;
     /// REQ-A11Y-012: the first decorative element still announced to AT, empty when the

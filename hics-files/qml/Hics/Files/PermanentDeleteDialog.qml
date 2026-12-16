@@ -23,6 +23,7 @@ Dialog {
     readonly property string summary: {
         if (count === 0) return ""
         const listed = names.slice(0, 5).map(name => Format.displayName(name)).join(", ")
+        //: %1 summarizes the visible names. %Ln counts additional entries.
         return count > 5 ? qsTr("%1 and %Ln more", "", Number(count - 5) || 0).arg(listed) : listed
     }
 
@@ -65,6 +66,7 @@ Dialog {
             //: %n is the number of objects; %1 is the list of their names.
             text: dialog.summary.length
                 ? qsTr("To be deleted: %n — %1", "", dialog.count).arg(dialog.summary)
+                //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                 : qsTr("To be deleted: %n", "", dialog.count)
             color: Theme.mOnSurface
             wrapMode: Text.WrapAnywhere

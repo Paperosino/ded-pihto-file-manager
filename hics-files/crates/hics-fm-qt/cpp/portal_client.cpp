@@ -20,11 +20,11 @@ PortalClient::PortalClient(QObject* parent) : QObject(parent),
     m_timeout.setInterval(120000);
     connect(&m_timeout, &QTimer::timeout, this, [this] {
         close_request(m_path);
-        fail(tr("Время ожидания открытия файла истекло"));
+        fail(tr("Opening the file timed out"));
     });
     connect(&m_service, &QDBusServiceWatcher::serviceOwnerChanged, this,
         [this](const QString&, const QString& previous, const QString&) {
-            if (m_busy && !previous.isEmpty()) fail(tr("Служба открытия файлов была остановлена"));
+            if (m_busy && !previous.isEmpty()) fail(tr("The file opening service stopped"));
         });
 }
 PortalClient::~PortalClient() {
@@ -89,23 +89,23 @@ void PortalClient::fail(const QString& error) {
 void PortalClient::portal_response(uint response, const QVariantMap&) {
     if (!m_busy) return;
     if (response == 0 || response == 1) finish(response);
-    else fail(tr("Не удалось открыть файл в приложении"));
+    else fail(tr("Could not open the file in the application"));
 }
 bool PortalClient::start_portal(int descriptor, bool ask, bool writable) {
     cancel_portal();
     clear_portal_error();
-    if (m_serial == std::numeric_limits<quint64>::max()) { fail(tr("Исчерпан счётчик запросов")); return false; }
+    if (m_serial == std::numeric_limits<quint64>::max()) { fail(tr("The request counter is exhausted")); return false; }
     if (!m_bus.isConnected() || !(m_bus.connectionCapabilities() & QDBusConnection::UnixFileDescriptorPassing)) {
-        fail(tr("Служба открытия файлов недоступна")); return false;
+        fail(tr("The file opening service is unavailable")); return false;
     }
     const QDBusUnixFileDescriptor file(descriptor); // Qt duplicates; caller retains ownership.
-    if (!file.isValid()) { fail(tr("Не удалось передать дескриптор файла")); return false; }
+    if (!file.isValid()) { fail(tr("Could not transfer the file descriptor")); return false; }
     auto sender = m_bus.baseService();
     sender.remove(':'); sender.replace('.', '_');
     auto token = QStringLiteral("hics_files_") + QUuid::createUuid().toString(QUuid::WithoutBraces).remove('-');
     m_path = QStringLiteral("/org/freedesktop/portal/desktop/request/") + sender + '/' + token;
     if (!subscribe()) {
-        m_path.clear(); fail(tr("Не удалось подписаться на ответ службы открытия")); return false;
+        m_path.clear(); fail(tr("Could not subscribe to the file opening service response")); return false;
     }
     m_busy = true;
     emit portalBusyChanged();
@@ -126,10 +126,10 @@ bool PortalClient::start_portal(int descriptor, bool ask, bool writable) {
             const QDBusPendingReply<QDBusVariant> reply = *check;
             check->deleteLater();
             if (serial != m_serial || !m_busy) return;
-            if (reply.isError()) { fail(tr("Не удалось проверить поддержку выбора приложения")); return; }
+            if (reply.isError()) { fail(tr("Could not check whether application selection is supported")); return; }
             const auto value = reply.value().variant();
             if (value.metaType().id() != QMetaType::UInt || value.toUInt() < 3) {
-                fail(tr("Служба не поддерживает выбор приложения")); return;
+                fail(tr("The service does not support application selection")); return;
             }
             send_open(m_pendingOpen,serial);
         });
@@ -146,15 +146,16 @@ void PortalClient::send_open(const QDBusMessage& message, quint64 serial) {
             if (serial != m_serial && !reply.isError()) close_request(reply.value().path());
             return;
         }
-        if (reply.isError()) { fail(tr("Служба открытия файлов: %1").arg(reply.error().message())); return; }
+        //: %1 is diagnostic detail supplied by the operation or system service.
+        if (reply.isError()) { fail(tr("File opening service: %1").arg(reply.error().message())); return; }
         const auto actual = reply.value().path();
         if (!actual.startsWith(QStringLiteral("/org/freedesktop/portal/desktop/request/"))) {
-            fail(tr("Служба открытия вернула неверный идентификатор запроса")); return;
+            fail(tr("The file opening service returned an invalid request ID")); return;
         }
         if (actual != m_path) {
             disconnect_request();
             m_path = actual;
-            if (!subscribe()) { close_request(m_path); fail(tr("Не удалось подписаться на ответ службы открытия")); return; }
+            if (!subscribe()) { close_request(m_path); fail(tr("Could not subscribe to the file opening service response")); return; }
         }
         if (m_busy && serial == m_serial) emit portalRequestReady(m_path);
     });

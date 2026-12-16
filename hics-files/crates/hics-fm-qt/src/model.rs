@@ -765,7 +765,7 @@ pub struct FolderModelRust {
     /// Expansion state for tree mode; built on first use so browsing never pays for it.
     tree: std::sync::OnceLock<std::sync::Mutex<hics_fm_core::TreeState>>,
     tree_epoch: std::sync::atomic::AtomicU64,
-    tree_sources: std::sync::Mutex<BTreeMap<String, String>>,
+    tree_sources: std::sync::Mutex<BTreeMap<String, tree::Observation>>,
     tree_cancellation: std::sync::Mutex<CancellationToken>,
     tree_parallel: std::sync::OnceLock<Arc<tokio::sync::Semaphore>>,
     location: QString,

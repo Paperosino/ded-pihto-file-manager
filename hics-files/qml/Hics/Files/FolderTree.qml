@@ -249,6 +249,7 @@ ListView {
             opacity: treeRow.selected ? 1 : rowHover.hovered ? 0.06 : 0
             radius: Theme.radiusSmall
         }
+        SelectionMark { selected: treeRow.selected }
         Rectangle {
             anchors.fill: parent
             anchors.margins: 1
@@ -336,7 +337,7 @@ ListView {
                             elide: Text.ElideRight
                         }
                     }
-                    Label { objectName: "cutVisualBadge"; visible: treeRow.cutPending; text: qsTr("Cut"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
+                    Label { objectName: "cutVisualBadge"; visible: treeRow.cutPending; text: qsTr("Cut", "state"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
                     Label { visible: treeRow.modelData.empty; text: qsTr("Empty"); color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
                 }
                 TapHandler {

@@ -138,12 +138,14 @@ Dialog {
                 objectName: "propertiesRating"
                 visible: value.length > 0
                 label: qsTr("Rating")
+                //: %1 is a file rating on the indicated scale.
                 value: dialog.annotations.rating ? qsTr("%1 of 5").arg(dialog.annotations.rating) : ""
             }
             PropertyField {
                 Layout.fillWidth: true
                 visible: value.length > 0
                 label: qsTr("XDG rating")
+                //: %1 is a file rating on the indicated scale.
                 value: dialog.annotations["xdg-rating"] ? qsTr("%1 of 10").arg(dialog.annotations["xdg-rating"]) : ""
             }
             PropertyField {
@@ -208,6 +210,7 @@ Dialog {
                     if (!exact.length)
                         return qsTr("Unavailable");
                     const human = Format.dataSizeText(metadata.size);
+                    //: %1 is the human-readable size, %2 the exact byte count.
                     return human.length ? qsTr("%1 (%2 bytes)").arg(human).arg(exact) : qsTr("Unavailable");
                 }
                 visible: !metadata.busy && !metadata.error.length && metadata.kind !== 1
@@ -241,6 +244,7 @@ Dialog {
                     wrapMode: Text.Wrap
                     text: metadata.measuring ? qsTr("Calculating space used…")
                         : metadata.usage === "error" ? qsTr("Could not measure all items. Try again.")
+                        //: %1 is the human-readable size, %2 the exact byte count.
                         : metadata.usage.length ? qsTr("Space used (unique files): %1 (%2 bytes)").arg(Format.dataSizeText(metadata.usage)).arg(Format.exactBytesText(metadata.usage)) : ""
                 }
             }
@@ -252,6 +256,7 @@ Dialog {
                 MetadataTip {
                     visible: modeHover.hovered && metadata.permissions.length > 0 && dialog.opened
                     objectName: "propertiesPermissionsTip"
+                    //: %1 is the ACL summary. Keep the line break before the explanation.
                     text: metadata.kind === 1 ? qsTr("%1\nDefault ACLs apply only to newly created items. Existing items keep their permissions.").arg(metadata.permissions) : metadata.permissions
                 }
                 value: metadata.permissions || qsTr("Unavailable")
@@ -356,6 +361,7 @@ Dialog {
 
                             Accessible.checkable: true
                             Accessible.checked: permissionBit.granted
+                            //: %1 is the leading label or value, %2 its accompanying detail. Localize the separator.
                             Accessible.name: qsTr("%1: %2").arg(permissionBit.bitClass).arg(permissionBit.bitAction)
                             // A screen reader hears the bit as a checkbox with its current
                             // state; the keyboard reaches it through `activeFocusOnTab` and
@@ -657,7 +663,9 @@ Dialog {
                 label: qsTr("File layout (byte offsets)")
                 visible: dialog.showRegions && !!dialog.extra.regions?.length
                 //: %1 is the exact byte offset and %2 the human-readable length.
-                value: visible ? dialog.extra.regions.map(r => (r.hole ? qsTr("Hole at %1 · %2") : qsTr("Data at %1 · %2")).arg(Format.exactBytesText(r.offset)).arg(Format.dataSizeText(r.length))).join("\n") : ""
+                value: visible ? dialog.extra.regions.map(r => (r.hole ? qsTr("Hole at %1 · %2") :
+                    //: %1 is a byte offset and %2 the length of the data extent.
+                    qsTr("Data at %1 · %2")).arg(Format.exactBytesText(r.offset)).arg(Format.dataSizeText(r.length))).join("\n") : ""
             }
             Label {
                 Layout.fillWidth: true
