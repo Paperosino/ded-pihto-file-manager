@@ -257,6 +257,19 @@ FocusScope {
     property bool externalModalOpen: false
     signal disposing()
     Component.onDestruction: { directoryModel.finishSelectionPreview(false); disposing() }
+    // Keep the host stable across delegate recycling and layout changes.
+    property bool dropAvailable: false
+    signal filesDropped(string sources, string destination, int row, string identity)
+    signal transferProblem(string text)
+    function startFileDrag(uri, index, selected) {
+        if (!bandAvailable || band || newFolderEditing || contextMenuShowing || externalModalOpen
+            || directoryModel.busy || !uri.length || directoryModel.rowUri(index) !== uri) return
+        cancelPendingOpen()
+        const snapshot = selected ? directoryModel.selectedUrisJson() : ""
+        const urls = selected ? (snapshot ? JSON.parse(snapshot) : []) : [uri]
+        if (!urls.includes(uri) || !Format.dragFiles(urls, Theme.primaryContainer, Theme.onPrimaryContainer))
+            transferProblem(qsTr("Cannot drag this selection. Try fewer files."))
+    }
     signal pasteRequested()
     function closeContextMenus() {
         contextMenu.close()
@@ -1773,6 +1786,119 @@ FocusScope {
                 root.focusContent()
         }
     }
+    DropArea {
+        id: fileTarget
+        objectName: "fileDropTarget"
+        anchors.fill: loader
+        z: 4
+        enabled: root.bandAvailable && !root.newFolderEditing && !root.externalModalOpen && !root.contextMenuShowing
+        keys: ["text/uri-list"]
+        property string destination: ""
+        property string identity: ""
+        property string reason: ""
+        property int rowIndex: -1
+        property int targetLeft: 0
+        property int targetTop: 0
+        property int span: 0
+        property int extent: 0
+        function clearTarget() {
+            destination = ""
+            identity = ""
+            reason = ""
+            rowIndex = -1
+        }
+        function locate(event) {
+            clearTarget()
+            const viewport = loader.item
+            const model = root.directoryModel
+            if (!viewport || !root.dropAvailable || model.busy || model.refreshing || model.trashing)
+                reason = qsTr("Wait for the current operation to finish.")
+            else if (!(event.supportedActions & Qt.CopyAction) || event.proposedAction === Qt.LinkAction)
+                reason = qsTr("Only copying is available here.")
+            else {
+                const x = event.x + viewport.contentX
+                const y = event.y + viewport.contentY
+                rowIndex = viewport.indexAt(x, y)
+                if (rowIndex >= 0) {
+                    const row = viewport.itemAtIndex(rowIndex)
+                    if (!row || !model.isDirectoryRow(rowIndex)) reason = qsTr("Drop files on a folder.")
+                    else {
+                        const pos = row.mapToItem(fileTarget, 0, 0)
+                        targetLeft = pos.x
+                        targetTop = pos.y
+                        span = row.width
+                        extent = row.height
+                        identity = model.rowIdentity(rowIndex)
+                        destination = model.rowUri(rowIndex)
+                    }
+                } else {
+                    targetLeft = 0
+                    targetTop = 0
+                    span = width
+                    extent = height
+                    destination = model.canonicalLocation(model.location)
+                }
+                if ((!destination || (rowIndex >= 0 && !identity)) && !reason) reason = qsTr("The destination is unavailable.")
+            }
+            if (reason) event.action = Qt.IgnoreAction
+            else event.action = Qt.CopyAction
+        }
+        onEntered: drag => locate(drag)
+        onPositionChanged: drag => locate(drag)
+        onExited: clearTarget()
+        onEnabledChanged: if (!enabled) clearTarget()
+        onDropped: drop => {
+            const previous = destination
+            const pinned = identity
+            locate(drop)
+            drop.accepted = false
+            if (!reason && (previous !== destination || pinned !== identity))
+                reason = qsTr("The destination is unavailable.")
+            if (!reason) {
+                const raw = drop.getDataAsString("text/uri-list")
+                const sources = root.directoryModel.dropSources(raw, destination)
+                if (!sources) reason = qsTr("Cannot copy this file list here. Use local files and a different folder.")
+                else {
+                    drop.accept(Qt.CopyAction)
+                    root.filesDropped(sources, destination, rowIndex, identity)
+                }
+            }
+            if (reason) root.transferProblem(reason)
+            clearTarget()
+        }
+        clip: true
+        Rectangle {
+            visible: fileTarget.containsDrag && !fileTarget.reason && !!fileTarget.destination
+            x: fileTarget.targetLeft
+            y: fileTarget.targetTop
+            width: fileTarget.span
+            height: fileTarget.extent
+            color: "transparent"
+            radius: Theme.radiusMedium
+            border.width: Theme.focusStrokeWidth
+            border.color: Theme.primary
+        }
+        Rectangle {
+            visible: fileTarget.containsDrag && (!!fileTarget.reason || !!fileTarget.destination)
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.spaceM
+            radius: Theme.radiusLarge
+            width: Math.min(parent.width, dropText.implicitWidth + Theme.spaceXL * 2)
+            height: dropText.height + Theme.spaceL
+            color: fileTarget.reason ? Theme.errorContainer : Theme.primaryContainer
+            Label {
+                id: dropText
+                width: parent.width - Theme.spaceXL
+                anchors.centerIn: parent
+                text: fileTarget.reason ? "⊘  " + fileTarget.reason : qsTr("Copy here")
+                color: fileTarget.reason ? Theme.onErrorContainer : Theme.onPrimaryContainer
+                font.family: Theme.fontFamily
+                wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignHCenter
+            }
+        }
+    }
     FolderPlaceholder {
         anchors.fill: loader
         owner: root.activeDirectoryModel
@@ -1934,6 +2060,8 @@ FocusScope {
             horizontalScrollBar: listHorizontalScrollBar
         ListView {
             id: listViewport
+            // Mouse drags belong to file transfer or band selection, never horizontal flicking.
+            acceptedButtons: Qt.NoButton
             anchors.fill: parent
             objectName: "listViewport"
             // Start at the name column in RTL even when the canvas overflows.
@@ -1988,6 +2116,8 @@ FocusScope {
             verticalScrollBar: gridScrollBar
         GridView {
             id: gridViewport
+            // Mouse drags belong to file transfer or band selection, never horizontal flicking.
+            acceptedButtons: Qt.NoButton
             anchors.fill: parent
             objectName: "gridViewport"
             property real previousViewportHeight: 0

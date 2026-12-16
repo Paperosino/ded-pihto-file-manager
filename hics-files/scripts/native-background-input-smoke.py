@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import select
 import signal
 import socket
@@ -25,7 +26,10 @@ parser.add_argument('--qt-wayland-runtime', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--single-click-open', action='store_true', help='Additionally require pending single-click opening, then its cancellation; default proves background selection clearing only')
 parser.add_argument('--view-mode', choices=('list', 'icons'), default='list', help='Projection configured before native pointer delivery')
+parser.add_argument('--drop', choices=('folder','file','background','cancel','external','multiple'), help='Real Wayland file drag instead of plain clicks')
 a = parser.parse_args()
+if a.drop and a.single_click_open:
+    parser.error('choose a single input scenario')
 output = a.output.resolve()
 if not str(output).startswith('/var/tmp/dpfm/') or output.exists():
     parser.error('output must be a fresh directory below /var/tmp/dpfm/')
@@ -70,6 +74,7 @@ result = dict(status='running', qtInputTrace=a.qt_input_trace, viewMode=a.view_m
               assertions=['native row selection', 'native background clears selection'] + (['pending open observed', 'background cancels pending open'] if a.single_click_open else []), scope='Controlled custom Weston15 input module, real wl_pointer protocol to actual hics root; not host Hyprland or physical hardware acceptance',
               appSha256=sha(binary), moduleSha256=sha(module), westonSha256=sha(prefix/'bin/weston'), snapshots=[], commands=[])
 process = None
+peer = None
 sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
 
 def wait_state(predicate, seconds=5):
@@ -106,16 +111,83 @@ try:
         assert ready['singleClickOpen'] == a.single_click_open, 'app fixture mode differs from driver mode'
         assert ready['viewMode'] == a.view_mode, 'app projection differs from requested projection'
         assert control.is_socket(), 'custom input module socket absent'
-        command(f"move {ready['pid']} {ready['rowX']} {ready['rowY']}")
-        command('button 1')
-        command('button 0')
-        selected = wait_state(lambda s: s['elapsed'] > ready['elapsed'] and s['selectedCount'] == 1 and (s['pendingOpenRow'] == 0 if a.single_click_open else s['pendingOpenRow'] < 0), seconds=1)
-        command(f"move {ready['pid']} {ready['backgroundX']} {ready['backgroundY']}")
-        command('button 1')
-        command('button 0')
-        cleared = wait_state(lambda s: s['elapsed'] > selected['elapsed'] and s['selectedCount'] == 0 and s['pendingOpenRow'] < 0, seconds=1)
-        final = wait_state(lambda s: s['elapsed'] > cleared['elapsed']+ready['doubleClickInterval']+100, seconds=2)
-        assert final['location'] == ready['location'] and final['selectedCount'] == 0 and final['pendingOpenRow'] < 0, final
+        if a.drop:
+            result.update(mode="wayland-file-drop-"+a.drop, assertions=["native start_drag", "copy-only", "source preserved", "verified disk result"])
+            src = home/'file2.txt'
+            dst = home/'folder/file2.txt'
+            stamp = src.stat().st_ino
+            def move(x,y):
+                command(f"move {ready['pid']} {x} {y}")
+            x, y = ready['sourceX'], ready['sourceY']
+            assert x > 0 and y > 0, ready
+            if a.drop=='multiple':
+                move(ready['backgroundX'],ready['backgroundY']-140)
+                command('button 1')
+                move(x-120, ready["backgroundY"]-180)
+                wait_state(lambda s: s["elapsed"] > ready["elapsed"]+70)
+                move(x-150,y+90)
+                wait_state(lambda s: s["elapsed"] > ready["elapsed"]+135)
+                move(x-180,y)
+                wait_state(lambda s: s['selectedCount'] == 2)
+                command('button 0')
+                ready = wait_state(lambda s: s['selectedCount'] == 2 and s['backgroundY'] < ready['backgroundY'])
+                x, y = ready['sourceX'], ready['sourceY']
+            move(x, y)
+            command('button 1')
+            move(x + 2, y)
+            wait_state(lambda s: s['elapsed'] > ready['elapsed']+40)
+            assert '.start_drag(' not in (output/'session.log').read_text()
+            move(x + 26, y)
+            wait_state(lambda s: '.start_drag(' in (output/'session.log').read_text())
+            if a.drop == 'external':
+                peer = subprocess.Popen([sys.executable, '-B', str(Path(__file__).with_name('native-drop-peer.py')), str(output)],
+                                        env=env, stdout=log, stderr=log)
+                wait_state(lambda s: (output/'mapped').exists())
+                def enter_peer(state):
+                    sock.sendto(f"move {peer.pid} 240 180".encode(), str(control))
+                    reply = sock.recv(256)
+                    return reply.startswith(b'OK') and (output/'entered').exists()
+                wait_state(enter_peer)
+            elif a.drop == 'cancel':
+                move(ready['rowX'],ready['rowY'])
+                wait_state(lambda s: s['dropUri'].endswith('/folder'))
+                move(200, 30)
+                wait_state(lambda s: not s['dropUri'])
+            elif a.drop == 'file':
+                move(x+5,y)
+                wait_state(lambda s: bool(s['dropReason']) and not s['dropUri'])
+            elif a.drop == 'background':
+                move(ready['backgroundX'],ready['backgroundY']-140)
+                wait_state(lambda s: s['dropUri'].endswith('/home'))
+            else:
+                move(ready['rowX'],ready['rowY'])
+                wait_state(lambda s: s['dropUri'].endswith('/folder'))
+            if a.drop in ('file','folder','multiple','background'):
+                wait_state(lambda s: (output/'frame.png.drag.png').exists())
+            command('button 0')
+            wait_state(lambda s: not s['dropUri'] and not s['dropReason'])
+            if a.drop == 'external':
+                assert peer.wait(timeout=4)==0, 'external receiver failed'
+                assert (output/'received').read_bytes().splitlines()==[src.as_uri().encode()]
+            if a.drop in ('folder','multiple'):
+                wait_state(lambda s: dst.is_file() and dst.read_bytes() == b'second file')
+                if a.drop=='multiple':
+                    second = home/'folder/file10.txt'
+                    wait_state(lambda s: second.is_file() and second.read_bytes()==b'tenth file')
+                    assert second.stat().st_ino != (home/'file10.txt').stat().st_ino
+                assert dst.stat().st_ino != stamp
+            assert src.read_bytes()==b'second file' and src.stat().st_ino==stamp
+        else:
+            command(f"move {ready['pid']} {ready['rowX']} {ready['rowY']}")
+            command('button 1')
+            command('button 0')
+            selected = wait_state(lambda s: s['elapsed'] > ready['elapsed'] and s['selectedCount'] == 1 and (s['pendingOpenRow'] == 0 if a.single_click_open else s['pendingOpenRow'] < 0), seconds=1)
+            command(f"move {ready['pid']} {selected['backgroundX']} {selected['backgroundY']-140}")
+            command('button 1')
+            command('button 0')
+            cleared = wait_state(lambda s: s['elapsed'] > selected['elapsed'] and s['selectedCount'] == 0 and s['pendingOpenRow'] < 0, seconds=1)
+            final = wait_state(lambda s: s['elapsed'] > cleared['elapsed']+ready['doubleClickInterval']+100, seconds=2)
+            assert final['location'] == ready['location'] and final['selectedCount'] == 0 and final['pendingOpenRow'] < 0, final
         state_path.with_suffix('.json.finish').touch()
         status = process.wait(timeout=5)
         assert status == 0, f'Weston exit {status}'
@@ -126,7 +198,17 @@ try:
     assert (output/'frame.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'), 'missing actual app PNG frame'
     result['frameSha256'] = sha(output/'frame.png')
     result['status'] = 'passed'
-    if a.single_click_open:
+    if a.drop:
+        assert re.search(r'wl_data_device#\d+\.start_drag\(wl_data_source#\d+, wl_surface#\d+, wl_surface#\d+,', text), 'missing native drag icon surface'
+        assert '.offer("text/uri-list")' in text, 'missing file URI offer'
+        if a.drop == 'external':
+            assert '.receive("text/uri-list",' in text, 'GTK did not request the URI list'
+        assert sorted(p.name for p in home.iterdir()) == ['file10.txt','file2.txt','folder']
+        assert sorted(p.name for p in (home/'folder').iterdir()) == (['file10.txt','file2.txt'] if a.drop=='multiple' else ['file2.txt'] if a.drop=='folder' else [])
+        assert src.stat().st_ino==stamp and src.read_bytes()==b'second file'
+        assert (home/'file10.txt').read_bytes() == b'tenth file'
+        print("PASS native Wayland drag", a.drop, a.view_mode)
+    elif a.single_click_open:
         print('PASS: actual root received native row click, background cancelled observed pending open and cleared selection')
     else:
         print('PASS: actual root received native row click and background cleared selection; single-click opening disabled')
@@ -139,6 +221,9 @@ except BaseException as error:
         result['lastAppStateError'] = str(state_error)
     raise
 finally:
+    if peer is not None and peer.poll() is None:
+        peer.kill()
+        peer.wait(timeout=3)
     result['cleanupSignal'] = None
     if process is not None and process.poll() is None:
         result['cleanupSignal'] = 'SIGTERM'

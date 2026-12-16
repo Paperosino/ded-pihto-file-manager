@@ -5635,9 +5635,13 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 147,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/format.cpp dragFiles, QDrag + QMimeData::setUrls"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — native-background-input-smoke.py --drop external, wl_data_device.start_drag и точное сравнение URI в GTK"
+   ]
   },
   {
    "id": "REQ-INT-123",
@@ -15900,27 +15904,39 @@
    "source": "docs/spec/13-interaction.md",
    "line": 554,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/format.cpp dragFiles, QDrag + QMimeData::setUrls"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — native-background-input-smoke.py --drop external, wl_data_device.start_drag и точное сравнение URI в GTK"
+   ]
   },
   {
    "id": "REQ-SEL-048",
    "source": "docs/spec/13-interaction.md",
    "line": 555,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/format.cpp dragFiles, QDrag + QMimeData::setUrls"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — native-background-input-smoke.py --drop external, wl_data_device.start_drag и точное сравнение URI в GTK"
+   ]
   },
   {
    "id": "REQ-SEL-049",
    "source": "docs/spec/13-interaction.md",
    "line": 556,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/format.cpp dragFiles, QDrag + QMimeData::setUrls"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — native-background-input-smoke.py --drop external, wl_data_device.start_drag и точное сравнение URI в GTK"
+   ]
   },
   {
    "id": "REQ-SEL-050",
@@ -16034,9 +16050,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 631,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/format.cpp dragFiles ограничивает URI 4 МиБ, содержимое файлов не читает, QPixmap содержит только + и количество"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — external, проверка ненулевой поверхности значка в Wayland trace и кода отрисовки"
+   ]
   },
   {
    "id": "REQ-SEL-059",
@@ -16052,9 +16072,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 655,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileView.qml fileTarget, text/uri-list и CopyAction, локальные координаты и роли загруженной модели"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — folder, icons, file, проверка locate без запросов к ФС и глобальных координат"
+   ]
   },
   {
    "id": "REQ-SEL-061",
@@ -16124,9 +16148,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 690,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileView.qml fileTarget, text/uri-list и CopyAction, локальные координаты и роли загруженной модели"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — folder, icons, file, проверка locate без запросов к ФС и глобальных координат"
+   ]
   },
   {
    "id": "REQ-SEL-069",
@@ -16160,9 +16188,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 713,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileView.qml fileTarget.reason, запрещающий знак на errorContainer, без рамки при отказе"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — --drop file на обычный файл, причина задана, цель отсутствует, оба файла сохранены"
+   ]
   },
   {
    "id": "REQ-SEL-073",
@@ -16205,36 +16237,52 @@
    "source": "docs/spec/13-interaction.md",
    "line": 750,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileView.qml startFileDrag и crates/hics-fm-qt/cpp/format.cpp QLocale::toString(entries.size())"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — --drop multiple, проверены оба объекта и общий путь построения счётчика"
+   ]
   },
   {
    "id": "REQ-SEL-078",
    "source": "docs/spec/13-interaction.md",
    "line": 751,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/format.cpp dragFiles ограничивает URI 4 МиБ, содержимое файлов не читает, QPixmap содержит только + и количество"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — external, проверка ненулевой поверхности значка в Wayland trace и кода отрисовки"
+   ]
   },
   {
    "id": "REQ-SEL-079",
    "source": "docs/spec/13-interaction.md",
    "line": 752,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/format.cpp dragFiles ограничивает URI 4 МиБ, содержимое файлов не читает, QPixmap содержит только + и количество"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — external, проверка ненулевой поверхности значка в Wayland trace и кода отрисовки"
+   ]
   },
   {
    "id": "REQ-SEL-080",
    "source": "docs/spec/13-interaction.md",
    "line": 788,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/HicsFileManager.qml copyDrop → pasteJob.begin → onPreparedForRead, повторная сверка модели, URI и идентичности"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — --drop folder, background, проверка порядка подготовки перед accept"
+   ]
   },
   {
    "id": "REQ-SEL-081",
@@ -16250,18 +16298,26 @@
    "source": "docs/spec/13-interaction.md",
    "line": 790,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileView.qml fileTarget.reason, запрещающий знак на errorContainer, без рамки при отказе"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — --drop file на обычный файл, причина задана, цель отсутствует, оба файла сохранены"
+   ]
   },
   {
    "id": "REQ-SEL-083",
    "source": "docs/spec/13-interaction.md",
    "line": 791,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileView.qml clearTarget на выходе и сбросе, дерево не раскрывается"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — --drop cancel и folder, поля цели очищены и содержимое каталогов проверено"
+   ]
   },
   {
    "id": "REQ-SEL-084",
@@ -16286,27 +16342,39 @@
    "source": "docs/spec/13-interaction.md",
    "line": 808,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileView.qml clearTarget на выходе и сбросе, дерево не раскрывается"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — --drop cancel и folder, поля цели очищены и содержимое каталогов проверено"
+   ]
   },
   {
    "id": "REQ-SEL-087",
    "source": "docs/spec/13-interaction.md",
    "line": 846,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-core/src/clipboard.rs parse_copy_drop и qml/Hics/Files/FileView.qml transferProblem"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — copy_drop_validates_every_uri_before_admission, отказ всего списка, background"
+   ]
   },
   {
    "id": "REQ-SEL-088",
    "source": "docs/spec/13-interaction.md",
    "line": 847,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-core/src/clipboard.rs parse_copy_drop и qml/Hics/Files/FileView.qml transferProblem"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — copy_drop_validates_every_uri_before_admission, отказ всего списка, background"
+   ]
   },
   {
    "id": "REQ-SEL-089",
@@ -16347,9 +16415,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 865,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileView.qml fileTarget, text/uri-list и CopyAction, локальные координаты и роли загруженной модели"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — folder, icons, file, проверка locate без запросов к ФС и глобальных координат"
+   ]
   },
   {
    "id": "REQ-SEL-093",
@@ -17253,9 +17325,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1359,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileDelegate.qml DragHandler с LeftButton и startDragDistance"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — native drag, при +2 px start_drag отсутствует, при +26 px зафиксирован, click отдельно"
+   ]
   },
   {
    "id": "REQ-SEL-965",
@@ -23435,9 +23511,13 @@
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 997,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileView.qml использует модель каталога приложения"
+   ],
+   "verification_evidence": [
+    "docs/implementation/FILE_DROP_ACCEPTANCE.md — rg по qml/ для FolderListModel, FileDialog и Qt.labs.platform без совпадений"
+   ]
   },
   {
    "id": "REQ-VIEW-900",

@@ -494,3 +494,54 @@ mod tests {
         Ok(())
     }
 }
+
+/// Validate an entire URI-list before accepting a copy drop. Component comparisons
+/// intentionally do not resolve symlinks. The copy backend also guards real ancestry.
+pub fn parse_copy_drop(data: &[u8], target: &Uri) -> Result<FileClipboard, FileClipboardError> {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
+    validate(target)?;
+    let target = Path::new(OsStr::from_bytes(target.local_bytes()));
+    let files =
+        parse_file_clipboard(FileClipboardOffer { uri_list: Some(data), ..Default::default() })?;
+    for uri in &files.uris {
+        let path = Path::new(OsStr::from_bytes(uri.local_bytes()));
+        if path.file_name().is_none() || target.starts_with(path) || path.parent() == Some(target) {
+            return Err(FileClipboardError::Conflict);
+        }
+    }
+    Ok(files)
+}
+
+#[cfg(test)]
+mod drop_tests {
+    use super::*;
+    #[test]
+    fn copy_drop_validates_every_uri_before_admission() -> Result<(), Box<dyn std::error::Error>> {
+        let dst = Uri::from_absolute_bytes(b"/dst/sub")?;
+        for entry in [
+            "unsupported:///a",
+            "sftp://host/x",
+            "file://remote/a",
+            "file:///a%00b",
+            "file:///%2E%2E/out",
+            "file:///dst",
+            "file:///dst/sub",
+            "file:///dst/sub/a",
+            "file:///dst//./sub",
+            "file:///",
+        ] {
+            let input = format!("file:///ok\r\n{entry}\r\n");
+            let result = parse_copy_drop(input.as_bytes(), &dst);
+            assert!(
+                result.is_err(),
+                "expected full refusal of {input:?} into {dst}, got {result:?}"
+            );
+        }
+        let data = b"# office\r\nfile://localhost/dst2\r\nfile:///raw%FF%0A\r\nfile:///dst2\r\n";
+        let result = parse_copy_drop(data, &dst)?;
+        assert_eq!(result.effect, ClipboardEffect::Copy, "copy-only offer {data:?}");
+        assert_eq!(result.uris.len(), 2, "ordered deduplication for {data:?}");
+        assert_eq!(result.uris[1].local_bytes(), b"/raw\xff\n", "raw bytes for {data:?}");
+        Ok(())
+    }
+}

@@ -20,6 +20,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
     if (QFile::exists(statePath + QStringLiteral(".finish"))) {
         static bool capturing = false;
         if (capturing) return;
+        if (m_copyJobGrab) { QTimer::singleShot(10, this, &SmokeProbe::check); return; }
         capturing = true;
         const QString framePath = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT");
         if (!framePath.startsWith(QStringLiteral("/var/tmp/dpfm/"))) { QCoreApplication::exit(855); return; }
@@ -56,7 +57,29 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
                 if (candidate && candidate->mapRectToScene(candidate->boundingRect()).contains(background)) hitsRow = true;
             }
             if (hitsRow) { QCoreApplication::exit(853); return; }
+            QQuickItem* fileRow = nullptr;
+            QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, fileRow), Q_ARG(int, 1));
+            const auto source = fileRow ? fileRow->mapToScene(fileRow->boundingRect().center()) : QPointF();
+            auto* receiver = view->findChild<QQuickItem*>("fileDropTarget");
+            static bool capturedTarget = false;
+            if (receiver && !capturedTarget && receiver->property("containsDrag").toBool()
+                && (!receiver->property("destination").toString().isEmpty()
+                    || !receiver->property("reason").toString().isEmpty())) {
+                const auto frame = qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".drag.png";
+                if (!frame.startsWith(QStringLiteral("/var/tmp/dpfm/"))) { QCoreApplication::exit(855); return; }
+                capturedTarget = true;
+                m_copyJobGrab = window->contentItem()->grabToImage();
+                if (!m_copyJobGrab) { QCoreApplication::exit(856); return; }
+                connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, frame] {
+                    const bool saved = m_copyJobGrab->saveToFile(frame);
+                    m_copyJobGrab.clear();
+                    if (!saved) QCoreApplication::exit(857);
+                });
+            }
             const QJsonObject state{
+                {"sourceX",source.x()}, {"sourceY",source.y()},
+                {"dropUri",receiver ? receiver->property("destination").toString() : QString()},
+                {"dropReason",receiver ? receiver->property("reason").toString() : QString()},
                 {"pid", static_cast<qint64>(QCoreApplication::applicationPid())},
                 {"rowX", rowPoint.x()}, {"rowY", rowPoint.y()},
                 {"backgroundX", background.x()}, {"backgroundY", background.y()},

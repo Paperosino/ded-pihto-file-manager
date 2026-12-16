@@ -358,6 +358,17 @@ ApplicationWindow {
         onReportRequested: { window.pendingCopyReport = true; copyDialog.close() }
         onClosed: window.openPendingCopyReport()
     }
+    property var pendingDrop: null
+    function copyDrop(owner, sources, destination, row, identity) {
+        if (!canPasteFiles || !owner || !sources || !destination) return
+        pasteCutReceipt = ""
+        pasteView = owner
+        pasteLocation = owner.activeLocation
+        copyDialog.returnFocusItem = owner
+        trashErrorBanner.visible = false
+        pendingDrop = { sources, destination, row, identity, model: owner.activeDirectoryModel }
+        pasteJob.begin(destination)
+    }
     property string pasteCutReceipt: ""
     property var pasteView: null
     property string pasteLocation: ""
@@ -366,10 +377,12 @@ ApplicationWindow {
     function cancelPasteRead() {
         if (!pasteView) return
         pasteView = null
+        pendingDrop = null
         fileClipboardReader.cancel()
         pasteJob.cancel()
     }
     function pasteFiles(sourceView) {
+        if (!pasteJob.busy) pendingDrop = null
         if (!canPasteFiles || !sourceView || sourceView.newFolderEditing) return
         const model = sourceView.activeDirectoryModel
         if (!model || model.busy || model.trashing) return
@@ -386,9 +399,30 @@ ApplicationWindow {
         objectName: "pasteJob"
         onPreparedForRead: {
             if (!window.pasteView || window.pasteView.activeLocation !== window.pasteLocation) { window.cancelPasteRead(); return }
+            if (window.pendingDrop) {
+                const request = window.pendingDrop
+                const model = request.model
+                if (!model || model !== window.pasteView.activeDirectoryModel || model.busy
+                    || (request.row >= 0 && (model.rowIdentity(request.row) !== request.identity
+                        || model.rowUri(request.row) !== request.destination))) {
+                    window.cancelPasteRead()
+                    trashErrorBanner.show(qsTr("The destination is unavailable."))
+                    return
+                }
+                window.pendingDrop = null
+                window.pasteView = null
+                pasteJob.accept(request.sources, false)
+                return
+            }
             if (!fileClipboardReader.read()) {
                 window.cancelPasteRead()
                 trashErrorBanner.show(qsTr("Could not read the clipboard. Try again."))
+            }
+        }
+        onSnapshotChanged: {
+            if (window.pendingDrop && snapshot.length && window.pasteReport.error) {
+                window.pendingDrop = null
+                window.pasteView = null
             }
         }
         onCutCompleted: {
@@ -1247,6 +1281,9 @@ ApplicationWindow {
             pasteReadPending: window.pasteView === view
             onCancelPasteRequested: window.cancelPasteRead()
             onPasteRequested: window.pasteFiles(view)
+            dropAvailable: window.canPasteFiles
+            onTransferProblem: text => trashErrorBanner.show(text)
+            onFilesDropped: (sources, destination, row, identity) => window.copyDrop(view, sources, destination, row, identity)
             onCopyToRequested: window.showCopyDialogFor(view)
             onMoveToRequested: window.showMoveDialogFor(view)
             onPatternRequested: patternDialog.begin()
@@ -1318,6 +1355,9 @@ ApplicationWindow {
                     pasteReadPending: window.pasteView === secondaryView
                     onCancelPasteRequested: window.cancelPasteRead()
                     onPasteRequested: window.pasteFiles(secondaryView)
+                    dropAvailable: window.canPasteFiles
+                    onTransferProblem: text => trashErrorBanner.show(text)
+                    onFilesDropped: (sources, destination, row, identity) => window.copyDrop(secondaryView, sources, destination, row, identity)
                     onCopyToRequested: window.showCopyDialogFor(secondaryView)
                     onMoveToRequested: window.showMoveDialogFor(secondaryView)
                     onPatternRequested: patternDialog.begin()

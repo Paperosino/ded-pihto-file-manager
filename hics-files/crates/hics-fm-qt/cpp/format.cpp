@@ -376,3 +376,52 @@ QStringList FormatHelper::portableKeys(const QStringList& keys, const QStringLis
     }
     return result;
 }
+
+#include <QDrag>
+#include <QMimeData>
+#include <QPainter>
+#include <QUrl>
+#include <QWindow>
+
+bool FormatHelper::dragFiles(const QStringList& entries, const QColor& surface, const QColor& ink)
+{
+    auto* window = QGuiApplication::focusWindow();
+    if (!window || entries.isEmpty() || entries.size() > 10000) return false;
+    QList<QUrl> urls;
+    qsizetype bytes = 0;
+    for (const auto& entry : entries) {
+        const auto encoded = entry.toUtf8();
+        bytes += encoded.size() + 2;
+        if (bytes > 4 * 1024 * 1024) return false;
+        const auto url = QUrl::fromEncoded(encoded, QUrl::StrictMode);
+        if (!url.isValid() || !url.isLocalFile() || !url.authority().isEmpty()
+            || url.hasQuery() || url.hasFragment() || !url.path().startsWith('/')) return false;
+        urls.append(url);
+    }
+    // QDrag owns the MIME data. Neither a nested event loop nor the target can
+    // cause a source deletion: only Copy is offered, independent of clipboard state.
+    auto* drag = new QDrag(window);
+    auto* data = new QMimeData;
+    data->setUrls(urls);
+    drag->setMimeData(data);
+    const auto scale = window->devicePixelRatio();
+    QPixmap badge(QSize(88, 40) * scale);
+    badge.setDevicePixelRatio(scale);
+    badge.fill(Qt::transparent);
+    QPainter painter(&badge);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(surface);
+    painter.drawRoundedRect(QRectF(0,0,88,40),20,20);
+    painter.setPen(ink);
+    auto font = painter.font();
+    font.setPixelSize(16);
+    font.setBold(true);
+    painter.setFont(font);
+    painter.drawText(QRectF(0,0,88,40), Qt::AlignCenter, QStringLiteral("+  ") + QLocale().toString(entries.size()));
+    painter.end();
+    drag->setPixmap(badge);
+    drag->setHotSpot(QPoint(-8,-8));
+    drag->exec(Qt::CopyAction, Qt::CopyAction);
+    return true;
+}

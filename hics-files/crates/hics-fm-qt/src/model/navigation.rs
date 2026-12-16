@@ -120,6 +120,18 @@ impl qobject::FolderModel {
             },
         }
     }
+    pub fn drop_sources(&self, payload: &QString, target: &QString) -> QString {
+        let Ok(target) = Uri::parse(&target.to_string()) else { return QString::default() };
+        let payload = payload.to_string();
+        if payload.contains(char::REPLACEMENT_CHARACTER) {
+            return QString::default();
+        }
+        let Ok(offer) = hics_fm_core::parse_copy_drop(payload.as_bytes(), &target) else {
+            return QString::default();
+        };
+        let urls: Vec<_> = offer.uris.iter().map(Uri::as_str).collect();
+        QString::from(&serde_json::to_string(&urls).unwrap_or_default())
+    }
     pub fn command_key(&self, value: &QString) -> QString {
         let text = value.to_string();
         let folded = hics_fm_unicode::prepare(&text).map_or(text, |key| key.folded);

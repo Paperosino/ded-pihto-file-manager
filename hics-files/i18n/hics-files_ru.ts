@@ -826,6 +826,34 @@
             <source>All items are hidden</source>
             <translation>Все объекты скрыты</translation>
         </message>
+        <message>
+            <source>The destination is unavailable.</source>
+            <translation>Папка назначения недоступна.</translation>
+        </message>
+        <message>
+            <source>Cannot drag this selection. Try fewer files.</source>
+            <translation>Не удалось начать перетаскивание. Выберите меньше файлов.</translation>
+        </message>
+        <message>
+            <source>Copy here</source>
+            <translation>Копировать сюда</translation>
+        </message>
+        <message>
+            <source>Drop files on a folder.</source>
+            <translation>Перетащите файлы на папку.</translation>
+        </message>
+        <message>
+            <source>Only copying is available here.</source>
+            <translation>Здесь доступно только копирование.</translation>
+        </message>
+        <message>
+            <source>Wait for the current operation to finish.</source>
+            <translation>Дождитесь завершения текущей операции.</translation>
+        </message>
+        <message>
+            <source>Cannot copy this file list here. Use local files and a different folder.</source>
+            <translation>Не удалось скопировать файлы сюда. Выберите локальные файлы и другую папку.</translation>
+        </message>
     </context>
     <context>
         <name>FilterBar</name>
@@ -1642,6 +1670,10 @@
         <message>
             <source>Enter a folder inside Home</source>
             <translation>Выберите подпапку в домашней папке</translation>
+        </message>
+        <message>
+            <source>The destination is unavailable.</source>
+            <translation>Папка назначения недоступна.</translation>
         </message>
     </context>
     <context>

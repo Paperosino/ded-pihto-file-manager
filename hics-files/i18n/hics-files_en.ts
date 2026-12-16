@@ -814,6 +814,34 @@
             <source>All items are hidden</source>
             <translation>All items are hidden</translation>
         </message>
+        <message>
+            <source>The destination is unavailable.</source>
+            <translation>The destination is unavailable.</translation>
+        </message>
+        <message>
+            <source>Cannot drag this selection. Try fewer files.</source>
+            <translation>Cannot drag this selection. Try fewer files.</translation>
+        </message>
+        <message>
+            <source>Copy here</source>
+            <translation>Copy here</translation>
+        </message>
+        <message>
+            <source>Drop files on a folder.</source>
+            <translation>Drop files on a folder.</translation>
+        </message>
+        <message>
+            <source>Only copying is available here.</source>
+            <translation>Only copying is available here.</translation>
+        </message>
+        <message>
+            <source>Wait for the current operation to finish.</source>
+            <translation>Wait for the current operation to finish.</translation>
+        </message>
+        <message>
+            <source>Cannot copy this file list here. Use local files and a different folder.</source>
+            <translation>Cannot copy this file list here. Use local files and a different folder.</translation>
+        </message>
     </context>
     <context>
         <name>FilterBar</name>
@@ -1617,6 +1645,10 @@
         <message>
             <source>Enter a folder inside Home</source>
             <translation>Enter a folder inside Home</translation>
+        </message>
+        <message>
+            <source>The destination is unavailable.</source>
+            <translation>The destination is unavailable.</translation>
         </message>
     </context>
     <context>

@@ -327,6 +327,21 @@ Rectangle {
     Accessible.focused: controller.cursorRow === index && controller.activeFocus
     // REQ-A11Y-010: one sentence at most.
     HoverHandler { id: pointer }
+    DragHandler {
+        target: null
+        acceptedButtons: Qt.LeftButton
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        dragThreshold: Qt.styleHints.startDragDistance
+        enabled: !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuShowing
+        property string pressedUri: ""
+        onGrabChanged: (transition, point) => {
+            if (transition === PointerDevice.GrabPassive) pressedUri = row.entryUri
+        }
+        onActiveChanged: {
+            if (active && pressedUri === row.entryUri)
+                row.controller.startFileDrag(pressedUri, row.index, row.isSelected)
+        }
+    }
     TapHandler {
         enabled: !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuShowing
         onPressedChanged: if (pressed) row.controller.cancelPendingOpen()

@@ -23,7 +23,7 @@ pub use bidi::{
 };
 pub use clipboard::{
     ClipboardEffect, EncodedFileClipboard, FILE_CLIPBOARD_BYTES, FILE_CLIPBOARD_ITEMS,
-    FileClipboard, FileClipboardError, FileClipboardOffer, parse_file_clipboard,
+    FileClipboard, FileClipboardError, FileClipboardOffer, parse_copy_drop, parse_file_clipboard,
 };
 pub use copy_space::{
     BatchSpace, CopyMode, ModeDecision, ModeReason, batch_space, choose_mode, direct_mode_allows,

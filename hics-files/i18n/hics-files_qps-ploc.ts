@@ -826,6 +826,34 @@
             <source>All items are hidden</source>
             <translation>Ĥíĉš Fíĺéš: Áĺĺ íţémš áŕé ĥíđđéń·······</translation>
         </message>
+        <message>
+            <source>The destination is unavailable.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń íš úńáṽáíĺáƀĺé.··········</translation>
+        </message>
+        <message>
+            <source>Cannot drag this selection. Try fewer files.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ đŕáĝ ţĥíš šéĺéĉţíóń. Ţŕý ƒéŵéŕ ƒíĺéš.···············</translation>
+        </message>
+        <message>
+            <source>Copy here</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ĥéŕé···</translation>
+        </message>
+        <message>
+            <source>Drop files on a folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Đŕóṕ ƒíĺéš óń á ƒóĺđéŕ.········</translation>
+        </message>
+        <message>
+            <source>Only copying is available here.</source>
+            <translation>Ĥíĉš Fíĺéš: Óńĺý ĉóṕýíńĝ íš áṽáíĺáƀĺé ĥéŕé.··········</translation>
+        </message>
+        <message>
+            <source>Wait for the current operation to finish.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵáíţ ƒóŕ ţĥé ĉúŕŕéńţ óṕéŕáţíóń ţó ƒíńíšĥ.··············</translation>
+        </message>
+        <message>
+            <source>Cannot copy this file list here. Use local files and a different folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ĉóṕý ţĥíš ƒíĺé ĺíšţ ĥéŕé. Úšé ĺóĉáĺ ƒíĺéš áńđ á đíƒƒéŕéńţ ƒóĺđéŕ.·························</translation>
+        </message>
     </context>
     <context>
         <name>FilterBar</name>
@@ -1642,6 +1670,10 @@
         <message>
             <source>Enter a folder inside Home</source>
             <translation>Ĥíĉš Fíĺéš: Éńţéŕ á ƒóĺđéŕ íńšíđé Ĥómé·········</translation>
+        </message>
+        <message>
+            <source>The destination is unavailable.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń íš úńáṽáíĺáƀĺé.··········</translation>
         </message>
     </context>
     <context>

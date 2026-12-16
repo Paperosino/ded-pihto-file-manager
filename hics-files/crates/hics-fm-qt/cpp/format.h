@@ -4,6 +4,7 @@
 #include <QLocale>
 #include <optional>
 #include <QFont>
+#include <QColor>
 #include <QString>
 #include <QVariantList>
 #include <QTimer>
@@ -19,6 +20,8 @@ class FormatHelper : public QObject
     Q_PROPERTY(qint64 clockSeconds READ clockSeconds NOTIFY clockChanged)
 
 public:
+    /// Offer an immutable local URI snapshot to the platform's copy-only data device.
+    Q_INVOKABLE bool dragFiles(const QStringList& entries, const QColor& surface, const QColor& ink);
     explicit FormatHelper(QObject* parent = nullptr);
     void setDateLocale(const QLocale& locale) { m_dateLocale = locale; }
 
