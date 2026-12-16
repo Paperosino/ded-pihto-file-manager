@@ -153,6 +153,14 @@ fn system_rows(home: Option<&[u8]>, body: &[u8], locale: &[u8]) -> Vec<Value> {
     }
     rows
 }
+/// Read the same places as the sidebar without starting a GUI or watcher.
+///
+/// # Errors
+/// Returns configuration and snapshot read errors.
+pub fn places_json() -> io::Result<String> {
+    snapshot(&config_paths()?)
+}
+
 fn snapshot(paths: &[PathBuf; 3]) -> io::Result<String> {
     let home = view_store::home_bytes();
     let body = view_store::read_bounded(&paths[0], 64 * 1024)?.unwrap_or_default();

@@ -163,6 +163,11 @@ Rectangle {
             selectionColor: Theme.primaryContainer
             selectedTextColor: Theme.mOnPrimaryContainer
             background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusFull; border.width: search.activeFocus ? 2 : 1; border.color: search.activeFocus ? Theme.primary : Theme.outlineVariant }
+            onAccepted: if (!inputMethodComposing && text.trim() && rows.count) sidebar.choose(rows.get(0))
+            Keys.onEscapePressed: event => {
+                event.accepted = !inputMethodComposing && text.length > 0
+                if (event.accepted) clear()
+            }
             onTextChanged: sidebar.filterText = text
             Keys.onDownPressed: { destinations.currentIndex = Math.min(rows.count - 1, Math.max(0, destinations.currentIndex)); destinations.forceActiveFocus() }
         }

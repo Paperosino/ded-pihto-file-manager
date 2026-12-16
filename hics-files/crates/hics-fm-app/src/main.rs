@@ -36,6 +36,14 @@ fn run() -> Result<(), Box<dyn Error>> {
     if rustix::process::dumpable_behavior()? != rustix::process::DumpableBehavior::NotDumpable {
         return Err("cannot protect credential memory".into());
     }
+    let mut args = std::env::args_os().skip(1);
+    if args.next().as_deref() == Some(std::ffi::OsStr::new("--places")) {
+        if args.next().as_deref() != Some(std::ffi::OsStr::new("--json")) || args.next().is_some() {
+            return Err("usage: hics-fm-app --places --json".into());
+        }
+        writeln!(io::stdout().lock(), "{}", hics_fm_qt::places_json()?)?;
+        return Ok(());
+    }
     let cpus = std::thread::available_parallelism()?.get();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(cpus)

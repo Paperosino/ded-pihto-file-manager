@@ -16,6 +16,7 @@ mod model;
 mod move_tree;
 mod operations;
 mod paste_job;
+pub use places::places_json;
 mod places;
 mod preferences;
 mod preview;

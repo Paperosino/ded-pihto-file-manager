@@ -155,6 +155,19 @@ try:
             fixture_check((output / "state/hics/scheme.json").read_bytes(), '==', expected)
             fixture_check(bookmark_path.read_bytes(), '==', initial_bookmarks)
             snapshot = json.loads((output / (phase + '.json')).read_text())
+            headless = env | dict(QT_QPA_PLATFORM='nonexistent', DISPLAY='', WAYLAND_DISPLAY='')
+            cli = subprocess.run([str(binary), '--places', '--json'], env=headless,
+                                 capture_output=True, timeout=5)
+            assert cli.returncode == 0, cli.stderr
+            fixture_check(json.loads(cli.stdout), '==', snapshot)
+            roles = {'uri', 'label', 'icon', 'group', 'kind', 'badge', 'available'}
+            for place in snapshot:
+                assert roles <= place.keys(), (place, roles - place.keys())
+            invalid = subprocess.run([str(binary), '--places'], env=headless,
+                                     capture_output=True, timeout=5)
+            assert invalid.returncode and not invalid.stdout, invalid
+            fixture_check(inventory(home), "==", before_inventory)
+            fixture_check(bookmark_path.read_bytes(), "==", initial_bookmarks)
             downloads = next(row for row in snapshot if row['id'] == 'XDG_DOWNLOAD_DIR')
             fixture_check(downloads['label'] == 'Мои загрузки' and not downloads['available'])
             fixture_check(downloads['uri'], '==', uri(home / 'Мои загрузки'))

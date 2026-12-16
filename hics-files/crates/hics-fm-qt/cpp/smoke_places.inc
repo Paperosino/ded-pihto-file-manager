@@ -1,7 +1,7 @@
 // Controlled input into the actual application root; disk oracle belongs to Python.
 if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
     struct PlacesProbe {
-        int stage = 0, barrierStage = -1;
+        int resets = 0, stage = 0, barrierStage = -1;
         quint64 frames = 0, barrier = 0;
         bool connected = false, dispatching = false;
         bool modalDrawerVisible = false, modalPlacesVisible = false;
@@ -131,6 +131,18 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
             return QUrl::fromLocalFile(QDir::homePath()+"/"+leaf).toString(QUrl::FullyEncoded);
         };
         if (p.stage == 0) {
+            auto* projection = qobject_cast<QAbstractItemModel*>(list->property("model").value<QObject*>());
+            auto* field = sidebar->findChild<QQuickItem*>("placesSearch");
+            if (!projection || !field) { fail("missing places projection or filter"); return; }
+            connect(projection, &QAbstractItemModel::modelReset, this, [] { ++p.resets; });
+            const int count = projection->rowCount();
+            field->forceActiveFocus();
+            QInputMethodEvent query;
+            query.setCommitString("mIsSiNg FiXtUrE");
+            QCoreApplication::sendEvent(window, &query);
+            if (count < 2 || projection->rowCount() != 1) { fail("case insensitive places filter"); return; }
+            key(Qt::Key_Escape);
+            if (projection->rowCount() != count) { fail("clear places filter"); return; }
             if (label != "Downloads" || uri != expected("Downloads") || QFileInfo::exists(dirs)
                 || QFileInfo::exists(locale) || QFileInfo::exists(QDir::homePath()+"/Downloads")) {
                 fail("default XDG place or startup side effects"); return;
@@ -186,6 +198,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         if (!focusEntry("XDG_DOWNLOAD_DIR")) { fail("focus Downloads"); return; }
         auto* button = visualChild(list, "place-XDG_DOWNLOAD_DIR");
         if (!button || button->property("text").toString()!=label || !frameReady()) return;
+        if (p.resets) { fail("places projection reset"); return; }
         std::fprintf(stderr,"PASS XDG defaults, replace, disable, locale recreation, 74 live Theme role pairs\n");
         p.stage = 30; return;
     }
