@@ -91,20 +91,33 @@ fn opened(parent: &File, name: &[u8], flags: i32) -> Result<File, VfsError> {
     crate::namespace::opened(parent, &component(name)?, flags | libc::O_NOFOLLOW, 0)
         .map_err(|error| invalid(format!("retirement child descriptor: {error}")))
 }
-fn root(uri: &Uri, expected: LocalIdentity) -> Result<(File, CString, File), VfsError> {
+fn root(
+    uri: &Uri,
+    expected: LocalIdentity,
+    kind: EntryKind,
+) -> Result<(File, CString, File), VfsError> {
     let (path, name) = crate::namespace::split(uri)?;
     let parent = reopen(&crate::namespace::open(path, uri)?)?;
-    let file = opened(&parent, name.as_bytes(), libc::O_RDONLY | libc::O_DIRECTORY)?;
-    if !stat(&file)?.local_identity.is_some_and(|id| expected.matches_observation(id)) {
+    let flags = match kind {
+        EntryKind::Directory => libc::O_DIRECTORY,
+        EntryKind::File => libc::O_NONBLOCK | libc::O_NOCTTY,
+        _ => return Err(invalid("invalid retirement root type")),
+    };
+    let file = opened(&parent, name.as_bytes(), libc::O_RDONLY | flags)?;
+    let observed = stat(&file)?;
+    if observed.kind != kind
+        || !observed.local_identity.is_some_and(|id| expected.matches_observation(id))
+    {
         return Err(VfsError::SourceChanged { uri: uri.clone() });
     }
     Ok((parent, name, file))
 }
 fn relative(root: &File, path: &[u8], flags: i32) -> Result<File, VfsError> {
-    let mut parent = reopen(root)?;
     if path.is_empty() {
-        return Ok(parent);
+        // read_at does not share an offset. Never reopen the source by its old name.
+        return root.try_clone().map_err(|e| invalid(e.to_string()));
     }
+    let mut parent = reopen(root)?;
     let parts: Vec<_> = path.split(|byte| *byte == b'/').collect();
     for (index, name) in parts.iter().enumerate() {
         let next_flags =
@@ -241,7 +254,8 @@ impl crate::LocalBackend {
             if nodes.is_empty()
                 || nodes.len() > 100_000
                 || !nodes[0].relative.is_empty()
-                || nodes[0].kind != EntryKind::Directory
+                || !(nodes[0].kind == EntryKind::Directory
+                    || (nodes.len() == 1 && nodes[0].kind == EntryKind::File))
             {
                 return Err(invalid("invalid retirement coverage"));
             }
@@ -260,8 +274,9 @@ impl crate::LocalBackend {
                     }
                 }
             }
-            let (parent, name, source_file) = root(&source, nodes[0].source)?;
-            let (target_parent, target_name, target_file) = root(&target, nodes[0].target)?;
+            let (parent, name, source_file) = root(&source, nodes[0].source, nodes[0].kind)?;
+            let (target_parent, target_name, target_file) =
+                root(&target, nodes[0].target, nodes[0].kind)?;
             verify(&source_file, &target_file, &nodes, &context)?;
             Ok(PreparedRetirement {
                 source_uri: source,
@@ -331,6 +346,31 @@ fn confirmed_entry(private: &File, name: &[u8], expected: Option<LocalIdentity>)
     .local_identity?;
     expected?.matches_observation(actual).then_some(uri)
 }
+// A pinned target directory can be renamed while the readback is running.
+// Prove both the visible parent and the published entry, not just the old fd.
+fn check_destination(prepared: &PreparedRetirement) -> Result<(), VfsError> {
+    let (parent, _) = crate::namespace::split(&prepared.target_uri)?;
+    let visible = crate::namespace::open(parent, &prepared.target_uri)?;
+    let pinned = stat(&prepared.target_parent)?.local_identity;
+    let current = stat(&visible)?.local_identity;
+    if !pinned.zip(current).is_some_and(|(a, b)| a.matches_observation(b)) {
+        return Err(VfsError::DestinationChanged { uri: prepared.target_uri.clone() });
+    }
+    let entry = crate::sys::stat_at(
+        visible.as_raw_fd(),
+        prepared.target_name.as_bytes(),
+        Follow::NoFollow,
+        StatSync::Refresh,
+    )
+    .map_err(|error| failure(error, &prepared.target_uri))?;
+    if entry.kind != prepared.nodes[0].kind
+        || !entry.local_identity.is_some_and(|id| prepared.nodes[0].target.matches_observation(id))
+    {
+        return Err(VfsError::DestinationChanged { uri: prepared.target_uri.clone() });
+    }
+    Ok(())
+}
+
 fn claim(
     prepared: PreparedRetirement,
     name: Vec<u8>,
@@ -342,6 +382,7 @@ fn claim(
         return Err(invalid("private retirement name required"));
     }
     context.check()?;
+    check_destination(&prepared)?;
     let expected = prepared.nodes[0].source;
     let current = crate::sys::stat_at(
         prepared.parent.as_raw_fd(),
@@ -414,22 +455,13 @@ fn claim(
     let parent_matches = pinned_parent
         .zip(visible_parent)
         .is_some_and(|(expected, actual)| expected.matches_observation(actual));
-    let target_current = crate::sys::stat_at(
-        prepared.target_parent.as_raw_fd(),
-        prepared.target_name.as_bytes(),
-        Follow::NoFollow,
-        StatSync::Refresh,
-    )
-    .ok()
-    .and_then(|meta| meta.local_identity);
-    let target_matches =
-        target_current.is_some_and(|id| prepared.nodes[0].target.matches_observation(id));
-    let checked = if !target_matches {
+    let checked = if check_destination(&prepared).is_err() {
         Err("destination root namespace changed; retained source requires review".to_owned())
     } else if !parent_matches {
         Err("source parent namespace changed; recovery URI requires manual inspection".to_owned())
     } else if observed.is_some_and(|id| expected.matches_observation(id)) {
         verify(&prepared.source, &prepared.target, &prepared.nodes, context)
+            .and_then(|()| check_destination(&prepared))
             .map_err(|error| error.to_string())
     } else {
         Err("the object claimed after copying is not the selected source".to_owned())
@@ -603,8 +635,11 @@ fn restore(
     }
     // Pin the persisted payload; a replacement between this observation and rename
     // is detected *after claim*. This check is not atomic expected-inode rename.
-    let selected = opened(&private, b"payload", libc::O_RDONLY | libc::O_DIRECTORY)?;
-    if !stat(&selected)?.local_identity.is_some_and(|id| anchor.payload.matches_observation(id)) {
+    let selected = opened(&private, b"payload", libc::O_PATH)?;
+    let metadata = stat(&selected)?;
+    if !matches!(metadata.kind, EntryKind::Directory | EntryKind::File)
+        || !metadata.local_identity.is_some_and(|id| anchor.payload.matches_observation(id))
+    {
         return Err(invalid("restore payload identity changed"));
     }
     let claim_component = component(&claim_name)?;

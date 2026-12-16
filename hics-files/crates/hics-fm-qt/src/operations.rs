@@ -155,6 +155,7 @@ pub(crate) enum MoveResult {
     /// No copy is implied: the rename or guarded copy refused a busy object.
     Busy,
     SourceRetained(Box<Receipt>),
+    Review(Box<Result<crate::move_tree::MoveTreeOutcome, crate::move_tree::MoveTreeFailure>>),
 }
 
 pub(crate) async fn move_entry(
@@ -163,7 +164,45 @@ pub(crate) async fn move_entry(
     expected: hics_fm_vfs::LocalIdentity,
     context: OpContext,
 ) -> Result<MoveResult, OperationError> {
-    classify_move(move_entry_with_engine(engine().await?, source, target, expected, context).await)
+    let copied = classify_move(
+        move_entry_with_engine(
+            engine().await?,
+            source.clone(),
+            target.clone(),
+            expected,
+            context.child(),
+        )
+        .await,
+    );
+    let review = match copied {
+        Err(OperationError::Backend(hics_fm_vfs::VfsError::Unsupported {
+            op: "move directory across filesystems",
+            ..
+        })) => {
+            crate::move_tree::move_directory_across_filesystems(&source, &target, expected, context)
+                .await
+        },
+        Ok(MoveResult::SourceRetained(receipt)) => {
+            // A missing birth timestamp precludes safe restore across restarts.
+            let published = receipt
+                .copied
+                .as_ref()
+                .filter(|copy| copy.warnings.is_empty() && receipt.target == target)
+                .and_then(|copy| copy.published_identity);
+            let Some(published) = published.filter(|_| expected.birth.is_some()) else {
+                return Ok(MoveResult::SourceRetained(receipt));
+            };
+            let node = hics_fm_backend_local::RetirementNode {
+                relative: Vec::new(),
+                kind: hics_fm_vfs::EntryKind::File,
+                source: expected,
+                target: published,
+            };
+            crate::move_tree::retire_verified(&source, &target, expected, vec![node], context).await
+        },
+        other => return other,
+    };
+    Ok(MoveResult::Review(Box::new(review)))
 }
 
 fn classify_move(result: Result<MoveResult, OperationError>) -> Result<MoveResult, OperationError> {

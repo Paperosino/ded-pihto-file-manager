@@ -136,6 +136,7 @@ pub(crate) mod qobject {
         #[qproperty(i32, trash_processed, cxx_name = "trashProcessed")]
         #[qproperty(i32, trash_done, cxx_name = "trashDone")]
         #[qproperty(QString, trash_error, cxx_name = "trashError")]
+        #[qproperty(QString, review_op, cxx_name = "reviewOp")]
         type FolderModel = super::FolderModelRust;
         #[qinvokable]
         #[cxx_name = "prepareRename"]
@@ -812,6 +813,7 @@ pub struct FolderModelRust {
     trash_done: i32,
     trash_processed: i32,
     trash_error: QString,
+    review_op: QString,
     trash_serial: u64,
     trash_cancellation: CancellationToken,
     history: NavigationHistory,

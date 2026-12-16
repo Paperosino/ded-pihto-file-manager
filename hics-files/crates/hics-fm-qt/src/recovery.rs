@@ -15,6 +15,7 @@ mod qobject {
         #[qproperty(QString, entries)]
         #[qproperty(QString, error)]
         #[qproperty(QString, restore_status, cxx_name = "restoreStatus")]
+        #[qproperty(QString, restored_op, cxx_name = "restoredOp")]
         #[qproperty(bool, busy)]
         type RecoveryModel = super::RecoveryModelRust;
         #[qinvokable]
@@ -41,6 +42,7 @@ pub struct RecoveryModelRust {
     warnings: QString,
     error: QString,
     restore_status: QString,
+    restored_op: QString,
     busy: bool,
 }
 impl qobject::RecoveryModel {
@@ -87,12 +89,13 @@ impl qobject::RecoveryModel {
         };
         self.as_mut().set_error(QString::default());
         self.as_mut().set_restore_status(QString::default());
+        self.as_mut().set_restored_op(QString::default());
         self.as_mut().set_busy(true);
         let offset = usize::try_from(*self.retained_offset()).unwrap_or(0);
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let restored = if let Some(op) = restore {
-                Some(crate::operations::restore_retained(op).await)
+                Some((op.to_string(), crate::operations::restore_retained(op).await))
             } else {
                 None
             };
@@ -111,9 +114,10 @@ impl qobject::RecoveryModel {
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 let mut errors = Vec::new();
-                if let Some(restored) = restored {
+                if let Some((op, restored)) = restored {
                     match restored {
                         Ok(hics_fm_ops::RetainedSourceRestore::Restored { source, .. }) => {
+                            model.as_mut().set_restored_op(QString::from(&op));
                             model.as_mut().set_restore_status(crate::model::message(
                                 "restore_source_done",
                                 &[&source],

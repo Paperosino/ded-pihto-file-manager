@@ -671,3 +671,99 @@ async fn explicit_restore_claim_rename_error_is_unknown_and_retains_both_names()
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn single_file_retirement_verifies_bytes_before_and_after_claim() -> TestResult {
+    for stage in ["initial", "source", "target", "verified"] {
+        let dir = tempfile::tempdir()?;
+        let src = dir.path().join("original");
+        let dst = dir.path().join("copy");
+        fs::write(&src, b"original")?;
+        fs::write(&dst, if stage == "initial" { b"modified" } else { b"original" })?;
+        let identity = observed(&src)?;
+        let nodes = vec![RetirementNode {
+            relative: Vec::new(),
+            kind: EntryKind::File,
+            source: identity,
+            target: observed(&dst)?,
+        }];
+        let prepared =
+            crate::LocalBackend.prepare_retirement(uri(&src)?, uri(&dst)?, nodes, context()).await;
+        if stage == "initial" {
+            assert!(prepared.is_err(), "same-size content mismatch must refuse retirement");
+            assert_eq!(fs::read(&src)?, b"original", "failed verification changed source");
+            continue;
+        }
+        let result = claim(prepared?, b".hics-retained-test".to_vec(), &context(), |step| {
+            if matches!(step, ClaimStage::BeforeRename) {
+                match stage {
+                    "source" => fs::write(&src, b"modified")?,
+                    "target" => fs::write(&dst, b"modified")?,
+                    _ => {},
+                }
+            }
+            Ok(())
+        })?;
+        if stage == "verified" {
+            assert_eq!(
+                result.disposition,
+                RetirementDisposition::RetainedVerified,
+                "matching copy"
+            );
+            assert!(!src.try_exists()?, "verified original name should be vacant");
+            let payload = dir.path().join(".hics-retained-test/payload");
+            assert_eq!(observed(&payload)?, identity, "original inode must remain recoverable");
+            assert_eq!(fs::read(&payload)?, b"original", "payload must preserve data");
+        } else {
+            assert_eq!(
+                result.disposition,
+                RetirementDisposition::RestoredChanged,
+                "race on {stage}"
+            );
+            assert_eq!(observed(&src)?, identity, "race on {stage} must restore original inode");
+            assert_eq!(
+                fs::read(&src)?,
+                if stage == "source" { b"modified" } else { b"original" },
+                "race on {stage}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn destination_parent_swap_after_claim_restores_the_original() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let src = dir.path().join("source");
+    let parent = dir.path().join("destination");
+    let displaced = dir.path().join("displaced");
+    fs::create_dir(&parent)?;
+    let target = parent.join("file");
+    fs::write(&src, b"selected")?;
+    fs::copy(&src, &target)?;
+    let nodes = vec![RetirementNode {
+        relative: Vec::new(),
+        kind: EntryKind::File,
+        source: observed(&src)?,
+        target: observed(&target)?,
+    }];
+    let prepared =
+        crate::LocalBackend.prepare_retirement(uri(&src)?, uri(&target)?, nodes, context()).await?;
+    let result = claim(prepared, b".hics-retained-test".to_vec(), &context(), |step| {
+        if matches!(step, ClaimStage::AfterRename) {
+            fs::rename(&parent, &displaced)?;
+            fs::create_dir(&parent)?;
+            fs::write(&target, b"unrelated")?;
+        }
+        Ok(())
+    })?;
+    assert_eq!(
+        result.disposition,
+        RetirementDisposition::RestoredChanged,
+        "destination no longer visible"
+    );
+    assert_eq!(fs::read(src)?, b"selected", "original must return to the selected name");
+    assert_eq!(fs::read(target)?, b"unrelated", "replacement must remain untouched");
+    assert_eq!(fs::read(displaced.join("file"))?, b"selected", "displaced copy must survive");
+    Ok(())
+}

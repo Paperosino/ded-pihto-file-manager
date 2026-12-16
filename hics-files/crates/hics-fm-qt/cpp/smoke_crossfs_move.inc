@@ -111,14 +111,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1) {
         }
         if (cross.stage == 6) return;
         if (cross.stage == 5) {
-            const bool tree = qEnvironmentVariable("HICS_FM_TEST_CROSSFS_KIND") != QStringLiteral("file");
             const bool denied = qEnvironmentVariableIntValue("HICS_TEST_DENY_HARDLINK")==1;
             if (denied && !model->property("trashError").toString().contains("жёстких ссылок")) {
                 fail("missing hardlink warning");return;
             }
-            if (projection->rowCount() != (tree && !denied ? 1 : 2)) { fail("unexpected source model projection after retention"); return; }
+            if (projection->rowCount() != (denied ? 2 : 1)) { fail("unexpected source model projection after retention"); return; }
             if (qEnvironmentVariableIntValue("HICS_FM_TEST_CROSSFS_RESTORE") == 1) {
-                if (!tree || !click("errorOperationJournal")) { fail("restore journal action unavailable"); return; }
+                if (!click("errorOperationJournal")) { fail("restore journal action unavailable"); return; }
                 cross.stage = 7; tick(); return;
             }
             // The independent driver checks the source/target bytes and exact journal
@@ -150,6 +149,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1) {
         }
         if (cross.stage == 11) {
             if (projection->rowCount() != 2 || model->property("refreshing").toBool()) { tick(); return; }
+            auto* banner = root->findChild<QQuickItem*>("trashErrorBanner");
+            if (!banner || banner->isVisible()) { fail("restored payload still advertised as retained"); return; }
             m_expected = 2;
             std::fprintf(stderr, "PASS crossfs actual pointer move, explicit two-step source restore, durable restored history and live source return; destination copy kept\n");
             cross.stage = 9;

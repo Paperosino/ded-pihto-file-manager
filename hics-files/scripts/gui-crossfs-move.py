@@ -20,7 +20,6 @@ parser.add_argument('--restore', action='store_true', help='Use the real two-ste
 parser.add_argument('--output', type=Path, required=True, help='Fresh evidence directory')
 args = parser.parse_args()
 if args.deny_hardlink and (args.kind != 'directory' or args.restore): parser.error('use directory without restore for hardlink rejection')
-if args.restore and args.kind == 'file': parser.error('file retirement/restore is not implemented; this gate must not substitute it')
 def verified_disk_directory(path):
     path = Path(path).resolve(strict=True)
     if not path.is_dir():
@@ -110,12 +109,6 @@ try:
         assert not any(e.get('retirement') for e in events)
         assert any(e.get('kind')=='hardlink' for e in events)
         record['injected'] = 'EOPNOTSUPP on destination hardlink'
-    elif args.kind == 'file':
-        assert source.read_bytes() == expected == target.read_bytes()
-        assert (source.stat().st_dev, source.stat().st_ino) == (before.st_dev, before.st_ino)
-        copies = [e for e in events if e['k']=='op.begin' and e.get('kind')=='copy']
-        assert copies and any(e['k']=='op.commit' and e['op']==copies[-1]['op'] for e in events)
-        assert not any(e.get('retirement')=='retained_source' for e in events)
     else:
         assert source.exists() == args.restore, 'source claim/restore did not match the explicit request'
         begins = [e for e in events if e.get('retirement')=='retained_source']
@@ -125,7 +118,7 @@ try:
         retained = Path(os.fsdecode(unquote_to_bytes(observations[0]['created'][7:])))
         assert retained.is_relative_to(home)
         data = source if args.restore else retained
-        assert data.is_dir()
+        assert (data.is_file() if args.kind == "file" else data.is_dir())
         assert (data.stat().st_dev, data.stat().st_ino)==(before.st_dev,before.st_ino)
         if args.restore:
             record['restoredSourceUri'] = source.as_uri()
@@ -135,7 +128,13 @@ try:
             assert any(event['op']==restores[0]['op'] and event.get('restore_result',{}).get('status')=='restored' for event in events)
             assert any(event['op']==restores[0]['op'] and event['k']=='op.commit' for event in events)
             assert 'explicit two-step source restore' in log
-        if args.kind=='directory':
+        if args.kind == 'file':
+            assert data.read_bytes() == expected == target.read_bytes()
+            copies = [e for e in events if e['k']=='op.begin' and e.get('kind')=='copy']
+            assert len(copies) == 1
+            commit, = [e for e in events if e['k']=='op.commit' and e['op']==copies[0]['op']]
+            assert events.index(commit) < events.index(begins[0]), 'no claim before durable publication'
+        elif args.kind=='directory':
             assert (data/'body').read_bytes()==expected==(target/'body').read_bytes()
             assert (data/'body').stat().st_ino==(data/'alias').stat().st_ino
             assert (target/'body').stat().st_ino==(target/'alias').stat().st_ino

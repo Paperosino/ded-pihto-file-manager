@@ -236,6 +236,29 @@ pub(crate) async fn move_directory_across_filesystems(
             target: pair.target,
         })
         .collect();
+    retire_verified(source, target, identity, nodes, context).await
+}
+
+/// A single regular file uses the same durable claim and explicit restore as a tree.
+pub(crate) async fn retire_verified(
+    source: &Uri,
+    target: &Uri,
+    identity: LocalIdentity,
+    nodes: Vec<hics_fm_backend_local::RetirementNode>,
+    context: OpContext,
+) -> Result<MoveTreeOutcome, MoveTreeFailure> {
+    let failed = |phase, copied, recovery, detail: String| MoveTreeFailure {
+        phase,
+        source: source.clone(),
+        target: target.clone(),
+        destination_may_exist: copied,
+        recovery,
+        detail,
+    };
+    let engine = crate::operations::engine()
+        .await
+        .map_err(|error| failed("journal", true, None, error.to_string()))?;
+    let backend = hics_fm_backend_local::LocalBackend;
     let prepared = backend
         .prepare_retirement(source.clone(), target.clone(), nodes, context.child())
         .await

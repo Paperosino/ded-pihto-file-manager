@@ -288,6 +288,10 @@ ApplicationWindow {
     }
     RecoveryDialog {
         id: recoveryDialog
+        onSourceRestored: operationId => {
+            if (operationId.length && trashErrorBanner.reviewOp === operationId)
+                trashErrorBanner.visible = false
+        }
         onAboutToShow: returnFocusItem = window.activeFileView
         returnFocusItem: window.activeFileView
         hasCopyReport: copyDialog.reportJob.hasReport
@@ -478,12 +482,12 @@ ApplicationWindow {
     Connections {
         target: primaryFolder
         function onTrashingChanged() { window.showMutationResult(target) }
-        function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
+        function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError, target.reviewOp) }
     }
     Connections {
         target: view.activeDirectoryModel !== primaryFolder ? view.activeDirectoryModel : null
         function onTrashingChanged() { window.showMutationResult(target) }
-        function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
+        function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError, target.reviewOp) }
     }
     function showPermanentDelete() { showPermanentDeleteFor(activeFileView) }
     function showPermanentDeleteFor(sourceView) {
@@ -1314,12 +1318,12 @@ ApplicationWindow {
                 Connections {
                     target: secondaryFolder
                     function onTrashingChanged() { window.showMutationResult(target) }
-        function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
+        function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError, target.reviewOp) }
                 }
                 Connections {
                     target: secondaryView.activeDirectoryModel !== secondaryFolder ? secondaryView.activeDirectoryModel : null
                     function onTrashingChanged() { window.showMutationResult(target) }
-        function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError) }
+        function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError, target.reviewOp) }
                 }
                 Connections {
                     target: secondaryView.activeDirectoryModel
@@ -1399,7 +1403,13 @@ ApplicationWindow {
             implicitHeight: errorContents.implicitHeight + Theme.spaceL * 2
             color: Theme.mErrorContainer
             radius: Theme.radiusMedium
-            function show(message) { trashErrorLabel.text = message; visible = true; window.announceError(message) }
+            property string reviewOp: ""
+            function show(message, op) {
+                reviewOp = op || ""
+                trashErrorLabel.text = message
+                visible = true
+                window.announceError(message)
+            }
             ColumnLayout {
                 id: errorContents
                 anchors.centerIn: parent

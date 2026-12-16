@@ -233,11 +233,9 @@ impl qobject::PasteJob {
                         continue;
                     };
                     let result = crate::operations::move_entry(source.uri.clone(), destination.clone(), expected, context.child()).await;
-                    let result = match result {
-                        Err(hics_fm_ops::OperationError::Backend(VfsError::Unsupported { op: "move directory across filesystems", .. })) => {
-                            let outcome = crate::move_tree::move_directory_across_filesystems(
-                                &source.uri, &destination, expected, context.child()).await;
-                            let (status, detail) = match outcome {
+                    let (status, detail, stop) = match result {
+                        Ok(crate::operations::MoveResult::Review(review)) => {
+                            let (status, detail) = match *review {
                                 Ok(outcome) => {
                                     warnings += 1;
                                     changed.push(source.uri.clone());
@@ -254,13 +252,8 @@ impl qobject::PasteJob {
                                     ("error", error.user_message())
                                 },
                             };
-                            rows.push(json!({"name":display_name,"uri":source.uri.to_string(),"status":status,"detail":detail}));
-                            // Retained/review-required outcomes never count as a completed move.
-                            break;
+                            (status, detail, true)
                         },
-                        result => result,
-                    };
-                    let (status, detail, stop) = match result {
                         Ok(crate::operations::MoveResult::Renamed) => {
                             copied += 1;
                             changed.push(source.uri.clone());

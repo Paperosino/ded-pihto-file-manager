@@ -51,7 +51,12 @@ Dialog {
     font.family: Theme.fontFamily
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.width: 1; border.color: Theme.outlineVariant }
     header: Label { text: qsTr("Operation journal"); font.pixelSize: 22; color: Theme.mOnSurface; padding: 24; bottomPadding: 12 }
-    RecoveryModel { id: recovery; objectName: "recoveryModel" }
+    signal sourceRestored(string operationId)
+    RecoveryModel {
+        id: recovery
+        objectName: "recoveryModel"
+        onRestoredOpChanged: if (restoredOp.length) dialog.sourceRestored(restoredOp)
+    }
     contentItem: ColumnLayout {
         spacing: 12
         ToolbarButton { objectName: "lastCopyReportButton"; visible: dialog.hasCopyReport; text: qsTr("Report on the last copy"); onClicked: dialog.copyReportRequested() }

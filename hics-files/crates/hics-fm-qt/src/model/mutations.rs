@@ -439,6 +439,7 @@ impl qobject::FolderModel {
             let mut processed = 0i32;
             let mut failures: Vec<String> = Vec::new();
             let mut source_may_have_changed = false;
+            let mut review_op = None;
             for (source, target, expected) in targets {
                 if cancellation.is_cancelled() {
                     failures.push(message(codes::OPERATION_CANCELLED, &[]).to_string());
@@ -454,16 +455,14 @@ impl qobject::FolderModel {
                     Err(error) => { failures.push(describe_move_error(&error).to_string()); continue; },
                 }
                 match crate::operations::move_entry(source.clone(), target.clone(), expected, context.child()).await {
-                    // Cross-filesystem tree retirement is explicit partial/review-required;
-                    // verified copied bytes never authorize recursive source deletion.
-                    Err(hics_fm_ops::OperationError::Backend(VfsError::Unsupported {
-                        op: "move directory across filesystems", ..
-                    })) => {
-                        match crate::move_tree::move_directory_across_filesystems(
-                            &source, &target, expected, context.child(),
-                        ).await {
+                    Ok(crate::operations::MoveResult::Review(review)) => {
+                        match *review {
                             Ok(outcome) => {
                                 source_may_have_changed = true;
+                                // A mixed failure report must outlive restoration of one item.
+                                if failures.is_empty() {
+                                    review_op = Some(outcome.recovery.op.to_string());
+                                }
                                 let retained = outcome.recovery.payload.as_ref().map(ToString::to_string)
                                     .unwrap_or_else(|| message("move_retained_unknown", &[]).to_string());
                                 failures.push(message("move_retained_review", &[
@@ -512,7 +511,12 @@ impl qobject::FolderModel {
                 model.as_mut().set_trash_processed(processed);
                 model.as_mut().set_trashing(false);
                 if !summary.is_empty() {
+                    // QML captures the operation ID synchronously with this specific error.
+                    if let Some(op) = review_op {
+                        model.as_mut().set_review_op(QString::from(&op));
+                    }
                     model.as_mut().set_trash_error(QString::from(&summary));
+                    model.as_mut().set_review_op(QString::default());
                 }
                 if model.rust().generation == generation && (done > 0 || source_may_have_changed) {
                     if model.rust().busy || model.rust().refreshing {
