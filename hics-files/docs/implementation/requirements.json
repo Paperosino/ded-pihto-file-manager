@@ -1003,9 +1003,14 @@
    "source": "docs/spec/04-architecture.md",
    "line": 438,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Manual registrations are centralized in application.cpp, generated CXX-Qt types in the single Hics.Files module in build.rs."
+   ],
+   "verification_evidence": [
+    "scripts/qml_contracts.py inventories 64 registrations, checks qmldir against qrc and CXX-Qt sources. test_versioned_exports_cannot_disappear tests removal of each name. Real QML root loaded.",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-ARC-041",
@@ -1021,18 +1026,28 @@
    "source": "docs/spec/04-architecture.md",
    "line": 440,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "QML v1 public export names and versions are compared to tooling/qml-api-v1.txt."
+   ],
+   "verification_evidence": [
+    "scripts/qml_contracts.py inventories 64 registrations, checks qmldir against qrc and CXX-Qt sources. test_versioned_exports_cannot_disappear tests removal of each name. Real QML root loaded.",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-ARC-043",
    "source": "docs/spec/04-architecture.md",
    "line": 441,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Qt models own filesystem and network access. QML consumes prepared model values and bundled resources. scripts/qml_contracts.py checks direct IO constructs and external source literals."
+   ],
+   "verification_evidence": [
+    "Source audit over QML files, injected FileDialog, XMLHttpRequest, WebSocket, Process, file URL and external opener cases in test_qml_io_and_publication_guards. Static policy, not a JS sandbox.",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-ARCV-001",
@@ -2095,9 +2110,14 @@
    "source": "docs/spec/04-architecture.md",
    "line": 262,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "ViewStore::import and remember evict by age with protected places under DEFAULT_LIMIT=5000. view_store.rs merges the retained map only."
+   ],
+   "verification_evidence": [
+    "scripts/view-state-smoke.py evict-oldest-views and read-compacted-views verify 5005 added records, protected Home, oldest eviction, newest retained, exactly 5000 after real write.",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-CFG-005",
@@ -12166,7 +12186,8 @@
     "Recovery slice: recovery.rs read-only report and explicit durable Reviewed; CLI journal query/ack; engine pause resumes only after all unresolved IDs reviewed. Basic graphical manual review now available; no Undo or automatic reconciliation; see docs/implementation/JOURNAL.md.",
     "crates/hics-fm-qt/src/recovery.rs, operations.rs and qml/Hics/Files/RecoveryDialog.qml: async manual review; exact-ID two-step acknowledgment; Theme visuals, modal shortcut guard and focus return. No automatic content/identity reconciliation.",
     "OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
-    "Qt model/mutations.rs sends confirmed Shift+Delete to OperationEngine::execute. DeletePermanent logs captured identity, same source and affected leaf, ULID, step without a created object, and terminal outcome. No move parents or inverse authority."
+    "Qt model/mutations.rs sends confirmed Shift+Delete to OperationEngine::execute. DeletePermanent logs captured identity, same source and affected leaf, ULID, step without a created object, and terminal outcome. No move parents or inverse authority.",
+    "Purge and empty_all now record each confirmed trash pair with a separate DeletePermanent ULID."
    ],
    "verification_evidence": [
     "cargo test -p hics-fm-ops --locked: 7 focused tests PASS, reopen, torn commit prefixes, corruption, lock/perms, write and sync failure injection",
@@ -12176,7 +12197,7 @@
     "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
     "crates/hics-fm-ops/tests/permanent.rs covers substitution, journal capacity, cancellation, symlink, refused undo after restart and two incomplete journal prefixes. HICS_FM_SMOKE_TRASH checks the actual file and JSONL sequence."
    ],
-   "remaining": "TrashModel restore, purge and empty_all and the regular move-to-trash path still require shared mutation history. Audit remaining storage and metadata mutations for journal coverage."
+   "remaining": "Move-to-trash and restore still need shared history. Continue auditing storage and metadata mutations for journal coverage."
   },
   {
    "id": "REQ-OPS-081",
@@ -12228,14 +12249,16 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 201,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Qt model/mutations.rs sends confirmed Shift+Delete to OperationEngine::execute. DeletePermanent logs captured identity, same source and affected leaf, ULID, step without a created object, and terminal outcome. No move parents or inverse authority."
+    "Qt model/mutations.rs sends confirmed Shift+Delete to OperationEngine::execute. DeletePermanent logs captured identity, same source and affected leaf, ULID, step without a created object, and terminal outcome. No move parents or inverse authority.",
+    "TrashModel::purge and empty_all now use Mutation::PurgeTrash via the same irreversible DeletePermanent path as Shift+Delete. No created name or inverse authority."
    ],
    "verification_evidence": [
-    "crates/hics-fm-ops/tests/permanent.rs covers substitution, journal capacity, cancellation, symlink, refused undo after restart and two incomplete journal prefixes. HICS_FM_SMOKE_TRASH checks the actual file and JSONL sequence."
-   ],
-   "remaining": "Shift+Delete is irreversible in the journal. TrashModel purge and empty_all still need irreversible records through the same engine."
+    "crates/hics-fm-ops/tests/permanent.rs covers substitution, journal capacity, cancellation, symlink, refused undo after restart and two incomplete journal prefixes. HICS_FM_SMOKE_TRASH checks the actual file and JSONL sequence.",
+    "Real HICS_FM_TEST_PURGE confirmation, JSONL and empty files/info directories. purge_requires_the_original_pair_and_never_follows_a_nested_link covers substitution, nested symlink and rejected Undo after restart.",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-OPS-085",
@@ -18896,9 +18919,14 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 886,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "QML smoke tests use offscreen Qt and software backend without a compositor. GPU and Wayland integration probes remain separate."
+   ],
+   "verification_evidence": [
+    "scripts/test-model-publication.sh explicitly unsets DISPLAY and WAYLAND_DISPLAY and runs the real root including views, filter, trash and persistence.",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-TEST-071",
@@ -18932,9 +18960,14 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 890,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "scripts/test-model-publication.sh executes the row and header geometry probe at three scale factors."
+   ],
+   "verification_evidence": [
+    "At DPR 1, 1.5, 2 the delegate width and position track resize and navigation. Physical frames 1100x760, 1650x1140, 2200x1520.",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-TEST-075",
@@ -20906,18 +20939,28 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 154,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FolderModelShim::data reads cached row fields. make_row leaves directory size unavailable, xattrs are on-demand Properties data."
+   ],
+   "verification_evidence": [
+    "HICS_FM_TEST_LIST_BATCHES checks empty logical and allocated directory size roles, check_folder_contract checks cached data only",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-UI-010",
    "source": "docs/spec/11-ui-architecture.md",
    "line": 175,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Initial folder listing groups at most 1024 rows per append, with a final remainder."
+   ],
+   "verification_evidence": [
+    "HICS_FM_TEST_LIST_BATCHES measured contiguous 1024, 1024 and 257 inserts on 2305 visible files and folders",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-UI-011",
@@ -21136,27 +21179,42 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 290,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FolderModelShim mutation methods require the main owner thread. Rust callbacks verify GUI_THREAD."
+   ],
+   "verification_evidence": [
+    "Real batch, sort, filter and refresh probes plus negative requireGuiThread removal",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-UI-041",
    "source": "docs/spec/11-ui-architecture.md",
    "line": 291,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "CXX-Qt 0.7.3 include/thread.h uses Qt::QueuedConnection for the Rust Qt thread queue. Folder listing posts through qt_thread.queue."
+   ],
+   "verification_evidence": [
+    "HICS_FM_TEST_LIST_BATCHES, callback affinity audit and negative removal of queue in test_qml_io_and_publication_guards",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-UI-042",
    "source": "docs/spec/11-ui-architecture.md",
    "line": 292,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Local listing_channel uses capacity one. Qt folder publication waits for a one-shot acknowledgement after each batch, stricter than the ceiling of 256."
+   ],
+   "verification_evidence": [
+    "prefetch_includes_the_producer_batch plus ordered 2305-row GUI probe and negative tests dropping ack or await",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-UI-043",
@@ -21349,9 +21407,14 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 384,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Qt models own filesystem and network access. QML consumes prepared model values and bundled resources. scripts/qml_contracts.py checks direct IO constructs and external source literals."
+   ],
+   "verification_evidence": [
+    "Source audit over QML files, injected FileDialog, XMLHttpRequest, WebSocket, Process, file URL and external opener cases in test_qml_io_and_publication_guards. Static policy, not a JS sandbox.",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-UI-101",
@@ -21371,9 +21434,14 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 386,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The versioned API manifest covers QML resources, CXX-Qt exports and the native and blob module registrations."
+   ],
+   "verification_evidence": [
+    "scripts/qml_contracts.py inventories 64 registrations, checks qmldir against qrc and CXX-Qt sources. test_versioned_exports_cannot_disappear tests removal of each name. Real QML root loaded.",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-UI-103",
@@ -23370,18 +23438,28 @@
    "source": "docs/spec/12-views.md",
    "line": 190,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "ColumnsView depthLimit rejects navigation beyond 64 columns"
+   ],
+   "verification_evidence": [
+    "scripts/test-model-publication.sh COLUMNS_STRESS keyboard reaches level 64 and rejects 65",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-VIEW-054",
    "source": "docs/spec/12-views.md",
    "line": 191,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "ColumnsView previewEnabled controls the trailing preview"
+   ],
+   "verification_evidence": [
+    "scripts/test-model-publication.sh VIEWMODES and COLUMNS_STRESS text, image, toggle by mouse and multiselect",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-VIEW-060",
@@ -23508,9 +23586,14 @@
    "source": "docs/spec/12-views.md",
    "line": 264,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "row.rs compare_names and QCollator numeric mode use natural order for locale sorting"
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh observed file2.txt before file10.txt in the locale mode",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-VIEW-081",
@@ -23535,9 +23618,14 @@
    "source": "docs/spec/12-views.md",
    "line": 266,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "LC_COLLATE category selects byte or locale comparison with a stable raw tie breaker"
+   ],
+   "verification_evidence": [
+    "scripts/test-file-locales.sh C, POSIX, ru_RU.UTF-8 and canonically equivalent names in both input orders",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-VIEW-083",
@@ -23643,9 +23731,14 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1030,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "ColumnsView retains its chain and scroll positions with bounded model reuse and horizontal navigation"
+   ],
+   "verification_evidence": [
+    "scripts/test-model-publication.sh VIEWMODES switcher, COLUMNS return, COLUMNS_STRESS keyboard Left/Right and reacquisition after eviction",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-VIEW-102",
@@ -23709,9 +23802,14 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1036,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.typeAheadStatus binds prefix and matched name to statusLabel"
+   ],
+   "verification_evidence": [
+    "scripts/test-model-publication.sh HICS_FM_TEST_PREFIX_10K typed fil and verified file2.txt in the visible status, unchanged selection and row count 10000",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-VIEW-108",
@@ -23868,9 +23966,14 @@
    "source": "docs/spec/12-views.md",
    "line": 293,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "model/listing.rs clears the previous directory needle and error at navigation. FilterBar.qml stops the expired draft timer"
+   ],
+   "verification_evidence": [
+    "scripts/test-model-publication.sh VIEWSTATE applies file2, checks the empty child filter and full count on return. FILTER and FILTER_RETAIN regression probes",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-VIEW-905",
@@ -23906,9 +24009,14 @@
    "source": "docs/spec/12-views.md",
    "line": 309,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.zoomFolder and PreferencesModel::set_folder_zoom store sizes using canonical folder keys"
+   ],
+   "verification_evidence": [
+    "scripts/test-model-publication.sh VIEWSTATE changes parent to 3 then child to 1 and verifies 3 when returning",
+    "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+   ]
   },
   {
    "id": "REQ-VIEW-912",
