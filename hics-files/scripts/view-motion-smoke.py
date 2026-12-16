@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Real M03/M06 controls and render objects, with a private disk fixture."""
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -75,10 +76,10 @@ try:
             assert 'Creating QRhi with backend OpenGL' in text and 'Created OpenGL context' in text, text
         assert not any(error in text for error in (
             'hics-fm-qml:', 'ReferenceError:', 'TypeError:', 'failed to load component')), text
-        assert frame.read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+        fixture_check(frame.read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
         if a.capture_frames and phase == 'views' and not a.reduced:
             for suffix in ('.old.png', '.outgoing.png', '.incoming.png', '.blend.png'):
-                assert Path(str(frame)+suffix).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+                fixture_check(Path(str(frame)+suffix).read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
         phase_result = dict(phase=phase, returncode=0,
             frameSha256=hashlib.sha256(frame.read_bytes()).hexdigest())
         if phase == 'view-menu':
@@ -88,11 +89,11 @@ try:
             for state in ('icons', 'list', 'columns', 'gallery', 'tree', 'hover', 'focus', 'pressed'):
                 state_frame = Path(str(frame) + '.menu-' + state + '.png')
                 pixels = state_frame.read_bytes()
-                assert pixels.startswith(b'\x89PNG\r\n\x1a\n')
+                fixture_check(pixels.startswith(b'\x89PNG\r\n\x1a\n'))
                 phase_result['states'][state] = hashlib.sha256(pixels).hexdigest()
             for suffix in ('.view-button.png', '.view-button-narrow.png', '.view-options.png', '.menu-selected-focus-hover.png'):
                 pixels = Path(str(frame) + suffix).read_bytes()
-                assert pixels.startswith(b'\x89PNG\r\n\x1a\n')
+                fixture_check(pixels.startswith(b'\x89PNG\r\n\x1a\n'))
                 phase_result['states'][suffix] = hashlib.sha256(pixels).hexdigest()
         result['phases'].append(phase_result)
     result['status'] = 'passed'

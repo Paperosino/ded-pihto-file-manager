@@ -3,6 +3,7 @@
 The same driver must run against the baseline for RED evidence before the fix.
 Qt offscreen event injection is controlled input, not physical compositor input.
 """
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -75,7 +76,7 @@ try:
             home, runtime = case / 'home', case / 'run'
             runtime.mkdir(parents=True, mode=0o700)
             home.mkdir()
-            assert runtime.stat().st_mode & 0o777 == 0o700
+            fixture_check(runtime.stat().st_mode & 0o777, '==', 0o700)
             (case / 'rename-workflow-fixture').write_text('owned workflow fixture\n')
             names = (b'a.txt', b'b-\xff.txt', b'c.txt', b'd.txt')
             if scenario == 'tree-parent-next':
@@ -149,7 +150,7 @@ try:
             evidence = json.loads((case / 'frame.json').read_text())
             for suffix in ('editor', 'result') + (('chain-editor', 'chain-result') if scenario == 'next-chain' else ()) + (('repeat-first-error',) if scenario in ('focus-invalid-repeat', 'tab-invalid-repeat') else ()) + (('text-menu',) if scenario == 'focus-menu-actions' else ()):
                 png = (case / f'frame.{suffix}.png').read_bytes()
-                assert png.startswith(b'\x89PNG\r\n\x1a\n') and len(png) > 8
+                fixture_check(png.startswith(b'\x89PNG\r\n\x1a\n') and len(png) > 8)
             assert evidence['fieldWidth'] > 0 and evidence['fieldHeight'] > 0, evidence
             if view == 'gallery' and scenario in ('focus-inside', 'focus-own-cancel', 'gallery-scroll'):
                 geometry = evidence['galleryRenameGeometry']
@@ -189,7 +190,7 @@ try:
                         assert obstacle['kind'] == 'card' and obstacle['sourceCard'] and geometry['anchored'] and geometry['ownVisualsHidden'], (geometry, obstacle)
             if scenario == 'gallery-scroll':
                 png = (case / 'frame.scrolled.png').read_bytes()
-                assert png.startswith(b'\x89PNG\r\n\x1a\n') and len(png) > 8
+                fixture_check(png.startswith(b'\x89PNG\r\n\x1a\n') and len(png) > 8)
                 states = evidence['galleryScrollStates']
                 assert len(states) == 2 and not states[0]['anchored'] and states[1]['anchored'], evidence
                 assert states[0]['contentY'] != states[1]['contentY'] and states[0]['frame'] < states[1]['frame'], evidence

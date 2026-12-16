@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Controlled custom Weston input -> actual hics root; never uses the host socket."""
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -205,7 +206,7 @@ try:
             command('button 1')
             move(x + 2, y)
             wait_state(lambda s: s['elapsed'] > ready['elapsed']+40)
-            assert '.start_drag(' not in (output/'session.log').read_text()
+            fixture_check('.start_drag(', 'not in', (output/'session.log').read_text())
             move(x + 26, y)
             wait_state(lambda s: '.start_drag(' in (output/'session.log').read_text())
             if a.drop == 'external':
@@ -249,15 +250,15 @@ try:
             wait_state(lambda s: not s['dropUri'] and not s['dropReason'])
             if a.drop == 'external':
                 assert peer.wait(timeout=4)==0, 'external receiver failed'
-                assert (output/'received').read_bytes().splitlines()==[src.as_uri().encode()]
+                fixture_check((output/'received').read_bytes().splitlines(), '==', [src.as_uri().encode()])
             if a.drop in ('folder','multiple','split'):
                 wait_state(lambda s: dst.is_file() and dst.read_bytes() == b'second file')
                 if a.drop=='multiple':
                     second = home/'folder/file10.txt'
                     wait_state(lambda s: second.is_file() and second.read_bytes()==b'tenth file')
-                    assert second.stat().st_ino != (home/'file10.txt').stat().st_ino
-                assert dst.stat().st_ino != stamp
-            assert src.read_bytes()==b'second file' and src.stat().st_ino==stamp
+                    fixture_check(second.stat().st_ino, '!=', (home/'file10.txt').stat().st_ino)
+                fixture_check(dst.stat().st_ino, '!=', stamp)
+            fixture_check(src.read_bytes()==b'second file' and src.stat().st_ino==stamp)
         else:
             command(f"move {ready['pid']} {ready['rowX']} {ready['rowY']}")
             command('button 1')
@@ -273,29 +274,29 @@ try:
         status = process.wait(timeout=5)
         assert status == 0, f'Weston exit {status}'
     text = (output/'session.log').read_text()
-    assert 'PASS: controlled native background input fixture completed' in text
+    fixture_check('PASS: controlled native background input fixture completed', 'in', text)
     assert 'wl_pointer' in text and '.button(' in text, 'missing actual pointer protocol trace'
-    assert 'hics-fm-qml:' not in text and 'hics-fm-app: GUI exited' not in text
+    fixture_check('hics-fm-qml:' not in text and 'hics-fm-app: GUI exited' not in text)
     assert (output/'frame.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'), 'missing actual app PNG frame'
     result['frameSha256'] = sha(output/'frame.png')
     result['status'] = 'passed'
     if a.split_band:
-        assert '.start_drag(' not in text
+        fixture_check('.start_drag(', 'not in', text)
         print('PASS native split selection, inspect the divider and peer in frame.png')
     elif a.scroll:
-        assert '.start_drag(' not in text
+        fixture_check('.start_drag(', 'not in', text)
         print('PASS native band scrolling', a.view_mode, a.scroll, fast['selectedCount'])
     elif a.drop:
         assert re.search(r'wl_data_device#\d+\.start_drag\(wl_data_source#\d+, wl_surface#\d+, wl_surface#\d+,', text), 'missing native drag icon surface'
         assert '.offer("text/uri-list")' in text, 'missing file URI offer'
         if a.drop == 'external':
             assert '.receive("text/uri-list",' in text, 'GTK did not request the URI list'
-        assert sorted(p.name for p in home.iterdir()) == ['file10.txt','file2.txt','folder']
-        assert sorted(p.name for p in (home/'folder').iterdir()) == (['file10.txt','file2.txt'] if a.drop=='multiple' else ['file2.txt'] if a.drop in ('folder','split') else [])
+        fixture_check(sorted(p.name for p in home.iterdir()), '==', ['file10.txt','file2.txt','folder'])
+        fixture_check(sorted(p.name for p in (home/'folder').iterdir()), '==', ['file10.txt','file2.txt'] if a.drop=='multiple' else ['file2.txt'] if a.drop in ('folder','split') else [])
         if a.drop == 'replaced':
-            assert not list((output/'original-folder').iterdir())
-        assert src.stat().st_ino==stamp and src.read_bytes()==b'second file'
-        assert (home/'file10.txt').read_bytes() == b'tenth file'
+            fixture_check(not list((output/'original-folder').iterdir()))
+        fixture_check(src.stat().st_ino==stamp and src.read_bytes()==b'second file')
+        fixture_check((home/'file10.txt').read_bytes(), '==', b'tenth file')
         print("PASS native Wayland drag", a.drop, a.view_mode)
     elif a.single_click_open:
         print('PASS: actual root received native row click, background cancelled observed pending open and cleared selection')

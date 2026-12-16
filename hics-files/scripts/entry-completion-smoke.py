@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Controlled real mkdir Enter and newer filter click; independent disk/journal oracle."""
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -94,7 +95,7 @@ try:
         assert records[0]['kind'] == 'mkdir' and records[0]['target'] == target.as_uri(), records
         assert records[1]['created'] == target.as_uri(), records
         png = (case / 'frame.png').read_bytes()
-        assert len(png) > 8 and png.startswith(b'\x89PNG\r\n\x1a\n')
+        fixture_check(len(png) > 8 and png.startswith(b'\x89PNG\r\n\x1a\n'))
         result['cases'].append(dict(case=scenario, passed=True, firstTerminalFreshFrame=True,
                                    independentNamespaceInodeBytesJournal=True))
         print('PASS independent mkdir completion focus/namespace/inode/bytes/journal:', scenario, flush=True)

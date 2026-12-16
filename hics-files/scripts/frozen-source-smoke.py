@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Real confirmation UI with controlled selection/navigation/replacement mutations."""
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -37,8 +38,8 @@ try:
         with open(source, 'wb') as stream:
             stream.write(b'original payload')
         before = inventory(home)
-        assert before[source_name][-1] == b'original payload'
-        assert before[b'keep.txt'][-1] == b'keep this file'
+        fixture_check(before[source_name][-1], '==', b'original payload')
+        fixture_check(before[b'keep.txt'][-1], '==', b'keep this file')
         source_uri = 'file://' + quote_from_bytes(source, safe='/')
         target_uri = 'file://' + quote_from_bytes(os.fsencode(home / 'destination') + b'/' + source_name, safe='/')
         env = base | dict(HOME=str(home), XDG_CONFIG_HOME=str(case / 'config'),
@@ -55,15 +56,15 @@ try:
         result = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, text=True, timeout=35)
         (case / 'app.log').write_text(result.stdout + result.stderr)
         assert result.returncode == 0, (name, result.returncode, result.stderr[-5000:])
-        assert f'PASS: frozen {kind} source survives controlled selection and location mutation; replacement={int(swap)}' in result.stderr
+        fixture_check(f'PASS: frozen {kind} source survives controlled selection and location mutation; replacement={int(swap)}', 'in', result.stderr)
         assert not any(error in result.stderr for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), result.stderr
-        assert (case / 'result.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+        fixture_check((case / 'result.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
         after = inventory(home)
         expected = dict(before)
         if swap:
             expected[source_name + b'.saved'] = expected.pop(source_name)
             expected[source_name] = (*after[source_name][:3], b'replacement')
-            assert after[source_name][2] != before[source_name][2]
+            fixture_check(after[source_name][2], '!=', before[source_name][2])
         elif kind == 'move':
             expected[b'destination/' + source_name] = expected.pop(source_name)
         else:

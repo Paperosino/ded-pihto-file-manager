@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Real Tree F2/context rename input with independent no-follow disk oracles."""
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -108,10 +109,10 @@ try:
         assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
         screenshots = ['editor', 'result'] + (['context'] if mouse else []) + (['error'] if kind in ('conflict', 'swap') else [])
         for suffix in screenshots:
-            assert (case / ('frame.' + suffix + '.png')).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+            fixture_check((case / ('frame.' + suffix + '.png')).read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
         support_tail_scrolled = 'PASS: Tree rename overflowing error tail reached by real wheel with anchored field and retained draft' in log
         if support_tail_scrolled:
-            assert (case / 'frame.error-tail.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+            fixture_check((case / 'frame.error-tail.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
         if kind == 'directory-refresh':
             assert 'PASS: controlled read refresh retained typed Tree rename draft before checked submit' in log, log
         if kind == 'directory-retained':
@@ -134,7 +135,7 @@ try:
         elif kind == 'swap':
             expected[b'one/original.saved'] = expected[source]
             replacement = after[source]
-            assert replacement[:1] == before[source][:1] and replacement[2] != before[source][2] and replacement[-1] == b'replacement'
+            fixture_check(replacement[:1] == before[source][:1] and replacement[2] != before[source][2] and replacement[-1] == b'replacement')
             expected[source] = replacement
         assert after == expected, (name, expected, after)
         journal = case / 'state/hics-fm/undo.jsonl'

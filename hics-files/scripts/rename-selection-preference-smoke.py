@@ -4,6 +4,7 @@
 Controlled Qt window input under offscreen; does not claim physical compositor or IME evidence.
 Include smoke_rename_selection_preference.inc in SmokeProbe::check before generic checks.
 """
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -86,7 +87,7 @@ def run(case, env, label, marker):
     text = (case/(label+'.log')).read_text()
     assert completed.returncode == 0 and marker in text, (case, label, completed.returncode, text[-5000:])
     assert all(error not in text for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:', 'Binding loop')), text
-    assert Path(str(frame)+'.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+    fixture_check(Path(str(frame)+'.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
     # An activation during setup is an error even if the final field happens to match.
     assert all(error not in text for error in ('Failed to open', 'No application is registered', 'chooser')), text
     return frame
@@ -107,9 +108,9 @@ try:
             'PASS: rename-selection-menu '+phase+' through real menu')
         document = tomllib.loads(config.read_text())
         wanted = not expected if phase in ('write', 'keyboard') else expected
-        assert document['interaction']['rename_select_basename_only'] is wanted
-        assert document['view']['single_click_open'] is False and document['future']['untouched'] == 42
-        assert '# preserve selection fixture' in config.read_text() and '# keep policy comment' in config.read_text()
+        fixture_check(document['interaction']['rename_select_basename_only'], 'is', wanted)
+        fixture_check(document['view']['single_click_open'] is False and document['future']['untouched'] == 42)
+        fixture_check('# preserve selection fixture' in config.read_text() and '# keep policy comment' in config.read_text())
         unchanged(menu, home, before)
         results['cases'].append(dict(case=label, status='passed'))
 

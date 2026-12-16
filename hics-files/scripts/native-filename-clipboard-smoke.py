@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Private compositor component gate; policy API transport, not actual application GUI acceptance."""
+from fixture_checks import fixture_check
 import argparse
 import ctypes
 import hashlib
@@ -406,7 +407,7 @@ try:
             adversarial_cases(mode)
     for name in ('probe','peer'):
         send(name,op='quit');wait(name,lambda e:e.get('quitting'))
-        assert endpoints[name]['proc'].wait(timeout=5)==0
+        fixture_check(endpoints[name]['proc'].wait(timeout=5), '==', 0)
     for name in ('probe', 'peer'):
         trace=(out/(name+'.log')).read_text(errors='replace')
         assert not re.search(r'(?:wl_display(?:@|#)\d+\.error\(|protocol error|Error sending request|The Wayland connection experienced a fatal error)', trace, re.I), name+' Wayland protocol error'

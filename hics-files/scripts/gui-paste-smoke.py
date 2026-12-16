@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise actual GUI Copy/Cut and Paste on private headless Weston; private files only."""
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -104,9 +105,9 @@ try:
     assert status == 0, f"Private session exited {status}; see {output / 'session.log'}"
     assert "PASS actual GUI Paste" in log, log[-5000:]
     assert "hics-fm-qml:" not in log and "hics-fm-app: GUI exited" not in log, log[-5000:]
-    assert (output / "frame.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
-    assert target.read_bytes() == expected
-    assert decoy.read_bytes() == b"must stay"
+    fixture_check((output / "frame.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+    fixture_check(target.read_bytes(), '==', expected)
+    fixture_check(decoy.read_bytes(), '==', b"must stay")
     events = [json.loads(line) for line in (output / "state/hics-fm/undo.jsonl").read_text().splitlines()]
     begins = [event for event in events if event.get("k") == "op.begin" and event.get("kind") == ("rename" if args.cut else "copy")]
     assert begins, "actual Paste did not journal the requested operation"
@@ -117,8 +118,8 @@ try:
         assert not source.exists(), "committed Cut Paste left the original path"
         assert (target.stat().st_dev, target.stat().st_ino) == source_identity, "same-filesystem move lost identity"
     else:
-        assert source.read_bytes() == expected
-        assert (source.stat().st_dev, source.stat().st_ino) == source_identity
+        fixture_check(source.read_bytes(), '==', expected)
+        fixture_check((source.stat().st_dev, source.stat().st_ino), '==', source_identity)
     result["status"] = "passed"
     print("PASS actual GUI", "Cut" if args.cut else "Copy", "Paste", args.trigger, "raw URI, bytes and committed journal")
 except BaseException:

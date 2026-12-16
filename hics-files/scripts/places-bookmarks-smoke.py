@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Private-fixture Places CRUD/restart/watch oracle; controlled offscreen root input."""
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -69,11 +70,11 @@ if a.xdg:
     (output / "state/hics").mkdir(parents=True)
     header = (Path(__file__).resolve().parents[1] / "crates/hics-fm-qt/cpp/palette_roles.h").read_text()
     roles = re.findall(r'\{"(\w+)", "#([a-fA-F0-9]{6})"', header)
-    assert len(roles) == 74
+    fixture_check(len(roles), '==', 74)
     # Slight, distinct perturbations keep the theme readable and expose swapped aliases.
     colours = {key: f"{(int(value,16) & 0xf8f8f8) | (idx >> 6) << 16 | ((idx >> 3) & 7) << 8 | (idx & 7):06x}"
                for idx, (key, value) in enumerate(roles)}
-    assert len(set(colours.values())) == 74
+    fixture_check(len(set(colours.values())), '==', 74)
     colours["futureRole"] = "not a known role"
     expected = json.dumps(dict(paletteVersion=999, colours=colours, extra={"keep": [1,2,3]})).encode()
     (output / "expected.json").write_bytes(expected)
@@ -147,19 +148,19 @@ try:
         assert completed.returncode == 0, (phase, completed.returncode, log[-8000:])
         assert f'PASS: places {phase} real-root input and committed state' in log, log
         assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
-        assert (output / (phase + '.png')).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+        fixture_check((output / (phase + '.png')).read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
         if a.xdg:
-            assert 'PASS XDG defaults' in log
+            fixture_check('PASS XDG defaults', 'in', log)
             assert inventory(home) == before_inventory, 'XDG settings created or changed a directory'
-            assert (output / "state/hics/scheme.json").read_bytes() == expected
-            assert bookmark_path.read_bytes() == initial_bookmarks
+            fixture_check((output / "state/hics/scheme.json").read_bytes(), '==', expected)
+            fixture_check(bookmark_path.read_bytes(), '==', initial_bookmarks)
             snapshot = json.loads((output / (phase + '.json')).read_text())
             downloads = next(row for row in snapshot if row['id'] == 'XDG_DOWNLOAD_DIR')
-            assert downloads['label'] == 'Мои загрузки' and not downloads['available']
-            assert downloads['uri'] == uri(home / 'Мои загрузки')
+            fixture_check(downloads['label'] == 'Мои загрузки' and not downloads['available'])
+            fixture_check(downloads['uri'], '==', uri(home / 'Мои загрузки'))
             continue
         doc = tomllib.loads(bookmark_path.read_text())
-        assert doc['version'] == 1 and doc['future'] == 'preserved'
+        fixture_check(doc['version'] == 1 and doc['future'] == 'preserved')
         rows = sorted(doc['bookmark'], key=lambda row: (row['order'], row['id']))
         if a.import_places:
             assert gtk.read_bytes() == original_gtk and kde.read_bytes() == original_kde, phase
@@ -175,10 +176,10 @@ try:
             continue
         if a.pointer:
             assert [row['id'] for row in rows] == ['fixture-b', 'fixture-a', 'fixture-missing', 'fixture-docs'], rows
-            assert rows[0]['order'] < rows[1]['order']
-            assert all(row['icon'] == 'folder' for row in rows)
-            assert rows[0]['uri'] == uri(home / 'Pointer B') and rows[1]['uri'] == uri(home / 'Pointer A')
-            assert rows[2]['unknown'] == 42 and rows[2]['label'] == 'Missing fixture'
+            fixture_check(rows[0]['order'], '<', rows[1]['order'])
+            fixture_check(all(row['icon'] == 'folder' for row in rows))
+            fixture_check(rows[0]['uri'] == uri(home / 'Pointer B') and rows[1]['uri'] == uri(home / 'Pointer A'))
+            fixture_check(rows[2]['unknown'] == 42 and rows[2]['label'] == 'Missing fixture')
             assert inventory(home) == before_inventory, 'pointer reorder mutated filesystem leaves'
             journal = output / 'state/hics-fm/undo.jsonl'
             assert not journal.exists() or not journal.read_bytes().strip(), 'bookmark reorder created a filesystem undo transaction'
@@ -187,21 +188,21 @@ try:
                 row = next(row for row in snapshot if row['id'] == key)
                 assert row['bookmarkId'] == key and row['bookmarkIndex'] == index and row['kind'] == 'bookmark', row
             missing = next(row for row in snapshot if row['id'] == 'fixture-missing')
-            assert not missing['available'] and missing['badge'] == 'unavailable'
+            fixture_check(not missing['available'] and missing['badge'] == 'unavailable')
             (output / (phase + '.toml')).write_text(bookmark_path.read_text())
             continue
         assert len(rows) == 2 and rows[0]['id'] == 'fixture-missing', rows
-        assert rows[0]['unknown'] == 42
-        assert rows[0]['label'] == ('Missing fixture' if phase == 'write' else 'Externally changed')
+        fixture_check(rows[0]['unknown'], '==', 42)
+        fixture_check(rows[0]['label'], '==', 'Missing fixture' if phase == 'write' else 'Externally changed')
         assert rows[1]['uri'] == uri(home) and rows[1]['label'] == 'Renamed home', rows
-        assert len(rows[1]['id']) == 26
+        fixture_check(len(rows[1]['id']), '==', 26)
         if saved_id is not None:
-            assert rows[1]['id'] == saved_id
+            fixture_check(rows[1]['id'], '==', saved_id)
         saved_id = rows[1]['id']
-        assert (home / 'Documents').is_dir() and (home / 'untouched.txt').read_bytes() == b'unchanged fixture payload\n'
+        fixture_check((home / 'Documents').is_dir() and (home / 'untouched.txt').read_bytes() == b'unchanged fixture payload\n')
         snapshot = json.loads((output / (phase + '.json')).read_text())
         missing = next(row for row in snapshot if row['id'] == 'fixture-missing')
-        assert not missing['available'] and missing['badge'] == 'unavailable'
+        fixture_check(not missing['available'] and missing['badge'] == 'unavailable')
     if not a.pointer:
         result['unproved'].append('DnD pointer gesture')
     result['status'] = 'pass'

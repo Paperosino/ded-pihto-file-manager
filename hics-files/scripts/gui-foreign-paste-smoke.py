@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise stock Qt foreign clipboard and actual GUI Paste on private headless Weston; private files only."""
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -131,18 +132,18 @@ try:
     result["peerUsesStockQt"] = True
     result["peerNativePointerEnter"] = True
     assert "hics-fm-qml:" not in log and "hics-fm-app: GUI exited" not in log, log[-5000:]
-    assert (output / "frame.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    fixture_check((output / "frame.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
     if args.expect_unsupported:
-        assert not os.path.lexists(target)
-        assert decoy.read_bytes() == b"must stay" and source.read_bytes() == expected
-        assert (source.stat().st_dev, source.stat().st_ino) == source_identity
+        fixture_check(not os.path.lexists(target))
+        fixture_check(decoy.read_bytes() == b"must stay" and source.read_bytes() == expected)
+        fixture_check((source.stat().st_dev, source.stat().st_ino), '==', source_identity)
         journal = output / "state/hics-fm/undo.jsonl"
-        assert not journal.exists() or not journal.read_bytes()
+        fixture_check(not journal.exists() or not journal.read_bytes())
         result.update(status="passed", scope="Owner replacement followed by visible unsupported-runtime rejection")
         print("PASS owner loss, explicit unsupported-runtime error, untouched source and destination")
     else:
-        assert target.read_bytes() == expected
-        assert decoy.read_bytes() == b"must stay"
+        fixture_check(target.read_bytes(), '==', expected)
+        fixture_check(decoy.read_bytes(), '==', b"must stay")
         events = [json.loads(line) for line in (output / "state/hics-fm/undo.jsonl").read_text().splitlines()]
         begins = [event for event in events if event.get("k") == "op.begin" and event.get("kind") == ("rename" if args.cut else "copy")]
         assert begins, "actual Paste did not journal the requested operation"
@@ -152,8 +153,8 @@ try:
             assert not source.exists(), "committed Cut Paste left the original path"
             assert (target.stat().st_dev, target.stat().st_ino) == source_identity, "same-filesystem move lost identity"
         else:
-            assert source.read_bytes() == expected
-            assert (source.stat().st_dev, source.stat().st_ino) == source_identity
+            fixture_check(source.read_bytes(), '==', expected)
+            fixture_check((source.stat().st_dev, source.stat().st_ino), '==', source_identity)
         result["status"] = "passed"
         print("PASS foreign GUI", "Cut" if args.cut else "Copy", "Paste", args.trigger, "raw URI, bytes and committed journal")
 except BaseException:

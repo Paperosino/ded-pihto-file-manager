@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tree mixed-parent operations through actual input and independent disk oracles."""
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -41,9 +42,9 @@ try:
         (home / 'one/dangling').symlink_to('missing')
         (home / 'two/keep-link').symlink_to('keep.txt')
         before = inventory(home)
-        assert before[b'one/a.txt'][-1] == b'first nested source'
-        assert before[b'two/b.txt'][-1] == b'second nested source'
-        assert before[b'two/keep.txt'][-1] == b'never selected'
+        fixture_check(before[b'one/a.txt'][-1], '==', b'first nested source')
+        fixture_check(before[b'two/b.txt'][-1], '==', b'second nested source')
+        fixture_check(before[b'two/keep.txt'][-1], '==', b'never selected')
         for link, target in [(b'one/dangling', b'missing'), (b'two/keep-link', b'keep.txt')]:
             assert stat.S_ISLNK(before[link][0]) and before[link][-1] == target, before[link]
         env = base | dict(HOME=str(home), XDG_CONFIG_HOME=str(case / 'config'),
@@ -72,10 +73,10 @@ try:
             assert 'Creating QRhi with backend OpenGL' in text and 'Created OpenGL context' in text, text
         assert 'PASS: tree mixed-parent ' + kind in text, text
         assert not any(error in text for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), text
-        assert (case / 'result.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
-        assert (case / 'result.png.confirmation.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+        fixture_check((case / 'result.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
+        fixture_check((case / 'result.png.confirmation.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
         if mouse:
-            assert (case / 'result.png.context.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+            fixture_check((case / 'result.png.context.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
         expected = dict(before)
         for source in (b'one/a.txt', b'two/b.txt'):
             captured = expected.pop(source)

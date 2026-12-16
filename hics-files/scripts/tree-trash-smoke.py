@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Real Tree Delete/context Trash input with independent no-follow disk oracles."""
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -112,10 +113,10 @@ try:
             before, outside_before = inventory(home), inventory(external)
             for source in sources:
                 entry = before[source]
-                assert stat.S_ISREG(entry[0]) if kind == 'files' else stat.S_ISLNK(entry[0]) if kind == 'links' else stat.S_ISDIR(entry[0])
+                fixture_check(stat.S_ISREG(entry[0]) if kind == 'files' else stat.S_ISLNK(entry[0]) if kind == 'links' else stat.S_ISDIR(entry[0]))
             if kind == 'links':
-                assert before[sources[0]][-1] == os.fsencode(external / 'live')
-                assert before[sources[1]][-1] == os.fsencode(external / 'missing')
+                fixture_check(before[sources[0]][-1], '==', os.fsencode(external / 'live'))
+                fixture_check(before[sources[1]][-1], '==', os.fsencode(external / 'missing'))
             data, state = case / 'data', case / 'state'
             trash = data / 'Trash'
             (trash / 'files').mkdir(parents=True)
@@ -148,7 +149,7 @@ try:
             assert 'PASS: Tree deletion focuses the next surviving row from the original projection' in log, log
             assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
             for screenshot in ['result.png'] + (['result.png.context.png'] if mouse else []):
-                assert (case / screenshot).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+                fixture_check((case / screenshot).read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
             expected = {path: entry for path, entry in before.items()
                         if not any(path == source or path.startswith(source + b'/') for source in sources)}
             assert inventory(home) == expected, (name, expected, inventory(home))

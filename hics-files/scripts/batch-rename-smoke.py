@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Real batch rename and undo acceptance with independent raw-byte disk oracle."""
+from fixture_checks import fixture_check
 import argparse
 from fixture_checks import expect_equal
 import hashlib
@@ -91,7 +92,7 @@ def run_batch():
                 (case / f'frame.{stage}-ok').write_text('verified\n')
             returncode = process.wait(timeout=40)
             if a.flow == 'restartUndo':
-                assert returncode == 0 and inventory(home) == renamed
+                fixture_check(returncode == 0 and inventory(home) == renamed)
                 resumed = subprocess.run([str(binary), '--smoke-test'],
                     env=env | {'HICS_FM_TEST_FLOW': 'resumeUndo'}, stdout=app_log,
                     stderr=subprocess.STDOUT, timeout=40)
@@ -106,7 +107,7 @@ def run_batch():
     assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
     restored = inventory(home)
     if a.flow == 'failure':
-        assert restored == preserved and [json.loads(line) for line in journal.read_bytes().splitlines()] == forward
+        fixture_check(restored == preserved and [json.loads(line) for line in journal.read_bytes().splitlines()] == forward)
         result['status'] = 'passed'
         print(marker)
         return
@@ -163,7 +164,7 @@ try:
         from s3_fixture import exercise
         exercise(env, binary, case)
         final = inventory(home)
-        assert final.pop(b'test.txt')[-1] == b'hello\n' and final == before
+        fixture_check(final.pop(b'test.txt')[-1] == b'hello\n' and final == before)
         result['status'] = 'passed'
         check_history(journal, {'upload', 'download'})
         print('PASS: S3 paging, prefix, preview and download')
@@ -177,7 +178,7 @@ try:
         transcript = run.stdout + run.stderr
         assert run.returncode == 0 and b'PASS: recent reveal' in transcript, transcript[-1600:]
         assert b'incomplete XBEL' in transcript and b'hics-fm-qml:' not in transcript, transcript[-1600:]
-        assert inventory(home) == before and xbel.read_bytes() == data
+        fixture_check(inventory(home) == before and xbel.read_bytes() == data)
         result['status'] = 'passed'
         print('PASS: partial XBEL, missing target, reveal')
     elif a.flow == 'nfs':
@@ -195,25 +196,25 @@ try:
     elif a.flow == 'sftp':
         run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=35, check=False)
         transcript = run.stdout + run.stderr
-        assert env['HICS_SFTP_PASSWORD'].encode() not in transcript
+        fixture_check(env['HICS_SFTP_PASSWORD'].encode(), 'not in', transcript)
         leaving = 'HICS_SFTP_LEAVE' in env
         marker = b'PASS: SFTP leave' if leaving else b'PASS: SFTP trust and quota'
         assert run.returncode == 0 and marker in transcript, transcript[-900:]
-        assert b'hics-fm-qml:' not in transcript and inventory(home) == before
+        fixture_check(b'hics-fm-qml:' not in transcript and inventory(home) == before)
         from net_metrics import check_leave, check_runtime, within_latency_budget
         profile = env.get("HICS_BENCH_PROFILE")
         if profile in ("lan", "wan"):
             frame, = [int(line.split(b"=")[1]) for line in transcript.splitlines()
                       if line.startswith(b"SFTP_FIRST_FRAME_US=")]
             print(f"{profile}: first busy frame after SFTP confirmation {frame} us")
-            assert within_latency_budget("first_frame", profile, frame)
+            fixture_check(within_latency_budget("first_frame", profile, frame))
         if leaving:
             check_leave(transcript, case, 'sftp')
         else:
             check_runtime(transcript, case, 'sftp')
         trusted = private['data'] / 'hics-files/known_hosts'
         expect_equal(trusted.stat().st_mode & 0o077, 0, case=a.output.name)
-        assert env['HICS_SFTP_PUBLIC'] in trusted.read_text()
+        fixture_check(env['HICS_SFTP_PUBLIC'], 'in', trusted.read_text())
         result['status'] = 'passed'
         print(marker.decode())
     elif a.flow in ('ftp', 'ftps', 'smb'):
@@ -257,7 +258,7 @@ try:
             (case / f'pane-{secondary}-mode-{number}.log').write_bytes(transcript)
             if run.returncode or b'PASS: selection mode' not in transcript or b'hics-fm-qml:' in transcript:
                 failures.append((secondary, number, transcript[-650:]))
-            assert inventory(home) == before and (not journal.exists() or not journal.read_bytes())
+            fixture_check(inventory(home) == before and (not journal.exists() or not journal.read_bytes()))
         assert not failures, failures
         result['status'] = 'passed'
         print('PASS: five modes in both panes, Shift+Down, modifiers, selection, Shift+F10 and Escape')
@@ -268,7 +269,7 @@ try:
             (directory / 'app.log').write_bytes(log)
             assert run.returncode == 0 and marker in log and b'hics-fm-qml:' not in log, log[-1600:]
             history = directory / 'state/hics-fm/undo.jsonl'
-            assert not history.exists() or not history.read_bytes()
+            fixture_check(not history.exists() or not history.read_bytes())
 
         if a.flow == 'validation':
             verify_dialog(env, case, b'PASS: validation and cancellation')
@@ -277,10 +278,10 @@ try:
             verify_dialog(env, case, b'PASS: portable preset')
             config = (private['config'] / 'hics-fm/config.toml').read_bytes()
             saved = tomllib.loads(config.decode())['ops']['rename_presets']
-            assert len(saved) == 1 and saved[0]['name'] == 'Portable'
+            fixture_check(len(saved) == 1 and saved[0]['name'] == 'Portable')
             expect_equal(saved[0]['spec']['pattern'], 'portable-{nn}', case=a.output.name)
             expect_equal(saved[0]['spec']['locale'], env['HICS_BATCH_LOCALE'], case=a.output.name)
-            assert os.fsencode(home) not in config
+            fixture_check(os.fsencode(home), 'not in', config)
             other = output / 'imported'
             other.mkdir(mode=0o700)
             (other / 'batch-fixture').touch()
@@ -344,7 +345,7 @@ try:
                      HICS_FM_SMOKE_OUTPUT=str(case / "blocked"))
         fallback = subprocess.run([binary, "--smoke-test"], env=probe, capture_output=True, timeout=35)
         assert fallback.returncode == 0 and b"PASS: visible search fallback" in fallback.stderr, fallback.stderr[-1600:]
-        assert (broken / "hics-fm").read_bytes() == b"foreign" and inventory(home) == before
+        fixture_check((broken / "hics-fm").read_bytes() == b"foreign" and inventory(home) == before)
         print("PASS: unreadable index, live walk and warning")
     elif a.flow == 'search':
         (home / "Docs").mkdir()
@@ -363,8 +364,8 @@ try:
         expect_equal((private['cache'] / 'hics-fm/index').stat().st_mode & 0o777, 0o700, case=a.output.name)
         cache = private['cache'] / 'hics-fm/index'
         for slot in ('catalog-v3', 'text-v3'):
-            assert (cache / slot / 'meta.json').is_file()
-            assert all(f.stat().st_mode & 0o077 == 0 for f in (cache / slot).iterdir())
+            fixture_check((cache / slot / 'meta.json').is_file())
+            fixture_check(all(f.stat().st_mode & 0o077 == 0 for f in (cache / slot).iterdir()))
             (cache / slot / "state.db").write_bytes(b"fixture")
             (cache / slot / "incomplete.tmp").write_bytes(b"fixture")
         env.update(HICS_SEARCH_REOPEN='1', HICS_FM_SMOKE_OUTPUT=str(case / 'warm'))
@@ -422,7 +423,7 @@ try:
         assert status == 0 and result_file.exists() and result_file.read_text() == "0" and 'PASS: empty actions' in log, log[-1400:]
         actual = inventory(home)
         copied = actual.pop(b'.vacant/a.txt')
-        assert copied[3] == original[b'a.txt'][3] and copied[2] != original[b'a.txt'][2]
+        fixture_check(copied[3] == original[b'a.txt'][3] and copied[2] != original[b'a.txt'][2])
         assert 'hics-fm-qml:' not in log and actual == original, log
         print('PASS: filter, parent, hidden, paste availability and trash')
         result['status'] = 'passed'
@@ -433,8 +434,8 @@ try:
             (case / (flow + '.log')).write_bytes(run.stderr)
             assert run.returncode == 0 and b'PASS: folder state' in run.stderr, run.stderr[-2500:]
             assert b'hics-fm-qml:' not in run.stderr, run.stderr
-            assert list(home.iterdir()) == [home / 'Child'] and (home / 'Child').is_dir()
-            assert not list((home / 'Child').iterdir())
+            fixture_check(list(home.iterdir()) == [home / 'Child'] and (home / 'Child').is_dir())
+            fixture_check(not list((home / 'Child').iterdir()))
             views = json.loads((private['config'] / 'hics-fm/views.json').read_text())['views']
             for path, pixels in ((home, 48), (home / 'Child', 24)):
                 assert views[path.as_uri()]['zoom'] == pixels, views

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Real create-file shortcut/menu acceptance with independent raw-byte disk oracle."""
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -143,7 +144,7 @@ try:
             assert all(entry['rejected'] and entry['generation'] > 0 for entry in evidence['attempts'][1:]), evidence
         else:
             assert evidence['attempts'] == [], evidence
-        assert (case / 'frame.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+        fixture_check((case / 'frame.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
         result['cases'].append(dict(case=scenario, passed=True, rawByteNamespaceIdentityContents=True,
                                    zeroByteRegularFile=True, umaskPreserved=True, singleCommittedCreateFileJournal=True))
         print('PASS independent create-file namespace/inode/bytes/journal:', scenario, flush=True)

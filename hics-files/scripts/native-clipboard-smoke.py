@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise Qt's real Wayland clipboard on private headless Weston; never the host socket."""
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -104,7 +105,7 @@ try:
         assert "PASS: independent stock Wayland peer -> second exact raw URI copy after own publication lost" in log, log[-4000:]
         assert "PASS: native peer-cycle actual FolderModel Copy -> owned snapshot" in log, log[-4000:]
     assert "hics-fm-qml:" not in log and "hics-fm-app: GUI exited" not in log, log[-4000:]
-    assert (output / "frame.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    fixture_check((output / "frame.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
     result["status"] = "passed"
     if peer:
         result["peerUsesStockQt"] = True

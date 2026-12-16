@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise actual GUI Cut visuals and Escape cancellation on private headless Weston; private files only."""
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -102,7 +103,7 @@ try:
     assert "PASS exit with active Cut" in log and "PASS clean Cut state after restart" in log, log[-5000:]
     for mode in range(5):
         assert f"PASS actual GUI Cut visuals mode {mode} " in log, log[-5000:]
-        assert (frames / f"cut-{mode}.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+        fixture_check((frames / f"cut-{mode}.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
     assert "hics-fm-qml:" not in log and "hics-fm-app: GUI exited" not in log, log[-5000:]
     assert source.read_bytes() == expected, "Cut/Escape changed source bytes"
     assert (source.stat().st_dev, source.stat().st_ino) == source_identity, "Cut/Escape replaced source"

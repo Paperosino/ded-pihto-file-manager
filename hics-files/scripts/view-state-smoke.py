@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Actual header input -> immediate normal exit -> independent disk read -> new UI."""
+from fixture_checks import fixture_check
 import argparse
 from fixture_checks import expect_equal
 import hashlib
@@ -198,7 +199,7 @@ if a.session:
                                     text=True, capture_output=True, timeout=25)
         print(result.stderr)
         result.check_returncode()
-        assert 'PASS pane session' in result.stderr
+        fixture_check('PASS pane session', 'in', result.stderr)
         from PIL import Image
         with Image.open(output / (phase + '.png')) as frame:
             w, h = frame.size
@@ -245,7 +246,7 @@ def run_notice(label, split=False):
     assert 'PASS: view-notice details and active-pane folder navigation' in text, text
     assert not any(error in text for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), text
     for suffix in ('.notice.png', '.details.png', '.folder.png'):
-        assert Path(str(frame)+suffix).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+        fixture_check(Path(str(frame)+suffix).read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
     result['phases'].append(dict(phase=label, returncode=0))
 
 try:
@@ -313,8 +314,8 @@ try:
         run('write', 'evict-oldest-views', initial=184, target=137)
         compacted = json.loads(config.read_bytes())['views']
         assert len(compacted) == 5000, len(compacted)
-        assert not any(f'file:///lru-{index:04}' in compacted for index in range(5))
-        assert 'file:///lru-5004' in compacted and home.as_uri() in compacted
+        fixture_check(not any(f'file:///lru-{index:04}' in compacted for index in range(5)))
+        fixture_check('file:///lru-5004' in compacted and home.as_uri() in compacted)
         run('read', 'read-compacted-views', target=137)
         print('PASS: 5000 folder LRU limit with protected Home, oldest evicted and newest retained')
     result['status'] = 'passed'

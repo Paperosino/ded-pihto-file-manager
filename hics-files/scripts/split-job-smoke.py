@@ -5,6 +5,7 @@ The controlled same-stack interval proves pending GUI completion lifetime, not a
 worker still in a syscall. CopyDialog is modal and cancels on close; it cannot
 supply this background-pane scenario. Direct trash has no operation journal.
 """
+from fixture_checks import fixture_check
 import argparse
 import configparser
 import hashlib
@@ -56,10 +57,10 @@ try:
         assert home.stat().st_dev == data.stat().st_dev, 'home trash must remain on fixture filesystem'
         before = inventory(home)
         for pane in (b'primary', b'secondary'):
-            assert stat.S_ISDIR(before[pane + b'/bundle'][0])
-            assert stat.S_ISLNK(before[pane + b'/bundle/dangling-link'][0])
-            assert before[pane + b'/bundle/dangling-link'][3] == b'missing-target'
-            assert before[pane + b'/bundle/relative-link'][3] == b'plain.txt'
+            fixture_check(stat.S_ISDIR(before[pane + b'/bundle'][0]))
+            fixture_check(stat.S_ISLNK(before[pane + b'/bundle/dangling-link'][0]))
+            fixture_check(before[pane + b'/bundle/dangling-link'][3], '==', b'missing-target')
+            fixture_check(before[pane + b'/bundle/relative-link'][3], '==', b'plain.txt')
         source = home / owner / 'bundle'
         prefix = owner.encode() + b'/bundle'
         expected_home = {key: value for key, value in before.items() if key != prefix and not key.startswith(prefix + b'/')}
@@ -86,9 +87,9 @@ try:
         assert 'PASS split-job: actual Delete; physical keep-other;' in text and f'(owner={owner})' in text, text
         assert f'split-job witnessed pending GUI completion at physical hide owner={owner}' in text, text
         assert not any(error in text for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), text
-        assert (case / 'result.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+        fixture_check((case / 'result.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
         if a.source_swap:
-            assert f'PASS controlled trash source swap refused owner={owner}' in text
+            fixture_check(f'PASS controlled trash source swap refused owner={owner}', 'in', text)
             after = inventory(home)
             saved = {prefix + b'.saved' + key[len(prefix):]: value for key, value in before.items()
                      if key == prefix or key.startswith(prefix + b'/')}
@@ -96,21 +97,21 @@ try:
             replacement_keys = {prefix, prefix + b'/replacement.txt'}
             assert set(after) == set(expected_home) | set(saved) | replacement_keys, 'unexpected namespace mutation'
             assert {key: after[key] for key in expected_home} == expected_home, 'unselected objects changed'
-            assert stat.S_ISDIR(after[prefix][0]) and after[prefix][1:3] != before[prefix][1:3]
-            assert stat.S_ISREG(after[prefix + b'/replacement.txt'][0])
-            assert after[prefix + b'/replacement.txt'][3] == b'replacement must stay\n'
+            fixture_check(stat.S_ISDIR(after[prefix][0]) and after[prefix][1:3] != before[prefix][1:3])
+            fixture_check(stat.S_ISREG(after[prefix + b'/replacement.txt'][0]))
+            fixture_check(after[prefix + b'/replacement.txt'][3], '==', b'replacement must stay\n')
             for directory in (data / 'Trash/files', data / 'Trash/info'):
                 assert not directory.exists() or not os.listdir(directory), 'refused source published trash data'
         else:
             assert inventory(home) == expected_home, 'source/unselected namespace changed unexpectedly'
             assert inventory(data / 'Trash/files') == expected_trash, 'trash identity, bytes, links or inventory differ'
             info_dir = data / 'Trash/info'
-            assert sorted(os.listdir(info_dir)) == ['bundle.trashinfo']
+            fixture_check(sorted(os.listdir(info_dir)), '==', ['bundle.trashinfo'])
             info = configparser.ConfigParser(interpolation=None)
             info.read(info_dir / 'bundle.trashinfo')
-            assert info.sections() == ['Trash Info']
-            assert unquote_to_bytes(info['Trash Info']['Path']) == os.fsencode(source)
-            assert re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}', info['Trash Info']['DeletionDate'])
+            fixture_check(info.sections(), '==', ['Trash Info'])
+            fixture_check(unquote_to_bytes(info['Trash Info']['Path']), '==', os.fsencode(source))
+            fixture_check(re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}', info['Trash Info']['DeletionDate']))
         journal = case / 'state/hics-fm/undo.jsonl'
         assert not journal.exists() or not journal.read_bytes(), 'direct trash unexpectedly wrote journal'
         hashes = {key.hex(): hashlib.sha256(value[3]).hexdigest()

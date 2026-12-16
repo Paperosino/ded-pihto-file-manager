@@ -5,6 +5,7 @@ Run under the existing root-owned shared lease:
   flock -n /var/tmp/dpfm/qa.lock python3 scripts/filename-paste-smoke.py ...
 Controlled offscreen input is not physical compositor/PRIMARY/IME coverage.
 """
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -67,8 +68,8 @@ try:
         os.link(os.fsencode(home) + b'/a.txt', os.fsencode(home) + b'/x-hardlink')
         os.symlink(b'missing-target', os.fsencode(home) + b'/y-symlink')
         before = inventory(home)
-        assert len(before) == 6 and before[b'y-symlink'][3] == b'missing-target'
-        assert before[b'a.txt'][1:3] == before[b'x-hardlink'][1:3]
+        fixture_check(len(before) == 6 and before[b'y-symlink'][3] == b'missing-target')
+        fixture_check(before[b'a.txt'][1:3], '==', before[b'x-hardlink'][1:3])
         save_inventory(case / 'inventory-before.json', before)
         if scenario == 'newline-ctrlv':
             source = b'a.txt'
@@ -80,13 +81,13 @@ try:
             payload = 'a' * 249 + 'e\u0301' + 'q' * 50
             expected_text = 'a' * 249 + '.txt'
             target = expected_text.encode()
-            assert len(target) <= 255 and len((payload + '.txt').encode()) > 255
+            fixture_check(len(target) <= 255 and len((payload + '.txt').encode()) > 255)
         else:
             source = b'b-\xff.txt'
             payload = 'r-\\xFE\\n\\\\'
             expected_text = payload + '.txt'
             target = b'r-\xfe\n\\.txt'
-        assert source in before and target not in before
+        fixture_check(source in before and target not in before)
 
         def uri(name):
             return 'file://' + quote_from_bytes(os.fsencode(home) + b'/' + name, safe='/')
@@ -148,7 +149,7 @@ try:
                 assert steps[-2]['text'] == steps[0]['text'] and steps[-1]['text'] == expected_text, steps
                 for suffix in ('precommit', 'invalid') if scenario == 'raw-menu' else ('precommit',):
                     image = (case / f'frame.{suffix}.png').read_bytes()
-                    assert image.startswith(b'\x89PNG\r\n\x1a\n') and len(image) > 8
+                    fixture_check(image.startswith(b'\x89PNG\r\n\x1a\n') and len(image) > 8)
                 save_inventory(case / 'inventory-precommit.json', inventory(home))
                 (case / 'precommit-oracle.json').write_text(json.dumps(dict(namespaceUnchanged=True,
                     journalEmpty=True, sourceReceipt=receipt), indent=2) + '\n')
@@ -189,7 +190,7 @@ try:
         assert records[0]['source'] == uri(source) and records[0]['target'] == uri(target), records
         assert records[1]['created'] == uri(target), records
         image = (case / 'frame.result.png').read_bytes()
-        assert image.startswith(b'\x89PNG\r\n\x1a\n') and len(image) > 8
+        fixture_check(image.startswith(b'\x89PNG\r\n\x1a\n') and len(image) > 8)
         result['cases'].append(dict(case=scenario, status='pass', precommitOracle=True,
                                     sourceHex=source.hex(), targetHex=target.hex()))
     result['status'] = 'pass'

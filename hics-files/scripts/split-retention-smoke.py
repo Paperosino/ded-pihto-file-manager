@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Stable pane identities through actual close/reopen input, private disk fixtures."""
+from fixture_checks import fixture_check
 import argparse
 import hashlib
 import json
@@ -59,7 +60,7 @@ try:
         assert f'pane={"primary" if primary else "secondary"} mode={"columns" if columns else "list"}' in text, text
         assert not any(error in text for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), text
         for suffix in ('.single.png', '.reopened.png'):
-            assert (case / ('result.png' + suffix)).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+            fixture_check((case / ('result.png' + suffix)).read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
         assert inventory(home) == before, 'pane navigation mutated fixture files'
         journal = case / 'state/hics-fm/undo.jsonl'
         assert not journal.exists() or not journal.read_bytes(), 'read-only retention scenario wrote operations'
