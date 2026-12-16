@@ -19,6 +19,27 @@ def result(passed=2, failed=0, ignored=0):
 
 
 class AuditTests(unittest.TestCase):
+    def test_versioned_exports_cannot_disappear(self):
+        names, problems = audit.qml_contracts.module_surface()
+        self.assertFalse(problems)
+        self.assertTrue(names)
+        for i in range(len(names)):
+            self.assertTrue(audit.qml_contracts.check_exports(names[:i]+names[i+1:], names))
+
+    def test_qml_io_and_publication_guards(self):
+        q = audit.qml_contracts
+        for snippet in ('Image { source: "file:///x" }','Qt . openUrlExternally(uri)',
+                        'new XMLHttpRequest()', 'Process {}', 'WebSocket {}'):
+            self.assertTrue(q.qml_io(snippet),snippet)
+        self.assertFalse(q.qml_io('Image { source: "qrc:/icon" }'))
+        shim = (q.QT / "cpp/folder_model_shim.cpp").read_text()
+        listing = (q.QT / "src/model/listing.rs").read_text()
+        self.assertFalse(q.publication_problems(shim, listing))
+        for token in ("received.await", "ack.send", ".queue(", "take(1024)"):
+            self.assertTrue(q.publication_problems(shim, listing.replace(token, "")),token)
+        self.assertTrue(q.publication_problems(shim.replace("requireGuiThread(this);",""),listing))
+
+
     def test_public_diagnostics_require_stable_routes_and_extensibility(self):
         path = Path("crates/hics-fm-core/src/error.rs")
         decl = "pub enum NewError<T> { Invalid(T) }"

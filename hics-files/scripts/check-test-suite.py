@@ -20,6 +20,7 @@ import subprocess
 import sys
 import time
 import tomllib
+import qml_contracts
 
 from test_level import parse_test_results, summarize
 
@@ -329,9 +330,10 @@ def source_contract(path: pathlib.Path, text: str) -> list[str]:
             problems.append("ENG-031 shell interpreter")
     else:
         code = strip_comments(text)
+        if qml_contracts.qml_io(code):
+            problems.append("ENG-071 direct IO (UI-100/ARC-043)")
         rules = {
             "ENG-070 platform import": r"\bimport\s+Qt\.labs\.platform\b",
-            "ENG-071 direct IO": r"\b(?:XMLHttpRequest|FileDialog|FolderListModel|Qt\.openUrlExternally)\b",
             "ENG-072 runtime evaluation": r"\b(?:Qt\.createQmlObject|eval)\s*\(",
             "ENG-078 hot logging": r"\bconsole\.(?:debug|log)\s*\(",
         }
@@ -775,6 +777,7 @@ def main() -> int:
         ("REQ-ENG-006 unsafe confined to sys/", check_unsafe_confinement),
         ("Folder model role cache", check_folder_contract),
         ("Rust and QML source contracts", check_source_contracts),
+        ("QML exports and model publication", qml_contracts.audit),
         ("Keyboard scope, primary paste and process policy", check_process_policy),
         ("REQ-ENG-004/005/007/011 workspace rules", check_workspace_rules),
         ("REQ-ENG-008 file sizes", check_file_sizes),
