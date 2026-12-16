@@ -375,6 +375,16 @@ fn copy_inner(
                 } else {
                     (position, size)
                 };
+                // A seek completed the gap even if the following data read stalls.
+                if start > position {
+                    if let Some(progress) = &context.copy_progress {
+                        progress.advance_extent(
+                            u64::try_from(start)
+                                .map_err(|e| VfsError::InvalidInput(e.to_string()))?,
+                            0,
+                        );
+                    }
+                }
                 method =
                     paths.transfer(&source, &output, start, end, context).map_err(|error| {
                         match error {

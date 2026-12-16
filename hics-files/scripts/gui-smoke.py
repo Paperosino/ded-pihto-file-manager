@@ -450,6 +450,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         "HICS_FM_SMOKE_ROW_FOCUS", "HICS_FM_SMOKE_MODALFOCUS", "HICS_FM_SMOKE_VIEWKEEP", "HICS_FM_SMOKE_TREEREAL", "HICS_FM_SMOKE_COLUMNS", "HICS_FM_SMOKE_VIEWMODES", "HICS_FM_SMOKE_BAND", "HICS_FM_SMOKE_FORMAT", "HICS_FM_SMOKE_GALLERY", "HICS_FM_SMOKE_MIME", "HICS_FM_SMOKE_COLUMNS_STRESS", "HICS_FM_SMOKE_TREE_COPY",
     ))
     ui_language = os.environ.get("HICS_FM_UI_LANGUAGE", "").strip()
+    if transfer_figure and not ui_language:
+        ui_language = "ru"
+        environment["HICS_FM_UI_LANGUAGE"] = ui_language
     if ui_language:
         # Pin both translations and numeric/date categories; inherited LC_ALL=C
         # otherwise overrides LANG and silently tests a mixed locale.

@@ -1398,3 +1398,35 @@ async fn ten_sources_one_unreadable_preserves_all_report_outcomes() -> Result<()
 
 #[path = "copy_group_tests.rs"]
 mod groups;
+
+#[test]
+fn sparse_progress_uses_whole_range_for_the_bar_and_only_data_for_speed() {
+    const GB: u64 = 1_000_000_000;
+    let progress = CopyProgress::default();
+    let mut report = Report::default();
+    let mut rates = TransferEstimate::default();
+    let t = std::time::Instant::now();
+    progress.begin(100 * GB);
+    rates.observe(progress.snapshot(), t);
+    progress.advance_extent(50 * GB, GB);
+    report.transfer = progress.snapshot();
+    let midpoint = report.snapshot_value(false);
+    assert_eq!(midpoint["currentBytes"], "50000000000");
+    assert_eq!(midpoint["currentTotalBytes"], "100000000000");
+    let estimate = rates.observe(report.transfer, t + Duration::from_secs(2));
+    assert_eq!(estimate.speed_bps, Some(500_000_000.0));
+    assert_eq!(estimate.eta_seconds, Some(2.0));
+    progress.advance_extent(100 * GB, 0);
+    report.transfer = progress.snapshot();
+    let end = report.snapshot_value(false);
+    assert_eq!(end["currentBytes"], end["currentTotalBytes"]);
+    assert_eq!(report.transfer.data_bytes, Some(GB));
+    assert!(
+        !rates.observe(report.transfer, t + Duration::from_secs(6)).stalled,
+        "hole coverage must not be a stall"
+    );
+    progress.finalizing();
+    report.transfer = progress.snapshot();
+    assert_eq!(report.snapshot_value(false)["currentStage"], "finalizing");
+    assert_eq!(report.copied, 0, "preparation must not count as publication");
+}

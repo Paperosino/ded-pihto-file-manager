@@ -1147,7 +1147,12 @@ void SmokeProbe::check() {
         if(m_transferFigureStage==14) {
             auto* label=root->findChild<QQuickItem*>("copyUncertainDirect");
             const auto text=label ? label->property("text").toString() : QString();
-            if(!label || !label->isVisible() || !text.contains("853") || !text.contains("file:///target/raw-%FF%23.bin")){QCoreApplication::exit(365);return;}
+            const auto expectedPath = FormatHelper().displayPath(QStringLiteral("file:///target/raw-%FF%23.bin"));
+            if (!label || !label->isVisible() || !text.contains("853") || !text.contains(expectedPath)) {
+                qWarning() << "Interrupted copy expected 853 and isolated path" << expectedPath << "actual" << text;
+                QCoreApplication::exit(365);
+                return;
+            }
             m_transferFigureStage=5;QMetaObject::invokeMethod(dialog,"close");return;
         }
         if(m_transferFigureStage==5) {if(dialog->property("visible").toBool())return;m_transferFigureStage=6;}
@@ -6694,7 +6699,7 @@ void SmokeProbe::check() {
                 QCoreApplication::exit(277); return;
             }
             const auto expected = QCoreApplication::translate("CopyDialog",
-                "Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?")
+                "Safe copy requires %1, available space is %2. Direct writing can use the safety margin but does not reduce the file size. An interruption may leave an incomplete file. Continue?")
                 .arg(pair.first(), pair.last());
             if (warning->property("text").toString() != expected) {
                 qWarning() << "space warning mismatch" << expected << warning->property("text");

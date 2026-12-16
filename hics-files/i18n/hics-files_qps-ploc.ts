@@ -248,9 +248,9 @@
             </translation>
         </message>
         <message>
-            <source>Direct write interrupted. Confirmed data: %1. Check the destination for an incomplete file: %2</source>
-            <extracomment>%1 is the confirmed data amount and %2 the incomplete destination path.</extracomment>
-            <translation>Ĥíĉš Fíĺéš: Đíŕéĉţ ŵŕíţé íńţéŕŕúṕţéđ. Ĉóńƒíŕméđ đáţá: %1. Ĉĥéĉķ ţĥé đéšţíńáţíóń ƒóŕ áń íńĉómṕĺéţé ƒíĺé: %2································</translation>
+            <source>Direct write interrupted. Logical range processed: %1. Check the destination for an incomplete file: %2</source>
+            <extracomment>%1 includes skipped ranges and %2 is the incomplete destination path.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Đíŕéĉţ ŵŕíţé íńţéŕŕúṕţéđ. Ĺóĝíĉáĺ ŕáńĝé ṕŕóĉéššéđ: %1. Ĉĥéĉķ ţĥé đéšţíńáţíóń ƒóŕ áń íńĉómṕĺéţé ƒíĺé: %2····································</translation>
         </message>
         <message numerus="yes">
             <source>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</source>
@@ -280,7 +280,7 @@
         </message>
         <message>
             <source>Current file: prepared %1 of %2</source>
-            <extracomment>%1 is the transferred amount and %2 the total.</extracomment>
+            <extracomment>%1 is the logical coverage including skipped holes and %2 the total.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ĉúŕŕéńţ ƒíĺé: ṕŕéṕáŕéđ %1 óƒ %2··········</translation>
         </message>
         <message>
@@ -311,9 +311,9 @@
             <translation>Ĥíĉš Fíĺéš: Đáţá éšţímáţé: %1 · Áṽáíĺáƀĺé ţó ýóú: %2··············</translation>
         </message>
         <message>
-            <source>Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?</source>
+            <source>Safe copy requires %1, available space is %2. Direct writing can use the safety margin but does not reduce the file size. An interruption may leave an incomplete file. Continue?</source>
             <extracomment>%1 is the estimated storage requirement, %2 the available space.</extracomment>
-            <translation>Ĥíĉš Fíĺéš: Ńóţ éńóúĝĥ ƒŕéé šṕáĉé ƒóŕ á šáƒé ĉóṕý: %1 ńééđéđ, %2 áṽáíĺáƀĺé. Ţĥé ĉóṕý ŵíĺĺ ŵŕíţé đíŕéĉţĺý áńđ áń íńţéŕŕúṕţíóń ĉáń ĺéáṽé á ṕáŕţíáĺ ƒíĺé. Ĉóńţíńúé?···················································</translation>
+            <translation>Ĥíĉš Fíĺéš: Šáƒé ĉóṕý ŕéqúíŕéš %1, áṽáíĺáƀĺé šṕáĉé íš %2. Đíŕéĉţ ŵŕíţíńĝ ĉáń úšé ţĥé šáƒéţý máŕĝíń ƀúţ đóéš ńóţ ŕéđúĉé ţĥé ƒíĺé šížé. Áń íńţéŕŕúṕţíóń máý ĺéáṽé áń íńĉómṕĺéţé ƒíĺé. Ĉóńţíńúé?·····························································</translation>
         </message>
         <message>
             <source>Copy stopped because free space could not be measured.</source>

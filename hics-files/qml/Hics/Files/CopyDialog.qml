@@ -263,8 +263,8 @@ Dialog {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.AlertMessage
-                //: %1 is the confirmed data amount and %2 the incomplete destination path.
-                text: record ? qsTr("Direct write interrupted. Confirmed data: %1. Check the destination for an incomplete file: %2")
+                //: %1 includes skipped ranges and %2 is the incomplete destination path.
+                text: record ? qsTr("Direct write interrupted. Logical range processed: %1. Check the destination for an incomplete file: %2")
                     .arg(dialog.sizeText(record.bytes)).arg(Format.displayPath(record.uri)) : ""
             }
             RowLayout {
@@ -306,7 +306,7 @@ Dialog {
                 text: dialog.report.currentIsTree ? qsTr("Copying folder contents and preserving metadata… Detailed tree progress is not available yet.") : dialog.report.currentStage === "finalizing"
                     ? qsTr("Data prepared · Verifying and saving the result…")
                     : dialog.report.currentTotalBytes !== null && dialog.report.currentTotalBytes !== undefined
-                        //: %1 is the transferred amount and %2 the total.
+                        //: %1 is the logical coverage including skipped holes and %2 the total.
                         ? qsTr("Current file: prepared %1 of %2").arg(dialog.sizeText(dialog.report.currentBytes)).arg(dialog.sizeText(dialog.report.currentTotalBytes))
                         : qsTr("Preparing the current file…")
                 color: Theme.mOnSurfaceVariant
@@ -383,7 +383,7 @@ Dialog {
                 Accessible.role: Accessible.AlertMessage
                 text: dialog.report.spaceWarningKind === "short"
                     //: %1 is the estimated storage requirement, %2 the available space.
-                    ? qsTr("Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?")
+                    ? qsTr("Safe copy requires %1, available space is %2. Direct writing can use the safety margin but does not reduce the file size. An interruption may leave an incomplete file. Continue?")
                         .arg(space[0] || qsTr("unknown")).arg(space[1] || qsTr("unknown"))
                     : qsTr("The size of every file could not be determined, so free space is no guarantee. Continue?")
             }

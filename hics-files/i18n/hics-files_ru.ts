@@ -248,9 +248,9 @@
             </translation>
         </message>
         <message>
-            <source>Direct write interrupted. Confirmed data: %1. Check the destination for an incomplete file: %2</source>
-            <extracomment>%1 is the confirmed data amount and %2 the incomplete destination path.</extracomment>
-            <translation>Прямая запись прервана. Подтверждено данных: %1. Проверьте, не остался ли неполный файл по адресу %2</translation>
+            <source>Direct write interrupted. Logical range processed: %1. Check the destination for an incomplete file: %2</source>
+            <extracomment>%1 includes skipped ranges and %2 is the incomplete destination path.</extracomment>
+            <translation>Прямая запись прервана. Обработано с учётом пропусков: %1. Проверьте, не остался ли неполный файл по адресу %2</translation>
         </message>
         <message numerus="yes">
             <source>%n file(s) were written without a staging copy and may be incomplete if the copy was interrupted.</source>
@@ -280,7 +280,7 @@
         </message>
         <message>
             <source>Current file: prepared %1 of %2</source>
-            <extracomment>%1 is the transferred amount and %2 the total.</extracomment>
+            <extracomment>%1 is the logical coverage including skipped holes and %2 the total.</extracomment>
             <translation>Текущий файл: подготовлено %1 из %2</translation>
         </message>
         <message>
@@ -311,9 +311,9 @@
             <translation>Оценка объёма: %1 · Доступно: %2</translation>
         </message>
         <message>
-            <source>Not enough free space for a safe copy: %1 needed, %2 available. The copy will write directly and an interruption can leave a partial file. Continue?</source>
+            <source>Safe copy requires %1, available space is %2. Direct writing can use the safety margin but does not reduce the file size. An interruption may leave an incomplete file. Continue?</source>
             <extracomment>%1 is the estimated storage requirement, %2 the available space.</extracomment>
-            <translation>Недостаточно места для безопасного копирования: нужно %1, доступно %2. Копия будет записана напрямую, и прерывание может оставить неполный файл. Продолжить?</translation>
+            <translation>Для безопасного копирования нужно %1, доступно %2. Прямая запись позволяет использовать запас места, но не уменьшает размер файла. При прерывании может остаться неполный файл. Продолжить?</translation>
         </message>
         <message>
             <source>Copy stopped because free space could not be measured.</source>

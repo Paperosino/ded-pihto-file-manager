@@ -23,8 +23,10 @@ struct Baseline {
     started: Instant,
     previous_at: Instant,
     previous_bytes: u64,
+    previous_logical: u64,
     last_advance: Instant,
     ema: Option<f64>,
+    coverage_ema: Option<f64>,
 }
 impl TransferEstimate {
     pub(crate) fn observe(&mut self, sample: CopyProgressSnapshot, now: Instant) -> Estimate {
@@ -33,7 +35,11 @@ impl TransferEstimate {
             return Estimate::default();
         };
         let transferred = sample.data_bytes.unwrap_or(sample.logical_bytes);
-        if sample.stage != CopyStage::Data || sample.attempt == 0 || transferred > total {
+        if sample.stage != CopyStage::Data
+            || sample.attempt == 0
+            || sample.logical_bytes > total
+            || transferred > sample.logical_bytes
+        {
             self.baseline = None;
             return Estimate::default();
         }
@@ -41,6 +47,7 @@ impl TransferEstimate {
             previous.attempt != sample.attempt
                 || previous.total != total
                 || previous.previous_bytes > transferred
+                || previous.previous_logical > sample.logical_bytes
                 || now < previous.previous_at
         });
         if reset {
@@ -50,8 +57,10 @@ impl TransferEstimate {
                 started: now,
                 previous_at: now,
                 previous_bytes: transferred,
+                previous_logical: sample.logical_bytes,
                 last_advance: now,
                 ema: None,
+                coverage_ema: None,
             });
             return Estimate::default();
         }
@@ -62,16 +71,22 @@ impl TransferEstimate {
         if elapsed > 0.0 {
             // Subtract integers first so small advances near u64::MAX are not rounded away.
             let delta = transferred - previous.previous_bytes;
-            let instantaneous = delta as f64 / elapsed;
-            if delta > 0 {
+            let coverage = sample.logical_bytes - previous.previous_logical;
+            if coverage > 0 {
                 previous.last_advance = now;
             }
             let alpha = -(-elapsed / WINDOW_SECONDS).exp_m1();
-            previous.ema = match previous.ema {
-                Some(rate) => Some(rate + alpha * (instantaneous - rate)),
-                None if delta > 0 => Some(instantaneous),
-                None => None,
+            let smooth = |rate: Option<f64>, change: u64| {
+                let instantaneous = change as f64 / elapsed;
+                match rate {
+                    Some(old) => Some(old + alpha * (instantaneous - old)),
+                    None if change > 0 => Some(instantaneous),
+                    None => None,
+                }
             };
+            previous.ema = smooth(previous.ema, delta);
+            previous.coverage_ema = smooth(previous.coverage_ema, coverage);
+            previous.previous_logical = sample.logical_bytes;
             previous.previous_at = now;
             previous.previous_bytes = transferred;
         }
@@ -79,9 +94,10 @@ impl TransferEstimate {
             return Estimate { stalled: true, ..Estimate::default() };
         }
         let speed = previous.ema.filter(|rate| rate.is_finite() && *rate > 0.0);
-        let eta = speed.and_then(|rate| {
+        // ETA divides a logical distance by logical coverage per second.
+        let eta = previous.coverage_ema.and_then(|rate| {
             let old_enough = now.duration_since(previous.started) >= MIN_ETA_AGE;
-            let enough_data = u128::from(transferred) * 100 >= u128::from(total) * 5;
+            let enough_data = u128::from(sample.logical_bytes) * 100 >= u128::from(total) * 5;
             let remaining = total.saturating_sub(sample.logical_bytes);
             if !old_enough || !enough_data || remaining == 0 {
                 return None;
