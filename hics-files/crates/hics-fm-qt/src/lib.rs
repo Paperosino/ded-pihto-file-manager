@@ -2,6 +2,7 @@
 mod activation;
 mod batch_rename;
 mod bookmarks;
+mod busy;
 #[cfg(test)]
 mod catalog;
 mod clipboard;

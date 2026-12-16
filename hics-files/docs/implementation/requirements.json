@@ -1957,9 +1957,13 @@
    "source": "docs/spec/05-async-runtime.md",
    "line": 274,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/copy.rs и hics-fm-vfs/src/batch.rs, текущий путь не использует кольцо"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — scripts/check-local-io.py и просмотр зависимостей. Проверено отсутствие ring submission и SQPOLL на рабочем пути без io_uring"
+   ]
   },
   {
    "id": "REQ-ASY-032",
@@ -6008,9 +6012,13 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 79,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileView.qml vimKey использует XKB nativeScanCode"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — HICS_FM_VIM_KEYS=1 с TRASH, физические J/K при логических О/Л"
+   ]
   },
   {
    "id": "REQ-KBD-004",
@@ -6555,54 +6563,78 @@
    "source": "docs/spec/14-keyboard.md",
    "line": 337,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "HicsFileManager.qml vimMode, vimStatus и действие vim в меню и реестре"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — TRASH с HICS_FM_VIM_KEYS, выключенное начальное состояние, включение из реестра, статус с Esc и выход одной клавишей"
+   ]
   },
   {
    "id": "REQ-KBD-033",
    "source": "docs/spec/14-keyboard.md",
    "line": 338,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileView.qml vimKey использует XKB nativeScanCode"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — HICS_FM_VIM_KEYS=1 с TRASH, физические J/K при логических О/Л"
+   ]
   },
   {
    "id": "REQ-KBD-034",
    "source": "docs/spec/14-keyboard.md",
    "line": 339,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.qml vimCount, проверка модификаторов до команды"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — TRASH с HICS_FM_VIM_KEYS, 2G на второй элемент, gg/G, Ctrl+A выделяет все строки"
+   ]
   },
   {
    "id": "REQ-KBD-035",
    "source": "docs/spec/14-keyboard.md",
    "line": 340,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.qml vimKey сверяет ревизию и вызывает requestTrash для dd"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — TRASH с HICS_FM_VIM_KEYS, проверены одиночное d и два d, .trashinfo и содержимое объекта в домашней корзине"
+   ]
   },
   {
    "id": "REQ-KBD-036",
    "source": "docs/spec/14-keyboard.md",
    "line": 341,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.qml vimCount, проверка модификаторов до команды"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — TRASH с HICS_FM_VIM_KEYS, 2G на второй элемент, gg/G, Ctrl+A выделяет все строки"
+   ]
   },
   {
    "id": "REQ-KBD-037",
    "source": "docs/spec/14-keyboard.md",
    "line": 342,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "HicsFileManager.qml vimMode, vimStatus и действие vim в меню и реестре"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — TRASH с HICS_FM_VIM_KEYS, выключенное начальное состояние, включение из реестра, статус с Esc и выход одной клавишей"
+   ]
   },
   {
    "id": "REQ-KBD-038",
@@ -9532,9 +9564,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1051,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/HicsFileManager.qml beginTransfer и маршрутизация обеих панелей"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — ACTIVE_PANE и scripts/native-background-input-smoke.py --drop split, правая панель остаётся в родительской папке"
+   ]
   },
   {
    "id": "REQ-NAV-104",
@@ -13051,9 +13087,13 @@
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 976,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-vfs/src/lib.rs ListOptions.dirent_buffer_kib и backend-local start_listing"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — bounded_buffers_and_link_cycles и scripts/check-local-io.py, фактические размеры getdents64 через strace"
+   ]
   },
   {
    "id": "REQ-PERF-205",
@@ -16123,9 +16163,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 658,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/HicsFileManager.qml beginTransfer и маршрутизация обеих панелей"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — ACTIVE_PANE и scripts/native-background-input-smoke.py --drop split, правая панель остаётся в родительской папке"
+   ]
   },
   {
    "id": "REQ-SEL-064",
@@ -16159,9 +16203,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 689,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.qml recursiveTarget, crates/hics-fm-core/src/clipboard.rs parse_copy_drop"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — --drop self до отпускания, проверка вложенного пути в copy_drop_validates_every_uri_before_admission"
+   ]
   },
   {
    "id": "REQ-SEL-068",
@@ -16353,9 +16401,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 807,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.qml invalidateTarget при изменении проекции, повторная сверка назначения в PasteJob"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — --drop replaced подменяет каталог между наведением и отпусканием, обе папки остались пустыми"
+   ]
   },
   {
    "id": "REQ-SEL-086",
@@ -16585,9 +16637,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 923,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.qml pasteIntoFolderAction, HicsFileManager.qml beginTransfer"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — scripts/gui-paste-smoke.py --trigger folder с Copy и Cut, проверены имя, байты, исходный объект и запись журнала"
+   ]
   },
   {
    "id": "REQ-SEL-909",
@@ -17567,27 +17623,39 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1482,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/src/busy.rs, model/mutations.rs, paste_job.rs, cpp/messages.cpp"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — busy_lookup_is_bounded_and_matches_the_open_inode, свой PID, чужое устройство, истёкший срок, занятый слот, проверка каталога переводов"
+   ]
   },
   {
    "id": "REQ-SEL-982",
    "source": "docs/spec/13-interaction.md",
    "line": 1483,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/src/busy.rs, model/mutations.rs, paste_job.rs, cpp/messages.cpp"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — busy_lookup_is_bounded_and_matches_the_open_inode, свой PID, чужое устройство, истёкший срок, занятый слот, проверка каталога переводов"
+   ]
   },
   {
    "id": "REQ-SEL-983",
    "source": "docs/spec/13-interaction.md",
    "line": 1484,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/src/busy.rs, model/mutations.rs, paste_job.rs, cpp/messages.cpp"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — busy_lookup_is_bounded_and_matches_the_open_inode, свой PID, чужое устройство, истёкший срок, занятый слот, проверка каталога переводов"
+   ]
   },
   {
    "id": "REQ-SEL-984",
@@ -17607,9 +17675,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1500,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/src/copy_batch.rs, operations.rs и move_tree.rs проверяют свободное место перед локальной передачей данных."
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — SPACE_WARNING на разреженном файле, отмена без изменений и проверка чисел до записи."
+   ]
   },
   {
    "id": "REQ-SEL-986",
@@ -21675,9 +21747,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1278,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-vfs/src/lib.rs ListOptions.dirent_buffer_kib и backend-local start_listing"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — bounded_buffers_and_link_cycles и scripts/check-local-io.py, фактические размеры getdents64 через strace"
+   ]
   },
   {
    "id": "REQ-VFS-027",
@@ -22430,9 +22506,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 2046,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/lib.rs populate_listing_metadata пропускает ENOENT до entries.push"
+   ],
+   "verification_evidence": [
+    "docs/implementation/TRANSFER_VIM_AND_LISTING.md — unknown_dirent_uses_nofollow_stat_even_without_eager_metadata, запись missing"
+   ]
   },
   {
    "id": "REQ-VFS-092",

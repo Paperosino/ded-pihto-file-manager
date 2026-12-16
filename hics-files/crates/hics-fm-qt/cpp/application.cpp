@@ -1675,7 +1675,50 @@ void SmokeProbe::check() {
             QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, 1), Q_ARG(int, 0));
             view->forceActiveFocus();
             m_trashStage = 1;
-            sendKey(Qt::Key_Delete, Qt::NoModifier);
+            if (qEnvironmentVariableIsSet("HICS_FM_VIM_KEYS")) {
+                auto* registry = root->findChild<QObject*>("actionRegistry");
+                auto* status = root->findChild<QQuickItem*>("vimStatus");
+                auto mode = [&] { return root->property("vimMode").toBool(); };
+                auto toggle = [&] {
+                    return registry && QMetaObject::invokeMethod(registry, "dispatch", Q_ARG(QVariant, QStringLiteral("vim")));
+                };
+                auto key = [&](int logical, quint32 scan, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+                    for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
+                        QKeyEvent event(type,logical,mods,scan,0,0);
+                        QCoreApplication::sendEvent(window, &event);
+                    }
+                };
+                auto checkVim = [&](bool ok, const char* step) {
+                    if (!ok) {
+                        qWarning() << "Vim" << step << "mode" << mode() << "cursor" << view->property("cursorRow")
+                                   << "selection" << folder->property("selectedCount") << window->activeFocusItem();
+                        QCoreApplication::exit(468);
+                    }
+                    return ok;
+                };
+                auto cursor = [&] { return view->property("cursorRow").toInt(); };
+                if (!checkVim(status && !mode() && !status->isVisible() && toggle() && mode()
+                              && status->isVisible() && status->property("text").toString().contains("Esc"), "entry")) return;
+                key(Qt::Key_G,42,Qt::ShiftModifier);
+                if (!checkVim(cursor() == 2, "G")) return;
+                key(Qt::Key_G,42); key(Qt::Key_G,42);
+                if (!checkVim(cursor() == 0, "gg")) return;
+                key(0x041e,44);
+                if (!checkVim(cursor() == 1, "Russian O at J position")) return;
+                key(0x041b,45);
+                if (!checkVim(cursor() == 0, "Russian L at K position")) return;
+                key(Qt::Key_2,11); key(Qt::Key_G,42,Qt::ShiftModifier);
+                if (!checkVim(cursor() == 1, "2G")) return;
+                key(Qt::Key_A,38,Qt::ControlModifier);
+                if (!checkVim(folder->property("selectedCount").toInt() == 3, "Ctrl+A")) return;
+                key(Qt::Key_Escape,9);
+                if (!checkVim(!mode() && !status->isVisible() && toggle(), "escape")) return;
+                key(Qt::Key_2,11); key(Qt::Key_G,42,Qt::ShiftModifier);
+                key(Qt::Key_D,40);
+                if (!checkVim(!folder->property("trashing").toBool() && folder->property("selectedCount").toInt() == 1, "single d")) return;
+                key(Qt::Key_D,40);
+                qInfo() << "PASS Vim physical positions, count, Ctrl+A, Esc, dd dispatched";
+            } else sendKey(Qt::Key_Delete, Qt::NoModifier);
             QTimer::singleShot(80, this, &SmokeProbe::check);
             return;
         }
@@ -1801,6 +1844,10 @@ void SmokeProbe::check() {
             if (!panel->property("opened").toBool() || !empty->isEnabled()) {
                 QTimer::singleShot(40, this, &SmokeProbe::check);
                 return;
+            }
+            if (trash->property("count").toInt() != 1) {
+                qWarning() << "private trash fixture should expose only its own entry";
+                QCoreApplication::exit(477); return;
             }
             if (!confirm->property("visible").toBool()) {
                 if (!QMetaObject::invokeMethod(empty, "click") || !confirm->property("visible").toBool()) {

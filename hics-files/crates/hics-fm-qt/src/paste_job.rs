@@ -261,7 +261,7 @@ impl qobject::PasteJob {
                         },
                         Ok(crate::operations::MoveResult::Busy) => {
                             warnings += 1;
-                            ("warning", crate::operations::busy_move_detail(), true)
+                            ("warning", crate::operations::busy_move_detail(expected).await, true)
                         },
                         Ok(crate::operations::MoveResult::SourceRetained(receipt)) => {
                             warnings += 1;

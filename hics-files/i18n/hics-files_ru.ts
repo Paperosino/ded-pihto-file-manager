@@ -854,6 +854,10 @@
             <source>Cannot copy this file list here. Use local files and a different folder.</source>
             <translation>Не удалось скопировать файлы сюда. Выберите локальные файлы и другую папку.</translation>
         </message>
+        <message>
+            <source>Paste into folder</source>
+            <translation>Вставить в папку</translation>
+        </message>
     </context>
     <context>
         <name>FilterBar</name>
@@ -1682,6 +1686,18 @@
         <message>
             <source>%1 px/s</source>
             <translation>%1 пикс/с</translation>
+        </message>
+        <message>
+            <source>Enable Vim mode</source>
+            <translation>Включить режим Vim</translation>
+        </message>
+        <message>
+            <source>Disable Vim mode</source>
+            <translation>Выключить режим Vim</translation>
+        </message>
+        <message>
+            <source>-- VIM -- · Esc to exit</source>
+            <translation>-- VIM -- · Esc для выхода</translation>
         </message>
     </context>
     <context>
@@ -2799,6 +2815,14 @@ Last observed location: %2
         <message>
             <source>The immutable flag prevents removing this object.</source>
             <translation>Удаление невозможно. Для объекта установлен атрибут неизменяемости.</translation>
+        </message>
+        <message>
+            <source>The item is busy. A process has it open (PID %1).</source>
+            <translation>Объект занят. Он открыт процессом с PID %1.</translation>
+        </message>
+        <message>
+            <source>The item is busy. The process could not be identified.</source>
+            <translation>Объект занят. Не удалось определить процесс.</translation>
         </message>
         <message>
             <source>Another process is using this object.</source>

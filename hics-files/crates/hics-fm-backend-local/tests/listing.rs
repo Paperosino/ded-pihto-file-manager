@@ -239,3 +239,55 @@ async fn hardlink_partitions_and_timestamp_boundaries_match_disk()
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn bounded_buffers_and_link_cycles() -> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::{Follow, StatSync};
+    let root = tempfile::tempdir()?;
+    let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+    let cx = || OpContext::new(DirGeneration(22));
+    symlink("b", root.path().join("a"))?;
+    symlink("a", root.path().join("b"))?;
+    let mut options = ListOptions::default();
+    assert_eq!(options.dirent_buffer_kib, 64, "default getdents64 buffer in KiB");
+    for kib in [0, 31, 257, usize::MAX] {
+        options.dirent_buffer_kib = kib;
+        assert!(
+            matches!(
+                LocalBackend.list(&uri, options.clone(), cx()),
+                Err(VfsError::InvalidInput(_))
+            ),
+            "reject {kib} KiB before allocating"
+        );
+    }
+    for kib in [32, 64, 256] {
+        options.dirent_buffer_kib = kib;
+        options.stat_all = true;
+        let mut stream = LocalBackend.list(&uri, options.clone(), cx())?;
+        let mut names = BTreeSet::new();
+        while let Some(batch) = stream.next().await {
+            for entry in batch?.entries {
+                assert_eq!(
+                    entry.kind,
+                    EntryKind::Symlink,
+                    "{kib} KiB must not follow {:?}",
+                    entry.name
+                );
+                names.insert(entry.name.as_bytes().to_vec());
+            }
+        }
+        stream.close().await?;
+        assert_eq!(
+            names,
+            BTreeSet::from([b"a".to_vec(), b"b".to_vec()]),
+            "{kib} KiB cycle listing"
+        );
+    }
+    let link = uri.join(b"a")?;
+    let result = LocalBackend.stat(&link, Follow::Follow, StatSync::Refresh, cx()).await;
+    assert!(
+        matches!(&result, Err(VfsError::Io{source,..}) if source.raw_os_error() == Some(libc::ELOOP)),
+        "cycle {link} expected ELOOP, got {result:?}"
+    );
+    Ok(())
+}

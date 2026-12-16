@@ -55,6 +55,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
     const auto source = qEnvironmentVariable("HICS_FM_TEST_PASTE_SOURCE");
     const auto target = qEnvironmentVariable("HICS_FM_TEST_PASTE_TARGET");
     if (source.isEmpty() || target.isEmpty()) { fail("missing private fixture URI"); return; }
+    const bool into = qEnvironmentVariable("HICS_FM_TEST_PASTE_TRIGGER") == QStringLiteral("folder");
     if (paste.stage == 0) {
         auto* item = rowItem(source);
         if (!item) { tick(); return; }
@@ -73,6 +74,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
         if (::access(sourceBytes.constData(), F_OK) != 0) { fail("Copy/Cut removed source before Paste"); return; }
         const auto expectedPayload = (cut ? QByteArray("cut\n") : QByteArray("copy\n")) + source.toUtf8();
         if (receipt->payload[1] != expectedPayload) { fail("published raw URI/cut flag mismatch"); return; }
+        if (into) {
+            auto* prior = root->findChild<QObject*>("fileContextMenu");
+            if (prior && prior->property("visible").toBool()) { tick(); return; }
+            if (!clickItem(rowItem(target)) || !clickItem(rowItem(target), Qt::RightButton)) { tick(); return; }
+            paste.stage = 4; tick(); return;
+        }
         if (!click("addressField")) { fail("actual address click"); return; }
         key(Qt::Key_A, Qt::ControlModifier);
         QInputMethodEvent text; text.setCommitString(target); QCoreApplication::sendEvent(window, &text);
@@ -92,7 +99,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
         tick(); return;
     }
     if (paste.stage == 4) {
-        if (!click("pasteFilesAction")) { tick(); return; }
+        auto* currentMenu = root->findChild<QObject*>("fileContextMenu");
+        if (into && (!currentMenu || !currentMenu->property("opened").toBool())) { tick(); return; }
+        if (!click(into ? "pasteIntoFolderAction" : "pasteFilesAction")) { tick(); return; }
         paste.stage = 5; tick(); return;
     }
     if (paste.stage == 5) {
@@ -101,7 +110,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
         auto* copy = root->findChild<QObject*>("copyJob");
         auto* job = root->findChild<QObject*>("pasteJob");
         if ((copy && copy->property("busy").toBool()) || (job && job->property("busy").toBool())) { tick(); return; }
-        if (!rowItem(qEnvironmentVariable("HICS_FM_TEST_PASTE_RESULT"))) { tick(); return; }
+        if (into) {
+            const auto resultUri = QUrl(qEnvironmentVariable("HICS_FM_TEST_PASTE_RESULT"));
+            const auto path = QByteArray::fromPercentEncoding(resultUri.path(QUrl::FullyEncoded).toLatin1());
+            if (::access(path.constData(), F_OK) != 0) { tick(); return; }
+            if (!rowItem(target) || model->property("location").toString() != QDir::homePath()) {
+                fail("folder paste navigated away"); return;
+            }
+        } else if (!rowItem(qEnvironmentVariable("HICS_FM_TEST_PASTE_RESULT"))) { tick(); return; }
         if (cut) {
             if (hics::ClipboardIntentTracker::instance().active()) {
                 qWarning() << "Cut consume diagnostic" << root->property("pasteCutReceipt")

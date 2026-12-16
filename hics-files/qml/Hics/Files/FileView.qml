@@ -27,7 +27,7 @@ FocusScope {
         columnsHistory = visits
         columnsHistoryIndex = visits.length - 1
     }
-    onActiveLocationChanged: { cancelPendingOpen(false); recordColumnsLocation() }
+    onActiveLocationChanged: { resetVim(); cancelPendingOpen(false); recordColumnsLocation() }
     onActiveDirectoryModelChanged: { filterCursorAnchor = null; cancelBand(); cancelPendingOpen(false) }
     function navigateHistory(delta) {
         cancelRepresentationCursor()
@@ -267,10 +267,20 @@ FocusScope {
         cancelPendingOpen()
         const snapshot = selected ? directoryModel.selectedUrisJson() : ""
         const urls = selected ? (snapshot ? JSON.parse(snapshot) : []) : [uri]
-        if (!urls.includes(uri) || !Format.dragFiles(urls, Theme.primaryContainer, Theme.onPrimaryContainer))
-            transferProblem(qsTr("Cannot drag this selection. Try fewer files."))
+        const owner = root.Window.window
+        if (!owner || owner.draggingUris) return
+        // Both panes share the native drag lifetime. This set only vetoes
+        // unsafe hover targets. The actual drop payload is always revalidated.
+        owner.draggingUris = new Set(urls)
+        try {
+            if (!owner.draggingUris.has(uri) || !Format.dragFiles(urls, Theme.primaryContainer, Theme.onPrimaryContainer))
+                transferProblem(qsTr("Cannot drag this selection. Try fewer files."))
+        } finally {
+            if (owner) owner.draggingUris = null
+        }
     }
     signal pasteRequested()
+    signal pasteIntoRequested(string destination, int row, string identity)
     function closeContextMenus() {
         contextMenu.close()
         treeContext.close()
@@ -981,7 +991,7 @@ FocusScope {
     }
     onActiveFocusChanged: {
         if (activeFocus) activated()
-        else clearTypeAhead()
+        else { resetVim(); clearTypeAhead() }
     }
     /// `view.single_click_open` (spec 13 §3.2). Off by default: a single click only selects
     /// and the row opens on a double click or a key (REQ-SEL-002). On: the click still
@@ -1415,6 +1425,22 @@ FocusScope {
         MenuSeparator {}
         MenuItem { objectName: "copyFilesAction"; text: qsTr("Copy"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionFiles() }
         MenuItem { objectName: "cutFilesAction"; text: qsTr("Cut"); enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.cutSelectedFiles() }
+        HicsMenuItem {
+            objectName: "pasteIntoFolderAction"
+            text: qsTr("Paste into folder")
+            symbol: "content_paste"
+            visible: contextMenu.singleTarget && root.activeDirectoryModel.isDirectoryRow(contextMenu.targetRow)
+            enabled: visible && root.pasteEnabled && !root.activeDirectoryModel.refreshing
+            onTriggered: {
+                const model = root.activeDirectoryModel
+                const row = model.rowForIdentity(contextMenu.targetIdentity)
+                if (row < 0 || !model.isDirectoryRow(row)) {
+                    root.transferProblem(qsTr("The destination is unavailable."))
+                    return
+                }
+                root.pasteIntoRequested(model.rowUri(row), row, contextMenu.targetIdentity)
+            }
+        }
         MenuItem { objectName: "pasteFilesAction"; text: qsTr("Paste"); enabled: root.pasteEnabled; onTriggered: root.requestPaste() }
         MenuItem { objectName: "copyToAction"; text: qsTr("Copy to…"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.copyToRequested() }
         MenuItem { objectName: "moveToAction"; text: qsTr("Move to…"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.moveToRequested() }
@@ -1517,11 +1543,11 @@ FocusScope {
             anchor.viewport.currentIndex = row
             root.restoreScroll(anchor.viewport, anchor.scroll)
         }
-        function onModelAboutToBeReset() { root.cancelBand() }
-        function onLayoutAboutToBeChanged() { root.cancelBand() }
-        function onRowsAboutToBeInserted() { root.cancelBand() }
-        function onRowsAboutToBeRemoved() { root.cancelBand() }
-        function onRowsAboutToBeMoved() { root.cancelBand() }
+        function onModelAboutToBeReset() { fileTarget.invalidateTarget(); root.cancelBand() }
+        function onLayoutAboutToBeChanged() { fileTarget.invalidateTarget(); root.cancelBand() }
+        function onRowsAboutToBeInserted() { fileTarget.invalidateTarget(); root.cancelBand() }
+        function onRowsAboutToBeRemoved() { fileTarget.invalidateTarget(); root.cancelBand() }
+        function onRowsAboutToBeMoved() { fileTarget.invalidateTarget(); root.cancelBand() }
         function onLocationChanged() { root.cancelPendingOpen(false); backgroundContext.close(); contextMenu.close(); ++root.zoomGeneration; root.clearTypeAhead(); root.reloadColumnWidths(); if (!root.activeDirectoryModel.creatingDirectory) root.newFolderEditing = false }
         function onCountChanged() {
             // A background refresh changes the row count. Closing the menu here starts an
@@ -1832,6 +1858,22 @@ FocusScope {
         property int targetTop: 0
         property int span: 0
         property int extent: 0
+        property bool invalidated: false
+        function invalidateTarget() {
+            if (!containsDrag || !destination) return
+            invalidated = true
+            clearTarget()
+            reason = qsTr("The destination is unavailable.")
+        }
+        function recursiveTarget(uri) {
+            const sources = root.Window.window?.draggingUris
+            if (!sources) return false
+            // Check component boundaries without decoding POSIX bytes.
+            for (let path = uri; path.length > 7; path = path.slice(0, path.lastIndexOf("/"))) {
+                if (sources.has(path)) return true
+            }
+            return false
+        }
         function clearTarget() {
             destination = ""
             identity = ""
@@ -1842,7 +1884,8 @@ FocusScope {
             clearTarget()
             const viewport = loader.item
             const model = root.directoryModel
-            if (!viewport || !root.dropAvailable || model.busy || model.refreshing || model.trashing)
+            if (invalidated) reason = qsTr("The destination is unavailable.")
+            else if (!viewport || !root.dropAvailable || model.busy || model.refreshing || model.trashing)
                 reason = qsTr("Wait for the current operation to finish.")
             else if (!(event.supportedActions & Qt.CopyAction) || event.proposedAction === Qt.LinkAction)
                 reason = qsTr("Only copying is available here.")
@@ -1869,12 +1912,16 @@ FocusScope {
                     extent = height
                     destination = model.canonicalLocation(model.location)
                 }
+                if (destination && recursiveTarget(destination)) {
+                    clearTarget()
+                    reason = qsTr("Cannot copy this file list here. Use local files and a different folder.")
+                }
                 if ((!destination || (rowIndex >= 0 && !identity)) && !reason) reason = qsTr("The destination is unavailable.")
             }
             if (reason) event.action = Qt.IgnoreAction
             else event.action = Qt.CopyAction
         }
-        onEntered: drag => locate(drag)
+        onEntered: drag => { invalidated = false; locate(drag) }
         onPositionChanged: drag => locate(drag)
         onExited: clearTarget()
         onEnabledChanged: if (!enabled) clearTarget()
@@ -2276,6 +2323,93 @@ FocusScope {
             border.width: 1
         }
     }
+    // Qt Wayland reports XKB positions (evdev + 8). Do not fall back
+    // to translated letters: a layout switch must never turn text into dd.
+    property int vimCount: 0
+    property int vimPrefix: 0
+    property string vimSelection: ""
+    property bool vimRange: false
+    Timer { id: vimTimeout; interval: 1500; onTriggered: root.resetVimPrefix() }
+    function resetVimPrefix() {
+        vimTimeout.stop()
+        vimPrefix = 0
+        vimCount = 0
+        vimSelection = ""
+    }
+    function resetVim() { resetVimPrefix(); vimRange = false }
+    function vimKey(event) {
+        const owner = root.Window.window
+        if (!owner || !owner.vimMode || externalModalOpen || contextMenuShowing || band || newFolderEditing) return false
+        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier | Qt.GroupSwitchModifier)) {
+            resetVimPrefix()
+            return false
+        }
+        if (event.key === Qt.Key_Escape) {
+            resetVim()
+            owner.vimMode = false
+            return true
+        }
+        if (!bandAvailable || typeInput.text.length || typeInput.inputMethodComposing) return false
+        const scan = event.nativeScanCode
+        if (event.key === Qt.Key_Shift) return false
+        const shift = !!(event.modifiers & Qt.ShiftModifier)
+        if (!shift && scan >= 10 && scan <= 19) {
+            vimCount = Math.min(1000000, vimCount * 10 + (scan - 9) % 10)
+            vimTimeout.restart()
+            return true
+        }
+        const prefix = vimPrefix
+        const receipt = vimSelection
+        const count = vimCount
+        resetVimPrefix()
+        if (!shift && (scan === 40 || scan === 29 || scan === 42 || scan === 52)
+            && scan !== prefix) {
+            if (!event.isAutoRepeat) {
+                vimPrefix = scan
+                vimSelection = activeDirectoryModel.selectionRevision
+                vimTimeout.restart()
+            }
+            return true
+        }
+        if (!shift && (scan === 40 || scan === 29)) {
+            if (!event.isAutoRepeat && receipt === activeDirectoryModel.selectionRevision && selectionCount > 0) {
+                if (scan === 40) requestTrash()
+                else copySelectedFiles()
+            }
+            return true
+        }
+        if (shift && scan === 49 || !shift && prefix === 42 && scan === 43) {
+            navigateHome()
+            return true
+        }
+        if (!shift && prefix === 52 && scan === 32) { changeZoom(1); return true }
+        if (!shift && scan === 61) { owner.vimFilter(); return true }
+        if (!shift && scan === 33) { if (!event.isAutoRepeat) requestPaste(); return true }
+        if (shift && scan === 27) { if (!event.isAutoRepeat) beginRename(); return true }
+        if (scan === 55 && !shift) {
+            if (!event.isAutoRepeat) vimRange = !vimRange
+            return true
+        }
+        if (!shift && !icons && (scan === 43 || scan === 46)) {
+            if (!event.isAutoRepeat) {
+                if (scan === 43) navigateUp()
+                else if (cursorRow >= 0) activate(cursorRow)
+            }
+            return true
+        }
+        let target = cursorRow
+        if (scan === 42 && (shift || prefix === 42))
+            target = count ? count - 1 : shift ? activeDirectoryModel.count - 1 : 0
+        else if (shift && scan === 55) target = activeDirectoryModel.count - 1
+        else if (!shift && scan >= 43 && scan <= 46)
+            target += (count || 1) * (scan === 44 ? columns : scan === 45 ? -columns : scan === 43 ? -1 : 1)
+        else return false
+        if (cursorRow >= 0) {
+            if (currentIndex < 0) currentIndex = cursorRow
+            moveCursor(target, vimRange || scan === 55 ? Qt.ShiftModifier : Qt.NoModifier)
+        }
+        return true
+    }
     Keys.onPressed: event => {
         // REQ-SEL-003: any key cancels a single-click opening that is still waiting, so a
         // user who starts typing or navigating is not launched somewhere mid-keystroke.
@@ -2287,6 +2421,7 @@ FocusScope {
             return
         }
         if (typeInput.inputMethodComposing && event.key !== Qt.Key_Escape) { event.accepted = false; return }
+        if (root.vimKey(event)) { event.accepted = true; return }
         if (event.key === Qt.Key_S && event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier)
                 && !root.externalModalOpen) {
             event.accepted = true

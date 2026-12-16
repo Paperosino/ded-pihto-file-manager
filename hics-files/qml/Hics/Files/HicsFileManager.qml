@@ -9,6 +9,13 @@ ApplicationWindow {
     property real inputIntentRevision: 0
     function observeUserInput() { ++inputIntentRevision }
     /// Whether a second panel is open (REQ-VIEW-060).
+    property bool vimMode: false
+    function toggleVim() {
+        activeFileView.clearTypeAhead()
+        vimMode = !vimMode
+        activeFileView.focusContent()
+    }
+    function vimFilter() { filterBar.open() }
     property bool splitOpen: false
     property bool placesVisible: true
     readonly property bool narrowPlaces: width < 700
@@ -358,15 +365,17 @@ ApplicationWindow {
         onReportRequested: { window.pendingCopyReport = true; copyDialog.close() }
         onClosed: window.openPendingCopyReport()
     }
-    property var pendingDrop: null
-    function copyDrop(owner, sources, destination, row, identity) {
-        if (!canPasteFiles || !owner || !sources || !destination) return
+    property var draggingUris: null
+    property var pendingTransfer: null
+    function beginTransfer(owner, sources, destination, row, identity) {
+        if (!canPasteFiles || !owner || !destination || owner.newFolderEditing) return
         pasteCutReceipt = ""
         pasteView = owner
         pasteLocation = owner.activeLocation
         copyDialog.returnFocusItem = owner
         trashErrorBanner.visible = false
-        pendingDrop = { sources, destination, row, identity, model: owner.activeDirectoryModel }
+        owner.closeContextMenus()
+        pendingTransfer = { sources, destination, row, identity, model: owner.activeDirectoryModel }
         pasteJob.begin(destination)
     }
     property string pasteCutReceipt: ""
@@ -377,12 +386,12 @@ ApplicationWindow {
     function cancelPasteRead() {
         if (!pasteView) return
         pasteView = null
-        pendingDrop = null
+        pendingTransfer = null
         fileClipboardReader.cancel()
         pasteJob.cancel()
     }
     function pasteFiles(sourceView) {
-        if (!pasteJob.busy) pendingDrop = null
+        if (!pasteJob.busy) pendingTransfer = null
         if (!canPasteFiles || !sourceView || sourceView.newFolderEditing) return
         const model = sourceView.activeDirectoryModel
         if (!model || model.busy || model.trashing) return
@@ -399,8 +408,8 @@ ApplicationWindow {
         objectName: "pasteJob"
         onPreparedForRead: {
             if (!window.pasteView || window.pasteView.activeLocation !== window.pasteLocation) { window.cancelPasteRead(); return }
-            if (window.pendingDrop) {
-                const request = window.pendingDrop
+            if (window.pendingTransfer) {
+                const request = window.pendingTransfer
                 const model = request.model
                 if (!model || model !== window.pasteView.activeDirectoryModel || model.busy
                     || (request.row >= 0 && (model.rowIdentity(request.row) !== request.identity
@@ -409,10 +418,12 @@ ApplicationWindow {
                     trashErrorBanner.show(qsTr("The destination is unavailable."))
                     return
                 }
-                window.pendingDrop = null
-                window.pasteView = null
-                pasteJob.accept(request.sources, false)
-                return
+                window.pendingTransfer = null
+                if (request.sources) {
+                    window.pasteView = null
+                    pasteJob.accept(request.sources, false)
+                    return
+                }
             }
             if (!fileClipboardReader.read()) {
                 window.cancelPasteRead()
@@ -420,8 +431,8 @@ ApplicationWindow {
             }
         }
         onSnapshotChanged: {
-            if (window.pendingDrop && snapshot.length && window.pasteReport.error) {
-                window.pendingDrop = null
+            if (window.pendingTransfer && snapshot.length && window.pasteReport.error) {
+                window.pendingTransfer = null
                 window.pasteView = null
             }
         }
@@ -993,6 +1004,12 @@ ApplicationWindow {
                                     checked = Qt.binding(() => hicsPreferences.renameSelectBasenameOnly)
                                 }
                             }
+                            HicsMenuItem {
+                                objectName: "vimModeAction"
+                                text: window.vimMode ? qsTr("Disable Vim mode") : qsTr("Enable Vim mode")
+                                symbol: "edit"
+                                onTriggered: registry.dispatch("vim")
+                            }
                         }
                     }
                 }
@@ -1298,9 +1315,10 @@ ApplicationWindow {
             pasteReadPending: window.pasteView === view
             onCancelPasteRequested: window.cancelPasteRead()
             onPasteRequested: window.pasteFiles(view)
+            onPasteIntoRequested: (destination, row, identity) => window.beginTransfer(view, "", destination, row, identity)
             dropAvailable: window.canPasteFiles
             onTransferProblem: text => trashErrorBanner.show(text)
-            onFilesDropped: (sources, destination, row, identity) => window.copyDrop(view, sources, destination, row, identity)
+            onFilesDropped: (sources, destination, row, identity) => window.beginTransfer(view, sources, destination, row, identity)
             onCopyToRequested: window.showCopyDialogFor(view)
             onMoveToRequested: window.showMoveDialogFor(view)
             onPatternRequested: patternDialog.begin()
@@ -1372,9 +1390,10 @@ ApplicationWindow {
                     pasteReadPending: window.pasteView === secondaryView
                     onCancelPasteRequested: window.cancelPasteRead()
                     onPasteRequested: window.pasteFiles(secondaryView)
+                    onPasteIntoRequested: (destination, row, identity) => window.beginTransfer(secondaryView, "", destination, row, identity)
                     dropAvailable: window.canPasteFiles
                     onTransferProblem: text => trashErrorBanner.show(text)
-                    onFilesDropped: (sources, destination, row, identity) => window.copyDrop(secondaryView, sources, destination, row, identity)
+                    onFilesDropped: (sources, destination, row, identity) => window.beginTransfer(secondaryView, sources, destination, row, identity)
                     onCopyToRequested: window.showCopyDialogFor(secondaryView)
                     onMoveToRequested: window.showMoveDialogFor(secondaryView)
                     onPatternRequested: patternDialog.begin()
@@ -1646,6 +1665,14 @@ ApplicationWindow {
             font.family: Theme.fontFamily
             font.pointSize: Theme.bodySmallPointSize
             onClicked: window.selectionStatusView.clearVisibleSelection()
+        }
+        Label {
+            objectName: "vimStatus"
+            visible: window.vimMode
+            text: qsTr("-- VIM -- · Esc to exit")
+            color: Theme.primary
+            font.family: Theme.fontFamily
+            font.bold: true
         }
         Label {
             objectName: "statusLabel"
@@ -1941,6 +1968,7 @@ ApplicationWindow {
         }
         readonly property var actions: [
             action("fullscreen", window.visibility === Window.FullScreen ? qsTr("Exit full screen") : qsTr("Full screen"), "fullscreen", ["F11"], "", () => window.toggleFullScreen()),
+            action("vim", window.vimMode ? qsTr("Disable Vim mode") : qsTr("Enable Vim mode"), "edit", [], "", () => window.toggleVim()),
             action("split", qsTr("Split view"), "view_column", ["Ctrl+Shift+E"], "", () => window.toggleSplit()),
             action("filter", qsTr("Filter"), "filter_list", ["Ctrl+F"], "", () => filterBar.open()),
             action("search", qsTr("Find files"), "search", ["Ctrl+Shift+F"], "", () => searchDialog.showFor(activeFileView, "")),

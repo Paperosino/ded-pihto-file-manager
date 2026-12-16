@@ -92,10 +92,24 @@ fn entry_json(entry: &trash::TrashEntry) -> serde_json::Value {
     })
 }
 
+/// Keep the private GUI fixture from enumerating, sizing, restoring or
+/// clearing entries from real mounted volumes. Use the same ownership
+/// validation as ordinary discovery, even when the home trash is synthetic.
+fn visible_trashes() -> Vec<trash::TrashLocation> {
+    if std::env::args_os().any(|arg| arg == "--smoke-test") {
+        return trash::home_trash()
+            .filter(|root| trash::usable_existing_trash(root, trash::current_uid()))
+            .map(|root| trash::TrashLocation { root, mount_scoped: false })
+            .into_iter()
+            .collect();
+    }
+    trash::discover_all()
+}
+
 /// Total disk space used by every visible trash, from the size cache.
 fn trash_total_size() -> String {
     let mut total = 0_u64;
-    for location in trash::discover_all() {
+    for location in visible_trashes() {
         total = total.saturating_add(trash_sizes::total_size(&location));
     }
     total.to_string()
@@ -107,7 +121,7 @@ fn trash_total_size() -> String {
 /// same time.” A trash that cannot be read is reported as a problem, never silently
 /// dropped, and an empty result is only an error when *no* trash could be found at all.
 fn read_trash() -> Result<(serde_json::Value, serde_json::Value), String> {
-    let locations = trash::discover_all();
+    let locations = visible_trashes();
     if locations.is_empty() && trash::home_trash().is_none() {
         return Err("Не удалось определить домашнюю корзину (нет XDG_DATA_HOME и HOME).".to_owned());
     }
@@ -140,7 +154,7 @@ fn read_trash() -> Result<(serde_json::Value, serde_json::Value), String> {
 
 /// Re-read all visible locations and require the record selected in the panel.
 fn find_entry(key: &str) -> Result<trash::TrashEntry, String> {
-    for location in trash::discover_all() {
+    for location in visible_trashes() {
         let Ok((entries, _)) = trash::list(&location) else { continue };
         if let Some(entry) = entries.into_iter().find(|entry| entry_key(entry) == key) {
             return Ok(entry);
@@ -274,7 +288,7 @@ impl qobject::TrashModel {
             // entry the panel shows must be removable from the panel.
             let mut failures = Vec::new();
             let mut entries = Vec::new();
-            for location in trash::discover_all() {
+            for location in visible_trashes() {
                 match trash::list(&location) {
                     Ok((found, _)) => entries.extend(found),
                     Err(error) => failures.push(format!("{}: {error}", location.root.display())),

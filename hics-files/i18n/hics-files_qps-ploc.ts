@@ -854,6 +854,10 @@
             <source>Cannot copy this file list here. Use local files and a different folder.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ĉóṕý ţĥíš ƒíĺé ĺíšţ ĥéŕé. Úšé ĺóĉáĺ ƒíĺéš áńđ á đíƒƒéŕéńţ ƒóĺđéŕ.·························</translation>
         </message>
+        <message>
+            <source>Paste into folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕášţé íńţó ƒóĺđéŕ·····</translation>
+        </message>
     </context>
     <context>
         <name>FilterBar</name>
@@ -1682,6 +1686,18 @@
         <message>
             <source>%1 px/s</source>
             <translation>Ĥíĉš Fíĺéš: %1 ṕẋ/š··</translation>
+        </message>
+        <message>
+            <source>Enable Vim mode</source>
+            <translation>Ĥíĉš Fíĺéš: Éńáƀĺé Ṽím móđé·····</translation>
+        </message>
+        <message>
+            <source>Disable Vim mode</source>
+            <translation>Ĥíĉš Fíĺéš: Đíšáƀĺé Ṽím móđé·····</translation>
+        </message>
+        <message>
+            <source>-- VIM -- · Esc to exit</source>
+            <translation>Ĥíĉš Fíĺéš: -- ṼÍM -- · Éšĉ ţó éẋíţ········</translation>
         </message>
     </context>
     <context>
@@ -2799,6 +2815,14 @@ Last observed location: %2
         <message>
             <source>The immutable flag prevents removing this object.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥé ímmúţáƀĺé ƒĺáĝ ṕŕéṽéńţš ŕémóṽíńĝ ţĥíš óƀĵéĉţ.·················</translation>
+        </message>
+        <message>
+            <source>The item is busy. A process has it open (PID %1).</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé íţém íš ƀúšý. Á ṕŕóĉéšš ĥáš íţ óṕéń (ṔÍĐ %1).·················</translation>
+        </message>
+        <message>
+            <source>The item is busy. The process could not be identified.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé íţém íš ƀúšý. Ţĥé ṕŕóĉéšš ĉóúĺđ ńóţ ƀé íđéńţíƒíéđ.··················</translation>
         </message>
         <message>
             <source>Another process is using this object.</source>

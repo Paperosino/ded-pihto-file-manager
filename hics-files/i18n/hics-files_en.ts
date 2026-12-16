@@ -842,6 +842,10 @@
             <source>Cannot copy this file list here. Use local files and a different folder.</source>
             <translation>Cannot copy this file list here. Use local files and a different folder.</translation>
         </message>
+        <message>
+            <source>Paste into folder</source>
+            <translation>Paste into folder</translation>
+        </message>
     </context>
     <context>
         <name>FilterBar</name>
@@ -1657,6 +1661,18 @@
         <message>
             <source>%1 px/s</source>
             <translation>%1 px/s</translation>
+        </message>
+        <message>
+            <source>Enable Vim mode</source>
+            <translation>Enable Vim mode</translation>
+        </message>
+        <message>
+            <source>Disable Vim mode</source>
+            <translation>Disable Vim mode</translation>
+        </message>
+        <message>
+            <source>-- VIM -- · Esc to exit</source>
+            <translation>-- VIM -- · Esc to exit</translation>
         </message>
     </context>
     <context>
@@ -2766,6 +2782,14 @@ Last observed location: %2
         <message>
             <source>The immutable flag prevents removing this object.</source>
             <translation>The immutable flag prevents removing this object.</translation>
+        </message>
+        <message>
+            <source>The item is busy. A process has it open (PID %1).</source>
+            <translation>The item is busy. A process has it open (PID %1).</translation>
+        </message>
+        <message>
+            <source>The item is busy. The process could not be identified.</source>
+            <translation>The item is busy. The process could not be identified.</translation>
         </message>
         <message>
             <source>Another process is using this object.</source>

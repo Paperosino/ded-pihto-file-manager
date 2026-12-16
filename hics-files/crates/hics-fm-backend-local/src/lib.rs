@@ -236,6 +236,9 @@ fn start_listing(
     maintenance: Option<hics_fm_vfs::mounts::Maintenance>,
 ) -> Result<DirStream, VfsError> {
     context.check()?;
+    if !(32..=256).contains(&options.dirent_buffer_kib) {
+        return Err(VfsError::InvalidInput("listing.dirent_buffer_kib.range".into()));
+    }
     if !(256..=4096).contains(&options.batch_max) {
         return Err(VfsError::InvalidInput("batch_max must be between 256 and 4096".into()));
     }
@@ -406,7 +409,7 @@ fn list_directory(
             return Err(VfsError::SourceChanged { uri: uri.clone() });
         }
     }
-    let mut buffer = vec![0_u8; 64 * 1024];
+    let mut buffer = vec![0_u8; options.dirent_buffer_kib * 1024];
     let mut entries = Vec::with_capacity(options.batch_max);
     let mut next_id = 0_u64;
     loop {

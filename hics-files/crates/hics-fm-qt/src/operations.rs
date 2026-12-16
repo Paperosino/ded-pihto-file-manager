@@ -216,8 +216,8 @@ fn classify_move(result: Result<MoveResult, OperationError>) -> Result<MoveResul
     }
 }
 
-pub(crate) fn busy_move_detail() -> String {
-    let reason = crate::model::message("trash_busy", &[]).to_string();
+pub(crate) async fn busy_move_detail(expected: hics_fm_vfs::LocalIdentity) -> String {
+    let reason = crate::busy::detail(expected).await;
     crate::model::message("move_tree_incomplete", &[&reason]).to_string()
 }
 

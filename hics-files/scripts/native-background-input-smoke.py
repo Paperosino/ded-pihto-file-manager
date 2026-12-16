@@ -28,7 +28,7 @@ parser.add_argument('--single-click-open', action='store_true', help='Additional
 parser.add_argument('--view-mode', choices=('list', 'icons'), default='list', help='Projection configured before native pointer delivery')
 parser.add_argument('--split-band', action='store_true', help='Capture a drag across the pane divider in a restored split')
 parser.add_argument('--scroll', type=int, help='Test selection edge scrolling at a configured speed')
-parser.add_argument('--drop', choices=('folder','file','background','cancel','external','multiple'), help='Real Wayland file drag instead of plain clicks')
+parser.add_argument('--drop', choices=('folder','file','background','cancel','external','multiple','self','replaced','split'), help='Real Wayland file drag instead of plain clicks')
 a = parser.parse_args()
 if a.drop and a.single_click_open:
     parser.error('choose a single input scenario')
@@ -53,7 +53,9 @@ if a.scroll:
     (config/'config.toml').write_text(f'version = 1\n[interaction]\nautoscroll_max_px_s = {a.scroll}\n')
     for index in range(200):
         (home/f'row-{index:03}.txt').touch()
-if a.split_band:
+if a.drop == 'split' and a.view_mode != 'list':
+    parser.error('split drop uses the paired list fixture')
+if a.split_band or a.drop == 'split':
     config = output/'config/hics-fm'
     config.mkdir(parents=True)
     (config/'views.json').write_text(json.dumps({
@@ -181,7 +183,12 @@ try:
             def move(x,y):
                 command(f"move {ready['pid']} {x} {y}")
             x, y = ready['sourceX'], ready['sourceY']
+            if a.drop == 'self':
+                x, y = ready['rowX'], ready['rowY']
             assert x > 0 and y > 0, ready
+            if a.drop == 'split':
+                ready = wait_state(lambda s: s['backgroundX'] < 550)
+                x, y = ready['sourceX'], ready['sourceY']
             if a.drop=='multiple':
                 move(ready['backgroundX'],ready['backgroundY']-140)
                 command('button 1')
@@ -210,12 +217,18 @@ try:
                     reply = sock.recv(256)
                     return reply.startswith(b'OK') and (output/'entered').exists()
                 wait_state(enter_peer)
+            elif a.drop == 'split':
+                # Equal panes in the 1100 px fixture. Cross the divider, then
+                # let the second DropArea render before releasing the pointer.
+                move(ready['rowX'] + 426, ready['rowY'])
+                crossed = wait_state(lambda s: not s['dropUri'] and not s['dropReason'])
+                wait_state(lambda s: s['elapsed'] > crossed['elapsed'] + 90)
             elif a.drop == 'cancel':
                 move(ready['rowX'],ready['rowY'])
                 wait_state(lambda s: s['dropUri'].endswith('/folder'))
                 move(200, 30)
                 wait_state(lambda s: not s['dropUri'])
-            elif a.drop == 'file':
+            elif a.drop in ('file', 'self'):
                 move(x+5,y)
                 wait_state(lambda s: bool(s['dropReason']) and not s['dropUri'])
             elif a.drop == 'background':
@@ -224,14 +237,20 @@ try:
             else:
                 move(ready['rowX'],ready['rowY'])
                 wait_state(lambda s: s['dropUri'].endswith('/folder'))
-            if a.drop in ('file','folder','multiple','background'):
+            if a.drop == 'replaced':
+                (home/'folder').rename(output/'original-folder')
+                (home/'folder').mkdir()
+                wait_state(lambda s: bool(s['dropReason']) and not s['dropUri'])
+                move(ready['rowX']+8,ready['rowY'])
+                wait_state(lambda s: bool(s['dropReason']) and not s['dropUri'])
+            if a.drop in ('file','folder','multiple','background','self','replaced'):
                 wait_state(lambda s: (output/'frame.png.drag.png').exists())
             command('button 0')
             wait_state(lambda s: not s['dropUri'] and not s['dropReason'])
             if a.drop == 'external':
                 assert peer.wait(timeout=4)==0, 'external receiver failed'
                 assert (output/'received').read_bytes().splitlines()==[src.as_uri().encode()]
-            if a.drop in ('folder','multiple'):
+            if a.drop in ('folder','multiple','split'):
                 wait_state(lambda s: dst.is_file() and dst.read_bytes() == b'second file')
                 if a.drop=='multiple':
                     second = home/'folder/file10.txt'
@@ -272,7 +291,9 @@ try:
         if a.drop == 'external':
             assert '.receive("text/uri-list",' in text, 'GTK did not request the URI list'
         assert sorted(p.name for p in home.iterdir()) == ['file10.txt','file2.txt','folder']
-        assert sorted(p.name for p in (home/'folder').iterdir()) == (['file10.txt','file2.txt'] if a.drop=='multiple' else ['file2.txt'] if a.drop=='folder' else [])
+        assert sorted(p.name for p in (home/'folder').iterdir()) == (['file10.txt','file2.txt'] if a.drop=='multiple' else ['file2.txt'] if a.drop in ('folder','split') else [])
+        if a.drop == 'replaced':
+            assert not list((output/'original-folder').iterdir())
         assert src.stat().st_ino==stamp and src.read_bytes()==b'second file'
         assert (home/'file10.txt').read_bytes() == b'tenth file'
         print("PASS native Wayland drag", a.drop, a.view_mode)

@@ -187,6 +187,13 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("trash_read_only")) {
         return tr("The filesystem is read-only.");
     }
+    if (key == QLatin1String("busy_open_by")) {
+        //: %1 is the numeric ID of a process with the file open, not necessarily a lock owner.
+        return tr("The item is busy. A process has it open (PID %1).").arg(parts.value(0));
+    }
+    if (key == QLatin1String("busy_unknown")) {
+        return tr("The item is busy. The process could not be identified.");
+    }
     if (key == QLatin1String("trash_busy")) {
         return tr("Another process is using this object.");
     }

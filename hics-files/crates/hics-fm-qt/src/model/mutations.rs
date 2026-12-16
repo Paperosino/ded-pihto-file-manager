@@ -135,6 +135,10 @@ impl qobject::FolderModel {
                             group.into_iter().map(|(uri, _, identity)| (uri.to_string(), identity)),
                         );
                     },
+                    Ok(Err(error)) if crate::busy::is_busy(&error) => {
+                        let detail = crate::busy::detail(expected).await;
+                        failures.push(format!("{}: {detail}", path.display()));
+                    },
                     Ok(Err(error)) => failures.push(format!(
                         "{}: {}",
                         path.display(),
@@ -312,6 +316,10 @@ impl qobject::FolderModel {
                         done += 1;
                         removed.push((uri.to_string(), expected));
                     },
+                    Ok(Err(error)) if crate::busy::is_busy(&error) => {
+                        let detail = crate::busy::detail(expected).await;
+                        failures.push(format!("{uri}: {detail}"));
+                    },
                     Ok(Err(error)) => failures.push(format!("{uri}: {}", describe_move_error(&error))),
                     Err(error) => failures.push(format!("{uri}: {error}")),
                 }
@@ -480,7 +488,7 @@ impl qobject::FolderModel {
                     },
                     Ok(crate::operations::MoveResult::Renamed) => done += 1,
                     Ok(crate::operations::MoveResult::Busy) => {
-                        failures.push(format!("{source}: {}",crate::operations::busy_move_detail()));
+                        failures.push(format!("{source}: {}",crate::operations::busy_move_detail(expected).await));
                         break;
                     },
                     Ok(crate::operations::MoveResult::SourceRetained(receipt)) => {

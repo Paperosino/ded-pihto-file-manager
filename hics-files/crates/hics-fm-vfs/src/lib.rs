@@ -284,6 +284,9 @@ pub struct ListOptions {
     /// Backends must verify the pinned object before emitting entries, or return Unsupported.
     /// The leaf must not be followed as a symlink. None preserves normal navigation behavior.
     pub expected_directory: Option<LocalIdentity>,
+    /// Linux directory read buffer in KiB, independent of the UI row batch.
+    /// The local backend accepts 32 through 256 inclusive.
+    pub dirent_buffer_kib: usize,
     /// Entries per batch, 256 through 4096.
     pub batch_max: usize,
     /// Include dot-prefixed entries.
@@ -298,6 +301,7 @@ impl Default for ListOptions {
     fn default() -> Self {
         Self {
             expected_directory: None,
+            dirent_buffer_kib: 64,
             batch_max: 1024,
             include_hidden: true,
             stat_all: false,
