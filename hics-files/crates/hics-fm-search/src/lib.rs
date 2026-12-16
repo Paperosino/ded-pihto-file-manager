@@ -1,4 +1,17 @@
 //! Local search with private checkpoints and explicit full-text mode.
+//!
+//! Validate a saved scope without accessing the directory.
+//!
+//! ```
+//! use hics_fm_search::saved::SavedSearch;
+//! let mut saved = SavedSearch {
+//!     id: "reports".into(), name: "Reports".into(), query: "pdf".into(),
+//!     scope: "subtree:/work/reports".into(), icon: "folder".into(), show_in_places: true,
+//! };
+//! assert!(saved.location().is_ok());
+//! saved.scope = "subtree:/work/../private".into();
+//! assert!(saved.location().is_err());
+//! ```
 #[cfg(test)]
 mod acceptance;
 mod background;

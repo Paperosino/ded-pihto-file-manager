@@ -1,4 +1,16 @@
 //! Filesystem operation engine foundation: durable append-only event journal.
+//!
+//! Record sparse preservation separately from permission preservation.
+//!
+//! ```
+//! use hics_fm_ops::CopyPolicy;
+//! use hics_fm_vfs::CopyFileOptions;
+//! let mut options = CopyFileOptions::private_data();
+//! options.preserve_sparse = true;
+//! let policy = CopyPolicy::from(options);
+//! assert!(policy.preserve_sparse);
+//! assert!(!policy.preserve_mode);
+//! ```
 //! Blocking APIs in this crate must run outside the UI/render thread.
 mod journal;
 pub use journal::{

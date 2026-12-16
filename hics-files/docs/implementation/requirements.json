@@ -477,9 +477,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1134,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "HicsFileManager.qml forwards copy start and completion through the live announcement bridge alongside paste."
+   ],
+   "verification_evidence": [
+    "scripts/test-desktop-progress.py real job observed copy announcement start and finish in application.cpp at the QAccessible boundary. HICS_FM_SMOKE_SPEECH checked navigation announcement coalescing. No external speech engine verified."
+   ]
   },
   {
    "id": "REQ-API-001",
@@ -986,9 +990,13 @@
    "source": "docs/spec/04-architecture.md",
    "line": 343,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Public libraries core, vfs, ops and search have executable rustdoc examples including copy policy and saved subtree validation. Other workspace packages disable publication."
+   ],
+   "verification_evidence": [
+    "cargo test --locked --offline --doc -p hics-fm-core -p hics-fm-vfs -p hics-fm-ops -p hics-fm-search passed 4+3+1+1 examples."
+   ]
   },
   {
    "id": "REQ-ARC-004",
@@ -1493,9 +1501,13 @@
    "source": "docs/spec/16-archives.md",
    "line": 788,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "tar_index.rs rejects symlinks, devices, FIFO and unknown types at index time with explicit errors before extraction."
+   ],
+   "verification_evidence": [
+    "scripts/test-tar.py real CLI rejects unsafe types and escaping or missing link targets before output. scripts/test-archive-extract.py covers ZIP."
+   ]
   },
   {
    "id": "REQ-ARCV-033",
@@ -1511,9 +1523,13 @@
    "source": "docs/spec/16-archives.md",
    "line": 790,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "tar_index.rs rejects symlinks, devices, FIFO and unknown types at index time with explicit errors before extraction."
+   ],
+   "verification_evidence": [
+    "scripts/test-tar.py real CLI rejects unsafe types and escaping or missing link targets before output. scripts/test-archive-extract.py covers ZIP."
+   ]
   },
   {
    "id": "REQ-ARCV-035",
@@ -1887,9 +1903,13 @@
    "source": "docs/spec/16-archives.md",
    "line": 1214,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "backend-archive extract.rs streams stored outer members via sendfile with bounded fallback. File reads and central directory use buffered IO without mapping the archive."
+   ],
+   "verification_evidence": [
+    "scripts/test-archive-sshfs.sh ran in an isolated Linux guest. strace confirmed sendfile and no mapping, byte comparison passed, SSHFS interruption returned 3 without partial stdout or SIGBUS."
+   ]
   },
   {
    "id": "REQ-ARCV-071",
@@ -1909,9 +1929,13 @@
    "source": "docs/spec/16-archives.md",
    "line": 1249,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "backend-archive extract.rs streams stored outer members via sendfile with bounded fallback. File reads and central directory use buffered IO without mapping the archive."
+   ],
+   "verification_evidence": [
+    "scripts/test-archive-sshfs.sh ran in an isolated Linux guest. strace confirmed sendfile and no mapping, byte comparison passed, SSHFS interruption returned 3 without partial stdout or SIGBUS."
+   ]
   },
   {
    "id": "REQ-ARCV-073",
@@ -2160,9 +2184,13 @@
    "source": "docs/spec/05-async-runtime.md",
    "line": 215,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "transfer_estimate.rs and copy_job.rs take monotonic Instant samples. view_store.rs debounces with tokio::time::sleep and validates generations."
+   ],
+   "verification_evidence": [
+    "retries_size_changes_backwards_counters_and_clock_reset_baseline, irregular_sampling_and_same_instant_do_not_double_count_bytes and shutdown_joins_a_published_generation_and_retries_only_failures. No host clock mutation."
+   ]
   },
   {
    "id": "REQ-ASY-026",
@@ -6025,9 +6053,13 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 122,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "desktop_progress.cpp publishes background copy and paste via replaceable notifications and Unity LauncherEntry with 550 ms throttling and terminal cleanup."
+   ],
+   "verification_evidence": [
+    "scripts/test-desktop-progress.py real application and isolated D-Bus receiver, 1026 files, 45 notifications at least 550 ms apart, replacement ID, CloseNotification and launcher visibility. Shell rendering depends on receiver."
+   ]
   },
   {
    "id": "REQ-INT-081",
@@ -6043,18 +6075,26 @@
    "source": "docs/spec/18-system-integration.md",
    "line": 124,
    "level": "MAY",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "desktop_progress.cpp publishes background copy and paste via replaceable notifications and Unity LauncherEntry with 550 ms throttling and terminal cleanup."
+   ],
+   "verification_evidence": [
+    "scripts/test-desktop-progress.py real application and isolated D-Bus receiver, 1026 files, 45 notifications at least 550 ms apart, replacement ID, CloseNotification and launcher visibility. Shell rendering depends on receiver."
+   ]
   },
   {
    "id": "REQ-INT-083",
    "source": "docs/spec/18-system-integration.md",
    "line": 125,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "desktop_progress.cpp publishes background copy and paste via replaceable notifications and Unity LauncherEntry with 550 ms throttling and terminal cleanup."
+   ],
+   "verification_evidence": [
+    "scripts/test-desktop-progress.py real application and isolated D-Bus receiver, 1026 files, 45 notifications at least 550 ms apart, replacement ID, CloseNotification and launcher visibility. Shell rendering depends on receiver."
+   ]
   },
   {
    "id": "REQ-INT-100",
@@ -12262,13 +12302,15 @@
    "implementation_evidence": [
     "crates/hics-fm-backend-local/src/copy.rs + hics-fm-vfs/src/copy.rs: explicit single regular-file copy, O_TMPFILE/linkat no-clobber publication, reflink/CFR/sendfile/buffer chain, sparse extents, selected mode/times, strict durability result boundary. See docs/implementation/COPY.md.",
     "OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
-    "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open."
+    "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
+    "backend-archive extract.rs streams outer Store members with sendfile and decodes Deflate into unpublished files. Local batch strategy remains separate."
    ],
    "verification_evidence": [
     "Copy commits persist the last transfer method. Btrfs and guest ext4 journal checks, NFS sendfile in both directions and bounded sparse streaming are covered in COPY_MODE_ACCEPTANCE.md.",
     "87 workspace tests PASS; real-file copy integrations and deterministic cancellation/source-target-parent substitution tests; explicit sendfile/buffer tests. No hardware cancellation/performance/power-loss acceptance.",
     "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
-    "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance."
+    "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
+    "scripts/test-archive-sshfs.sh strace and scripts/test-archive-sequential.py byte checks."
    ],
    "remaining": "The full strategy matrix still requires archive VFS streaming and batch acceptance under section 5.4."
   },
@@ -12889,9 +12931,13 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 443,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "CopyDialog.qml and copy_conflicts.rs compare both URIs, kinds, times, sizes and sandboxed previews. Keep-both candidate is advisory until submission."
+   ],
+   "verification_evidence": [
+    "scripts/gui-smoke.py HICS_FM_SMOKE_COPY_JOB + HICS_FM_SMOKE_COPY_RENAME + HICS_FM_TEST_CONFLICTS with HICS_FM_CONFLICT_IMAGES in Russian and narrow English without images. comparison_previews_without_mutations_and_preserves_links checks cancellation and dangling-name collision."
+   ]
   },
   {
    "id": "REQ-OPS-101",
@@ -12945,9 +12991,13 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 447,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "CopyDialog.qml and copy_conflicts.rs compare both URIs, kinds, times, sizes and sandboxed previews. Keep-both candidate is advisory until submission."
+   ],
+   "verification_evidence": [
+    "scripts/gui-smoke.py HICS_FM_SMOKE_COPY_JOB + HICS_FM_SMOKE_COPY_RENAME + HICS_FM_TEST_CONFLICTS with HICS_FM_CONFLICT_IMAGES in Russian and narrow English without images. comparison_previews_without_mutations_and_preserves_links checks cancellation and dangling-name collision."
+   ]
   },
   {
    "id": "REQ-OPS-105",
@@ -13033,9 +13083,13 @@
    "source": "docs/spec/07-file-operations.md",
    "line": 481,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "desktop_progress.cpp publishes background copy and paste via replaceable notifications and Unity LauncherEntry with 550 ms throttling and terminal cleanup."
+   ],
+   "verification_evidence": [
+    "scripts/test-desktop-progress.py real application and isolated D-Bus receiver, 1026 files, 45 notifications at least 550 ms apart, replacement ID, CloseNotification and launcher visibility. Shell rendering depends on receiver."
+   ]
   },
   {
    "id": "REQ-OPS-125",
@@ -18422,9 +18476,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 1452,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "ProgressClock in transfer_estimate.rs limits copy presentation across phases. paste_job.rs also gates samples at 100 ms. Start and terminal events are separate."
+   ],
+   "verification_evidence": [
+    "phase_changes_and_late_ticks_do_not_burst tests 0/99/100 ms, repeated instant and late delivery. scripts/test-desktop-progress.py runs a live job."
+   ]
   },
   {
    "id": "REQ-SEL-978",
@@ -19024,18 +19082,26 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 268,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "PlacesModel emits snapshots with uri, label, icon, group, kind, badge and available. PlacesSidebar reconciles stable ids in its QML ListModel."
+   ],
+   "verification_evidence": [
+    "scripts/places-bookmarks-smoke.py --xdg checks every role and live file replacement. smoke_places.inc observes modelReset through filtering and XDG changes and verifies focus."
+   ]
   },
   {
    "id": "REQ-SRC-901",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 269,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "PlacesModel emits snapshots with uri, label, icon, group, kind, badge and available. PlacesSidebar reconciles stable ids in its QML ListModel."
+   ],
+   "verification_evidence": [
+    "scripts/places-bookmarks-smoke.py --xdg checks every role and live file replacement. smoke_places.inc observes modelReset through filtering and XDG changes and verifies focus."
+   ]
   },
   {
    "id": "REQ-SRC-902",
@@ -19051,18 +19117,26 @@
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 271,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "PlacesSidebar.qml filters by label and URI. Enter chooses the first match, Escape clears nonempty text outside composition."
+   ],
+   "verification_evidence": [
+    "scripts/places-bookmarks-smoke.py --xdg injects mixed-case input into the real field, verifies one match and restores count with Escape. Narrow reduced-motion Russian bookmark smoke also passed."
+   ]
   },
   {
    "id": "REQ-SRC-904",
    "source": "docs/spec/15-places-bookmarks-tags.md",
    "line": 272,
    "level": "MAY",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "hics-fm-app --places --json calls places_json before runtime and GUI startup, using the same snapshot as PlacesModel."
+   ],
+   "verification_evidence": [
+    "scripts/places-bookmarks-smoke.py --xdg compares headless stdout against live model JSON, rejects missing --json and checks home and bookmark invariants."
+   ]
   },
   {
    "id": "REQ-TEST-001",
@@ -23587,18 +23661,26 @@
    "source": "docs/spec/06-vfs.md",
    "line": 2002,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "backend-archive index.rs checks the ZIP64 count against one million before enforcing the 100000 working limit."
+   ],
+   "verification_evidence": [
+    "scripts/test-tar.py oversized synthetic ZIP64 counts produce distinct errors."
+   ]
   },
   {
    "id": "REQ-VFS-082",
    "source": "docs/spec/06-vfs.md",
    "line": 2003,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Archive addresses and member names reject root escapes, including TAR link destinations."
+   ],
+   "verification_evidence": [
+    "scripts/test-archive-reader.py raw and encoded traversal, scripts/test-tar.py unsafe names and links."
+   ]
   },
   {
    "id": "REQ-VFS-083",
