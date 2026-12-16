@@ -216,7 +216,10 @@ mod tests {
     #[test]
     fn a_thumbnail_name_is_lowercase_hex_plus_png() {
         let name = thumbnail_name("file:///home/anna/photo.png");
-        assert!(name.ends_with(".png"));
+        assert!(
+            name.ends_with(".png"),
+            "thumbnail for the MD5 fixture lacks the PNG suffix: {name:?}"
+        );
         assert_eq!(name.len(), 36);
         let stem = name.trim_end_matches(".png");
         assert!(stem.chars().all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)), "{stem}");

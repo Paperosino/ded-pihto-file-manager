@@ -194,7 +194,11 @@ mod tests {
         let report: Json = serde_json::from_str(&parse(xml.as_bytes(), &|| false)?)?;
         assert_eq!(report["rows"].as_array().ok_or("rows")?.len(), 5000);
         assert_eq!(report["corrupt"], false);
-        assert!(parse(xml.as_bytes(), &|| true).is_err());
+        assert!(
+            parse(xml.as_bytes(), &|| true).is_err(),
+            "cancelled recent-file parsing returned success for {} input bytes",
+            xml.len()
+        );
         Ok(())
     }
 }

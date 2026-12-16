@@ -517,7 +517,10 @@ mod tests {
         assert_eq!(fs::metadata(failed)?.permissions().mode() & 0o777, 0o600);
         for changed in [meta(uri, 101, 50), meta(uri, 100, 51), meta("file:///other.png", 100, 50)]
         {
-            assert!(cache.read(SizeClass::Large, uri, &changed)?.is_none());
+            assert!(
+                cache.read(SizeClass::Large, uri, &changed)?.is_none(),
+                "large thumbnail reused after metadata changed for {uri}: {changed:?}"
+            );
             assert_eq!(fs::read(&path)?, bytes);
         }
         Ok(())

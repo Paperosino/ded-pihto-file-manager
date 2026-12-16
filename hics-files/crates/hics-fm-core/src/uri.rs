@@ -169,9 +169,12 @@ mod tests {
             "file://server/a",
             "file:///a#b",
         ] {
-            assert!(Uri::parse(bad).is_err());
+            assert!(Uri::parse(bad).is_err(), "invalid URI accepted: {bad:?}");
         }
-        assert!(Uri::from_absolute_bytes(b"relative").is_err());
+        assert!(
+            Uri::from_absolute_bytes(b"relative").is_err(),
+            "relative path accepted by absolute-byte URI constructor"
+        );
         Ok(())
     }
 

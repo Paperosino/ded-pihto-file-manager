@@ -418,7 +418,10 @@ mod retirement_failure_tests {
         assert_eq!(known.payload, Some(actual));
         assert_eq!(known.intended_payload, intended);
         assert_eq!(known.disposition, Some(RetirementDisposition::RetainedChanged));
-        assert!(failure.destination_may_exist);
+        assert!(
+            failure.destination_may_exist,
+            "retained source after publication was reported as having no possible destination"
+        );
         for error in [
             hics_fm_ops::RetirementExecutionError::Backend(hics_fm_vfs::VfsError::Cancelled),
             hics_fm_ops::RetirementExecutionError::Worker("worker disappeared".to_owned()),

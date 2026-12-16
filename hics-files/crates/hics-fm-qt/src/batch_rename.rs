@@ -672,10 +672,18 @@ mod tests {
         assert_eq!(preview["rows"][0]["new"], "doc-01.txt");
         assert_eq!(entries[0].source, frozen[0].source);
         assert_eq!(std::fs::read(directory.path().join("b.txt"))?, b"b");
-        assert!(!directory.path().join("doc-01.txt").exists());
+        assert!(
+            !directory.path().join("doc-01.txt").exists(),
+            "failed batch left doc-01.txt under {:?}",
+            directory.path()
+        );
         let conflict = parse_spec(r#"{"mode":"Pattern","pattern":"constant","scope":"Both"}"#)?;
         let (_, entries) = plan(&frozen, &conflict, &CancellationToken::new())?;
-        assert!(entries.is_empty());
+        assert!(
+            entries.is_empty(),
+            "conflicting batch scheduled {} renames instead of zero",
+            entries.len()
+        );
         Ok(())
     }
 }

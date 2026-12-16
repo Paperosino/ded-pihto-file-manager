@@ -176,6 +176,6 @@ fn identity_permissions() -> Result<()> {
     }
     let link = dir.path().join("link");
     symlink(&path, &link).map_err(|_| "fixture")?;
-    assert!(private(&link).is_err());
+    assert!(private(&link).is_err(), "private profile accepted symlink {link:?}");
     Ok(())
 }

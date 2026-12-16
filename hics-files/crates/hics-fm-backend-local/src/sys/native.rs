@@ -242,9 +242,12 @@ mod tests {
                 data[16] = 255;
                 data[17] = 255;
             }
-            assert!(decode_records(&data).is_err());
+            assert!(
+                decode_records(&data).is_err(),
+                "malformed directory record accepted for size {size}, bytes {data:?}"
+            );
         }
-        assert!(decode_records(&[]).is_ok());
+        assert!(decode_records(&[]).is_ok(), "empty directory buffer was rejected");
     }
 }
 

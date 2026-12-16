@@ -132,7 +132,10 @@ fn adaptive_windows_are_bounded_and_cancellation_releases_slots() -> std::io::Re
             assert_eq!(f.current(), cap / 4);
             let pending = f.run(std::future::pending::<Result<()>>());
             use futures::FutureExt;
-            assert!(pending.now_or_never().is_none());
+            assert!(
+                pending.now_or_never().is_none(),
+                "pending transfer completed without any readiness event"
+            );
             assert_eq!(f.lock().active, 0);
         }
     });

@@ -146,7 +146,10 @@ fn windows_are_bounded_and_bulk_is_explicit() -> Result<(), toml::de::Error> {
     let custom = toml::from_str::<Network>("[sftp]\ninteractive=2\ntransfer=7\nbulk=15")?.sftp;
     assert_eq!((custom.preview(), custom.transfer()), (2, 7));
     for invalid in ["interactive=0", "transfer=65", "bulk=-1", "bulk_enabled=123"] {
-        assert!(toml::from_str::<Network>(&format!("[sftp]\n{invalid}")).is_err());
+        assert!(
+            toml::from_str::<Network>(&format!("[sftp]\n{invalid}")).is_err(),
+            "SFTP accepted invalid configuration {invalid:?}"
+        );
     }
     Ok(())
 }

@@ -83,13 +83,13 @@ mod tests {
         fs::rename(&leaf, folder.join("old"))?;
         fs::write(&leaf, b"replacement")?;
         drop(file);
-        assert!(stage.finish().is_err());
+        assert!(stage.finish().is_err(), "NFS finish accepted replacement at {leaf:?}");
         assert_eq!(fs::read(&leaf)?, b"replacement");
         let (stage, file) = Stage::create(&parent)?;
         let folder = work.path().join(&stage.label);
         drop(file);
         drop(stage);
-        assert!(!folder.exists());
+        assert!(!folder.exists(), "NFS staging directory survived cleanup: {folder:?}");
         Ok(())
     }
 }

@@ -409,8 +409,10 @@ mod tests {
         for n in 2..=100 {
             std::fs::write(dir.path().join(format!("report (restored {n}).txt")), b"x")?;
         }
+        let outcome = alternative_path(&original);
         assert!(
-            matches!(alternative_path(&original), Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists)
+            matches!(outcome, Err(ref e) if e.kind()==std::io::ErrorKind::AlreadyExists),
+            "exhausted alternatives for {original:?} should report AlreadyExists, got {outcome:?}"
         );
         Ok(())
     }

@@ -45,8 +45,8 @@ mod tests {
         let required =
             libc::F_SEAL_WRITE | libc::F_SEAL_GROW | libc::F_SEAL_SHRINK | libc::F_SEAL_SEAL;
         assert_eq!(seals & required, required);
-        assert!(input.set_len(0).is_err());
-        assert!(input.write_all(b"mutate").is_err());
+        assert!(input.set_len(0).is_err(), "sealed input allowed truncation to zero bytes");
+        assert!(input.write_all(b"mutate").is_err(), "sealed input accepted a six-byte mutation");
         let mut bytes = Vec::new();
         input.read_to_end(&mut bytes)?;
         assert_eq!(bytes, b"opaque bytes");

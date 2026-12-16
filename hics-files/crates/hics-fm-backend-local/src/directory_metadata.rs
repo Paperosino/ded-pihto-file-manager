@@ -177,7 +177,10 @@ mod tests {
             })
         })
         .await?;
-        assert!(matches!(result, Err(VfsError::Published { .. })));
+        assert!(
+            matches!(result, Err(VfsError::Published { .. })),
+            "cancellation after metadata publication must return Published, got {result:?}"
+        );
         use std::os::unix::fs::MetadataExt;
         assert_eq!(std::fs::metadata(target_path)?.mode() & 0o777, 0o750);
         Ok(())

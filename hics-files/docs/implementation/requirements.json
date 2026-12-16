@@ -18552,9 +18552,10 @@
    "verification_evidence": [
     "test_assertions_distinguish_nested_commas_and_multiline_messages. The expanded lexical scan reports 1181 assert! calls without explicit context. This is a different measurement from the former line heuristic.",
     "[3f3fec8] ['check-test-suite.py reports 607 bare assertions remaining — measured, not assumed, and reported rather than enforced.']",
-    "scripts/test-check-test-suite.py tests a late 80 KB output flood, a new file, offsetting regressions and Rust debug formatting. Current scan: 1205 unannotated assert! calls across 150 files, down from 1245."
+    "scripts/test-check-test-suite.py tests a late 80 KB output flood, a new file, offsetting regressions and Rust debug formatting. Current scan: 1205 unannotated assert! calls across 150 files, down from 1245.",
+    "scripts/check-test-suite.py --ci reports 1163 remaining bare assertions in 120 files after contextualizing 42 checks in 30 files and removing those allowances."
    ],
-   "remaining": "1205 bare assertions remain in the Rust inventory. Manual assessment of actual/expected values and inputs for all frameworks is still outstanding. The per-file count cannot detect exchanges inside one file."
+   "remaining": "1163 bare assertions remain in the Rust inventory. Manual assessment of actual/expected values and inputs for all frameworks is still outstanding. The per-file count cannot detect exchanges inside one file."
   },
   {
    "id": "REQ-TEST-007",
@@ -18768,18 +18769,26 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 390,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "tests/fs_fixture.rs and scripts/test-loop-guest.sh (disk-matrix job). Drop unmounts before removing the owned mountpoint and image; failed unmount retains the image."
+   ],
+   "verification_evidence": [
+    "Caught an intentional unwind inside each of four live mounts and checked cleanup."
+   ]
   },
   {
    "id": "REQ-TEST-031",
    "source": "docs/spec/22-testing-qa.md",
    "line": 391,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "tests/fs_fixture.rs and scripts/test-loop-guest.sh (disk-matrix job). Missing optional F2FS tools or support generate a SKIP(reason) record and a separate skipped_filesystems count."
+   ],
+   "verification_evidence": [
+    "Omitted mkfs.f2fs from a disposable guest. 27 cases passed, one filesystem skipped."
+   ]
   },
   {
    "id": "REQ-TEST-032",
@@ -18799,27 +18808,39 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 393,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "tests/fs_fixture.rs and scripts/test-loop-guest.sh (disk-matrix job). Guest images live in HICS_TEST_IMG_DIR, default /var/tmp/hics-fs, not HOME."
+   ],
+   "verification_evidence": [
+    "36 cases at the default path and 36 with /var/tmp/fixture-acceptance."
+   ]
   },
   {
    "id": "REQ-TEST-034",
    "source": "docs/spec/22-testing-qa.md",
    "line": 394,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "tests/fs_fixture.rs and scripts/test-loop-guest.sh (disk-matrix job). Isolated KVM guest has no checkout and only its private root disk. Fixture roots must be canonical under /var/tmp."
+   ],
+   "verification_evidence": [
+    "Guest verifies the actual mountpoint and filesystem in /proc/mounts for every case."
+   ]
   },
   {
    "id": "REQ-TEST-035",
    "source": "docs/spec/22-testing-qa.md",
    "line": 395,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "tests/fs_fixture.rs and scripts/test-loop-guest.sh (disk-matrix job). The two standalone T4 tests are ignored with requires root and run via --include-ignored only inside the privileged guest."
+   ],
+   "verification_evidence": [
+    "Guest ran both tests serially; host test harness lists both as ignored."
+   ]
   },
   {
    "id": "REQ-TEST-040",
@@ -18835,27 +18856,39 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 461,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "tests/fs_fixture.rs and scripts/test-loop-guest.sh (disk-matrix job). All loop cases run on ext4 and btrfs, also xfs and optional f2fs."
+   ],
+   "verification_evidence": [
+    "9 cases per filesystem, 36 PASS on four filesystems plus the unwind test."
+   ]
   },
   {
    "id": "REQ-TEST-042",
    "source": "docs/spec/22-testing-qa.md",
    "line": 462,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "tests/fs_fixture.rs and scripts/test-loop-guest.sh (disk-matrix job). Runs real local backend copy, copy_metadata and hardlink contract tests with TMPDIR on the mounted disk."
+   ],
+   "verification_evidence": [
+    "Checked exact bytes, sparse blocks, independent CoW writes, hardlink count, ACL masks and raw xattrs."
+   ]
   },
   {
    "id": "REQ-TEST-043",
    "source": "docs/spec/22-testing-qa.md",
    "line": 463,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "tests/fs_fixture.rs and scripts/test-loop-guest.sh (disk-matrix job). Required ext4/btrfs/xfs setup failures propagate; an ignored, skipped or absent child test fails the disk gate."
+   ],
+   "verification_evidence": [
+    "Removing mkfs.xfs from the disposable guest failed both tests. No tmpfs coverage is claimed."
+   ]
   },
   {
    "id": "REQ-TEST-044",
@@ -18875,9 +18908,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 465,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "tests/fs_fixture.rs and scripts/test-loop-guest.sh (disk-matrix job). Fresh loop image per case and fs_fixture_leaks_nothing check for leaks even during unwinding."
+   ],
+   "verification_evidence": [
+    "After each case asserted empty image directory, no loop mounts and no attached loop devices."
+   ]
   },
   {
    "id": "REQ-TEST-050",
@@ -19485,9 +19522,13 @@
    "source": "docs/spec/22-testing-qa.md",
    "line": 1472,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "All jobs in .github/workflows have explicit timeout-minutes including the 22-minute disk-matrix job."
+   ],
+   "verification_evidence": [
+    "Parsed the four workflow YAML files with yaml-cpp and verified a positive bounded timeout for every job."
+   ]
   },
   {
    "id": "REQ-TEST-134",

@@ -737,7 +737,11 @@ fn listing_channel<T>() -> (mpsc::Sender<T>, mpsc::Receiver<T>) {
 async fn prefetch_includes_the_producer_batch() -> Result<(), Box<dyn std::error::Error>> {
     let (sender, mut receiver) = listing_channel();
     sender.try_send(1)?;
-    assert!(matches!(sender.try_send(2), Err(mpsc::error::TrySendError::Full(2))));
+    let second = sender.try_send(2);
+    assert!(
+        matches!(second, Err(mpsc::error::TrySendError::Full(2))),
+        "second send to a full channel must return item 2 as Full, got {second:?}"
+    );
     assert_eq!(receiver.recv().await, Some(1));
     sender.try_send(2)?;
     receiver.close();

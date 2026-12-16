@@ -159,7 +159,7 @@ mod tests {
         assert_eq!(symbol_for_mime("application/x-made-up"), None);
         assert_eq!(symbol_for("application/x-made-up", false), FALLBACK);
         // The fallback must itself be a real symbol the font draws.
-        assert!(symbol_for_mime("inode/directory").is_some());
+        assert!(symbol_for_mime("inode/directory").is_some(), "no icon for inode/directory");
         assert_eq!(FALLBACK, "draft");
     }
 

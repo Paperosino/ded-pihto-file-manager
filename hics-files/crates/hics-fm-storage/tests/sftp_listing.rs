@@ -4,7 +4,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 
 async fn receive(io: &mut DuplexStream, kind: u8) -> Result<Vec<u8>> {
     let len = io.read_u32().await?;
-    assert!((5..4096).contains(&len));
+    assert!((5..4096).contains(&len), "SFTP packet length {len} outside 5..4096");
     let mut packet = vec![0; len as usize];
     io.read_exact(&mut packet).await?;
     assert_eq!(packet[0], kind);

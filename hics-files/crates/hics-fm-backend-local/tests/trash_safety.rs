@@ -224,8 +224,16 @@ fn purge_of_a_forged_dot_entry_cannot_escape_files() -> TestResult {
     // A valid leaf paired with someone else's description must also be refused.
     let mismatched =
         synthetic_entry(OsStr::new("payload"), &info_path, &layout.files().join("payload"));
-    assert!(trash::purge(&mismatched).is_err());
-    assert!(info_path.is_file() && layout.files().join("payload/inner").is_file());
+    assert!(
+        trash::purge(&mismatched).is_err(),
+        "purge accepted mismatched identity at {info_path:?}"
+    );
+    assert!(
+        info_path.is_file() && layout.files().join("payload/inner").is_file(),
+        "refused purge lost info or payload, info exists={}, payload exists={}",
+        info_path.is_file(),
+        layout.files().join("payload/inner").is_file()
+    );
     let matching = layout.info().join("payload.trashinfo");
     fs::rename(&info_path, &matching)?;
     let real = synthetic_entry(OsStr::new("payload"), &matching, &layout.files().join("payload"));

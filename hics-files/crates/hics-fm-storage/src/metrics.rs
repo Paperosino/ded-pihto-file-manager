@@ -234,7 +234,10 @@ async fn scoped_metrics_balance_errors_and_cancellation() {
     });
     assert_eq!(task.await, Err("connection"));
     let mut stalled = Box::pin(scope().observe(std::future::pending()));
-    assert!(futures::poll!(&mut stalled).is_pending());
+    assert!(
+        futures::poll!(&mut stalled).is_pending(),
+        "stalled transport was unexpectedly ready on first poll"
+    );
     drop(stalled);
     assert_eq!(ACTIVE[index].load(Ordering::Relaxed), 0);
     assert_eq!(SCHEMES[scheme("private input")], "other");

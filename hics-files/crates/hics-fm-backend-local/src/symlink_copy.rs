@@ -217,7 +217,10 @@ mod tests {
         let parent = crate::namespace::open(parent, &uri)?;
         let file = crate::namespace::opened(&parent, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)?;
         let scope = OpContext::new(hics_fm_core::DirGeneration(1));
-        assert!(read_link_limited(&file, &uri, &scope, 3).is_err());
+        assert!(
+            read_link_limited(&file, &uri, &scope, 3).is_err(),
+            "symlink read accepted a target exceeding 3 bytes at {uri:?}"
+        );
         assert_eq!(
             read_link_limited(&file, &uri, &scope, b"../raw-\xff\n".len())?,
             b"../raw-\xff\n"
@@ -297,7 +300,10 @@ mod tests {
         // A different inode is refused whichever mask observed it.
         let other = hics_fm_vfs::LocalIdentity { inode: full.inode.wrapping_add(7), ..full };
         for fresh in [listing, full] {
-            assert!(check_source(&kind(fresh), options(other)?, &from_uri).is_err());
+            assert!(
+                check_source(&kind(fresh), options(other)?, &from_uri).is_err(),
+                "source identity mismatch accepted for {from_uri:?}"
+            );
         }
         // The end-to-end path succeeds when the caller holds a listing-shaped identity:
         // that is the batch case which failed as a partial copy.

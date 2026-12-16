@@ -620,7 +620,11 @@ mod tests {
     fn an_empty_folder_list_encodes_as_empty_object() {
         let store = ViewStore::new(10);
         assert_eq!(store.encode(), "{\"views\":{}}");
-        assert!(store.is_empty());
+        assert!(
+            store.is_empty(),
+            "new store with capacity 10 should be empty, encoded {}",
+            store.encode()
+        );
     }
 
     #[test]
@@ -818,7 +822,8 @@ mod bounded_lru_tests {
     fn exact_places_survive_6000_home_descendants_under_the_hard_limit() {
         let mut store = ViewStore::default();
         assert!(
-            store.set_important_paths(["file:///home/user".into(), "file:///mnt/Documents".into()])
+            store.set_important_paths(["file:///home/user".into(), "file:///mnt/Documents".into()]),
+            "important paths /home/user and /mnt/Documents were not accepted"
         );
         store.remember(&key("file:///home/user"), &ViewState::default());
         store.remember(&key("file:///mnt/Documents"), &ViewState::default());

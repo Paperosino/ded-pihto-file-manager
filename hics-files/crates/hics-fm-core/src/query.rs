@@ -551,8 +551,11 @@ mod tests {
     fn an_empty_query_is_valid_and_empty() {
         assert_eq!(Query::default().limit, 10_000);
         let query = plain("").map(|query| query.is_empty()).unwrap_or(false);
-        assert!(query);
-        assert!(plain("   ").is_ok_and(|query| query.is_empty()));
+        assert!(query, "empty query parsed as nonempty or failed");
+        assert!(
+            plain("   ").is_ok_and(|query| query.is_empty()),
+            "single space parsed as nonempty or failed"
+        );
         assert_eq!(plain("").map(|query| query.limit).ok(), Some(DEFAULT_LIMIT));
     }
 

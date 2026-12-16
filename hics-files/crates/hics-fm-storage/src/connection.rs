@@ -69,7 +69,11 @@ fn trace_pairs_only_opaque_ids() -> Result<(), Box<dyn std::error::Error>> {
     b.record(&mut log, true);
     a.record(&mut log, false);
     let text = String::from_utf8(log)?;
-    assert!(!text.contains("untrusted"));
+    assert!(
+        !text.contains("untrusted"),
+        "connection audit exposed the untrusted field in {} bytes of output",
+        text.len()
+    );
     let rows = text
         .lines()
         .map(serde_json::from_str::<serde_json::Value>)

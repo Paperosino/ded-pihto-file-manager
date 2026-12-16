@@ -118,7 +118,11 @@ fn panel_purge_and_empty_remove_everything() -> TestResult {
     for entry in sandbox.entries()? {
         trash::purge(&entry)?;
     }
-    assert!(sandbox.entries()?.is_empty());
+    assert!(
+        sandbox.entries()?.is_empty(),
+        "purge left {} entries in the sandbox",
+        sandbox.entries()?.len()
+    );
     let files = sandbox.root.join("data/Trash/files");
     let leftovers = fs::read_dir(files)?.count();
     assert_eq!(leftovers, 0, "purging must remove the objects from files/");

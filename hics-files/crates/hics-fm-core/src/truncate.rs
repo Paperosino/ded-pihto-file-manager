@@ -269,7 +269,7 @@ mod tests {
         let width = 12.0;
         let elided = elide_middle(text, width, by_clusters);
         assert!(by_clusters(&elided) <= width, "{elided:?} exceeds {width}");
-        assert!(elided.contains('…'));
+        assert!(elided.contains('…'), "truncation lost the ellipsis in {elided:?}");
     }
 
     #[test]

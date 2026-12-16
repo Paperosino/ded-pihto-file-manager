@@ -28,3 +28,16 @@ jobs:
           persist-credentials: false
       - name: Check workspace, skip baseline and isolated T0
         run: bash scripts/workspace-acceptance.sh
+  disk-matrix:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event_name != 'push'
+    runs-on: [self-hosted, linux, x64, hics-network]
+    timeout-minutes: 22
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run T4 loop fixtures inside a disposable KVM guest
+        working-directory: hics-files
+        run: bash scripts/test-loop-guest.sh

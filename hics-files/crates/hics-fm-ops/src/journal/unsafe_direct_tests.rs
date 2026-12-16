@@ -54,8 +54,14 @@ fn the_unsafe_flag_survives_serialisation() -> Result<(), Box<dyn std::error::Er
 /// The kind itself tells recovery whether a completed copy may be assumed whole.
 #[test]
 fn the_unsafe_kind_is_marked_unsafe() {
-    assert!(MutationKind::CopyFileUnsafe.is_unsafe());
-    assert!(!MutationKind::CopyFile.is_unsafe());
+    assert!(
+        MutationKind::CopyFileUnsafe.is_unsafe(),
+        "CopyFileUnsafe lost its unsafe classification"
+    );
+    assert!(
+        !MutationKind::CopyFile.is_unsafe(),
+        "staged CopyFile unexpectedly classified as unsafe"
+    );
     assert_eq!(MutationKind::CopyFileUnsafe.report_name(), "copy-unsafe");
     assert_eq!(MutationKind::CopyFile.report_name(), "copy");
 }

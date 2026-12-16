@@ -177,10 +177,15 @@ mod tests {
         assert_ne!(stream.stamp, Stamp::Missing);
         stream.set_poll_state(PollState::Suspended);
         assert!(
-            tokio::time::timeout(Duration::from_millis(20), stream.next_event()).await.is_err()
+            tokio::time::timeout(Duration::from_millis(20), stream.next_event()).await.is_err(),
+            "idle poll returned an event before the 20 ms deadline"
         );
         context.cancellation.cancel();
-        assert!(matches!(stream.next_event().await, Err(VfsError::Cancelled)));
+        let outcome = stream.next_event().await;
+        assert!(
+            matches!(outcome, Err(VfsError::Cancelled)),
+            "cancelled poll must report Cancelled, got {outcome:?}"
+        );
         Ok(())
     }
 }

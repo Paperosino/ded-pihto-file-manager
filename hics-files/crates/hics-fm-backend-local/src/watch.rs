@@ -463,7 +463,10 @@ mod tests {
         let event = tokio::time::timeout(Duration::from_secs(3), watch.next_event()).await??;
         assert_eq!(event, Some(WatchEvent::Rescan { reason: RescanReason::Changed }));
         assert!(start.elapsed() >= WINDOW, "the first event must wait for the debounce window");
-        assert!(tokio::time::timeout(Duration::from_millis(30), watch.next_event()).await.is_err());
+        assert!(
+            tokio::time::timeout(Duration::from_millis(30), watch.next_event()).await.is_err(),
+            "idle watcher returned before the 30 ms deadline"
+        );
         drop(watch);
         Ok(())
     }
@@ -475,7 +478,7 @@ mod tests {
         std::fs::create_dir(&child)?;
         let target = Uri::from_absolute_bytes(child.as_os_str().as_bytes())?;
         let backend: &dyn VfsBackend = &LocalBackend;
-        assert!(backend.watcher().is_some());
+        assert!(backend.watcher().is_some(), "local backend did not expose a watcher");
         let start =
             || backend.observe(&target, WatchMode::DirtyOnly, OpContext::new(DirGeneration(1)));
         let mut first = start().await?;

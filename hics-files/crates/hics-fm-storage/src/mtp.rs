@@ -58,7 +58,10 @@ mod tests {
         let row = device(2, 7, 1, "Phone").ok_or("missing")?;
         assert_eq!(row["uri"], "mtp://[usb:002,007]/");
         assert_ne!(device(2, 7, 2, "Phone"), Some(row.clone()));
-        assert!(device(1, 128, 1, "bad").is_none());
+        assert!(
+            device(1, 128, 1, "bad").is_none(),
+            "invalid USB device address (1, 128, 1) was accepted"
+        );
         let guard = SESSION.try_acquire().map_err(|_| "busy")?;
         assert_eq!(open(&row, &Cancellable::new()), Err("busy"));
         drop(guard);

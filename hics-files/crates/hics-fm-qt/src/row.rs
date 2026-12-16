@@ -560,7 +560,11 @@ mod mime_worker_tests {
         let context = OpContext::new(hics_fm_core::DirGeneration(1));
         assert_eq!(sniff_entry(&uri, &entry, &context)?, "application/octet-stream");
         context.cancellation.cancel();
-        assert!(matches!(collect_mimes(&uri, &[entry], &context), Err(VfsError::Cancelled)));
+        let outcome = collect_mimes(&uri, &[entry], &context);
+        assert!(
+            matches!(outcome, Err(VfsError::Cancelled)),
+            "cancelled MIME collection for {uri:?} returned {outcome:?}"
+        );
         Ok(())
     }
 }
