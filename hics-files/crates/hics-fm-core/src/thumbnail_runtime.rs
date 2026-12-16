@@ -387,10 +387,16 @@ mod tests {
         assert_eq!(text_field(&annotated, "Thumb::Failed"), None);
         let mut oversized = old.clone();
         oversized.uri = "x".repeat(16 * 1024 + 1);
-        assert!(annotate_thumbnail(&annotated, &oversized, "stamp", 1, 1).is_none());
+        assert!(
+            annotate_thumbnail(&annotated, &oversized, "stamp", 1, 1).is_none(),
+            "corrupt PNG accepted for annotation"
+        );
         let mut bad = annotated;
         bad[29] ^= 1;
-        assert!(annotate_thumbnail(&bad, &old, "stamp", 1, 1).is_none());
+        assert!(
+            annotate_thumbnail(&bad, &old, "stamp", 1, 1).is_none(),
+            "invalid PNG structure accepted for annotation"
+        );
         Ok(())
     }
     #[test]
@@ -412,13 +418,19 @@ mod tests {
                 bytes[start + 9..end].fill(b'X');
                 let crc = crc32(&bytes[start - 4..end]);
                 bytes[end..end + 4].copy_from_slice(&crc.to_be_bytes());
-                assert!(png_fields(&bytes).is_some());
+                assert!(png_fields(&bytes).is_some(), "indexed PNG did not expose metadata");
                 session.publish(&session.large, key, &bytes)?;
             } else {
                 session.large.write(key, &bytes)?;
             }
-            assert!(session.replace(SizeClass::Large, &image(&b, "b")?, &b).is_err());
-            assert!(session.replace(SizeClass::Large, &image(&a, "a")?, &a).is_err());
+            assert!(
+                session.replace(SizeClass::Large, &image(&b, "b")?, &b).is_err(),
+                "eviction replaced an unowned cache entry for b"
+            );
+            assert!(
+                session.replace(SizeClass::Large, &image(&a, "a")?, &a).is_err(),
+                "eviction replaced an unowned cache entry for a"
+            );
             assert_eq!(session.large.read(key, MAX_PNG_BYTES)?, Some(bytes));
         }
         Ok(())
@@ -437,21 +449,39 @@ mod tests {
         changed.mtime += 1;
         session.replace(SizeClass::Large, &image(&a, "one")?, &a)?;
         session.replace(SizeClass::Large, &image(&changed, "two")?, &changed)?;
-        assert!(session.read(SizeClass::Large, &a.uri, &a)?.is_none());
-        assert!(session.read(SizeClass::Large, &changed.uri, &changed)?.is_some());
+        assert!(
+            session.read(SizeClass::Large, &a.uri, &a)?.is_none(),
+            "old thumbnail survived source change"
+        );
+        assert!(
+            session.read(SizeClass::Large, &changed.uri, &changed)?.is_some(),
+            "refreshed identity returned no thumbnail"
+        );
         let b = facts("file:///b");
         let c = facts("file:///c");
         session.replace(SizeClass::Large, &image(&b, "b")?, &b)?;
         session.replace(SizeClass::Large, &image(&c, "c")?, &c)?;
         assert_eq!(session.large.entries()?.len(), 2);
         session.record_runtime_failure(&a, "ns-one", 1000)?;
-        assert!(session.failed_recently(&a, "ns-one", 1059, 60)?);
-        assert!(!session.failed_recently(&a, "ns-two", 1059, 60)?);
+        assert!(session.failed_recently(&a, "ns-one", 1059, 60)?, "failure expired before 60 s");
+        assert!(
+            !session.failed_recently(&a, "ns-two", 1059, 60)?,
+            "failure leaked from ns-one into ns-two"
+        );
         session.record_runtime_failure(&a, "ns-two", 1000)?;
-        assert!(!session.failed_recently(&a, "ns-two", 1060, 60)?);
-        assert!(session.large.entries()?.len() + session.fail.entries()?.len() <= 2);
+        assert!(
+            !session.failed_recently(&a, "ns-two", 1060, 60)?,
+            "failure still active at exact TTL"
+        );
+        assert!(
+            session.large.entries()?.len() + session.fail.entries()?.len() <= 2,
+            "private cache exceeded two-entry limit"
+        );
         drop(session);
-        assert!(cache.private_session(2, 16 * 1024)?.is_some());
+        assert!(
+            cache.private_session(2, 16 * 1024)?.is_some(),
+            "16 KiB private cache admission failed"
+        );
         Ok(())
     }
     #[test]

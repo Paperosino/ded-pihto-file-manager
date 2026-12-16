@@ -9,6 +9,7 @@ mod qobject {
     extern "RustQt" {
         #[qobject]
         #[qml_element]
+        #[qproperty(QString, size_units, cxx_name = "sizeUnits", READ, NOTIFY)]
         #[qproperty(i32, scroll_limit, cxx_name = "scrollLimit", READ, NOTIFY)]
         #[qproperty(bool, single_click_open, cxx_name = "singleClickOpen", READ, NOTIFY)]
         #[qproperty(
@@ -47,6 +48,9 @@ mod qobject {
         fn initialize(self: Pin<&mut PreferencesModel>);
         /// Publish the new policy only after its atomic write has succeeded.
         #[qinvokable]
+        #[cxx_name = "requestSizeUnits"]
+        fn request_size_units(self: Pin<&mut PreferencesModel>, units: QString);
+        #[qinvokable]
         #[cxx_name = "requestScrollLimit"]
         fn request_scroll_limit(self: Pin<&mut PreferencesModel>, pixels: i32);
         #[qinvokable]
@@ -74,6 +78,7 @@ use toml_edit::{DocumentMut, value};
 pub struct PreferencesModelRust {
     bindings_json: QString,
     rename_presets_json: QString,
+    size_units: QString,
     scroll_limit: i32,
     single_click_open: bool,
     rename_select_basename_only: bool,
@@ -90,6 +95,7 @@ impl Default for PreferencesModelRust {
         Self {
             bindings_json: QString::from("{}"),
             rename_presets_json: QString::from("[]"),
+            size_units: QString::default(),
             scroll_limit: 1200,
             single_click_open: false,
             rename_select_basename_only: true,
@@ -105,6 +111,7 @@ impl Default for PreferencesModelRust {
 
 #[derive(Clone, Copy)]
 enum Change {
+    SizeUnits(SizeUnits),
     ScrollLimit(i32),
     SingleClick(bool),
     RenameSelection(bool),
@@ -112,6 +119,7 @@ enum Change {
 impl Change {
     fn setting(self) -> (&'static str, &'static str, toml_edit::Item) {
         match self {
+            Self::SizeUnits(units) => ("view", "size_units", value(units.name())),
             Self::ScrollLimit(n) => ("interaction", "autoscroll_max_px_s", value(i64::from(n))),
             Self::SingleClick(enabled) => ("view", "single_click_open", value(enabled)),
             Self::RenameSelection(enabled) => {
@@ -228,6 +236,15 @@ impl qobject::PreferencesModel {
         self.as_mut().start(None);
     }
 
+    fn request_size_units(mut self: Pin<&mut Self>, units: QString) {
+        if *self.busy() || !*self.ready() {
+            return;
+        }
+        if let Some(unit) = SizeUnits::parse(&units.to_string()) {
+            self.as_mut().start(Some(Change::SizeUnits(unit)));
+        }
+    }
+
     fn request_scroll_limit(mut self: Pin<&mut Self>, pixels: i32) {
         if !*self.busy() && *self.ready() && (40..=2000).contains(&pixels) {
             self.as_mut().start(Some(Change::ScrollLimit(pixels)));
@@ -278,7 +295,12 @@ impl qobject::PreferencesModel {
 
     fn finish(mut self: Pin<&mut Self>, result: Result<LoadedConfig, Failure>, loading: bool) {
         match result {
-            Ok(((single_click, rename_basename, speed), bindings)) => {
+            Ok(((single_click, rename_basename, speed, units), bindings)) => {
+                let name = QString::from(units.map_or("", SizeUnits::name));
+                if &name != self.size_units() {
+                    self.as_mut().rust_mut().size_units = name;
+                    self.as_mut().size_units_changed();
+                }
                 if let Some(json) = bindings {
                     self.as_mut().rust_mut().bindings_json = QString::from(&json);
                     self.as_mut().bindings_json_changed();
@@ -397,6 +419,12 @@ fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
         let Some(table) = view.as_table_like() else {
             return Err(Failure::new("invalid", "view must be a TOML table"));
         };
+        if table
+            .get("size_units")
+            .is_some_and(|item| item.as_str().and_then(SizeUnits::parse).is_none())
+        {
+            return Err(Failure::new("invalid", "view.size_units must be si, iec or bytes"));
+        }
         if table.get("single_click_open").is_some_and(|item| item.as_bool().is_none()) {
             return Err(Failure::new("invalid", "view.single_click_open must be a boolean"));
         }
@@ -437,15 +465,41 @@ fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
 }
 
 #[cfg(test)]
-fn load_policies(path: &Path) -> Result<(bool, bool, i32), Failure> {
+fn load_policies(path: &Path) -> Result<Policies, Failure> {
     load_config(path).map(|config| config.0)
 }
 
-type LoadedConfig = ((bool, bool, i32), Option<String>);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SizeUnits {
+    Si,
+    Iec,
+    Bytes,
+}
+
+impl SizeUnits {
+    fn parse(name: &str) -> Option<Self> {
+        match name {
+            "si" => Some(Self::Si),
+            "iec" => Some(Self::Iec),
+            "bytes" => Some(Self::Bytes),
+            _ => None,
+        }
+    }
+    fn name(self) -> &'static str {
+        match self {
+            Self::Si => "si",
+            Self::Iec => "iec",
+            Self::Bytes => "bytes",
+        }
+    }
+}
+
+type Policies = (bool, bool, i32, Option<SizeUnits>);
+type LoadedConfig = (Policies, Option<String>);
 
 fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
     let Some(bytes) = read(path)? else {
-        return Ok(((false, true, 1200), Some("{}".into())));
+        return Ok(((false, true, 1200, None), Some("{}".into())));
     };
     let document = decode(&bytes).map_err(|error| {
         if error.code == "version" {
@@ -481,7 +535,7 @@ fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
     Ok((policies(&document), Some(serde_json::Value::Object(map).to_string())))
 }
 
-fn policies(document: &DocumentMut) -> (bool, bool, i32) {
+fn policies(document: &DocumentMut) -> Policies {
     (
         document
             .get("view")
@@ -499,6 +553,11 @@ fn policies(document: &DocumentMut) -> (bool, bool, i32) {
             .and_then(toml_edit::Item::as_integer)
             .and_then(|n| i32::try_from(n).ok())
             .unwrap_or(1200),
+        document
+            .get("view")
+            .and_then(|view| view.get("size_units"))
+            .and_then(toml_edit::Item::as_str)
+            .and_then(SizeUnits::parse),
     )
 }
 
@@ -550,7 +609,7 @@ fn save(path: &Path, enabled: bool) -> Result<(), Failure> {
 
 // One read-modify-write queue for all config producers, including rename presets.
 static CONFIG_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
-fn save_setting(path: &Path, change: Change) -> Result<(bool, bool, i32), Failure> {
+fn save_setting(path: &Path, change: Change) -> Result<Policies, Failure> {
     let _guard = CONFIG_WRITES
         .lock()
         .map_err(|_| Failure::new("write", "configuration queue unavailable"))?;
@@ -724,17 +783,17 @@ mod tests {
                 ..ViewState::default()
             },
         );
-        assert!(remember_zoom(&mut store, &a, 48));
-        assert!(!remember_zoom(&mut store, &a, 48));
+        assert!(remember_zoom(&mut store, &a, 48), "zoom 48 not recorded for first folder");
+        assert!(!remember_zoom(&mut store, &a, 48), "identical zoom caused redundant write");
         let restored = store.resolve(&a);
         assert_eq!(restored.column_widths[0], 300);
-        assert!(restored.sort_descending);
+        assert!(restored.sort_descending, "zoom change discarded descending order");
         assert_eq!(store.resolve(&child).zoom, 48);
         assert_eq!(store.resolve(&b).zoom, 0);
-        assert!(remember_zoom(&mut store, &child, 32));
+        assert!(remember_zoom(&mut store, &child, 32), "child override 32 not recorded");
         assert_eq!(store.resolve(&a).zoom, 48);
         assert_eq!(store.resolve(&child).zoom, 32);
-        assert!(remember_zoom(&mut store, &b, 16));
+        assert!(remember_zoom(&mut store, &b, 16), "second folder zoom 16 not recorded");
         assert_eq!(store.len(), 2);
         assert_eq!(store.resolve(&child).zoom, 32);
     }
@@ -743,8 +802,14 @@ mod tests {
     fn rename_selection_defaults_and_shared_writes_preserve_other_policy() -> TestResult {
         let root = tempfile::tempdir()?;
         let path = root.path().join("config.toml");
-        assert!(PreferencesModelRust::default().rename_select_basename_only);
-        assert_eq!(load_policies(&path).map_err(|failure| failure.details)?, (false, true, 1200));
+        assert!(
+            PreferencesModelRust::default().rename_select_basename_only,
+            "basename selection default disabled"
+        );
+        assert_eq!(
+            load_policies(&path).map_err(|failure| failure.details)?,
+            (false, true, 1200, None)
+        );
         fs::write(
             &path,
             "version = 1\n[view]\nsingle_click_open = true\n[interaction]\nrename_select_basename_only = true # selection\nfuture_option = 42\n",
@@ -752,19 +817,53 @@ mod tests {
         assert_eq!(
             save_setting(&path, Change::RenameSelection(false))
                 .map_err(|failure| failure.details)?,
-            (true, false, 1200)
+            (true, false, 1200, None)
         );
-        assert_eq!(load_policies(&path).map_err(|failure| failure.details)?, (true, false, 1200));
+        assert_eq!(
+            load_policies(&path).map_err(|failure| failure.details)?,
+            (true, false, 1200, None)
+        );
         save(&path, false).map_err(|failure| failure.details)?;
-        assert_eq!(load_policies(&path).map_err(|failure| failure.details)?, (false, false, 1200));
+        assert_eq!(
+            load_policies(&path).map_err(|failure| failure.details)?,
+            (false, false, 1200, None)
+        );
         let text = fs::read_to_string(&path)?;
-        assert!(text.contains("# selection"));
-        assert!(text.contains("future_option = 42"));
+        assert!(text.contains("# selection"), "rename policy write lost selection comment");
+        assert!(text.contains("future_option = 42"), "rename policy write removed future_option");
         for invalid in [
             "version = 1\ninteraction = false\n",
             "version = 1\n[interaction]\nrename_select_basename_only = 'false'\n",
         ] {
-            assert!(decode(invalid.as_bytes()).is_err());
+            assert!(
+                decode(invalid.as_bytes()).is_err(),
+                "invalid preference accepted: {invalid:?}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn size_policy_roundtrips_and_survives_other_edits() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("config.toml");
+        fs::write(&path, "version=1\n[view]\nsize_units='si' # unit\nkeep=7\n")?;
+        for unit in [SizeUnits::Bytes, SizeUnits::Iec, SizeUnits::Si] {
+            save_setting(&path, Change::SizeUnits(unit)).map_err(|e| e.details)?;
+            save(&path, true).map_err(|e| e.details)?;
+            assert_eq!(
+                load_policies(&path).map_err(|e| e.details)?,
+                (true, true, 1200, Some(unit))
+            );
+            let text = fs::read_to_string(&path)?;
+            assert!(
+                text.contains("# unit") && text.contains("keep=7"),
+                "unit {unit:?} lost adjacent settings: {text}"
+            );
+        }
+        for bad in ["12", "'unknown'", "false"] {
+            let config = format!("version=1\n[view]\nsize_units={bad}");
+            assert!(decode(config.as_bytes()).is_err(), "accepted invalid view.size_units={bad}");
         }
         Ok(())
     }
@@ -778,15 +877,21 @@ mod tests {
             "# keep this comment\nversion = 1\n[view]\nzoom = 48\nsingle_click_open = false # click policy\n[future]\noption = 'untouched'\n",
         )?;
         save(&path, true).map_err(|failure| failure.details)?;
-        assert!(load(&path).map_err(|failure| failure.details)?);
+        assert!(
+            load(&path).map_err(|failure| failure.details)?,
+            "enabled click policy did not reload"
+        );
         let text = fs::read_to_string(&path)?;
-        assert!(text.contains("# keep this comment"));
-        assert!(text.contains("# click policy"));
+        assert!(text.contains("# keep this comment"), "saving policy removed unrelated comment");
+        assert!(text.contains("# click policy"), "saving policy lost click comment");
         let document = text.parse::<DocumentMut>()?;
         assert_eq!(document["view"]["zoom"].as_integer(), Some(48));
         assert_eq!(document["future"]["option"].as_str(), Some("untouched"));
         save(&path, false).map_err(|failure| failure.details)?;
-        assert!(!load(&path).map_err(|failure| failure.details)?);
+        assert!(
+            !load(&path).map_err(|failure| failure.details)?,
+            "disabled click policy reloaded as enabled"
+        );
         Ok(())
     }
 
@@ -801,17 +906,20 @@ mod tests {
             let path = root.path().join("config.toml");
             fs::write(&path, invalid)?;
             fs::write(root.path().join("config.toml.bak"), b"older backup")?;
-            assert!(load(&path).is_err());
+            assert!(load(&path).is_err(), "damaged config accepted before repair");
             assert_eq!(fs::read(&path)?, invalid, "reading must not mutate the config");
             if invalid.starts_with(b"version = 9") {
                 assert_eq!(fs::read(root.path().join("config.toml.bak.1"))?, invalid);
-                assert!(load(&path).is_err());
+                assert!(load(&path).is_err(), "damaged config unexpectedly readable during backup");
                 hics_fm_test_fs::assert_absent!(root.path().join("config.toml.bak.2"));
             }
             save(&path, true).map_err(|failure| failure.details)?;
             assert_eq!(fs::read(root.path().join("config.toml.bak"))?, b"older backup");
             assert_eq!(fs::read(root.path().join("config.toml.bak.1"))?, invalid);
-            assert!(load(&path).map_err(|failure| failure.details)?);
+            assert!(
+                load(&path).map_err(|failure| failure.details)?,
+                "repaired config did not restore enabled policy"
+            );
         }
         Ok(())
     }
@@ -839,7 +947,10 @@ mod tests {
         fs::write(&regular, "version = 1\n[view]\nsingle_click_open = true\n")?;
         let link = root.path().join("linked.toml");
         symlink(&regular, &link)?;
-        assert!(load(&link).map_err(|failure| failure.details)?);
+        assert!(
+            load(&link).map_err(|failure| failure.details)?,
+            "valid policy inaccessible via {link:?}"
+        );
         Ok(())
     }
 
@@ -851,7 +962,10 @@ mod tests {
         let original = format!("{prefix}{}\n", "x".repeat(1024 * 1024 - prefix.len() - 1));
         assert_eq!(original.len() as u64, MAX_CONFIG_BYTES);
         fs::write(&path, &original)?;
-        assert!(load(&path).map_err(|failure| failure.details)?);
+        assert!(
+            load(&path).map_err(|failure| failure.details)?,
+            "initial enabled policy missing near size cap"
+        );
         save(&path, true).map_err(|failure| failure.details)?;
         assert_eq!(fs::read(&path)?, original.as_bytes());
         let failure = save(&path, false).err().ok_or("oversized update was accepted")?;
@@ -861,7 +975,10 @@ mod tests {
             original.as_bytes(),
             "rejected growth must leave the exact original bytes intact"
         );
-        assert!(load(&path).map_err(|failure| failure.details)?);
+        assert!(
+            load(&path).map_err(|failure| failure.details)?,
+            "rejected growth changed saved policy"
+        );
         Ok(())
     }
 
@@ -869,20 +986,26 @@ mod tests {
     fn failed_io_does_not_report_a_saved_policy_or_replace_original_bytes() -> TestResult {
         let root = tempfile::tempdir()?;
         let path = root.path().join("config.toml");
-        assert!(!load(&path).map_err(|failure| failure.details)?);
+        assert!(
+            !load(&path).map_err(|failure| failure.details)?,
+            "failed write enabled preference"
+        );
         fs::create_dir(&path)?;
-        assert!(write_atomic(&path, b"version = 1\n").is_err());
+        assert!(
+            write_atomic(&path, b"version = 1\n").is_err(),
+            "atomic write unexpectedly succeeded on invalid target"
+        );
         assert_eq!(
             fs::read_dir(root.path())?.count(),
             1,
             "failed rename cleans only its own temporary file"
         );
-        assert!(save(&path, true).is_err());
-        assert!(path.is_dir());
+        assert!(save(&path, true).is_err(), "saving over directory returned success");
+        assert!(path.is_dir(), "save replaced directory {path:?}");
         fs::remove_dir(&path)?;
         let too_large = vec![b'#'; 1024 * 1024 + 1];
         fs::write(&path, &too_large)?;
-        assert!(save(&path, true).is_err());
+        assert!(save(&path, true).is_err(), "unwritable config reported success");
         assert_eq!(fs::read(&path)?, too_large);
         Ok(())
     }

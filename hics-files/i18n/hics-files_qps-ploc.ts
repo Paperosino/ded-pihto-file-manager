@@ -1668,6 +1668,22 @@
             <translation>Ĥíĉš Fíĺéš: Ṽíéŵ: %1··</translation>
         </message>
         <message>
+            <source>Exact bytes</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋáĉţ ƀýţéš···</translation>
+        </message>
+        <message>
+            <source>Binary (IEC)</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓíńáŕý (ÍÉĈ)····</translation>
+        </message>
+        <message>
+            <source>Decimal (SI)</source>
+            <translation>Ĥíĉš Fíĺéš: Đéĉímáĺ (ŠÍ)····</translation>
+        </message>
+        <message>
+            <source>File size units</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé šížé úńíţš·····</translation>
+        </message>
+        <message>
             <source>View options</source>
             <translation>Ĥíĉš Fíĺéš: Ṽíéŵ óṕţíóńš····</translation>
         </message>

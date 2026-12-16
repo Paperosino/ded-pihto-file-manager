@@ -1647,6 +1647,22 @@
             <translation>View: %1</translation>
         </message>
         <message>
+            <source>Exact bytes</source>
+            <translation>Exact bytes</translation>
+        </message>
+        <message>
+            <source>Binary (IEC)</source>
+            <translation>Binary (IEC)</translation>
+        </message>
+        <message>
+            <source>Decimal (SI)</source>
+            <translation>Decimal (SI)</translation>
+        </message>
+        <message>
+            <source>File size units</source>
+            <translation>File size units</translation>
+        </message>
+        <message>
             <source>View options</source>
             <translation>View options</translation>
         </message>

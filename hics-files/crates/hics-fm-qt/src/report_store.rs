@@ -263,7 +263,7 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let root = tempfile::tempdir()?;
         let directory = root.path().join("reports");
-        assert!(load(&directory)?.is_none());
+        assert!(load(&directory)?.is_none(), "empty report store returned an archive");
         let report = valid_report();
         let saved = save(&report, &directory)?;
         let loaded = load(&directory)?.ok_or("missing")?;
@@ -272,7 +272,7 @@ mod tests {
         let summary: Value = serde_json::from_str(&loaded.summary)?;
         assert_eq!(summary["total"], 3);
         assert_eq!(summary["warnings"], 1);
-        assert!(summary.get("rows").is_none());
+        assert!(summary.get("rows").is_none(), "summary leaked detailed rows");
         Ok(())
     }
     #[test]
@@ -282,11 +282,14 @@ mod tests {
             let mut report = valid_report();
             report["summary"]["error"] = json!(text);
             let encoded = validate(&report)?;
-            assert!(encoded.len() < 30 * 1024);
+            assert!(encoded.len() < 30 * 1024, "summary exceeded 30 KiB: {} bytes", encoded.len());
             let summary: Value = serde_json::from_str(&encoded)?;
             assert_eq!(summary["errorTruncated"], true);
             let visible = summary["error"].as_str().ok_or("error")?;
-            assert!(visible.starts_with(&text.chars().take(4096).collect::<String>()));
+            assert!(
+                visible.starts_with(&text.chars().take(4096).collect::<String>()),
+                "summary lost first 4096 characters"
+            );
             assert_eq!(
                 visible,
                 crate::model::message(
@@ -334,7 +337,7 @@ mod tests {
         }
         let saved = save(&valid_report(), &directory)?;
         fs::write(&saved.path, b"{broken")?;
-        assert!(load(&directory).is_err());
+        assert!(load(&directory).is_err(), "damaged report accepted");
         assert_eq!(fs::read(saved.path)?, b"{broken");
         Ok(())
     }
@@ -345,19 +348,19 @@ mod tests {
         let directory = root.path().join("reports");
         let saved = save(&valid_report(), &directory)?;
         fs::set_permissions(&saved.path, fs::Permissions::from_mode(0o644))?;
-        assert!(load(&directory).is_err());
+        assert!(load(&directory).is_err(), "read report file with unsafe mode 0644");
         fs::set_permissions(&saved.path, fs::Permissions::from_mode(0o600))?;
         fs::set_permissions(&directory, fs::Permissions::from_mode(0o755))?;
-        assert!(load(&directory).is_err());
+        assert!(load(&directory).is_err(), "read report inside directory with unsafe mode 0755");
         fs::set_permissions(&directory, fs::Permissions::from_mode(0o700))?;
         let linked_dir = root.path().join("link");
         std::os::unix::fs::symlink(&directory, &linked_dir)?;
-        assert!(load(&linked_dir).is_err());
+        assert!(load(&linked_dir).is_err(), "linked report directory followed");
         fs::remove_file(&saved.path)?;
         let sentinel = root.path().join("sentinel");
         fs::write(&sentinel, b"preserve")?;
         std::os::unix::fs::symlink(&sentinel, &saved.path)?;
-        assert!(load(&directory).is_err());
+        assert!(load(&directory).is_err(), "followed symlink at report path to {sentinel:?}");
         assert_eq!(fs::read(&sentinel)?, b"preserve");
         fs::remove_file(&saved.path)?;
         use std::os::unix::ffi::OsStrExt;
@@ -368,12 +371,12 @@ mod tests {
             rustix::fs::Mode::from_bits_retain(0o600),
         )
         .map_err(io::Error::from)?;
-        assert!(load(&directory).is_err());
+        assert!(load(&directory).is_err(), "report loader accepted FIFO");
         fs::remove_file(&saved.path)?;
         let oversized = File::create(&saved.path)?;
         oversized.set_permissions(fs::Permissions::from_mode(0o600))?;
         oversized.set_len(MAX_BYTES as u64 + 1)?;
-        assert!(load(&directory).is_err());
+        assert!(load(&directory).is_err(), "archived report over {MAX_BYTES} bytes accepted");
         assert_eq!(fs::metadata(saved.path)?.len(), MAX_BYTES as u64 + 1);
         Ok(())
     }
@@ -387,7 +390,10 @@ mod tests {
             .collect();
         let report = json!({"version":1,"results":results});
         let saved = save(&report, &directory)?;
-        assert!(saved.durability_warning.is_none());
+        assert!(
+            saved.durability_warning.is_none(),
+            "clean report save returned a durability warning"
+        );
         assert_eq!(serde_json::from_slice::<Value>(&fs::read(&saved.path)?)?, report);
         assert_eq!(fs::metadata(&saved.path)?.permissions().mode() & 0o777, 0o600);
         let sentinel = root.path().join("sentinel");
@@ -396,7 +402,10 @@ mod tests {
         std::os::unix::fs::symlink(&sentinel, &saved.path)?;
         save(&json!({"new":true}), &directory)?;
         assert_eq!(fs::read(sentinel)?, b"keep");
-        assert!(!fs::symlink_metadata(saved.path)?.file_type().is_symlink());
+        assert!(
+            !fs::symlink_metadata(saved.path)?.file_type().is_symlink(),
+            "saved report is still a symlink"
+        );
         assert_eq!(fs::read_dir(directory)?.count(), 1);
         Ok(())
     }
@@ -408,15 +417,15 @@ mod tests {
         let first = save(&json!({"old":true}), &directory)?;
         let before = fs::read(&first.path)?;
         let oversized = Value::String("x".repeat(MAX_BYTES));
-        assert!(save(&oversized, &directory).is_err());
+        assert!(save(&oversized, &directory).is_err(), "oversized report accepted for storage");
         assert_eq!(fs::read(&first.path)?, before);
         assert_eq!(fs::read_dir(&directory)?.count(), 1);
         fs::set_permissions(&directory, fs::Permissions::from_mode(0o755))?;
-        assert!(save(&json!(null), &directory).is_err());
+        assert!(save(&json!(null), &directory).is_err(), "null report accepted by unsafe store");
         fs::set_permissions(&directory, fs::Permissions::from_mode(0o700))?;
         let link = root.path().join("linked");
         std::os::unix::fs::symlink(&directory, &link)?;
-        assert!(save(&json!(null), &link).is_err());
+        assert!(save(&json!(null), &link).is_err(), "save followed symlink directory");
         assert_eq!(fs::read(first.path)?, before);
         Ok(())
     }

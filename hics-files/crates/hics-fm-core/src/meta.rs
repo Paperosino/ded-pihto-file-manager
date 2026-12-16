@@ -814,9 +814,9 @@ mod link_tests {
     /// A file with one name carries no badge; two names do.
     #[test]
     fn only_a_multiply_linked_file_is_badged() {
-        assert!(!has_other_links(Some(1), false));
-        assert!(has_other_links(Some(2), false));
-        assert!(has_other_links(Some(17), false));
+        assert!(!has_other_links(Some(1), false), "single-link file gained a link badge");
+        assert!(has_other_links(Some(2), false), "two-link file lost link badge");
+        assert!(has_other_links(Some(17), false), "17-link file lost link badge");
         assert_eq!(link_badge(Some(2), false), Some("2".to_owned()));
         assert_eq!(link_badge(Some(1), false), None);
     }
@@ -825,15 +825,18 @@ mod link_tests {
     /// additional file names and must not produce a hard-link badge.
     #[test]
     fn a_directory_is_never_badged() {
-        assert!(!has_other_links(Some(2), true));
-        assert!(!has_other_links(Some(9), true));
+        assert!(
+            !has_other_links(Some(2), true),
+            "empty directory with nlink 2 gained a link badge"
+        );
+        assert!(!has_other_links(Some(9), true), "directory with nlink 9 gained a link badge");
         assert_eq!(link_badge(Some(4), true), None);
     }
 
     /// A backend that did not report the count must not produce a badge.
     #[test]
     fn an_unknown_count_is_not_a_badge() {
-        assert!(!has_other_links(None, false));
+        assert!(!has_other_links(None, false), "unknown link count produced badge");
         assert_eq!(link_badge(None, false), None);
     }
 
@@ -1035,8 +1038,8 @@ mod acl_tests {
     /// file and `ls -l` shows no marker for it.
     #[test]
     fn the_base_entries_alone_grant_nothing_new() {
-        assert!(!acl_grants_beyond_mode(&[0x01, 0x04, 0x20]));
-        assert!(!acl_grants_beyond_mode(&[]));
+        assert!(!acl_grants_beyond_mode(&[0x01, 0x04, 0x20]), "base ACL classified as extended");
+        assert!(!acl_grants_beyond_mode(&[]), "empty ACL classified as extended");
     }
 
     /// A named user, a named group, a mask or a default entry can each grant access the
@@ -1044,13 +1047,25 @@ mod acl_tests {
     #[test]
     fn any_other_entry_makes_the_acl_extended() {
         // named user (`getfacl` shows `user:nobody:r--`), which is the case the spec names.
-        assert!(acl_grants_beyond_mode(&[0x01, 0x02, 0x04, 0x20]));
+        assert!(
+            acl_grants_beyond_mode(&[0x01, 0x02, 0x04, 0x20]),
+            "named user missing from extended ACL decision"
+        );
         // named group.
-        assert!(acl_grants_beyond_mode(&[0x01, 0x04, 0x08, 0x20]));
+        assert!(
+            acl_grants_beyond_mode(&[0x01, 0x04, 0x08, 0x20]),
+            "named group missing from extended ACL decision"
+        );
         // mask only: the group class is no longer a plain mode triple.
-        assert!(acl_grants_beyond_mode(&[0x01, 0x04, 0x10, 0x20]));
+        assert!(
+            acl_grants_beyond_mode(&[0x01, 0x04, 0x10, 0x20]),
+            "mask ignored when classifying extended ACL"
+        );
         // default entries (a directory's default ACL) are not a mode projection at all.
-        assert!(acl_grants_beyond_mode(&[0x01, 0x04, 0x20, 0x1000]));
+        assert!(
+            acl_grants_beyond_mode(&[0x01, 0x04, 0x20, 0x1000]),
+            "unknown ACL tag 0x1000 classified as basic"
+        );
     }
 
     /// A named entry the mask strips to nothing grants nothing: the kernel applies the

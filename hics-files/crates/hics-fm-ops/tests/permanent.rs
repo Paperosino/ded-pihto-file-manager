@@ -29,7 +29,10 @@ async fn unlink_never_becomes_an_inverse_even_after_reopening() -> Test {
     let engine =
         OperationEngine::open(path.clone(), Arc::new(LocalBackend), Limits::default()).await?;
     let op = engine.execute(capture(&leaf).await?, cx()).await?.op;
-    assert!(!leaf.try_exists()?, "unlink committed but the symlink at {leaf:?} still exists");
+    hics_fm_test_fs::assert_absent!(
+        leaf,
+        "unlink committed but the symlink at {leaf:?} still exists"
+    );
     assert_eq!(fs::read(&file)?, b"retained");
     assert_eq!(engine.latest_undo().await?, None);
     drop(engine);
@@ -192,8 +195,12 @@ async fn purge_requires_the_original_pair_and_never_follows_a_nested_link() -> T
     fs::remove_dir(&object)?;
     fs::rename(&saved, &object)?;
     let op = engine.execute(request, cx()).await?.op;
-    assert!(
-        !object.try_exists()? && !info.try_exists()?,
+    hics_fm_test_fs::assert_absent!(
+        object,
+        "purge committed but object {object:?} or sidecar {info:?} remains"
+    );
+    hics_fm_test_fs::assert_absent!(
+        info,
         "purge committed but object {object:?} or sidecar {info:?} remains"
     );
     assert_eq!(fs::read(&outside)?, b"survivor");
@@ -205,8 +212,12 @@ async fn purge_requires_the_original_pair_and_never_follows_a_nested_link() -> T
         engine.undo_move(op, cx()).await.is_err(),
         "purge {op:?} unexpectedly supplied an inverse"
     );
-    assert!(
-        !object.try_exists()? && !info.try_exists()?,
+    hics_fm_test_fs::assert_absent!(
+        object,
+        "refused inverse of purge {op:?} recreated the trash pair"
+    );
+    hics_fm_test_fs::assert_absent!(
+        info,
         "refused inverse of purge {op:?} recreated the trash pair"
     );
     Ok(())
@@ -231,7 +242,7 @@ async fn trash_undo_verifies_both_names_across_restart() -> Test {
             return Err("capture".into());
         };
         let receipt = engine.execute(Mutation::Trash { source, expected }, cx()).await?;
-        assert!(!file.try_exists()?, "trash of {body:?} left the original at {file:?}");
+        hics_fm_test_fs::assert_absent!(file, "trash of {body:?} left the original at {file:?}");
         receipts.push(receipt);
     }
     assert_ne!(receipts[0].target, receipts[1].target);
@@ -266,17 +277,22 @@ async fn trash_undo_verifies_both_names_across_restart() -> Test {
         fs::rename(path, &saved)?;
         fs::copy(&saved, path)?;
         assert!(engine.undo_move(id, cx()).await.is_err(), "accepted replacement {path:?}");
+        hics_fm_test_fs::assert_absent!(file, "refused swap of {path:?} published {file:?}");
         assert!(
-            !file.try_exists()? && path.try_exists()?,
-            "refused swap of {path:?} changed source or published {file:?}"
+            path.symlink_metadata()?.is_file(),
+            "replacement at {path:?} lost regular file type"
         );
         fs::rename(saved, path)?;
     }
     let (restored, from) = engine.undo_move(id, cx()).await?;
     assert_eq!(from, receipts[1].target);
     assert_eq!(fs::read(&file)?, b"second");
-    assert!(
-        !pair.info_path.try_exists()? && !pair.object_path.try_exists()?,
+    hics_fm_test_fs::assert_absent!(
+        pair.info_path,
+        "Undo {id:?} restored the file but left a trash pair for {file:?}"
+    );
+    hics_fm_test_fs::assert_absent!(
+        pair.object_path,
         "Undo {id:?} restored the file but left a trash pair for {file:?}"
     );
     assert_eq!(engine.latest_undo().await?, None);

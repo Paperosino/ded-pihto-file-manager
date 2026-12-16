@@ -682,7 +682,7 @@ mod tests {
                 ..Default::default()
             },
         )?;
-        assert!(!p.can_apply);
+        assert!(!p.can_apply, "overlong generated name can be applied");
         assert_eq!(p.rows[1].verdict, BatchVerdict::Error);
         Ok(())
     }
@@ -700,7 +700,7 @@ mod tests {
                 &spec,
                 &[(b"parent-key".to_vec(), b"ezh.txt".to_vec())],
             )?;
-            assert!(plan.can_apply);
+            assert!(plan.can_apply, "reserved transliteration suffix failed to resolve conflict");
             for (row, want) in
                 plan.rows.iter().zip(["ezh_3.txt", "ezh_4.txt", "ezh_2.txt", "ezh_2_2.txt"])
             {
@@ -709,7 +709,10 @@ mod tests {
         }
         for source in [b"\xff.txt".as_slice(), "ьъ.txt".as_bytes()] {
             let p = preview(&[source], spec.clone())?;
-            assert!(!p.can_apply && p.rows[0].new.is_none() && p.rows[0].error.is_some());
+            assert!(
+                !p.can_apply && p.rows[0].new.is_none() && p.rows[0].error.is_some(),
+                "invalid transliteration lacks row error or allows apply"
+            );
         }
         Ok(())
     }
@@ -837,7 +840,7 @@ mod tests {
                 ..Default::default()
             },
         )?;
-        assert!(!p.can_apply);
+        assert!(!p.can_apply, "invalid byte-scope plan accepted");
         assert_eq!(p.rows[0].verdict, BatchVerdict::Error);
         Ok(())
     }
@@ -875,7 +878,8 @@ mod tests {
                 },
                 &[]
             )
-            .is_err()
+            .is_err(),
+            "invalid regex accepted"
         );
         Ok(())
     }
@@ -890,7 +894,7 @@ mod tests {
             },
         )?;
         assert_eq!(p.rows[1].verdict, BatchVerdict::Error);
-        assert!(!p.can_apply);
+        assert!(!p.can_apply, "sequence overflow or empty output allowed");
         for pattern in ["", "{bad}", "{", "}", "/"] {
             let p = preview(
                 &[b"a"],
@@ -927,7 +931,7 @@ mod tests {
         assert_eq!(new(&p.rows[1])?, b"ezhik_2");
         assert_eq!(new(&p.rows[2])?, b"shchuka");
         assert_eq!(p.rows[3].verdict, BatchVerdict::Error);
-        assert!(!p.can_apply);
+        assert!(!p.can_apply, "unsafe transliteration allowed");
         Ok(())
     }
     #[test]
@@ -944,7 +948,7 @@ mod tests {
         };
         let p = preview_batch_rename(&items, &spec, &occupied)?;
         assert_eq!(p.unchanged, 2);
-        assert!(p.conflicts.is_empty());
+        assert!(p.conflicts.is_empty(), "cycle within selection falsely conflicts");
         // Reverse numbering swaps selected names; occupied source names are released together.
         let p = preview_batch_rename(
             &[item(b"1")?, item(b"2")?],
@@ -955,7 +959,7 @@ mod tests {
             },
             &[],
         )?;
-        assert!(p.can_apply);
+        assert!(p.can_apply, "valid permutation blocked");
         assert_eq!(new(&p.rows[0])?, b"2");
         assert_eq!(new(&p.rows[1])?, b"1");
         let occupied = vec![(b"parent-key".to_vec(), b"3".to_vec())];
@@ -966,8 +970,11 @@ mod tests {
             ..Default::default()
         };
         let p = preview_batch_rename(&[item(b"1")?, item(b"2")?], &spec, &occupied)?;
-        assert!(p.rows.iter().all(|r| r.verdict == BatchVerdict::Excluded));
-        assert!(!p.can_apply);
+        assert!(
+            p.rows.iter().all(|r| r.verdict == BatchVerdict::Excluded),
+            "excluded rows still affect rename plan"
+        );
+        assert!(!p.can_apply, "exclusion fixed point left plan applicable");
         let p = preview(
             &[b"a.txt", b"b.txt"],
             BatchRenameSpec {
@@ -978,11 +985,11 @@ mod tests {
         )?;
         assert_eq!(new(&p.rows[0])?, b"x.txt");
         assert_eq!(new(&p.rows[1])?, b"x (2).txt");
-        assert!(p.can_apply);
+        assert!(p.can_apply, "resolved suffix plan blocked");
         let p =
             preview(&[b"a", b"b"], BatchRenameSpec { pattern: "x".into(), ..Default::default() })?;
         assert_eq!(p.conflicts, vec![0, 1]);
-        assert!(!p.can_apply);
+        assert!(!p.can_apply, "occupied name admitted without resolution");
         Ok(())
     }
 }

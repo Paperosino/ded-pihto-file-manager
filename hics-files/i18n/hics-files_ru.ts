@@ -1668,6 +1668,22 @@
             <translation>Вид: %1</translation>
         </message>
         <message>
+            <source>Exact bytes</source>
+            <translation>Точно в байтах</translation>
+        </message>
+        <message>
+            <source>Binary (IEC)</source>
+            <translation>Двоичные (IEC)</translation>
+        </message>
+        <message>
+            <source>Decimal (SI)</source>
+            <translation>Десятичные (SI)</translation>
+        </message>
+        <message>
+            <source>File size units</source>
+            <translation>Единицы размера</translation>
+        </message>
+        <message>
             <source>View options</source>
             <translation>Параметры вида</translation>
         </message>

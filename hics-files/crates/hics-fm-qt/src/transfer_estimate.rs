@@ -150,12 +150,16 @@ mod tests {
         );
         let at_two = estimator.observe(data(1, 1000, 10000), t + Duration::from_secs(2));
         close(at_two.speed_bps, 1000.0 * (-1.0_f64 / 3.0).exp());
-        assert!(at_two.eta_seconds.is_some());
+        assert!(at_two.eta_seconds.is_some(), "two-second estimate missing ETA");
         let stalled = estimator.observe(data(1, 1000, 10000), t + Duration::from_secs(4));
         assert_eq!(stalled, Estimate { stalled: true, ..Estimate::default() });
         let resumed = estimator.observe(data(1, 1100, 10000), t + Duration::from_millis(4100));
-        assert!(!resumed.stalled);
-        assert!(resumed.speed_bps.is_some_and(|n| n > 0.0 && n < 1000.0));
+        assert!(!resumed.stalled, "resumed transfer still stalled");
+        assert!(
+            resumed.speed_bps.is_some_and(|n| n > 0.0 && n < 1000.0),
+            "resumed speed outside (0,1000): {:?}",
+            resumed.speed_bps
+        );
     }
     #[test]
     fn eta_requires_both_age_and_five_percent_and_excludes_finalization() {
@@ -163,26 +167,31 @@ mod tests {
         let t = Instant::now();
         estimator.observe(data(1, 0, 1000), t);
         assert!(
-            estimator.observe(data(1, 49, 1000), t + Duration::from_secs(1)).eta_seconds.is_none()
+            estimator.observe(data(1, 49, 1000), t + Duration::from_secs(1)).eta_seconds.is_none(),
+            "ETA appeared before warmup"
         );
         assert!(
-            estimator.observe(data(1, 49, 1000), t + Duration::from_secs(2)).eta_seconds.is_none()
+            estimator.observe(data(1, 49, 1000), t + Duration::from_secs(2)).eta_seconds.is_none(),
+            "ETA appeared below five percent"
         );
         assert!(
             estimator
                 .observe(data(1, 50, 1000), t + Duration::from_millis(2100))
                 .eta_seconds
-                .is_some()
+                .is_some(),
+            "ETA missing after both thresholds"
         );
         let mut finalizing = data(1, 1000, 1000);
         finalizing.stage = CopyStage::Finalizing;
         assert_eq!(estimator.observe(finalizing, t + Duration::from_secs(3)), Estimate::default());
         estimator.observe(data(2, 0, 1000), t + Duration::from_secs(4));
         assert!(
-            estimator.observe(data(2, 500, 1000), t + Duration::from_secs(5)).eta_seconds.is_none()
+            estimator.observe(data(2, 500, 1000), t + Duration::from_secs(5)).eta_seconds.is_none(),
+            "finalization still exposes ETA"
         );
         assert!(
-            estimator.observe(data(2, 750, 1000), t + Duration::from_secs(6)).eta_seconds.is_some()
+            estimator.observe(data(2, 750, 1000), t + Duration::from_secs(6)).eta_seconds.is_some(),
+            "active transfer did not regain ETA"
         );
     }
     #[test]
@@ -191,7 +200,8 @@ mod tests {
         let t = Instant::now();
         estimator.observe(data(1, 0, 1000), t);
         assert!(
-            estimator.observe(data(1, 100, 1000), t + Duration::from_secs(1)).speed_bps.is_some()
+            estimator.observe(data(1, 100, 1000), t + Duration::from_secs(1)).speed_bps.is_some(),
+            "second sample has no speed"
         );
         for (sample, seconds) in [
             (data(2, 200, 1000), 2),
@@ -241,14 +251,18 @@ mod tests {
         estimator.observe(data(2, 0, u64::MAX), t + Duration::from_secs(3));
         estimator.observe(data(2, 1, u64::MAX), t + Duration::from_secs(4));
         let huge = estimator.observe(data(2, u64::MAX / 20, u64::MAX), t + Duration::from_secs(5));
-        assert!(huge.speed_bps.is_some_and(f64::is_finite));
-        assert!(huge.eta_seconds.is_none()); // Just under 5%, integer comparison must not round up.
+        assert!(
+            huge.speed_bps.is_some_and(f64::is_finite),
+            "large delta yielded invalid speed: {:?}",
+            huge.speed_bps
+        );
+        assert!(huge.eta_seconds.is_none(), "huge transfer displayed unbounded ETA"); // Just under 5%, integer comparison must not round up.
         let baseline = u64::MAX / 20 + 1;
         estimator.observe(data(3, baseline, u64::MAX), t + Duration::from_secs(6));
         estimator.observe(data(3, baseline + 1, u64::MAX), t + Duration::from_secs(7));
         let too_long =
             estimator.observe(data(3, baseline + 2, u64::MAX), t + Duration::from_secs(8));
         close(too_long.speed_bps, 1.0);
-        assert!(too_long.eta_seconds.is_none());
+        assert!(too_long.eta_seconds.is_none(), "ETA beyond representable horizon displayed");
     }
 }

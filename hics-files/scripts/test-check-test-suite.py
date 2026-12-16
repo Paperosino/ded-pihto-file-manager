@@ -308,10 +308,18 @@ assert!(false, r#"message with a comma, and brackets )"#);
         self.assertTrue(audit.model_access_problems(body, "int count() const;", ""))
         self.assertTrue(audit.model_access_problems(body, header, "QSortFilterProxyModel proxy;"))
 
-    def test_diagnostics_cannot_be_traded_between_files(self):
-        problems = audit.assertion_regressions({"a": 0, "b": 2, "c": 1}, {"a": 3, "b": 1})
-        self.assertEqual([p.split(":")[0] for p in problems], ["b", "c"])
-        self.assertEqual(audit.assertion_regressions({"a": 2}, {"a": 3}), [])
+    def test_assertions_require_nonblank_context_and_handle_raw_byte_literals(self):
+        fixture = r'''assert!(ok, "");
+assert!(ok, "   ");
+assert!(ok, r#""#);
+assert!(parse(br#"{"uri":"file:///a","v":1}"#).is_err(), "unexpected valid JSON");
+assert!(parse(br#"{"uri":"file:///a","v":1}"#).is_err());
+assert!(call::<A, S>());
+assert!(!path.try_exists()?, "gone");
+assert!(matches!(path.try_exists(), Ok(false)), "gone");
+'''
+        self.assertEqual(list(audit.bare_assertions(fixture)), [1, 2, 3, 5, 6])
+        self.assertEqual(list(audit.ambiguous_absence(fixture)), [7, 8])
 
     def test_first_failed_invariant_survives_large_output(self):
         log = ("failures:\n\n---- undo stdout ----\nexpected original, got replacement\n"
@@ -322,6 +330,20 @@ assert!(false, r#"message with a comma, and brackets )"#);
         for marker in ["expected original", "expected 12 bytes", "final summary"]:
             self.assertIn(marker, output)
         self.assertLess(len(output), 12000)
+
+    def test_verbose_fixture_cannot_hide_a_late_assertion(self):
+        diagnostic = ("thread 'unlink' panicked at case.rs:5:7:\n"
+                      "assertion failed: undo left dangling link at fixture/link\n"
+                      "  left: Ok(Symlink)\n right: Err(NotFound)")
+        log = ("failures:\n---- unlink stdout ----\nseed=7\n" + "x" * 9000 + "\n"
+               + diagnostic + "\n---- copy stdout ----\n" + "y" * 9000
+               + "\nError: expected 12 bytes, got 3\nfailures:\n" + "z" * 3000)
+        excerpt = audit.failure_excerpt(log)
+        for expected in ["seed=7", diagnostic, "Error: expected 12 bytes, got 3"]:
+            self.assertIn(expected, excerpt)
+        self.assertLess(len(excerpt), 11000)
+        interrupted = "failures:\n---- unlink stdout ----\n" + "x" * 8000 + "\n" + diagnostic + "\n" + "y" * 4000
+        self.assertIn(diagnostic, audit.failure_excerpt(interrupted))
 
     def test_prebuild_failure_stops_before_tests(self):
         measured, run, output = self.measure([subprocess.CompletedProcess([], 101, "", "compile failed")])

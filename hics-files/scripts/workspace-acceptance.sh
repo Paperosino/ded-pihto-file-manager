@@ -45,7 +45,10 @@ if [[ "${GITHUB_EVENT_NAME:-local}" == schedule ]]; then
   cargo test --offline --locked -p hics-fm-vfs --test task_lifetime -- --nocapture
 fi
 out=$(mktemp -d "$TMPDIR/file-locales.XXXXXXXX")
-trap 'rm -rf -- "$out"' EXIT
+prefs=$(mktemp -d /var/tmp/dpfm/units.XXXXXXXX)
+trap 'rm -rf -- "$out" "$prefs"' EXIT
+python3 -B scripts/preferences-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$prefs/ru" --language ru
+python3 -B scripts/preferences-smoke.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$prefs/en" --language en --narrow
 bash scripts/test-file-locales.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out"
 bash scripts/test-model-publication.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out/model"
 bash scripts/test-localized-transfers.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$out/transfers"

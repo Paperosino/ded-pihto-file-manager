@@ -22,7 +22,7 @@ output.mkdir(mode=0o700)
 home = output/'home'
 home.mkdir()
 (home/'folder').mkdir()
-(home/'file2.txt').write_bytes(b'file two')
+(home/'file2.txt').write_bytes(b'x' * 1536)
 (home/'file10.txt').write_bytes(b'file ten')
 config = output/'config/hics-fm/config.toml'
 config.parent.mkdir(parents=True)
@@ -54,13 +54,18 @@ env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(output/'config'),
 env['LC_ALL'] = env['LANG']
 # No inherited scenario may bypass the product path or mutate this fixture unexpectedly.
 for key in list(env):
-    if key.startswith('HICS_FM_SMOKE_') or key in ('HICS_FM_SINGLE_CLICK_OPEN', 'HICS_FM_PSEUDOLOCALE'):
+    if key.startswith('HICS_FM_SMOKE_') or key in ('HICS_FM_PREF_UNIT', 'HICS_FM_SIZE_UNITS', 'HICS_FM_SINGLE_CLICK_OPEN', 'HICS_FM_PSEUDOLOCALE'):
         del env[key]
 result = dict(status='running', language=a.language, narrow=a.narrow, appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(), phases=[])
-def run(phase, expected, label=None, error=""):
+def run(phase, expected, label=None, error="", unit=""):
     label = label or phase
     frame = output/(label+'.png')
     environment = dict(env, HICS_FM_PREF_EXPECT_ERROR=error, HICS_FM_SMOKE_PREFERENCES=phase, HICS_FM_PREF_EXPECTED=str(int(expected)), HICS_FM_SMOKE_OUTPUT=str(frame))
+    if unit:
+        environment["HICS_FM_PREF_UNIT"] = unit
+        if phase == "read":
+            # A committed preference must override a conflicting process fallback.
+            environment["HICS_FM_SIZE_UNITS"] = "si" if unit == "bytes" else "bytes"
     if a.narrow:
         environment['HICS_FM_SMOKE_NARROW'] = '1'
     with (output/(label+'.log')).open('w') as log:
@@ -71,23 +76,34 @@ def run(phase, expected, label=None, error=""):
     assert completed.returncode == 0, (phase, completed.returncode, text[-3000:])
     assert 'PASS: preferences '+phase+' through real menu and shared split views' in text, text
     assert 'hics-fm-qml:' not in text and 'ReferenceError:' not in text and 'TypeError:' not in text, text
+    if unit:
+        assert 'PASS live size units in both panels' in text, text
     if error:
         assert 'hics preferences '+error+':' in text, text
-    assert frame.read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+    header = frame.read_bytes()[:8]
+    assert header == b'\x89PNG\r\n\x1a\n', f'{label} expected PNG frame, got {header!r}'
     result['phases'].append(dict(phase=label, returncode=0, frameSha256=hashlib.sha256(frame.read_bytes()).hexdigest()))
 try:
     run('write', False)
     document = tomllib.loads(config.read_text())
-    assert document['view']['single_click_open'] is True and document['future']['option'] == 'untouched'
-    assert '# preserve my comment' in config.read_text()
+    assert document['view']['single_click_open'] is True and document['future']['option'] == 'untouched', document
+    assert '# preserve my comment' in config.read_text(), 'saving click policy removed fixture comment'
     committed = config.read_bytes()
     run('read', True)
     assert config.read_bytes() == committed, 'read-only new process changed config'
     run('keyboard', True)
-    assert tomllib.loads(config.read_text())['view']['single_click_open'] is False
+    assert tomllib.loads(config.read_text())['view']['single_click_open'] is False, 'keyboard toggle did not disable single-click opening'
     run('read', False, 'read-after-keyboard')
+    for unit, phase in [('iec', 'write'), ('bytes', 'keyboard'), ('si', 'write')]:
+        run(phase, False, 'units-' + unit, unit=unit)
+        committed = config.read_bytes()
+        doc = tomllib.loads(committed.decode())
+        assert doc['view']['size_units'] == unit and doc['future']['option'] == 'untouched', doc
+        run('read', False, 'reload-' + unit, unit=unit)
+        assert config.read_bytes() == committed, f'reload modified {unit} policy'
     malformed = b'version = 999\n[view]\nsingle_click_open = true\n'
     for label, contents in [
+        ('size-invalid', b'version=1\n[view]\nsize_units="unknown"'),
         ('scroll-overflow', b'version=1\n[interaction]\nautoscroll_max_px_s=2001'),
         ('scroll-negative', b'version=1\n[interaction]\nautoscroll_max_px_s=-1'),
         ('syntax', b'version=1\n[view'),
@@ -96,13 +112,13 @@ try:
     ]:
         config.write_bytes(contents)
         run('read', False, label, 'invalid')
-        assert config.read_bytes() == contents
+        assert config.read_bytes() == contents, f"{label}: read-only startup rewrote invalid input"
     config.write_bytes(malformed)
     run('read', False, 'unsupported-version', 'version')
-    assert config.read_bytes() == config.with_suffix('.toml.bak').read_bytes() == malformed
+    assert config.read_bytes() == config.with_suffix('.toml.bak').read_bytes() == malformed, "unsupported config must survive in backup byte-for-byte"
     run('write', False, 'repair', 'version')
-    assert config.with_suffix('.toml.bak').read_bytes() == malformed
-    assert tomllib.loads(config.read_text())['view']['single_click_open'] is True
+    assert config.with_suffix('.toml.bak').read_bytes() == malformed, "unsupported config must survive in backup byte-for-byte"
+    assert tomllib.loads(config.read_text())['view']['single_click_open'] is True, 'explicit repair did not enable single-click opening'
     # Unreadable-as-TOML destination cannot be silently replaced by a save.
     config.unlink()
     config.mkdir()
@@ -110,8 +126,9 @@ try:
     assert before_failure <= {'config.toml', 'config.toml.bak', 'views.json'}, before_failure
     backup = config.with_suffix('.toml.bak').read_bytes()
     run('failure', False)
+    run('failure', False, 'unit-failure', unit='bytes')
     assert config.is_dir() and not list(config.iterdir()), 'failed save mutated the foreign destination'
-    assert config.with_suffix('.toml.bak').read_bytes() == backup
+    assert config.with_suffix('.toml.bak').read_bytes() == backup, "failed save changed the existing backup"
     assert {p.name for p in config.parent.iterdir()} == before_failure, 'failed save leaked temporary/backup files'
     result['status'] = 'passed'
     print('PASS: real menu persistence, split policy, restart reload and visible failed-save state; language='+a.language)

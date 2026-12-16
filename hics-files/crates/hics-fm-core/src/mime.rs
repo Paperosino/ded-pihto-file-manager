@@ -573,26 +573,29 @@ mod tests {
     /// before any file is read.
     #[test]
     fn globs_handle_stars_questions_and_classes() {
-        assert!(matches_glob("*.png", "photo.png"));
+        assert!(matches_glob("*.png", "photo.png"), "PNG suffix missed photo.png");
         assert!(matches_glob("*.png", "PHOTO.PNG"), "the database matches case-insensitively");
-        assert!(!matches_glob("*.png", "photo.jpg"));
-        assert!(matches_glob("*.???", "a.tar"));
-        assert!(!matches_glob("*.???", "a.tar.gz"));
-        assert!(matches_glob("*.tar.*", "a.tar.gz"));
-        assert!(matches_glob("*.t[a-z]r", "data.tar"));
+        assert!(!matches_glob("*.png", "photo.jpg"), "PNG suffix matched photo.jpg");
+        assert!(matches_glob("*.???", "a.tar"), "three-character extension missed a.tar");
+        assert!(!matches_glob("*.???", "a.tar.gz"), "three-character extension matched a.tar.gz");
+        assert!(matches_glob("*.tar.*", "a.tar.gz"), "compound tar suffix missed a.tar.gz");
+        assert!(matches_glob("*.t[a-z]r", "data.tar"), "a-z range missed data.tar");
         // `a` is inside the range, so this must match; `e` is outside it.
-        assert!(matches_glob("*.t[a-b]r", "data.tar"));
-        assert!(!matches_glob("*.t[a-b]r", "data.ter"));
+        assert!(matches_glob("*.t[a-b]r", "data.tar"), "a-b range missed data.tar");
+        assert!(!matches_glob("*.t[a-b]r", "data.ter"), "a-b range incorrectly matched data.ter");
         // A `[` in the name is ordinary, not the start of a class.
-        assert!(matches_glob("*.*", "we[ird.txt"));
-        assert!(!matches_glob("*.txt[", "we[ird.txt"));
+        assert!(matches_glob("*.*", "we[ird.txt"), "literal bracket broke wildcard filename match");
+        assert!(
+            !matches_glob("*.txt[", "we[ird.txt"),
+            "trailing bracket matched unrelated filename"
+        );
     }
 
     /// A pattern with an unterminated class is treated as a literal bracket.
     #[test]
     fn an_unterminated_class_is_a_literal() {
-        assert!(matches_glob("a[b", "a[b"));
-        assert!(!matches_glob("a[b", "acb"));
+        assert!(matches_glob("a[b", "a[b"), "unterminated bracket should match itself");
+        assert!(!matches_glob("a[b", "acb"), "unterminated bracket incorrectly matched acb");
     }
 
     /// The real cache on this machine answers for the suffixes people actually meet.
@@ -626,7 +629,10 @@ mod tests {
         // These five are stable across shared-mime-info versions; every one of them must
         // resolve, or the walk is wrong for some suffix depth.
         assert_eq!(matched, cases.len(), "only {matched} of {cases:?} matched the system database");
-        assert!(cache.lookup("no-such-extension-zzz").is_none());
+        assert!(
+            cache.lookup("no-such-extension-zzz").is_none(),
+            "unregistered extension produced a MIME type"
+        );
     }
 }
 
@@ -840,11 +846,20 @@ mod resolve_tests {
     #[test]
     fn the_implicit_subclass_rules_hold() {
         let Some(cache) = cache() else { return };
-        assert!(cache.is_subclass("text/x-python", "text/plain"));
-        assert!(cache.is_subclass("image/png", "application/octet-stream"));
-        assert!(!cache.is_subclass("inode/directory", "application/octet-stream"));
-        assert!(cache.is_subclass("image/png", "image/png"));
-        assert!(!cache.is_subclass("text/plain", "image/png"));
+        assert!(
+            cache.is_subclass("text/x-python", "text/plain"),
+            "Python source lost text/plain parent"
+        );
+        assert!(
+            cache.is_subclass("image/png", "application/octet-stream"),
+            "PNG lost octet-stream parent"
+        );
+        assert!(
+            !cache.is_subclass("inode/directory", "application/octet-stream"),
+            "directory became octet-stream"
+        );
+        assert!(cache.is_subclass("image/png", "image/png"), "PNG subclass relation not reflexive");
+        assert!(!cache.is_subclass("text/plain", "image/png"), "plain text classified as PNG");
     }
 
     /// A cache whose major version this build does not know is refused rather than parsed
@@ -853,10 +868,13 @@ mod resolve_tests {
     fn an_unknown_major_version_is_refused() {
         let mut bytes = vec![0u8, 9, 0, 2];
         bytes.extend_from_slice(&[0u8; 64]);
-        assert!(matches!(MimeCache::parse(bytes), Err(CacheError::Format(_))));
+        assert!(
+            matches!(MimeCache::parse(bytes), Err(CacheError::Format(_))),
+            "unknown cache major did not return Format"
+        );
         let mut good = vec![0u8, 1, 0, 2];
         good.extend_from_slice(&[0u8; 64]);
-        assert!(MimeCache::parse(good).is_ok());
+        assert!(MimeCache::parse(good).is_ok(), "supported cache version rejected");
     }
 }
 

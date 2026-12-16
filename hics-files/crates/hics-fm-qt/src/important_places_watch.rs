@@ -312,8 +312,11 @@ mod tests {
         gate.release.notify_all();
         tokio::time::timeout(Duration::from_secs(5), guard.shutdown()).await?;
         entered?;
-        assert!(!receiver.borrow().contains("file:///late-result"));
-        assert!(receiver.has_changed().is_err());
+        assert!(
+            !receiver.borrow().contains("file:///late-result"),
+            "cancelled read published late-result"
+        );
+        assert!(receiver.has_changed().is_err(), "watch channel survived cancellation");
         Ok(())
     }
 
@@ -363,7 +366,10 @@ mod tests {
         let (sender, mut receiver) = tokio::sync::watch::channel(BTreeSet::new());
         let guard = start_with(source, move |places| {
             let mut store = observed.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            assert!(store.views.set_important_paths(places.iter().cloned()));
+            assert!(
+                store.views.set_important_paths(places.iter().cloned()),
+                "changed important paths did not update view store"
+            );
             store.protected = places.clone();
             sender.send_replace(places);
             Ok(())
@@ -379,7 +385,7 @@ mod tests {
         std::fs::write(&replacement, format!("XDG_DOCUMENTS_DIR=\"{}\"\n", new.display()))?;
         std::fs::rename(replacement, &path)?;
         expect_policy(&mut receiver, &new_uri).await?;
-        assert!(!receiver.borrow().contains(&old_uri));
+        assert!(!receiver.borrow().contains(&old_uri), "deleted place still present: {old_uri:?}");
         std::fs::remove_file(&path)?;
         expect_policy(&mut receiver, &default_uri).await?;
         std::fs::remove_dir(&config)?;
@@ -403,7 +409,8 @@ mod tests {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .protected
-                .contains(&old_uri)
+                .contains(&old_uri),
+            "old view protection changed incorrectly for {old_uri:?}"
         );
         Ok(())
     }
@@ -421,7 +428,10 @@ mod tests {
         };
         let (watch, policy) = prepare(source.clone()).await?;
         let policy = policy?;
-        assert!(policy.contains("file:///external-documents"));
+        assert!(
+            policy.contains("file:///external-documents"),
+            "initial external documents policy missing"
+        );
         let prefs = temp.path().join("views.json");
         let corrupt = b"{broken preferences";
         std::fs::write(&prefs, corrupt)?;
@@ -432,7 +442,10 @@ mod tests {
             failed.is_err(),
             "oversize is rejected before publication of any replacement policy"
         );
-        assert!(policy.contains("file:///external-documents"));
+        assert!(
+            policy.contains("file:///external-documents"),
+            "read error discarded external documents policy"
+        );
         assert_eq!(std::fs::read(&prefs)?, corrupt);
         std::fs::write(&path, b"XDG_DOCUMENTS_DIR=\"$(never execute)\"\n")?;
         let (_, malformed) = prepare(source).await?;
@@ -455,11 +468,23 @@ mod tests {
             bytes
         }
         let names = [(7, vec![b"raw-\xff".to_vec()])].into();
-        assert!(relevant(&record(7, libc::IN_MOVED_TO, b"raw-\xff\0"), &names)?);
-        assert!(!relevant(&record(7, libc::IN_CREATE, b"other\0"), &names)?);
-        assert!(relevant(&record(-1, libc::IN_Q_OVERFLOW, b""), &names)?);
-        assert!(relevant(&record(7, libc::IN_IGNORED, b""), &names)?);
-        assert!(relevant(&[0; 15], &names).is_err());
+        assert!(
+            relevant(&record(7, libc::IN_MOVED_TO, b"raw-\xff\0"), &names)?,
+            "raw non-UTF8 rename ignored"
+        );
+        assert!(
+            !relevant(&record(7, libc::IN_CREATE, b"other\0"), &names)?,
+            "unrelated create woke places watch"
+        );
+        assert!(
+            relevant(&record(-1, libc::IN_Q_OVERFLOW, b""), &names)?,
+            "queue overflow failed to force rescan"
+        );
+        assert!(
+            relevant(&record(7, libc::IN_IGNORED, b""), &names)?,
+            "ignored watch failed to trigger refresh"
+        );
+        assert!(relevant(&[0; 15], &names).is_err(), "15-byte truncated inotify record accepted");
         Ok(())
     }
 }

@@ -97,7 +97,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             matches!(&moved,Err(VfsError::Io{source,..}) if source.raw_os_error()==Some(libc::EBUSY)),
             "expected busy move, got {moved:?}"
         );
-        assert!(!target.try_exists()?);
+        hics_fm_test_fs::assert_absent!(target, "busy source must not publish {target:?}");
     }
     assert_eq!(fs::read(&source)?, b"keep", "{case} lost source bytes");
     println!("PASS guest {case} retained source");

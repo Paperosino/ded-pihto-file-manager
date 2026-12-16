@@ -361,6 +361,15 @@ void load_ui(QQmlApplicationEngine& engine) {
     // exported window property, and the probe writes it below.
     auto* preferences = new hics::PreferencesModel(&engine);
     engine.rootContext()->setContextProperty("hicsPreferences", preferences);
+    QObject::connect(preferences, &hics::PreferencesModel::sizeUnitsChanged, formatter,
+                     [preferences, formatter, context = engine.rootContext()] {
+        const auto previous = formatter->sizeUnitName();
+        formatter->setSizePreference(preferences->property("sizeUnits").toString());
+        // Refresh existing QML bindings to invokable formatters without
+        // resetting models, switching folders or recreating the views.
+        if (previous != formatter->sizeUnitName())
+            context->setContextProperty("Format", formatter);
+    });
     preferences->initialize();
     engine.rootContext()->setContextProperty("hicsBlobProbe", qEnvironmentVariableIntValue("HICS_FM_SMOKE_BLOB") == 1);
     {

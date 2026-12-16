@@ -783,7 +783,10 @@ mod tests {
             assert_eq!(report["denied"], 1);
             let rows = report["rows"].as_array().ok_or("rows")?;
             assert_eq!(rows.len(), 9);
-            assert!(rows.iter().all(|r| !r["folder"].as_str().is_some_and(|s| s.ends_with("/3"))));
+            assert!(
+                rows.iter().all(|r| !r["folder"].as_str().is_some_and(|s| s.ends_with("/3"))),
+                "denied folder 3 leaked into search results: {rows:?}"
+            );
         }
         let recovered = query(Some(cache.path()))?;
         assert_eq!(recovered["rows"].as_array().map(Vec::len), Some(10));
@@ -816,7 +819,10 @@ mod tests {
         });
         let retry = run(root.path(), "match", Some(cache.path()), true, || false);
         fs::set_permissions(&blocked, fs::Permissions::from_mode(0o700))?;
-        assert!(interrupted.is_err_and(|e| e.to_string() == "cancelled"));
+        assert!(
+            interrupted.is_err_and(|e| e.to_string() == "cancelled"),
+            "checkpoint interruption did not return cancelled"
+        );
         let report: Json = serde_json::from_str(&retry?)?;
         assert_eq!(report["skipped"], 1);
         assert_eq!(report["partial"], true);
@@ -891,14 +897,17 @@ mod tests {
             }
         }
         let guard = durable::exclusive(cache.path())?;
-        assert!(durable::exclusive(cache.path()).is_err());
+        assert!(
+            durable::exclusive(cache.path()).is_err(),
+            "active index allowed another exclusive writer"
+        );
         durable::purge(cache.path())?;
         drop(guard);
         assert_eq!(fs::read_dir(cache.path())?.count(), 0);
         let foreign = cache.path().join("catalog-v3");
         fs::create_dir(&foreign)?;
         fs::write(foreign.join("keep"), b"outside")?;
-        assert!(durable::purge(cache.path()).is_err());
+        assert!(durable::purge(cache.path()).is_err(), "active index allowed purge");
         assert_eq!(fs::read(foreign.join("keep"))?, b"outside");
         Ok(())
     }
@@ -948,17 +957,23 @@ mod tests {
         let ready = output.lines().any(|l| l.is_ok_and(|s| s.contains("committed-checkpoint")));
         child.kill()?;
         let status = child.wait()?;
-        assert!(ready && !status.success());
+        assert!(
+            ready && !status.success(),
+            "index process failed to reach checkpoint or exited successfully: ready={ready} status={status:?}"
+        );
         let query = || -> Result<Json> {
             Ok(serde_json::from_str(&run(&root, "resume", Some(&cache), true, || false)?)?)
         };
         fs::File::create_new(cache.join("resume-start-marker"))?;
         let a = query()?;
         fs::File::create_new(cache.join("resume-end-marker"))?;
-        assert!(a["resumed"].as_u64().is_some_and(|n| n > 0));
+        assert!(
+            a["resumed"].as_u64().is_some_and(|n| n > 0),
+            "no entries resumed after forced exit"
+        );
         let walk: Json = serde_json::from_str(&run(&root, "resume", None, true, || false)?)?;
         assert_eq!(walk["rows"].as_array().map(Vec::len), Some(1500));
-        assert!(a["rows"] == walk["rows"]);
+        assert_eq!(a["rows"], walk["rows"], "resumed index diverged from direct walk");
         assert_eq!(query()?["reused"], true);
         let dir = cache.join("catalog-v3");
         let segment = fs::read_dir(&dir)?
@@ -969,7 +984,7 @@ mod tests {
         fs::write(segment, b"damaged")?;
         let rebuilt = query()?;
         assert_eq!(rebuilt["reused"], false);
-        assert!(rebuilt["rows"] == walk["rows"]);
+        assert_eq!(rebuilt["rows"], walk["rows"], "rebuilt index diverged from direct walk");
         fs::write(dir.join("meta.json"), b"{}")?;
         assert_eq!(query()?["reused"], false);
         Ok(())
@@ -1001,7 +1016,10 @@ mod tests {
                 _ => fs::remove_file(&item)?,
             }
             let until = Instant::now() + Duration::from_secs(3);
-            assert!(changes.changed(&|| Instant::now() >= until));
+            assert!(
+                changes.changed(&|| Instant::now() >= until),
+                "filesystem event did not wake refresh before deadline"
+            );
             let result = query()?;
             assert_eq!(result["refreshed"], 1);
             assert_eq!(result["rows"].as_array().map(Vec::len), Some(expected));
@@ -1043,22 +1061,29 @@ mod tests {
         let series = query("series-", true)?;
         assert_eq!(series["rows"].as_array().map(Vec::len), Some(1000));
         let limited = walk(root, true, &|| false, None, 32, |_, _, _| Ok(false))?;
-        assert!(limited.limited);
+        assert!(limited.limited, "bounded search failed to mark limit");
         assert_eq!(limited.entries, 1);
         fs::rename(root.join("sub"), root.join("moved"))?;
         let b = query("кв", true)?;
         assert_eq!(b["reused"], false);
-        assert!(b["rows"][0]["folder"].as_str().is_some_and(|s| s.ends_with("/moved")));
+        assert!(
+            b["rows"][0]["folder"].as_str().is_some_and(|s| s.ends_with("/moved")),
+            "rename left old folder in search hit"
+        );
         let moved = query("series-", true)?;
         let entries = moved["rows"].as_array().ok_or("missing results")?;
         assert_eq!(entries.len(), 1000);
         assert!(
-            entries.iter().all(|r| r["folder"].as_str().is_some_and(|s| s.ends_with("/moved")))
+            entries.iter().all(|r| r["folder"].as_str().is_some_and(|s| s.ends_with("/moved"))),
+            "old folder returned after index refresh"
         );
         fs::remove_file(root.join("moved/Квартальный.txt"))?;
         assert_eq!(query("кв", true)?["rows"], json!([]));
         fs::write(root.join(std::ffi::OsString::from_vec(b"raw-\xff".to_vec())), b"raw")?;
-        assert!(query("raw", true)?["rows"][0]["uri"].as_str().is_some_and(|s| s.ends_with("%FF")));
+        assert!(
+            query("raw", true)?["rows"][0]["uri"].as_str().is_some_and(|s| s.ends_with("%FF")),
+            "byte FF not encoded in search URI"
+        );
         let raw = query(r"\xff", true)?;
         assert_eq!(raw["rows"], query(r"raw-\xFF", false)?["rows"]);
         assert_eq!(raw["rows"].as_array().map(Vec::len), Some(1));
@@ -1070,7 +1095,10 @@ mod tests {
         let excluded = query("raw", true)?;
         assert_eq!(excluded["excluded"], true);
         assert_eq!(excluded["rows"], json!([]));
-        assert!(run(root, "raw", Some(cache.path()), true, || true).is_err());
+        assert!(
+            run(root, "raw", Some(cache.path()), true, || true).is_err(),
+            "pre-cancelled search unexpectedly returned results"
+        );
         Ok(())
     }
 }

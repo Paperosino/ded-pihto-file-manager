@@ -44,7 +44,7 @@ async fn pair(source: &Path, target: &Path) -> TestResult<BatchRenameEntry> {
     })
 }
 async fn close(engine: OperationEngine) {
-    assert!(engine.drain(Duration::from_secs(5)).await);
+    assert!(engine.drain(Duration::from_secs(5)).await, "batch worker failed to drain in 5 s");
     drop(engine);
 }
 
@@ -85,14 +85,17 @@ async fn real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo() -> Test
         assert_eq!(std::fs::read(name)?, [u8::try_from(i)?]);
     }
     assert_eq!(std::fs::read(&raw)?, b"raw");
-    assert!(engine.undo_batch(receipt.op, context()).await.is_err());
+    assert!(
+        engine.undo_batch(receipt.op, context()).await.is_err(),
+        "unsafe batch inverse accepted"
+    );
     close(engine).await;
     let replay = Journal::open(&journal, Limits::default())?;
     assert_eq!(
         replay.events().iter().filter(|e| matches!(e.kind, EventKind::Commit { .. })).count(),
         2
     );
-    assert!(replay.unresolved().next().is_none());
+    assert!(replay.unresolved().next().is_none(), "replayed batch unexpectedly pending");
     drop(replay);
     assert_eq!(Journal::latest_batch(&journal)?, None);
     let mut limited = Journal::open(&journal, Limits { operations: 2, ..Limits::default() })?;
@@ -116,14 +119,20 @@ async fn occupied_destination_rolls_back_without_clobber_and_stale_undo_refuses(
     let engine =
         OperationEngine::open(p.join("state/journal"), Arc::new(LocalBackend), Limits::default())
             .await?;
-    assert!(engine.rename_batch(vec![pair(&a, &b).await?], context()).await.is_err());
+    assert!(
+        engine.rename_batch(vec![pair(&a, &b).await?], context()).await.is_err(),
+        "invalid batch passed admission"
+    );
     assert_eq!(std::fs::read(&a)?, b"a");
     assert_eq!(std::fs::read(&b)?, b"foreign");
-    assert!(engine.recovery_entries().await?.is_empty());
+    assert!(engine.recovery_entries().await?.is_empty(), "rejected batch left recovery work");
     let receipt = engine.rename_batch(vec![pair(&a, &c).await?], context()).await?;
     std::fs::rename(&c, p.join("saved"))?;
     std::fs::write(&c, b"replacement")?;
-    assert!(engine.undo_batch(receipt.op, context()).await.is_err());
+    assert!(
+        engine.undo_batch(receipt.op, context()).await.is_err(),
+        "unsafe inverse modified replacement"
+    );
     assert_eq!(std::fs::read(&c)?, b"replacement");
     hics_fm_test_fs::assert_absent!(a);
     close(engine).await;
@@ -153,8 +162,11 @@ impl VfsBackend for Fault {
         LocalBackend.stat(u, f, s, c)
     }
     fn rename(&self, from: &Uri, to: &Uri, flags: RenameFlags, c: OpContext) -> ResultFuture<()> {
-        assert!(matches!(flags, RenameFlags::NoReplaceChecked { .. }));
-        assert!(c.destination_guard.is_some());
+        assert!(
+            matches!(flags, RenameFlags::NoReplaceChecked { .. }),
+            "batch bypassed checked no-replace rename"
+        );
+        assert!(c.destination_guard.is_some(), "batch omitted destination guard");
         let index = self.calls.fetch_add(1, Ordering::SeqCst);
         if index == self.fail_at {
             if let Some(path) = &self.foreign {
@@ -196,14 +208,21 @@ async fn phase_two_failure_and_cancellation_restore_entire_group() -> TestResult
             engine
                 .rename_batch(vec![pair(&a, &b).await?, pair(&b, &a).await?], caller)
                 .await
-                .is_err()
+                .is_err(),
+            "interrupted batch reported success"
         );
         assert_eq!(std::fs::read(&a)?, b"a");
         assert_eq!(std::fs::read(&b)?, b"b");
-        assert!(engine.recovery_entries().await?.is_empty());
+        assert!(
+            engine.recovery_entries().await?.is_empty(),
+            "rolled back batch left recovery work"
+        );
         close(engine).await;
         let replay = Journal::open(&journal, Limits::default())?;
-        assert!(replay.events().iter().any(|e| matches!(e.kind, EventKind::BatchRolledBack)));
+        assert!(
+            replay.events().iter().any(|e| matches!(e.kind, EventKind::BatchRolledBack)),
+            "reopen lost BatchRolledBack marker"
+        );
     }
     Ok(())
 }
@@ -248,17 +267,27 @@ fn incomplete_plan_is_visible_and_cannot_be_ready_or_committed() -> TestResult {
     let mut log = Journal::open(&journal, Limits::default())?;
     let op = OpId::new()?;
     log.append(Event::new(op, EventKind::BatchBegin { count: 2, undo_of: None })?)?;
-    assert!(log.append(Event::new(op, EventKind::BatchReady)?).is_err());
-    assert!(log.append(Event::new(op, EventKind::BatchRolledBack)?).is_err());
+    assert!(
+        log.append(Event::new(op, EventKind::BatchReady)?).is_err(),
+        "out-of-order BatchReady accepted"
+    );
+    assert!(
+        log.append(Event::new(op, EventKind::BatchRolledBack)?).is_err(),
+        "out-of-order BatchRolledBack accepted"
+    );
     assert!(
         log.append(Event::new(op, EventKind::Abort { reason: "not a verified rollback".into() })?)
-            .is_err()
+            .is_err(),
+        "unexpected batch Abort accepted"
     );
     let mut commit = Event::new(op, EventKind::Commit { items: 2, bytes: 0, warnings: None })?;
     commit.v = 3;
-    assert!(log.append(commit).is_err());
+    assert!(log.append(commit).is_err(), "incomplete batch accepted Commit");
     assert_eq!(recovery_entries(&log).len(), 1);
-    assert!(recovery_entries(&log)[0].batch.is_empty());
+    assert!(
+        recovery_entries(&log)[0].batch.is_empty(),
+        "unready plan exposed executable recovery rows"
+    );
     drop(log);
     let replay = Journal::open(&journal, Limits::default())?;
     assert_eq!(recovery_entries(&replay)[0].op, op);
@@ -282,7 +311,10 @@ async fn thousand_entries_use_bounded_records_and_single_commit() -> TestResult 
     assert_eq!(receipt.entries.len(), 1000);
     close(engine).await;
     let bytes = std::fs::read(&journal)?;
-    assert!(bytes.split_inclusive(|b| *b == b'\n').all(|line| line.len() <= 64 * 1024));
+    assert!(
+        bytes.split_inclusive(|b| *b == b'\n').all(|line| line.len() <= 64 * 1024),
+        "serialized journal line exceeds 64 KiB"
+    );
     let replay = Journal::open(&journal, Limits::default())?;
     assert_eq!(
         replay
@@ -317,16 +349,19 @@ async fn ancestor_overlap_is_refused_before_intent_and_preserves_namespace() -> 
         if reversed {
             plan.reverse();
         }
-        assert!(matches!(
-            engine.rename_batch(plan, context()).await,
-            Err(OperationError::Backend(VfsError::InvalidInput(_)))
-        ));
+        assert!(
+            matches!(
+                engine.rename_batch(plan, context()).await,
+                Err(OperationError::Backend(VfsError::InvalidInput(_)))
+            ),
+            "invalid batch did not return InvalidInput"
+        );
         assert_eq!(identity(&ancestor).await?, parent_before);
         assert_eq!(identity(&child).await?, child_before);
         assert_eq!(std::fs::read(&child)?, b"untouched");
         hics_fm_test_fs::assert_absent!(renamed);
         hics_fm_test_fs::assert_absent!(child_target);
-        assert!(std::fs::read(&journal)?.is_empty());
+        assert!(std::fs::read(&journal)?.is_empty(), "invalid batch wrote journal bytes");
         assert_eq!(std::fs::read_dir(&ancestor)?.count(), 1);
     }
     close(engine).await;
@@ -384,14 +419,17 @@ async fn unsupported_directory_sync_refuses_before_begin_or_rename() -> TestResu
     });
     let journal = p.join("state/journal");
     let engine = OperationEngine::open(journal.clone(), backend.clone(), Limits::default()).await?;
-    assert!(matches!(
-        engine.rename_batch(vec![pair(&a, &b).await?], context()).await,
-        Err(OperationError::Backend(VfsError::Unsupported { op: "sync_directory", .. }))
-    ));
+    assert!(
+        matches!(
+            engine.rename_batch(vec![pair(&a, &b).await?], context()).await,
+            Err(OperationError::Backend(VfsError::Unsupported { op: "sync_directory", .. }))
+        ),
+        "missing sync_directory support misclassified"
+    );
     assert_eq!(backend.inner.calls.load(Ordering::SeqCst), 0);
     assert_eq!(std::fs::read(&a)?, b"original");
     hics_fm_test_fs::assert_absent!(b);
-    assert!(std::fs::read(&journal)?.is_empty());
+    assert!(std::fs::read(&journal)?.is_empty(), "unsupported batch wrote begin record");
     close(engine).await;
     Ok(())
 }
@@ -418,19 +456,25 @@ async fn directory_sync_failure_after_forward_or_rollback_never_records_a_false_
         let journal = p.join("state/journal");
         let engine =
             OperationEngine::open(journal.clone(), backend.clone(), Limits::default()).await?;
-        assert!(matches!(
-            engine.rename_batch(vec![pair(&a, &b).await?], context()).await,
-            Err(OperationError::Uncertain { .. })
-        ));
+        assert!(
+            matches!(
+                engine.rename_batch(vec![pair(&a, &b).await?], context()).await,
+                Err(OperationError::Uncertain { .. })
+            ),
+            "failed rollback not reported as Uncertain"
+        );
         assert_eq!(backend.sync_calls.load(Ordering::SeqCst), 2);
         assert_eq!(std::fs::read(if rollback { &a } else { &b })?, b"original");
         assert_eq!(engine.recovery_entries().await?.len(), 1);
         close(engine).await;
         let log = Journal::open(&journal, Limits::default())?;
-        assert!(!log.events().iter().any(|event| matches!(
-            event.kind,
-            EventKind::Commit { .. } | EventKind::BatchRolledBack
-        )));
+        assert!(
+            !log.events().iter().any(|event| matches!(
+                event.kind,
+                EventKind::Commit { .. } | EventKind::BatchRolledBack
+            )),
+            "uncertain rollback gained terminal event"
+        );
         assert_eq!(log.unresolved().count(), 1);
     }
     Ok(())
@@ -445,12 +489,15 @@ async fn local_directory_sync_checks_captured_identity_and_current_path() -> Tes
     LocalBackend.sync_directory(&uri(&original)?, expected, context()).await?;
     std::fs::rename(&original, p.join("saved"))?;
     std::fs::create_dir(&original)?;
-    assert!(matches!(
-        LocalBackend.sync_directory(&uri(&original)?, expected, context()).await,
-        Err(VfsError::DestinationChanged { .. })
-    ));
-    assert!(p.join("saved").is_dir());
-    assert!(original.is_dir());
+    assert!(
+        matches!(
+            LocalBackend.sync_directory(&uri(&original)?, expected, context()).await,
+            Err(VfsError::DestinationChanged { .. })
+        ),
+        "directory swap not reported as DestinationChanged"
+    );
+    assert!(p.join("saved").is_dir(), "saved parent directory disappeared");
+    assert!(original.is_dir(), "original directory lost after swap");
     Ok(())
 }
 
@@ -485,7 +532,7 @@ async fn interrupted_inverse_replays_only_after_verified_compensation() -> TestR
         );
         close(engine).await;
         assert_eq!(std::fs::read(&b)?, b"original", "cancelled undo must preserve renamed bytes");
-        assert!(!a.try_exists()?, "cancelled inverse must not publish the old name");
+        hics_fm_test_fs::assert_absent!(a, "cancelled inverse must not publish the old name");
         assert_eq!(
             Journal::latest_batch(&log)?,
             Some(op),
@@ -556,7 +603,7 @@ async fn move_inverse_is_guarded_across_restart_conflict_and_parent_swap() -> Te
     std::fs::rename(&left, &saved)?;
     std::fs::create_dir(&left)?;
     assert!(engine.undo_move(op, context()).await.is_err(), "replacement parent must be rejected");
-    assert!(!a.try_exists()?);
+    hics_fm_test_fs::assert_absent!(a, "old batch name still present");
     std::fs::remove_dir(&left)?;
     std::fs::rename(&saved, &left)?;
     std::fs::rename(&b, &saved)?;
@@ -567,7 +614,7 @@ async fn move_inverse_is_guarded_across_restart_conflict_and_parent_swap() -> Te
     std::fs::rename(&saved, &b)?;
     engine.undo_move(op, context()).await?;
     assert_eq!(std::fs::read(&a)?, b"original");
-    assert!(!b.try_exists()?);
+    hics_fm_test_fs::assert_absent!(b, "undone batch name still present");
     assert!(engine.undo_move(op, context()).await.is_err(), "do not undo twice");
     close(engine).await;
     assert_eq!(Journal::latest_move(&log)?, None, "inverse must not present itself as a new move");

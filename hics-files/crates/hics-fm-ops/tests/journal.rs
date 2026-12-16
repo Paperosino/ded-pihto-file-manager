@@ -58,7 +58,7 @@ fn boundaries_roundtrip_and_preserve_pending_and_aborted_operations()
         aborted,
         EventKind::Abort { reason: "Cancelled before mutation".into() },
     )?)?;
-    assert!(fs::read(&path)?.starts_with(&prefix));
+    assert!(fs::read(&path)?.starts_with(&prefix), "journal rewrote existing prefix at {path:?}");
     let expected = journal.events().to_vec();
     drop(journal);
     let loaded = Journal::open(&path, Limits::default())?;
@@ -70,13 +70,19 @@ fn boundaries_roundtrip_and_preserve_pending_and_aborted_operations()
         let event: serde_json::Value = serde_json::from_str(line)?;
         assert_eq!(event["op"].as_str().map(str::len), Some(26));
         assert_eq!(event["ts"].as_str().map(str::len), Some(24));
-        assert!(event["ts"].as_str().is_some_and(|value| value.ends_with('Z')));
+        assert!(
+            event["ts"].as_str().is_some_and(|value| value.ends_with('Z')),
+            "event timestamp is not UTC: {event}"
+        );
     }
     drop(loaded);
-    assert!(matches!(
-        Journal::open(&path, Limits { operations: 2, ..Limits::default() }),
-        Err(JournalError::Capacity)
-    ));
+    assert!(
+        matches!(
+            Journal::open(&path, Limits { operations: 2, ..Limits::default() }),
+            Err(JournalError::Capacity)
+        ),
+        "journal capacity limit ignored"
+    );
     Ok(())
 }
 
@@ -104,7 +110,10 @@ fn every_torn_commit_prefix_is_preserved_and_blocks_append()
             if end > boundary && end < complete.len() { Some(boundary) } else { None }
         );
         if loaded.tail_offset().is_some() {
-            assert!(matches!(loaded.append(commit(id)?), Err(JournalError::TornTail)));
+            assert!(
+                matches!(loaded.append(commit(id)?), Err(JournalError::TornTail)),
+                "append after torn commit did not report TornTail"
+            );
         }
         assert_eq!(fs::read(&path)?, &complete[..end]);
     }
@@ -118,7 +127,10 @@ fn invalid_transitions_and_caps_never_write_partial_records()
     let path = root.path().join("undo.jsonl");
     let id = OpId::new()?;
     let mut journal = Journal::open(&path, Limits { operations: 1, ..Limits::default() })?;
-    assert!(matches!(journal.append(commit(id)?), Err(JournalError::Invalid(_))));
+    assert!(
+        matches!(journal.append(commit(id)?), Err(JournalError::Invalid(_))),
+        "invalid transition allowed before begin"
+    );
     assert_eq!(fs::metadata(&path)?.len(), 0);
     journal.append(begin(id)?)?;
     let mut invalid = commit(id)?;
@@ -131,7 +143,10 @@ fn invalid_transitions_and_caps_never_write_partial_records()
     );
     assert_eq!(fs::read(&path)?, unchanged, "rejected method must not reach disk");
     let before = fs::read(&path)?;
-    assert!(matches!(journal.append(begin(id)?), Err(JournalError::Invalid(_))));
+    assert!(
+        matches!(journal.append(begin(id)?), Err(JournalError::Invalid(_))),
+        "invalid transition accepted by active journal"
+    );
     assert_eq!(fs::read(&path)?, before);
     journal.append(Event::new(
         id,
@@ -144,35 +159,50 @@ fn invalid_transitions_and_caps_never_write_partial_records()
         },
     )?)?;
     let before = fs::read(&path)?;
-    assert!(matches!(
-        journal.append(Event::new(
-            id,
-            EventKind::StepDone {
-                observed: None,
-                step: 2,
-                created: None,
-                tmp: None,
-                unsafe_direct: false
-            }
-        )?),
-        Err(JournalError::Invalid(_))
-    ));
+    assert!(
+        matches!(
+            journal.append(Event::new(
+                id,
+                EventKind::StepDone {
+                    observed: None,
+                    step: 2,
+                    created: None,
+                    tmp: None,
+                    unsafe_direct: false
+                }
+            )?),
+            Err(JournalError::Invalid(_))
+        ),
+        "inconsistent event not rejected as Invalid"
+    );
     assert_eq!(fs::read(&path)?, before);
     let before = fs::read(&path)?;
-    assert!(matches!(
-        journal.append(Event::new(id, EventKind::Abort { reason: "x".repeat(100_000) })?),
-        Err(JournalError::Capacity)
-    ));
+    assert!(
+        matches!(
+            journal.append(Event::new(id, EventKind::Abort { reason: "x".repeat(100_000) })?),
+            Err(JournalError::Capacity)
+        ),
+        "oversized event did not report Capacity"
+    );
     assert_eq!(fs::read(&path)?, before);
     journal.append(commit(id)?)?;
     let before = fs::read(&path)?;
-    assert!(matches!(journal.append(commit(id)?), Err(JournalError::Invalid(_))));
-    assert!(matches!(journal.append(begin(OpId::new()?)?), Err(JournalError::Capacity)));
+    assert!(
+        matches!(journal.append(commit(id)?), Err(JournalError::Invalid(_))),
+        "malformed event not classified Invalid"
+    );
+    assert!(
+        matches!(journal.append(begin(OpId::new()?)?), Err(JournalError::Capacity)),
+        "event limit did not report Capacity"
+    );
     assert_eq!(fs::read(&path)?, before);
     drop(journal);
     let small = root.path().join("small.jsonl");
     let mut journal = Journal::open(&small, Limits { record_bytes: 64, ..Limits::default() })?;
-    assert!(matches!(journal.append(begin(id)?), Err(JournalError::Capacity)));
+    assert!(
+        matches!(journal.append(begin(id)?), Err(JournalError::Capacity)),
+        "byte budget did not report Capacity"
+    );
     assert_eq!(fs::metadata(small)?.len(), 0);
     Ok(())
 }
@@ -192,7 +222,10 @@ fn complete_corruption_and_unknown_version_are_not_repaired_silently()
         file.write_all(tail)?;
         drop(file);
         let bytes = fs::read(&path)?;
-        assert!(matches!(Journal::open(&path, Limits::default()), Err(JournalError::Corrupt(_))));
+        assert!(
+            matches!(Journal::open(&path, Limits::default()), Err(JournalError::Corrupt(_))),
+            "complete corrupted record not rejected as Corrupt"
+        );
         assert_eq!(fs::read(&path)?, bytes);
         fs::write(&path, &prefix)?;
     }
@@ -202,7 +235,10 @@ fn complete_corruption_and_unknown_version_are_not_repaired_silently()
     bytes.push(b'\n');
     fs::OpenOptions::new().append(true).open(&path)?.write_all(&bytes)?;
     let before = fs::read(&path)?;
-    assert!(matches!(Journal::open(&path, Limits::default()), Err(JournalError::Corrupt(_))));
+    assert!(
+        matches!(Journal::open(&path, Limits::default()), Err(JournalError::Corrupt(_))),
+        "unknown journal version not rejected as Corrupt"
+    );
     assert_eq!(fs::read(&path)?, before);
     Ok(())
 }
@@ -215,24 +251,34 @@ fn exclusive_lock_and_private_file_checks_protect_existing_bytes()
     let journal = Journal::open(&path, Limits::default())?;
     assert_eq!(fs::metadata(&path)?.permissions().mode() & 0o077, 0);
     assert!(
-        matches!(Journal::open(&path, Limits::default()), Err(JournalError::Io(error)) if error.kind() == std::io::ErrorKind::WouldBlock)
+        matches!(Journal::open(&path, Limits::default()), Err(JournalError::Io(error)) if error.kind() == std::io::ErrorKind::WouldBlock),
+        "second writer did not report WouldBlock"
     );
     drop(journal);
     fs::set_permissions(&path, fs::Permissions::from_mode(0o644))?;
-    assert!(matches!(Journal::open(&path, Limits::default()), Err(JournalError::UnsafeFile)));
+    assert!(
+        matches!(Journal::open(&path, Limits::default()), Err(JournalError::UnsafeFile)),
+        "unsafe journal object accepted"
+    );
     fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
     let alias = root.path().join("alias.jsonl");
     fs::hard_link(&path, &alias)?;
-    assert!(matches!(Journal::open(&alias, Limits::default()), Err(JournalError::UnsafeFile)));
+    assert!(
+        matches!(Journal::open(&alias, Limits::default()), Err(JournalError::UnsafeFile)),
+        "unsafe file mode not reported as UnsafeFile"
+    );
     fs::remove_file(&alias)?;
     symlink(&path, &alias)?;
-    assert!(matches!(Journal::open(&alias, Limits::default()), Err(JournalError::Io(_))));
+    assert!(
+        matches!(Journal::open(&alias, Limits::default()), Err(JournalError::Io(_))),
+        "invalid path did not produce I/O error"
+    );
     fs::set_permissions(root.path(), fs::Permissions::from_mode(0o770))?;
     let unsafe_path = root.path().join("not-created.jsonl");
-    assert!(matches!(
-        Journal::open(&unsafe_path, Limits::default()),
-        Err(JournalError::UnsafeFile)
-    ));
+    assert!(
+        matches!(Journal::open(&unsafe_path, Limits::default()), Err(JournalError::UnsafeFile)),
+        "unsafe journal location not refused"
+    );
     hics_fm_test_fs::assert_absent!(unsafe_path);
     fs::set_permissions(root.path(), fs::Permissions::from_mode(0o700))?;
     assert_eq!(fs::metadata(path)?.len(), 0);
@@ -248,10 +294,16 @@ fn reserved_terminal_budget_cannot_be_consumed_by_other_operations()
     let mut journal = Journal::open(&path, limits)?;
     let owner = OpId::new()?;
     journal.reserve(owner, 3, 4096)?;
-    assert!(matches!(journal.append(begin(OpId::new()?)?), Err(JournalError::Capacity)));
+    assert!(
+        matches!(journal.append(begin(OpId::new()?)?), Err(JournalError::Capacity)),
+        "another operation consumed reserved record capacity"
+    );
     journal.append(begin(owner)?)?;
     journal.release_reservation(owner); // Pending operation retains its terminal budget.
-    assert!(matches!(journal.append(begin(OpId::new()?)?), Err(JournalError::Capacity)));
+    assert!(
+        matches!(journal.append(begin(OpId::new()?)?), Err(JournalError::Capacity)),
+        "another operation consumed reserved byte capacity"
+    );
     journal.append(Event::new(
         owner,
         EventKind::StepDone {
@@ -296,7 +348,10 @@ fn retirement_marker_requires_exact_version_begin_and_rename_and_preserves_legac
     wrong_event.op = legacy;
     wrong_event.kind = EventKind::Reviewed;
     for invalid in [wrong_version, missing_marker, future, wrong_kind, wrong_event] {
-        assert!(matches!(journal.append(invalid), Err(JournalError::Invalid(_))));
+        assert!(
+            matches!(journal.append(invalid), Err(JournalError::Invalid(_))),
+            "invalid retirement marker passed validation"
+        );
         assert_eq!(fs::read(&path)?, prefix);
     }
     journal.append(typed.clone())?;
@@ -306,7 +361,7 @@ fn retirement_marker_requires_exact_version_begin_and_rename_and_preserves_legac
     let loaded = Journal::open_existing(&path, Limits::default())?;
     assert_eq!(loaded.events(), expected);
     assert_eq!(loaded.state(id), Some(State::Reviewed));
-    assert!(fs::read(path)?.starts_with(&prefix));
+    assert!(fs::read(path)?.starts_with(&prefix), "legacy bytes overwritten by retirement marker");
     Ok(())
 }
 
@@ -329,12 +384,16 @@ fn unknown_retirement_semantics_are_rejected_without_repairing_bytes()
         bytes.extend(serde_json::to_vec(&unknown)?);
         bytes.extend(b"\n{\"torn\":");
         fs::write(&path, &bytes)?;
-        assert!(matches!(
-            Journal::open_existing(&path, Limits::default()),
-            Err(JournalError::Corrupt(_))
-        ));
         assert!(
-            hics_fm_ops::inspect_retained_source_file(&path, Limits::default(), 0, 200).is_err()
+            matches!(
+                Journal::open_existing(&path, Limits::default()),
+                Err(JournalError::Corrupt(_))
+            ),
+            "unknown retirement semantics not rejected as Corrupt"
+        );
+        assert!(
+            hics_fm_ops::inspect_retained_source_file(&path, Limits::default(), 0, 200).is_err(),
+            "inspection accepted unknown retirement semantics"
         );
         assert_eq!(fs::read(&path)?, bytes);
     }
@@ -357,7 +416,7 @@ fn retention_keeps_pending_and_newest_locked_across_reopen()
         journal.append(begin(op)?)?;
         journal.append(commit(op)?)?;
         completed.push(op);
-        assert!(Journal::open_existing(&path, limits).is_err());
+        assert!(Journal::open_existing(&path, limits).is_err(), "retention bypassed existing lock");
     }
     drop(journal);
     let journal = Journal::open_existing(&path, limits)?;
@@ -390,7 +449,10 @@ fn retention_expires_completed_history_but_rejects_replaced_file()
     let original = fs::read(&path)?;
     fs::rename(&path, dir.path().join("moved"))?;
     fs::write(&path, b"foreign")?;
-    assert!(matches!(journal.reserve(OpId::new()?, 2, 4096), Err(JournalError::UnsafeFile)));
+    assert!(
+        matches!(journal.reserve(OpId::new()?, 2, 4096), Err(JournalError::UnsafeFile)),
+        "replacement journal not reported as UnsafeFile"
+    );
     assert_eq!(fs::read(&path)?, b"foreign");
     assert_eq!(fs::read(dir.path().join("moved"))?, original);
     Ok(())

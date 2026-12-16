@@ -617,10 +617,22 @@ mod tests {
             parse_reply(b"T1\nline one\n".to_vec()),
             Ok(Prepared::Text { text: "line one\n".into(), truncated: true })
         );
-        assert!(parse_reply(b"T0\n\xff".to_vec()).is_err());
-        assert!(parse_reply(b"file:///etc/passwd".to_vec()).is_err());
-        assert!(parse_reply([b"T0\n".as_slice(), &vec![b'x'; MAX_TEXT + 1]].concat()).is_err());
-        assert!(parse_reply([b"P\n".as_slice(), PNG].concat()).is_err());
+        assert!(
+            parse_reply(b"T0\n\xff".to_vec()).is_err(),
+            "preview accepted invalid UTF-8 after T0"
+        );
+        assert!(
+            parse_reply(b"file:///etc/passwd".to_vec()).is_err(),
+            "preview accepted a file URI as decoded data"
+        );
+        assert!(
+            parse_reply([b"T0\n".as_slice(), &vec![b'x'; MAX_TEXT + 1]].concat()).is_err(),
+            "preview exceeded MAX_TEXT"
+        );
+        assert!(
+            parse_reply([b"P\n".as_slice(), PNG].concat()).is_err(),
+            "invalid PNG reply accepted"
+        );
         assert_eq!(parse_reply(b"E:image_too_large\n".to_vec()), Err("image_too_large"));
         assert_eq!(base64(b""), "");
         assert_eq!(base64(b"f"), "Zg==");
@@ -632,10 +644,10 @@ mod tests {
     #[test]
     fn stale_or_cancelled_reply_cannot_publish() {
         let token = CancellationToken::new();
-        assert!(accept_reply(2, 2, &token));
-        assert!(!accept_reply(1, 2, &token));
+        assert!(accept_reply(2, 2, &token), "current live generation rejected");
+        assert!(!accept_reply(1, 2, &token), "stale generation 1 accepted instead of 2");
         token.cancel();
-        assert!(!accept_reply(2, 2, &token));
+        assert!(!accept_reply(2, 2, &token), "cancelled reply accepted at generation 2");
     }
     fn script(root: &Path, body: &str) -> io::Result<PathBuf> {
         let path = root.join("helper");
@@ -721,11 +733,11 @@ mod tests {
         header[20..24].copy_from_slice(&1200_u32.to_be_bytes());
         header[24] = 8;
         header[25] = 6;
-        assert!(valid_png_header(&header));
+        assert!(valid_png_header(&header), "valid bounded PNG header refused");
         header[16..20].copy_from_slice(&u32::MAX.to_be_bytes());
-        assert!(!valid_png_header(&header));
+        assert!(!valid_png_header(&header), "invalid PNG dimensions passed: {header:?}");
         header[16..20].copy_from_slice(&0_u32.to_be_bytes());
-        assert!(!valid_png_header(&header));
+        assert!(!valid_png_header(&header), "unbounded PNG dimensions passed: {header:?}");
     }
     #[test]
     fn real_helper_denies_file_network_and_process_creation()
@@ -790,12 +802,16 @@ mod tests {
         )
         .map_err(io::Error::other)?;
         let (_, payload) = isolation_header(&bytes).map_err(io::Error::other)?;
-        assert!(payload.starts_with(b"P\n"));
+        assert!(payload.starts_with(b"P\n"), "raster decoder returned non-PNG protocol");
         let png = &payload[2..];
-        assert!(valid_png_header(png));
+        assert!(valid_png_header(png), "thumbnail returned malformed PNG");
         assert_eq!(u32::from_be_bytes(png[16..20].try_into()?), 256);
         assert_eq!(u32::from_be_bytes(png[20..24].try_into()?), 192);
-        assert!(bytes.len() <= MAX_THUMB_OUTPUT);
+        assert!(
+            bytes.len() <= MAX_THUMB_OUTPUT,
+            "thumbnail returned {} bytes, cap {MAX_THUMB_OUTPUT}",
+            bytes.len()
+        );
         std::fs::write(&path, b"ordinary text must not become a thumbnail")?;
         let file = File::open(path)?;
         let bytes = run_helper_observed(
@@ -818,8 +834,14 @@ mod tests {
             isolation_header(b"S:seccomp+landlock\nT0\ntext"),
             Ok(("seccomp+landlock", b"T0\ntext".as_slice()))
         );
-        assert!(isolation_header(b"S:super-safe\nT0\ntext").is_err());
-        assert!(isolation_header(b"T0\ntext").is_err());
-        assert!(isolation_header(&[b'S'; 100]).is_err());
+        assert!(
+            isolation_header(b"S:super-safe\nT0\ntext").is_err(),
+            "invented isolation level accepted"
+        );
+        assert!(isolation_header(b"T0\ntext").is_err(), "missing isolation header accepted");
+        assert!(
+            isolation_header(&[b'S'; 100]).is_err(),
+            "100-byte unterminated isolation header accepted"
+        );
     }
 }

@@ -50,21 +50,30 @@ async fn real_tree_orders_steps_preserves_raw_names_and_groups_hardlinks_without
     plan.check_destination(&LocalBackend, &outside, outside_id, context()).await?;
     let nested = uri(&source.join("sub"))?;
     let nested_id = metadata(&nested).await?.local_identity.ok_or("nested identity")?;
-    assert!(matches!(
-        plan.check_destination(&LocalBackend, &nested, nested_id, context()).await,
-        Err(VfsError::DestinationInsideSource { .. })
-    ));
+    assert!(
+        matches!(
+            plan.check_destination(&LocalBackend, &nested, nested_id, context()).await,
+            Err(VfsError::DestinationInsideSource { .. })
+        ),
+        "destination inside source not rejected"
+    );
     assert_eq!(plan.logical_bytes, Some(19));
     assert_eq!(plan.entries.len(), 11);
     assert_eq!(plan.hardlink_groups.len(), 1);
     assert_eq!(plan.hardlink_groups[0].len(), 2);
-    assert!(plan.entries.iter().any(|n| n.entry.name.as_bytes() == b"raw-\xff\n"));
-    assert!(!plan.entries.iter().any(|n| n.entry.name.as_bytes() == b"secret"));
+    assert!(
+        plan.entries.iter().any(|n| n.entry.name.as_bytes() == b"raw-\xff\n"),
+        "tree plan dropped raw FF and newline"
+    );
+    assert!(
+        !plan.entries.iter().any(|n| n.entry.name.as_bytes() == b"secret"),
+        "traversal followed link to secret"
+    );
     assert_eq!(plan.steps.first(), Some(&TreeStep::CreateDirectory(0)));
     assert_eq!(plan.steps.last(), Some(&TreeStep::FinalizeDirectory(0)));
     for (index, node) in plan.entries.iter().enumerate() {
         if node.entry.kind == EntryKind::Directory {
-            assert!(node.directory_metadata.is_some());
+            assert!(node.directory_metadata.is_some(), "directory lacks final metadata step");
             let create = plan
                 .steps
                 .iter()
@@ -84,7 +93,10 @@ async fn real_tree_orders_steps_preserves_raw_names_and_groups_hardlinks_without
                     TreeStep::CopyEntry(child)
                 };
                 let at = plan.steps.iter().position(|s| *s == action).ok_or("action")?;
-                assert!(create < at && at < finish);
+                assert!(
+                    create < at && at < finish,
+                    "expected create < data < finish, got {create}, {at}, {finish}"
+                );
                 if entry.entry.kind != EntryKind::Directory {
                     for (sibling, _) in plan.entries.iter().enumerate().filter(|(_, e)| {
                         e.parent == Some(index) && e.entry.kind == EntryKind::Directory
@@ -94,13 +106,17 @@ async fn real_tree_orders_steps_preserves_raw_names_and_groups_hardlinks_without
                                 .steps
                                 .iter()
                                 .position(|s| *s == TreeStep::CreateDirectory(sibling))
-                                .ok_or("sibling")?
+                                .ok_or("sibling")?,
+                            "hardlink sibling precedes its anchor at {at}"
                         );
                     }
                 }
             }
         } else {
-            assert!(plan.steps.contains(&TreeStep::CopyEntry(index)));
+            assert!(
+                plan.steps.contains(&TreeStep::CopyEntry(index)),
+                "missing copy step at index {index}"
+            );
         }
     }
     assert!(source.join("a").try_exists()?, "source a missing under {source:?}");
@@ -121,12 +137,18 @@ async fn guarded_listing_rejects_replacement_and_leaf_symlink_before_any_rows()
     let mut options = ListOptions::default();
     options.expected_directory = Some(expected);
     let mut stream = LocalBackend.list(&source_uri, options.clone(), context())?;
-    assert!(matches!(stream.next().await, Some(Err(VfsError::SourceChanged { .. }))));
+    assert!(
+        matches!(stream.next().await, Some(Err(VfsError::SourceChanged { .. }))),
+        "stale listing did not report SourceChanged"
+    );
     stream.close().await?;
     std::fs::remove_dir_all(&source)?;
     symlink("old", &source)?;
     let mut stream = LocalBackend.list(&source_uri, options, context())?;
-    assert!(matches!(stream.next().await, Some(Err(_))));
+    assert!(
+        matches!(stream.next().await, Some(Err(_))),
+        "substituted listing emitted rows instead of error"
+    );
     stream.close().await?;
     let mut trailing = source_uri.local_bytes().to_vec();
     trailing.push(b'/');
@@ -134,10 +156,13 @@ async fn guarded_listing_rejects_replacement_and_leaf_symlink_before_any_rows()
     let mut guarded = ListOptions::default();
     guarded.expected_directory = Some(expected);
     let mut stream = LocalBackend.list(&trailing, guarded, context())?;
-    assert!(matches!(stream.next().await, Some(Err(_))));
+    assert!(matches!(stream.next().await, Some(Err(_))), "unsafe listing omitted initial error");
     stream.close().await?;
     let mut normal = LocalBackend.list(&source_uri, ListOptions::default(), context())?;
-    assert!(normal.next().await.ok_or("batch")??.complete);
+    assert!(
+        normal.next().await.ok_or("batch")??.complete,
+        "normal listing first batch lacks completion"
+    );
     normal.close().await?;
     Ok(())
 }
@@ -172,7 +197,8 @@ async fn iterative_depth_budgets_pause_and_cancellation_return_no_partial_plan()
         assert!(
             plan_tree(Arc::new(LocalBackend), source_uri.clone(), expected, limits, context())
                 .await
-                .is_err()
+                .is_err(),
+            "tree budget overrun yielded partial plan"
         );
     }
     let mut paused = context();
@@ -187,12 +213,15 @@ async fn iterative_depth_budgets_pause_and_cancellation_return_no_partial_plan()
         paused.clone(),
     ));
     std::future::poll_fn(|cx| {
-        assert!(pending.as_mut().poll(cx).is_pending());
+        assert!(pending.as_mut().poll(cx).is_pending(), "paused planning returned before resume");
         std::task::Poll::Ready(())
     })
     .await;
     paused.cancellation.cancel();
-    assert!(matches!(pending.await, Err(VfsError::Cancelled)));
+    assert!(
+        matches!(pending.await, Err(VfsError::Cancelled)),
+        "planning cancellation did not wake with Cancelled"
+    );
     let mut resumed = context();
     resumed.copy_pause = Some(control.clone());
     let mut pending = Box::pin(plan_tree(
@@ -203,7 +232,7 @@ async fn iterative_depth_budgets_pause_and_cancellation_return_no_partial_plan()
         resumed,
     ));
     std::future::poll_fn(|cx| {
-        assert!(pending.as_mut().poll(cx).is_pending());
+        assert!(pending.as_mut().poll(cx).is_pending(), "paused tree plan completed prematurely");
         std::task::Poll::Ready(())
     })
     .await;
@@ -247,7 +276,10 @@ impl VfsBackend for Broken {
         if matches!(self.fault, Fault::Device(_)) && call > 0 {
             return Err(VfsError::Worker("unexpected retry".into()));
         }
-        assert!(options.expected_directory.is_some() && options.include_hidden && options.stat_all);
+        assert!(
+            options.expected_directory.is_some() && options.include_hidden && options.stat_all,
+            "planner omitted hidden rows or full stat"
+        );
         let (sender, receiver) = tokio::sync::mpsc::channel(1);
         let mut entry = DirEntry::new(
             EntryId(1),
@@ -298,7 +330,8 @@ async fn cycles_duplicate_names_missing_id_stale_generation_and_missing_eof_fail
         assert!(
             plan_tree(backend, source.clone(), expected, TreeLimits::default(), context())
                 .await
-                .is_err()
+                .is_err(),
+            "invalid tree stream produced a plan"
         );
     }
     Ok(())
@@ -323,17 +356,20 @@ async fn local_listing_producer_acknowledges_pause_before_emitting_and_wakes_on_
         }
         let mut next = Box::pin(stream.next());
         std::future::poll_fn(|cx| {
-            assert!(next.as_mut().poll(cx).is_pending());
+            assert!(next.as_mut().poll(cx).is_pending(), "paused producer emitted a batch");
             std::task::Poll::Ready(())
         })
         .await;
         if cancel {
             request.cancellation.cancel();
-            assert!(matches!(next.await, Some(Err(VfsError::Cancelled))));
+            assert!(
+                matches!(next.await, Some(Err(VfsError::Cancelled))),
+                "cancelled producer failed to wake with Cancelled"
+            );
         } else {
             pause.request(false);
             let batch = next.await.ok_or("batch")??;
-            assert!(batch.complete);
+            assert!(batch.complete, "resumed listing batch lacks completion");
             assert_eq!(batch.entries.len(), 1);
         }
         tokio::time::timeout(std::time::Duration::from_secs(5), stream.close()).await??;

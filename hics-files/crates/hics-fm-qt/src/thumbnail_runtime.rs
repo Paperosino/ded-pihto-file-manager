@@ -416,7 +416,10 @@ mod tests {
         let path = temp.path().join("fake.png");
         std::fs::write(&path, [])?;
         let stats = RuntimeStats::default();
-        assert!(request(&path, &roots, Path::new("/does-not-exist"), &stats).is_err());
+        assert!(
+            request(&path, &roots, Path::new("/does-not-exist"), &stats).is_err(),
+            "missing helper accepted for invalid source"
+        );
         assert_eq!(stats.helper_launches.load(Ordering::Relaxed), 0);
         assert_eq!(stats.source_generations.load(Ordering::Relaxed), 0);
         std::fs::write(&path, bmp([0, 40, 80]))?;
@@ -496,7 +499,7 @@ mod tests {
     }
     #[test]
     fn default_unit_requests_cannot_open_user_cache() {
-        assert!(ROOTS.is_none());
+        assert!(ROOTS.is_none(), "unit request acquired production cache roots");
     }
     #[test]
     fn disk_hit_redecodes_cached_raster_and_edits_replacements_and_hostile_idat_miss()
@@ -517,7 +520,8 @@ mod tests {
         let hits_start = stats.cache_hits.load(Ordering::Relaxed);
         let first = request(&path, &roots, &helper, &stats)?;
         assert!(
-            matches!(&first, Prepared::Image(source) if source.starts_with("data:image/png;base64,"))
+            matches!(&first, Prepared::Image(source) if source.starts_with("data:image/png;base64,")),
+            "thumbnail result is not a PNG data URI"
         );
         let second = request(&path, &roots, &helper, &stats)?;
         assert_eq!(
@@ -597,8 +601,14 @@ mod tests {
         let unsupported = temp.path().join("unsupported.txt");
         std::fs::write(&unsupported, b"not a raster image")?;
         let failure_start = stats.source_generations.load(Ordering::Relaxed);
-        assert!(request(&unsupported, &roots, &helper, &stats).is_err());
-        assert!(request(&unsupported, &roots, &helper, &stats).is_err());
+        assert!(
+            request(&unsupported, &roots, &helper, &stats).is_err(),
+            "unsupported source unexpectedly decoded"
+        );
+        assert!(
+            request(&unsupported, &roots, &helper, &stats).is_err(),
+            "negative cache hit returned an image"
+        );
         assert_eq!(
             stats.source_generations.load(Ordering::Relaxed),
             failure_start + 1,
@@ -662,7 +672,7 @@ mod tests {
             }
         }
         assert_eq!(stats.helper_launches.load(Ordering::Relaxed), 7);
-        assert!(split_normal(b"N:123\nx").is_err());
+        assert!(split_normal(b"N:123\nx").is_err(), "truncated N:123 reply accepted");
         Ok(())
     }
 
@@ -688,20 +698,29 @@ mod tests {
         let foreign = cache.fail_root().join("other");
         std::fs::rename(own.parent().ok_or("fail parent")?, &foreign)?;
         let held = ThumbnailCache::new(&roots.1).private_session(256, DISK_BYTES)?;
-        assert!(held.is_some());
-        assert!(request(&path, &roots, &helper, &stats).is_err());
+        assert!(held.is_some(), "cache admission failed to retain session");
+        assert!(
+            request(&path, &roots, &helper, &stats).is_err(),
+            "foreign failure record should prevent generation for {path:?}"
+        );
         assert_eq!(stats.source_generations.load(Ordering::Relaxed), 0);
         drop(held);
         std::fs::remove_file(foreign.join(own.file_name().ok_or("fail name")?))?;
         for _ in 0..2 {
-            assert!(request(&path, &roots, &helper, &stats).is_err());
+            assert!(
+                request(&path, &roots, &helper, &stats).is_err(),
+                "failure retry unexpectedly returned an image"
+            );
         }
         assert_eq!(stats.source_generations.load(Ordering::Relaxed), 1);
         std::fs::write(
             roots.0.with_extension("toml"),
             "version=1\n\"org.hics.files.thumbs.fail_ttl_days\"=0\n",
         )?;
-        assert!(request(&path, &roots, &helper, &stats).is_err());
+        assert!(
+            request(&path, &roots, &helper, &stats).is_err(),
+            "expired failure unexpectedly returned an image"
+        );
         assert_eq!(stats.source_generations.load(Ordering::Relaxed), 2);
         cache.record_failure(uri.as_str(), &facts, &unix_seconds)?;
         std::fs::write(&path, bitmap(64, 64))?;
@@ -713,8 +732,11 @@ mod tests {
 
     #[test]
     fn dimension_header_is_bounded() -> Result<(), Box<dyn std::error::Error>> {
-        assert!(source_reply(b"D:0:1\nP\n").is_err());
-        assert!(source_reply(b"D:9999999:9999999\nP\n").is_err());
+        assert!(source_reply(b"D:0:1\nP\n").is_err(), "zero source width accepted");
+        assert!(
+            source_reply(b"D:9999999:9999999\nP\n").is_err(),
+            "oversized source dimensions accepted"
+        );
         assert_eq!(source_reply(b"D:4:2\nP\n")?, ((4, 2), b"P\n".as_slice()));
         Ok(())
     }

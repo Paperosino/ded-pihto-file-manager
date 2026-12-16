@@ -42,22 +42,34 @@ async fn stale_ui_observation_is_refused_before_begin_without_moving_replacement
     std::fs::write(&source, b"replacement")?;
     let engine =
         OperationEngine::open(journal.clone(), Arc::new(LocalBackend), Limits::default()).await?;
-    assert!(matches!(
-        engine
-            .execute(
-                Mutation::Rename {
-                    source: uri(&source)?,
-                    target: uri(&target)?,
-                    expected_source: Some(expected)
-                },
-                context()
-            )
-            .await,
-        Err(OperationError::Backend(VfsError::SourceChanged { .. }))
-    ));
-    assert!(engine.recovery_report().await?.pending.is_empty());
-    assert!(engine.drain(Duration::from_secs(2)).await);
-    assert!(std::fs::read(&journal)?.is_empty());
+    assert!(
+        matches!(
+            engine
+                .execute(
+                    Mutation::Rename {
+                        source: uri(&source)?,
+                        target: uri(&target)?,
+                        expected_source: Some(expected)
+                    },
+                    context()
+                )
+                .await,
+            Err(OperationError::Backend(VfsError::SourceChanged { .. }))
+        ),
+        "stale selection was not rejected as SourceChanged before admission"
+    );
+    assert!(
+        engine.recovery_report().await?.pending.is_empty(),
+        "preflight refusal left pending recovery"
+    );
+    assert!(
+        engine.drain(Duration::from_secs(2)).await,
+        "preflight worker did not drain within 2 s"
+    );
+    assert!(
+        std::fs::read(&journal)?.is_empty(),
+        "stale selection wrote journal data at {journal:?}"
+    );
     assert_eq!(std::fs::read(&source)?, b"replacement");
     assert_eq!(std::fs::read(&saved)?, b"original");
     hics_fm_test_fs::assert_absent!(target);
@@ -99,11 +111,14 @@ impl VfsBackend for ReplaceAfterBegin {
         let saved = self.saved.clone();
         let journal = self.journal.clone();
         Box::pin(async move {
-            assert!(matches!(flags, RenameFlags::NoReplaceChecked { .. }));
+            assert!(
+                matches!(flags, RenameFlags::NoReplaceChecked { .. }),
+                "backend received unchecked rename flags"
+            );
             tokio::task::spawn_blocking(move || -> Result<(), std::io::Error> {
                 let records = std::fs::read_to_string(journal)?;
                 assert_eq!(records.lines().count(), 1);
-                assert!(records.contains("op.begin"));
+                assert!(records.contains("op.begin"), "backend ran without durable begin record");
                 std::fs::rename(source.clone(), saved)?;
                 std::fs::write(source, b"replacement")?;
                 Ok(())
@@ -131,26 +146,38 @@ async fn backend_rechecks_after_begin_and_logs_abort_instead_of_commit()
         journal: journal.clone(),
     });
     let engine = OperationEngine::open(journal.clone(), backend, Limits::default()).await?;
-    assert!(matches!(
-        engine
-            .execute(
-                Mutation::Rename {
-                    source: uri(&source)?,
-                    target: uri(&target)?,
-                    expected_source: Some(expected)
-                },
-                context()
-            )
-            .await,
-        Err(OperationError::Backend(VfsError::SourceChanged { .. }))
-    ));
-    assert!(engine.recovery_report().await?.pending.is_empty());
-    assert!(engine.drain(Duration::from_secs(2)).await);
+    assert!(
+        matches!(
+            engine
+                .execute(
+                    Mutation::Rename {
+                        source: uri(&source)?,
+                        target: uri(&target)?,
+                        expected_source: Some(expected)
+                    },
+                    context()
+                )
+                .await,
+            Err(OperationError::Backend(VfsError::SourceChanged { .. }))
+        ),
+        "post-admission swap did not return SourceChanged"
+    );
+    assert!(
+        engine.recovery_report().await?.pending.is_empty(),
+        "aborted rename left a pending entry"
+    );
+    assert!(engine.drain(Duration::from_secs(2)).await, "rename worker did not drain within 2 s");
     let text = std::fs::read_to_string(&journal)?;
     let events = text.lines().map(serde_json::from_str::<Event>).collect::<Result<Vec<_>, _>>()?;
     assert_eq!(events.len(), 2);
-    assert!(matches!(events[0].kind, EventKind::Begin { .. }));
-    assert!(matches!(events[1].kind, EventKind::Abort { .. }));
+    assert!(
+        matches!(events[0].kind, EventKind::Begin { .. }),
+        "rename history must start with Begin: {events:?}"
+    );
+    assert!(
+        matches!(events[1].kind, EventKind::Abort { .. }),
+        "source swap must end in Abort: {events:?}"
+    );
     assert_eq!(events[0].op, events[1].op);
     assert_eq!(std::fs::read(&source)?, b"replacement");
     assert_eq!(std::fs::read(&saved)?, b"original");

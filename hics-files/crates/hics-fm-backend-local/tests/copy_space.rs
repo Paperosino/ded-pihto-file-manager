@@ -91,7 +91,7 @@ async fn a_copy_into_a_nearly_full_filesystem_still_finishes() -> Result<(), Tes
             },
             Err(VfsError::Io { source, .. }) => {
                 assert_eq!(source.raw_os_error(), Some(libc::ENOSPC), "preserve refusal errno");
-                assert!(!target.try_exists()?, "unpublished refusal");
+                hics_fm_test_fs::assert_absent!(target, "unpublished refusal");
             },
             Err(error) => return Err(error.into()),
         }

@@ -9688,12 +9688,14 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "crates/hics-fm-qt/cpp/format.cpp and docs/implementation/DISPLAY_SIZES.md support HICS_FM_SIZE_UNITS=bytes, iec and si. QML properties, list and gallery suppress duplicate exact counts."
+    "crates/hics-fm-qt/cpp/format.cpp and docs/implementation/DISPLAY_SIZES.md support HICS_FM_SIZE_UNITS=bytes, iec and si. QML properties, list and gallery suppress duplicate exact counts.",
+    "View > File size units uses HicsMenuItem choices, committed asynchronously by PreferencesModel as view.size_units. FormatHelper refreshes open panes without resetting models. An unset key falls back to HICS_FM_SIZE_UNITS."
    ],
    "verification_evidence": [
-    "scripts/test-file-locales.sh plus gui-smoke.py HICS_FM_SMOKE_PROPERTIES=1 in ru/en for bytes, iec and si, including folder size cancellation and restart."
+    "scripts/test-file-locales.sh plus gui-smoke.py HICS_FM_SMOKE_PROPERTIES=1 in ru/en for bytes, iec and si, including folder size cancellation and restart.",
+    "scripts/preferences-smoke.py ru and narrow en exercised mouse, arrow/Space, both list delegates, fresh process reload of si/iec/bytes, preservation of unrelated settings and failed write without changing policy."
    ],
-   "remaining": "META-109 mandates IEC by default while I18N-012 mandates SI. The UI preserves its existing SI default. Persistent view.size_units and an in-app selector are not implemented."
+   "remaining": "META-109 mandates IEC by default while I18N-012 mandates SI. The UI preserves its existing SI default in the absence of both config and environment overrides."
   },
   {
    "id": "REQ-META-110",
@@ -19065,7 +19067,8 @@
     "scripts/check-test-suite.py now scans assert! across line breaks, distinguishes message arguments from nested commas and includes standalone test modules.",
     "[3f3fec8] ['Assertions carry their invariant where it was touched: the eleven \"nothing may be published\" checks in copy.rs now name the invariant.']",
     "Updated 40 assertions in permanent.rs, VFS contracts, GVfs and ACL tests since 279a133. check-test-suite.py rejects per-file increases against tooling/assertion-debt.toml and preserves up to 12 bounded failure excerpts as well as the final log tail.",
-    "Dev-only hics-fm-test-fs asserts ENOENT on the directory entry without following the last symlink. scripts/check-test-suite.py rejects ambiguous negative exists assertions. Added context to all remaining bare assertions in 22 files."
+    "Dev-only hics-fm-test-fs asserts ENOENT on the directory entry without following the last symlink. scripts/check-test-suite.py rejects ambiguous negative exists assertions. Added context to all remaining bare assertions in 22 files.",
+    "Removed the legacy per-file allowance. scripts/check-test-suite.py now reports each unannotated assert! by path/line, rejects blank messages and following try_exists absence checks, and retains late panic diagnostics after verbose setup."
    ],
    "verification_evidence": [
     "test_assertions_distinguish_nested_commas_and_multiline_messages. The expanded lexical scan reports 1181 assert! calls without explicit context. This is a different measurement from the former line heuristic.",
@@ -19078,9 +19081,10 @@
     "report_store.rs verifies the complete localized truncation message. scripts/check-test-suite.py --ci counted 1038 bare assertions in 109 files.",
     "only_a_missing_entry_counts_as_absent exercises a dangling link, regular file, directory and ENOTDIR. scripts/test-check-test-suite.py covers the negative source gate. The tracked inventory fell from 1029 to 908.",
     "tooling/assertion-debt.toml reduced by 185 assertions across 35 files. scripts/check-test-suite.py guards per-file counts.",
-    "199 additional bare assertions addressed across 22 files. scripts/test-check-test-suite.py rejects ambiguous symlink_metadata().is_err() as proof of absence. Five affected assertions in four test files now require nonfollowing absence."
+    "199 additional bare assertions addressed across 22 files. scripts/test-check-test-suite.py rejects ambiguous symlink_metadata().is_err() as proof of absence. Five affected assertions in four test files now require nonfollowing absence.",
+    "524 previously inventoried sites in 28 Rust files now have context or direct comparisons. 13 additional false-absence tests detected by the new gate were corrected. scripts/test-check-test-suite.py verifies raw byte literals and truncated logs. Real negative rustc --test fixture retained both a dangling-link path with NotFound mismatch and failed byte-count comparison."
    ],
-   "remaining": "524 bare assertions remain in 28 Rust files. Failure context in other frameworks still needs review. The inventory is a lower bound."
+   "remaining": "Zero bare assert! calls in scanned Rust test modules. This does not prove complete diagnostics for every failure. An AST audit found 724 Python assertions without explicit messages across 49 scripts. Dynamic inputs and actual values still need review in Rust, Python and GUI probes."
   },
   {
    "id": "REQ-TEST-007",
@@ -23865,11 +23869,13 @@
    "status": "met",
    "implementation_evidence": [
     "view_store::request_save supersedes pending generations, serializes atomic replacement and flushes at shutdown.",
-    "qt/view_store.rs:save/request_save"
+    "qt/view_store.rs:save/request_save",
+    "view_store.rs serializes debounce and exit on the last successfully published generation. Flush reuses that generation instead of forcing a second write. See VIEW_STATE_LRU.md for the two-second exit budget and first-write timeout observed under concurrent build and GUI load."
    ],
    "verification_evidence": [
     "view-state-smoke.py checks two header drags, no early publication, final width, immediate quit, restart and corrupt source preservation. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
-    "/tmp/hics-next-confirm-tests.log: encode/parse roundtrip PASS; не проверяет временной контракт"
+    "/tmp/hics-next-confirm-tests.log: encode/parse roundtrip PASS; не проверяет временной контракт",
+    "shutdown_joins_a_published_generation_and_retries_only_failures covers concurrent waiters, stale generations, PermissionDenied and retry. scripts/view-state-smoke.py --session verifies a new process restores pane state after normal exit, SIGINT and SIGTERM."
    ],
    "previous_evidence": {
     "status": "met",

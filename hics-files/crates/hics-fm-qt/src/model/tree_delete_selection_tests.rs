@@ -52,11 +52,14 @@ fn next_then_previous_requires_original_identity_and_excludes_targets() {
         validated_tree_successor(candidate, Some(observed))
     });
     assert_eq!(successor, Some(order[0].clone()));
-    assert!(validated_tree_successor(order[2].clone(), None).is_none());
+    assert!(
+        validated_tree_successor(order[2].clone(), None).is_none(),
+        "tree delete selected successor without matching identity"
+    );
     intent.apply(&intent.owner, 7, &order[1..2], successor, false);
     let context = selection(&intent.owner);
     assert_eq!(context.len(), 1);
-    assert!(context.contains(&order[0].0, &order[0].1));
+    assert!(context.contains(&order[0].0, &order[0].1), "original first item not selectable");
     assert_eq!(context.lead(), Some(order[0].0.as_str()));
 }
 #[test]
@@ -65,38 +68,50 @@ fn successful_delete_selects_next_and_never_retains_removed_receipt() {
     intent.apply(&intent.owner, 7, &order[1..2], Some(order[2].clone()), false);
     let context = selection(&intent.owner);
     assert_eq!(context.len(), 1);
-    assert!(context.contains(&order[2].0, &order[2].1));
-    assert!(!context.contains(&order[1].0, &order[1].1));
+    assert!(context.contains(&order[2].0, &order[2].1), "next surviving row not selected");
+    assert!(!context.contains(&order[1].0, &order[1].1), "removed row retained selection");
     assert_eq!(context.lead(), Some(order[2].0.as_str()));
 }
 #[test]
 fn changed_generation_owner_selection_or_explicit_clear_rejects_intent() {
     let (intent, order) = fixture();
     intent.apply(&intent.owner, 8, &order[1..2], Some(order[2].clone()), false);
-    assert!(selection(&intent.owner).contains(&order[1].0, &order[1].1));
+    assert!(
+        selection(&intent.owner).contains(&order[1].0, &order[1].1),
+        "owner selection lost second item"
+    );
     let other = TreeSelectionOwner::default();
     selection(&other).select(&order[0], 0, &order);
     intent.apply(&other, 7, &order[1..2], Some(order[2].clone()), false);
-    assert!(selection(&other).contains(&order[0].0, &order[0].1));
+    assert!(
+        selection(&other).contains(&order[0].0, &order[0].1),
+        "unrelated selection owner changed"
+    );
     selection(&intent.owner).select(&order[0], 0, &order);
     intent.apply(&intent.owner, 7, &order[1..2], Some(order[2].clone()), false);
-    assert!(selection(&intent.owner).contains(&order[0].0, &order[0].1));
+    assert!(
+        selection(&intent.owner).contains(&order[0].0, &order[0].1),
+        "original owner lost first item"
+    );
     selection(&intent.owner).clear();
     intent.apply(&intent.owner, 7, &order[1..2], Some(order[2].clone()), false);
-    assert!(selection(&intent.owner).is_empty());
+    assert!(selection(&intent.owner).is_empty(), "deleted selection retained by owner");
 }
 #[test]
 fn empty_projection_has_no_successor_authority_even_with_a_retained_nested_lead() {
     let (mut intent, order) = fixture();
     // An empty projection must never borrow candidates from an older Tree cache.
     intent.order.clear();
-    assert!(intent.candidates(&BTreeSet::from([order[1].0.clone()])).is_empty());
+    assert!(
+        intent.candidates(&BTreeSet::from([order[1].0.clone()])).is_empty(),
+        "deleted candidate still returned"
+    );
     intent.apply(&intent.owner, 7, &order[1..2], Some(order[2].clone()), false);
     let context = selection(&intent.owner);
     assert_eq!(context.revision(), intent.revision);
     assert_eq!(context.len(), 1);
-    assert!(context.contains(&order[1].0, &order[1].1));
-    assert!(!context.contains(&order[2].0, &order[2].1));
+    assert!(context.contains(&order[1].0, &order[1].1), "expected second row not selected");
+    assert!(!context.contains(&order[2].0, &order[2].1), "stale third row remains selected");
 }
 #[test]
 fn no_success_is_noop_and_cancel_never_selects_successor() {
@@ -105,7 +120,7 @@ fn no_success_is_noop_and_cancel_never_selects_successor() {
     assert_eq!(selection(&intent.owner).revision(), intent.revision);
     intent.apply(&intent.owner, 7, &order[1..2], Some(order[2].clone()), true);
     let context = selection(&intent.owner);
-    assert!(context.is_empty());
+    assert!(context.is_empty(), "no survivor yet context still selected");
     assert_eq!(context.lead(), None);
 }
 #[test]
@@ -119,7 +134,7 @@ fn partial_failure_keeps_failed_receipt_and_preserves_surviving_lead() {
     intent.apply(&intent.owner, 7, &order[1..2], Some(order[2].clone()), false);
     let context = selection(&intent.owner);
     assert_eq!(context.len(), 1);
-    assert!(context.contains(&order[0].0, &order[0].1));
+    assert!(context.contains(&order[0].0, &order[0].1), "previous survivor not selected");
     assert_eq!(context.lead(), Some(order[0].0.as_str()));
     drop(context);
     let (mut intent, order) = fixture();

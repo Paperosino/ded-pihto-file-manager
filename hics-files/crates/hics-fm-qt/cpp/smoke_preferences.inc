@@ -23,14 +23,16 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
         QCoreApplication::exit(861);
     };
     const QString phase = qEnvironmentVariable("HICS_FM_SMOKE_PREFERENCES");
+    const auto unit = qEnvironmentVariable("HICS_FM_PREF_UNIT");
+    const bool units = !unit.isEmpty();
     const bool initial = qEnvironmentVariableIntValue("HICS_FM_PREF_EXPECTED") == 1;
     auto* preferences = m_engine.rootContext()->contextProperty("hicsPreferences").value<QObject*>();
     auto* view = root->findChild<QQuickItem*>("folderView");
     auto* mainMenu = root->findChild<QObject*>("viewMenu");
-    auto* menu = root->findChild<QObject*>("viewOptionsMenu");
-    auto* options = root->findChild<QQuickItem*>("viewOptionsAction");
+    auto* menu = root->findChild<QObject*>(units ? "sizeUnitsMenu" : "viewOptionsMenu");
+    auto* options = root->findChild<QQuickItem*>(units ? "sizeUnitsAction" : "viewOptionsAction");
     auto* button = root->findChild<QQuickItem*>("viewButton");
-    auto* action = root->findChild<QQuickItem*>("singleClickOpenAction");
+    auto* action = root->findChild<QQuickItem*>(units ? QStringLiteral("sizeUnit-") + unit : QStringLiteral("singleClickOpenAction"));
     if (!preferences || !view || !mainMenu || !menu || !options || !button || !action) { fail("missing product control"); return; }
     auto frameReady = [&] {
         if (barrierStage != stage) { barrierStage = stage; barrier = frames; window->update(); return false; }
@@ -110,7 +112,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
     }
     if (stage == 2) {
         if (!menu->property("opened").toBool() || !frameReady()) return;
-        if (action->property("checked").toBool() != initial) { fail("menu check differs from effective policy"); return; }
+        if (action->property("checked").toBool() != (units ? phase == "read" : initial)) { fail("menu check differs from effective policy"); return; }
         if (phase == "read") { stage = 5; return; }
         if (phase != "keyboard") {
             auto* viewport = qobject_cast<QQuickItem*>(menu->property("contentItem").value<QObject*>());
@@ -164,7 +166,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
     }
     if (stage == 3) {
         if (preferences->property("busy").toBool()) return;
-        const bool expected = phase == "failure" ? initial : !initial;
+        const bool expected = units || phase == "failure" ? initial : !initial;
         if (preferences->property("singleClickOpen").toBool() != expected
             || view->property("singleClickOpen").toBool() != expected
             || secondary->property("singleClickOpen").toBool() != expected) {
@@ -190,7 +192,23 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
     }
     if (stage == 5) {
         if (!menu->property("opened").toBool() || !frameReady()) return;
-        const bool expected = (phase == "write" || phase == "keyboard") ? !initial : initial;
+        const bool expected = units ? phase != "failure" : ((phase == "write" || phase == "keyboard") ? !initial : initial);
+        if (units) {
+            FormatHelper oracle;
+            oracle.setSizePreference(expected ? unit : QStringLiteral("si"));
+            const auto rendered = oracle.dataSize(1536);
+            for (auto* pane : {view, secondary}) {
+                auto* viewport = pane->findChild<QQuickItem*>("listViewport");
+                QQuickItem* row = nullptr;
+                if (viewport) QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 1));
+                auto* cell = row ? row->findChild<QQuickItem*>("fileSize") : nullptr;
+                if (!cell || cell->property("text").toString() != rendered) {
+                    qWarning() << "size unit" << unit << "expected" << rendered << "observed" << (cell ? cell->property("text") : QVariant());
+                    fail("size policy did not reach both list delegates"); return;
+                }
+            }
+            qInfo() << "PASS live size units in both panels" << rendered;
+        }
         if (action->property("checked").toBool() != expected) { fail("reopened menu lost persisted state"); return; }
         stage = 6;
         m_copyJobGrab = window->contentItem()->grabToImage();

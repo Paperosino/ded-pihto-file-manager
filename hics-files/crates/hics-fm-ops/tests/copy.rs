@@ -726,6 +726,9 @@ async fn paused_copy_allows_unrelated_work_and_cancels_within_one_second() -> Te
     );
     eprintln!("COPY_CANCEL_LATENCY_US={}", start.elapsed().as_micros());
     assert_eq!(std::fs::read(source)?, b"retained", "cancellation must preserve source");
-    assert!(!target.try_exists()?, "cancelled copy must not leave a published destination");
+    hics_fm_test_fs::assert_absent!(
+        target,
+        "cancelled copy must not leave a published destination"
+    );
     Ok(())
 }

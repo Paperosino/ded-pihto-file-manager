@@ -55,32 +55,46 @@ async fn create_file_commits_truthful_kind_policy_identity_and_no_directory_rece
         )
         .await?;
     assert_eq!(std::fs::metadata(&target)?.len(), 0);
-    assert!(receipt.created_directory.is_none() && receipt.copied.is_none());
+    assert!(
+        receipt.created_directory.is_none() && receipt.copied.is_none(),
+        "file creation returned unrelated receipt fields"
+    );
     assert!(
         receipt
             .created_file
             .ok_or("file observation")?
-            .matches_observation(identity(&target).await?)
+            .matches_observation(identity(&target).await?),
+        "created file identity differs from receipt at {target:?}"
     );
     let rows = events(&journal)?;
     assert_eq!(rows.len(), 3);
-    assert!(matches!(
-        &rows[0].kind,
-        EventKind::Begin {
-            kind: MutationKind::CreateFile,
-            source: None,
-            mkdir: None,
-            create_file: Some(policy),
-            ..
-        } if policy.mode == 0o666 && policy.strict_durability
-    ));
+    assert!(
+        matches!(
+            &rows[0].kind,
+            EventKind::Begin {
+                kind: MutationKind::CreateFile,
+                source: None,
+                mkdir: None,
+                create_file: Some(policy),
+                ..
+            } if policy.mode == 0o666 && policy.strict_durability
+        ),
+        "file creation intent lost mode or durability"
+    );
     let text = std::fs::read_to_string(&journal)?;
-    assert!(text.contains("\"kind\":\"create_file\""));
+    assert!(
+        text.contains("\"kind\":\"create_file\""),
+        "serialized journal missing create_file kind"
+    );
     assert_eq!(MutationKind::CreateFile.report_name(), "create-file");
     assert!(
-        matches!(rows[1].kind, EventKind::StepDone { observed: Some(id), .. } if id == receipt.observed)
+        matches!(rows[1].kind, EventKind::StepDone { observed: Some(id), .. } if id == receipt.observed),
+        "creation step omitted observed identity"
     );
-    assert!(matches!(rows[2].kind, EventKind::Commit { items: 1, .. }));
+    assert!(
+        matches!(rows[2].kind, EventKind::Commit { items: 1, .. }),
+        "file creation lacks one-item commit"
+    );
     drop(engine);
     assert_eq!(Journal::open(&journal, Limits::default())?.unresolved().count(), 0);
     Ok(())
@@ -185,38 +199,48 @@ async fn postpublication_replacement_and_failure_need_recovery_cancellation_stil
             .await;
         match boundary {
             Boundary::Replace | Boundary::Published => {
-                assert!(matches!(result, Err(OperationError::Uncertain { .. })));
+                assert!(
+                    matches!(result, Err(OperationError::Uncertain { .. })),
+                    "post-create error did not leave Uncertain outcome"
+                );
                 let rows = events(&journal)?;
                 assert!(
                     !rows.iter().any(|r| matches!(
                         r.kind,
                         EventKind::Abort { .. } | EventKind::Commit { .. }
-                    ))
+                    )),
+                    "uncertain file creation gained terminal event"
                 );
                 drop(engine);
                 let history = Journal::open(&journal, Limits::default())?;
                 let recovery = hics_fm_ops::recovery_entries(&history);
                 assert_eq!(recovery.len(), 1);
-                assert!(recovery[0].create_file.is_some());
+                assert!(recovery[0].create_file.is_some(), "recovery lost create_file policy");
                 assert_eq!(history.state(rows[0].op), Some(State::Pending));
             },
             Boundary::Cancel => {
-                assert!(result.is_ok());
-                assert!(matches!(
-                    events(&journal)?.last().ok_or("commit")?.kind,
-                    EventKind::Commit { .. }
-                ));
+                assert!(result.is_ok(), "late cancellation invalidated created file");
+                assert!(
+                    matches!(
+                        events(&journal)?.last().ok_or("commit")?.kind,
+                        EventKind::Commit { .. }
+                    ),
+                    "published file lacks commit after late cancellation"
+                );
             },
             Boundary::Unsupported => {
-                assert!(matches!(
-                    result,
-                    Err(OperationError::Backend(VfsError::Unsupported { .. }))
-                ));
+                assert!(
+                    matches!(result, Err(OperationError::Backend(VfsError::Unsupported { .. }))),
+                    "backend lacking file creation returned wrong error"
+                );
                 hics_fm_test_fs::assert_absent!(target);
-                assert!(matches!(
-                    events(&journal)?.last().ok_or("abort")?.kind,
-                    EventKind::Abort { .. }
-                ));
+                assert!(
+                    matches!(
+                        events(&journal)?.last().ok_or("abort")?.kind,
+                        EventKind::Abort { .. }
+                    ),
+                    "unsupported file creation missing Abort"
+                );
             },
         }
     }
@@ -283,9 +307,13 @@ async fn crash_windows_require_review_and_never_replay_or_remove_a_replacement()
         hics_fm_ops::acknowledge_reviewed(&mut reopened, op)?;
         assert_eq!(reopened.state(op), Some(State::Reviewed));
         assert_eq!(std::fs::read(&target)?, b"user replacement");
-        assert!(root.path().join("retained").is_file());
         assert!(
-            !reopened.events().iter().any(|event| matches!(event.kind, EventKind::Commit { .. }))
+            root.path().join("retained").is_file(),
+            "retained original missing after substitution"
+        );
+        assert!(
+            !reopened.events().iter().any(|event| matches!(event.kind, EventKind::Commit { .. })),
+            "replacement was committed on reopen"
         );
     }
     Ok(())
@@ -340,8 +368,11 @@ async fn create_file_journal_requires_exact_valid_policy_and_no_source()
                 symlink: None,
             },
         )?;
-        assert!(matches!(journal.append(begin), Err(JournalError::Invalid(_))));
-        assert!(journal.events().is_empty());
+        assert!(
+            matches!(journal.append(begin), Err(JournalError::Invalid(_))),
+            "malformed file intent passed journal validation"
+        );
+        assert!(journal.events().is_empty(), "invalid create_file event persisted");
     }
     Ok(())
 }

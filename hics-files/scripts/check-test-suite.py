@@ -164,7 +164,15 @@ def bare_assertions(text: str):
     def mask(match):
         value = match[0]
         # Keep a token for string arguments, including a message on the next line.
-        return (" " if value.startswith("/") else "S") + "\n" * value.count("\n")
+        # Only a nonempty string can explain a failed assertion. Keep
+        # commas inside raw byte strings and comments out of the parser.
+        if value.startswith("/"):
+            token = " "
+        elif value.startswith(('"', 'r')) and value.split('"', 1)[-1].rsplit('"', 1)[0].strip():
+            token = "§"
+        else:
+            token = "X"
+        return token + "\n" * value.count("\n")
 
     code = _RUST_LITERAL.sub(mask, text)
     for call in re.finditer(r"\bassert\s*!\s*[(\[{]", code):
@@ -178,7 +186,7 @@ def bare_assertions(text: str):
                 if not depth:
                     yield code.count("\n", 0, call.start()) + 1
                     break
-            elif depth == 1 and re.compile(r"\s*S\b").match(code, token.end()):
+            elif depth == 1 and re.compile(r"\s*§").match(code, token.end()):
                 break
 
 
@@ -188,33 +196,28 @@ def ambiguous_absence(text: str):
     # Match the asserted predicate, not surrounding setup or strings.
     # An arbitrary lstat failure (EACCES, EIO, ...) cannot establish absence.
     predicate = re.compile(
-        r"\bassert\s*!\s*\(\s*(?:!\s*[^;\n]*?\.exists\s*\(\s*\)"
+        r"\bassert\s*!\s*\(\s*(?:!\s*[^;\n]*?\.(?:try_)?exists\s*\(\s*\)"
+        r"|matches!\s*\([^;\n]*?\.try_exists\s*\(\s*\)\s*,\s*Ok\(false\)"
         r"|[\w.:&() \t]*?\bsymlink_metadata\s*\([^;\n]*?\)\s*\.is_err\s*\(\s*\))"
     )
     for match in predicate.finditer(code):
         yield code.count("\n", 0, match.start()) + 1
 
 
-def assertion_regressions(counts, baseline):
-    return [f"{path}: {count} assertions without context, previous limit {baseline.get(path, 0)}"
-            for path, count in sorted(counts.items()) if count > baseline.get(path, 0)]
-
-
 def check_assertion_messages() -> list[str]:
-    """Inventory legacy assertions without letting one file offset regressions in another."""
-    baseline = tomllib.loads((ROOT / "tooling/assertion-debt.toml").read_text())
-    counts = {}
+    """Require failure context at every assert! site, including new files."""
+    count = 0
     problems = []
     for path in rust_files():
         text = path.read_text(encoding="utf-8", errors="replace")
         if is_test_code(path, text):
             for line in ambiguous_absence(text):
                 problems.append(f"{path}:{line}: use assert_absent! to distinguish missing entries from lookup errors")
-            lines = list(bare_assertions(text))
-            if lines:
-                counts[str(path.relative_to(ROOT))] = len(lines)
-    print(f"INFO REQ-TEST-006 {sum(counts.values())} bare assertions in {len(counts)} files")
-    return problems + assertion_regressions(counts, baseline)
+            for line in bare_assertions(text):
+                count += 1
+                problems.append(f"{path.relative_to(ROOT)}:{line}: assert! needs a nonempty failure message")
+    print(f"INFO REQ-TEST-006 {count} bare assertions")
+    return problems
 
 
 def check_contrast() -> list[str]:
@@ -286,7 +289,7 @@ def check_meta_types() -> list[str]:
 
 # Lexical inventory. Mask literals and comments before inspecting bridge boundaries.
 _RUST_LITERAL = re.compile(
-    r'//[^\n]*|/\*.*?\*/|\br(\#*)".*?"\1|"(?:\\.|[^"\\])*"|\x27(?:\\.|[^\x27\\])\x27',
+    r'//[^\n]*|/\*.*?\*/|\b(?:b|c)?r(\#*)".*?"\1|"(?:\\.|[^"\\])*"|\x27(?:\\.|[^\x27\\])\x27',
     re.S,
 )
 _BRIDGE = re.compile(
@@ -752,15 +755,33 @@ def failure_excerpt(log: str) -> str:
         return log
     blocks = []
     section = False
-    for marker in re.finditer(r"(?m)^(?:failures:|successes:|---- .+? stdout ----)$", log):
-        if marker[0] in ("failures:", "successes:"):
-            section = marker[0] == "failures:"
-        elif section and marker.start() < len(log) - 2000:
-            body = log[marker.end():marker.end() + 4096]
-            detail = re.split(r"(?m)^(?:---- |failures:|successes:|test result:)", body, maxsplit=1)[0]
-            blocks.append(marker[0] + detail.rstrip())
+    current = None
+    headers = re.compile(r"(?m)^(?:failures:|successes:|test result:.*|---- [^\n]+ stdout ----)$")
+    panic = re.compile(r"(?m)^(?:thread [^\n]*? panicked at |Error: )")
+    def append_block(header, end):
+        start = header.end()
+        # A verbose fixture can fill the prefix before the panic. Keep
+        # the initial context and the failure within a single block budget.
+        detail = log[start:min(start + 4096, end)]
+        if end - start > 4096:
+            failure = panic.search(log, start, end)
+            if failure and failure.start() > start + 768:
+                detail = detail[:768] + "\n…\n" + log[failure.start():min(failure.start() + 3324, end)]
+        blocks.append(header[0] + detail.rstrip())
+
+    for marker in headers.finditer(log):
+        if current is not None:
+            append_block(current, marker.start())
+            current = None
             if len(blocks) == 12:
                 break
+        if marker[0].startswith("---- "):
+            if section and marker.start() < len(log) - 2000:
+                current = marker
+        else:
+            section = marker[0] == "failures:"
+    if current is not None:
+        append_block(current, len(log))
     return "\n".join(blocks + [log[-2000:]])
 
 
@@ -832,7 +853,7 @@ def main() -> int:
         ("REQ-TEST-009 skips are counted", check_skip_reporting),
         ("REQ-TEST-053 VFS extensions", check_vfs_contracts),
         ("REQ-TEST-044/065 worker waits", check_integration_waits),
-        ("REQ-TEST-006 no increase by file", check_assertion_messages),
+        ("REQ-TEST-006 assertion context", check_assertion_messages),
         ("QA-03 contrast (VIS-025/026)", check_contrast),
         ("no silently discarded writes", check_discarded_writes),
         ("REQ-META-031 no owned handles in metadata", check_meta_types),

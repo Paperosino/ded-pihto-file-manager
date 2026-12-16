@@ -74,7 +74,7 @@ async fn copied_group_uses_one_new_inode_and_persists_exact_hardlink_intent()
         )
         .await?;
     assert_eq!(linked.observed, copied.observed);
-    assert!(linked.copied.is_none());
+    assert!(linked.copied.is_none(), "hard link incorrectly reported a data copy");
     assert_eq!(std::fs::metadata(&first)?.ino(), std::fs::metadata(&next)?.ino());
     assert_ne!(std::fs::metadata(&source)?.ino(), std::fs::metadata(&next)?.ino());
     assert_eq!(std::fs::metadata(&source)?.nlink(), 2);
@@ -99,8 +99,11 @@ async fn copied_group_uses_one_new_inode_and_persists_exact_hardlink_intent()
     };
     assert_eq!(policy.expected_parent, expected_parent.into());
     assert_eq!(policy.expected_source_mount, expected.mount_id);
-    assert!(policy.strict_durability);
-    assert!(matches!(rows[5].kind, EventKind::Commit { items: 1, bytes: 0, .. }));
+    assert!(policy.strict_durability, "strict durability lost from hardlink policy");
+    assert!(
+        matches!(rows[5].kind, EventKind::Commit { items: 1, bytes: 0, .. }),
+        "hardlink commit must count one item and zero bytes"
+    );
     let conflict = engine
         .execute(
             Mutation::Hardlink {
@@ -112,24 +115,30 @@ async fn copied_group_uses_one_new_inode_and_persists_exact_hardlink_intent()
             context(),
         )
         .await;
-    assert!(matches!(conflict, Err(OperationError::Backend(VfsError::Io { .. }))));
+    assert!(
+        matches!(conflict, Err(OperationError::Backend(VfsError::Io { .. }))),
+        "occupied link did not return backend I/O error"
+    );
     let mut wrong = expected;
     wrong.inode = wrong.inode.wrapping_add(1);
     let before = events(&journal)?.len();
-    assert!(matches!(
-        engine
-            .execute(
-                Mutation::Hardlink {
-                    source: uri(&first)?,
-                    target: uri(&parent.join("refused"))?,
-                    expected_source: wrong,
-                    expected_parent
-                },
-                context()
-            )
-            .await,
-        Err(OperationError::Backend(VfsError::SourceChanged { .. }))
-    ));
+    assert!(
+        matches!(
+            engine
+                .execute(
+                    Mutation::Hardlink {
+                        source: uri(&first)?,
+                        target: uri(&parent.join("refused"))?,
+                        expected_source: wrong,
+                        expected_parent
+                    },
+                    context()
+                )
+                .await,
+            Err(OperationError::Backend(VfsError::SourceChanged { .. }))
+        ),
+        "stale hardlink source did not return SourceChanged"
+    );
     assert_eq!(events(&journal)?.len(), before);
     hics_fm_test_fs::assert_absent!(parent.join("refused"));
     drop(engine);
@@ -233,34 +242,44 @@ async fn hardlink_postpublication_errors_are_pending_late_cancel_commits_and_uns
         let rows = events(&journal)?;
         match boundary {
             Boundary::Replace | Boundary::Published => {
-                assert!(matches!(result, Err(OperationError::Uncertain { .. })));
+                assert!(
+                    matches!(result, Err(OperationError::Uncertain { .. })),
+                    "post-publication link fault must remain Uncertain"
+                );
                 assert!(
                     !rows.iter().any(|r| matches!(
                         r.kind,
                         EventKind::Abort { .. } | EventKind::Commit { .. }
-                    ))
+                    )),
+                    "uncertain hardlink gained terminal event"
                 );
                 drop(engine);
                 let journal = Journal::open(&journal, Limits::default())?;
                 assert_eq!(journal.state(rows[0].op), Some(State::Pending));
                 let pending = hics_fm_ops::recovery_entries(&journal);
                 assert_eq!(pending.len(), 1);
-                assert!(pending[0].hardlink.is_some());
+                assert!(pending[0].hardlink.is_some(), "pending entry lost hardlink policy");
             },
             Boundary::Cancel => {
-                assert!(result.is_ok());
-                assert!(matches!(
-                    rows.last().ok_or("commit")?.kind,
-                    EventKind::Commit { items: 1, bytes: 0, .. }
-                ));
+                assert!(result.is_ok(), "late cancellation rolled back a published hardlink");
+                assert!(
+                    matches!(
+                        rows.last().ok_or("commit")?.kind,
+                        EventKind::Commit { items: 1, bytes: 0, .. }
+                    ),
+                    "published hardlink missing zero-byte commit"
+                );
             },
             Boundary::Unsupported => {
-                assert!(matches!(
-                    result,
-                    Err(OperationError::Backend(VfsError::Unsupported { .. }))
-                ));
+                assert!(
+                    matches!(result, Err(OperationError::Backend(VfsError::Unsupported { .. }))),
+                    "unsupported link backend silently fell back"
+                );
                 hics_fm_test_fs::assert_absent!(target);
-                assert!(matches!(rows.last().ok_or("abort")?.kind, EventKind::Abort { .. }));
+                assert!(
+                    matches!(rows.last().ok_or("abort")?.kind, EventKind::Abort { .. }),
+                    "unsupported hardlink missing Abort"
+                );
             },
         }
         assert_eq!(std::fs::read(&source)?, b"payload");
@@ -304,8 +323,11 @@ async fn hardlink_journal_policy_requires_source_observation_and_matching_kind()
                 target: "file:///target".into(),
             },
         )?;
-        assert!(matches!(journal.append(event), Err(JournalError::Invalid(_))));
-        assert!(journal.events().is_empty());
+        assert!(
+            matches!(journal.append(event), Err(JournalError::Invalid(_))),
+            "inconsistent hardlink policy not rejected as Invalid"
+        );
+        assert!(journal.events().is_empty(), "invalid hardlink event persisted");
     }
     Ok(())
 }

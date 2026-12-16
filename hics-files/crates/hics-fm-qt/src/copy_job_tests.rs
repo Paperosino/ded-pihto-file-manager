@@ -524,8 +524,8 @@ async fn active_transfer_reports_data_and_finalization_before_commit() -> Result
                     _ => return,
                 };
                 assert_eq!(sample.attempt, 1);
-                assert!(
-                    matches!(target.join("source").try_exists(), Ok(false)),
+                hics_fm_test_fs::assert_absent!(
+                    target.join("source"),
                     "unexpected file or lookup error at {target:?}/source"
                 );
                 gated_stages.push(sample.stage);
@@ -1384,7 +1384,10 @@ async fn ten_sources_one_unreadable_preserves_all_report_outcomes() -> Result<()
                 !row["detail"].as_str().ok_or("error reason")?.trim().is_empty(),
                 "failure for {path:?} has no explanation"
             );
-            assert!(!path.try_exists()?, "rejected transfer unexpectedly published {path:?}");
+            hics_fm_test_fs::assert_absent!(
+                path,
+                "rejected transfer unexpectedly published {path:?}"
+            );
         } else {
             assert_eq!(row["status"], "ok");
             assert_eq!(std::fs::read(path)?, [index]);

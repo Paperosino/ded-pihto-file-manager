@@ -13,7 +13,10 @@ fn tree_trash_admission_refuses_duplicate_and_conflicting_source_records() -> Re
         }),
     };
     let duplicate = crate::copy_sources::encode(&[source.clone(), source.clone()])?;
-    assert!(strict_tree_sources(&duplicate).is_err());
+    assert!(
+        strict_tree_sources(&duplicate).is_err(),
+        "duplicate tree sources passed trash admission"
+    );
     // The shared decoder's established clipboard/flat behavior is unchanged.
     assert_eq!(destructive_sources(&duplicate)?, vec![source.clone()]);
     let mut conflict = source.clone();
@@ -22,7 +25,8 @@ fn tree_trash_admission_refuses_duplicate_and_conflicting_source_records() -> Re
         identity
     });
     assert!(
-        strict_tree_sources(&crate::copy_sources::encode(&[source.clone(), conflict])?).is_err()
+        strict_tree_sources(&crate::copy_sources::encode(&[source.clone(), conflict])?).is_err(),
+        "conflicting identities for one URI passed admission"
     );
     assert_eq!(
         strict_tree_sources(&crate::copy_sources::encode(&[source.clone()])?)?,
@@ -77,24 +81,36 @@ async fn tree_trash_preflight_refuses_changed_child_symlink_ancestor_and_cancell
     }
     let group = vec![captured(&directory).await?, captured(&directory.join("child")).await?];
     let cancellation = CancellationToken::new();
-    assert!(preflight_tree_trash(&group, 1, &cancellation).await.is_ok());
+    assert!(
+        preflight_tree_trash(&group, 1, &cancellation).await.is_ok(),
+        "unchanged captured group refused"
+    );
     let mut weaker = group.clone();
     for (_, _, identity) in &mut weaker {
         identity.mount_id = None;
         identity.birth = None;
     }
-    assert!(preflight_tree_trash(&weaker, 1, &cancellation).await.is_ok());
+    assert!(
+        preflight_tree_trash(&weaker, 1, &cancellation).await.is_ok(),
+        "compatible weaker identity refused"
+    );
     // Frozen optional fields may be strengthened by a later observation;
     // these checks do not turn check-then-rename into an atomic inode condition.
 
     std::fs::write(root.path().join("replacement"), b"replacement")?;
     std::fs::rename(root.path().join("replacement"), directory.join("child"))?;
-    assert!(preflight_tree_trash(&group, 1, &cancellation).await.is_err());
+    assert!(
+        preflight_tree_trash(&group, 1, &cancellation).await.is_err(),
+        "stale group passed preflight"
+    );
     assert_eq!(std::fs::read(directory.join("child"))?, b"replacement");
     std::os::unix::fs::symlink(&directory, root.path().join("link"))?;
     let link = root.path().join("link");
     let linked = vec![captured(&link).await?, captured(&link.join("child")).await?];
-    assert!(preflight_tree_trash(&linked, 1, &cancellation).await.is_err());
+    assert!(
+        preflight_tree_trash(&linked, 1, &cancellation).await.is_err(),
+        "link substitution passed preflight"
+    );
     // A selected directory must not cover an entry reached through an
     // unselected intermediate symlink, even when its referent identity matches.
     let outside = root.path().join("outside");
@@ -103,14 +119,23 @@ async fn tree_trash_preflight_refuses_changed_child_symlink_ancestor_and_cancell
     std::os::unix::fs::symlink(&outside, directory.join("via-link"))?;
     let intermediate_link =
         vec![captured(&directory).await?, captured(&directory.join("via-link/leaf")).await?];
-    assert!(preflight_tree_trash(&intermediate_link, 1, &cancellation).await.is_err());
+    assert!(
+        preflight_tree_trash(&intermediate_link, 1, &cancellation).await.is_err(),
+        "intermediate symlink passed trash guard"
+    );
     std::fs::create_dir(directory.join("nested"))?;
     std::fs::write(directory.join("nested/leaf"), b"inside")?;
     let intermediate_directory =
         vec![captured(&directory).await?, captured(&directory.join("nested/leaf")).await?];
-    assert!(preflight_tree_trash(&intermediate_directory, 1, &cancellation).await.is_ok());
+    assert!(
+        preflight_tree_trash(&intermediate_directory, 1, &cancellation).await.is_ok(),
+        "original intermediate directory refused"
+    );
     cancellation.cancel();
-    assert!(preflight_tree_trash(&[captured(&directory).await?], 1, &cancellation).await.is_err());
+    assert!(
+        preflight_tree_trash(&[captured(&directory).await?], 1, &cancellation).await.is_err(),
+        "cancelled preflight succeeded"
+    );
     Ok(())
 }
 
@@ -118,7 +143,10 @@ async fn tree_trash_preflight_refuses_changed_child_symlink_ancestor_and_cancell
 fn trash_admission_requires_listed_identity_and_preserves_raw_path() -> Result<(), String> {
     use std::os::unix::ffi::OsStrExt;
     let uri = Uri::from_absolute_bytes(b"/listed/raw-\xff").map_err(|error| error.to_string())?;
-    assert!(checked_trash_source(uri.clone(), None).is_err());
+    assert!(
+        checked_trash_source(uri.clone(), None).is_err(),
+        "trash allowed without a listed identity: {uri:?}"
+    );
     let expected = hics_fm_vfs::LocalIdentity {
         device_major: 8,
         device_minor: 2,
@@ -137,7 +165,7 @@ fn trash_admission_requires_listed_identity_and_preserves_raw_path() -> Result<(
 #[test]
 fn frozen_sources_require_identity_and_preserve_raw_mixed_parents() -> Result<(), String> {
     for invalid in ["", "[]", "[\"file:///a\"]", r#"[{"uri":"file:///a","identity":null}]"#] {
-        assert!(destructive_sources(invalid).is_err());
+        assert!(destructive_sources(invalid).is_err(), "invalid frozen selection passed admission");
     }
     let identity = hics_fm_vfs::LocalIdentity {
         device_major: 0,
@@ -190,7 +218,8 @@ fn frozen_sources_require_identity_and_preserve_raw_mixed_parents() -> Result<()
     conflicting.expected.as_mut().ok_or("identity")?.inode = 1;
     assert!(
         destructive_sources(&crate::copy_sources::encode(&[sources[0].clone(), conflicting])?)
-            .is_err()
+            .is_err(),
+        "conflicting frozen sources allowed"
     );
     Ok(())
 }

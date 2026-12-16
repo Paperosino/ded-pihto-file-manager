@@ -80,7 +80,8 @@ async fn verified_claim_keeps_every_source_byte_and_reports_retained_not_deleted
             .as_ref()
             .ok_or("confirmed payload missing")?
             .as_str()
-            .ends_with("/.hics-retained-test/payload")
+            .ends_with("/.hics-retained-test/payload"),
+        "retained payload URI missing private claim path"
     );
     Ok(())
 }
@@ -176,7 +177,10 @@ async fn leaf_symlink_replacement_never_follows_or_modifies_outside_data() -> Te
     assert_eq!(result.disposition, RetirementDisposition::RestoredChanged);
     assert_eq!(fs::read(&outside)?, b"outside sentinel");
     assert_eq!(fs::read(saved)?, b"verified bytes");
-    assert!(fs::symlink_metadata(f.source.join("file"))?.file_type().is_symlink());
+    assert!(
+        fs::symlink_metadata(f.source.join("file"))?.file_type().is_symlink(),
+        "replacement symlink lost after claim"
+    );
     Ok(())
 }
 #[tokio::test]
@@ -184,11 +188,11 @@ async fn preverification_refuses_content_mismatch_and_unplanned_entries_without_
 -> TestResult {
     let f = Fixture::new()?;
     fs::write(f.source.join("file"), b"different data")?;
-    assert!(f.prepare().await.is_err());
-    assert!(f.source.exists());
+    assert!(f.prepare().await.is_err(), "changed contents passed retirement preflight");
+    assert!(f.source.exists(), "preflight failure removed source: {:?}", f.source);
     fs::write(f.source.join("file"), b"verified bytes")?;
     fs::write(f.source.join("new"), b"never copied")?;
-    assert!(f.prepare().await.is_err());
+    assert!(f.prepare().await.is_err(), "unplanned entry passed preflight");
     assert_eq!(fs::read(f.source.join("new"))?, b"never copied");
     assert_eq!(fs::read_dir(f._root.path())?.count(), 2);
     Ok(())
@@ -199,11 +203,14 @@ async fn cancellation_before_claim_leaves_source_and_namespace_intact() -> TestR
     let prepared = f.prepare().await?;
     let ctx = context();
     ctx.cancellation.cancel();
-    assert!(matches!(
-        claim(prepared, b".hics-retained-test".to_vec(), &ctx, |_| Ok(())),
-        Err(VfsError::Cancelled)
-    ));
-    assert!(f.source.exists());
+    assert!(
+        matches!(
+            claim(prepared, b".hics-retained-test".to_vec(), &ctx, |_| Ok(())),
+            Err(VfsError::Cancelled)
+        ),
+        "cancelled claim did not report Cancelled"
+    );
+    assert!(f.source.exists(), "cancelled claim removed source: {:?}", f.source);
     assert_eq!(fs::read_dir(f._root.path())?.count(), 2);
     Ok(())
 }
@@ -331,7 +338,8 @@ async fn failed_barrier_aborts_before_claim_instead_of_testing_an_unperformed_sw
             },
         );
     assert!(
-        matches!(error, Err(VfsError::InvalidInput(message)) if message.contains("injected barrier failure"))
+        matches!(error, Err(VfsError::InvalidInput(message)) if message.contains("injected barrier failure")),
+        "injected barrier error did not propagate"
     );
     assert_eq!(fs::read(f.source.join("file"))?, b"verified bytes");
     hics_fm_test_fs::assert_absent!(f._root.path().join(".hics-retained-test/payload"));
@@ -364,7 +372,10 @@ async fn explicit_restore_is_no_clobber_and_preserves_retained_and_destination()
     fs::create_dir(&f.source)?;
     fs::write(f.source.join("occupant"), b"never replace")?;
     let result = restore_fixture(&f, &claim, |_| Ok(()))?;
-    assert!(matches!(result, RetainedSourceRestore::Unknown { .. }));
+    assert!(
+        matches!(result, RetainedSourceRestore::Unknown { .. }),
+        "occupied restore destination must leave Unknown outcome"
+    );
     assert_eq!(fs::read(f.source.join("occupant"))?, b"never replace");
     assert_eq!(
         fs::read(f._root.path().join(".hics-retained-restore/.hics-restore-test/payload/file"))?,
@@ -385,7 +396,10 @@ async fn explicit_restore_claim_detects_preclaim_payload_swap_and_retains_both()
         }
         Ok(())
     })?;
-    assert!(matches!(result, RetainedSourceRestore::Unknown { .. }));
+    assert!(
+        matches!(result, RetainedSourceRestore::Unknown { .. }),
+        "payload swap before claim not reported as Unknown"
+    );
     hics_fm_test_fs::assert_absent!(f.source);
     assert_eq!(fs::read(private.join("selected-saved/file"))?, b"verified bytes");
     assert_eq!(fs::read(private.join(".hics-restore-test/payload/foreign"))?, b"foreign bytes");
@@ -403,7 +417,10 @@ async fn explicit_restore_final_claim_swap_is_unknown_and_drops_no_data() -> Tes
         }
         Ok(())
     })?;
-    assert!(matches!(result, RetainedSourceRestore::Unknown { .. }));
+    assert!(
+        matches!(result, RetainedSourceRestore::Unknown { .. }),
+        "last claim swap not reported as Unknown"
+    );
     assert_eq!(fs::read(stage_dir.join("selected-saved/file"))?, b"verified bytes");
     assert_eq!(fs::read(f.source.join("foreign"))?, b"foreign bytes");
     Ok(())
@@ -426,7 +443,10 @@ async fn explicit_restore_confirms_selected_inode_and_raw_name() -> TestResult {
         &context(),
         |_| Ok(()),
     )?;
-    assert!(matches!(result, RetainedSourceRestore::Restored { .. }));
+    assert!(
+        matches!(result, RetainedSourceRestore::Restored { .. }),
+        "valid raw-name payload did not return Restored"
+    );
     assert_eq!(observed(&source)?, f.nodes[0].source);
     assert_eq!(fs::read(source.join("file"))?, b"verified bytes");
     Ok(())
@@ -448,7 +468,10 @@ async fn explicit_restore_cancellation_after_claim_retains_data_for_review() -> 
             Ok(())
         },
     )?;
-    assert!(matches!(result, RetainedSourceRestore::Unknown { .. }));
+    assert!(
+        matches!(result, RetainedSourceRestore::Unknown { .. }),
+        "late cancellation lost review status"
+    );
     hics_fm_test_fs::assert_absent!(f.source);
     assert_eq!(
         fs::read(f._root.path().join(".hics-retained-restore/.hics-restore-test/payload/file"))?,
@@ -465,7 +488,10 @@ async fn explicit_restore_crash_boundary_reports_claim_and_preserves_data() -> T
         }
         Ok(())
     })?;
-    assert!(matches!(result, RetainedSourceRestore::Unknown { confirmed: Some(_), .. }));
+    assert!(
+        matches!(result, RetainedSourceRestore::Unknown { confirmed: Some(_), .. }),
+        "crash boundary lost confirmed claim"
+    );
     assert_eq!(
         fs::read(f._root.path().join(".hics-retained-restore/.hics-restore-test/payload/file"))?,
         b"verified bytes"
@@ -483,7 +509,10 @@ async fn explicit_restore_rejects_replaced_parent_quarantine_and_payload_before_
             1 => anchor.quarantine.inode += 1,
             _ => anchor.payload.inode += 1,
         }
-        assert!(restore_fixture(&f, &claim, |_| Ok(())).is_err());
+        assert!(
+            restore_fixture(&f, &claim, |_| Ok(())).is_err(),
+            "replaced recovery component accepted"
+        );
         hics_fm_test_fs::assert_absent!(f.source);
         assert_eq!(
             fs::read(f._root.path().join(".hics-retained-restore/payload/file"))?,
@@ -529,7 +558,10 @@ async fn explicit_restore_parent_pivot_never_touches_replacement_namespace() -> 
             Ok(())
         },
     )?;
-    assert!(matches!(result, RetainedSourceRestore::Unknown { .. }));
+    assert!(
+        matches!(result, RetainedSourceRestore::Unknown { .. }),
+        "parent pivot reported safe completion"
+    );
     assert_eq!(fs::read(parent.join("source/sentinel"))?, b"replacement bytes");
     assert_eq!(fs::read(moved.join("source/file"))?, b"verified bytes");
     Ok(())
@@ -620,7 +652,10 @@ async fn explicit_restore_without_persisted_birth_never_mutates_namespace() -> T
             1 => anchor.quarantine.birth = None,
             _ => anchor.payload.birth = None,
         }
-        assert!(restore_fixture(&f, &claim, |_| Ok(())).is_err());
+        assert!(
+            restore_fixture(&f, &claim, |_| Ok(())).is_err(),
+            "missing birth timestamp allowed recovery"
+        );
         hics_fm_test_fs::assert_absent!(f.source);
         hics_fm_test_fs::assert_absent!(
             f._root.path().join(".hics-retained-restore/.hics-restore-test")
@@ -645,7 +680,10 @@ async fn explicit_restore_external_replacement_after_publish_is_unknown() -> Tes
         }
         Ok(())
     })?;
-    assert!(matches!(result, RetainedSourceRestore::Unknown { .. }));
+    assert!(
+        matches!(result, RetainedSourceRestore::Unknown { .. }),
+        "replacement after restore not marked Unknown"
+    );
     assert_eq!(fs::read(saved.join("file"))?, b"verified bytes");
     assert_eq!(fs::read(f.source.join("foreign"))?, b"replacement survives");
     assert_eq!(fs::read(f.target.join("file"))?, b"verified bytes");
@@ -666,7 +704,10 @@ async fn explicit_restore_claim_rename_error_is_unknown_and_retains_both_names()
         }
         Ok(())
     })?;
-    assert!(matches!(result, RetainedSourceRestore::Unknown { confirmed: Some(_), .. }));
+    assert!(
+        matches!(result, RetainedSourceRestore::Unknown { confirmed: Some(_), .. }),
+        "claim rename failure lost confirmed location"
+    );
     hics_fm_test_fs::assert_absent!(f.source);
     assert_eq!(fs::read(private.join("payload/file"))?, b"verified bytes");
     assert_eq!(
@@ -714,7 +755,7 @@ async fn single_file_retirement_verifies_bytes_before_and_after_claim() -> TestR
                 RetirementDisposition::RetainedVerified,
                 "matching copy"
             );
-            assert!(!src.try_exists()?, "verified original name should be vacant");
+            hics_fm_test_fs::assert_absent!(src, "verified original name should be vacant");
             let payload = dir.path().join(".hics-retained-test/payload");
             assert_eq!(observed(&payload)?, identity, "original inode must remain recoverable");
             assert_eq!(fs::read(&payload)?, b"original", "payload must preserve data");

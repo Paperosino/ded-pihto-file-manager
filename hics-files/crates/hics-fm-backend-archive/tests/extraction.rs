@@ -50,7 +50,11 @@ fn replacing_a_created_directory_never_redirects_the_next_write() -> Test {
         assert!(result.is_err(), "expected refusal after {replacement}, got {result:?}");
         assert_eq!(fs::read(&victim)?, b"original", "external file after {replacement}");
         if replacement == "directory" || replacement == "cancel" {
-            assert!(!sub.join("outside").try_exists()?, "unexpected write after {replacement}");
+            assert_eq!(
+                sub.join("outside").symlink_metadata().map(|m| m.file_type()).map_err(|e| e.kind()),
+                Err(std::io::ErrorKind::NotFound),
+                "unexpected entry or lookup failure after {replacement} in {sub:?}"
+            );
         }
         if replacement == "leaf" {
             assert!(sub.join("outside").is_symlink(), "existing leaf link replaced");

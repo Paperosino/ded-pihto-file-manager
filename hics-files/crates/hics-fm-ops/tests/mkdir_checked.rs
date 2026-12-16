@@ -68,13 +68,20 @@ async fn checked_mkdir_persists_exact_policy_commits_and_rejects_changed_parent(
     assert_eq!(policy.mode, 0o700);
     assert_eq!(policy.expected_parent, expected.into());
     assert_eq!(policy.expected_mount, expected.mount_id);
-    assert!(policy.strict_durability);
+    assert!(policy.strict_durability, "mkdir lost strict durability");
     assert!(
-        matches!(rows[1].kind, EventKind::StepDone { observed: Some(id), .. } if id==receipt.observed)
+        matches!(rows[1].kind, EventKind::StepDone { observed: Some(id), .. } if id==receipt.observed),
+        "mkdir step missing observed identity"
     );
-    assert!(matches!(rows[2].kind, EventKind::Commit { items: 1, .. }));
+    assert!(
+        matches!(rows[2].kind, EventKind::Commit { items: 1, .. }),
+        "mkdir lacked single-item commit"
+    );
     let child_parent = receipt.created_directory.ok_or("full directory observation")?;
-    assert!(child_parent.matches_observation(identity(&target).await?));
+    assert!(
+        child_parent.matches_observation(identity(&target).await?),
+        "child parent differs from created target {target:?}"
+    );
     let nested = target.join("nested");
     let nested_receipt = engine
         .execute(
@@ -86,7 +93,10 @@ async fn checked_mkdir_persists_exact_policy_commits_and_rejects_changed_parent(
             context(),
         )
         .await?;
-    assert!(nested.is_dir() && nested_receipt.created_directory.is_some());
+    assert!(
+        nested.is_dir() && nested_receipt.created_directory.is_some(),
+        "nested mkdir missing directory or receipt"
+    );
 
     let conflict = engine
         .execute(
@@ -98,28 +108,34 @@ async fn checked_mkdir_persists_exact_policy_commits_and_rejects_changed_parent(
             context(),
         )
         .await;
-    assert!(matches!(conflict, Err(OperationError::Backend(VfsError::Io { .. }))));
+    assert!(
+        matches!(conflict, Err(OperationError::Backend(VfsError::Io { .. }))),
+        "occupied directory did not produce I/O conflict"
+    );
     std::fs::rename(&parent, root.path().join("old"))?;
     std::fs::create_dir(&parent)?;
     let refused = parent.join("refused");
-    assert!(matches!(
-        engine
-            .execute(
-                Mutation::MkdirChecked {
-                    target: uri(&refused)?,
-                    mode: 0o700,
-                    expected_parent: expected
-                },
-                context()
-            )
-            .await,
-        Err(OperationError::Backend(VfsError::DestinationChanged { .. }))
-    ));
+    assert!(
+        matches!(
+            engine
+                .execute(
+                    Mutation::MkdirChecked {
+                        target: uri(&refused)?,
+                        mode: 0o700,
+                        expected_parent: expected
+                    },
+                    context()
+                )
+                .await,
+            Err(OperationError::Backend(VfsError::DestinationChanged { .. }))
+        ),
+        "parent replacement not reported as DestinationChanged"
+    );
     hics_fm_test_fs::assert_absent!(refused);
     hics_fm_test_fs::assert_absent!(root.path().join("old/refused"));
     let rows = events(&journal)?;
     assert_eq!(rows.len(), 10);
-    assert!(matches!(rows[9].kind, EventKind::Abort { .. }));
+    assert!(matches!(rows[9].kind, EventKind::Abort { .. }), "changed parent missing Abort");
     drop(engine);
     let reopened = Journal::open(&journal, Limits::default())?;
     assert_eq!(reopened.unresolved().count(), 0);
@@ -224,38 +240,48 @@ async fn postpublication_replacement_and_failure_need_recovery_cancellation_stil
             .await;
         match boundary {
             Boundary::Replace | Boundary::Published => {
-                assert!(matches!(result, Err(OperationError::Uncertain { .. })));
+                assert!(
+                    matches!(result, Err(OperationError::Uncertain { .. })),
+                    "post-mkdir failure should be Uncertain"
+                );
                 let rows = events(&journal)?;
                 assert!(
                     !rows.iter().any(|r| matches!(
                         r.kind,
                         EventKind::Abort { .. } | EventKind::Commit { .. }
-                    ))
+                    )),
+                    "uncertain mkdir received terminal record"
                 );
                 drop(engine);
                 let history = Journal::open(&journal, Limits::default())?;
                 let recovery = hics_fm_ops::recovery_entries(&history);
                 assert_eq!(recovery.len(), 1);
-                assert!(recovery[0].mkdir.is_some());
+                assert!(recovery[0].mkdir.is_some(), "recovery lost mkdir policy");
                 assert_eq!(history.state(rows[0].op), Some(State::Pending));
             },
             Boundary::Cancel => {
-                assert!(result.is_ok());
-                assert!(matches!(
-                    events(&journal)?.last().ok_or("commit")?.kind,
-                    EventKind::Commit { .. }
-                ));
+                assert!(result.is_ok(), "late cancellation rejected published directory");
+                assert!(
+                    matches!(
+                        events(&journal)?.last().ok_or("commit")?.kind,
+                        EventKind::Commit { .. }
+                    ),
+                    "published directory missing Commit"
+                );
             },
             Boundary::Unsupported => {
-                assert!(matches!(
-                    result,
-                    Err(OperationError::Backend(VfsError::Unsupported { .. }))
-                ));
+                assert!(
+                    matches!(result, Err(OperationError::Backend(VfsError::Unsupported { .. }))),
+                    "unsupported mkdir returned wrong error"
+                );
                 hics_fm_test_fs::assert_absent!(target);
-                assert!(matches!(
-                    events(&journal)?.last().ok_or("abort")?.kind,
-                    EventKind::Abort { .. }
-                ));
+                assert!(
+                    matches!(
+                        events(&journal)?.last().ok_or("abort")?.kind,
+                        EventKind::Abort { .. }
+                    ),
+                    "unsupported mkdir missing Abort"
+                );
             },
         }
     }
@@ -309,13 +335,19 @@ async fn journal_mkdir_policy_validates_kind_mode_durability_and_birth()
                 target: "file:///target".into(),
             },
         )?;
-        assert!(matches!(journal.append(event), Err(JournalError::Invalid(_))));
-        assert!(journal.events().is_empty());
+        assert!(
+            matches!(journal.append(event), Err(JournalError::Invalid(_))),
+            "malformed mkdir accepted by journal"
+        );
+        assert!(journal.events().is_empty(), "rejected mkdir persisted an event");
     }
     let legacy: Event = serde_json::from_str(&format!(
         "{{\"v\":1,\"ts\":\"0\",\"op\":\"{}\",\"k\":\"op.begin\",\"kind\":\"mkdir\",\"source\":null,\"target\":\"file:///legacy\"}}",
         hics_fm_ops::OpId::new()?
     ))?;
-    assert!(matches!(legacy.kind, EventKind::Begin { mkdir: None, create_file: None, .. }));
+    assert!(
+        matches!(legacy.kind, EventKind::Begin { mkdir: None, create_file: None, .. }),
+        "legacy entry invented creation policy"
+    );
     Ok(())
 }

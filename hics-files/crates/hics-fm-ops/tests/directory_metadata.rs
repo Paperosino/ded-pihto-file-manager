@@ -95,8 +95,11 @@ async fn mkdir_population_then_metadata_restores_initial_directory_times_and_log
             context(),
         )
         .await?;
-    assert!(receipt.directory_metadata.is_some());
-    assert!(receipt.created_directory.is_none() && receipt.copied.is_none());
+    assert!(receipt.directory_metadata.is_some(), "directory update missing metadata receipt");
+    assert!(
+        receipt.created_directory.is_none() && receipt.copied.is_none(),
+        "metadata update claims data copy or directory creation"
+    );
     let actual = stat(&target).await?;
     assert_eq!(actual.mode.map(|m| m & 0o7777), Some(0o750));
     assert_eq!(actual.atime, captured.atime);
@@ -105,26 +108,34 @@ async fn mkdir_population_then_metadata_restores_initial_directory_times_and_log
     let rows = events(&journal)?;
     assert_eq!(rows.len(), 9);
     assert!(
-        matches!(&rows[6].kind,EventKind::Begin{kind:MutationKind::DirectoryMetadata,directory_metadata:Some(policy),..} if policy.mode==Some(0o750)&&policy.expected_target==expected.into())
+        matches!(&rows[6].kind,EventKind::Begin{kind:MutationKind::DirectoryMetadata,directory_metadata:Some(policy),..} if policy.mode==Some(0o750)&&policy.expected_target==expected.into()),
+        "directory intent lost expected target"
     );
     assert!(
-        matches!(rows[7].kind,EventKind::StepDone{created:None,observed:Some(id),..} if id==created.observed)
+        matches!(rows[7].kind,EventKind::StepDone{created:None,observed:Some(id),..} if id==created.observed),
+        "metadata step identity differs from created directory"
     );
-    assert!(matches!(rows[8].kind, EventKind::Commit { items: 1, bytes: 0, warnings: None }));
+    assert!(
+        matches!(rows[8].kind, EventKind::Commit { items: 1, bytes: 0, warnings: None }),
+        "metadata commit should be one item with zero bytes and no warning"
+    );
     std::fs::set_permissions(&source, std::fs::Permissions::from_mode(0o710))?;
-    assert!(matches!(
-        engine
-            .execute(
-                Mutation::DirectoryMetadata {
-                    source: uri(&source)?,
-                    target: uri(&target)?,
-                    options
-                },
-                context()
-            )
-            .await,
-        Err(OperationError::Backend(VfsError::SourceChanged { .. }))
-    ));
+    assert!(
+        matches!(
+            engine
+                .execute(
+                    Mutation::DirectoryMetadata {
+                        source: uri(&source)?,
+                        target: uri(&target)?,
+                        options
+                    },
+                    context()
+                )
+                .await,
+            Err(OperationError::Backend(VfsError::SourceChanged { .. }))
+        ),
+        "stale metadata source failed to report SourceChanged"
+    );
     assert_eq!(events(&journal)?.len(), 9);
     drop(engine);
     assert_eq!(Journal::open(&journal, Limits::default())?.unresolved().count(), 0);
@@ -253,37 +264,55 @@ async fn partial_or_changed_metadata_is_pending_and_late_cancel_or_allowed_warni
             | Boundary::Published
             | Boundary::WarningDenied
             | Boundary::ModeChanged => {
-                assert!(matches!(result, Err(OperationError::Uncertain { .. })));
-                assert!(!rows.iter().any(|row| matches!(
-                    row.kind,
-                    EventKind::Abort { .. } | EventKind::Commit { .. }
-                )));
+                assert!(
+                    matches!(result, Err(OperationError::Uncertain { .. })),
+                    "post-update failure did not leave Uncertain outcome"
+                );
+                assert!(
+                    !rows.iter().any(|row| matches!(
+                        row.kind,
+                        EventKind::Abort { .. } | EventKind::Commit { .. }
+                    )),
+                    "uncertain metadata update gained terminal event"
+                );
                 drop(engine);
                 let journal = Journal::open(&journal, Limits::default())?;
                 assert_eq!(journal.state(rows[0].op), Some(State::Pending));
                 let pending = hics_fm_ops::recovery_entries(&journal);
                 assert_eq!(pending.len(), 1);
-                assert!(pending[0].directory_metadata.is_some());
+                assert!(
+                    pending[0].directory_metadata.is_some(),
+                    "pending entry lost directory metadata"
+                );
             },
             Boundary::Cancel => {
-                assert!(result.is_ok());
-                assert!(matches!(rows.last().ok_or("commit")?.kind, EventKind::Commit { .. }));
+                assert!(result.is_ok(), "late cancellation lost completed metadata update");
+                assert!(
+                    matches!(rows.last().ok_or("commit")?.kind, EventKind::Commit { .. }),
+                    "completed metadata update lacks Commit"
+                );
             },
             Boundary::WarningAllowed => {
-                assert!(result.is_ok());
+                assert!(result.is_ok(), "allowed metadata warning failed the operation");
                 drop(engine);
                 let journal = Journal::open(&journal, Limits::default())?;
                 let warnings = hics_fm_ops::warning_entries(&journal);
                 assert_eq!(warnings.len(), 1);
                 assert_eq!(warnings[0].kind, MutationKind::DirectoryMetadata);
-                assert!(warnings[0].warnings.xattrs_unsupported);
+                assert!(
+                    warnings[0].warnings.xattrs_unsupported,
+                    "missing unsupported-xattr warning"
+                );
             },
             Boundary::Unsupported => {
-                assert!(matches!(
-                    result,
-                    Err(OperationError::Backend(VfsError::Unsupported { .. }))
-                ));
-                assert!(matches!(rows.last().ok_or("abort")?.kind, EventKind::Abort { .. }));
+                assert!(
+                    matches!(result, Err(OperationError::Backend(VfsError::Unsupported { .. }))),
+                    "unsupported metadata operation returned wrong error"
+                );
+                assert!(
+                    matches!(rows.last().ok_or("abort")?.kind, EventKind::Abort { .. }),
+                    "unsupported metadata operation missing Abort"
+                );
             },
         }
     }
@@ -333,8 +362,11 @@ async fn directory_policy_validates_kind_observation_modes_acls_and_timestamps()
                 target: "file:///target".into(),
             },
         )?;
-        assert!(matches!(journal.append(event), Err(JournalError::Invalid(_))));
-        assert!(journal.events().is_empty());
+        assert!(
+            matches!(journal.append(event), Err(JournalError::Invalid(_))),
+            "invalid metadata record accepted"
+        );
+        assert!(journal.events().is_empty(), "malformed metadata event persisted");
     }
     Ok(())
 }

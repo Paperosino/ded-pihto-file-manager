@@ -756,7 +756,8 @@ pub fn store<T>(with: impl FnOnce(&mut hics_fm_core::ViewStore) -> T) -> T {
 }
 
 static PENDING: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-static WRITE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+// Shared by the debounce worker and shutdown. Advance only after publication.
+static SAVED: tokio::sync::Mutex<u64> = tokio::sync::Mutex::const_new(0);
 
 /// Queue an atomic write of the store.
 /// REQ-VIEW-006: debounce two seconds, with disk I/O on the blocking pool.
@@ -771,16 +772,32 @@ pub fn request_save() {
     });
 }
 
-async fn write_generation(generation: u64) -> io::Result<()> {
-    let write_guard = WRITE_LOCK.lock().await;
-    if PENDING.load(std::sync::atomic::Ordering::SeqCst) != generation
-        || INITIALIZED.get().is_none()
-    {
+async fn publish_once(
+    saved: &'static tokio::sync::Mutex<u64>,
+    pending: &std::sync::atomic::AtomicU64,
+    generation: u64,
+    write: impl FnOnce() -> io::Result<()> + Send + 'static,
+) -> io::Result<()> {
+    let mut committed = saved.lock().await;
+    if *committed == generation || pending.load(std::sync::atomic::Ordering::SeqCst) != generation {
         return Ok(());
     }
     tokio::task::spawn_blocking(move || {
-        // The worker retains serialization even if its async waiter times out.
-        let _write_guard = write_guard;
+        // Keep the lock in the worker even if the caller times out. A queued
+        // flush must see the real outcome before deciding whether to retry.
+        write()?;
+        *committed = generation;
+        Ok(())
+    })
+    .await
+    .map_err(io::Error::other)?
+}
+
+async fn write_generation(generation: u64) -> io::Result<()> {
+    if INITIALIZED.get().is_none() {
+        return Ok(());
+    }
+    publish_once(&SAVED, &PENDING, generation, || {
         let (entries, global, overrides) = store(|store| {
             let mut entries = Vec::new();
             let mut overrides = Vec::new();
@@ -793,25 +810,57 @@ async fn write_generation(generation: u64) -> io::Result<()> {
         save_with(&entries, &global, &overrides)
     })
     .await
-    .map_err(io::Error::other)?
 }
 
-/// Flush after GUI producers stop, before shutting down the application runtime.
-/// Invalidates sleeping debounce jobs and waits for any in-flight writer. Failed
-/// initialization still disables publication, preserving the unreadable source.
+/// Producers have stopped. Join the latest generation without inventing
+/// another edit. An already committed debounce must not rewrite views.json.
 pub(crate) async fn flush(timeout: std::time::Duration) -> io::Result<()> {
-    if PENDING.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+    let generation = PENDING.load(std::sync::atomic::Ordering::SeqCst);
+    if generation == 0 {
         return Ok(());
     }
-    let generation = PENDING.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
     tokio::time::timeout(timeout, write_generation(generation)).await.map_err(|_| {
-        io::Error::new(io::ErrorKind::TimedOut, "view-state shutdown deadline exceeded")
+        io::Error::new(io::ErrorKind::TimedOut, format!("view-state shutdown deadline exceeded (generation {generation}, remaining budget {timeout:?})"))
     })?
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn shutdown_joins_a_published_generation_and_retries_only_failures() -> io::Result<()> {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static SAVED_TEST: tokio::sync::Mutex<u64> = tokio::sync::Mutex::const_new(0);
+        let pending = AtomicU64::new(1);
+        let reject = || Err(io::Error::other("unexpected duplicate publication"));
+        static WRITES: AtomicU64 = AtomicU64::new(0);
+        let write = || {
+            WRITES.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        };
+        let (writer, flush) = tokio::join!(
+            publish_once(&SAVED_TEST, &pending, 1, write),
+            publish_once(&SAVED_TEST, &pending, 1, write)
+        );
+        writer?;
+        flush?;
+        assert_eq!(
+            WRITES.load(Ordering::SeqCst),
+            1,
+            "two waiters must share one write for generation 1"
+        );
+        pending.store(3, Ordering::SeqCst);
+        publish_once(&SAVED_TEST, &pending, 2, reject).await?;
+        let error =
+            publish_once(&SAVED_TEST, &pending, 3, || Err(io::ErrorKind::PermissionDenied.into()))
+                .await;
+        assert_eq!(error.err().map(|e| e.kind()), Some(io::ErrorKind::PermissionDenied));
+        assert_eq!(*SAVED_TEST.lock().await, 1, "failed generation 3 marked durable");
+        publish_once(&SAVED_TEST, &pending, 3, || Ok(())).await?;
+        assert_eq!(*SAVED_TEST.lock().await, 3, "retry did not publish generation 3");
+        Ok(())
+    }
 
     #[test]
     fn startup_diagnostic_never_echoes_config_values_and_preserves_safe_causes()
@@ -820,18 +869,26 @@ mod tests {
             .err()
             .ok_or("wrong typed view state must fail")?;
         let diagnostic = startup_diagnostic(&failure);
-        assert!(diagnostic.contains("InvalidData"));
-        assert!(!diagnostic.contains("private-config-value"));
-        assert!(diagnostic.len() < 256);
+        assert!(diagnostic.contains("InvalidData"), "config diagnostic omitted InvalidData");
+        assert!(
+            !diagnostic.contains("private-config-value"),
+            "diagnostic leaked private config value"
+        );
+        assert!(diagnostic.len() < 256, "diagnostic exceeded 255 bytes: {}", diagnostic.len());
         assert!(
             startup_diagnostic(&invalid("unsupported view state version"))
-                .contains("unsupported view state version")
+                .contains("unsupported view state version"),
+            "startup error lost unsupported version reason"
         );
         assert!(
             startup_diagnostic(&io::Error::from_raw_os_error(libc::EACCES))
-                .contains("PermissionDenied")
+                .contains("PermissionDenied"),
+            "startup error omitted PermissionDenied"
         );
-        assert!(startup_diagnostic(&invalid("x".repeat(VIEWS_BUDGET))).len() < 256);
+        assert!(
+            startup_diagnostic(&invalid("x".repeat(VIEWS_BUDGET))).len() < 256,
+            "budget warning exceeded 255 bytes"
+        );
         Ok(())
     }
 
@@ -893,8 +950,8 @@ mod tests {
         assert_eq!(state.zoom, 48);
         assert_eq!(state.sort_field, 2);
         assert_eq!(state.secondary_sort, -2);
-        assert!(state.sort_descending);
-        assert!(state.show_hidden);
+        assert!(state.sort_descending, "decoded view lost descending order");
+        assert!(state.show_hidden, "decoded view lost show-hidden flag");
         assert_eq!(state.scroll, Some((EntryId(11), -64)));
         assert_eq!(state.column_widths, [320, 90, 140, 60], "widths survive the file");
         Ok(())
@@ -911,9 +968,9 @@ mod tests {
     #[test]
     fn a_malformed_file_yields_no_entries_instead_of_panicking() -> io::Result<()> {
         for body in ["", "not json", "{\"views\":{", "{\"views\":{\"a\":{}"] {
-            assert!(parse(body).is_err());
+            assert!(parse(body).is_err(), "malformed view document accepted");
         }
-        assert!(parse("{\"views\":{}}")?.is_empty());
+        assert!(parse("{\"views\":{}}")?.is_empty(), "empty views document produced rows");
         Ok(())
     }
 
@@ -949,13 +1006,25 @@ mod protected_places_tests {
     fn configured_places_are_exact_external_raw_and_never_shell_evaluated() {
         let body = b"XDG_DOCUMENTS_DIR=\"/mnt/archive/docs\"\nXDG_DOWNLOAD_DIR=\"$HOME/Downloads with spaces\"\nXDG_DESKTOP_DIR=\"$HOME\"\nXDG_MUSIC_DIR=\"$(touch /tmp/must-never-run)\"\nXDG_PICTURES_DIR=\"/raw-\xff\"\n";
         let places = important_places(Some(b"/home/raw-\xfe"), body);
-        assert!(places.len() <= 9);
-        assert!(places.contains("file:///mnt/archive/docs"));
-        assert!(places.contains("file:///home/raw-%FE/Downloads%20with%20spaces"));
-        assert!(places.contains("file:///raw-%FF"));
-        assert!(!places.contains("file:///mnt/archive/docs/child"));
-        assert!(!places.contains("file:///home/raw-%FE/child"));
-        assert!(!places.iter().any(|place| place.contains("touch")));
+        assert!(places.len() <= 9, "important places exceeded nine entries: {}", places.len());
+        assert!(places.contains("file:///mnt/archive/docs"), "archive documents not protected");
+        assert!(
+            places.contains("file:///home/raw-%FE/Downloads%20with%20spaces"),
+            "percent-encoded Downloads not protected"
+        );
+        assert!(places.contains("file:///raw-%FF"), "raw FF URI dropped");
+        assert!(
+            !places.contains("file:///mnt/archive/docs/child"),
+            "archive child inherited exact protection"
+        );
+        assert!(
+            !places.contains("file:///home/raw-%FE/child"),
+            "raw FE child inherited exact protection"
+        );
+        assert!(
+            !places.iter().any(|place| place.contains("touch")),
+            "shell text became a protected place"
+        );
         assert!(
             places.contains("file:///home/raw-%FE/Music"),
             "invalid setting retains the safe standard default"
@@ -990,9 +1059,13 @@ mod protected_places_tests {
             .unzip();
         let encoded = encode_with(&states, runtime.views.global(), &bits)?;
         let decoded = parse(&encoded)?;
-        assert!(decoded.iter().any(|(path, state)| path == "file:///raw-%FF" && state.used == 9));
         assert!(
-            decoded.iter().any(|(path, state)| path == "file:///raw-%EF%BF%BD" && state.used == 0)
+            decoded.iter().any(|(path, state)| path == "file:///raw-%FF" && state.used == 9),
+            "raw FF entry lost usage count 9"
+        );
+        assert!(
+            decoded.iter().any(|(path, state)| path == "file:///raw-%EF%BF%BD" && state.used == 0),
+            "replacement character URI aliased raw byte identity"
         );
         let max = ViewState { used: u64::MAX, ..ViewState::default() };
         assert_eq!(parse(&encode(&[("file:///max".into(), max)])?)?[0].1.used, u64::MAX);
@@ -1005,14 +1078,17 @@ mod protected_places_tests {
         let path = root.path().join("views.json");
         let invalid = b"{broken user preferences";
         fs::write(&path, invalid)?;
-        assert!(read_store_at(Some(path.clone()), Default::default()).is_err());
+        assert!(
+            read_store_at(Some(path.clone()), Default::default()).is_err(),
+            "invalid store reopened as usable"
+        );
         assert_eq!(
             fs::read(&path)?,
             invalid.to_vec(),
             "loading must not truncate or quarantine silently"
         );
         let defaults = RuntimeStore::memory_default();
-        assert!(defaults.views.is_empty());
+        assert!(defaults.views.is_empty(), "fallback loaded untrusted view state");
         assert_eq!(defaults.views.global(), &ViewState::default());
         // A read failure never reaches initialize's commit, so INITIALIZED stays
         // unset and request_save refuses to publish an empty replacement file.
@@ -1027,7 +1103,7 @@ mod protected_places_tests {
         let root = tempfile::tempdir()?;
         let path = root.path().join("user-dirs.dirs");
         fs::write(&path, b"123456789")?;
-        assert!(read_bounded(&path, 8).is_err());
+        assert!(read_bounded(&path, 8).is_err(), "bounded read exceeded eight bytes");
         assert_eq!(read_bounded(&path, 9)?, Some(b"123456789".to_vec()));
         Ok(())
     }
@@ -1129,7 +1205,8 @@ mod document_integrity_tests {
             1
         );
         assert!(
-            decode_document(br#"{"views":{"/a":{"future":1},"file:///a":{"future":2}}}"#).is_err()
+            decode_document(br#"{"views":{"/a":{"future":1},"file:///a":{"future":2}}}"#).is_err(),
+            "different future values collapsed across URI aliases"
         );
         Ok(())
     }
@@ -1214,7 +1291,8 @@ mod document_integrity_tests {
             .ok_or_else(|| invalid("missing restarted kept"))?;
         assert_eq!(kept.1.column_widths, [0, 184, 0, 0]);
         assert!(
-            decode_document(br#"{"views":{"/a":{"extra":1},"file:///a":{"extra":1.0}}}"#).is_err()
+            decode_document(br#"{"views":{"/a":{"extra":1},"file:///a":{"extra":1.0}}}"#).is_err(),
+            "integer and floating extension fields conflated"
         );
         Ok(())
     }
@@ -1255,7 +1333,10 @@ mod document_integrity_tests {
         save_at(&path, &[], &ViewState::default(), &[])?;
         assert_eq!(fs::metadata(&path)?.len(), VIEWS_BUDGET as u64);
         let changed = ViewState { used: 10, ..ViewState::default() };
-        assert!(save_at(&path, &[], &changed, &[]).is_err());
+        assert!(
+            save_at(&path, &[], &changed, &[]).is_err(),
+            "conflicting view merge silently saved"
+        );
         assert_eq!(fs::read(&path)?, source.as_bytes());
         Ok(())
     }
@@ -1272,8 +1353,11 @@ mod document_integrity_tests {
             rustix::fs::Mode::from_bits_retain(0o600),
         )
         .map_err(io::Error::from)?;
-        assert!(read_bounded(&path, VIEWS_BUDGET).is_err());
-        assert!(read_bounded(root.path(), VIEWS_BUDGET).is_err());
+        assert!(read_bounded(&path, VIEWS_BUDGET).is_err(), "oversized view store accepted");
+        assert!(
+            read_bounded(root.path(), VIEWS_BUDGET).is_err(),
+            "directory accepted as view store"
+        );
         Ok(())
     }
 }

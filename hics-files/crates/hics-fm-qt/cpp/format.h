@@ -30,6 +30,8 @@ public:
     Q_INVOKABLE QString dataSize(qint64 bytes) const;
     /// The displayed size already includes every digit and the localized unit.
     Q_INVOKABLE bool usesExactSizes() const;
+    Q_INVOKABLE QString sizeUnitName() const;
+    void setSizePreference(const QString& name) { m_sizePreference = name; }
 
     /// Substitute all user strings at once. A filename such as "%2" must
     /// never be reinterpreted as a placeholder for a later argument.
@@ -85,6 +87,7 @@ signals:
     void clockChanged();
 
 private:
+    QString m_sizePreference;
     std::optional<QLocale> m_dateLocale;
     mutable QTimer m_clock;
 };

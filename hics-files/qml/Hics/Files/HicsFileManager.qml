@@ -1082,6 +1082,26 @@ ApplicationWindow {
                         HicsMenuItem { text: qsTr("Gallery"); symbol: "gallery_thumbnail"; choice: true; objectName: "viewMode-gallery"; checkable: true; checked: activeFileView.galleryActive; onTriggered: viewMenu.chooseMode("gallery") }
                         HicsMenuItem { text: qsTr("Tree"); symbol: "account_tree"; choice: true; lastChoice: true; objectName: "viewMode-tree"; checkable: true; checked: activeFileView.treeActive; onTriggered: viewMenu.chooseMode("tree") }
                         HicsMenu {
+                            objectName: "sizeUnitsMenu"
+                            title: qsTr("File size units")
+                            component UnitChoice: HicsMenuItem {
+                                required property string unitName
+                                objectName: "sizeUnit-" + unitName
+                                choice: true
+                                enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                checkable: true
+                                checked: Format.sizeUnitName() === unitName
+                                onTriggered: {
+                                    if (Format.sizeUnitName() !== unitName)
+                                        hicsPreferences.requestSizeUnits(unitName)
+                                    checked = Qt.binding(() => Format.sizeUnitName() === unitName)
+                                }
+                            }
+                            UnitChoice { unitName: "si"; firstChoice: true; text: qsTr("Decimal (SI)") }
+                            UnitChoice { unitName: "iec"; text: qsTr("Binary (IEC)") }
+                            UnitChoice { unitName: "bytes"; lastChoice: true; text: qsTr("Exact bytes") }
+                        }
+                        HicsMenu {
                             id: viewOptionsMenu
                             HicsMenuItem {
                                 objectName: "fullscreenAction"

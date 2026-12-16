@@ -74,13 +74,19 @@ mod tests {
                 assert_eq!(natural_compare(a, b), natural_compare(b, a).reverse());
                 for c in names {
                     if natural_compare(a, b).is_le() && natural_compare(b, c).is_le() {
-                        assert!(natural_compare(a, c).is_le());
+                        assert!(
+                            natural_compare(a, c).is_le(),
+                            "natural order violates transitivity: {a:?}, {b:?}, {c:?}"
+                        );
                     }
                 }
             }
         }
         for pair in names.windows(2) {
-            assert!(natural_compare(pair[0], pair[1]).is_lt());
+            assert!(
+                natural_compare(pair[0], pair[1]).is_lt(),
+                "natural sequence inverted at {pair:?}"
+            );
         }
     }
 }
@@ -125,11 +131,23 @@ mod policy_tests {
     #[test]
     fn descending_does_not_reverse_directories_first() {
         let sort = NameSort { descending: true, ..NameSort::default() };
-        assert!(sort.compare(b"a", true, b"z", false).is_lt());
-        assert!(sort.compare(b"file2", false, b"file10", false).is_gt());
-        assert!(sort.compare(b"\xff2", false, b"\xff10", false).is_gt());
+        assert!(
+            sort.compare(b"a", true, b"z", false).is_lt(),
+            "descending sort placed file z before directory a"
+        );
+        assert!(
+            sort.compare(b"file2", false, b"file10", false).is_gt(),
+            "descending natural order must put file10 before file2"
+        );
+        assert!(
+            sort.compare(b"\xff2", false, b"\xff10", false).is_gt(),
+            "descending raw-byte numeric order reversed"
+        );
         let ungrouped = NameSort { directories_first: false, ..sort };
-        assert!(ungrouped.compare(b"a", true, b"z", false).is_gt());
+        assert!(
+            ungrouped.compare(b"a", true, b"z", false).is_gt(),
+            "disabled grouping still promoted directory a"
+        );
     }
 }
 
@@ -256,7 +274,10 @@ mod metadata_sort_tests {
                     directories_first: true,
                 };
                 let b = SortEntry { name: b"b", id: EntryId(2), ..a };
-                assert!(order.compare(a, b).is_lt());
+                assert!(
+                    order.compare(a, b).is_lt(),
+                    "secondary key overrode primary or ID tie break"
+                );
                 assert_eq!(
                     order.compare(a, SortEntry { modified: Some((1, 3)), ..b }).is_gt(),
                     reverse
@@ -267,7 +288,10 @@ mod metadata_sort_tests {
                         .is_gt(),
                     descending
                 );
-                assert!(order.compare(a, SortEntry { modified: None, ..b }).is_lt());
+                assert!(
+                    order.compare(a, SortEntry { modified: None, ..b }).is_lt(),
+                    "missing modified time promoted over known value"
+                );
             }
         }
     }
@@ -286,24 +310,36 @@ mod metadata_sort_tests {
             for field in [SortField::Size, SortField::Modified] {
                 let sort = EntrySort { field, descending, ..EntrySort::default() };
                 let unknown = SortEntry { size: None, modified: None, id: EntryId(2), ..base };
-                assert!(sort.compare(base, unknown).is_lt());
-                assert!(sort.compare(unknown, base).is_gt());
                 assert!(
-                    sort.compare(base, SortEntry { name: b"a", id: EntryId(2), ..base }).is_lt()
+                    sort.compare(base, unknown).is_lt(),
+                    "unknown numeric field sorted before known for {field:?}, descending={descending}"
                 );
-                assert!(sort.compare(SortEntry { directory: true, ..unknown }, base).is_lt());
+                assert!(
+                    sort.compare(unknown, base).is_gt(),
+                    "known numeric field sorted after unknown for {field:?}, descending={descending}"
+                );
+                assert!(
+                    sort.compare(base, SortEntry { name: b"a", id: EntryId(2), ..base }).is_lt(),
+                    "stable ID 2 promoted on primary tie for {field:?}, descending={descending}"
+                );
+                assert!(
+                    sort.compare(SortEntry { directory: true, ..unknown }, base).is_lt(),
+                    "unknown sort value violated directory policy for {field:?}, descending={descending}"
+                );
             }
         }
         let newer = SortEntry { modified: Some((-1, 3)), ..base };
         assert!(
             EntrySort { field: SortField::Modified, descending: false, ..EntrySort::default() }
                 .compare(base, newer)
-                .is_lt()
+                .is_lt(),
+            "timestamp comparison lost precision"
         );
         assert!(
             EntrySort { field: SortField::Size, descending: true, ..EntrySort::default() }
                 .compare(base, SortEntry { size: Some(u64::MAX), ..base })
-                .is_gt()
+                .is_gt(),
+            "maximum unsigned size ranked incorrectly"
         );
     }
     #[test]
@@ -329,7 +365,10 @@ mod metadata_sort_tests {
                 let grouped =
                     EntrySort { secondary: None, field, descending, directories_first: true };
                 let mixed = EntrySort { directories_first: false, ..grouped };
-                assert!(grouped.compare(directory, file).is_lt());
+                assert!(
+                    grouped.compare(directory, file).is_lt(),
+                    "primary key overrode directory grouping"
+                );
                 assert_eq!(mixed.compare(directory, file).is_lt(), descending);
                 assert_eq!(
                     mixed.compare(file, directory),
@@ -337,6 +376,9 @@ mod metadata_sort_tests {
                 );
             }
         }
-        assert!(EntrySort::default().directories_first);
+        assert!(
+            EntrySort::default().directories_first,
+            "default order lost directories-first policy"
+        );
     }
 }

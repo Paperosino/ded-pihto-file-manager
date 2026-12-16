@@ -27,24 +27,34 @@ FormatHelper::FormatHelper(QObject* parent)
 
 namespace {
 enum class SizeUnits { Si, Iec, Bytes };
-SizeUnits sizeUnits() {
-    const auto value = qEnvironmentVariable("HICS_FM_SIZE_UNITS");
+SizeUnits sizeUnits(const QString& preference) {
+    const auto value = preference.isEmpty() ? qEnvironmentVariable("HICS_FM_SIZE_UNITS") : preference;
     if (value.compare(QLatin1String("iec"), Qt::CaseInsensitive) == 0) return SizeUnits::Iec;
     if (value.compare(QLatin1String("bytes"), Qt::CaseInsensitive) == 0) return SizeUnits::Bytes;
     return SizeUnits::Si; // Preserve REQ-I18N-012 for missing or unknown preferences.
 }
 }
 
+QString FormatHelper::sizeUnitName() const
+{
+    switch (sizeUnits(m_sizePreference)) {
+    case SizeUnits::Iec: return QStringLiteral("iec");
+    case SizeUnits::Bytes: return QStringLiteral("bytes");
+    case SizeUnits::Si: return QStringLiteral("si");
+    }
+    Q_UNREACHABLE();
+}
+
 bool FormatHelper::usesExactSizes() const
 {
-    return sizeUnits() == SizeUnits::Bytes;
+    return sizeUnits(m_sizePreference) == SizeUnits::Bytes;
 }
 
 QString FormatHelper::dataSize(qint64 bytes) const
 {
     if (bytes < 0)
         return {};
-    const auto units = sizeUnits();
+    const auto units = sizeUnits(m_sizePreference);
     const bool iec = units == SizeUnits::Iec;
     // Use a unit symbol below the first prefix. Qt's locale data supplies a fixed
     // plural word here (e.g. Russian "11 байты"), unsuitable for a numeric label.
@@ -93,7 +103,7 @@ QString FormatHelper::dataSizeText(const QString& decimal) const
     if (!parseByteCount(decimal, bytes)) return {};
     if (bytes <= ByteCount(std::numeric_limits<qint64>::max()))
         return dataSize(static_cast<qint64>(bytes));
-    const auto units = sizeUnits();
+    const auto units = sizeUnits(m_sizePreference);
     if (units == SizeUnits::Bytes) return exactBytesText(decimal) + QChar(0x00a0) + tr("B");
     const bool iec = units == SizeUnits::Iec;
     const quint64 base = iec ? 1024 : 1000;
@@ -118,7 +128,7 @@ QStringList FormatHelper::spacePair(const QString& required, const QString& avai
         const auto suffix = QChar(0x00a0) + tr("B");
         return {exactBytesText(required) + suffix, exactBytesText(available) + suffix};
     };
-    const auto units = sizeUnits();
+    const auto units = sizeUnits(m_sizePreference);
     if (units == SizeUnits::Bytes) return exact();
     const bool iec = units == SizeUnits::Iec;
     const quint64 base = iec ? 1024 : 1000;

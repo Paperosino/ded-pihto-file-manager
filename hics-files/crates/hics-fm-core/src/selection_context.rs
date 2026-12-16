@@ -502,9 +502,9 @@ mod tests {
         assert_eq!(context.len(), 2); // An incomplete/filtered observation has no removal authority.
         let observation = context.begin_observation("file:///a");
         context.finish_observation(&observation, &[item("file:///a/x", 2)], true);
-        assert!(!context.contains(&a.0, &2));
+        assert!(!context.contains(&a.0, &2), "replacement identity 2 inherited selection for a");
         assert_eq!(context.receipt(&a.0), None);
-        assert!(context.contains(&b.0, &1));
+        assert!(context.contains(&b.0, &1), "identity 1 lost selection at b");
         let observation = context.begin_observation("file:///b");
         context.finish_observation(&observation, &[b], true);
         assert_eq!(context.len(), 1);
@@ -515,17 +515,17 @@ mod tests {
         context.navigate("file:///a".into());
         context.select_all(&[item("file:///a/x", 5)]);
         let revision = context.revision();
-        assert!(context.contains("file:///a/x", &5));
+        assert!(context.contains("file:///a/x", &5), "identity 5 not selected at a/x");
         assert_eq!(context.revision(), revision);
         context.navigate("file:///b".into());
-        assert!(context.is_empty());
+        assert!(context.is_empty(), "stale selection survived reconciliation");
         context.navigate("file:///a".into());
-        assert!(context.contains("file:///a/x", &5));
+        assert!(context.contains("file:///a/x", &5), "identity 5 lost at a/x");
         for index in 0..18 {
             context.navigate(format!("file:///other{index}"));
         }
         context.navigate("file:///a".into());
-        assert!(context.is_empty());
+        assert!(context.is_empty(), "explicit clear left selected entries");
     }
     #[test]
     fn stale_observations_cannot_prune_other_models_new_selection_or_navigation() {
@@ -544,7 +544,7 @@ mod tests {
         context.navigate("file:///b".into());
         context.select_all(&[item("file:///b/y", 2)]);
         context.finish_observation(&old, &[], true);
-        assert!(context.contains("file:///b/y", &2));
+        assert!(context.contains("file:///b/y", &2), "identity 2 lost at b/y");
     }
     #[test]
     fn band_rollback_restores_hidden_receipts_and_anchor() {
@@ -555,7 +555,7 @@ mod tests {
         context.begin_preview(false);
         context.select_all(&[a.clone()]);
         context.finish_preview(false);
-        assert!(context.contains(&b.0, &2));
+        assert!(context.contains(&b.0, &2), "second identity lost selection at b");
         assert_eq!(context.lead(), Some(b.0.as_str()));
         context.select(&a, 2, &[a.clone(), b]);
         assert_eq!(context.len(), 1);
@@ -567,19 +567,19 @@ mod tests {
         let first = item("file:///a/first", 2);
         let last = item("file:///a/last", 3);
         context.select_all(&[hidden.clone()]);
-        assert!(context.begin_preview(true));
+        assert!(context.begin_preview(true), "preview admission unexpectedly refused");
         context.select_all(&[first.clone()]);
-        assert!(context.contains(&hidden.0, &1));
+        assert!(context.contains(&hidden.0, &1), "preview lost hidden selection");
         context.select_all(&[last.clone()]);
-        assert!(context.contains(&hidden.0, &1));
+        assert!(context.contains(&hidden.0, &1), "preview update removed hidden identity 1");
         assert_eq!(context.receipt(&first.0), None);
-        assert!(context.contains(&last.0, &3));
+        assert!(context.contains(&last.0, &3), "range preview missing last identity 3");
         context.finish_preview(true);
         assert_eq!(context.len(), 2);
         // The hidden original anchor still governs a later visible range gesture.
         context.select(&first, 2, &[hidden.clone(), first.clone(), last]);
-        assert!(context.contains(&hidden.0, &1));
-        assert!(context.contains(&first.0, &2));
+        assert!(context.contains(&hidden.0, &1), "hidden identity missing after preview");
+        assert!(context.contains(&first.0, &2), "first identity missing after preview");
         assert_eq!(context.len(), 2);
     }
     #[test]
@@ -592,7 +592,7 @@ mod tests {
         context.select(&b, 1, &[a.clone(), b.clone()]);
         context.finish_observation(&observation, &[], true);
         assert_eq!(context.receipt(&a.0), None);
-        assert!(context.contains(&b.0, &2));
+        assert!(context.contains(&b.0, &2), "selection failed to preserve b identity 2");
         assert_eq!(
             context.lead(),
             Some(b.0.as_str()),
@@ -611,13 +611,16 @@ mod tests {
         context.select_all(&[item("file:///a/old", 7)]);
         context.begin_preview(false);
         context.rename_receipt("file:///a/old", "file:///a/new", &7);
-        assert!(context.contains("file:///a/new", &7));
+        assert!(context.contains("file:///a/new", &7), "renamed identity 7 not selected");
         assert_eq!(context.lead(), Some("file:///a/new"));
         context.finish_preview(false);
-        assert!(context.contains("file:///a/new", &7));
+        assert!(context.contains("file:///a/new", &7), "refresh dropped renamed identity 7");
         context.rename_receipt("file:///a/new", "file:///a/replacement", &8);
-        assert!(context.contains("file:///a/new", &7));
-        assert!(!context.contains("file:///a/replacement", &8));
+        assert!(context.contains("file:///a/new", &7), "rename reconciliation lost new URI");
+        assert!(
+            !context.contains("file:///a/replacement", &8),
+            "unrelated replacement 8 inherited selection"
+        );
         assert_eq!(context.lead(), Some("file:///a/new"));
     }
     fn rename(
@@ -645,11 +648,20 @@ mod tests {
         context.begin_preview(false);
         let token = context.begin_rename();
         rename(&mut context, &token, true)?;
-        assert!(context.contains("file:///a/new%FE", &1));
-        assert!(context.contains("file:///a/new%FE/.hidden/%25%80", &2));
-        assert!(context.contains("file:///a/old%FF-sibling/child", &3));
+        assert!(context.contains("file:///a/new%FE", &1), "raw rename lost destination identity 1");
+        assert!(
+            context.contains("file:///a/new%FE/.hidden/%25%80", &2),
+            "hidden descendant lost escaped percent or byte 80"
+        );
+        assert!(
+            context.contains("file:///a/old%FF-sibling/child", &3),
+            "prefix sibling incorrectly remapped"
+        );
         context.finish_preview(false);
-        assert!(context.contains("file:///a/new%FE/.hidden/%25%80", &2));
+        assert!(
+            context.contains("file:///a/new%FE/.hidden/%25%80", &2),
+            "hidden raw descendant lost after reconciliation"
+        );
         assert_eq!(context.receipt("file:///a/old%FF"), None);
         Ok(())
     }
@@ -666,10 +678,13 @@ mod tests {
         context.select_all(&[root, item("file:///a/old%FF/replaced", 4)]);
         context.move_lead("file:///elsewhere/new-intent".into());
         rename(&mut context, &token, true)?;
-        assert!(context.contains("file:///a/new%FE", &1));
+        assert!(context.contains("file:///a/new%FE", &1), "renamed root missing at new FE URI");
         assert_eq!(context.receipt("file:///a/new%FE/removed"), None);
         assert_eq!(context.receipt("file:///a/new%FE/replaced"), None);
-        assert!(context.contains("file:///a/old%FF/replaced", &4));
+        assert!(
+            context.contains("file:///a/old%FF/replaced", &4),
+            "replaced descendant moved without proof"
+        );
         assert_eq!(context.lead(), Some("file:///elsewhere/new-intent"));
         Ok(())
     }
@@ -683,7 +698,7 @@ mod tests {
         context.clear();
         context.select_all(&[source]);
         rename(&mut context, &token, true)?;
-        assert!(context.contains("file:///a/new%FE", &1));
+        assert!(context.contains("file:///a/new%FE", &1), "renamed parent identity lost");
         assert_eq!(context.lead(), Some("file:///a/old%FF"));
         assert_eq!(context.current.anchor.as_deref(), Some("file:///a/old%FF"));
         Ok(())
@@ -697,13 +712,13 @@ mod tests {
         context.select_all(&[source.clone(), destination.clone()]);
         let token = context.begin_rename();
         rename(&mut context, &token, false)?;
-        assert!(context.contains(&destination.0, &1));
+        assert!(context.contains(&destination.0, &1), "destination missing first identity");
         assert_eq!(context.len(), 1);
         context.select_all(&[source.clone()]);
         let token = context.begin_rename();
         context.select(&destination, 1, &[source, destination.clone()]);
         rename(&mut context, &token, false)?;
-        assert!(context.contains(&destination.0, &9));
+        assert!(context.contains(&destination.0, &9), "destination replacement missing identity 9");
         assert_eq!(context.receipt("file:///a/old%FF"), None);
         assert_eq!(context.lead(), Some(destination.0.as_str()));
         Ok(())
@@ -720,7 +735,7 @@ mod tests {
         context.select_all(&[]);
         rename(&mut context, &token, true)?;
         context.finish_preview(false);
-        assert!(context.contains("file:///a/new%FE", &1));
+        assert!(context.contains("file:///a/new%FE", &1), "new FE URI missing after migration");
         assert_eq!(context.receipt("file:///a/old%FF"), None);
         assert_eq!(context.receipt("file:///a/new%FE/gone"), None);
         assert_eq!(context.len(), 1);
@@ -733,13 +748,19 @@ mod tests {
         context.select_all(&[item("file:///a/old%FF", 1), item("file:///a/old%FF/child", 2)]);
         let token = context.begin_rename();
         rename(&mut context, &token, false)?;
-        assert!(context.contains("file:///a/new%FE", &1));
-        assert!(context.contains("file:///a/old%FF/child", &2));
+        assert!(context.contains("file:///a/new%FE", &1), "new FE URI missing on completion");
+        assert!(
+            context.contains("file:///a/old%FF/child", &2),
+            "old FF child incorrectly migrated"
+        );
         let token = context.begin_rename();
         context.navigate("file:///other".into());
         context.select_all(&[item("file:///a/old%FF", 3)]);
         rename(&mut context, &token, true)?;
-        assert!(context.contains("file:///a/old%FF", &3));
+        assert!(
+            context.contains("file:///a/old%FF", &3),
+            "replacement 3 lost selection at old FF URI"
+        );
         Ok(())
     }
     #[test]
@@ -758,14 +779,23 @@ mod tests {
         assert_eq!(context.current.items, before);
         assert_eq!(context.current.anchor, anchor);
         assert_eq!(context.lead(), Some(c.0.as_str()));
-        assert!(context.revision() > revision);
+        assert!(
+            context.revision() > revision,
+            "selection revision did not advance beyond {revision}"
+        );
         let revision = context.revision();
         context.move_lead(c.0.clone());
         assert_eq!(context.revision(), revision);
         context.select(&b, 2, &order);
         assert_eq!(context.len(), 2);
-        assert!(context.contains(&a.0, &1));
-        assert!(context.contains(&b.0, &2));
+        assert!(
+            context.contains(&a.0, &1),
+            "first selected identity missing after revision change"
+        );
+        assert!(
+            context.contains(&b.0, &2),
+            "second selected identity missing after revision change"
+        );
     }
     #[test]
     fn old_observation_cannot_clear_new_unselected_cursor_or_anchor() {
