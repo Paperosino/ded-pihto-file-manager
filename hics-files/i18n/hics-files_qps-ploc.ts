@@ -1675,6 +1675,14 @@
             <source>The destination is unavailable.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń íš úńáṽáíĺáƀĺé.··········</translation>
         </message>
+        <message>
+            <source>Selection scrolling</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţíóń šĉŕóĺĺíńĝ······</translation>
+        </message>
+        <message>
+            <source>%1 px/s</source>
+            <translation>Ĥíĉš Fíĺéš: %1 ṕẋ/š··</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>

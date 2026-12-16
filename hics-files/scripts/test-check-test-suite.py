@@ -19,6 +19,15 @@ def result(passed=2, failed=0, ignored=0):
 
 
 class AuditTests(unittest.TestCase):
+    def test_row_delegate_contract(self):
+        path = Path("FileDelegate.qml")
+        good = "pragma ComponentBehavior: Bound\nItem { required property int index }"
+        self.assertFalse(audit.source_contract(path, good))
+        for bad in (good.replace("required ", ""), good + " Behavior on color {}",
+                    good + " Component.onCompleted: component.createObject(parent)",
+                    good + " Loader { asynchronous: false }"):
+            self.assertTrue(audit.source_contract(path, bad), bad)
+
     def test_t0_respects_cpuset_and_distinguishes_smt(self):
         def topology(n):
             return str(n // 2)

@@ -26,10 +26,16 @@ parser.add_argument('--qt-wayland-runtime', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--single-click-open', action='store_true', help='Additionally require pending single-click opening, then its cancellation; default proves background selection clearing only')
 parser.add_argument('--view-mode', choices=('list', 'icons'), default='list', help='Projection configured before native pointer delivery')
+parser.add_argument('--split-band', action='store_true', help='Capture a drag across the pane divider in a restored split')
+parser.add_argument('--scroll', type=int, help='Test selection edge scrolling at a configured speed')
 parser.add_argument('--drop', choices=('folder','file','background','cancel','external','multiple'), help='Real Wayland file drag instead of plain clicks')
 a = parser.parse_args()
 if a.drop and a.single_click_open:
     parser.error('choose a single input scenario')
+if a.split_band and (a.drop or a.single_click_open or a.scroll or a.view_mode != 'list'):
+    parser.error('split band requires a separate list fixture')
+if a.scroll is not None and (a.drop or a.single_click_open or not 40 <= a.scroll <= 2000):
+    parser.error('scroll requires 40..2000 px/s and a separate fixture')
 output = a.output.resolve()
 if not str(output).startswith('/var/tmp/dpfm/') or output.exists():
     parser.error('output must be a fresh directory below /var/tmp/dpfm/')
@@ -41,6 +47,21 @@ home.mkdir(mode=0o700)
 (home / 'folder').mkdir()
 (home / 'file2.txt').write_bytes(b'second file')
 (home / 'file10.txt').write_bytes(b'tenth file')
+if a.scroll:
+    config = output/'config/hics-fm'
+    config.mkdir(parents=True)
+    (config/'config.toml').write_text(f'version = 1\n[interaction]\nautoscroll_max_px_s = {a.scroll}\n')
+    for index in range(200):
+        (home/f'row-{index:03}.txt').touch()
+if a.split_band:
+    config = output/'config/hics-fm'
+    config.mkdir(parents=True)
+    (config/'views.json').write_text(json.dumps({
+        'version': 1, 'views': {},
+        'global': {'mode': 'icons', 'scroll': None, 'secondarySort': 0, 'showHidden': False,
+                   'sortDescending': False, 'sortField': 2, 'used': 0, 'widths': [0]*4, 'zoom': 0},
+        'paneSession': {'split': home.as_uri(), 'use_modes': False, 'trees': {}}
+    }))
 binary, module, prefix = (p.resolve(strict=True) for p in (a.binary, a.module, a.weston_prefix))
 qt = validate_runtime(a.qt_wayland_runtime.resolve(strict=True))
 state_path = output / 'state.json'
@@ -60,7 +81,7 @@ env = dict(PATH='/usr/bin:/bin', LANG='C.UTF-8', HOME=str(home),
            HICS_FM_NATIVE_SINGLE_CLICK='1' if a.single_click_open else '0',
            HICS_FM_NATIVE_VIEW_MODE=a.view_mode,
            HICS_FM_NATIVE_INPUT_SOCKET=str(control), HICS_FM_SMOKE_OUTPUT=str(output/'frame.png'),
-           HICS_FM_EXPECTED_ROWS='3', WAYLAND_DEBUG='1',
+           HICS_FM_NATIVE_SCROLL='1' if a.scroll else '0', HICS_FM_EXPECTED_ROWS='203' if a.scroll else '3', WAYLAND_DEBUG='1',
            LD_LIBRARY_PATH=str(prefix/'lib')+':'+str(prefix/'lib/weston')+':'+qt.library_path,
            QT_QPA_PLATFORM_PLUGIN_PATH=str(qt.qpa_platform_plugin_path))
 if a.qt_input_trace:
@@ -111,7 +132,48 @@ try:
         assert ready['singleClickOpen'] == a.single_click_open, 'app fixture mode differs from driver mode'
         assert ready['viewMode'] == a.view_mode, 'app projection differs from requested projection'
         assert control.is_socket(), 'custom input module socket absent'
-        if a.drop:
+        if a.split_band:
+            result.update(mode='split-band', assertions=['two panes', 'three selected in source', 'band still active'])
+            ready = wait_state(lambda s: s['backgroundX'] < 550)
+            x = ready['rowX']
+            def point(x, y):
+                command(f"move {ready['pid']} {x} {y}")
+            point(x, ready['backgroundY'] - 180)
+            command('button 1')
+            point(x + 30, ready['backgroundY'] - 240)
+            wait_state(lambda s: s['bandActive'])
+            point(970, ready['rowY'])
+            wait_state(lambda s: s['selectedCount'] == 3 and s['bandActive'])
+            # Capture before release for manual inspection of the divider and peer.
+        elif a.scroll:
+            result.update(mode='band-scroll', assertions=['configured limit', 'proportional speed',
+                'selection across recycled delegates', 'stop in centre', 'reverse', 'release'])
+            ready = wait_state(lambda s: s['scrollLimit'] == a.scroll and s['gapY'] > s['rowY'])
+            def point(x, y):
+                command(f"move {ready['pid']} {x} {y}")
+            x = ready['rowX']
+            point(x, ready['gapY'])
+            command('button 1')
+            point(x + 2, ready['gapY'] + 1)
+            wait_state(lambda s: s['elapsed'] > ready['elapsed'] + 40)
+            point(x + 24, ready['gapY'] + 35)
+            wait_state(lambda s: s['bandActive'])
+            # Selecting the first items shrinks the viewport to show the footer.
+            pane = wait_state(lambda s: s['backgroundY'] < ready['backgroundY'])
+            point(x + 90, pane['backgroundY'] - 18)
+            slow = wait_state(lambda s: 0 < s['edgeSpeed'] < a.scroll and s['scrollY'] > 0)
+            point(x + 90, pane['backgroundY'] + 4)
+            fast = wait_state(lambda s: s['edgeSpeed'] == a.scroll and s['scrollY'] > slow['scrollY'] + min(1300, a.scroll))
+            assert fast['selectedCount'] > slow['selectedCount'], (slow,fast)
+            point(x + 90, 400)
+            stopped = wait_state(lambda s: not s['edgeSpeed'] and s['bandActive'])
+            later = wait_state(lambda s: s['elapsed'] > stopped['elapsed']+120)
+            assert abs(later['scrollY'] - stopped['scrollY']) < 1, (stopped,later)
+            point(x + 90, ready['rowY'] - 25)
+            wait_state(lambda s: s['edgeSpeed'] < 0 and s['scrollY'] < stopped['scrollY'])
+            command('button 0')
+            wait_state(lambda s: not s['bandActive'] and not s['edgeSpeed'])
+        elif a.drop:
             result.update(mode="wayland-file-drop-"+a.drop, assertions=["native start_drag", "copy-only", "source preserved", "verified disk result"])
             src = home/'file2.txt'
             dst = home/'folder/file2.txt'
@@ -198,7 +260,13 @@ try:
     assert (output/'frame.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'), 'missing actual app PNG frame'
     result['frameSha256'] = sha(output/'frame.png')
     result['status'] = 'passed'
-    if a.drop:
+    if a.split_band:
+        assert '.start_drag(' not in text
+        print('PASS native split selection, inspect the divider and peer in frame.png')
+    elif a.scroll:
+        assert '.start_drag(' not in text
+        print('PASS native band scrolling', a.view_mode, a.scroll, fast['selectedCount'])
+    elif a.drop:
         assert re.search(r'wl_data_device#\d+\.start_drag\(wl_data_source#\d+, wl_surface#\d+, wl_surface#\d+,', text), 'missing native drag icon surface'
         assert '.offer("text/uri-list")' in text, 'missing file URI offer'
         if a.drop == 'external':

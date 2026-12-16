@@ -224,6 +224,35 @@ impl qobject::FolderModel {
             self.as_mut().sync_selection_context();
         }
     }
+    /// Only the current preview accepts projection indices. A structural
+    /// change cancels it before the projection can reassign an index.
+    pub fn preview_rows(mut self: Pin<&mut Self>, rows: &QString) {
+        if self.rust().busy || self.rust().projecting {
+            return;
+        }
+        let Ok(rows) = serde_json::from_str::<Vec<i32>>(&rows.to_string()) else { return };
+        let Some(receipts) = rows
+            .into_iter()
+            .map(|row| self.entry_receipt(self.entry_at_row(row)?.id))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return;
+        };
+        {
+            let mut context = self
+                .rust()
+                .selection_context
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if !context.preview_active() {
+                return;
+            }
+            context.select_all(&receipts);
+        }
+        self.as_mut().sync_selection_context();
+        self.publish_total_count();
+    }
+
     /// Replace the selection with the visible rows named by `sources_json`.
     ///
     /// The rubber band already knows which rows it intersects; this only maps those

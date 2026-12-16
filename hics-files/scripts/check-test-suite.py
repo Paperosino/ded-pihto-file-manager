@@ -332,6 +332,11 @@ def source_contract(path: pathlib.Path, text: str) -> list[str]:
             r"(?m)^\s*pragma\s+ComponentBehavior:\s*Bound\s*$", code
         ):
             problems.append("ENG-077 missing Bound")
+        if path.name == "FileDelegate.qml":
+            if not re.search(r"\brequired\s+property\s+int\s+index\b", code):
+                problems.append("UI-052 missing required index")
+            rules["UI-054 per-entry behavior"] = r"\bBehavior\s+(?:on\s+\w+\s*)?\{"
+            rules["UI-050 synchronous delegate creation"] = r"\b(?:createObject|createComponent|incubateObject)\s*\("
         if path.name in ("FileDelegate.qml", "GalleryView.qml"):
             for loader in re.split(r"\bLoader\s*\{", code)[1:]:
                 # An asynchronous Image nested in a synchronous Loader is not enough.
@@ -360,6 +365,19 @@ def check_process_policy() -> list[str]:
         sources.extend(CRATES.rglob(suffix))
     return [problem for path in sources
             for problem in process_policy(path.relative_to(ROOT), path.read_text(encoding="utf-8"))]
+
+
+def check_folder_contract() -> list[str]:
+    path = CRATES / "hics-fm-qt/cpp/folder_model_shim.cpp"
+    source = strip_comments(path.read_text())
+    problems = []
+    roles = source.partition("FolderModelShim::roleNames() const {")[2].partition("}\n")[0]
+    if not re.search(r"static\s+const\s+QHash<int,\s*QByteArray>\s+roles", roles):
+        problems.append("UI-003 folder roles must share a static table")
+    data = source.partition("QVariant FolderModelShim::data(")[2].partition("\n}")[0]
+    if not data or re.search(r"\b(?:QFile|QDir|QFileInfo|rust|stat|open|read|system|QProcess)\b", data):
+        problems.append("UI-103 data() must read cached row fields only")
+    return problems
 
 
 def check_source_contracts() -> list[str]:
@@ -700,6 +718,7 @@ def main() -> int:
         ("no silently discarded writes", check_discarded_writes),
         ("REQ-META-031 no owned handles in metadata", check_meta_types),
         ("REQ-ENG-006 unsafe confined to sys/", check_unsafe_confinement),
+        ("Folder model role cache", check_folder_contract),
         ("Rust and QML source contracts", check_source_contracts),
         ("Keyboard scope, primary paste and process policy", check_process_policy),
         ("REQ-ENG-004/005/007/011 workspace rules", check_workspace_rules),

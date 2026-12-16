@@ -3100,9 +3100,13 @@
    "source": "docs/spec/29-engineering-guidelines.md",
    "line": 755,
    "level": "MUST NOT",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileDelegate.qml, GalleryView.qml, FolderTree.qml, ColumnsView.qml — без Behavior на каждой строке"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — ревью делегатов, отрицательная проба Behavior on color, check-motion.py"
+   ]
   },
   {
    "id": "REQ-ENG-087",
@@ -15850,27 +15854,39 @@
    "source": "docs/spec/13-interaction.md",
    "line": 486,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileView.qml edgeSpeed / FrameAnimation / updateBand, model/selection.rs preview_rows"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — native-background-input-smoke.py --scroll 400, 1600 и 2000, разгон, остановка, обратный ход, рост выделения"
+   ]
   },
   {
    "id": "REQ-SEL-042",
    "source": "docs/spec/13-interaction.md",
    "line": 487,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileView.qml edgeSpeed / FrameAnimation / updateBand, model/selection.rs preview_rows"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — native-background-input-smoke.py --scroll 400, 1600 и 2000, разгон, остановка, обратный ход, рост выделения"
+   ]
   },
   {
    "id": "REQ-SEL-043",
    "source": "docs/spec/13-interaction.md",
    "line": 488,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/src/preferences.rs Change::ScrollLimit, HicsFileManager.qml Selection scrolling"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — Запись 1600 через меню в Weston, загрузка из TOML, отказ на -1 и 2001 в preferences-smoke.py"
+   ]
   },
   {
    "id": "REQ-SEL-044",
@@ -15895,9 +15911,13 @@
    "source": "docs/spec/13-interaction.md",
    "line": 505,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileView.qml bandPointer ограничивает обе координаты размерами исходной панели"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — --split-band, просмотр кадра до отпускания при указателе во второй панели"
+   ]
   },
   {
    "id": "REQ-SEL-047",
@@ -20651,27 +20671,39 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 151,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/folder_model_shim.h enum Role, стабильный префикс 257..275"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — smoke_native_background.inc сверяет каждый номер, имя и уникальность в загруженной модели"
+   ]
   },
   {
    "id": "REQ-UI-002",
    "source": "docs/spec/11-ui-architecture.md",
    "line": 152,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/folder_model_shim.h enum Role, стабильный префикс 257..275"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — smoke_native_background.inc сверяет каждый номер, имя и уникальность в загруженной модели"
+   ]
   },
   {
    "id": "REQ-UI-003",
    "source": "docs/spec/11-ui-architecture.md",
    "line": 153,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/folder_model_shim.cpp roleNames и data используют статическую таблицу и кеш C++"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — check_folder_contract, HIDDEN projection_patch_contract 31 серия по 128 обращений для каждой роли"
+   ]
   },
   {
    "id": "REQ-UI-004",
@@ -20716,9 +20748,13 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 177,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "folder_model_shim.cpp update_rows теперь включает Qt::DisplayRole при переименовании"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — HIDDEN проверяет обе границы, точный список ролей, отсутствие повторного сигнала при равных данных"
+   ]
   },
   {
    "id": "REQ-UI-013",
@@ -20777,9 +20813,13 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 232,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-core/src/sort.rs natural_compare и hics-fm-qt/src/row.rs, QCollator в folder_model_shim.cpp"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — dotted_numeric_segments_compare_as_numbers, SORT, сравнение file.2.txt и file.10.txt в обе стороны"
+   ]
   },
   {
    "id": "REQ-UI-023",
@@ -20887,9 +20927,13 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 263,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-core/src/selection_context.rs и model/selection.rs, единственный владелец выделения SelectionContext"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — BAND, SELECTION_HIDDEN_BAND и проверка отсутствия QItemSelectionModel в crates и qml"
+   ]
   },
   {
    "id": "REQ-UI-040",
@@ -20950,9 +20994,13 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 303,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileDelegate.qml, GalleryView.qml — required property, Bound и асинхронный Loader"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — scripts/check-test-suite.py source_contract и отрицательные пробы scripts/test-check-test-suite.py"
+   ]
   },
   {
    "id": "REQ-UI-053",
@@ -20968,18 +21016,26 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 305,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileDelegate.qml, GalleryView.qml, FolderTree.qml, ColumnsView.qml — без Behavior на каждой строке"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — ревью делегатов, отрицательная проба Behavior on color, check-motion.py"
+   ]
   },
   {
    "id": "REQ-UI-055",
    "source": "docs/spec/11-ui-architecture.md",
    "line": 306,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileDelegate.qml, GalleryView.qml — required property, Bound и асинхронный Loader"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — scripts/check-test-suite.py source_contract и отрицательные пробы scripts/test-check-test-suite.py"
+   ]
   },
   {
    "id": "REQ-UI-060",
@@ -20995,9 +21051,13 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 352,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/Theme.qml role и crates/hics-fm-qt/cpp/palette.cpp"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — test-palette.sh и ROW_FOCUS + THEME_FOCUS, QPointer и сравнение экземпляра до и после изменения primary"
+   ]
   },
   {
    "id": "REQ-UI-062",
@@ -21067,18 +21127,26 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 350,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/Theme.qml role и crates/hics-fm-qt/cpp/palette.cpp"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — test-palette.sh и ROW_FOCUS + THEME_FOCUS, QPointer и сравнение экземпляра до и после изменения primary"
+   ]
   },
   {
    "id": "REQ-UI-075",
    "source": "docs/spec/11-ui-architecture.md",
    "line": 351,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/Theme.qml role и crates/hics-fm-qt/cpp/palette.cpp"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — test-palette.sh и ROW_FOCUS + THEME_FOCUS, QPointer и сравнение экземпляра до и после изменения primary"
+   ]
   },
   {
    "id": "REQ-UI-100",
@@ -21094,9 +21162,13 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 385,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "qml/Hics/Files/FileView.qml использует FolderModel, ограничение ENG-071 в scripts/check-test-suite.py"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — проверка исходного кода QML на FolderListModel, FileDialog и XMLHttpRequest"
+   ]
   },
   {
    "id": "REQ-UI-102",
@@ -21112,9 +21184,13 @@
    "source": "docs/spec/11-ui-architecture.md",
    "line": 387,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-qt/cpp/folder_model_shim.cpp roleNames и data используют статическую таблицу и кеш C++"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — check_folder_contract, HIDDEN projection_patch_contract 31 серия по 128 обращений для каждой роли"
+   ]
   },
   {
    "id": "REQ-UI-104",
@@ -23390,18 +23466,26 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1033,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-core/src/sort.rs natural_compare и hics-fm-qt/src/row.rs, QCollator в folder_model_shim.cpp"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — dotted_numeric_segments_compare_as_numbers, SORT, сравнение file.2.txt и file.10.txt в обе стороны"
+   ]
   },
   {
    "id": "REQ-VIEW-105",
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1034,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "ListHeader.qml и model/ordering.rs add_sort_key"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — HEADER меняет порядок одинаковых размеров через Shift+Modified в обоих направлениях"
+   ]
   },
   {
    "id": "REQ-VIEW-106",
@@ -23439,9 +23523,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1038,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "HicsFileManager.qml viewMode-gallery и GalleryView.qml"
+   ],
+   "verification_evidence": [
+    "docs/implementation/BAND_AND_MODEL_ACCEPTANCE.md — GALLERY проверяет пиксели превью и ленты, свойства, зум, обновление и фокус"
+   ]
   },
   {
    "id": "REQ-VIEW-110",

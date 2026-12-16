@@ -264,6 +264,9 @@ pub(crate) mod qobject {
         #[cxx_name = "openDirectory"]
         fn open_directory(self: Pin<&mut FolderModel>, path: &QString) -> bool;
         #[qinvokable]
+        #[cxx_name = "previewRows"]
+        fn preview_rows(self: Pin<&mut FolderModel>, rows: &QString);
+        #[qinvokable]
         #[cxx_name = "beginSelectionPreview"]
         fn begin_selection_preview(self: Pin<&mut FolderModel>, additive: bool) -> bool;
         #[qinvokable]

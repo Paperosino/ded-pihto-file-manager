@@ -70,6 +70,8 @@ try:
     run('read', False, 'read-after-keyboard')
     malformed = b'version = 999\n[view]\nsingle_click_open = true\n'
     for label, contents in [
+        ('scroll-overflow', b'version=1\n[interaction]\nautoscroll_max_px_s=2001'),
+        ('scroll-negative', b'version=1\n[interaction]\nautoscroll_max_px_s=-1'),
         ('syntax', b'version=1\n[view'),
         ('ttl', b'version=1\n"org.hics.files.thumbs.fail_ttl_days"=-1'),
         ('classes', b'version=1\n"org.hics.files.thumbs.write_all_classes"=55')
@@ -86,9 +88,13 @@ try:
     # Unreadable-as-TOML destination cannot be silently replaced by a save.
     config.unlink()
     config.mkdir()
+    before_failure = {p.name for p in config.parent.iterdir()}
+    assert before_failure <= {'config.toml', 'config.toml.bak', 'views.json'}, before_failure
+    backup = config.with_suffix('.toml.bak').read_bytes()
     run('failure', False)
     assert config.is_dir() and not list(config.iterdir()), 'failed save mutated the foreign destination'
-    assert sorted(p.name for p in config.parent.iterdir()) == ['config.toml', 'config.toml.bak'], 'failed save leaked temporary/backup files'
+    assert config.with_suffix('.toml.bak').read_bytes() == backup
+    assert {p.name for p in config.parent.iterdir()} == before_failure, 'failed save leaked temporary/backup files'
     result['status'] = 'passed'
     print('PASS: real menu persistence, split policy, restart reload and visible failed-save state; language='+a.language)
 except BaseException as error:

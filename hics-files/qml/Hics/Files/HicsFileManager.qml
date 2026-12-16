@@ -951,6 +951,23 @@ ApplicationWindow {
                                 onTriggered: activeFileView.showTargets = checked
                             }
                             MenuSeparator {}
+                            HicsMenu {
+                                title: qsTr("Selection scrolling")
+                                Repeater {
+                                    model: [400, 800, 1200, 1600, 2000]
+                                    delegate: HicsMenuItem {
+                                        required property int modelData
+                                        text: qsTr("%1 px/s").arg(modelData)
+                                        checkable: true
+                                        checked: hicsPreferences.scrollLimit === modelData
+                                        enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                        onTriggered: {
+                                            hicsPreferences.requestScrollLimit(modelData)
+                                            checked = Qt.binding(() => hicsPreferences.scrollLimit === modelData)
+                                        }
+                                    }
+                                }
+                            }
                             HicsMenuItem {
                                 objectName: "singleClickOpenAction"
                                 text: qsTr("Open files and folders with one click")

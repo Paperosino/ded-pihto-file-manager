@@ -1675,6 +1675,14 @@
             <source>The destination is unavailable.</source>
             <translation>Папка назначения недоступна.</translation>
         </message>
+        <message>
+            <source>Selection scrolling</source>
+            <translation>Прокрутка при выделении</translation>
+        </message>
+        <message>
+            <source>%1 px/s</source>
+            <translation>%1 пикс/с</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>

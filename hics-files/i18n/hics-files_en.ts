@@ -1650,6 +1650,14 @@
             <source>The destination is unavailable.</source>
             <translation>The destination is unavailable.</translation>
         </message>
+        <message>
+            <source>Selection scrolling</source>
+            <translation>Selection scrolling</translation>
+        </message>
+        <message>
+            <source>%1 px/s</source>
+            <translation>%1 px/s</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>

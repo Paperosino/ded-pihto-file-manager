@@ -1106,16 +1106,50 @@ FocusScope {
     property rect bandRect: Qt.rect(0, 0, 0, 0)
     readonly property bool bandActive: bandRect.width > 0 && bandRect.height > 0
     /// Pointer positions are viewport-local; all stored geometry is content-local.
+    readonly property int scrollLimit: typeof hicsPreferences === "undefined" ? 1200 : hicsPreferences.scrollLimit
+    property point bandTip: Qt.point(0, 0)
+    readonly property real edgeSpeed: {
+        if (!band || !loader.item) return 0
+        const pane = loader.item
+        const zone = Math.min(40, pane.backgroundHeight / 2)
+        const bottom = pane.backgroundHeight - bandTip.y
+        const distance = Math.min(bandTip.y, bottom)
+        if (zone <= 0 || distance >= zone) return 0
+        const speed = Math.max(40, Math.min(2000, scrollLimit) * (1 - Math.max(0, distance) / zone))
+        return bandTip.y < bottom ? -speed : speed
+    }
+    FrameAnimation {
+        running: root.edgeSpeed !== 0 && root.visible && loader.item && (root.edgeSpeed < 0
+            ? loader.item.contentY > loader.item.originY
+            : loader.item.contentY < loader.item.originY + loader.item.viewport.contentHeight - loader.item.height)
+        onTriggered: {
+            const pane = loader.item
+            if (!pane || !root.band) return
+            const last = pane.originY + Math.max(0, pane.viewport.contentHeight - pane.height)
+            pane.contentY = Math.max(pane.originY, Math.min(last,
+                pane.contentY + root.edgeSpeed * Math.min(frameTime, 0.05)))
+            root.bandPointer(root.bandTip.x, root.bandTip.y)
+        }
+    }
     function bandPointer(x, y) {
         const viewport = loader.item
         if (!band || !viewport) return
-        updateBand(x + viewport.contentX, y + viewport.contentY)
+        bandTip = Qt.point(x, y)
+        updateBand(Math.max(0, Math.min(x, viewport.backgroundWidth)) + viewport.contentX,
+            Math.max(0, Math.min(y, viewport.backgroundHeight)) + viewport.contentY)
     }
     function bandMayStartAt(x, y) {
         const viewport = loader.item
         if (!viewport || !bandAvailable || newFolderEditing || activeDirectoryModel.busy) return false
         const inside = x >= 0 && y >= 0 && x < viewport.width && y < viewport.height
-        return inside && x < viewport.backgroundWidth && y < viewport.backgroundHeight && viewport.indexAt(x + viewport.contentX, y + viewport.contentY) < 0
+        if (!inside || x >= viewport.backgroundWidth || y >= viewport.backgroundHeight) return false
+        const index = viewport.indexAt(x + viewport.contentX, y + viewport.contentY)
+        if (index < 0) return true
+        // GridView.indexAt covers the entire cell, including the gutter.
+        const item = viewport.itemAtIndex(index)
+        if (!icons || !item) return false
+        const point = item.mapFromItem(viewport, x, y)
+        return point.x < 0 || point.y < 0 || point.x >= item.width || point.y >= item.height
     }
     /// Let go of a press the band declined to own.
     ///
@@ -1144,9 +1178,9 @@ FocusScope {
 
     /// Live state of one rubber-band drag (interaction spec §5).
     ///
-    /// `base` is the selection at the moment the drag started: Escape restores it
+    /// SelectionContext captures the selection at drag start. Escape restores it
     /// (REQ-SEL-037) and `Shift` adds to it (REQ-SEL-039). The hit test runs over the
-    /// delegates that are already laid out, so the band never reads the filesystem
+    /// fixed metrics of the current projection, so the band never reads the filesystem
     /// (REQ-SEL-040) and only intersects rows instead of testing their centres
     /// (REQ-SEL-036).
     property var band: null
@@ -1162,11 +1196,10 @@ FocusScope {
         if (band) return true
         if (bandCancelled || (modifiers & (Qt.AltModifier | Qt.MetaModifier))) return false
         cancelRepresentationCursor()
-        const order = []
-        for (let row = 0; row < activeDirectoryModel.count; ++row) order.push(activeDirectoryModel.rowUri(row))
+        bandTip = Qt.point(startX - viewport.contentX, startY - viewport.contentY)
         if (!activeDirectoryModel.beginSelectionPreview(!!(modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))) return false
         band = { model: activeDirectoryModel, startX: startX, startY: startY,
-            base: JSON.parse(activeDirectoryModel.selectedSourcesJson()), order: order,
+            count: activeDirectoryModel.count,
             modifiers: modifiers, hits: [] }
         bandStart = Qt.point(startX, startY)
         bandRect = Qt.rect(0, 0, 0, 0)
@@ -1178,34 +1211,33 @@ FocusScope {
         if (!live) return
         bandRect = Qt.rect(Math.min(live.startX, currentX), Math.min(live.startY, currentY),
             Math.abs(currentX - live.startX), Math.abs(currentY - live.startY))
-        // The hit test is done here, against the rectangle that was just computed, rather
-        // than read from the delegates: their bindings re-evaluate after this function
-        // returns, so the array still holds the previous frame — and the last update of a
-        // drag, the one that decides the selection, always saw an empty one.
+        // A scrolled-out item has no delegate. Use the same fixed metrics as
+        // FileDelegate and constrain iteration to the intersected rows.
         const hit = []
-        const viewport = loader.item
-        for (let row = 0; row < live.order.length; ++row) {
-            const item = viewport ? viewport.itemAtIndex(row) : null
-            if (!item) continue
-            const origin = item.mapToItem(viewport.viewport.contentItem, 0, 0)
-            if (bandRect.x < origin.x + item.width && origin.x < bandRect.x + bandRect.width
-                && bandRect.y < origin.y + item.height && origin.y < bandRect.y + bandRect.height)
+        const pane = loader.item
+        if (!pane) return
+        const stride = icons ? cellHeight : rowHeight + 2
+        const across = icons ? columns : 1
+        const first = Math.max(0, Math.floor((bandRect.y - pane.originY) / stride)) * across
+        const end = Math.min(live.count, Math.ceil((bandRect.y + bandRect.height - pane.originY) / stride) * across)
+        const w = icons ? cellWidth - 8 : detailsContentWidth
+        const h = icons ? cellHeight - 8 : rowHeight
+        for (let row = first; row < end; ++row) {
+            const y = pane.originY + Math.floor(row / across) * stride
+            const column = row % across
+            const rtl = pane.viewport.effectiveLayoutDirection === Qt.RightToLeft
+            const x = icons ? (rtl ? -(column + 1) : column) * cellWidth : 0
+            if (bandRect.x < x + w && x < bandRect.x + bandRect.width
+                && bandRect.y < y + h && y < bandRect.y + bandRect.height)
                 hit.push(row)
         }
+        if (live.lastHits && hit.length === live.lastHits.length
+            && hit.every((row, i) => row === live.lastHits[i])) return
+        live.lastHits = hit
         live.hits = hit
         // Ctrl adds once at release; Shift uses the immutable start selection live.
         if (!(live.modifiers & Qt.ControlModifier))
-            applyBandSelection(live, live.modifiers & Qt.ShiftModifier ? live.base : [])
-    }
-    function applyBandSelection(live, base) {
-        const sources = base.slice()
-        const hits = JSON.parse(activeDirectoryModel.sourcesSnapshotForRows(JSON.stringify(live.hits)))
-        const seen = new Set(sources.map(source => source.uri))
-        for (const source of hits) {
-            if (!seen.has(source.uri)) { sources.push(source); seen.add(source.uri) }
-        }
-        // Empty hit sets are selection updates, never operation payloads.
-        activeDirectoryModel.selectSources(JSON.stringify(sources))
+            live.model.previewRows(JSON.stringify(hit))
     }
     function endBand(commit) {
         const live = band
@@ -1221,8 +1253,7 @@ FocusScope {
         if (!live.model) return
         if (!commit || live.model !== activeDirectoryModel) { live.model.finishSelectionPreview(false); return }
         if (live.modifiers & Qt.ControlModifier)
-            applyBandSelection(live, live.modifiers & Qt.ShiftModifier
-                ? live.base : JSON.parse(activeDirectoryModel.selectedSourcesJson()))
+            live.model.previewRows(JSON.stringify(live.hits))
         activeDirectoryModel.finishSelectionPreview(true)
         const viewport = loader.item
         if (!viewport) return

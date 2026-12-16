@@ -633,6 +633,29 @@ bool projection_patch_contract() {
     auto row = [](const char* name, uint64_t id) { return smokeRow(name, "file:///fixture", id); };
     const UiRow initial[] = {row("a",1), row("b",2), row("c",3), row("d",4), row("e",5)};
     cache.append_rows({initial,5});
+    // Time only cached data() calls, including QVariant construction. Warm
+    // each role first and take per-role medians to expose slow outliers.
+    qint64 worst = 0;
+    for (int role : cache.roleNames().keys()) {
+        const QModelIndex index = cache.index(0, 0);
+        const auto expected = cache.data(index, role);
+        QList<qint64> times;
+        for (int sample = 0; sample < 31; ++sample) {
+            QElapsedTimer clock;
+            clock.start();
+            QVariant value;
+            for (int n = 0; n < 128; ++n) value = cache.data(index, role);
+            times.append(clock.nsecsElapsed() / 128);
+            if (value != expected) return false;
+        }
+        std::sort(times.begin(), times.end());
+        worst = std::max(worst, times.at(15));
+        if (times.at(15) > 1000) {
+            qWarning() << "data() role" << role << "median ns" << times.at(15) << "budget 1000";
+            return false;
+        }
+    }
+    qInfo() << "data() worst role median ns" << worst;
     const SelectionChange selected[] = {{1,true}};
     cache.update_selection({selected,1});
     const QPersistentModelIndex retained(cache.index(2,0));
@@ -656,8 +679,12 @@ bool projection_patch_contract() {
         || !identities({1,2,3,4,5}) || !retained.isValid() || retained.row()!=2 || removedIndex.isValid()
         || !cache.data(cache.index(1,0), FolderModelShim::SelectedRole).toBool() || resets!=0) return false;
     int payloadSignals=0;
-    QObject::connect(&cache,&QAbstractItemModel::dataChanged,&cache,[&](const QModelIndex&,const QModelIndex&,const QList<int>& roles){
-        if(roles.contains(FolderModelShim::NameRole) && roles.contains(FolderModelShim::UriRole)) ++payloadSignals;
+    QObject::connect(&cache,&QAbstractItemModel::dataChanged,&cache,[&](const QModelIndex& first,const QModelIndex& last,const QList<int>& roles){
+        const QList<int> expected{FolderModelShim::NameRole, Qt::DisplayRole, FolderModelShim::UriRole};
+        if (first != cache.index(2, 0) || first != last || roles != expected) {
+            qWarning() << "unexpected update span/roles" << first << last << roles << expected;
+            payloadSignals = -100;
+        } else ++payloadSignals;
     });
     const RowInsertion payload[]={{2,smokeRow("renamed", "file:///renamed", 3)}};
     const RowInsertion badPayload[]={{1,row("must-not-change",2)},{2,row("wrong-id",99)}};
@@ -5928,6 +5955,13 @@ void SmokeProbe::check() {
             QTimer::singleShot(0, this, &SmokeProbe::check);
             return;
         }
+        static QPointer<QQuickItem> themedRow;
+        auto firstRow = [view]() -> QQuickItem* {
+            auto* pane = view->findChild<QQuickItem*>("listViewport");
+            QQuickItem* item = nullptr;
+            if (pane) QMetaObject::invokeMethod(pane, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, 0));
+            return item;
+        };
         switch (m_focusRowStage) {
         case 0:
             view->forceActiveFocus();
@@ -5966,6 +6000,8 @@ void SmokeProbe::check() {
             return;
         case 5: {
             if (!qEnvironmentVariableIsSet("HICS_FM_SMOKE_THEME_FOCUS")) break;
+            themedRow = firstRow();
+            if (!themedRow) return;
             const auto state = qEnvironmentVariable("XDG_STATE_HOME");
             if (state != QFileInfo(QDir::homePath()).absolutePath() + "/state"
                 || !QDir().mkpath(state + "/hics")) { QCoreApplication::exit(685); return; }
@@ -5985,7 +6021,11 @@ void SmokeProbe::check() {
         case 6: {
             auto* palette = m_engine.rootContext()->contextProperty("hicsPalette").value<QObject*>();
             if (!palette || palette->property("colours").toMap().value("primary").toString() != "#90cef4") return;
-            qInfo() << "PASS: live HICS palette reload";
+            if (!themedRow || firstRow() != themedRow.data()) {
+                qWarning() << "palette reload replaced the delegate";
+                QCoreApplication::exit(687); return;
+            }
+            qInfo() << "PASS: live HICS palette reload with stable delegate";
             break;
         }
         default:

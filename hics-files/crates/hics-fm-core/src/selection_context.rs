@@ -376,6 +376,11 @@ impl<I: Clone + Eq> SelectionContext<I> {
         }
         self.changed(before);
     }
+    /// Whether this scope currently accepts temporary band selection updates.
+    pub fn preview_active(&self) -> bool {
+        self.preview.is_some()
+    }
+
     /// Admit one scope-bound rubber-band transaction, returning false if one is active.
     /// Its complete receipt/anchor/lead base stays internal; additive updates retain that base.
     pub fn begin_preview(&mut self, additive: bool) -> bool {

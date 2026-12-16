@@ -42,6 +42,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn dotted_numeric_segments_compare_as_numbers() {
+        let early = b"file.2.txt";
+        let late = b"file.10.txt";
+        assert_eq!(
+            natural_compare(early, late),
+            std::cmp::Ordering::Less,
+            "ascending {early:?} vs {late:?}"
+        );
+        assert_eq!(
+            natural_compare(late, early),
+            std::cmp::Ordering::Greater,
+            "reverse {late:?} vs {early:?}"
+        );
+    }
+
+    #[test]
     fn comparator_is_total_transitive_and_handles_unbounded_numbers() {
         let names: &[&[u8]] = &[
             b"",

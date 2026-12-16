@@ -351,6 +351,7 @@ bool FolderModelShim::update_rows(::rust::Slice<const RowInsertion> updates) {
             roles.append(role);
         };
         replace(cached.name, text(entry.name), NameRole);
+        if (roles.contains(NameRole)) roles.append(Qt::DisplayRole);
         replace(cached.uri, text(entry.uri), UriRole);
         replace(cached.directory, entry.directory, IsDirectoryRole);
         if (cached.size != entry.size) {

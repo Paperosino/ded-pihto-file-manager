@@ -40,18 +40,38 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
         });
         return;
     }
-    if (view && viewport && projection && projection->rowCount() == 3 && !model->property("busy").toBool() && window->isExposed()) {
+    const bool scrolling = qEnvironmentVariableIntValue("HICS_FM_NATIVE_SCROLL") == 1;
+    if (view && viewport && projection && projection->rowCount() == (scrolling ? 203 : 3) && !model->property("busy").toBool() && window->isExposed()) {
         static bool connected = false;
         if (!connected) {
             connected = true;
+            // Literal ABI baseline, independent of the current C++ enum order.
+            const QList<QByteArray> baseline{
+                "name", "isDirectory", "entryId", "entryUri", "isSelected", "size",
+                "modified", "allocated", "kindId", "nameHex", "mime", "iconSymbol",
+                "linkBadge", "sizeBytes", "allocatedBytes", "typeDescription",
+                "modifiedAvailable", "modifiedNsec", "modifiedText"
+            };
+            const auto roles = projection->roleNames();
+            for (int i = 0; i < baseline.size(); ++i) {
+                const int role = Qt::UserRole + 1 + i;
+                if (roles.value(role) != baseline.at(i) || roles.values().count(baseline.at(i)) != 1) {
+                    qWarning() << "folder role changed" << role << baseline.at(i) << roles.value(role);
+                    QCoreApplication::exit(859);
+                    return;
+                }
+            }
+            std::fprintf(stderr, "PASS: folder role ABI 257..275\n");
             view->setProperty("singleClickOpen", qEnvironmentVariableIntValue("HICS_FM_NATIVE_SINGLE_CLICK") == 1);
         }
         QQuickItem* rowItem = nullptr;
-        if (QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, rowItem), Q_ARG(int, 0)) && rowItem) {
+        QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, rowItem), Q_ARG(int, 0));
+        if (scrolling && !rowItem) rowItem = viewport;
+        if (rowItem) {
             const auto rowPoint = rowItem->mapToScene(QPointF(std::min(150.0, rowItem->width() / 2), rowItem->height() / 2));
             const auto background = viewport->mapToScene(QPointF(viewport->width() / 2, viewport->height() - 2));
             bool hitsRow = false;
-            for (int index = 0; index < projection->rowCount(); ++index) {
+            for (int index = 0; !scrolling && index < projection->rowCount(); ++index) {
                 QQuickItem* candidate = nullptr;
                 QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, candidate), Q_ARG(int, index));
                 if (candidate && candidate->mapRectToScene(candidate->boundingRect()).contains(background)) hitsRow = true;
@@ -77,6 +97,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
                 });
             }
             const QJsonObject state{
+                {"scrollY", viewport->property("contentY").toDouble()},
+                {"scrollLimit", view->property("scrollLimit").toInt()},
+                {"edgeSpeed", view->property("edgeSpeed").toDouble()},
+                {"bandActive", view->property("bandActive").toBool()},
+                {"gapY", rowItem->mapToScene(QPointF(0, rowItem->height()+1)).y()},
                 {"sourceX",source.x()}, {"sourceY",source.y()},
                 {"dropUri",receiver ? receiver->property("destination").toString() : QString()},
                 {"dropReason",receiver ? receiver->property("reason").toString() : QString()},
