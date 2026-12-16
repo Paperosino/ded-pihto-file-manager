@@ -1611,6 +1611,38 @@
                 <numerusform>Ĥíĉš Fíĺéš: Ṕŕóĉéššíńĝ %n íţémš······</numerusform>
             </translation>
         </message>
+        <message>
+            <source>Full screen</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒúĺĺ šĉŕééń···</translation>
+        </message>
+        <message>
+            <source>Exit full screen</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋíţ ƒúĺĺ šĉŕééń·····</translation>
+        </message>
+        <message>
+            <source>Command palette…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómmáńđ ṕáĺéţţé…·····</translation>
+        </message>
+        <message>
+            <source>Folder is empty</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ íš émṕţý·····</translation>
+        </message>
+        <message>
+            <source>Select a file or folder first</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ á ƒíĺé óŕ ƒóĺđéŕ ƒíŕšţ··········</translation>
+        </message>
+        <message>
+            <source>Wait for the folder to finish loading</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵáíţ ƒóŕ ţĥé ƒóĺđéŕ ţó ƒíńíšĥ ĺóáđíńĝ············</translation>
+        </message>
+        <message>
+            <source>Keyboard shortcuts</source>
+            <translation>Ĥíĉš Fíĺéš: Ķéýƀóáŕđ šĥóŕţĉúţš······</translation>
+        </message>
+        <message>
+            <source>Enter a folder inside Home</source>
+            <translation>Ĥíĉš Fíĺéš: Éńţéŕ á ƒóĺđéŕ íńšíđé Ĥómé·········</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -4428,6 +4460,37 @@ Details: %2</source>
         <message>
             <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
             <translation>Ĥíĉš Fíĺéš: Чтение буфера обмена отменено: данные или цель изменились.····················</translation>
+        </message>
+    </context>
+    <context>
+        <name>CommandPalette</name>
+        <message>
+            <source>Search commands</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ ĉómmáńđš·····</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>No commands found. Try other words.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ĉómmáńđš ƒóúńđ. Ţŕý óţĥéŕ ŵóŕđš.············</translation>
+        </message>
+        <message>
+            <source>Search keyboard shortcuts</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ ķéýƀóáŕđ šĥóŕţĉúţš········</translation>
+        </message>
+        <message>
+            <source>@ Filter   / Search   ~/ Folder</source>
+            <translation>Ĥíĉš Fíĺéš: @ Ƒíĺţéŕ   / Šéáŕĉĥ   ~/ Ƒóĺđéŕ··········</translation>
+        </message>
+        <message>
+            <source>Recent commands</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĉéńţ ĉómmáńđš·····</translation>
+        </message>
+        <message>
+            <source>All commands</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺ ĉómmáńđš····</translation>
         </message>
     </context>
 </TS>

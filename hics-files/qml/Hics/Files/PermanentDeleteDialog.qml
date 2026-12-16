@@ -113,6 +113,7 @@ Dialog {
             }
             ToolbarButton {
                 objectName: "permanentDeleteConfirm"
+                destructive: true
                 text: qsTr("Delete forever")
                 enabled: dialog.sourcesJson.length > 0 && dialog.sourcesJson !== "[]"
                 onClicked: { const sources = dialog.sourcesJson; dialog.confirmed(sources); dialog.close() }

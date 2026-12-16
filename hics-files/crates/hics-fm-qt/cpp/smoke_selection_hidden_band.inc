@@ -124,7 +124,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HIDDEN_BAND") == 1) {
         }
         if (sourceA.isEmpty()) sourceA = sources();
         else if (!same(sourceA, sources())) { fail("A frozen receipt changed"); return; }
-        stage = 2; key(Qt::Key_K, Qt::ControlModifier); return;
+        stage = 2; key(Qt::Key_F, Qt::ControlModifier); return;
     }
     if (stage == 2) {
         if (!needle->hasActiveFocus()) return;
@@ -219,7 +219,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_HIDDEN_BAND") == 1) {
         } else if (!counts(1, 2) || !selected(findRow("/file10.txt")) || !same(sourceB, sources())) {
             fail("additive release lost hidden A or changed visible-only B receipt"); return;
         }
-        stage = 9; key(Qt::Key_K, Qt::ControlModifier); return;
+        stage = 9; key(Qt::Key_F, Qt::ControlModifier); return;
     }
     if (stage == 9) {
         if (!needle->hasActiveFocus()) return;

@@ -120,6 +120,11 @@ impl qobject::FolderModel {
             },
         }
     }
+    pub fn command_key(&self, value: &QString) -> QString {
+        let text = value.to_string();
+        let folded = hics_fm_unicode::prepare(&text).map_or(text, |key| key.folded);
+        QString::from(&folded)
+    }
     pub fn home_location(&self) -> QString {
         QString::from(
             &std::env::var_os("HOME")

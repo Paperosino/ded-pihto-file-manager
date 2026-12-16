@@ -378,10 +378,21 @@ try:
         env.update(WESTON_MODULE_MAP=";".join(m.name+"="+str(m) for m in modules),
                    QT_QPA_PLATFORM="wayland", QT_QPA_PLATFORMTHEME="", WAYLAND_DISPLAY="private-empty",
                    QT_WAYLAND_DISABLE_WINDOWDECORATION="1", LD_LIBRARY_PATH=str(prefix/"lib")+":"+str(prefix/"lib/weston"))
+        # HOME alone does not isolate Trash: discover_all also scans mounted volumes.
+        # Mask removable mount trees only for this process. Leave device nodes usable
+        # for the Wayland client and keep all fixture writes on the private disk path.
+        blank = case / "empty-mounts"
+        blank.mkdir(mode=0o700)
+        launch = ["bwrap", "--dev-bind", "/", "/"]
+        for mount in ("/mnt", "/media", "/run/media"):
+            path = Path(mount)
+            if path.is_dir() and not path.is_symlink():
+                launch.extend(["--ro-bind", str(blank), mount])
+        launch.extend(["--", str(binary), "--smoke-test"])
         launcher = case / 'launch.py'
         result_file = case / 'exit'
         launcher.write_text("import pathlib, subprocess\n"
-            + "run = subprocess.run(" + repr([str(binary), "--smoke-test"]) + ")\n"
+            + "run = subprocess.run(" + repr(launch) + ")\n"
             + "pathlib.Path(" + repr(str(result_file)) + ").write_text(str(run.returncode))\n")
         denied.chmod(0)
         try:

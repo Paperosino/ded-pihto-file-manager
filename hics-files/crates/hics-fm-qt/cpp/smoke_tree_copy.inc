@@ -119,6 +119,27 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_COPY") == 1) {
                 }
             }
             if (deepIndex < 0) { tick(); return; }
+            static bool checkedLeft = false;
+            if (!checkedLeft) {
+                tree->forceActiveFocus();
+                key(Qt::Key_Home);
+                for (int i=1; i<deepIndex; ++i) key(Qt::Key_Down);
+                const int before = tree->property("currentIndex").toInt();
+                if (before < 1 || before >= observed.size() || !observed[before].toObject()["expanded"].toBool()) {
+                    qWarning()<<"before Left"<<before<<deepIndex<<observed<<window->activeFocusItem();
+                    fail(762, "expected expanded child before Left");return;
+                }
+                key(Qt::Key_Left);
+                const auto collapsed = rows();
+                if (collapsed.size() >= observed.size() || tree->property("currentIndex").toInt()!=before
+                    || collapsed[before].toObject()["expanded"].toBool()
+                    || collapsed[before].toObject()["uri"]!=observed[before].toObject()["uri"]) {
+                    fail(763, "Left must collapse child in place");return;
+                }
+                checkedLeft = true;
+                qInfo()<<"PASS tree Left collapses selected nested directory in place";
+                key(Qt::Key_Right);tick();return;
+            }
             QQuickItem* rowItem = nullptr;
             if (!QMetaObject::invokeMethod(tree, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, rowItem), Q_ARG(int, deepIndex))
                 || !click(rowItem, Qt::LeftButton, true)) { tick(); return; }

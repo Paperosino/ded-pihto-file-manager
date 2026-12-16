@@ -139,7 +139,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
     if (stage == 1) {
         if (!counts(1, 1) || !selected(currentRow("/file2.txt"))) { fail("A click did not select actual row"); return; }
         sourceA = sources();
-        stage = 2; key(Qt::Key_K, Qt::ControlModifier); return;
+        stage = 2; key(Qt::Key_F, Qt::ControlModifier); return;
     }
     if (stage == 2) {
         if (!needle->hasActiveFocus()) return;
@@ -191,7 +191,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
         if (modeIndex < modes.size()) {
             stage = 5; if (!click(root->findChild<QQuickItem*>("viewButton"))) fail("view menu unavailable"); return;
         }
-        stage = 20; key(Qt::Key_K, Qt::ControlModifier); key(Qt::Key_Escape); return;
+        stage = 20; key(Qt::Key_F, Qt::ControlModifier); key(Qt::Key_Escape); return;
     }
     if (stage >= 30 && stage <= 34) {
         auto* combo = filter->findChild<QQuickItem*>("filterMode");
@@ -255,7 +255,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
         if (actual.size() != 2 || !actual.contains(expected[0]) || !actual.contains(expected[1])) {
             fail("clearing filter refreshed or lost original receipts"); return;
         }
-        stage = 21; key(Qt::Key_K, Qt::ControlModifier); return;
+        stage = 21; key(Qt::Key_F, Qt::ControlModifier); return;
     }
     if (stage == 21) {
         if (!needle->hasActiveFocus()) return;
@@ -286,7 +286,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
     }
     if (stage == 10) {
         if (root->findChild<QObject*>("copyDialog")->property("visible").toBool()) return;
-        stage = 11; key(Qt::Key_K, Qt::ControlModifier); key(Qt::Key_Escape); return;
+        stage = 11; key(Qt::Key_F, Qt::ControlModifier); key(Qt::Key_Escape); return;
     }
     if (stage == 11) {
         if (model->property("count").toInt() != 3 || !readyFrame()) return;

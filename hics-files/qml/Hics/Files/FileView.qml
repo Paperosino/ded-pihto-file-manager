@@ -1298,9 +1298,7 @@ FocusScope {
     signal permanentDeleteRequested()
     /// Space: preview the entry without launching anything (REQ-SEL-015).
     signal quickViewRequested(int row)
-    /// Ctrl+K: open the filter bar (REQ-KBD §7).
     signal patternRequested()
-    signal filterRequested()
     /// A pointer press landed inside; the window uses it to pick the active panel.
     signal activated()
     signal contextOpenRequested(int row, bool ask)
@@ -2229,7 +2227,9 @@ FocusScope {
             moveCursor(currentIndex - pageStep, event.modifiers); break
         case Qt.Key_Backspace:
             if (typeInput.text.length || event.modifiers !== Qt.NoModifier) return
-            if (!event.isAutoRepeat && !activeDirectoryModel.busy && !switching) root.navigateUp()
+            if (!event.isAutoRepeat && !activeDirectoryModel.busy && !switching) {
+                if (!root.columnsActive || !loader.item || !loader.item.dismissRightColumns()) root.navigateUp()
+            }
             break
         case Qt.Key_Home: moveCursor(0, event.modifiers); break
         case Qt.Key_End: moveCursor(activeDirectoryModel.count - 1, event.modifiers); break
@@ -2239,13 +2239,6 @@ FocusScope {
             clearTypeAhead()
             if (event.modifiers & Qt.ShiftModifier) activeDirectoryModel.invertSelection()
             else activeDirectoryModel.selectAll()
-            break
-        case Qt.Key_K:
-            // Ctrl+K opens the filter even from a text field (REQ-KBD-011).
-            if (event.modifiers !== Qt.ControlModifier) return
-            if (event.isAutoRepeat) { event.accepted = true; return }
-            clearTypeAhead()
-            root.filterRequested()
             break
         case Qt.Key_H:
             // Ctrl+H toggles hidden entries (§7); the model keeps the remembered state.

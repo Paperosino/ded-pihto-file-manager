@@ -167,7 +167,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
             fail("toolbar changed wrong pane mode"); return;
         }
         if (stage == 9) {
-            stage = 91; key(Qt::Key_K, Qt::ControlModifier); return;
+            stage = 91; key(Qt::Key_F, Qt::ControlModifier); return;
         }
         ++stage;
         if (stage == 13) key(Qt::Key_Up, Qt::AltModifier);
@@ -199,7 +199,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
             || secondaryModel->property("count").toInt() != 1 || model->property("count").toInt() != 3) {
             fail("controlled mode handoff lost draft or changed inactive model"); return;
         }
-        stage = 93; key(Qt::Key_K, Qt::ControlModifier); key(Qt::Key_Escape); return;
+        stage = 93; key(Qt::Key_F, Qt::ControlModifier); key(Qt::Key_Escape); return;
     }
     if (stage == 93) {
         if (!QJsonDocument::fromJson(state(secondaryModel).toUtf8()).object().value("text").toString().isEmpty()
@@ -271,7 +271,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
     }
     if (stage == 20) {
         if (secondary->property("newFolderEditing").toBool() || !frameReady()) return;
-        stage = 21; key(Qt::Key_K, Qt::ControlModifier); return;
+        stage = 21; key(Qt::Key_F, Qt::ControlModifier); return;
     }
     if (stage == 21) {
         if (!needle || !needle->property("activeFocus").toBool() || !frameReady()) return;
@@ -303,7 +303,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         primaryFilter = state(model);
         if (QJsonDocument::fromJson(primaryFilter.toUtf8()).object().value("text").toString() != ""
             || model->property("count").toInt() != 3) { fail("old filter debounce reached primary"); return; }
-        stage = 24; key(Qt::Key_K, Qt::ControlModifier); return;
+        stage = 24; key(Qt::Key_F, Qt::ControlModifier); return;
     }
     if (stage == 24) {
         if (!needle->property("activeFocus").toBool() || !frameReady()) return;
@@ -325,12 +325,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
             || secondaryState.value("caseSensitive") != retainedState.value("caseSensitive")
             || !secondaryState.value("caseSensitive").toBool()) { fail("filter UI/state did not follow owner"); return; }
         // Escape clears only the active pane; restore a selectable secondary row for copy.
-        key(Qt::Key_K, Qt::ControlModifier); key(Qt::Key_Escape); stage = 27; return;
+        key(Qt::Key_F, Qt::ControlModifier); key(Qt::Key_Escape); stage = 27; return;
     }
     if (stage == 27) {
         if (secondaryModel->property("count").toInt() != 2 || !frameReady()) return;
         if (state(model) != primaryFilter) { fail("secondary filter clear changed primary"); return; }
-        stage = 276; key(Qt::Key_K, Qt::ControlModifier); key(Qt::Key_Escape); return;
+        stage = 276; key(Qt::Key_F, Qt::ControlModifier); key(Qt::Key_Escape); return;
     }
     if (stage == 276) {
         if (bar->property("visibleBar").toBool() || !frameReady()) return;

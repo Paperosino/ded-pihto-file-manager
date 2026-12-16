@@ -300,6 +300,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         (trash / "info/file2.txt.trashinfo").write_text(
             f"[Trash Info]\nPath={home}/file2.txt\nDeletionDate=2026-01-01T10:00:00\n")
     environment = dict(os.environ)
+    if os.environ.get("HICS_FM_PALETTE_ROUTES") == "1":
+        cfg = private / "config/hics-fm"
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "config.toml").write_text('version = 1\n[kbd.bindings]\n"view.new_file" = ["Ctrl+Alt+F11"]\n')
+
     if environment.get("HICS_FM_SMOKE_PROPERTIES") == "1":
         import grp
         import pwd

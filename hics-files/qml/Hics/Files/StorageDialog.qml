@@ -816,6 +816,7 @@ Dialog {
                 }
                 ToolbarButton {
                     objectName: "remoteApplyChange"
+                    destructive: true
                     text: dialog.editing === "delete" ? qsTr("Delete") : qsTr("Replace")
                     contentColor: Theme.error
                     symbol: dialog.editing === "delete" ? "delete" : "upload"

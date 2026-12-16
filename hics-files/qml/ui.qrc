@@ -19,6 +19,7 @@
 <file alias="NewFolderEditor.qml">Hics/Files/NewFolderEditor.qml</file>
 <file alias="BatchRenameDialog.qml">Hics/Files/BatchRenameDialog.qml</file>
 <file alias="SearchDialog.qml">Hics/Files/SearchDialog.qml</file>
+<file alias="CommandPalette.qml">Hics/Files/CommandPalette.qml</file>
 <file alias="StorageDialog.qml">Hics/Files/StorageDialog.qml</file>
 <file alias="RecoveryDialog.qml">Hics/Files/RecoveryDialog.qml</file>
 <file alias="CopyDialog.qml">Hics/Files/CopyDialog.qml</file>

@@ -1277,7 +1277,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         switch (p.stage) {
         case 0:
             if (model->property("count").toInt() != 3) return;
-            key(Qt::Key_K, Qt::ControlModifier); ++p.stage; return;
+            key(Qt::Key_F, Qt::ControlModifier); ++p.stage; return;
         case 1:
             if (!window->activeFocusItem() || window->activeFocusItem()->objectName() != "filterNeedle") return;
             enter("never-match-987"); ++p.stage; return;

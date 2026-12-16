@@ -54,6 +54,8 @@ pub enum Command {
     Rename,
     /// Show or hide hidden entries.
     ToggleHidden,
+    /// Search and run registered actions.
+    Palette,
     /// Open the filter bar.
     Filter,
     /// Refresh the folder.
@@ -152,6 +154,7 @@ impl fmt::Display for Command {
             Self::NewFile => "new-file",
             Self::Rename => "rename",
             Self::ToggleHidden => "toggle-hidden",
+            Self::Palette => "command-palette",
             Self::Filter => "filter",
             Self::Refresh => "refresh",
             Self::GoUp => "go-up",
@@ -238,7 +241,12 @@ pub const DEFAULT_BINDINGS: &[Binding] = &[
     Binding { command: Command::NewFile, primary: Chord::new("Ctrl+Shift+M"), alternative: None },
     Binding { command: Command::Rename, primary: Chord::new("F2"), alternative: None },
     Binding { command: Command::ToggleHidden, primary: Chord::new("Ctrl+H"), alternative: None },
-    Binding { command: Command::Filter, primary: Chord::new("Ctrl+K"), alternative: None },
+    Binding {
+        command: Command::Palette,
+        primary: Chord::new("Ctrl+Shift+P"),
+        alternative: Some(Chord::new("Ctrl+K")),
+    },
+    Binding { command: Command::Filter, primary: Chord::new("Ctrl+F"), alternative: None },
     Binding { command: Command::Refresh, primary: Chord::new("F5"), alternative: None },
     Binding {
         command: Command::GoUp,

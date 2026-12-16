@@ -291,7 +291,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
         if (!accessibleTree(true, false)) return;
         p.hiddenCursor = prop(p.hidden, "currentIndex").toInt(); p.hiddenSelected = prop(p.hidden, "selectionCount").toInt();
         if (p.offset <= 0 || p.lead.isEmpty()) { fail("nontrivial cursor/scroll precondition"); return; }
-        p.stage = 13; key(Qt::Key_K, Qt::ControlModifier); return;
+        p.stage = 13; key(Qt::Key_F, Qt::ControlModifier); return;
     }
     if (p.stage == 13) {
         if (!needle || !prop(needle, "activeFocus").toBool() || !frame()) return;
@@ -321,7 +321,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
         p.lead = prop(p.directory, "selectionLeadUri").toString();
         p.selected = prop(active, "selectionCount").toInt();
         if (p.offset <= 0) { fail("filtered nontrivial scroll precondition"); return; }
-        p.stage = 133; key(Qt::Key_K, Qt::ControlModifier); return;
+        p.stage = 133; key(Qt::Key_F, Qt::ControlModifier); return;
     }
     if (p.stage == 133) {
         if (!prop(needle, "activeFocus").toBool() || !frame()) return;

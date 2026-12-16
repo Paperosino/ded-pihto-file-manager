@@ -119,7 +119,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILTER_RETAIN") == 1) {
             if (source.toObject().value("uri").toString().endsWith("/file10.txt")) b.append(source);
         if (b.size() != 1) { fail("missing B identity"); return; }
         onlyB = QString::fromUtf8(QJsonDocument(b).toJson(QJsonDocument::Compact));
-        stage = 2; key(Qt::Key_K, Qt::ControlModifier); return;
+        stage = 2; key(Qt::Key_F, Qt::ControlModifier); return;
     }
     if (stage == 2 || stage == 7) {
         if (!bar->property("visibleBar").toBool() || !needle->hasActiveFocus()) return;
@@ -150,7 +150,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILTER_RETAIN") == 1) {
     if (stage == 5) {
         if (view->property("newFolderEditing").toBool()) return;
         stage = 6;
-        key(Qt::Key_K, Qt::ControlModifier);
+        key(Qt::Key_F, Qt::ControlModifier);
         key(Qt::Key_Escape); return;
     }
     if (stage == 6) {
@@ -173,7 +173,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILTER_RETAIN") == 1) {
             }
             fail("clearing filter lost retained identity or selected role"); return;
         }
-        stage = 7; key(Qt::Key_K, Qt::ControlModifier); return;
+        stage = 7; key(Qt::Key_F, Qt::ControlModifier); return;
     }
     if (stage == 8) {
         if (model->property("count").toInt() != 1) return;
@@ -193,7 +193,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILTER_RETAIN") == 1) {
             fail("refresh discarded active filter or visible-only selection"); return;
         }
         stage = 10;
-        key(Qt::Key_K, Qt::ControlModifier); key(Qt::Key_Escape); return;
+        key(Qt::Key_F, Qt::ControlModifier); key(Qt::Key_Escape); return;
     }
     if (stage == 10) {
         if (model->property("count").toInt() != 2) return;

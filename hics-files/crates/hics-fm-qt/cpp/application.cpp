@@ -709,6 +709,7 @@ void SmokeProbe::check() {
     if (!root) return;
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW") == 1) { root->setProperty("width", 640); root->setProperty("height", 480); }
     if (!model || !window) { QCoreApplication::exit(2); return; }
+#include "smoke_palette.inc"
 #include "smoke_session.inc"
 #include "smoke_native_background.inc"
 #include "smoke_create_file.inc"
@@ -1684,7 +1685,7 @@ void SmokeProbe::check() {
         if (m_trashStage == 2) {
             auto* dialog = root->findChild<QObject*>("permanentDeleteDialog");
             if (!dialog) { QCoreApplication::exit(464); return; }
-            if (!dialog->property("visible").toBool()) {
+            if (!dialog->property("opened").toBool()) {
                 if (m_trashRetries++ < 40) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
                 qWarning() << "trash probe: confirmation dialog did not open";
                 QCoreApplication::exit(465); return;
@@ -1713,6 +1714,16 @@ void SmokeProbe::check() {
             }
             auto* confirm = root->findChild<QQuickItem*>("permanentDeleteConfirm");
             if (!confirm || !confirm->isVisible()) { QCoreApplication::exit(467); return; }
+            auto* cancel = root->findChild<QQuickItem*>("permanentDeleteCancel");
+            if (!cancel || !cancel->hasActiveFocus()) {qWarning()<<"permanent delete default"<<window->activeFocusItem(); QCoreApplication::exit(470);return;}
+            confirm->forceActiveFocus();
+            for (const int code : {Qt::Key_Return,Qt::Key_Enter}) {
+                QKeyEvent down(QEvent::KeyPress,code,Qt::NoModifier),up(QEvent::KeyRelease,code,Qt::NoModifier);
+                QCoreApplication::sendEvent(window,&down);
+                QCoreApplication::sendEvent(window,&up);
+                if (!down.isAccepted() || !dialog->property("visible").toBool()) { QCoreApplication::exit(471);return; }
+            }
+            qInfo()<<"PASS permanent delete defaults to Cancel and rejects both Enter keys on confirm";
             const auto point = confirm->mapToScene(QPointF(confirm->width() / 2, confirm->height() / 2));
             QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
             QCoreApplication::sendEvent(window, &press);
@@ -1779,6 +1790,12 @@ void SmokeProbe::check() {
                 QCoreApplication::exit(473);
                 return;
             }
+            auto* cancel = root->findChild<QQuickItem*>("trashEmptyCancel");
+            if (!cancel || !cancel->hasActiveFocus()) {QCoreApplication::exit(478);return;}
+            clear->forceActiveFocus();
+            sendKey(Qt::Key_Return,Qt::NoModifier);
+            sendKey(Qt::Key_Enter,Qt::NoModifier);
+            if (!confirm->property("opened").toBool()) { QCoreApplication::exit(479);return; }
             m_trashStage = 5;
             qInfo() << "PASS: empty trash requires confirmation with safe default focus";
             QMetaObject::invokeMethod(this, &SmokeProbe::check, Qt::QueuedConnection);
@@ -1898,7 +1915,7 @@ void SmokeProbe::check() {
             // A query that does not parse must reach the interface with the range it
             // rejected (REQ-SEARCH-002): the model publishes byte-accurate UTF-16 offsets,
             // the bar draws them, and an error with no range points at nothing.
-            // The bar is looked up the way the Ctrl+K probe does: by its object name.
+            // The bar is looked up the way the Ctrl+F probe does: by its object name.
             auto* filterBar = root->findChild<QObject*>("filterBar");
             auto* needleItem = filterBar ? filterBar->findChild<QObject*>("filterNeedle") : nullptr;
             auto* wash = filterBar ? filterBar->findChild<QObject*>("filterErrorRange") : nullptr;
@@ -2682,7 +2699,7 @@ void SmokeProbe::check() {
         if (m_a11yStage < 9) return;
     }
 
-    // Keymap proof (REQ-KBD §7): Ctrl+K opens the filter, Ctrl+H toggles hidden entries.
+    // Keymap proof (REQ-KBD §7): Ctrl+F opens the filter, Ctrl+H toggles hidden entries.
     if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_KEYS") && !m_keysChecked) {
         auto* folder = root->findChild<QObject*>("folderModel");
         auto* view = root->findChild<QQuickItem*>("folderView");
@@ -2729,15 +2746,15 @@ void SmokeProbe::check() {
                 QCoreApplication::exit(582); return;
             }
             m_keysStage = 3;
-            sendKey(Qt::Key_K, Qt::ControlModifier);
+            sendKey(Qt::Key_F, Qt::ControlModifier);
             QTimer::singleShot(80, this, &SmokeProbe::check);
             return;
         default:
             if (!filterBar->property("visibleBar").toBool()) {
-                std::fprintf(stderr, "keys probe: Ctrl+K did not open the filter bar\n");
+                std::fprintf(stderr, "keys probe: Ctrl+F did not open the filter bar\n");
                 QCoreApplication::exit(583); return;
             }
-            std::fprintf(stderr, "PASS: Ctrl+H toggles hidden entries, Ctrl+K opens the filter\n");
+            std::fprintf(stderr, "PASS: Ctrl+H toggles hidden entries, Ctrl+F opens the filter\n");
             // Close the filter bar so the frame capture sees the normal layout, then fall
             // through to the standard path.
             QMetaObject::invokeMethod(filterBar, "close");
@@ -5449,6 +5466,16 @@ void SmokeProbe::check() {
         }
         case 6: {
             if(columns->property("activeColumn").toInt()!=1){tick();return;}
+            if (columns->property("columnCount").toInt() < 3) {QCoreApplication::exit(755);return;}
+            key(Qt::Key_Backspace);m_columnsStage=61;tick();return;
+        }
+        case 61: {
+            if (columns->property("activeColumn").toInt()!=1 || columns->property("columnCount").toInt()!=2
+                || !columns->property("activeFocus").toBool() || !columns->property("activeLocation").toString().endsWith("/folder")) {
+                qWarning()<<"columns backspace focus"<<columns->property("activeColumn")<<columns->property("columnCount")<<window->activeFocusItem();
+                QCoreApplication::exit(756);return;
+            }
+            qInfo()<<"PASS columns Backspace kept active folder and keyboard focus";
             key(Qt::Key_Right);m_columnsStage=7;tick();return;
         }
         case 7: {

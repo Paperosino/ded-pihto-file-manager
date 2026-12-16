@@ -283,9 +283,10 @@ Dialog {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: Theme.spaceS
-                ToolbarButton { id: emptyCancel; text: qsTr("Cancel"); onClicked: confirmEmpty.close() }
+                ToolbarButton { id: emptyCancel; objectName: "trashEmptyCancel"; text: qsTr("Cancel"); onClicked: confirmEmpty.close() }
                 ToolbarButton {
                     objectName: "trashEmptyConfirmButton"
+                    destructive: true
                     contentColor: Theme.error
                     symbol: "delete_forever"
                     text: qsTr("Clear")
@@ -300,6 +301,7 @@ Dialog {
     // Permanent removal of a single trashed object.
     Dialog {
         id: purgeDialog
+        onOpened: purgeCancel.forceActiveFocus()
         objectName: "trashPurgeConfirm"
         parent: Overlay.overlay
         anchors.centerIn: parent
@@ -322,9 +324,10 @@ Dialog {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: Theme.spaceS
-                ToolbarButton { objectName: "trashPurgeCancel"; text: qsTr("Cancel"); onClicked: purgeDialog.close() }
+                ToolbarButton { id: purgeCancel; objectName: "trashPurgeCancel"; text: qsTr("Cancel"); onClicked: purgeDialog.close() }
                 ToolbarButton {
                     objectName: "trashPurgeConfirmButton"
+                    destructive: true
                     text: qsTr("Delete forever")
                     onClicked: {
                         purgeDialog.close()

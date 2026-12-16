@@ -449,6 +449,13 @@ FocusScope {
             else activationRequested(currentIndex)
         }
     }
+    function dismissRightColumns() {
+        if (activeColumn + 1 >= chain.count) return false
+        truncateAfter(activeColumn)
+        ensureVisible(activeColumn)
+        forceActiveFocus(Qt.OtherFocusReason)
+        return true
+    }
     function goUp() {
         interacted()
         if (activeColumn > 0) { activateColumn(activeColumn - 1, true); return true }

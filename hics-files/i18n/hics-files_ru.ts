@@ -1611,6 +1611,38 @@
                 <numerusform>Обработка %n объектов</numerusform>
             </translation>
         </message>
+        <message>
+            <source>Full screen</source>
+            <translation>На весь экран</translation>
+        </message>
+        <message>
+            <source>Exit full screen</source>
+            <translation>Выйти из полноэкранного режима</translation>
+        </message>
+        <message>
+            <source>Command palette…</source>
+            <translation>Палитра команд…</translation>
+        </message>
+        <message>
+            <source>Folder is empty</source>
+            <translation>Папка пуста</translation>
+        </message>
+        <message>
+            <source>Select a file or folder first</source>
+            <translation>Сначала выберите файл или папку</translation>
+        </message>
+        <message>
+            <source>Wait for the folder to finish loading</source>
+            <translation>Дождитесь загрузки папки</translation>
+        </message>
+        <message>
+            <source>Keyboard shortcuts</source>
+            <translation>Сочетания клавиш</translation>
+        </message>
+        <message>
+            <source>Enter a folder inside Home</source>
+            <translation>Выберите подпапку в домашней папке</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -4428,6 +4460,37 @@ Details: %2</source>
         <message>
             <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
             <translation>Чтение буфера обмена отменено: данные или цель изменились.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CommandPalette</name>
+        <message>
+            <source>Search commands</source>
+            <translation>Поиск команд</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>No commands found. Try other words.</source>
+            <translation>Команды не найдены. Попробуйте другие слова.</translation>
+        </message>
+        <message>
+            <source>Search keyboard shortcuts</source>
+            <translation>Поиск сочетаний клавиш</translation>
+        </message>
+        <message>
+            <source>@ Filter   / Search   ~/ Folder</source>
+            <translation>@ Фильтр   / Поиск   ~/ Папка</translation>
+        </message>
+        <message>
+            <source>Recent commands</source>
+            <translation>Недавние команды</translation>
+        </message>
+        <message>
+            <source>All commands</source>
+            <translation>Все команды</translation>
         </message>
     </context>
 </TS>

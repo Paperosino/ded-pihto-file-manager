@@ -1586,6 +1586,38 @@
                 <numerusform>Processing %n items</numerusform>
             </translation>
         </message>
+        <message>
+            <source>Full screen</source>
+            <translation>Full screen</translation>
+        </message>
+        <message>
+            <source>Exit full screen</source>
+            <translation>Exit full screen</translation>
+        </message>
+        <message>
+            <source>Command palette…</source>
+            <translation>Command palette…</translation>
+        </message>
+        <message>
+            <source>Folder is empty</source>
+            <translation>Folder is empty</translation>
+        </message>
+        <message>
+            <source>Select a file or folder first</source>
+            <translation>Select a file or folder first</translation>
+        </message>
+        <message>
+            <source>Wait for the folder to finish loading</source>
+            <translation>Wait for the folder to finish loading</translation>
+        </message>
+        <message>
+            <source>Keyboard shortcuts</source>
+            <translation>Keyboard shortcuts</translation>
+        </message>
+        <message>
+            <source>Enter a folder inside Home</source>
+            <translation>Enter a folder inside Home</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -4383,6 +4415,37 @@ Details: %2</translation>
         <message>
             <source>Чтение буфера обмена отменено: данные или цель изменились.</source>
             <translation>Clipboard reading was cancelled because the data or destination changed.</translation>
+        </message>
+    </context>
+    <context>
+        <name>CommandPalette</name>
+        <message>
+            <source>Search commands</source>
+            <translation>Search commands</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>No commands found. Try other words.</source>
+            <translation>No commands found. Try other words.</translation>
+        </message>
+        <message>
+            <source>Search keyboard shortcuts</source>
+            <translation>Search keyboard shortcuts</translation>
+        </message>
+        <message>
+            <source>@ Filter   / Search   ~/ Folder</source>
+            <translation>@ Filter   / Search   ~/ Folder</translation>
+        </message>
+        <message>
+            <source>Recent commands</source>
+            <translation>Recent commands</translation>
+        </message>
+        <message>
+            <source>All commands</source>
+            <translation>All commands</translation>
         </message>
     </context>
 </TS>

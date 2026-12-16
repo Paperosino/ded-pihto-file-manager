@@ -410,6 +410,9 @@ pub(crate) mod qobject {
         #[cxx_name = "goHome"]
         fn go_home(self: Pin<&mut FolderModel>);
         #[qinvokable]
+        #[cxx_name = "commandKey"]
+        fn command_key(self: &FolderModel, value: &QString) -> QString;
+        #[qinvokable]
         #[cxx_name = "homeLocation"]
         fn home_location(self: &FolderModel) -> QString;
         #[qinvokable]

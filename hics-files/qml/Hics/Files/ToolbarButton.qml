@@ -8,6 +8,16 @@ Button {
     property string symbol: ""
     property string trailingSymbol: ""
     property string toolTipText: text
+    property bool destructive: false
+    // A focused destructive button still requires deliberate Space or a pointer click.
+    Keys.onPressed: event => {
+        if (destructive && (event.key === Qt.Key_Enter || event.key === Qt.Key_Return))
+            event.accepted = true
+    }
+    Keys.onReleased: event => {
+        if (destructive && (event.key === Qt.Key_Enter || event.key === Qt.Key_Return))
+            event.accepted = true
+    }
     property bool compact: false
     property bool wrapText: false
     property color contentColor: checked ? Theme.onPrimaryContainer : Theme.onSurface
