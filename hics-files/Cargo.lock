@@ -1638,6 +1638,7 @@ version = "0.1.0"
 dependencies = [
  "hics-fm-core",
  "hics-fm-vfs",
+ "io-uring",
  "libc",
  "linux-raw-sys 0.11.0",
  "pkg-config",
@@ -1828,6 +1829,7 @@ version = "0.1.0"
 dependencies = [
  "hics-fm-core",
  "libc",
+ "linux-raw-sys 0.11.0",
  "rustix 1.1.2",
  "serde",
  "thiserror 2.0.18",
@@ -2225,6 +2227,17 @@ dependencies = [
  "hermit-abi 0.3.9",
  "libc",
  "windows-sys 0.48.0",
+]
+
+[[package]]
+name = "io-uring"
+version = "0.7.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fdd7bddefd0a8833b88a4b68f90dae22c7450d11b354198baee3874fd811b344"
+dependencies = [
+ "bitflags 2.9.4",
+ "cfg-if",
+ "libc",
 ]
 
 [[package]]

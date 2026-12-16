@@ -1,4 +1,4 @@
-//! Bounded fallback metadata scheduling; not a kernel io_uring batch implementation.
+//! Ordered metadata scheduling with optional backend batching.
 use crate::{Follow, OpContext, StatSync, StatxLike, VfsBackend, VfsError};
 use hics_fm_core::Uri;
 use std::{num::NonZeroUsize, sync::Arc};
@@ -8,7 +8,7 @@ use tokio::task::JoinSet;
 /// Results retain input order despite out-of-order completion. Any failure cancels the
 /// batch's child scope and drops unfinished futures; running kernel syscalls may finish later.
 /// Dropping this future also cancels its child requests without cancelling the caller's scope.
-/// Requires a Tokio runtime. This is the portable scheduler fallback, not a statx/io_uring ABI.
+/// Requires a Tokio runtime. Sibling requests may share a pinned directory.
 pub async fn stat_batch(
     backend: Arc<dyn VfsBackend>,
     uris: Vec<Uri>,
@@ -51,6 +51,20 @@ async fn schedule<T: Send + 'static>(
     let context = context.child();
     let _cancel_on_drop = context.cancellation.clone().drop_guard();
     let count = uris.len();
+    if follow == Follow::NoFollow && concurrency.get() > 1 {
+        if let Some(request) =
+            backend.stat_siblings(&uris, sync, concurrency.get(), context.child())
+        {
+            match request.await {
+                Ok(rows) if rows.len() == count => {
+                    context.check()?;
+                    return rows.into_iter().map(classify).collect();
+                },
+                Err(e @ (VfsError::Cancelled | VfsError::Timeout)) => return Err(e),
+                _ => context.check()?,
+            }
+        }
+    }
     let mut pending = uris.into_iter().enumerate();
     let mut jobs = JoinSet::new();
     let mut results: Vec<Option<T>> = (0..count).map(|_| None).collect();
@@ -217,7 +231,7 @@ mod tests {
     async fn backend_without_watcher_refuses_registration() -> TestResult {
         let (backend, _, targets) = fixture(None)?;
         let backend: &dyn VfsBackend = backend.as_ref();
-        assert!(backend.watcher().is_none());
+        assert!(backend.watcher().is_none(), "default backend must not advertise watcher");
         let result = backend
             .observe(
                 &targets[0],
@@ -225,7 +239,10 @@ mod tests {
                 OpContext::new(hics_fm_core::DirGeneration(1)),
             )
             .await;
-        assert!(matches!(result, Err(VfsError::Unsupported { op: "watch", .. })));
+        assert!(
+            matches!(result, Err(VfsError::Unsupported { op: "watch", .. })),
+            "registration without watcher should return Unsupported"
+        );
         Ok(())
     }
 
@@ -268,7 +285,7 @@ mod tests {
             vec![Some(0), Some(1), Some(2)]
         );
         assert_eq!(fake.maximum.load(Ordering::SeqCst), 2);
-        assert!(!parent.is_cancelled());
+        assert!(!parent.is_cancelled(), "successful batch must not cancel the parent");
         Ok(())
     }
     #[tokio::test]
@@ -289,15 +306,27 @@ mod tests {
             started(&mut events).await?;
             if drop_owner {
                 batch.abort();
-                assert!(matches!(batch.await, Err(error) if error.is_cancelled()));
+                assert!(
+                    matches!(batch.await, Err(error) if error.is_cancelled()),
+                    "aborted batch owner must yield a cancelled join"
+                );
             } else {
                 fake.gates[0].notify_one();
-                assert!(matches!(batch.await?, Err(VfsError::Unsupported { .. })));
+                assert!(
+                    matches!(batch.await?, Err(VfsError::Unsupported { .. })),
+                    "released failing request must preserve Unsupported"
+                );
             }
             drained(&fake, &mut events).await?;
-            assert!(!parent.is_cancelled());
+            assert!(
+                !parent.is_cancelled(),
+                "sibling cleanup must not cancel the parent, drop_owner={drop_owner}"
+            );
             while let Ok(event) = events.try_recv() {
-                assert!(!matches!(event, Event::Started(2)));
+                assert!(
+                    !matches!(event, Event::Started(2)),
+                    "tail item 2 must not start after failure, drop_owner={drop_owner}"
+                );
             }
         }
         Ok(())
@@ -325,11 +354,14 @@ mod tests {
                 parent.cancel();
             }
             let result = batch.await?;
-            assert!(if timeout {
-                matches!(result, Err(VfsError::Timeout))
-            } else {
-                matches!(result, Err(VfsError::Cancelled))
-            });
+            assert!(
+                if timeout {
+                    matches!(result, Err(VfsError::Timeout))
+                } else {
+                    matches!(result, Err(VfsError::Cancelled))
+                },
+                "uncooperative request timeout={timeout}, actual {result:?}"
+            );
             drained(&fake, &mut events).await?;
         }
         Ok(())
@@ -341,18 +373,21 @@ mod tests {
             let input = if oversized { vec![uris[0].clone(); 1025] } else { uris.clone() };
             let concurrency =
                 NonZeroUsize::new(if oversized { 2 } else { 65 }).ok_or("nonzero concurrency")?;
-            assert!(matches!(
-                stat_batch(
-                    fake.clone(),
-                    input,
-                    Follow::NoFollow,
-                    StatSync::Cached,
-                    OpContext::new(DirGeneration(1)),
-                    concurrency
-                )
-                .await,
-                Err(VfsError::InvalidInput(_))
-            ));
+            assert!(
+                matches!(
+                    stat_batch(
+                        fake.clone(),
+                        input,
+                        Follow::NoFollow,
+                        StatSync::Cached,
+                        OpContext::new(DirGeneration(1)),
+                        concurrency
+                    )
+                    .await,
+                    Err(VfsError::InvalidInput(_))
+                ),
+                "reject invalid batch before starting, oversized={oversized}"
+            );
         }
         for cancelled in [false, true] {
             let mut context = OpContext::new(DirGeneration(1));
@@ -369,13 +404,16 @@ mod tests {
                 NonZeroUsize::new(2).ok_or("nonzero concurrency")?,
             )
             .await;
-            assert!(if cancelled {
-                matches!(result, Err(VfsError::Cancelled))
-            } else {
-                matches!(result, Err(VfsError::Timeout))
-            });
+            assert!(
+                if cancelled {
+                    matches!(result, Err(VfsError::Cancelled))
+                } else {
+                    matches!(result, Err(VfsError::Timeout))
+                },
+                "expired batch cancelled={cancelled}, actual {result:?}"
+            );
         }
-        assert!(events.try_recv().is_err());
+        assert!(events.try_recv().is_err(), "invalid input must produce no backend notifications");
         assert_eq!(fake.maximum.load(Ordering::SeqCst), 0);
         Ok(())
     }

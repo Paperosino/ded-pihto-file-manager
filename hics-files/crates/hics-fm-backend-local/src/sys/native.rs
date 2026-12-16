@@ -68,7 +68,8 @@ pub(crate) const LISTING_MASK: u32 = libc::STATX_BASIC_STATS;
 ///
 /// Properties, headers and identity re-validation compare birth time and mount id; they
 /// run for one entry, not for a folder, so the extra fields are affordable there.
-pub(crate) const LAZY_MASK: u32 = libc::STATX_BASIC_STATS | libc::STATX_BTIME | libc::STATX_MNT_ID;
+pub(crate) const LAZY_MASK: u32 =
+    libc::STATX_BASIC_STATS | libc::STATX_BTIME | hics_fm_vfs::UNIQUE_MOUNT_MASK;
 
 /// A timestamp only when `mask` says it was returned (REQ-META-038).
 ///
@@ -120,7 +121,7 @@ fn stat_with_mask(
     Ok(decode_metadata(&value))
 }
 
-fn decode_metadata(value: &libc::statx) -> StatxLike {
+pub(super) fn decode_metadata(value: &libc::statx) -> StatxLike {
     let file_type = u32::from(value.stx_mode) & libc::S_IFMT;
     let kind = if value.stx_mask & libc::STATX_TYPE == 0 {
         EntryKind::Unknown
@@ -158,7 +159,7 @@ fn decode_metadata(value: &libc::statx) -> StatxLike {
         btime: stamp(libc::STATX_BTIME, value.stx_btime),
         dev: (value.stx_dev_major, value.stx_dev_minor),
         rdev: (value.stx_rdev_major, value.stx_rdev_minor),
-        mnt_id: (value.stx_mask & libc::STATX_MNT_ID != 0).then_some(value.stx_mnt_id),
+        mnt_id: (value.stx_mask & hics_fm_vfs::UNIQUE_MOUNT_MASK != 0).then_some(value.stx_mnt_id),
         attributes: value.stx_attributes,
         attributes_mask: value.stx_attributes_mask,
         size: (value.stx_mask & libc::STATX_SIZE != 0).then_some(value.stx_size),
@@ -166,7 +167,8 @@ fn decode_metadata(value: &libc::statx) -> StatxLike {
             device_major: value.stx_dev_major,
             device_minor: value.stx_dev_minor,
             inode: value.stx_ino,
-            mount_id: (value.stx_mask & libc::STATX_MNT_ID != 0).then_some(value.stx_mnt_id),
+            mount_id: (value.stx_mask & hics_fm_vfs::UNIQUE_MOUNT_MASK != 0)
+                .then_some(value.stx_mnt_id),
             birth: (value.stx_mask & libc::STATX_BTIME != 0)
                 .then_some((value.stx_btime.tv_sec, value.stx_btime.tv_nsec)),
         }),
@@ -227,7 +229,7 @@ mod tests {
         assert_eq!(identity.map(|id| id.inode), Some(99));
         assert_eq!(identity.and_then(|id| id.birth), None);
         assert_eq!(identity.and_then(|id| id.mount_id), None);
-        raw.stx_mask |= libc::STATX_BTIME | libc::STATX_MNT_ID | libc::STATX_SIZE;
+        raw.stx_mask |= libc::STATX_BTIME | hics_fm_vfs::UNIQUE_MOUNT_MASK | libc::STATX_SIZE;
         let complete = decode_metadata(&raw);
         assert_eq!(complete.size, Some(123));
         assert_eq!(complete.local_identity.and_then(|id| id.birth), Some((42, 700)));
@@ -382,7 +384,7 @@ mod mask_tests {
     #[test]
     fn a_listing_row_requests_only_the_basic_statistics() {
         assert_eq!(LISTING_MASK, libc::STATX_BASIC_STATS);
-        assert_eq!(LISTING_MASK & (libc::STATX_BTIME | libc::STATX_MNT_ID), 0);
+        assert_eq!(LISTING_MASK & (libc::STATX_BTIME | hics_fm_vfs::UNIQUE_MOUNT_MASK), 0);
         // Everything a row displays is inside the listing mask.
         for shown in [
             libc::STATX_TYPE,
@@ -398,7 +400,7 @@ mod mask_tests {
             assert_ne!(LISTING_MASK & shown, 0, "{shown:#x} missing from the listing mask");
         }
         // The lazy path adds exactly birth time and mount id to the listing fields.
-        assert_eq!(LAZY_MASK, LISTING_MASK | libc::STATX_BTIME | libc::STATX_MNT_ID);
+        assert_eq!(LAZY_MASK, LISTING_MASK | libc::STATX_BTIME | hics_fm_vfs::UNIQUE_MOUNT_MASK);
     }
 }
 /// Cached eligibility is conservative. Per-file capability failures still fall back.

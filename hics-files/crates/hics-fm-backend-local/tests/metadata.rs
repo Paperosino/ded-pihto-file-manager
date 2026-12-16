@@ -26,9 +26,9 @@ async fn metadata_preserves_names_and_link_policy() -> Result<(), Box<dyn std::e
     let file = LocalBackend.stat(&uri(&raw)?, Follow::NoFollow, StatSync::Refresh, cx()).await?;
     assert_eq!(file.kind, EntryKind::File);
     assert_eq!(file.size, Some(7));
-    assert!(file.mode.is_some());
-    assert!(file.mtime.is_some());
-    assert!(file.local_identity.is_some());
+    assert!(file.mode.is_some(), "regular fixture needs mode, got {file:?}");
+    assert!(file.mtime.is_some(), "regular fixture needs mtime, got {file:?}");
+    assert!(file.local_identity.is_some(), "regular fixture needs identity, got {file:?}");
     let link_uri = uri(std::ffi::OsStr::new("link"))?;
     let link = LocalBackend.stat(&link_uri, Follow::NoFollow, StatSync::Cached, cx()).await?;
     assert_eq!(link.kind, EntryKind::Symlink);
@@ -55,10 +55,13 @@ async fn metadata_preserves_names_and_link_policy() -> Result<(), Box<dyn std::e
         LocalBackend.stat(&broken_uri, Follow::NoFollow, StatSync::Cached, cx()).await?.kind,
         EntryKind::Symlink
     );
-    assert!(matches!(
-        LocalBackend.stat(&broken_uri, Follow::Follow, StatSync::Cached, cx()).await,
-        Err(VfsError::NotFound { .. })
-    ));
+    assert!(
+        matches!(
+            LocalBackend.stat(&broken_uri, Follow::Follow, StatSync::Cached, cx()).await,
+            Err(VfsError::NotFound { .. })
+        ),
+        "following broken link {broken_uri} should return NotFound"
+    );
     let root = LocalBackend
         .stat(&Uri::from_absolute_bytes(b"/")?, Follow::NoFollow, StatSync::Cached, cx())
         .await?;
@@ -77,16 +80,22 @@ async fn metadata_rejects_cancelled_and_expired_contexts() -> Result<(), Box<dyn
     let uri = Uri::from_absolute_bytes(b"/")?;
     let cancelled = OpContext::new(DirGeneration(1));
     cancelled.cancellation.cancel();
-    assert!(matches!(
-        LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Cached, cancelled).await,
-        Err(VfsError::Cancelled)
-    ));
+    assert!(
+        matches!(
+            LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Cached, cancelled).await,
+            Err(VfsError::Cancelled)
+        ),
+        "cancelled root stat must return Cancelled"
+    );
     let mut expired = OpContext::new(DirGeneration(2));
     expired.deadline = Some(Instant::now());
-    assert!(matches!(
-        LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Cached, expired).await,
-        Err(VfsError::Timeout)
-    ));
+    assert!(
+        matches!(
+            LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Cached, expired).await,
+            Err(VfsError::Timeout)
+        ),
+        "expired root stat must return Timeout"
+    );
     Ok(())
 }
 
@@ -108,23 +117,35 @@ fn cancellation_and_drop_while_worker_is_queued() -> Result<(), Box<dyn std::err
         let parent = OpContext::new(DirGeneration(3));
         let mut query = LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Cached, parent.clone());
         std::future::poll_fn(|context| {
-            assert!(query.as_mut().poll(context).is_pending());
+            assert!(
+                query.as_mut().poll(context).is_pending(),
+                "queued query should remain pending before cancellation"
+            );
             std::task::Poll::Ready(())
         })
         .await;
         parent.cancellation.cancel();
-        assert!(matches!(query.await, Err(VfsError::Cancelled)));
+        assert!(
+            matches!(query.await, Err(VfsError::Cancelled)),
+            "cancel queued query without running it"
+        );
 
         let independent = OpContext::new(DirGeneration(4));
         let mut dropped =
             LocalBackend.stat(&uri, Follow::NoFollow, StatSync::Cached, independent.clone());
         std::future::poll_fn(|context| {
-            assert!(dropped.as_mut().poll(context).is_pending());
+            assert!(
+                dropped.as_mut().poll(context).is_pending(),
+                "owner-drop case must first reach pending state"
+            );
             std::task::Poll::Ready(())
         })
         .await;
         drop(dropped);
-        assert!(!independent.cancellation.is_cancelled());
+        assert!(
+            !independent.cancellation.is_cancelled(),
+            "dropping query must not cancel an independent token"
+        );
         drop(release);
         blocker.await?;
         Ok::<(), Box<dyn std::error::Error>>(())
@@ -299,7 +320,10 @@ async fn shared_backend_crosses_threads_with_independent_contexts()
     let live = request(2, false);
     let failed = cancelled.await.map_err(|_| "cancelled worker panicked")?;
     let file = live.await.map_err(|_| "live worker panicked")??;
-    assert!(matches!(failed, Err(VfsError::Cancelled)));
+    assert!(
+        matches!(failed, Err(VfsError::Cancelled)),
+        "cancelled metadata request should report Cancelled"
+    );
     assert_eq!(file.size, Some(7));
     assert_eq!(Arc::strong_count(&backend), 1);
     Ok(())
@@ -321,9 +345,15 @@ async fn size_walk_cancels_and_never_counts_a_link_target() -> Result<(), Box<dy
     let context = OpContext::new(DirGeneration(1));
     let cancelled = context.child();
     cancelled.cancellation.cancel();
-    assert!(matches!(LocalBackend.directory_size(&uri, cancelled).await, Err(VfsError::Cancelled)));
+    assert!(
+        matches!(LocalBackend.directory_size(&uri, cancelled).await, Err(VfsError::Cancelled)),
+        "pre-cancelled size walk for {uri} must not yield a total"
+    );
     let context = OpContext::new(DirGeneration(2));
-    assert!(LocalBackend.directory_size(&alias, context.child()).await.is_err());
+    assert!(
+        LocalBackend.directory_size(&alias, context.child()).await.is_err(),
+        "size walk must reject a symlink as root: {alias}"
+    );
     let tally = LocalBackend.directory_size(&uri, context).await?;
     assert_eq!(tally.entries(), 2);
     let links = fs::symlink_metadata(folder.join("link"))?.blocks()

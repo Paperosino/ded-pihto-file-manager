@@ -106,7 +106,7 @@ pub(crate) fn mount_id_of(path: &Path) -> Option<u64> {
             libc::AT_FDCWD,
             name.as_ptr(),
             libc::AT_SYMLINK_NOFOLLOW | libc::AT_NO_AUTOMOUNT | libc::AT_STATX_FORCE_SYNC,
-            libc::STATX_BASIC_STATS | libc::STATX_MNT_ID,
+            libc::STATX_BASIC_STATS | hics_fm_vfs::UNIQUE_MOUNT_MASK,
             raw.as_mut_ptr(),
         )
     };
@@ -115,7 +115,7 @@ pub(crate) fn mount_id_of(path: &Path) -> Option<u64> {
     }
     // SAFETY: the successful call above initialised the struct.
     let filled = unsafe { raw.assume_init() };
-    (filled.stx_mask & libc::STATX_MNT_ID != 0).then_some(filled.stx_mnt_id)
+    (filled.stx_mask & hics_fm_vfs::UNIQUE_MOUNT_MASK != 0).then_some(filled.stx_mnt_id)
 }
 
 /// Enable nonblocking mode without losing other status flags.
@@ -191,7 +191,7 @@ pub fn observed_identity(file: &std::fs::File) -> Option<hics_fm_vfs::LocalIdent
             file.as_raw_fd(),
             c"".as_ptr(),
             libc::AT_EMPTY_PATH | libc::AT_SYMLINK_NOFOLLOW,
-            libc::STATX_BASIC_STATS | libc::STATX_BTIME | libc::STATX_MNT_ID,
+            libc::STATX_BASIC_STATS | libc::STATX_BTIME | hics_fm_vfs::UNIQUE_MOUNT_MASK,
             raw.as_mut_ptr(),
         )
     };
@@ -207,8 +207,11 @@ pub fn observed_identity(file: &std::fs::File) -> Option<hics_fm_vfs::LocalIdent
         device_major: raw.stx_dev_major,
         device_minor: raw.stx_dev_minor,
         inode: raw.stx_ino,
-        mount_id: (raw.stx_mask & libc::STATX_MNT_ID != 0).then_some(raw.stx_mnt_id),
+        mount_id: (raw.stx_mask & hics_fm_vfs::UNIQUE_MOUNT_MASK != 0).then_some(raw.stx_mnt_id),
         birth: (raw.stx_mask & libc::STATX_BTIME != 0)
             .then_some((raw.stx_btime.tv_sec, raw.stx_btime.tv_nsec)),
     })
 }
+
+/// Kernel-unique mount identity bit used by the search catalog.
+pub use hics_fm_vfs::UNIQUE_MOUNT_MASK;

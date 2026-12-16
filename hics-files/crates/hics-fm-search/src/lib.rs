@@ -210,12 +210,17 @@ impl Scan {
     }
 }
 
+const MOUNT_MASK: u32 = hics_fm_backend_local::linux::UNIQUE_MOUNT_MASK;
 fn mount_id(path: &Path) -> Option<u64> {
     use rustix::fs::{AtFlags, CWD, StatxFlags, statx};
-    let stat =
-        statx(CWD, path, AtFlags::SYMLINK_NOFOLLOW | AtFlags::NO_AUTOMOUNT, StatxFlags::MNT_ID)
-            .ok()?;
-    (stat.stx_mask & StatxFlags::MNT_ID.bits() != 0).then_some(stat.stx_mnt_id)
+    let stat = statx(
+        CWD,
+        path,
+        AtFlags::SYMLINK_NOFOLLOW | AtFlags::NO_AUTOMOUNT,
+        StatxFlags::from_bits_retain(MOUNT_MASK),
+    )
+    .ok()?;
+    (stat.stx_mask & MOUNT_MASK != 0).then_some(stat.stx_mnt_id)
 }
 
 // A resumed DFS must use the same ordering for siblings and cursor pruning.
@@ -476,8 +481,9 @@ fn run(
             // Pin the catalog mount once. Every document open is relative to
             // this descriptor and enforces RESOLVE_NO_XDEV, including bind mounts.
             use rustix::fs::{AtFlags, StatxFlags, statx};
-            let info = statx(&root_fd, "", AtFlags::EMPTY_PATH, StatxFlags::MNT_ID)?;
-            if info.stx_mask & StatxFlags::MNT_ID.bits() == 0 || info.stx_mnt_id != snap.mount {
+            let info =
+                statx(&root_fd, "", AtFlags::EMPTY_PATH, StatxFlags::from_bits_retain(MOUNT_MASK))?;
+            if info.stx_mask & MOUNT_MASK == 0 || info.stx_mnt_id != snap.mount {
                 return Err("search mount changed".into());
             }
         }

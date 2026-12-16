@@ -94,25 +94,66 @@ pub(super) async fn run_batch(
     let mut trees = BTreeMap::new();
     let mut tree_entries = 0_usize;
     let mut tree_uri_bytes = 0_usize;
-    for captured in &sources {
+    let mut group = Vec::new().into_iter();
+    let mut next_group = 0;
+    for (index, captured) in sources.iter().enumerate() {
         let source = &captured.uri;
         if context.check().is_err() {
             report.phase = 4;
             return report;
         }
         report.current = source.to_string();
-        let observed = preflight_step(
-            &context,
-            || {
-                mounts.preflight(source, &context, |ctx| {
-                    backend.stat(source, Follow::NoFollow, StatSync::Refresh, ctx)
+        if index >= next_group && group.len() == 0 && mounts.lookup(source).is_none() {
+            // Group adjacent local siblings only. Mounted sources retain their
+            // individual mount deadlines and admission controls.
+            let bytes = source.local_bytes();
+            let prefix = &bytes[..bytes.iter().rposition(|b| *b == b'/').map_or(0, |i| i + 1)];
+            let siblings = sources[index..]
+                .iter()
+                .take(1024)
+                .take_while(|item| {
+                    item.uri
+                        .local_bytes()
+                        .strip_prefix(prefix)
+                        .is_some_and(|leaf| !leaf.contains(&b'/'))
+                        && mounts.lookup(&item.uri).is_none()
                 })
-            },
-            &mut report,
-            &mut last,
-            progress,
-        )
-        .await;
+                .map(|item| item.uri.clone())
+                .collect::<Vec<_>>();
+            next_group = index + siblings.len();
+            if siblings.len() > 1 {
+                if let Some(request) =
+                    backend.stat_siblings(&siblings, StatSync::Refresh, 64, context.child())
+                {
+                    match preflight_step(&context, || request, &mut report, &mut last, progress)
+                        .await
+                    {
+                        Ok(rows) if rows.len() == siblings.len() => group = rows.into_iter(),
+                        Err(VfsError::Cancelled | VfsError::Timeout) => {
+                            report.phase = 4;
+                            return report;
+                        },
+                        _ => {},
+                    }
+                }
+            }
+        }
+        let observed = if let Some(row) = group.next() {
+            preflight_step(&context, || async move { row }, &mut report, &mut last, progress).await
+        } else {
+            preflight_step(
+                &context,
+                || {
+                    mounts.preflight(source, &context, |ctx| {
+                        backend.stat(source, Follow::NoFollow, StatSync::Refresh, ctx)
+                    })
+                },
+                &mut report,
+                &mut last,
+                progress,
+            )
+            .await
+        };
         if matches!(observed, Err(VfsError::Cancelled | VfsError::Timeout)) {
             report.phase = 4;
             return report;

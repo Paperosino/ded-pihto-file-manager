@@ -13,6 +13,7 @@ mod directory_metadata;
 mod hardlink;
 mod inspection;
 mod metadata;
+pub mod volume;
 pub use inspection::{FileInspection, FileRegion, inspect_file};
 mod mkdir;
 mod move_entry;
@@ -320,6 +321,15 @@ impl VfsBackend for LocalBackend {
         create_file::create(uri.clone(), mode, expected_parent, context)
     }
 
+    fn stat_siblings(
+        &self,
+        uris: &[Uri],
+        sync: hics_fm_vfs::StatSync,
+        concurrency: usize,
+        context: OpContext,
+    ) -> Option<hics_fm_vfs::StatGroup> {
+        metadata::siblings(uris, sync, concurrency, context)
+    }
     fn stat(
         &self,
         uri: &Uri,
@@ -401,7 +411,14 @@ fn start_listing(
                 }
             })
         };
-        if let Err(error) = list_directory(&uri, &options, &context, &send, maintenance.as_ref()) {
+        if let Err(error) = list_directory(
+            &uri,
+            &options,
+            &context,
+            &send,
+            maintenance.as_ref(),
+            sys::read_directory,
+        ) {
             let _ = send(Err(error));
         }
     });
@@ -419,21 +436,38 @@ fn join_child(parent: &Uri, entry: &DirEntry) -> Result<Uri, VfsError> {
 }
 
 // A vanished leaf is skipped without losing the rest of this batch.
-fn populate_listing_metadata(
+fn observe_entries(
+    batch: &mut sys::stat_batch::Batch,
     fd: std::os::fd::RawFd,
-    entry: &mut DirEntry,
+    entries: &mut [DirEntry],
     uri: &Uri,
     options: &ListOptions,
     maintenance: Option<&hics_fm_vfs::mounts::Maintenance>,
     context: &OpContext,
-) -> Result<bool, VfsError> {
-    if options.stat_all || entry.kind == EntryKind::Unknown {
-        if let Some(scan) = maintenance {
-            scan.checkpoint(context)?;
+) -> Result<Vec<bool>, VfsError> {
+    let needs = |e: &DirEntry| options.stat_all || e.kind == EntryKind::Unknown;
+    let names: Vec<_> = entries.iter().filter(|e| needs(e)).map(|e| e.name.as_bytes()).collect();
+    if let Some(scan) = maintenance {
+        scan.checkpoint(context)?;
+    }
+    context.blocking_copy_step()?;
+    let mut replies = batch
+        .observe(fd, &names, options.stat_sync, sys::LISTING_MASK, context)
+        .map(Vec::into_iter);
+    let mut keep = Vec::with_capacity(entries.len());
+    for entry in entries {
+        context.blocking_copy_step()?;
+        if !needs(entry) {
+            keep.push(true);
+            continue;
         }
-        // REQ-META-036: a row needs the basic statistics and nothing else; birth
-        // time and mount id are asked for only on the lazy path that compares them.
-        match sys::stat_listing_at(fd, entry.name.as_bytes(), options.stat_sync) {
+        let reply = match replies.as_mut() {
+            Some(rows) => {
+                rows.next().ok_or_else(|| VfsError::InvalidInput("missing statx result".into()))?
+            },
+            None => sys::stat_listing_at(fd, entry.name.as_bytes(), options.stat_sync),
+        };
+        match reply {
             Ok(meta) => {
                 if meta.kind != EntryKind::Unknown {
                     entry.kind = meta.kind;
@@ -449,7 +483,10 @@ fn populate_listing_metadata(
                 entry.modified = meta.mtime;
                 entry.local_identity = meta.local_identity;
             },
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                keep.push(false);
+                continue;
+            },
             // Keep the dirent, never invent a size or identity. Device and I/O
             // errors still terminate the scan. Mutation plans stay strict.
             Err(error)
@@ -468,8 +505,9 @@ fn populate_listing_metadata(
                     ) => {},
             Err(error) => return Err(VfsError::from_io(error, uri)),
         }
+        keep.push(true);
     }
-    Ok(true)
+    Ok(keep)
 }
 
 #[test]
@@ -497,14 +535,16 @@ fn unknown_dirent_uses_nofollow_stat_even_without_eager_metadata()
             EntryName::new(name.as_bytes().to_vec())?,
             sys::kind(libc::DT_UNKNOWN),
         );
-        let present = populate_listing_metadata(
+        let present = observe_entries(
+            &mut sys::stat_batch::Batch::default(),
             directory.as_raw_fd(),
-            &mut entry,
+            std::slice::from_mut(&mut entry),
             &uri,
             &options,
             None,
             &context,
         )?;
+        let present = present[0];
         assert_eq!(present, name != "missing");
         assert_eq!(entry.kind, kind);
         assert_eq!(entry.local_identity.is_some(), present);
@@ -518,6 +558,7 @@ fn list_directory(
     context: &OpContext,
     send: &impl Fn(Result<DirectoryBatch, VfsError>) -> Result<(), VfsError>,
     maintenance: Option<&hics_fm_vfs::mounts::Maintenance>,
+    mut read: impl FnMut(std::os::fd::RawFd, &mut [u8]) -> std::io::Result<usize>,
 ) -> Result<(), VfsError> {
     context.blocking_copy_step()?;
     if let Some(scan) = maintenance {
@@ -532,15 +573,28 @@ fn list_directory(
     } else {
         path
     };
-    let directory = OpenOptions::new()
+    // Ordinary navigation may select a directory symlink. Resolve that once
+    // with O_PATH, then enumerate "." relative to the pinned directory.
+    let pin = OpenOptions::new()
         .read(true)
         .custom_flags(
-            libc::O_DIRECTORY
+            libc::O_PATH
+                | libc::O_DIRECTORY
                 | libc::O_CLOEXEC
                 | if options.expected_directory.is_some() { libc::O_NOFOLLOW } else { 0 },
         )
         .open(OsStr::from_bytes(path))
         .map_err(|error| VfsError::from_io(error, uri))?;
+    let directory = std::fs::File::from(
+        sys::open_at(
+            pin.as_raw_fd(),
+            c".",
+            libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            0,
+        )
+        .map_err(|error| VfsError::from_io(error, uri))?,
+    );
+    drop(pin);
     let fd = directory.as_raw_fd();
     if let Some(expected) = options.expected_directory {
         let actual =
@@ -555,13 +609,13 @@ fn list_directory(
     let mut buffer = vec![0_u8; options.dirent_buffer_kib * 1024];
     let mut entries = Vec::with_capacity(options.batch_max);
     let mut next_id = 0_u64;
+    let mut batch = sys::stat_batch::Batch::default();
     loop {
         context.blocking_copy_step()?;
         if let Some(scan) = maintenance {
             scan.checkpoint(context)?;
         }
-        let count =
-            sys::read_directory(fd, &mut buffer).map_err(|error| VfsError::from_io(error, uri))?;
+        let count = read(fd, &mut buffer).map_err(|error| VfsError::from_io(error, uri))?;
         if count == 0 {
             break;
         }
@@ -569,6 +623,7 @@ fn list_directory(
             sys::decode_records(buffer.get(..count).ok_or_else(|| {
                 VfsError::InvalidInput("invalid directory buffer length".into())
             })?)?;
+        let mut pending = Vec::with_capacity(records.len());
         for (bytes, raw_type) in records {
             context.blocking_copy_step()?;
             if bytes == b"." || bytes == b".." {
@@ -582,17 +637,26 @@ fn list_directory(
             next_id = next_id
                 .checked_add(1)
                 .ok_or_else(|| VfsError::InvalidInput("entry identity exhausted".into()))?;
-            let mut entry = DirEntry::new(EntryId(next_id), name, sys::kind(raw_type));
-            if !populate_listing_metadata(fd, &mut entry, uri, options, maintenance, context)? {
-                continue;
-            }
-            entries.push(entry);
-            if entries.len() == options.batch_max {
-                send(Ok(DirectoryBatch::new(
-                    context.generation,
-                    std::mem::replace(&mut entries, Vec::with_capacity(options.batch_max)),
-                    false,
-                )))?;
+            pending.push(DirEntry::new(EntryId(next_id), name, sys::kind(raw_type)));
+        }
+        let mut pending = pending.into_iter();
+        while !pending.as_slice().is_empty() {
+            let width = pending.len().min(sys::stat_batch::WIDTH);
+            let mut chunk: Vec<_> = pending.by_ref().take(width).collect();
+            let keep =
+                observe_entries(&mut batch, fd, &mut chunk, uri, options, maintenance, context)?;
+            for (entry, visible) in chunk.into_iter().zip(keep) {
+                if !visible {
+                    continue;
+                }
+                entries.push(entry);
+                if entries.len() == options.batch_max {
+                    send(Ok(DirectoryBatch::new(
+                        context.generation,
+                        std::mem::replace(&mut entries, Vec::with_capacity(options.batch_max)),
+                        false,
+                    )))?;
+                }
             }
         }
     }
@@ -762,5 +826,106 @@ async fn prefetch_includes_the_producer_batch() -> Result<(), Box<dyn std::error
     sender.try_send(2)?;
     receiver.close();
     assert_eq!(sender.send(3).await.map_err(|e| e.0), Err(3));
+    Ok(())
+}
+
+#[test]
+fn unknown_batch_uses_metadata_even_when_stat_all_is_off() -> Result<(), Box<dyn std::error::Error>>
+{
+    use std::os::unix::ffi::OsStrExt;
+    let temp = tempfile::tempdir()?;
+    let dir = std::fs::File::open(temp.path())?;
+    let uri = Uri::from_absolute_bytes(temp.path().as_os_str().as_bytes())?;
+    let mut rows = Vec::new();
+    for i in 0..sys::stat_batch::WIDTH {
+        let name = format!("unknown-{i}");
+        std::fs::write(temp.path().join(&name), vec![1; i])?;
+        rows.push(DirEntry::new(
+            EntryId(i as u64),
+            EntryName::new(name.into_bytes())?,
+            sys::kind(libc::DT_UNKNOWN),
+        ));
+    }
+    let options = ListOptions::default();
+    let visible = observe_entries(
+        &mut sys::stat_batch::Batch::default(),
+        dir.as_raw_fd(),
+        &mut rows,
+        &uri,
+        &options,
+        None,
+        &OpContext::new(hics_fm_core::DirGeneration(20)),
+    )?;
+    for (i, row) in rows.iter().enumerate() {
+        assert_eq!(
+            (visible[i], row.kind, row.size),
+            (true, EntryKind::File, Some(i as u64)),
+            "statx result for unknown-{i}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn streaming_dirents_retain_only_bounded_batches() -> Result<(), Box<dyn std::error::Error>> {
+    use std::cell::Cell;
+    fn high_water() -> std::io::Result<u64> {
+        std::fs::read_to_string("/proc/self/status")?
+            .lines()
+            .find_map(|line| line.strip_prefix("VmHWM:")?.split_whitespace().next()?.parse().ok())
+            .ok_or_else(|| std::io::Error::other("missing VmHWM"))
+    }
+    let full = std::env::var_os("HICS_FM_RSS_LISTING").is_some();
+    let limit = if full { 5_000_000u64 } else { 10_001 };
+    let root = tempfile::tempdir()?;
+    let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+    let mut produced = 0u64;
+    let consumed = Cell::new(0);
+    let options = ListOptions::default();
+    let before = high_water()?;
+    list_directory(
+        &uri,
+        &options,
+        &OpContext::new(hics_fm_core::DirGeneration(1)),
+        &|item| {
+            let batch = item?;
+            assert!(
+                batch.entries.len() <= options.batch_max,
+                "batch of {} exceeds {}",
+                batch.entries.len(),
+                options.batch_max
+            );
+            assert!(
+                batch.entries.iter().all(|e| e.kind == EntryKind::File && e.size.is_none()),
+                "known DT_REG must not trigger eager stat for synthetic files after {} entries",
+                consumed.get()
+            );
+            consumed.set(consumed.get() + batch.entries.len() as u64);
+            Ok(())
+        },
+        None,
+        |_, buf| {
+            let mut bytes = 0;
+            for record in buf.chunks_exact_mut(32) {
+                if produced == limit {
+                    break;
+                }
+                produced += 1;
+                record[..8].copy_from_slice(&produced.to_ne_bytes());
+                record[16..18].copy_from_slice(&32u16.to_ne_bytes());
+                record[18] = libc::DT_REG;
+                record[19..27].copy_from_slice(format!("{produced:08}").as_bytes());
+                record[27] = 0;
+                bytes += 32;
+            }
+            Ok(bytes)
+        },
+    )?;
+    assert_eq!(consumed.get(), limit, "synthetic stream must reach EOF without loss");
+    if full {
+        let delta = high_water()?.saturating_sub(before);
+        eprintln!("synthetic {limit} dirents: peak RSS growth {delta} KiB");
+        assert!(delta <= 8192, "{limit} dirents grew peak RSS by {delta} KiB, expected <=8192");
+    }
     Ok(())
 }

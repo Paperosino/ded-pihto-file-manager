@@ -91,11 +91,30 @@ printf replacement >/mnt/reuse/newneedle
 after=$(lookup)
 [[ $after == *newneedle* && $after != *oldneedle* && $after == *'"refreshed":1'* && $after == *'"partial":false'* ]]
 echo "PASS guest ext4 inode reuse"
+mkdir /bound
+mount --bind /mnt/reuse /bound
+mount_key() {
+    local report
+    report=$(HOME=/catalog /usr/bin/hics-fm-cli stat "$1/newneedle" --json --refresh)
+    [[ $report =~ '"mnt_id":'([0-9]+) ]] || return 1
+    printf '%s' "${BASH_REMATCH[1]}"
+}
+first=$(mount_key /mnt/reuse)
+second=$(mount_key /bound)
+[[ $first != "$second" && $first == "$(mount_key /mnt/reuse)" ]]
+echo "PASS guest bind unique mount ids $first $second"
 if [[ -d /vfat ]]; then
     for module in fat vfat nls_cp437 nls_iso8859-1; do
         if [[ -f /$module.ko ]]; then insmod "/$module.ko"; fi
     done
     mount -t vfat -o codepage=437,iocharset=iso8859-1 /dev/vdc /vfat
+    both=$(HOME=/catalog /usr/bin/hics-fm-cli --probe /mnt /vfat)
+    ext=${both%%$'\n'*}
+    fat=${both#*$'\n'}
+    [[ $fat != "$ext" && $fat == *'"cached":false'* ]]
+    [[ $ext == *'"reflink":false'* && $ext == *'"xattr":true'* && $ext == *'"btime":false'* ]]
+    [[ $fat == *'"xattr":false'* && $fat == *'"acl":false'* && $fat == *'"reflink":false'* ]]
+    echo "PASS guest independent ext4 and FAT capabilities"
     meta() { HOME=/catalog XDG_CACHE_HOME=/catalog/cache /usr/bin/hics-fm-cli --meta "$@"; }
     for target in /vfat/item /mnt/item; do
         printf original >"$target"
@@ -147,7 +166,7 @@ mkfs.ext4 -q -I 128 -b 4096 -m 0 -F cache.img 24M
 timeout 35 qemu-system-x86_64 -accel kvm -cpu host -m 384 -smp 2 -kernel "/lib/modules/$(uname -r)/vmlinuz" \
     -drive file=root.img,if=virtio,format=raw -drive file=cache.img,if=virtio,format=raw \
     "${extra[@]}" -net none -display none -serial stdio -no-reboot -append 'root=/dev/vda rw init=/init console=ttyS0 quiet panic=1' >boot.log 2>&1
-if ! grep -q '^PASS guest ext4 inode reuse' boot.log || ! grep -q '^PASS guest chmod foreign owner' boot.log || ! grep -q 'observed ENOSPC after publishing' boot.log || grep -q SKIPPED boot.log || [[ $(grep -c 'test result: ok. 1 passed' boot.log) != 6 ]] ||
+if ! grep -q '^PASS guest bind unique' boot.log || ! grep -q '^PASS guest ext4 inode reuse' boot.log || ! grep -q '^PASS guest chmod foreign owner' boot.log || ! grep -q 'observed ENOSPC after publishing' boot.log || grep -q SKIPPED boot.log || [[ $(grep -c 'test result: ok. 1 passed' boot.log) != 6 ]] ||
    ! grep -q '^PASS guest protected foreign payload' boot.log; then
     tail -50 boot.log
     exit 1

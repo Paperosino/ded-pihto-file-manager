@@ -1,6 +1,11 @@
 //! Runtime-neutral listing values and a bounded, cancellable async directory stream.
 #![forbid(unsafe_code)]
 
+/// Ordered results for a no-follow observation of sibling entries.
+pub type StatGroup =
+    Pin<Box<dyn Future<Output = Result<Vec<Result<StatxLike, VfsError>>, VfsError>> + Send>>;
+/// Kernel-unique mount identity for file observations, distinct from mountinfo row IDs.
+pub const UNIQUE_MOUNT_MASK: u32 = linux_raw_sys::general::STATX_MNT_ID_UNIQUE;
 mod handle;
 pub use handle::{FileHandle, ReadRequest, ReadSource};
 /// Opening an opaque reader using a backend-owned worker.
@@ -224,7 +229,7 @@ pub struct LocalIdentity {
     pub device_minor: u32,
     /// Inode reported with STATX_INO, not a generated UI identity.
     pub inode: u64,
-    /// Session mount ID, absent if STATX_MNT_ID was not returned; may be reused after unmount.
+    /// Kernel-unique mount ID when supplied. Not the numeric row ID of /proc/self/mountinfo.
     pub mount_id: Option<u64>,
     /// Birth timestamp (Unix seconds, nanoseconds), absent if STATX_BTIME is unsupported.
     pub birth: Option<(i64, u32)>,
@@ -812,6 +817,18 @@ pub trait VfsBackend: Send + Sync + 'static {
             context.check()?;
             Err(VfsError::Unsupported { op: "create_file_checked", scheme: "unknown" })
         })
+    }
+
+    /// Optional preflight accelerator. None means use individual stat requests.
+    /// The caller still verifies each returned identity before any mutation.
+    fn stat_siblings(
+        &self,
+        _uris: &[Uri],
+        _sync: StatSync,
+        _concurrency: usize,
+        _context: OpContext,
+    ) -> Option<StatGroup> {
+        None
     }
 
     /// Query one object's metadata without blocking the caller's thread.

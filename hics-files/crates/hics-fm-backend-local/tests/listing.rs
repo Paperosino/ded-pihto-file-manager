@@ -36,7 +36,7 @@ async fn listing_preserves_bytes_symlinks_and_generation() -> Result<(), Box<dyn
         entries.extend(batch.entries);
     }
     stream.close().await?;
-    assert!(completed);
+    assert!(completed, "generation 77 must deliver its terminal batch");
     for row in &entries {
         let path = dir.path().join(OsStr::from_bytes(row.name.as_bytes()));
         let disk = fs::symlink_metadata(path)?;
@@ -52,8 +52,14 @@ async fn listing_preserves_bytes_symlinks_and_generation() -> Result<(), Box<dyn
     }
     let names: BTreeSet<_> = entries.iter().map(|e| e.name.as_bytes()).collect();
     assert_eq!(names, BTreeSet::from([raw.as_bytes(), b"folder".as_slice(), b"broken".as_slice()]));
-    assert!(entries.iter().any(|e| e.name.as_bytes() == b"broken" && e.kind == EntryKind::Symlink));
-    assert!(entries.iter().any(|e| e.name.as_bytes() == raw.as_bytes() && e.size == Some(7)));
+    assert!(
+        entries.iter().any(|e| e.name.as_bytes() == b"broken" && e.kind == EntryKind::Symlink),
+        "broken target must still yield a symlink row, got {entries:?}"
+    );
+    assert!(
+        entries.iter().any(|e| e.name.as_bytes() == raw.as_bytes() && e.size == Some(7)),
+        "raw name {raw:?} must have size 7, got {entries:?}"
+    );
     // REQ-META-037: `AT_SYMLINK_NOFOLLOW` for every listing entry. A followed stat would
     // report the target's size — and there is no target here, so it would fail outright.
     // The link's own size is the length of its target string ("original" and "missing").
@@ -79,9 +85,15 @@ async fn cancellation_releases_a_backpressured_producer() -> Result<(), Box<dyn 
     let mut options = ListOptions::default();
     options.batch_max = 256;
     let mut stream = LocalBackend.list(&uri, options, context)?;
-    assert!(stream.next().await.transpose()?.is_some());
+    assert!(
+        stream.next().await.transpose()?.is_some(),
+        "producer must supply a first batch before cancellation"
+    );
     token.cancel();
-    assert!(matches!(stream.next().await, Some(Err(VfsError::Cancelled))));
+    assert!(
+        matches!(stream.next().await, Some(Err(VfsError::Cancelled))),
+        "backpressured stream must report cancellation rather than EOF"
+    );
     tokio::time::timeout(Duration::from_secs(3), stream.close()).await??;
     Ok(())
 }
@@ -93,14 +105,17 @@ async fn missing_directory_and_expired_deadline_are_errors()
     let uri = Uri::from_absolute_bytes(dir.path().join("missing").as_os_str().as_bytes())?;
     let mut stream =
         LocalBackend.list(&uri, ListOptions::default(), OpContext::new(DirGeneration(1)))?;
-    assert!(matches!(stream.next().await, Some(Err(VfsError::NotFound { .. }))));
+    assert!(
+        matches!(stream.next().await, Some(Err(VfsError::NotFound { .. }))),
+        "missing directory must surface NotFound"
+    );
     stream.close().await?;
     let mut context = OpContext::new(DirGeneration(2));
     context.deadline = Some(Instant::now());
-    assert!(matches!(
-        LocalBackend.list(&uri, ListOptions::default(), context),
-        Err(VfsError::Timeout)
-    ));
+    assert!(
+        matches!(LocalBackend.list(&uri, ListOptions::default(), context), Err(VfsError::Timeout)),
+        "expired generation 2 must be rejected before admission"
+    );
     Ok(())
 }
 
@@ -131,7 +146,7 @@ async fn object_identity_distinguishes_links_and_atomic_replacement()
         entries.iter().find(|entry| entry.name.as_bytes() == name).and_then(|e| e.local_identity)
     };
     let original = identity(&first, b"original");
-    assert!(original.is_some());
+    assert!(original.is_some(), "original fixture must provide an identity");
     assert_eq!(original, identity(&first, b"hardlink"));
     assert_ne!(original, identity(&first, b"symlink"));
     let second = observed_entries(&uri).await?;
@@ -183,7 +198,10 @@ async fn cached_listing_does_not_weaken_a_refreshed_persistent_identity()
             "Cached listing weakened identity for {:?}: {expected:?} -> {actual:?}",
             before.name
         );
-        assert!(actual.matches_observation(expected));
+        assert!(
+            actual.matches_observation(expected),
+            "reverse identity check failed for {actual:?} against {expected:?}"
+        );
         assert_eq!(before.kind, after.kind);
     }
     Ok(())
@@ -232,10 +250,16 @@ async fn hardlink_partitions_and_timestamp_boundaries_match_disk()
         groups.push((id, pair));
         let mut changed = id;
         changed.device_minor ^= 1;
-        assert!(!id.matches_observation(changed));
+        assert!(
+            !id.matches_observation(changed),
+            "changing the device minor number must separate {id:?} from {changed:?}"
+        );
         changed = id;
         changed.device_major ^= 1;
-        assert!(!id.matches_observation(changed));
+        assert!(
+            !id.matches_observation(changed),
+            "changing the device major number must separate {id:?} from {changed:?}"
+        );
     }
     Ok(())
 }
@@ -306,17 +330,94 @@ async fn opaque_file_reads_survive_replacement_and_close_all_clones()
     fs::write(&leaf, b"substitute")?;
     assert_eq!(handle.read_at(2, 3, cx()).await?, b"igi");
     assert_eq!(second.read_at(0, 20, cx()).await?, b"original");
-    assert!(handle.read_at(8, 1, cx()).await?.is_empty());
-    assert!(handle.read_at(u64::MAX, 2, cx()).await.is_err());
-    assert!(handle.read_at(0, u32::MAX, cx()).await.is_err());
+    assert!(handle.read_at(8, 1, cx()).await?.is_empty(), "offset 8 is EOF of the pinned original");
+    assert!(
+        handle.read_at(u64::MAX, 2, cx()).await.is_err(),
+        "offset u64::MAX plus two bytes must be refused"
+    );
+    assert!(
+        handle.read_at(0, u32::MAX, cx()).await.is_err(),
+        "length u32::MAX exceeds the bounded read"
+    );
     let cancelled = cx();
     cancelled.cancellation.cancel();
-    assert!(matches!(second.read_at(0, 1, cancelled).await, Err(VfsError::Cancelled)));
+    assert!(
+        matches!(second.read_at(0, 1, cancelled).await, Err(VfsError::Cancelled)),
+        "cancelled read on cloned handle must propagate Cancelled"
+    );
     second.close();
     handle.close();
-    assert!(handle.read_at(0, 1, cx()).await.is_err());
+    assert!(handle.read_at(0, 1, cx()).await.is_err(), "closed handle must refuse a one-byte read");
     fs::remove_file(&leaf)?;
     symlink("saved", &leaf)?;
-    assert!(LocalBackend.open_read(&uri, cx()).await.is_err());
+    assert!(
+        LocalBackend.open_read(&uri, cx()).await.is_err(),
+        "replacement symlink {uri} must not be followed by open_read"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn sibling_preflight_keeps_raw_names_order_and_full_identity()
+-> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::{Follow, StatSync, statx_batch};
+    let temp = tempfile::tempdir()?;
+    let root = temp.path();
+    let uri = Uri::from_absolute_bytes(root.as_os_str().as_bytes())?;
+    let mut files = Vec::new();
+    for i in 0..151usize {
+        let name = format!("sibling-{i}").into_bytes();
+        let path = root.join(OsStr::from_bytes(&name));
+        match i {
+            63 => {},
+            75 => symlink("missing", &path)?,
+            _ => fs::write(&path, vec![0; i])?,
+        }
+        files.push(uri.join(&name)?);
+    }
+    fs::write(root.join(OsStr::from_bytes(b"raw-\xff")), b"raw bytes")?;
+    files.push(uri.join(b"raw-\xff")?);
+    let ctx = || OpContext::new(DirGeneration(1));
+    let backend = std::sync::Arc::new(LocalBackend);
+    let results = statx_batch(
+        backend.clone(),
+        files.clone(),
+        Follow::NoFollow,
+        StatSync::Refresh,
+        ctx(),
+        std::num::NonZeroUsize::new(64).ok_or("invalid concurrency")?,
+    )
+    .await?;
+    assert_eq!(files.len(), results.len(), "one response per input URI including failures");
+    for (i, (uri, result)) in files.iter().zip(results).enumerate() {
+        if i == 63 {
+            assert!(
+                matches!(result, Err(VfsError::NotFound { .. })),
+                "missing URI at first batch boundary {uri}: {result:?}"
+            );
+            continue;
+        }
+        let row = result?;
+        let expected = backend.stat(uri, Follow::NoFollow, StatSync::Refresh, ctx()).await?;
+        assert_eq!(row.kind, expected.kind, "nofollow type for {uri}");
+        assert_eq!(
+            row.local_identity, expected.local_identity,
+            "device/inode/mount and birth for {uri}"
+        );
+        assert_eq!(row.size, expected.size, "exact size for {uri}");
+    }
+    let cancelled = ctx();
+    cancelled.cancellation.cancel();
+    let stopped =
+        backend.stat_siblings(&files, StatSync::Refresh, 64, cancelled).ok_or("not grouped")?.await;
+    assert!(
+        matches!(stopped, Err(VfsError::Cancelled)),
+        "pre-cancelled sibling group must not publish metadata"
+    );
+    files.push(uri.join(b"nested")?.join(b"leaf")?);
+    assert!(
+        backend.stat_siblings(&files, StatSync::Refresh, 64, ctx()).is_none(),
+        "different parents must not share a directory fd"
+    );
     Ok(())
 }

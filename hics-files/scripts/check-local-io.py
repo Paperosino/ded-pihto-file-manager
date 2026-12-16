@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the local listing and copy paths with a syscall trace of private fixtures."""
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -19,13 +20,17 @@ def binary(name):
     return outputs[0]
 
 
-def trace(executable, case):
+def trace(executable, case, *, fallback=False):
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "trace"
+        env = os.environ.copy()
+        env.pop('HICS_FM_DISABLE_IO_URING', None)
+        if fallback:
+            env['HICS_FM_DISABLE_IO_URING'] = '1'
         result = subprocess.run([
             'strace', '-f', '-qq', '-e', 'trace=getdents64,io_uring_setup,io_uring_enter,copy_file_range,read,write',
             '-s', '0', '-o', str(path), executable, '--exact', case,
-        ], check=True, timeout=60, stdout=subprocess.PIPE, text=True)
+        ], env=env, check=True, timeout=60, stdout=subprocess.PIPE, text=True)
         if '1 passed' not in result.stdout or 'SKIPPED' in result.stdout:
             raise RuntimeError(f"{case} did not run: {result.stdout}")
         data = path.read_text()
@@ -35,7 +40,7 @@ def trace(executable, case):
 
 
 def main():
-    listing = trace(binary("listing"), "bounded_buffers_and_link_cycles")
+    listing = trace(binary("listing"), "bounded_buffers_and_link_cycles", fallback=True)
     sizes = {int(n) for n in re.findall(r'getdents64\(\d+, .*?, (\d+)\)\s+=\s+[1-9]', listing)}
     required = {32768, 65536, 262144}
     if not required.issubset(sizes):

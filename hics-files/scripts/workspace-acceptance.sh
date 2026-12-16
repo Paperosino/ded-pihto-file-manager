@@ -22,6 +22,11 @@ cargo build --offline --locked -p hics-fm-cli
 python3 -B scripts/test-archive-reader.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
 python3 -B scripts/test-archive-extract.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
 python3 -B scripts/test-headless-cli.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
+if [[ ${HICS_FM_TEST_IO_URING:-0} == 1 ]]; then
+    python3 -B scripts/test-stat-batch.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
+    python3 -B scripts/test-volume-probe.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
+    HICS_FM_RSS_LISTING=1 cargo test --offline --locked -p hics-fm-backend-local --lib streaming_dirents_retain_only_bounded_batches -- --nocapture
+fi
 python3 -B scripts/test-own-metadata.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
 python3 -B scripts/check-uri-properties.py
 python3 -Bu scripts/check-test-suite.py --ci

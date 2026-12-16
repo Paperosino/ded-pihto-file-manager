@@ -112,7 +112,7 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", "-fPIC", "-shared",
                     "tests/listing-denied.c", "-o", shim, "-ldl"], check=True)
     result = subprocess.run([cli, "list", rows, "--details", "--json"],
-                            env=dict(env, LD_PRELOAD=str(shim)), capture_output=True, timeout=10)
+                            env=dict(env, LD_PRELOAD=str(shim), HICS_FM_DISABLE_IO_URING="1"), capture_output=True, timeout=10)
     assert result.returncode == 0, (result.returncode, result.stderr)
     report = json.loads(result.stdout)
     assert len(report) == 100

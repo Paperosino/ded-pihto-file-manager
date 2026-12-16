@@ -43,7 +43,7 @@ def trace(tmp, args, name, mask, flags):
             log,
             *args,
         ],
-        check=True,
+        check=True, env=dict(os.environ,HICS_FM_DISABLE_IO_URING="1"),
         stdout=subprocess.DEVNULL,
     )
     rows = [
@@ -76,7 +76,7 @@ def main():
         target = tmp / "statx-marker"
         target.write_bytes(b"x")
         # Linux UAPI. -X raw avoids strace abbreviating BASIC_STATS|BTIME as ALL.
-        basic, birth, mount = 0x7FF, 0x800, 0x1000
+        basic, birth, mount = 0x7FF, 0x800, 0x4000
         nofollow, noauto, empty = 0x100, 0x800, 0x1000
         cached, force = 0x4000, 0x2000
         trace(

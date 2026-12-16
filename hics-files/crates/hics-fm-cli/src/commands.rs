@@ -18,6 +18,7 @@ use std::{
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 enum Job {
     Reported,
+    Probe(Vec<Uri>),
     Search(Uri, String, bool),
     Bench(Uri, u16),
     Files { kind: String, sources: Vec<Uri>, dst: Option<Uri>, dry: bool },
@@ -28,6 +29,12 @@ fn path(uri: &Uri) -> &Path {
 }
 fn parse(cmd: OsString, mut args: Vec<OsString>) -> Result<Job> {
     args.retain(|a| a != "--json");
+    if cmd == "--probe" {
+        if args.is_empty() {
+            return Err("expected directory".into());
+        }
+        return Ok(Job::Probe(args.iter().map(|arg| absolute(arg)).collect::<Result<_>>()?));
+    }
     if cmd == "--search" {
         let walk = args.last().is_some_and(|a| a == "--walk");
         if walk {
@@ -232,6 +239,18 @@ async fn files(
 async fn execute(job: Job, ctx: OpContext, changed: &mut bool) -> Result<u8> {
     match job {
         Job::Reported => {},
+        Job::Probe(roots) => {
+            for root in roots {
+                let dir = path(&root).to_owned();
+                let worker = ctx.clone();
+                let (caps, mount, cached) =
+                    tokio::task::spawn_blocking(move || LocalBackend.probe_volume(&dir, &worker))
+                        .await??;
+                emit(
+                    json!({"uri":root.to_string(),"mount":mount,"cached":cached,"reflink":caps.reflink,"sparse":caps.sparse,"btime":caps.btime,"xattr":caps.xattr,"acl":caps.acl}),
+                )?;
+            }
+        },
         Job::Files { kind, sources, dst, dry } => {
             return files(kind, sources, dst, dry, &ctx, changed).await;
         },

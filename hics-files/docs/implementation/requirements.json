@@ -2167,9 +2167,13 @@
    "source": "docs/spec/05-async-runtime.md",
    "line": 273,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/sys/stat_batch.rs falls back when ring setup is unavailable."
+   ],
+   "verification_evidence": [
+    "scripts/test-stat-batch.py injects ENOSYS, EPERM and EACCES."
+   ]
   },
   {
    "id": "REQ-ASY-031",
@@ -2189,27 +2193,39 @@
    "source": "docs/spec/05-async-runtime.md",
    "line": 275,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/sys/stat_batch.rs refuses admission when saturated, observe_entries then runs stat_listing_at."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-backend-local/src/sys/stat_batch.rs four_full_reservations_leave_no_room_for_another_ring and scripts/test-stat-batch.py fallback parity."
+   ]
   },
   {
    "id": "REQ-ASY-033",
    "source": "docs/spec/05-async-runtime.md",
    "line": 276,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/sys/stat_batch.rs independent statx requests use indexed completions, no link flag."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-backend-local/src/sys/stat_batch.rs SQE review and sibling_preflight_keeps_raw_names_order_and_full_identity in tests/listing.rs."
+   ]
   },
   {
    "id": "REQ-ASY-034",
    "source": "docs/spec/05-async-runtime.md",
    "line": 277,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/sys/stat_batch.rs IoUring::new with default setup flags."
+   ],
+   "verification_evidence": [
+    "scripts/test-stat-batch.py checks for absence of SQPOLL."
+   ]
   },
   {
    "id": "REQ-ASY-040",
@@ -9343,18 +9359,26 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1286,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/volume.rs verified FICLONE with 300 s TTL per mount and fs type."
+   ],
+   "verification_evidence": [
+    "scripts/test-volume-probe.py Btrfs positive and HICS_FM_TEST_META_VFAT=1 bash scripts/test-removal-guest.sh ext4 and FAT negative. XFS not exercised."
+   ]
   },
   {
    "id": "REQ-META-089",
    "source": "docs/spec/08-metadata.md",
    "line": 1287,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/volume.rs creates samples under requested directory. CLI waits for worker cleanup on interruption."
+   ],
+   "verification_evidence": [
+    "scripts/test-volume-probe.py injected SIGINT during fsetxattr and ENOSPC."
+   ]
   },
   {
    "id": "REQ-META-090",
@@ -12044,13 +12068,14 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open."
+    "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
+    "crates/hics-fm-qt/src/copy_batch.rs groups adjacent sibling preflight via VfsBackend::stat_siblings and shared parent fd."
    ],
    "verification_evidence": [
     "copy_batch.rs groups regular files and shares a filesystem-checked destination descriptor. The shared directory replacement test checks the live parent again before publication.",
     "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance."
    ],
-   "remaining": "Descriptor sharing alone does not establish batched submission, group progress, fallback and one Undo record for the batch."
+   "remaining": "Grouped statx preflight does not establish grouped transfer, group progress or a single Undo record."
   },
   {
    "id": "REQ-OPS-022",
@@ -13565,9 +13590,13 @@
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 975,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/lib.rs selects known d_type or grouped basic metadata."
+   ],
+   "verification_evidence": [
+    "scripts/test-stat-batch.py checks zero individual item statx on ring path. scripts/test-statx.py checks BASIC mask."
+   ]
   },
   {
    "id": "REQ-PERF-204",
@@ -13587,18 +13616,26 @@
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 977,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/sys/stat_batch.rs only submits metadata and cancellation. Qt copy_batch.rs groups preflight separately from data."
+   ],
+   "verification_evidence": [
+    "scripts/check-local-io.py and HICS_FM_SMOKE_COPY_JOB=1 scripts/gui-smoke.py with HICS_FM_DISABLE_IO_URING=0 and 1."
+   ]
   },
   {
    "id": "REQ-PERF-206",
    "source": "docs/spec/02-history-of-technologies.md",
    "line": 978,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/sys/stat_batch.rs AsyncCancel2 with original and cancellation CQE drain."
+   ],
+   "verification_evidence": [
+    "scripts/test-stat-batch.py checks cancel submit, ring reuse and fd closure in cancel_after_submission_drains_original_and_cancel_completions."
+   ]
   },
   {
    "id": "REQ-PLAN-001",
@@ -18908,9 +18945,10 @@
     "[3f3fec8] ['check-test-suite.py reports 607 bare assertions remaining — measured, not assumed, and reported rather than enforced.']",
     "scripts/test-check-test-suite.py tests a late 80 KB output flood, a new file, offsetting regressions and Rust debug formatting. Current scan: 1205 unannotated assert! calls across 150 files, down from 1245.",
     "scripts/check-test-suite.py --ci reports 1163 remaining bare assertions in 120 files after contextualizing 42 checks in 30 files and removing those allowances.",
-    "Journal writer, sync and snapshot regressions now carry context in journal/tests.rs. scripts/check-test-suite.py reports 1154 remaining bare assertions in 119 files."
+    "Journal writer, sync and snapshot regressions now carry context in journal/tests.rs. scripts/check-test-suite.py reports 1154 remaining bare assertions in 119 files.",
+    "scripts/check-test-suite.py --ci reports 1109 bare assertions in 115 files after retiring 45 across local listing, metadata and VFS batch tests."
    ],
-   "remaining": "1154 bare assertions remain in the Rust inventory. Manual assessment of actual/expected values and inputs for all frameworks is still outstanding. The per-file count cannot detect exchanges inside one file."
+   "remaining": "1109 bare assertions remain in the Rust inventory. Manual assessment of actual/expected values and inputs for all frameworks is still outstanding. The per-file count cannot detect exchanges inside one file."
   },
   {
    "id": "REQ-TEST-007",
@@ -22238,9 +22276,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 673,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/volume.rs LocalBackend::probe_volume reports per-volume capabilities via hics-fm-cli --probe."
+   ],
+   "verification_evidence": [
+    "HICS_FM_TEST_META_VFAT=1 bash scripts/test-removal-guest.sh distinct ext4 and FAT observations in one invocation."
+   ]
   },
   {
    "id": "REQ-VFS-004",
@@ -22510,9 +22552,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1277,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/lib.rs pins the root and opens \".\" relative to it for getdents64."
+   ],
+   "verification_evidence": [
+    "scripts/test-stat-batch.py verifies nofollow, directory, cloexec and actual getdents64 via a symlink root."
+   ]
   },
   {
    "id": "REQ-VFS-026",
@@ -22532,9 +22578,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1279,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/lib.rs groups unknown dirents for nofollow statx independently of stat_all."
+   ],
+   "verification_evidence": [
+    "scripts/test-stat-batch.py observes 63 requests for injected unknown types on disk."
+   ]
   },
   {
    "id": "REQ-VFS-028",
@@ -22559,18 +22609,26 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1281,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/sys/stat_batch.rs submits Statx SQEs with synchronous worker fallback."
+   ],
+   "verification_evidence": [
+    "scripts/test-stat-batch.py identical 1027-entry JSON with ring enabled and disabled."
+   ]
   },
   {
    "id": "REQ-VFS-030",
    "source": "docs/spec/06-vfs.md",
    "line": 1282,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/sys/stat_batch.rs reserves 64 slots including one for cancellation, process limit 256."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-backend-local/src/sys/stat_batch.rs four_full_reservations_leave_no_room_for_another_ring"
+   ]
   },
   {
    "id": "REQ-VFS-031",
@@ -22669,27 +22727,39 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1291,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/volume.rs active target-local FICLONE, sparse allocation, ACL, xattr and creation time checks."
+   ],
+   "verification_evidence": [
+    "scripts/test-volume-probe.py Btrfs and HICS_FM_TEST_META_VFAT=1 bash scripts/test-removal-guest.sh"
+   ]
   },
   {
    "id": "REQ-VFS-040",
    "source": "docs/spec/06-vfs.md",
    "line": 1292,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/volume.rs bounded cache keyed by device, unique mount generation and magic. Remount misses immediately."
+   ],
+   "verification_evidence": [
+    "crates/hics-fm-backend-local/src/volume.rs remount_and_expiry_prevent_stale_probe_hits and scripts/test-volume-probe.py"
+   ]
   },
   {
    "id": "REQ-VFS-041",
    "source": "docs/spec/06-vfs.md",
    "line": 1293,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/volume.rs exclusive .hics-probe-* directory and anonymous or immediately unlinked files."
+   ],
+   "verification_evidence": [
+    "scripts/test-volume-probe.py checks sentinel preservation and cleanup on ENOSPC and SIGINT."
+   ]
   },
   {
    "id": "REQ-VFS-042",
@@ -22780,18 +22850,26 @@
    "source": "docs/spec/06-vfs.md",
    "line": 1465,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/sys/native.rs uses unique mount identity from statx."
+   ],
+   "verification_evidence": [
+    "HICS_FM_TEST_META_VFAT=1 bash scripts/test-removal-guest.sh compares the same file via bind and original mount."
+   ]
   },
   {
    "id": "REQ-VFS-051",
    "source": "docs/spec/06-vfs.md",
    "line": 1467,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-vfs/src/lib.rs UNIQUE_MOUNT_MASK for object identity. Mountinfo correlation retains its separate protocol ID."
+   ],
+   "verification_evidence": [
+    "scripts/test-statx.py traces cached and refreshed 0x4fff masks."
+   ]
   },
   {
    "id": "REQ-VFS-052",
@@ -23273,9 +23351,13 @@
    "source": "docs/spec/06-vfs.md",
    "line": 2045,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "crates/hics-fm-backend-local/src/lib.rs bounds getdents buffer, batch, ring and channel independently of directory size."
+   ],
+   "verification_evidence": [
+    "HICS_FM_RSS_LISTING=1 streaming_dirents_retain_only_bounded_batches checks peak RSS growth <=8192 KiB for 5 million synthetic records in an isolated test process."
+   ]
   },
   {
    "id": "REQ-VFS-091",

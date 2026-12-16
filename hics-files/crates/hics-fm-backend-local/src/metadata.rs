@@ -15,6 +15,58 @@ use std::{
 
 mod flight;
 
+pub(crate) fn siblings(
+    uris: &[Uri],
+    sync: StatSync,
+    concurrency: usize,
+    mut context: OpContext,
+) -> Option<hics_fm_vfs::StatGroup> {
+    if concurrency == 0 || !(2..=1024).contains(&uris.len()) {
+        return None;
+    }
+    let first = uris.first()?.local_bytes();
+    let prefix = &first[..=first.iter().rposition(|b| *b == b'/')?];
+    if !uris.iter().all(|u| {
+        u.local_bytes()
+            .strip_prefix(prefix)
+            .is_some_and(|n| !n.is_empty() && n != b"." && n != b".." && !n.contains(&b'/'))
+    }) {
+        return None;
+    }
+    let offset = prefix.len();
+    let uris = uris.to_vec();
+    let bound = std::time::Instant::now() + hics_fm_vfs::mounts::STAT_LIMIT;
+    context.deadline = Some(context.deadline.map_or(bound, |d| d.min(bound)));
+    Some(crate::blocking::run(context.child(), move || {
+        context.blocking_copy_step()?;
+        let directory = EntryPath::new(uris[0].local_bytes())
+            .map_err(|e| VfsError::from_io(e, &uris[0]))?
+            .parent;
+        let fd = directory.as_raw_fd();
+        let mut batch = crate::sys::stat_batch::Batch::default();
+        let mut out = Vec::with_capacity(uris.len());
+        for group in uris.chunks(concurrency.min(crate::sys::stat_batch::WIDTH)) {
+            context.blocking_copy_step()?;
+            let names = group.iter().map(|u| &u.local_bytes()[offset..]).collect::<Vec<_>>();
+            if let Some(rows) = batch.observe(fd, &names, sync, crate::sys::LAZY_MASK, &context) {
+                for (u, row) in group.iter().zip(rows) {
+                    out.push(row.map_err(|e| VfsError::from_io(e, u)));
+                }
+            } else {
+                for (u, name) in group.iter().zip(names) {
+                    context.blocking_copy_step()?;
+                    out.push(
+                        crate::sys::stat_at(fd, name, Follow::NoFollow, sync)
+                            .map_err(|e| VfsError::from_io(e, u)),
+                    );
+                }
+            }
+        }
+        context.check()?;
+        Ok(out)
+    }))
+}
+
 pub(crate) fn stat(
     uri: Uri,
     follow: Follow,
@@ -202,21 +254,33 @@ mod tests {
         let context = OpContext::new(DirGeneration(1));
         let mut pending = stat(uri.clone(), Follow::NoFollow, StatSync::Cached, context.clone());
         std::future::poll_fn(|cx| {
-            assert!(pending.as_mut().poll(cx).is_pending());
+            assert!(
+                pending.as_mut().poll(cx).is_pending(),
+                "saturated worker admission must leave query pending"
+            );
             std::task::Poll::Ready(())
         })
         .await;
         context.cancellation.cancel();
-        assert!(matches!(pending.await, Err(VfsError::Cancelled)));
+        assert!(
+            matches!(pending.await, Err(VfsError::Cancelled)),
+            "cancel queued metadata request before worker starts"
+        );
         let independent = OpContext::new(DirGeneration(2));
         let mut dropped = stat(uri, Follow::NoFollow, StatSync::Cached, independent.clone());
         std::future::poll_fn(|cx| {
-            assert!(dropped.as_mut().poll(cx).is_pending());
+            assert!(
+                dropped.as_mut().poll(cx).is_pending(),
+                "second request must still be waiting for admission"
+            );
             std::task::Poll::Ready(())
         })
         .await;
         drop(dropped);
-        assert!(!independent.cancellation.is_cancelled());
+        assert!(
+            !independent.cancellation.is_cancelled(),
+            "dropping the first future must preserve independent cancellation scope"
+        );
         drop(held);
         // Other tests legitimately acquire this shared pool after `held` is released.
         // Reacquiring its full capacity proves our cancelled/dropped requests leaked no permit.

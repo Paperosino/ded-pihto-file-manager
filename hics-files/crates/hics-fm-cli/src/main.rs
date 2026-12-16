@@ -47,6 +47,7 @@ fn main() -> ExitCode {
         }
         if command == "--op"
             || command == "--search"
+            || command == "--probe"
             || command == "--bench"
             || command == "--saved"
         {
@@ -81,7 +82,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         )?;
         writeln!(
             io::stdout().lock(),
-            "       hics-fm-cli --meta PATH [names | tag-add|tag-remove|rating|xdg-rating|comment|xdg-comment|fields|color VALUE] [--json]\n       hics-fm-cli --op copy|move SRC... DST [--dry-run] [--json]\n       hics-fm-cli --op rename SRC NEWNAME [--dry-run] [--json]\n       hics-fm-cli --op delete SRC... --trash [--dry-run] [--json]\n       hics-fm-cli --search QUERY --path DIR [--walk] [--json]\n       hics-fm-cli --saved list|add ID NAME QUERY DIR|export ID|import FILE|open ID|file FILE|remove ID\n       hics-fm-cli --bench archive ZIP [--iterations N] [--json]\n       hics-fm-cli --op extract SRC DST|--beside [--raw-names] [--confirm-ratio] [--json]\n       hics-fm-cli list|stat archive:///PATH.zip!/DIR/ [--hidden] [--json] [--encoding=cp866|cp1251] [--archive.max_chain_depth=2]\n       hics-fm-cli read archive:///PATH.zip!/FILE [--archive.max_chain_depth=2] [--archive.io_chunk_bytes=262144]"
+            "       hics-fm-cli --meta PATH [names | tag-add|tag-remove|rating|xdg-rating|comment|xdg-comment|fields|color VALUE] [--json]\n       hics-fm-cli --op copy|move SRC... DST [--dry-run] [--json]\n       hics-fm-cli --op rename SRC NEWNAME [--dry-run] [--json]\n       hics-fm-cli --op delete SRC... --trash [--dry-run] [--json]\n       hics-fm-cli --search QUERY --path DIR [--walk] [--json]\n       hics-fm-cli --saved list|add ID NAME QUERY DIR|export ID|import FILE|open ID|file FILE|remove ID\n       hics-fm-cli --probe DIR [DIR...] [--json]\n       hics-fm-cli --bench archive ZIP [--iterations N] [--json]\n       hics-fm-cli --op extract SRC DST|--beside [--raw-names] [--confirm-ratio] [--json]\n       hics-fm-cli list|stat archive:///PATH.zip!/DIR/ [--hidden] [--json] [--encoding=cp866|cp1251] [--archive.max_chain_depth=2]\n       hics-fm-cli read archive:///PATH.zip!/FILE [--archive.max_chain_depth=2] [--archive.io_chunk_bytes=262144]"
         )?;
         #[cfg(feature = "gvfs")]
         writeln!(

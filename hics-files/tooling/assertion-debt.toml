@@ -3,7 +3,6 @@
 "crates/hics-fm-backend-local/src/copy.rs" = 8
 "crates/hics-fm-backend-local/src/copy_metadata.rs" = 7
 "crates/hics-fm-backend-local/src/inspection.rs" = 11
-"crates/hics-fm-backend-local/src/metadata.rs" = 4
 "crates/hics-fm-backend-local/src/metadata/flight.rs" = 6
 "crates/hics-fm-backend-local/src/move_entry.rs" = 4
 "crates/hics-fm-backend-local/src/permission_edit.rs" = 4
@@ -21,8 +20,6 @@
 "crates/hics-fm-backend-local/tests/create_file.rs" = 10
 "crates/hics-fm-backend-local/tests/directory_metadata.rs" = 9
 "crates/hics-fm-backend-local/tests/hardlink.rs" = 11
-"crates/hics-fm-backend-local/tests/listing.rs" = 17
-"crates/hics-fm-backend-local/tests/metadata.rs" = 13
 "crates/hics-fm-backend-local/tests/move.rs" = 3
 "crates/hics-fm-backend-local/tests/prepare.rs" = 6
 "crates/hics-fm-backend-local/tests/recursive_watch.rs" = 4
@@ -112,7 +109,6 @@
 "crates/hics-fm-storage/src/shares/nfs.rs" = 4
 "crates/hics-fm-storage/tests/admission.rs" = 3
 "crates/hics-fm-vfs/examples/registry.rs" = 7
-"crates/hics-fm-vfs/src/batch.rs" = 11
 "crates/hics-fm-vfs/src/lib.rs" = 4
 "crates/hics-fm-vfs/src/mounts.rs" = 6
 "crates/hics-fm-vfs/src/mounts/priority.rs" = 4

@@ -269,3 +269,16 @@ async fn c47_set_mode_checked_refuses_unsupported_and_cancelled_requests() -> Te
     );
     Ok(())
 }
+
+#[test]
+fn c48_backend_without_group_support_declines_before_scheduling() -> Test {
+    let fs = FakeVfs::new(42, || 7, 5);
+    let paths = [Uri::from_absolute_bytes(b"/a")?, Uri::from_absolute_bytes(b"/b")?];
+    for sync in [StatSync::Cached, StatSync::Refresh] {
+        assert!(
+            fs.stat_siblings(&paths, sync, 2, cx()).is_none(),
+            "ordinary backend must defer {sync:?} for {paths:?} to the bounded scheduler"
+        );
+    }
+    Ok(())
+}

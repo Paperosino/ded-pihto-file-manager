@@ -1,0 +1,206 @@
+//! Explicit, target-local capability discovery. Never probe during ordinary listing.
+use hics_fm_vfs::{OpContext, UNIQUE_MOUNT_MASK};
+use rustix::fs::{self, AtFlags, Mode, OFlags, StatxFlags, XattrFlags};
+use std::{
+    collections::VecDeque,
+    fs::File,
+    io::{self, Read, Write},
+    os::{
+        fd::AsRawFd,
+        unix::fs::{FileExt, MetadataExt},
+    },
+    path::Path,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Key {
+    dev: u64,
+    mount: u64,
+    magic: i64,
+}
+#[derive(Debug, Clone, Copy)]
+/// Observations on files created under the requested directory.
+pub struct VolumeCapabilities {
+    /// FICLONE copied both contents and length.
+    pub reflink: bool,
+    /// Allocated bytes were fewer than logical bytes.
+    pub sparse: bool,
+    /// A user attribute survived a round trip.
+    pub xattr: bool,
+    /// A named POSIX ACL survived a round trip.
+    pub acl: bool,
+    /// The new inode provided a birth timestamp.
+    pub btime: bool,
+}
+#[derive(Default)]
+struct Cache(VecDeque<(Key, Instant, VolumeCapabilities)>);
+impl Cache {
+    fn lookup(&mut self, key: Key, now: Instant) -> Option<VolumeCapabilities> {
+        self.0.retain(|(_, at, _)| now.saturating_duration_since(*at) < Duration::from_secs(300));
+        self.0.iter().find(|row| row.0 == key).map(|row| row.2)
+    }
+    fn store(&mut self, key: Key, now: Instant, caps: VolumeCapabilities) {
+        self.0.retain(|row| row.0 != key);
+        if self.0.len() >= 128 {
+            self.0.pop_front();
+        }
+        self.0.push_back((key, now, caps));
+    }
+}
+static CACHE: Mutex<Cache> = Mutex::new(Cache(VecDeque::new()));
+
+fn check(ctx: &OpContext) -> io::Result<()> {
+    ctx.check().map_err(|e| io::Error::new(io::ErrorKind::Interrupted, e.to_string()))
+}
+fn scratch(dir: &File, name: &str) -> io::Result<File> {
+    let mode = Mode::RUSR | Mode::WUSR;
+    match fs::openat(dir, ".", OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC, mode) {
+        Ok(fd) => return Ok(fd.into()),
+        Err(rustix::io::Errno::OPNOTSUPP | rustix::io::Errno::INVAL | rustix::io::Errno::ISDIR) => {
+        },
+        Err(error) => return Err(error.into()),
+    }
+    let fd = fs::openat(
+        dir,
+        name,
+        OFlags::CREATE | OFlags::EXCL | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::RDWR,
+        mode,
+    )?;
+    fs::unlinkat(dir, name, AtFlags::empty())?;
+    Ok(fd.into())
+}
+fn attribute(file: &File, name: &str, value: &[u8]) -> io::Result<bool> {
+    match fs::fsetxattr(file, name, value, XattrFlags::empty()) {
+        Ok(()) => {},
+        Err(rustix::io::Errno::OPNOTSUPP) => return Ok(false),
+        Err(e) => return Err(e.into()),
+    }
+    let mut buf = [0u8; 128];
+    let n = fs::fgetxattr(file, name, &mut buf[..])?;
+    Ok(&buf[..n] == value)
+}
+fn measure(dir: &File, ctx: &OpContext) -> io::Result<VolumeCapabilities> {
+    check(ctx)?;
+    let mut src = scratch(dir, "source")?;
+    let dst = scratch(dir, "clone")?;
+    src.write_all(b"probe")?;
+    src.set_len(65536)?;
+    let meta = src.metadata()?;
+    let sparse = meta.blocks() * 512 < meta.len();
+    let btime = meta.created().is_ok();
+    let reflink = if crate::sys::copy_io::clone_data(dst.as_raw_fd(), src.as_raw_fd()) == 0 {
+        let mut sample = [0; 5];
+        dst.read_exact_at(&mut sample, 0)?;
+        sample == *b"probe" && dst.metadata()?.len() == meta.len()
+    } else {
+        let e = io::Error::last_os_error();
+        if !matches!(
+            e.raw_os_error(),
+            Some(libc::EOPNOTSUPP | libc::ENOTTY | libc::EINVAL | libc::EXDEV)
+        ) {
+            return Err(e);
+        }
+        false
+    };
+    check(ctx)?;
+    let xattr = attribute(&src, "user.hics_probe", b"x")?;
+    let mut bytes = 2u32.to_le_bytes().to_vec();
+    for (tag, perm, id) in [
+        (1u16, 6u16, u32::MAX),
+        (2, 0, 65534),
+        (4, 0, u32::MAX),
+        (16, 0, u32::MAX),
+        (32, 0, u32::MAX),
+    ] {
+        bytes.extend(tag.to_le_bytes());
+        bytes.extend(perm.to_le_bytes());
+        bytes.extend(id.to_le_bytes());
+    }
+    let acl = attribute(&src, "system.posix_acl_access", &bytes)?;
+    check(ctx)?;
+    Ok(VolumeCapabilities { reflink, sparse, xattr, acl, btime })
+}
+impl crate::LocalBackend {
+    /// Blocking worker entry point. Returns capabilities, unique mount ID and cache hit.
+    pub fn probe_volume(
+        &self,
+        path: &Path,
+        ctx: &OpContext,
+    ) -> io::Result<(VolumeCapabilities, u64, bool)> {
+        check(ctx)?;
+        let flags = OFlags::DIRECTORY | OFlags::CLOEXEC | OFlags::NOFOLLOW;
+        let parent = File::from(fs::open(path, flags | OFlags::PATH, Mode::empty())?);
+        let stat = fs::statx(
+            &parent,
+            "",
+            AtFlags::EMPTY_PATH,
+            StatxFlags::from_bits_retain(UNIQUE_MOUNT_MASK),
+        )?;
+        if stat.stx_mask & UNIQUE_MOUNT_MASK == 0 {
+            return Err(io::ErrorKind::Unsupported.into());
+        }
+        let key = Key {
+            dev: parent.metadata()?.dev(),
+            mount: stat.stx_mnt_id,
+            magic: fs::fstatfs(&parent)?.f_type,
+        };
+        if let Some(caps) = CACHE
+            .lock()
+            .map_err(|_| io::Error::other("volume cache poisoned"))?
+            .lookup(key, Instant::now())
+        {
+            return Ok((caps, key.mount, true));
+        }
+        let mut random = [0; 16];
+        File::open("/dev/urandom")?.read_exact(&mut random)?;
+        let name = format!(".hics-probe-{:032x}", u128::from_le_bytes(random));
+        fs::mkdirat(&parent, name.as_str(), Mode::RWXU)?;
+        let child = fs::openat(&parent, name.as_str(), flags | OFlags::RDONLY, Mode::empty())
+            .map(File::from);
+        let result = match &child {
+            Ok(dir) => measure(dir, ctx),
+            Err(e) => Err((*e).into()),
+        };
+        if let Ok(dir) = child {
+            let now = fs::statat(&parent, name.as_str(), AtFlags::SYMLINK_NOFOLLOW)?;
+            let held = dir.metadata()?;
+            if (now.st_dev, now.st_ino) != (held.dev(), held.ino()) {
+                return Err(io::Error::other("probe directory replaced"));
+            }
+        }
+        fs::unlinkat(&parent, name.as_str(), AtFlags::REMOVEDIR)?;
+        let caps = result?;
+        check(ctx)?;
+        CACHE.lock().map_err(|_| io::Error::other("volume cache poisoned"))?.store(
+            key,
+            Instant::now(),
+            caps,
+        );
+        Ok((caps, key.mount, false))
+    }
+}
+#[test]
+fn remount_and_expiry_prevent_stale_probe_hits() {
+    let mut cache = Cache::default();
+    let key = Key { dev: 1, mount: 2, magic: 3 };
+    let start = Instant::now();
+    cache.store(
+        key,
+        start,
+        VolumeCapabilities { reflink: true, sparse: true, xattr: true, acl: true, btime: true },
+    );
+    assert!(
+        cache.lookup(Key { mount: 4, ..key }, start).is_none(),
+        "remount must invalidate same-device observation"
+    );
+    assert!(
+        cache.lookup(key, start + Duration::from_secs(299)).is_some(),
+        "original mount must hit before expiry"
+    );
+    assert!(
+        cache.lookup(key, start + Duration::from_secs(300)).is_none(),
+        "300-second TTL must expire inclusively"
+    );
+}

@@ -581,13 +581,17 @@ pub(super) async fn open_source(
                 &file,
                 "",
                 AtFlags::EMPTY_PATH,
-                StatxFlags::INO | StatxFlags::MNT_ID | StatxFlags::BTIME,
+                StatxFlags::INO
+                    | StatxFlags::from_bits_retain(hics_fm_vfs::UNIQUE_MOUNT_MASK)
+                    | StatxFlags::BTIME,
             )
             .map_err(|_| "changed")?;
             if stat.stx_dev_major != id.device_major
                 || stat.stx_dev_minor != id.device_minor
                 || stat.stx_ino != id.inode
-                || id.mount_id.is_some_and(|n| n != stat.stx_mnt_id)
+                || id.mount_id.is_some_and(|n| {
+                    stat.stx_mask & hics_fm_vfs::UNIQUE_MOUNT_MASK == 0 || n != stat.stx_mnt_id
+                })
                 || id.birth.is_some_and(|b| b != (stat.stx_btime.tv_sec, stat.stx_btime.tv_nsec))
             {
                 return Err("changed");
