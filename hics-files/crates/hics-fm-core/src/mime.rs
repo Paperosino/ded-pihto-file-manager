@@ -171,6 +171,51 @@ impl MimeCache {
         true
     }
 
+    /// Immediate `sub-class-of` parents of a MIME type, in cache order.
+    ///
+    /// Malformed parent tables are treated as an empty relation: the cache is data from
+    /// another program and must not be allowed to invent a parent or loop forever. The
+    /// caller still owns cycle detection for a multi-level walk.
+    #[must_use]
+    pub fn parents(&self, mime: &str) -> Vec<String> {
+        let mut result = Vec::new();
+        let Some(list) = word(&self.bytes, 8).map(|value| value as usize) else { return result };
+        let Some(count) = word(&self.bytes, list) else { return result };
+        for index in 0..count as usize {
+            let Some(entry) = list.checked_add(4).and_then(|base| base.checked_add(index * 8))
+            else {
+                break;
+            };
+            let Some(name) =
+                word(&self.bytes, entry).and_then(|offset| text(&self.bytes, offset as usize))
+            else {
+                continue;
+            };
+            if name != mime {
+                continue;
+            }
+            let Some(parents) = word(&self.bytes, entry + 4).map(|value| value as usize) else {
+                continue;
+            };
+            let Some(parent_count) = word(&self.bytes, parents) else { continue };
+            for parent_index in 0..parent_count as usize {
+                let Some(offset) =
+                    parents.checked_add(4).and_then(|base| base.checked_add(parent_index * 4))
+                else {
+                    break;
+                };
+                if let Some(parent) =
+                    word(&self.bytes, offset).and_then(|value| text(&self.bytes, value as usize))
+                {
+                    if !parent.is_empty() && !result.contains(&parent) {
+                        result.push(parent);
+                    }
+                }
+            }
+        }
+        result
+    }
+
     /// Whether `child` is a sub-class of `parent` (REQ-META-026 step 4).
     ///
     /// The relation decides which candidate is more specific: if the content says
@@ -821,6 +866,17 @@ mod resolve_tests {
         // Nothing read at all.
         assert_eq!(text_or_binary(None), "application/octet-stream");
         assert_eq!(text_or_binary(Some(&[])), "application/x-zerosize");
+    }
+
+    /// A real shared-mime-info cache must expose the parent edges used by icon fallback.
+    #[test]
+    fn real_cache_exposes_a_parent_chain() {
+        let Some(cache) = cache() else { return };
+        let parents = cache.parents("text/x-c++hdr");
+        assert!(
+            parents.iter().any(|parent| parent == "text/x-chdr"),
+            "real cache lacks text/x-c++hdr -> text/x-chdr: {parents:?}"
+        );
     }
 
     /// Step 2 beats step 3 when the content says nothing.

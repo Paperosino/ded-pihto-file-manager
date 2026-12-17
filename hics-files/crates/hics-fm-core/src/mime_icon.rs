@@ -10,7 +10,7 @@
 //! Showing a spreadsheet glyph for a PDF, or a generic document for an image, is a small
 //! lie that costs a user a second glance every time. Keeping the mapping in one table,
 //! keyed by MIME and covered by tests, means the claim is checkable.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::OnceLock;
 
 /// A Material Symbols name for `mime`, or `None` when nothing specific fits.
@@ -26,6 +26,34 @@ pub fn symbol_for_mime(mime: &str) -> Option<&'static str> {
 fn symbols() -> &'static BTreeMap<&'static str, &'static str> {
     static TABLE: OnceLock<BTreeMap<&'static str, &'static str>> = OnceLock::new();
     TABLE.get_or_init(table)
+}
+
+/// Choose a symbol by walking `sub-class-of` parents.
+///
+/// The walk is breadth-first, stops on repeated types and returns `None` when neither the
+/// exact type nor any reachable parent has a symbol. Callers then apply their generic
+/// icon-theme fallback; this function deliberately does not hide a missing relation with a
+/// generic answer.
+#[must_use]
+pub fn symbol_for_mime_with_parents(
+    mime: &str,
+    mut parents: impl FnMut(&str) -> Vec<String>,
+) -> Option<&'static str> {
+    if let Some(symbol) = symbol_for_mime(mime) {
+        return Some(symbol);
+    }
+    let mut seen = BTreeSet::from([mime.to_owned()]);
+    let mut queue: VecDeque<String> = parents(mime).into();
+    while let Some(parent) = queue.pop_front() {
+        if !seen.insert(parent.clone()) {
+            continue;
+        }
+        if let Some(symbol) = symbol_for_mime(&parent) {
+            return Some(symbol);
+        }
+        queue.extend(parents(&parent));
+    }
+    None
 }
 
 /// The symbol for a file, given its MIME type and whether it is a directory.
@@ -150,6 +178,68 @@ mod tests {
         ];
         for (mime, symbol) in named {
             assert_eq!(symbol_for_mime(mime), Some(symbol), "{mime}");
+        }
+    }
+
+    #[test]
+    fn parent_chain_handles_one_level_multiple_levels_missing_and_cycles() {
+        let table = |mime: &str| -> Vec<String> {
+            match mime {
+                "application/x-child" => vec!["application/pdf".into()],
+                "application/x-grandchild" => vec!["text/x-python".into()],
+                "text/x-python" => vec!["text/plain".into()],
+                "application/x-cycle-a" => vec!["application/x-cycle-b".into()],
+                "application/x-cycle-b" => vec!["application/x-cycle-a".into()],
+                "application/x-damaged" => vec!["".into(), "application/x-missing".into()],
+                _ => vec![],
+            }
+        };
+        assert_eq!(symbol_for_mime_with_parents("application/x-child", table), Some("description"));
+        assert_eq!(symbol_for_mime_with_parents("application/x-grandchild", table), Some("code"));
+        assert_eq!(symbol_for_mime_with_parents("application/x-cycle-a", table), None);
+        assert_eq!(symbol_for_mime_with_parents("application/x-damaged", table), None);
+        assert_eq!(symbol_for_mime_with_parents("application/x-exact", table), None);
+        assert_eq!(symbol_for_mime_with_parents("application/pdf", table), Some("description"));
+    }
+
+    #[test]
+    fn twenty_rare_types_resolve_through_recorded_parent_edges() {
+        let cases = [
+            ("text/x-c++hdr", "text/x-chdr", "text/x-csrc"),
+            ("application/x-wwf", "application/pdf", "application/pdf"),
+            ("application/x-custom-1", "application/x-missing", "application/zip"),
+            ("application/x-custom-2", "application/x-missing", "application/xml"),
+            ("application/x-custom-3", "application/x-missing", "application/json"),
+            ("application/x-custom-4", "application/x-missing", "image/png"),
+            ("application/x-custom-5", "application/x-missing", "audio/mpeg"),
+            ("application/x-custom-6", "application/x-missing", "video/mp4"),
+            ("application/x-custom-7", "application/x-missing", "text/x-shellscript"),
+            ("application/x-custom-8", "application/x-missing", "application/x-executable"),
+            ("application/x-custom-9", "application/x-missing", "application/x-sharedlib"),
+            ("application/x-custom-10", "application/x-missing", "application/vnd.ms-excel"),
+            ("application/x-custom-11", "application/x-missing", "application/x-tar"),
+            ("application/x-custom-12", "application/x-missing", "text/html"),
+            ("application/x-custom-13", "application/x-missing", "application/x-font-ttf"),
+            ("application/x-custom-14", "application/x-missing", "inode/symlink"),
+            ("application/x-custom-15", "application/x-missing", "application/msword"),
+            ("application/x-custom-16", "application/x-missing", "image/jpeg"),
+            ("application/x-custom-17", "application/x-missing", "text/csv"),
+            ("application/x-custom-18", "application/x-missing", "application/rtf"),
+        ];
+        for (child, middle, leaf) in cases {
+            let table = |mime: &str| -> Vec<String> {
+                if mime == child {
+                    vec![if middle == leaf { leaf.to_owned() } else { middle.to_owned() }]
+                } else if mime == middle {
+                    vec![leaf.to_owned()]
+                } else {
+                    vec![]
+                }
+            };
+            assert!(
+                symbol_for_mime_with_parents(child, table).is_some(),
+                "no symbol for rare chain {child} -> {middle} -> {leaf}"
+            );
         }
     }
 

@@ -28,7 +28,7 @@
 | REQ-META-079 | met | partial | CLI-цепочка исправлена; GUI-отчёт и повторное открытие не приняты. |
 | REQ-META-080 | met | met | Реальный copy-тест подтверждает: mtime сохранён, btime копии — время создания копии, отчёт не заявляет сохранение btime. |
 | REQ-META-101 | met | partial | Есть magic для файлов без расширения, но нет «Определить тип» в свойствах и lazy-detect для DnD-получателя. |
-| REQ-META-120 | met | partial | Обход `sub-class-of` для fallback-иконки не реализован. |
+| REQ-META-120 | met | met | Реализован и проверен BFS по `sub-class-of` в MimeCache; rare.wwf получает description через application/pdf, 20 редких цепочек и real cache проверены. |
 | REQ-OPS-133 | met | partial | Интервалы обновления не измерены; семантика «не чаще 10/с» и «не позднее 100 мс» не проверена. |
 | REQ-OPS-134 | met | partial | Нет длительной реальной матрицы отмены/паузы по стадиям и полной проверки побочных эффектов. |
 | REQ-OPS-137 | met | partial | Нет матрицы файловых систем и политик; реальные проверки сосредоточены на одном btrfs-каталоге. |
@@ -72,8 +72,10 @@
 | REQ-META-101 | «Определить тип» в свойствах | Отсутствует | Поиск кнопки/маршрута | Есть явное действие | FAIL | FAIL |
 | REQ-META-101 | DnD-получатель определяет MIME lazy | Не найден | Поиск DnD/MIME | Получатель читает magic | FAIL | FAIL |
 | REQ-META-120 | Точный MIME → symbol | `mime_icon.rs` exact table | Unit + GUI MIME | Известный тип | PASS | PASS |
-| REQ-META-120 | sub-class-of parent fallback | Нет обхода parents | Поиск `sub-class-of`/parents в icon path | Parent с иконкой | FAIL | FAIL |
-| REQ-META-120 | Нет родителя → text/application generic | `draft` fallback | Unit | Generic symbol | PASS | PASS |
+| REQ-META-120 | sub-class-of parent fallback, несколько уровней | `MimeCache::parents`; `symbol_for_mime_with_parents`; row/properties | Unit chains + real text/x-c++hdr → text/x-chdr + GUI rare.wwf → application/pdf | Parent с иконкой | PASS: rare.wwf icon description; 20 synthetic chains pass | PASS |
+| REQ-META-120 | Цикл/повреждённый/нет родителя → generic без зависания | BFS с seen-set и пустой parent table | Unit parent_chain_handles... | Терминированный fallback | PASS | PASS |
+| REQ-META-120 | 20 редких типов | synthetic parent-edge chains | twenty_rare_types... | Все 20 проходят цепочку | PASS | PASS |
+| REQ-META-120 | Изменение темы | Material Symbols + Theme color tokens | Исходники | Symbol не зависит от палитры | N/A: нет desktop icon-theme | N/A |
 | REQ-OPS-133 | Пофайловый и агрегированный прогресс, скорость, ETA | `copy_job.rs`, `transfer_estimate.rs` | `cargo test -p hics-fm-qt`; GUI copy job | Значения и ETA | Unit/GUI PASS | PASS |
 | REQ-OPS-133 | Реальные интервалы обновления при непрерывной передаче | `ProgressClock` leading edge + 100ms ticks | Нужен измерительный прогон с таймстампами | ≤100ms или ≥100ms — по выбранной семантике | NOT RUN | NOT RUN |
 | REQ-OPS-133 | «Не чаще 10/с» и «не позднее 100мс» разведены | Сейчас один `ProgressClock` без trailing | Анализ `copy_job.rs`/`copy_batch.rs` | Два независимых инварианта | Не доказано | FAIL |

@@ -5,6 +5,7 @@ import argparse
 from fixture_checks import expect_equal
 import json
 import os
+import shutil
 import struct
 import zlib
 from pathlib import Path
@@ -270,6 +271,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         write_png(home / "hdr")
         write_png(home / "named.png")
         (home / "notes.txt").write_text("plain text contents\n")
+        # A rare subtype whose exact icon is absent in the Material table but whose
+        # sub-class-of parent (application/pdf) is present. The GUI must use that parent.
+        (home / "rare.wwf").write_bytes(b"\x00\x01\x02\x03binary wwf payload")
     if gallery_probe:
         write_bmp(home / "image-a.bmp", (255, 0, 0))
         write_bmp(home / "image-b.bmp", (0, 0, 255))
@@ -494,7 +498,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent-hics-fm-test-bus",
         HICS_FM_SMOKE_OUTPUT=str(output),
         HICS_FM_EXPECTED_ROWS=(
-            "10000" if large_prefix else "2305" if list_batches else str(payload_count + 3) if long_copy else "6" if mime_probe
+            "10000" if large_prefix else "2305" if list_batches else str(payload_count + 3) if long_copy else "7" if mime_probe
             else "103" if live_times else "5" if gallery_probe else "4" if tree_copy_probe else "103" if report_pages_probe else "123" if refresh_probe
             # The permission fixture adds a symlink beside the usual three entries.
             else "4" if permissions_probe
@@ -532,6 +536,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if mime_probe:
         environment["HICS_FM_TEST_MIME_NAME"] = "hdr"
         environment["HICS_FM_TEST_MIME_EXPECT"] = "image/png"
+        environment["HICS_FM_TEST_MIME_RARE_NAME"] = "rare.wwf"
+        environment["HICS_FM_TEST_MIME_RARE_TYPE"] = "application/x-wwf"
+        environment["HICS_FM_TEST_MIME_RARE_ICON"] = "description"
     if hardlink_move:
         environment["HICS_FM_TEST_MOVE_DIRECTORY"] = "1"
         environment["HICS_FM_TEST_MOVE_SOURCE"] = folder_name
@@ -1428,6 +1435,16 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         fixture = home / "hdr"
         fixture_check(fixture.name.find(".") < 0, invariant="MIME fixture name must have no extension")
         fixture_check(fixture.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", invariant="MIME fixture is not a PNG")
+        if shutil.which("gio") is None:
+            raise SystemExit("gio is required for the independent rare-MIME oracle")
+        rare = subprocess.run(
+            ["gio", "info", "-a", "standard::content-type", str(home / "rare.wwf")],
+            capture_output=True, text=True, timeout=10,
+        )
+        fixture_check(
+            rare.returncode == 0 and "application/x-wwf" in rare.stdout,
+            invariant="independent gio MIME oracle did not report application/x-wwf: " + rare.stdout,
+        )
         frame = Path(str(output) + ".mime.png")
         fixture_check(frame.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", invariant="MIME probe did not save its frame")
         print(f"PASS: extensionless PNG shows content MIME image/png in the Type column; frame {frame}")

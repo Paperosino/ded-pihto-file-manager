@@ -7,33 +7,53 @@
  "criteria": [
   {
    "condition": "Точный MIME → symbol",
-   "route": "mime_icon.rs exact table",
-   "check": "Unit + GUI MIME",
-   "expected": "Известный тип имеет symbol",
-   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
-   "verdict": "PASS",
-   "reason": "",
-   "basis": ""
-  },
-  {
-   "condition": "Нет специализированной иконки → общий fallback",
-   "route": "mime_icon.rs",
-   "check": "Unit",
-   "expected": "Generic symbol",
-   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "route": "hics-fm-core mime_icon.rs exact table; row/properties callers",
+   "check": "cargo test -p hics-fm-core mime_icon; HICS_FM_SMOKE_MIME=1",
+   "expected": "image/png and other exact types get their specific symbol",
+   "observed": "PASS: exact table tests and real extensionless PNG GUI probe",
    "verdict": "PASS",
    "reason": "",
    "basis": ""
   },
   {
    "condition": "sub-class-of родительская цепочка (включая несколько уровней)",
-   "route": "Нет обхода parents",
-   "check": "Поиск/новый тест редких типов",
-   "expected": "Точный → родитель → generic",
-   "observed": "FAIL",
-   "verdict": "FAIL",
-   "reason": "Родительская цепочка не реализована.",
+   "route": "MimeCache::parents + symbol_for_mime_with_parents; row.rs themed_symbol and properties localized_type",
+   "check": "unit chains + real cache text/x-c++hdr → text/x-chdr + GUI rare.wwf → application/pdf",
+   "expected": "rare subtype uses parent symbol when exact symbol is absent",
+   "observed": "PASS: rare.wwf icon description through application/pdf; unit chains pass",
+   "verdict": "PASS",
+   "reason": "",
    "basis": ""
+  },
+  {
+   "condition": "Нет специализированной иконки → общий fallback",
+   "route": "symbol_for_mime_with_parents; row fallback",
+   "check": "unit tests parent_chain_handles_one_level...; unknown MIME",
+   "expected": "bounded walk, generic fallback, no hang",
+   "observed": "PASS: cycle/damaged/unknown cases return None and callers use generic symbol",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "20 редких типов проходят цепочку",
+   "route": "mime_icon test twenty_rare_types...",
+   "check": "cargo test -p hics-fm-core twenty_rare_types...",
+   "expected": "all 20 resolve through recorded parent edges",
+   "observed": "PASS: 20 synthetic parent-edge chains resolve",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Изменение темы",
+   "route": "Material Symbols mapping, Theme.qml color tokens",
+   "check": "Исходники: symbol names do not depend on palette; no desktop icon-theme input",
+   "expected": "symbol mapping not invalidated by palette change",
+   "observed": "N/A: product uses a fixed Material Symbols set, not a switchable desktop icon theme; light/dark affects color only",
+   "verdict": "N/A",
+   "reason": "В продукте нет переключаемого desktop icon-theme; смена светлой/тёмной палитры не меняет Material symbol.",
+   "basis": "REQ-META-027/UX theme design uses HICS Material symbols; there is no desktop icon-theme setting to vary."
   }
  ]
 }

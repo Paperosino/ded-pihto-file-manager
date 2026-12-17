@@ -46,7 +46,7 @@ pub use mime::{
     resolve as resolve_mime, resolve_path as mime_for_path, search_paths as mime_search_paths,
     text_or_binary,
 };
-pub use mime_icon::{symbol_for, symbol_for_mime};
+pub use mime_icon::{symbol_for, symbol_for_mime, symbol_for_mime_with_parents};
 pub use query::{
     DEFAULT_LIMIT, Field, ParseError, ParseErrorCode, Query, Span, TextTerm, parse as parse_query,
 };

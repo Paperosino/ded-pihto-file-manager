@@ -736,10 +736,13 @@ fn lookup_acl_id(group: bool, id: u32) -> Option<String> {
 fn localized_type(uri: &Uri) -> Option<(String, String)> {
     let bytes = uri.local_bytes().rsplit(|b| *b == b'/').next()?;
     let name = hics_fm_core::EntryName::new(bytes.to_vec()).ok()?;
-    let mime = hics_fm_core::MimeCache::shared()?.lookup(&name.display_one_line())?;
+    let cache = hics_fm_core::MimeCache::shared()?;
+    let mime = cache.lookup(&name.display_one_line())?;
     let description =
         crate::model::qobject::hics_mime_description(&QString::from(&mime)).to_string();
-    Some((description, hics_fm_core::symbol_for(&mime, false).to_owned()))
+    let symbol = hics_fm_core::symbol_for_mime_with_parents(&mime, |parent| cache.parents(parent))
+        .unwrap_or_else(|| hics_fm_core::symbol_for(&mime, false));
+    Some((description, symbol.to_owned()))
 }
 
 fn principal_text(

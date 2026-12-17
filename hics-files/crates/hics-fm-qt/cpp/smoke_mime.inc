@@ -27,21 +27,33 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MIME") == 1 && !m_mimeDone) {
         const QString expected = qEnvironmentVariable("HICS_FM_TEST_MIME_EXPECT");
         const QString fixtureName = qEnvironmentVariable("HICS_FM_TEST_MIME_NAME");
         if (expected.isEmpty() || fixtureName.isEmpty()) { fail(872, "probe expects configured name/type"); return; }
+        const QString rareName = qEnvironmentVariable("HICS_FM_TEST_MIME_RARE_NAME");
+        const QString rareType = qEnvironmentVariable("HICS_FM_TEST_MIME_RARE_TYPE");
+        const QString rareIcon = qEnvironmentVariable("HICS_FM_TEST_MIME_RARE_ICON");
+        if (rareName.isEmpty() || rareType.isEmpty() || rareIcon.isEmpty()) { fail(882, "rare MIME fixture expectations are not configured"); return; }
         int fixtureRow = -1;
         int typedRow = -1;
+        int rareRow = -1;
         for (int row = 0; row < cards->rowCount(); ++row) {
             QString name = cards->data(cards->index(row, 0), FolderModelShim::NameRole).toString()
                 .remove(QChar(0x2068)).remove(QChar(0x2069));
             const auto mime = cards->data(cards->index(row, 0), FolderModelShim::MimeRole).toString();
             if (name == fixtureName) { fixtureRow = row; }
+            if (name == rareName) rareRow = row;
             // A second, name-identifiable image proves the column is not simply always
             // reporting one type.
             if (name.endsWith(QStringLiteral(".png")) && mime == expected) typedRow = row;
             if (name.endsWith(QStringLiteral(".txt")) && mime == expected) { fail(873, "text row carries the image type"); return; }
         }
-        if (fixtureRow < 0 || typedRow < 0) {
-            qWarning() << "mime smoke: fixture rows" << fixtureRow << typedRow << "expected" << expected;
-            fail(874, "extensionless or named image row missing"); return;
+        if (fixtureRow < 0 || typedRow < 0 || rareRow < 0) {
+            qWarning() << "mime smoke: fixture rows" << fixtureRow << typedRow << rareRow << "expected" << expected;
+            fail(874, "extensionless, named image or rare MIME row missing"); return;
+        }
+        const auto rareMime = cards->data(cards->index(rareRow, 0), FolderModelShim::MimeRole).toString();
+        const auto rareIconActual = cards->data(cards->index(rareRow, 0), FolderModelShim::IconRole).toString();
+        if (rareMime != rareType || rareIconActual != rareIcon) {
+            qWarning() << "mime smoke: rare row type" << rareMime << "icon" << rareIconActual << "expected" << rareType << rareIcon;
+            fail(883, "rare MIME subtype did not use its sub-class-of parent icon"); return;
         }
         // The extensionless row's type is the content type, and the localized description
         // came from the same answer on the worker.
@@ -105,8 +117,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_MIME") == 1 && !m_mimeDone) {
         for (int y = 0; y < image.height(); y += 3)
             for (int x = 0; x < image.width(); x += 3) colours.insert(image.pixel(x, y));
         if (colours.size() < 12) { fail(881, "frame is effectively blank"); return; }
-        std::fprintf(stderr, "PASS mime: extensionless row typed %s, Type column shows \"%s\", frame %s\n",
-            qPrintable(qEnvironmentVariable("HICS_FM_TEST_MIME_EXPECT")), qPrintable(mime.typeText),
+        std::fprintf(stderr, "PASS mime: extensionless row typed %s, rare subtype icon %s through parent, Type column shows \"%s\", frame %s\n",
+            qPrintable(qEnvironmentVariable("HICS_FM_TEST_MIME_EXPECT")), qPrintable(qEnvironmentVariable("HICS_FM_TEST_MIME_RARE_ICON")), qPrintable(mime.typeText),
             qPrintable(path));
         mime.frame.clear();
         m_mimeDone = true;

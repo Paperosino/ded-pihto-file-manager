@@ -124,6 +124,11 @@ fn sniff_entry(uri: &Uri, entry: &DirEntry, context: &OpContext) -> Result<Strin
 /// Must run inside the bounded collection worker, never during Qt row publication.
 /// Resolve the freedesktop generic icon through the same HICS theme as exact MIME types.
 fn themed_symbol(mime: &str, key: &str) -> &'static str {
+    if let Some(symbol) = hics_fm_core::MimeCache::shared().and_then(|cache| {
+        hics_fm_core::symbol_for_mime_with_parents(mime, |parent| cache.parents(parent))
+    }) {
+        return symbol;
+    }
     if let Some(symbol) = hics_fm_core::symbol_for_mime(mime) {
         return symbol;
     }
@@ -228,7 +233,15 @@ pub(crate) fn make_row(
             EntryKind::Directory => "folder",
             EntryKind::Symlink => "link",
             EntryKind::Special => "settings_input_component",
-            _ => symbol.unwrap_or_else(|| hics_fm_core::symbol_for(&mime, false)),
+            _ => symbol.unwrap_or_else(|| {
+                hics_fm_core::MimeCache::shared()
+                    .and_then(|cache| {
+                        hics_fm_core::symbol_for_mime_with_parents(&mime, |parent| {
+                            cache.parents(parent)
+                        })
+                    })
+                    .unwrap_or_else(|| hics_fm_core::symbol_for(&mime, false))
+            }),
         }
         .to_owned(),
         // REQ-META-002: the type column names symlinks and special files as what they

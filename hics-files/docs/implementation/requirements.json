@@ -10121,17 +10121,16 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1692,
    "level": "MUST",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "Unknown MIME and missing themed icons resolve through the shared fallback map to generic file/folder symbols; the exact type name is retained separately."
+    "MimeCache::parents reads real sub-class-of edges; symbol_for_mime_with_parents walks them breadth-first, stops on repeated types, and is used by row icons and properties."
    ],
    "verification_evidence": [
-    "core/mime_icon and qt/row tests cover generic, exact, missing and extension-only fallbacks; HICS_FM_SMOKE_MIME passes.",
-    "docs/implementation/audits/criteria/REQ-META-120.json",
+    "crates/hics-fm-core mime_icon tests cover exact, one-level, multi-level, missing, cycle, damaged parents and 20 rare chains; real cache test reads text/x-c++hdr -> text/x-chdr.",
+    "HICS_FM_SMOKE_MIME=1 uses rare.wwf (application/x-wwf, parent application/pdf) and checks the model IconRole == description; independent gio reports application/x-wwf. Frame /var/tmp/dpfm/mime-parent-234146/mime.png.mime.png.",
     "docs/implementation/audits/ACCEPTANCE_REVIEW_B4A811B.md",
-    "docs/implementation/audits/ACCEPTANCE_REVIEW_B4A811B.md"
-   ],
-   "remaining": "Иконка выбирается по точному MIME и общему fallback; обход sub-class-of (в том числе многуровневый) не реализован. Нужна цепочка точный → родитель → универсальная."
+    "docs/implementation/audits/criteria/REQ-META-120.json"
+   ]
   },
   {
    "id": "REQ-META-121",
