@@ -1,4 +1,5 @@
 //! Optional properties gathered only on demand, from one pinned inode.
+use crate::CapabilityInspection;
 use crate::{metadata::EntryPath, sys};
 use hics_fm_core::Uri;
 use hics_fm_vfs::{
@@ -29,6 +30,8 @@ pub struct FileInspection {
     pub attributes: Option<Vec<Vec<u8>>>,
     /// Raw security label, without the trailing terminator.
     pub selinux: Option<Vec<u8>>,
+    /// Typed result of reading the file capability attribute.
+    pub capabilities: CapabilityInspection,
     /// Supported inode attributes, as technical identifiers.
     pub flags: Vec<&'static str>,
     /// Project number, including zero when reported by the filesystem.
@@ -194,6 +197,7 @@ fn inspect(
         cx.check()?;
         let before = observe(&file)?;
         let attributes = names(&file).ok();
+        let capabilities = crate::capabilities::inspect(&file);
         let selinux = sys::acl_wire::read_attribute(&file, b"security.selinux")
             .ok()
             .flatten()
@@ -241,6 +245,7 @@ fn inspect(
                 stat,
                 acl,
                 attributes,
+                capabilities,
                 selinux,
                 flags,
                 project,
@@ -332,6 +337,33 @@ mod tests {
         );
         Ok(())
     }
+    #[test]
+    fn raw_attribute_names_are_read_from_the_held_descriptor() -> Result<()> {
+        use rustix::fs::{XattrFlags, fsetxattr};
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("unlinked-with-xattr");
+        File::create(&path)?;
+        let file = File::open(&path)?;
+        match fsetxattr(&file, &b"user.held-descriptor"[..], b"value", XattrFlags::empty()) {
+            Ok(()) => {},
+            Err(rustix::io::Errno::NOTSUP) => {
+                hics_fm_core::test_support::skipped(
+                    "raw_attribute_names_are_read_from_the_held_descriptor",
+                    "the test filesystem does not support user xattrs",
+                );
+                return Ok(());
+            },
+            Err(error) => return Err(error.into()),
+        }
+        std::fs::remove_file(&path)?;
+        let names = read_names(&file)?;
+        assert!(
+            names.contains(&b"user.held-descriptor".to_vec()),
+            "descriptor-based listxattr lost names after the path disappeared: {names:?}"
+        );
+        Ok(())
+    }
+
     #[test]
     fn sparse_regions_and_raw_names_are_read_only() -> Result<()> {
         use rustix::fs::{XattrFlags, fsetxattr};

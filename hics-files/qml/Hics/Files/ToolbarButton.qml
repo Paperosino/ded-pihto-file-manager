@@ -20,6 +20,7 @@ Button {
     }
     property bool compact: false
     property bool wrapText: false
+    property int textAlignment: Text.AlignHCenter
     property color contentColor: checked ? Theme.onPrimaryContainer : Theme.onSurface
     ToolTip {
         id: toolTip
@@ -61,7 +62,7 @@ Button {
             color: control.contentColor
             opacity: control.enabled ? 1 : 0.38
             textFormat: Text.PlainText
-            horizontalAlignment: Text.AlignHCenter
+            horizontalAlignment: control.textAlignment
             verticalAlignment: Text.AlignVCenter
             Layout.fillWidth: true
             Layout.minimumWidth: 0

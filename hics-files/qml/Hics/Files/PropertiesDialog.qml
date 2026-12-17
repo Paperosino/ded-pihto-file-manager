@@ -13,13 +13,38 @@ Dialog {
     readonly property var extra: metadata.inspection.length ? JSON.parse(metadata.inspection) : ({})
     readonly property var own: extra.own || ({})
     readonly property var annotations: own.values || ({})
+    readonly property bool hasSecurity: metadata.owner.length > 0
+        || metadata.permissions.length > 0
+        || metadata.acl.length > 0
+        || metadata.specialBits
+        || !!dialog.extra.label
+        || (dialog.extra.flags?.length || 0) > 0
+        || (dialog.extra.capabilities?.permitted?.length || 0) + (dialog.extra.capabilities?.inheritable?.length || 0) > 0
+        || dialog.extra.capabilities?.rootId != null
+        || !!dialog.extra.capabilityIssue
+    readonly property bool hasStorage: metadata.kind === 2
+        || (metadata.kind === 1 && !metadata.cloudFolder)
+        || metadata.links.length > 0
+        || !!dialog.extra.allocated
+        || (dialog.extra.regions?.length || 0) > 0
+    readonly property bool hasAdditional: !!dialog.extra.attributes?.length
+        || dialog.extra.project != null
+        || metadata.device.length > 0
+        || metadata.ioBlockSize.length > 0
+        || metadata.nameBytes.length > 0
     property bool showRegions: false
     property bool showNameBytes: false
+    property bool usageRevealPending: false
 
     function showFor(uri, name) {
         showRegions = false;
         showNameBytes = false;
+        usageRevealPending = false;
         octalField.clear();
+        timeSection.expanded = true;
+        securitySection.expanded = true;
+        storageSection.expanded = true;
+        additionalSection.expanded = true;
         metadata.inspect(uri, name);
         open();
     }
@@ -29,15 +54,15 @@ Dialog {
     font.family: Theme.fontFamily
     modal: true
     objectName: "propertiesDialog"
-    padding: 24
+    padding: Theme.space2XL
     parent: Overlay.overlay
-    width: Math.min(560, parent ? parent.width - 32 : 560)
+    width: Math.min(560, parent ? parent.width - Theme.space3XL : 560)
 
     background: Rectangle {
         border.color: Theme.outlineVariant
         border.width: 1
         color: Theme.surfaceContainerHigh
-        radius: 28
+        radius: Theme.radiusDialog
     }
     contentItem: ScrollView {
         id: scroll
@@ -48,134 +73,25 @@ Dialog {
                 scroll.contentItem.contentY = scroll.contentItem.originY
             }
         }
+        Connections {
+            target: scroll.contentItem
+            function onContentHeightChanged() {
+                if (dialog.usageRevealPending)
+                    usageLabel.revealUsage()
+            }
+        }
 
         clip: true
         contentWidth: availableWidth
-        implicitHeight: Math.min(fields.implicitHeight, Math.max(120, dialog.parent ? dialog.parent.height - 220 : 420))
+        implicitHeight: Math.min(fields.implicitHeight, Math.max(Theme.space4XL * 3, dialog.parent ? dialog.parent.height - Theme.space4XL * 4 - Theme.space2XL : Theme.space4XL * 8))
         objectName: "propertiesScroll"
 
         ColumnLayout {
             id: fields
 
-            spacing: Theme.medium
+            spacing: Theme.spaceL
             width: scroll.availableWidth
 
-            PropertyField {
-                Layout.fillWidth: true
-                label: qsTr("Name")
-                value: metadata.displayName
-            }
-            Label {
-                Layout.fillWidth: true
-                objectName: "metadataLocalNotice"
-                visible: dialog.own.portable === false
-                text: qsTr("Local metadata does not travel with the file.")
-                font.family: Theme.fontFamily
-                color: Theme.onSecondaryContainer
-                padding: Theme.medium
-                wrapMode: Text.Wrap
-                background: Rectangle {
-                    color: Theme.secondaryContainer
-                    radius: Theme.radiusSmall
-                }
-            }
-            Flow {
-                id: tagFlow
-
-                Layout.fillWidth: true
-                Layout.preferredHeight: childrenRect.height
-                visible: tags.count > 0
-                spacing: Theme.small
-                objectName: "propertiesTagFlow"
-
-                Repeater {
-                    id: tags
-
-                    model: dialog.annotations.tags || []
-
-                    delegate: Rectangle {
-                        id: tagChip
-
-                        required property string modelData
-                        required property int index
-                        readonly property string tone: (dialog.own.tagColors || [])[index] || ""
-
-                        width: Math.min(tagFlow.width, tagLabel.implicitWidth + Theme.medium * 2 + (tone ? Theme.medium * 2 : 0))
-                        height: tagLabel.implicitHeight + Theme.small * 2
-                        color: Theme.primaryContainer
-                        radius: Theme.radiusFull
-
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.leftMargin: Theme.medium
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Theme.medium
-                            height: width
-                            radius: width / 2
-                            visible: tagChip.tone.length > 0
-                            color: tagChip.tone || "transparent"
-                            border.color: Theme.onPrimaryContainer
-                        }
-                        Label {
-                            id: tagLabel
-
-                            anchors.left: parent.left
-                            anchors.leftMargin: Theme.medium + (tagChip.tone ? Theme.medium * 2 : 0)
-                            anchors.right: parent.right
-                            anchors.rightMargin: Theme.medium
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: tagChip.modelData
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            font.family: Theme.fontFamily
-                            color: Theme.onPrimaryContainer
-                        }
-                    }
-                }
-            }
-            PropertyField {
-                Layout.fillWidth: true
-                objectName: "propertiesRating"
-                visible: value.length > 0
-                label: qsTr("Rating")
-                //: %1 is a file rating on the indicated scale.
-                value: dialog.annotations.rating ? qsTr("%1 of 5").arg(dialog.annotations.rating) : ""
-            }
-            PropertyField {
-                Layout.fillWidth: true
-                visible: value.length > 0
-                label: qsTr("XDG rating")
-                //: %1 is a file rating on the indicated scale.
-                value: dialog.annotations["xdg-rating"] ? qsTr("%1 of 10").arg(dialog.annotations["xdg-rating"]) : ""
-            }
-            PropertyField {
-                Layout.fillWidth: true
-                objectName: "propertiesComment"
-                visible: value.length > 0
-                label: qsTr("Comment")
-                value: dialog.annotations.comment || dialog.annotations["xdg-comment"] || ""
-            }
-            PropertyField {
-                Layout.fillWidth: true
-                label: qsTr("Location")
-                value: metadata.requestedUri
-            }
-            ToolbarButton {
-                checkable: true
-                checked: dialog.showNameBytes
-                enabled: metadata.nameBytes.length > 0
-                objectName: "showNameBytes"
-                text: dialog.showNameBytes ? qsTr("Hide name bytes") : qsTr("Show name bytes")
-
-                onClicked: dialog.showNameBytes = !dialog.showNameBytes
-            }
-            PropertyField {
-                Layout.fillWidth: true
-                label: qsTr("Name bytes (hex)")
-                objectName: "nameBytesField"
-                value: metadata.nameBytes
-                visible: dialog.showNameBytes
-            }
             Label {
                 Accessible.role: Accessible.StaticText
                 color: Theme.mOnSurfaceVariant
@@ -191,490 +107,789 @@ Dialog {
                 visible: metadata.error.length > 0
                 wrapMode: Text.Wrap
             }
-            PropertyField {
-                Layout.fillWidth: true
-                objectName: "propertiesTypeField"
-                label: qsTr("Type")
-                value: metadata.fileType || [qsTr("Unknown"), qsTr("Folder"), qsTr("File"), qsTr("Symbolic link"), qsTr("Special file")][metadata.kind]
-                visible: !metadata.busy && !metadata.error.length
-            }
-            // REQ-I18N-012/013: the human-readable size follows the locale, while the exact byte
-            // count is always shown so there is no argument about the real number.
-            PropertyField {
-                Layout.fillWidth: true
-                label: qsTr("Size")
-                objectName: "propertiesSizeField"
-                value: {
-                    if (metadata.cloudFolder) return "—";
-                    const exact = Format.exactBytesText(metadata.size);
-                    if (!exact.length)
-                        return qsTr("Unavailable");
-                    const human = Format.dataSizeText(metadata.size);
-                    if (Format.usesExactSizes()) return human;
-                    //: %1 is the human-readable size, %2 the exact byte count.
-                    return human.length ? qsTr("%1 (%2 bytes)").arg(human).arg(exact) : qsTr("Unavailable");
-                }
-                visible: !metadata.busy && !metadata.error.length && metadata.kind !== 1
-            }
             ColumnLayout {
-                visible: !metadata.busy && !metadata.error.length && metadata.kind === 1 && !metadata.cloudFolder
                 Layout.fillWidth: true
-                spacing: Theme.small
-                ToolbarButton {
-                    objectName: "folderMeasure"
-                    text: metadata.measuring ? qsTr("Cancel calculation") : qsTr("Calculate space used")
-                    symbol: metadata.measuring ? "close" : "folder"
-                    onClicked: metadata.measure()
-                }
-                Label {
-                    id: usageLabel
-                    objectName: "folderUsage"
-                    onTextChanged: if (usageLabel.text.length && metadata.kind === 1) Qt.callLater(revealUsage)
-                    function revealUsage() {
-                        if (!visible || !dialog.opened) return
-                        fields.ensurePolished()
-                        const viewport = scroll.contentItem
-                        const top = mapToItem(viewport, 0, 0).y
-                        const bottom = top + height
-                        if (top < 0) viewport.contentY += top
-                        else if (bottom > viewport.height) viewport.contentY += bottom - viewport.height
-                    }
-                    Layout.fillWidth: true
-                    color: metadata.usage === "error" ? Theme.error : Theme.onSurfaceVariant
-                    visible: metadata.measuring || metadata.usage.length > 0
-                    wrapMode: Text.Wrap
-                    text: {
-                        if (metadata.measuring) return qsTr("Calculating space used…")
-                        if (metadata.usage === "error") return qsTr("Could not measure all items. Try again.")
-                        if (!metadata.usage.length) return ""
-                        const size = Format.dataSizeText(metadata.usage)
-                        if (Format.usesExactSizes()) {
-                            //: %1 is the exact total including the localized byte unit.
-                            return qsTr("Space used (unique files): %1").arg(size)
-                        }
-                        //: %1 is the human-readable size, %2 the exact byte count.
-                        return qsTr("Space used (unique files): %1 (%2 bytes)").arg(size).arg(Format.exactBytesText(metadata.usage))
-                    }
-                }
-            }
-            PropertyField {
-                Layout.fillWidth: true
-                objectName: "propertiesPermissionsField"
-                label: qsTr("Permissions")
-                HoverHandler { id: modeHover }
-                MetadataTip {
-                    visible: modeHover.hovered && metadata.permissions.length > 0 && dialog.opened
-                    objectName: "propertiesPermissionsTip"
-                    //: %1 is the ACL summary. Keep the line break before the explanation.
-                    text: metadata.kind === 1 ? qsTr("%1\nDefault ACLs apply only to newly created items. Existing items keep their permissions.").arg(metadata.permissions) : metadata.permissions
-                }
-                value: metadata.permissions || qsTr("Unavailable")
+                spacing: Theme.spaceL
                 visible: !metadata.busy && !metadata.error.length
-            }
-            // REQ-META-005: the same permissions, changeable. The grid is the nine `rwx`
-            // bits; setuid, setgid and sticky are never offered here, because a permission
-            // dialog that can hand out a set-uid bit by a stray click is a privilege
-            // escalation waiting to happen. They are shown when present, kept by every
-            // change, and dropped only by the explicit action below.
-            ColumnLayout {
-                id: permissionsEditor
 
-                Layout.fillWidth: true
-                objectName: "permissionsEditor"
-                spacing: Theme.small
-                visible: !metadata.busy && !metadata.error.length && metadata.modeEditable
+                PropertySection {
+                    id: overviewSection
 
-                Label {
-                    Accessible.role: Accessible.StaticText
                     Layout.fillWidth: true
-                    color: Theme.mOnSurfaceVariant
-                    text: qsTr("Change permissions")
-                    textFormat: Text.PlainText
-                }
-                // A fixed 4x4 grid: the row headers in column 0 and one bit per cell. Each
-                // cell is assigned explicitly rather than flowed, so a missing or repeated
-                // cell is a layout error the probe sees instead of a silent shuffle.
-                GridLayout {
-                    columnSpacing: Theme.small
-                    columns: 4
-                    rowSpacing: Theme.small
+                    collapsible: false
+                    objectName: "propertiesOverviewSection"
+                    title: qsTr("Overview")
 
-                    Repeater {
-                        model: [
-                            {
-                                label: "",
-                                row: 0,
-                                column: 0,
-                                header: true
-                            },
-                            {
-                                label: qsTr("Read"),
-                                row: 0,
-                                column: 1,
-                                header: true
-                            },
-                            {
-                                label: qsTr("Write"),
-                                row: 0,
-                                column: 2,
-                                header: true
-                            },
-                            {
-                                label: qsTr("Execute"),
-                                row: 0,
-                                column: 3,
-                                header: true
-                            },
-                            {
-                                label: qsTr("Owner"),
-                                row: 1,
-                                column: 0,
-                                header: true
-                            },
-                            {
-                                label: qsTr("Group"),
-                                row: 2,
-                                column: 0,
-                                header: true
-                            },
-                            {
-                                label: qsTr("Others"),
-                                row: 3,
-                                column: 0,
-                                header: true
-                            }
-                        ]
-
-                        delegate: Label {
-                            required property var modelData
-
-                            Accessible.ignored: modelData.label.length === 0
-                            Accessible.role: Accessible.StaticText
-                            Layout.alignment: Qt.AlignVCenter | Qt.AlignLeft
-                            Layout.column: modelData.column
-                            Layout.row: modelData.row
-                            color: Theme.mOnSurfaceVariant
-                            text: modelData.label
-                        }
-                    }
-                    Repeater {
-                        model: [8, 7, 6, 5, 4, 3, 2, 1, 0]
-
-                        delegate: Rectangle {
-                            id: permissionBit
-
-                            readonly property string bitAction: [qsTr("read"), qsTr("write"), qsTr("execute")][(8 - permissionBit.modelData) % 3]
-                            readonly property string bitClass: [qsTr("Owner"), qsTr("Group"), qsTr("Others")][Math.floor((8 - permissionBit.modelData) / 3)]
-                            readonly property bool granted: (metadata.mode & (1 << permissionBit.modelData)) !== 0
-                            required property int modelData
-
-                            Accessible.checkable: true
-                            Accessible.checked: permissionBit.granted
-                            //: %1 is the leading label or value, %2 its accompanying detail. Localize the separator.
-                            Accessible.name: qsTr("%1: %2").arg(permissionBit.bitClass).arg(permissionBit.bitAction)
-                            // A screen reader hears the bit as a checkbox with its current
-                            // state; the keyboard reaches it through `activeFocusOnTab` and
-                            // the space key. Neither path can produce a special bit, because
-                            // only the nine `rwx` bits exist here.
-                            Accessible.role: Accessible.CheckBox
-                            Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
-                            Layout.column: (8 - permissionBit.modelData) % 3 + 1
-                            Layout.preferredHeight: 40
-                            Layout.preferredWidth: 40
-                            Layout.row: Math.floor((8 - permissionBit.modelData) / 3) + 1
-                            activeFocusOnTab: true
-                            border.color: Theme.primary
-                            border.width: permissionBit.activeFocus ? 2 : permissionBitMouse.hovered ? 2 : 0
-                            color: permissionBit.granted ? Theme.primaryContainer : Theme.surfaceContainer
-                            objectName: "permissionBit" + permissionBit.modelData
-                            opacity: metadata.saving ? 0.6 : 1
-                            radius: Theme.radiusSmall
-
-                            Accessible.onPressAction: metadata.togglePermission(permissionBit.modelData)
-                            Keys.onSpacePressed: metadata.togglePermission(permissionBit.modelData)
-
-                            Label {
-                                Accessible.ignored: true
-                                anchors.centerIn: parent
-                                color: Theme.mOnSurface
-                                text: permissionBit.granted ? "\u2713" : ""
-                            }
-                            HoverHandler {
-                                id: permissionBitMouse
-
-                                enabled: !metadata.saving
-                            }
-                            // Mouse and touch go through the tap handler; the keyboard
-                            // through space; assistive technology through `onPressAction`.
-                            TapHandler {
-                                enabled: !metadata.saving
-
-                                onTapped: metadata.togglePermission(permissionBit.modelData)
-                            }
-                        }
-                    }
-                }
-                Label {
-                    Accessible.role: Accessible.StaticText
-                    Layout.fillWidth: true
-                    color: Theme.mOnSurfaceVariant
-                    text: qsTr("This object also has set-user-ID, set-group-ID or sticky bits. They are kept when you change the permissions above.")
-                    visible: metadata.specialBits
-                    wrapMode: Text.Wrap
-                }
-                ToolbarButton {
-                    Layout.fillWidth: true
-                    enabled: !metadata.saving
-                    objectName: "clearSpecialBitsButton"
-                    text: qsTr("Remove special bits")
-                    visible: metadata.specialBits
-
-                    onClicked: metadata.clearSpecialBits()
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.small
-
-                    TextArea {
-                        id: octalField
-
-                        Accessible.name: qsTr("Octal mode")
+                    RowLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 48
-                        color: Theme.mOnSurface
-                        enabled: !metadata.saving
-                        font.family: Theme.fontFamily
-                        objectName: "octalField"
-                        padding: Theme.small
-                        placeholderText: qsTr("Octal mode, for example 640")
-                        selectByMouse: true
-                        selectedTextColor: Theme.mOnSurface
-                        selectionColor: Theme.primaryContainer
-                        textFormat: TextEdit.PlainText
+                        spacing: Theme.spaceM
 
-                        background: Rectangle {
-                            border.color: Theme.primary
-                            border.width: octalField.activeFocus ? 2 : 0
-                            color: Theme.surfaceContainer
-                            radius: Theme.radiusSmall
+                        Rectangle {
+                            Layout.alignment: Qt.AlignTop
+                            color: Theme.primaryContainer
+                            implicitHeight: Theme.space4XL
+                            implicitWidth: Theme.space4XL
+                            radius: Theme.radiusFull
+
+                            MaterialIcon {
+                                anchors.centerIn: parent
+                                color: Theme.onPrimaryContainer
+                                symbol: metadata.iconSymbol.length ? metadata.iconSymbol : "draft"
+                            }
                         }
-
-                        Keys.onEnterPressed: applyOctalButton.clicked()
-                        Keys.onReturnPressed: applyOctalButton.clicked()
+                        Label {
+                            Layout.fillWidth: true
+                            objectName: "propertiesDisplayName"
+                            text: metadata.displayName
+                            color: Theme.mOnSurface
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontLarge
+                            textFormat: Text.PlainText
+                            wrapMode: Text.WrapAnywhere
+                        }
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesTypeField"
+                        label: qsTr("Type")
+                        value: metadata.fileType || [qsTr("Unknown"), qsTr("Folder"), qsTr("File"), qsTr("Symbolic link"), qsTr("Special file")][metadata.kind]
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        label: qsTr("Location")
+                        value: metadata.requestedUri
+                    }
+                    // REQ-I18N-012/013: the human-readable size follows the locale, while the exact byte
+                    // count is always shown so there is no argument about the real number.
+                    PropertyField {
+                        Layout.fillWidth: true
+                        label: qsTr("Size")
+                        objectName: "propertiesSizeField"
+                        value: {
+                            if (metadata.cloudFolder) return "—";
+                            const exact = Format.exactBytesText(metadata.size);
+                            if (!exact.length)
+                                return qsTr("Unavailable");
+                            const human = Format.dataSizeText(metadata.size);
+                            if (Format.usesExactSizes()) return human;
+                            //: %1 is the human-readable size, %2 the exact byte count.
+                            return human.length ? qsTr("%1 (%2 bytes)").arg(human).arg(exact) : qsTr("Unavailable");
+                        }
+                        visible: metadata.kind !== 1
+                    }
+                    // REQ-META-028: the exact number of entries, read when the panel opens. The
+                    // text may still end in "+" if the directory could not be read at all, in
+                    // which case the link count is the only bound available.
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesCountField"
+                        label: qsTr("Items")
+                        value: metadata.itemCount
+                        visible: metadata.itemCount.length > 0 && metadata.kind === 1
                     }
                     ToolbarButton {
-                        id: applyOctalButton
+                        checkable: true
+                        checked: dialog.showNameBytes
+                        enabled: metadata.nameBytes.length > 0
+                        objectName: "showNameBytes"
+                        text: dialog.showNameBytes ? qsTr("Hide name bytes") : qsTr("Show name bytes")
 
-                        // `Layout.alignment`, never `anchors`: an item inside a layout that
-                        // anchors itself is positioned against the layout's bounds and cannot
-                        // be laid out by it, which is how this row ended up with a 512-point
-                        // implicit width and pushed the button past the dialog's right edge.
-                        Layout.alignment: Qt.AlignVCenter
+                        onClicked: dialog.showNameBytes = !dialog.showNameBytes
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        label: qsTr("Name bytes (hex)")
+                        objectName: "nameBytesField"
+                        value: metadata.nameBytes
+                        visible: dialog.showNameBytes
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        objectName: "metadataLocalNotice"
+                        visible: dialog.own.portable === false
+                        text: qsTr("Local metadata does not travel with the file.")
+                        font.family: Theme.fontFamily
+                        color: Theme.onSecondaryContainer
+                        padding: Theme.medium
+                        wrapMode: Text.Wrap
+                        background: Rectangle {
+                            color: Theme.secondaryContainer
+                            radius: Theme.radiusSmall
+                        }
+                    }
+                    Flow {
+                        id: tagFlow
 
-                        // The field takes the room left after the button, whose width is a
-                        // token multiple rather than "whatever is left": `implicitWidth` read
-                        // zero while the row was being solved. Without a floor the button was
-                        // pushed past the dialog's right edge, where it is visible, enabled and
-                        // unclickable — every action must stay reachable with a mouse.
-                        Layout.minimumWidth: Theme.space3XL * 3
-                        Layout.preferredWidth: Theme.space3XL * 3
-                        enabled: !metadata.saving && octalField.text.length > 0
-                        objectName: "applyOctalButton"
-                        text: qsTr("Apply")
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: childrenRect.height
+                        visible: tags.count > 0
+                        spacing: Theme.small
+                        objectName: "propertiesTagFlow"
 
-                        onClicked: metadata.applyMode(octalField.text)
+                        Repeater {
+                            id: tags
+
+                            model: dialog.annotations.tags || []
+
+                            delegate: Rectangle {
+                                id: tagChip
+
+                                required property string modelData
+                                required property int index
+                                readonly property string tone: (dialog.own.tagColors || [])[index] || ""
+
+                                width: Math.min(tagFlow.width, tagLabel.implicitWidth + Theme.medium * 2 + (tone ? Theme.medium * 2 : 0))
+                                height: tagLabel.implicitHeight + Theme.small * 2
+                                color: Theme.primaryContainer
+                                radius: Theme.radiusFull
+
+                                Rectangle {
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: Theme.medium
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Theme.medium
+                                    height: width
+                                    radius: width / 2
+                                    visible: tagChip.tone.length > 0
+                                    color: tagChip.tone || "transparent"
+                                    border.color: Theme.onPrimaryContainer
+                                }
+                                Label {
+                                    id: tagLabel
+
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: Theme.medium + (tagChip.tone ? Theme.medium * 2 : 0)
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: Theme.medium
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: tagChip.modelData
+                                    textFormat: Text.PlainText
+                                    elide: Text.ElideRight
+                                    font.family: Theme.fontFamily
+                                    color: Theme.onPrimaryContainer
+                                }
+                            }
+                        }
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesRating"
+                        visible: value.length > 0
+                        label: qsTr("Rating")
+                        //: %1 is a file rating on the indicated scale.
+                        value: dialog.annotations.rating ? qsTr("%1 of 5").arg(dialog.annotations.rating) : ""
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        visible: value.length > 0
+                        label: qsTr("XDG rating")
+                        //: %1 is a file rating on the indicated scale.
+                        value: dialog.annotations["xdg-rating"] ? qsTr("%1 of 10").arg(dialog.annotations["xdg-rating"]) : ""
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesComment"
+                        visible: value.length > 0
+                        label: qsTr("Comment")
+                        value: dialog.annotations.comment || dialog.annotations["xdg-comment"] || ""
                     }
                 }
-                Label {
-                    Accessible.role: Accessible.AlertMessage
+
+                PropertySection {
+                    id: timeSection
+
                     Layout.fillWidth: true
-                    color: metadata.saving ? Theme.mOnSurfaceVariant : Theme.error
-                    objectName: "modeErrorLabel"
-                    text: metadata.modeError
-                    textFormat: Text.PlainText
-                    visible: metadata.modeError.length > 0
-                    wrapMode: Text.Wrap
+                    objectName: "propertiesTimeSection"
+                    title: qsTr("Time")
+                    visible: metadata.created.length > 0 || metadata.modified.length > 0
+                        || metadata.accessed.length > 0 || metadata.changed.length > 0
+
+                    // REQ-META-011: an absent creation time hides the row instead of showing a
+                    // dash, because the filesystem cannot answer at all.
+                    PropertyField {
+                        Layout.fillWidth: true
+                        label: qsTr("Created")
+                        value: Format.exactTimeText(metadata.created, metadata.createdNsec) || qsTr("Unavailable")
+                        visible: metadata.created.length > 0
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        label: qsTr("Modified")
+                        value: metadata.modified.length ? (Format.exactTimeText(metadata.modified, metadata.modifiedNsec) || qsTr("Unavailable")) : qsTr("Unavailable")
+                        visible: metadata.modified.length > 0
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesAccessedField"
+                        label: qsTr("Last accessed")
+                        visible: metadata.accessed.length > 0
+                        value: visible ? Format.exactTimeText(metadata.accessed, metadata.accessedNsec) : ""
+                    }
+                    // REQ-META-010: "changed" is the inode change time, which moves when
+                    // permissions or ownership change even though the contents do not.
+                    PropertyField {
+                        Layout.fillWidth: true
+                        label: qsTr("Changed")
+                        value: Format.exactTimeText(metadata.changed, metadata.changedNsec) || qsTr("Unavailable")
+                        visible: metadata.changed.length > 0
+                    }
                 }
-            }
-            // REQ-META-047: a symbolic link has no permissions of its own. On Linux `chmod`
-            // on a link silently changes its *target*, so the editor is absent and says why
-            // instead of offering an action that would affect a different object.
-            Label {
-                Accessible.role: Accessible.StaticText
-                Layout.fillWidth: true
-                color: Theme.mOnSurfaceVariant
-                objectName: "symlinkPermissionsNote"
-                text: qsTr("A symbolic link does not have permissions of its own, so they cannot be changed.")
-                visible: !metadata.busy && !metadata.error.length && metadata.kind === 3
-                wrapMode: Text.Wrap
-            }
-            Label {
-                Accessible.role: Accessible.StaticText
-                Layout.fillWidth: true
-                color: Theme.mOnSurfaceVariant
-                objectName: "specialFilePermissionsNote"
-                text: qsTr("Permissions of special files are shown but cannot be changed here.")
-                visible: !metadata.busy && !metadata.error.length && metadata.kind === 4
-                wrapMode: Text.Wrap
-            }
-            // REQ-META-118: the entries behind the trailing "+" of the permissions line,
-            // in the same form `getfacl` prints. The row is hidden when the file has no
-            // ACL that grants anything beyond its mode.
-            PropertyField {
-                Layout.fillWidth: true
-                label: qsTr("Access control list")
-                value: metadata.acl
-                visible: !metadata.busy && !metadata.error.length && metadata.acl.length > 0
-            }
-            PropertyField {
-                Layout.fillWidth: true
-                objectName: "propertiesOwnerField"
-                label: qsTr("Owner")
-                value: metadata.owner || qsTr("Unavailable")
-                visible: !metadata.busy && !metadata.error.length
-            }
-            // REQ-META-013: how many names the inode has; more than one means the file
-            // survives under another name and an edit through either is seen by both.
-            PropertyField {
-                Layout.fillWidth: true
-                label: qsTr("Links")
-                value: metadata.links
-                visible: !metadata.busy && !metadata.error.length && metadata.links.length > 0
-            }
-            PropertyField {
-                Layout.fillWidth: true
-                label: qsTr("Modified")
-                value: {
-                    if (!metadata.modified.length)
-                        return qsTr("Unavailable");
-                    return Format.exactTimeText(metadata.modified, metadata.modifiedNsec) || qsTr("Unavailable");
+
+                PropertySection {
+                    id: securitySection
+
+                    Layout.fillWidth: true
+                    objectName: "propertiesSecuritySection"
+                    title: qsTr("Security")
+                    visible: dialog.hasSecurity
+
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesOwnerField"
+                        label: qsTr("Owner and group")
+                        value: metadata.owner || qsTr("Unavailable")
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesPermissionsField"
+                        label: qsTr("Permissions")
+                        HoverHandler { id: modeHover }
+                        MetadataTip {
+                            visible: modeHover.hovered && metadata.permissions.length > 0 && dialog.opened
+                            objectName: "propertiesPermissionsTip"
+                            //: %1 is the ACL summary. Keep the line break before the explanation.
+                            text: metadata.kind === 1 ? qsTr("%1\nDefault ACLs apply only to newly created items. Existing items keep their permissions.").arg(metadata.permissions) : metadata.permissions
+                        }
+                        value: metadata.permissions || qsTr("Unavailable")
+                    }
+                    // REQ-META-005: the same permissions, changeable. The grid is the nine `rwx`
+                    // bits; setuid, setgid and sticky are never offered here, because a permission
+                    // dialog that can hand out a set-uid bit by a stray click is a privilege
+                    // escalation waiting to happen. They are shown when present, kept by every
+                    // change, and dropped only by the explicit action below.
+                    ColumnLayout {
+                        id: permissionsEditor
+
+                        Layout.fillWidth: true
+                        objectName: "permissionsEditor"
+                        spacing: Theme.small
+                        visible: metadata.modeEditable
+
+                        Label {
+                            Accessible.role: Accessible.StaticText
+                            Layout.fillWidth: true
+                            color: Theme.mOnSurfaceVariant
+                            font.pixelSize: Theme.fontNormal
+                            text: qsTr("Change permissions")
+                            textFormat: Text.PlainText
+                        }
+                        // A fixed 4x4 grid: the row headers in column 0 and one bit per cell. Each
+                        // cell is assigned explicitly rather than flowed, so a missing or repeated
+                        // cell is a layout error the probe sees instead of a silent shuffle.
+                        GridLayout {
+                            columnSpacing: Theme.small
+                            columns: 4
+                            rowSpacing: Theme.small
+
+                            Repeater {
+                                model: [
+                                    {
+                                        label: "",
+                                        row: 0,
+                                        column: 0,
+                                        header: true
+                                    },
+                                    {
+                                        label: qsTr("Read"),
+                                        row: 0,
+                                        column: 1,
+                                        header: true
+                                    },
+                                    {
+                                        label: qsTr("Write"),
+                                        row: 0,
+                                        column: 2,
+                                        header: true
+                                    },
+                                    {
+                                        label: qsTr("Execute"),
+                                        row: 0,
+                                        column: 3,
+                                        header: true
+                                    },
+                                    {
+                                        label: qsTr("Owner"),
+                                        row: 1,
+                                        column: 0,
+                                        header: true
+                                    },
+                                    {
+                                        label: qsTr("Group"),
+                                        row: 2,
+                                        column: 0,
+                                        header: true
+                                    },
+                                    {
+                                        label: qsTr("Others"),
+                                        row: 3,
+                                        column: 0,
+                                        header: true
+                                    }
+                                ]
+
+                                delegate: Label {
+                                    required property var modelData
+
+                                    Accessible.ignored: modelData.label.length === 0
+                                    Accessible.role: Accessible.StaticText
+                                    Layout.alignment: Qt.AlignVCenter | Qt.AlignLeft
+                                    Layout.column: modelData.column
+                                    Layout.row: modelData.row
+                                    color: Theme.mOnSurfaceVariant
+                                    text: modelData.label
+                                }
+                            }
+                            Repeater {
+                                model: [8, 7, 6, 5, 4, 3, 2, 1, 0]
+
+                                delegate: Rectangle {
+                                    id: permissionBit
+
+                                    readonly property string bitAction: [qsTr("read"), qsTr("write"), qsTr("execute")][(8 - permissionBit.modelData) % 3]
+                                    readonly property string bitClass: [qsTr("Owner"), qsTr("Group"), qsTr("Others")][Math.floor((8 - permissionBit.modelData) / 3)]
+                                    readonly property bool granted: (metadata.mode & (1 << permissionBit.modelData)) !== 0
+                                    required property int modelData
+
+                                    Accessible.checkable: true
+                                    Accessible.checked: permissionBit.granted
+                                    //: %1 is the leading label or value, %2 its accompanying detail. Localize the separator.
+                                    Accessible.name: qsTr("%1: %2").arg(permissionBit.bitClass).arg(permissionBit.bitAction)
+                                    // A screen reader hears the bit as a checkbox with its current
+                                    // state; the keyboard reaches it through `activeFocusOnTab` and
+                                    // the space key. Neither path can produce a special bit, because
+                                    // only the nine `rwx` bits exist here.
+                                    Accessible.role: Accessible.CheckBox
+                                    Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
+                                    Layout.column: (8 - permissionBit.modelData) % 3 + 1
+                                    Layout.preferredHeight: Theme.rowHeights[3]
+                                    Layout.preferredWidth: Theme.rowHeights[3]
+                                    Layout.row: Math.floor((8 - permissionBit.modelData) / 3) + 1
+                                    activeFocusOnTab: true
+                                    border.color: Theme.primary
+                                    border.width: permissionBit.activeFocus ? Theme.focusStrokeWidth : permissionBitMouse.hovered ? Theme.focusStrokeWidth : 0
+                                    color: permissionBit.granted ? Theme.primaryContainer : Theme.surfaceContainer
+                                    objectName: "permissionBit" + permissionBit.modelData
+                                    opacity: metadata.saving ? 0.6 : 1
+                                    radius: Theme.radiusSmall
+
+                                    Accessible.onPressAction: metadata.togglePermission(permissionBit.modelData)
+                                    Keys.onSpacePressed: metadata.togglePermission(permissionBit.modelData)
+
+                                    Label {
+                                        Accessible.ignored: true
+                                        anchors.centerIn: parent
+                                        color: Theme.mOnSurface
+                                        text: permissionBit.granted ? "\u2713" : ""
+                                    }
+                                    HoverHandler {
+                                        id: permissionBitMouse
+
+                                        enabled: !metadata.saving
+                                    }
+                                    // Mouse and touch go through the tap handler; the keyboard
+                                    // through space; assistive technology through `onPressAction`.
+                                    TapHandler {
+                                        enabled: !metadata.saving
+
+                                        onTapped: metadata.togglePermission(permissionBit.modelData)
+                                    }
+                                }
+                            }
+                        }
+                        Label {
+                            Accessible.role: Accessible.StaticText
+                            Layout.fillWidth: true
+                            color: Theme.mOnSurfaceVariant
+                            text: qsTr("This object also has set-user-ID, set-group-ID or sticky bits. They are kept when you change the permissions above.")
+                            visible: metadata.specialBits
+                            wrapMode: Text.Wrap
+                        }
+                        ToolbarButton {
+                            Layout.fillWidth: true
+                            enabled: !metadata.saving
+                            objectName: "clearSpecialBitsButton"
+                            text: qsTr("Remove special bits")
+                            visible: metadata.specialBits
+
+                            onClicked: metadata.clearSpecialBits()
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.small
+
+                            TextArea {
+                                id: octalField
+
+                                Accessible.name: qsTr("Octal mode")
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: Theme.rowHeights[4]
+                                color: Theme.mOnSurface
+                                enabled: !metadata.saving
+                                font.family: Theme.fontFamily
+                                objectName: "octalField"
+                                padding: Theme.small
+                                placeholderText: qsTr("Octal mode, for example 640")
+                                placeholderTextColor: Theme.mOnSurfaceVariant
+                                selectByMouse: true
+                                selectedTextColor: Theme.onSurface
+                                selectionColor: Theme.primaryContainer
+                                textFormat: TextEdit.PlainText
+
+                                background: Rectangle {
+                                    border.color: Theme.primary
+                                    border.width: octalField.activeFocus ? Theme.focusStrokeWidth : 0
+                                    color: Theme.surfaceContainer
+                                    radius: Theme.radiusSmall
+                                }
+
+                                Keys.onEnterPressed: applyOctalButton.clicked()
+                                Keys.onReturnPressed: applyOctalButton.clicked()
+                            }
+                            ToolbarButton {
+                                id: applyOctalButton
+
+                                // `Layout.alignment`, never `anchors`: an item inside a layout that
+                                // anchors itself is positioned against the layout's bounds and cannot
+                                // be laid out by it, which is how this row ended up with a 512-point
+                                // implicit width and pushed the button past the dialog's right edge.
+                                Layout.alignment: Qt.AlignVCenter
+
+                                // The field takes the room left after the button, whose width is a
+                                // token multiple rather than "whatever is left": `implicitWidth` read
+                                // zero while the row was being solved. Without a floor the button was
+                                // pushed past the dialog's right edge, where it is visible, enabled and
+                                // unclickable — every action must stay reachable with a mouse.
+                                Layout.minimumWidth: Theme.space3XL * 3
+                                Layout.preferredWidth: Theme.space3XL * 3
+                                enabled: !metadata.saving && octalField.text.length > 0
+                                objectName: "applyOctalButton"
+                                text: qsTr("Apply")
+
+                                onClicked: metadata.applyMode(octalField.text)
+                            }
+                        }
+                        Label {
+                            Accessible.role: Accessible.AlertMessage
+                            Layout.fillWidth: true
+                            color: metadata.saving ? Theme.mOnSurfaceVariant : Theme.error
+                            objectName: "modeErrorLabel"
+                            text: metadata.modeError
+                            textFormat: Text.PlainText
+                            visible: metadata.modeError.length > 0
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                    // REQ-META-047: a symbolic link has no permissions of its own. On Linux `chmod`
+                    // on a link silently changes its *target*, so the editor is absent and says why
+                    // instead of offering an action that would affect a different object.
+                    Label {
+                        Accessible.role: Accessible.StaticText
+                        Layout.fillWidth: true
+                        color: Theme.mOnSurfaceVariant
+                        objectName: "symlinkPermissionsNote"
+                        text: qsTr("A symbolic link does not have permissions of its own, so they cannot be changed.")
+                        visible: metadata.kind === 3
+                        wrapMode: Text.Wrap
+                    }
+                    Label {
+                        Accessible.role: Accessible.StaticText
+                        Layout.fillWidth: true
+                        color: Theme.mOnSurfaceVariant
+                        objectName: "specialFilePermissionsNote"
+                        text: qsTr("Permissions of special files are shown but cannot be changed here.")
+                        visible: metadata.kind === 4
+                        wrapMode: Text.Wrap
+                    }
+                    // REQ-META-118: the entries behind the trailing "+" of the permissions line,
+                    // in the same form `getfacl` prints. The row is hidden when the file has no
+                    // ACL that grants anything beyond its mode.
+                    PropertyField {
+                        Layout.fillWidth: true
+                        label: qsTr("Access control list")
+                        value: metadata.acl
+                        visible: metadata.acl.length > 0
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        Accessible.role: Accessible.StaticText
+                        visible: !!dialog.extra.capabilityIssue
+                        text: {
+                            if (!visible)
+                                return "";
+                            switch (dialog.extra.capabilityIssue) {
+                            case "unsupported":
+                                return qsTr("File capabilities are not supported by this filesystem.")
+                            case "denied":
+                                return qsTr("File capabilities could not be read: permission denied.")
+                            case "invalid":
+                                return qsTr("File capabilities metadata is malformed.")
+                            default:
+                                return qsTr("File capabilities could not be read.")
+                            }
+                        }
+                        color: dialog.extra.capabilityIssue === "unsupported" ? Theme.mOnSurfaceVariant : Theme.error
+                        wrapMode: Text.Wrap
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.small
+                        visible: !!dialog.extra.capabilities && ((dialog.extra.capabilities.permitted?.length || 0) + (dialog.extra.capabilities.inheritable?.length || 0) > 0)
+
+                        Label {
+                            text: qsTr("File capabilities")
+                            color: Theme.mOnSurfaceVariant
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontNormal
+                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            objectName: "propertiesCapabilityFlow"
+                            spacing: Theme.small
+                            Accessible.name: qsTr("File capabilities")
+                            Repeater {
+                                model: {
+                                    const capabilities = dialog.extra.capabilities || ({})
+                                    const permitted = (capabilities.permitted || []).map(name => ({ name: name, kind: "permitted", effective: capabilities.effective === true }))
+                                    const inheritable = (capabilities.inheritable || []).map(name => ({ name: name, kind: "inheritable", effective: false }))
+                                    return permitted.concat(inheritable)
+                                }
+                                delegate: Label {
+                                    required property var modelData
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: text
+                                    objectName: "propertiesCapabilityBadge"
+                                    //: %1 is a Linux capability name such as cap_setuid, %2 its state. Preserve the name.
+                                    text: modelData.kind === "inheritable" || modelData.effective
+                                        ? qsTr("%1 — %2").arg(modelData.name).arg(modelData.kind === "inheritable" ? qsTr("inheritable") : qsTr("effective"))
+                                        : modelData.name
+                                    width: Math.min(implicitWidth, parent.width)
+                                    padding: Theme.small
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontNormal
+                                    wrapMode: Text.Wrap
+                                    color: Theme.onPrimaryContainer
+                                    background: Rectangle {
+                                        color: Theme.primaryContainer
+                                        radius: Theme.radiusFull
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesCapabilityRootField"
+                        label: qsTr("Capability root ID")
+                        visible: dialog.extra.capabilities?.rootId != null
+                        value: visible ? String(dialog.extra.capabilities.rootId) : ""
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.small
+                        visible: !!dialog.extra.flags?.length
+
+                        Label {
+                            text: qsTr("File flags")
+                            color: Theme.mOnSurfaceVariant
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontNormal
+                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: Theme.small
+                            Repeater {
+                                model: dialog.extra.flags || []
+                                delegate: Label {
+                                    required property string modelData
+                                    text: modelData === "immutable" ? qsTr("Immutable")
+                                        : modelData === "append" ? qsTr("Append only")
+                                        : modelData === "compressed" ? qsTr("Compressed") : qsTr("Exclude from dump")
+                                    padding: Theme.small
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontNormal
+                                    color: Theme.onPrimaryContainer
+                                    background: Rectangle {
+                                        color: Theme.primaryContainer
+                                        radius: Theme.radiusFull
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesLabelField"
+                        label: qsTr("SELinux context")
+                        visible: !!dialog.extra.label
+                        value: visible ? dialog.extra.label : ""
+                    }
                 }
-                visible: !metadata.busy && !metadata.error.length
-            }
-            // REQ-META-028: the exact number of entries, read when the panel opens. The
-            // text may still end in "+" if the directory could not be read at all, in
-            // which case the link count is the only bound available.
-            PropertyField {
-                Layout.fillWidth: true
-                objectName: "propertiesCountField"
-                label: qsTr("Items")
-                value: metadata.itemCount
-                visible: !metadata.busy && !metadata.error.length && metadata.itemCount.length > 0 && metadata.kind === 1
-            }
-            // REQ-META-015: only a device node has a device number, so the row is hidden
-            // for ordinary files rather than shown empty.
-            PropertyField {
-                Layout.fillWidth: true
-                label: qsTr("Device")
-                value: metadata.device
-                visible: !metadata.busy && !metadata.error.length && metadata.device.length > 0
-            }
-            // REQ-META-016: the filesystem's preferred I/O size.
-            PropertyField {
-                Layout.fillWidth: true
-                label: qsTr("Block size")
-                value: Format.dataSizeText(metadata.ioBlockSize) || qsTr("Unavailable")
-                visible: !metadata.busy && !metadata.error.length && metadata.ioBlockSize.length > 0
-            }
-            // REQ-META-011: an absent creation time hides the row instead of showing a
-            // dash, because the filesystem cannot answer at all.
-            PropertyField {
-                Layout.fillWidth: true
-                label: qsTr("Created")
-                value: Format.exactTimeText(metadata.created, metadata.createdNsec) || qsTr("Unavailable")
-                visible: !metadata.busy && !metadata.error.length && metadata.created.length > 0
-            }
-            // REQ-META-010: "changed" is the inode change time, which moves when
-            // permissions or ownership change even though the contents do not.
-            PropertyField {
-                Layout.fillWidth: true
-                label: qsTr("Changed")
-                value: Format.exactTimeText(metadata.changed, metadata.changedNsec) || qsTr("Unavailable")
-                visible: !metadata.busy && !metadata.error.length && metadata.changed.length > 0
-            }
-            PropertyField {
-                Layout.fillWidth: true
-                objectName: "propertiesAccessedField"
-                label: qsTr("Last accessed")
-                visible: metadata.accessed.length > 0
-                value: visible ? Format.exactTimeText(metadata.accessed, metadata.accessedNsec) : ""
-            }
-            PropertyField {
-                Layout.fillWidth: true
-                objectName: "propertiesProjectField"
-                label: qsTr("Project ID")
-                visible: dialog.extra.project != null
-                value: visible ? String(dialog.extra.project) : ""
-            }
-            PropertyField {
-                Layout.fillWidth: true
-                objectName: "propertiesLabelField"
-                label: qsTr("SELinux context")
-                visible: !!dialog.extra.label
-                value: visible ? dialog.extra.label : ""
-            }
-            Flow {
-                Layout.fillWidth: true
-                spacing: Theme.small
-                visible: !!dialog.extra.flags?.length
-                Repeater {
-                    model: dialog.extra.flags || []
-                    delegate: Label {
-                        required property string modelData
-                        text: modelData === "immutable" ? qsTr("Immutable")
-                            : modelData === "append" ? qsTr("Append only")
-                            : modelData === "compressed" ? qsTr("Compressed") : qsTr("Exclude from dump")
-                        padding: Theme.small
-                        font.family: Theme.fontFamily
-                        color: Theme.onPrimaryContainer
-                        background: Rectangle {
-                            color: Theme.primaryContainer
-                            radius: height / 2
+
+                PropertySection {
+                    id: storageSection
+
+                    Layout.fillWidth: true
+                    objectName: "propertiesStorageSection"
+                    title: qsTr("Storage")
+                    visible: dialog.hasStorage
+
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesAllocationField"
+                        label: qsTr("Allocated on disk")
+                        visible: metadata.kind === 2 && !!dialog.extra.allocated
+                        value: visible ? Format.dataSizeText(dialog.extra.allocated) : ""
+                    }
+                    // REQ-META-013: how many names the inode has; more than one means the file
+                    // survives under another name and an edit through either is seen by both.
+                    PropertyField {
+                        Layout.fillWidth: true
+                        label: qsTr("Links")
+                        value: metadata.links
+                        visible: metadata.links.length > 0
+                    }
+                    ColumnLayout {
+                        visible: metadata.kind === 1 && !metadata.cloudFolder
+                        Layout.fillWidth: true
+                        spacing: Theme.small
+                        ToolbarButton {
+                            objectName: "folderMeasure"
+                            text: metadata.measuring ? qsTr("Cancel calculation") : qsTr("Calculate space used")
+                            symbol: metadata.measuring ? "close" : "calculate"
+                            onClicked: metadata.measure()
+                        }
+                        Label {
+                            id: usageLabel
+                            objectName: "folderUsage"
+                            onTextChanged: {
+                                if (usageLabel.text.length && metadata.kind === 1) {
+                                    dialog.usageRevealPending = true
+                                    Qt.callLater(revealUsage)
+                                }
+                            }
+                            // The first text change may be laid out with the previous height;
+                            // a wrapped pseudolocale or narrow label needs a second reveal.
+                            onHeightChanged: {
+                                if (usageLabel.text.length && metadata.kind === 1) {
+                                    dialog.usageRevealPending = true
+                                    Qt.callLater(revealUsage)
+                                }
+                            }
+                            function revealUsage() {
+                                if (!visible || !dialog.opened || !dialog.usageRevealPending) return
+                                fields.ensurePolished()
+                                const viewport = scroll.contentItem
+                                const top = mapToItem(viewport, 0, 0).y
+                                const bottom = top + height
+                                let target = viewport.contentY
+                                if (top < 0)
+                                    target += top
+                                else if (bottom > viewport.height)
+                                    target += bottom - viewport.height
+                                const maximum = Math.max(0, viewport.contentHeight - viewport.height)
+                                target = Math.max(0, Math.min(maximum, target))
+                                viewport.contentY = target
+                                const afterTop = mapToItem(viewport, 0, 0).y
+                                const afterBottom = afterTop + height
+                                if (afterTop >= -0.5 && afterBottom <= viewport.height + 0.5)
+                                    dialog.usageRevealPending = false
+                            }
+                            Layout.fillWidth: true
+                            color: metadata.usage === "error" ? Theme.error : Theme.mOnSurfaceVariant
+                            visible: metadata.measuring || metadata.usage.length > 0
+                            wrapMode: Text.Wrap
+                            text: {
+                                if (metadata.measuring) return qsTr("Calculating space used…")
+                                if (metadata.usage === "error") return qsTr("Could not measure all items. Try again.")
+                                if (!metadata.usage.length) return ""
+                                const size = Format.dataSizeText(metadata.usage)
+                                if (Format.usesExactSizes()) {
+                                    //: %1 is the exact total including the localized byte unit.
+                                    return qsTr("Space used (unique files): %1").arg(size)
+                                }
+                                //: %1 is the human-readable size, %2 the exact byte count.
+                                return qsTr("Space used (unique files): %1 (%2 bytes)").arg(size).arg(Format.exactBytesText(metadata.usage))
+                            }
+                        }
+                    }
+                    ToolbarButton {
+                        objectName: "propertiesLayoutToggle"
+                        visible: !!dialog.extra.regions?.length
+                        text: dialog.showRegions ? qsTr("Hide file layout") : qsTr("Show file layout")
+                        symbol: dialog.showRegions ? "expand_less" : "expand_more"
+                        onClicked: dialog.showRegions = !dialog.showRegions
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesRegionsField"
+                        label: qsTr("File layout (byte offsets)")
+                        visible: dialog.showRegions && !!dialog.extra.regions?.length
+                        //: %1 is the exact byte offset and %2 the human-readable length.
+                        value: visible ? dialog.extra.regions.map(r => (r.hole ? qsTr("Hole at %1 · %2") :
+                            //: %1 is a byte offset and %2 the length of the data extent.
+                            qsTr("Data at %1 · %2")).arg(Format.exactBytesText(r.offset)).arg(Format.dataSizeText(r.length))).join("\n") : ""
+                    }
+                }
+
+                PropertySection {
+                    id: additionalSection
+
+                    Layout.fillWidth: true
+                    objectName: "propertiesAdditionalSection"
+                    title: qsTr("Additional")
+                    visible: dialog.hasAdditional
+
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesProjectField"
+                        label: qsTr("Project ID")
+                        visible: dialog.extra.project != null
+                        value: visible ? String(dialog.extra.project) : ""
+                    }
+                    // REQ-META-015: only a device node has a device number, so the row is hidden
+                    // for ordinary files rather than shown empty.
+                    PropertyField {
+                        Layout.fillWidth: true
+                        label: qsTr("Device")
+                        value: metadata.device
+                        visible: metadata.device.length > 0
+                    }
+                    // REQ-META-016: the filesystem's preferred I/O size.
+                    PropertyField {
+                        Layout.fillWidth: true
+                        label: qsTr("Block size")
+                        value: Format.dataSizeText(metadata.ioBlockSize) || qsTr("Unavailable")
+                        visible: metadata.ioBlockSize.length > 0
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesAttributesField"
+                        //: %1 is the number of attribute names on this file.
+                        label: qsTr("Extended attributes (%1)").arg(dialog.extra.attributes?.length || 0)
+                        visible: !!dialog.extra.attributes?.length
+                        value: {
+                            if (!visible)
+                                return "";
+                            const names = dialog.extra.attributes.slice(0, 200);
+                            const remaining = dialog.extra.attributes.length - names.length;
+                            if (remaining > 0) {
+                                //: %1 is the count of additional attributes omitted from the list.
+                                names.push(qsTr("… %1 more").arg(remaining));
+                            }
+                            return names.join("\n");
                         }
                     }
                 }
-            }
-            PropertyField {
-                Layout.fillWidth: true
-                objectName: "propertiesAllocationField"
-                label: qsTr("Allocated on disk")
-                visible: metadata.kind === 2 && !!dialog.extra.allocated
-                value: visible ? Format.dataSizeText(dialog.extra.allocated) : ""
-            }
-            PropertyField {
-                Layout.fillWidth: true
-                objectName: "propertiesAttributesField"
-                //: %1 is the number of attribute names on this file.
-                label: qsTr("Extended attributes (%1)").arg(dialog.extra.attributes?.length || 0)
-                visible: !!dialog.extra.attributes?.length
-                value: {
-                    if (!visible)
-                        return "";
-                    const names = dialog.extra.attributes.slice(0, 200);
-                    const remaining = dialog.extra.attributes.length - names.length;
-                    if (remaining > 0) {
-                        //: %1 is the count of additional names omitted from the list.
-                        names.push(qsTr("… %1 more").arg(remaining));
-                    }
-                    return names.join("\n");
-                }
-            }
-            ToolbarButton {
-                objectName: "propertiesLayoutToggle"
-                visible: !!dialog.extra.regions?.length
-                text: dialog.showRegions ? qsTr("Hide file layout") : qsTr("Show file layout")
-                symbol: "folder"
-                onClicked: dialog.showRegions = !dialog.showRegions
-            }
-            PropertyField {
-                Layout.fillWidth: true
-                objectName: "propertiesRegionsField"
-                label: qsTr("File layout (byte offsets)")
-                visible: dialog.showRegions && !!dialog.extra.regions?.length
-                //: %1 is the exact byte offset and %2 the human-readable length.
-                value: visible ? dialog.extra.regions.map(r => (r.hole ? qsTr("Hole at %1 · %2") :
-                    //: %1 is a byte offset and %2 the length of the data extent.
-                    qsTr("Data at %1 · %2")).arg(Format.exactBytesText(r.offset)).arg(Format.dataSizeText(r.length))).join("\n") : ""
             }
             Label {
                 Layout.fillWidth: true
@@ -706,13 +921,13 @@ Dialog {
         }
     }
     footer: Item {
-        implicitHeight: 64
+        implicitHeight: Theme.space4XL + Theme.spaceL
 
         ToolbarButton {
             id: closeButton
 
             anchors.right: parent.right
-            anchors.rightMargin: 24
+            anchors.rightMargin: Theme.space2XL
             anchors.verticalCenter: parent.verticalCenter
             text: qsTr("Close")
 
@@ -720,11 +935,11 @@ Dialog {
         }
     }
     header: Label {
-        bottomPadding: 12
+        bottomPadding: Theme.spaceM
         color: Theme.mOnSurface
         font.family: Theme.fontFamily
-        font.pixelSize: 24
-        padding: 24
+        font.pixelSize: Theme.fontHeadline
+        padding: Theme.space2XL
         text: qsTr("Properties")
     }
 

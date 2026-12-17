@@ -332,5 +332,11 @@ private:
     QSharedPointer<QQuickItemGrabResult> m_fileClipboardGrab;
     QSharedPointer<QQuickItemGrabResult> m_prepareGrab;
     QSharedPointer<QQuickItemGrabResult> m_grab;
+    QSharedPointer<QQuickItemGrabResult> m_propertiesCapabilityGrab;
+    bool m_propertiesCapabilityChecked = false;
+    bool m_propertiesCapabilityLayoutReady = false;
+    QSharedPointer<QQuickItemGrabResult> m_propertiesToggleGrab;
+    int m_propertiesToggleStage = 0;
+    bool m_propertiesToggleChecked = false;
 };
 }

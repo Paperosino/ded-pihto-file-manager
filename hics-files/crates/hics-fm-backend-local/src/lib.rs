@@ -4,6 +4,7 @@
 mod acl;
 mod ancestry;
 mod blocking;
+mod capabilities;
 mod copy;
 mod handle;
 pub use copy::batch_directory;
@@ -13,6 +14,7 @@ mod directory_metadata;
 mod hardlink;
 mod inspection;
 mod metadata;
+pub use capabilities::{CapabilityInspection, CapabilitySet};
 pub mod volume;
 pub use inspection::{FileInspection, FileRegion, inspect_file};
 mod mkdir;

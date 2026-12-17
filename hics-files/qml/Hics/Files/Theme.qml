@@ -60,6 +60,8 @@ QtObject {
     readonly property real menuTextPointSize: bodySmallPointSize
     readonly property int fontLarger: 15
     readonly property int fontLarge: 18
+    // Material 3 headline-small role used by modal dialog titles.
+    readonly property int fontHeadline: 24
     readonly property int fontExtraLarge: 28
 
     // --- Blob membrane -----------------------------------------------------------
@@ -76,6 +78,8 @@ QtObject {
     readonly property int radiusLarge: 16
     readonly property int radiusMedium: 12
     readonly property int radiusSmall: 8
+    // Material 3 modal-dialog container shape, shared by dialog surfaces.
+    readonly property int radiusDialog: 28
 
     function role(name, fallback) { return hicsPalette.colours[name] || fallback }
     property alias primary_paletteKeyColor: themeRoot.mPrimary_paletteKeyColor

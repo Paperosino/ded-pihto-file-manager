@@ -374,6 +374,14 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
                         str(root / "tests/properties-label.c"), "-o", str(library)], check=True)
         subprocess.run(["chattr", "+d", str(home / "file2.txt")], check=True)
         environment["LD_PRELOAD"] = str(library)
+    if os.environ.get("HICS_FM_TEST_SYNTHETIC_CAPABILITY") == "1":
+        if os.environ.get("HICS_FM_SMOKE_PROPERTIES") != "1" or os.environ.get("HICS_FM_TEST_EXTENDED_PROPERTIES") != "1":
+            raise SystemExit("Synthetic capability requires the extended properties fixture")
+        library = private / "properties-capability.so"
+        subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Wextra", "-Werror",
+                        str(root / "tests/properties-capability.c"), "-o", str(library)], check=True)
+        preload = environment.get("LD_PRELOAD")
+        environment["LD_PRELOAD"] = f"{library}:{preload}" if preload else str(library)
     if os.environ.get("HICS_FM_TEST_PROPERTIES_ERRORS") == "1":
         denied = private / "denied"
         denied.mkdir(mode=0)
@@ -867,6 +875,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         if environment.get("HICS_FM_TEST_SYNTHETIC_LABEL") == "1":
             fixture_check("fixture: returned synthetic SELinux context", 'in', result.stderr)
         print("PASS: properties show sparse runs and byte names without changing the attribute")
+    if environment.get("HICS_FM_TEST_SYNTHETIC_CAPABILITY") == "1":
+        fixture_check(environment.get("HICS_FM_SMOKE_PROPERTIES"), '==', "1")
+        fixture_check("fixture: returned synthetic file capability", 'in', result.stderr)
+        fixture_check("PASS capability badges", 'in', result.stderr)
+        fixture_check(Path(output).read_bytes()[:8], '==', b"\x89PNG\r\n\x1a\n")
+        fixture_check(Path(str(output) + ".capabilities.png").read_bytes()[:8], '==', b"\x89PNG\r\n\x1a\n")
     if large_prefix:
         assert 'PASS type-ahead prefix and match in status bar "fil" "file2.txt" 10000' in result.stderr, result.stderr[-1500:]
     if list_batches:

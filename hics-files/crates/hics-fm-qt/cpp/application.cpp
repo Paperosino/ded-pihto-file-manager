@@ -7645,6 +7645,17 @@ void SmokeProbe::check() {
         }
         if (metadata->property("busy").toBool() || !dialog->property("opened").toBool()) return;
         if (m_propertiesStage == 4) {
+            if (qEnvironmentVariableIntValue("HICS_FM_TEST_SYNTHETIC_CAPABILITY") == 1) {
+                auto* previousFlow = root->findChild<QQuickItem*>("propertiesCapabilityFlow");
+                const auto inspection = QJsonDocument::fromJson(
+                    metadata->property("inspection").toString().toUtf8()).object();
+                const auto staleCapabilities = inspection.value("capabilities");
+                if ((previousFlow && previousFlow->isVisible())
+                    || (!staleCapabilities.isNull() && !staleCapabilities.isUndefined())) {
+                    qWarning() << "capability data from the previous object survived the switch";
+                    finishSmoke(691); return;
+                }
+            }
             auto* items = root->findChild<QQuickItem*>("propertiesCountField");
             auto* tip = root->findChild<QObject*>("propertiesPermissionsTip");
             if (!tip || tip->property("text").toString() != QCoreApplication::translate("PropertiesDialog",
@@ -7731,6 +7742,18 @@ void SmokeProbe::check() {
             const auto exact = QLocale().toString(metadata->property("size").toLongLong());
             if (!sizeField || !sizeField->isVisible() || !sizeField->property("value").toString().contains(exact)) {
                 qWarning()<<"missing exact bytes"<<exact; finishSmoke(670); return;
+            }
+            if (qEnvironmentVariableIntValue("HICS_FM_TEST_SYNTHETIC_CAPABILITY") == 1) {
+                const auto inspection = QJsonDocument::fromJson(metadata->property("inspection").toString().toUtf8()).object();
+                const auto capabilities = inspection.value("capabilities").toObject();
+                auto* flow = root->findChild<QQuickItem*>("propertiesCapabilityFlow");
+                if (!flow || !flow->isVisible()
+                    || (capabilities.value("permitted").toArray().isEmpty()
+                        && capabilities.value("inheritable").toArray().isEmpty())
+                    || !capabilities.value("effective").toBool()) {
+                    qWarning() << "missing synthetic file capability in properties" << capabilities;
+                    finishSmoke(678); return;
+                }
             }
             if (qEnvironmentVariableIntValue("HICS_FM_TEST_EXTENDED_PROPERTIES") == 1) {
                 auto* dialog = root->findChild<QObject*>("propertiesDialog");
@@ -7840,6 +7863,242 @@ void SmokeProbe::check() {
                     qPrintable(perms), qPrintable(acl));
                 finishSmoke(79); return;
             }
+        }
+        if (m_propertiesStage == 1 && m_propertiesMetaChecked && !m_propertiesToggleChecked) {
+            if (m_propertiesToggleGrab)
+                return;
+            auto* timeHeader = root->findChild<QQuickItem*>("propertiesTimeSectionHeader");
+            auto* accessed = root->findChild<QQuickItem*>("propertiesAccessedField");
+            auto* propertiesScroll = root->findChild<QObject*>("propertiesScroll");
+            auto* viewport = propertiesScroll ? propertiesScroll->property("contentItem").value<QQuickItem*>() : nullptr;
+            if (!timeHeader || !accessed || !viewport || !timeHeader->isVisible() || timeHeader->width() <= 0
+                || timeHeader->height() <= 0) {
+                qWarning() << "missing accessible section header or accessed field";
+                finishSmoke(692); return;
+            }
+            auto waitForFrame = [this](int nextStage) {
+                m_propertiesToggleGrab = m_engine.rootObjects().value(0)
+                    ? qobject_cast<QQuickWindow*>(m_engine.rootObjects().value(0))->contentItem()->grabToImage()
+                    : QSharedPointer<QQuickItemGrabResult>();
+                if (!m_propertiesToggleGrab) { finishSmoke(695); return; }
+                m_propertiesToggleStage = nextStage;
+                connect(m_propertiesToggleGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+                    m_propertiesToggleGrab.clear();
+                    check();
+                });
+            };
+            auto clickHeader = [&] {
+                const auto point = timeHeader->mapToScene(QPointF(timeHeader->width() / 2, timeHeader->height() / 2));
+                QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &press);
+                QCoreApplication::sendEvent(window, &release);
+            };
+            if (m_propertiesToggleStage == 0) {
+                // A rendered frame establishes contentHeight before computing a scroll target.
+                waitForFrame(1);
+                return;
+            }
+            const auto headerTop = timeHeader->mapToItem(viewport, QPointF(0, 0)).y();
+            if (headerTop < -0.5 || headerTop + timeHeader->height() > viewport->height() + 0.5) {
+                const auto maximum = qMax(0.0, viewport->property("contentHeight").toDouble() - viewport->height());
+                const auto target = qBound(0.0, viewport->property("contentY").toDouble()
+                    + headerTop - (viewport->height() - timeHeader->height()) / 2.0, maximum);
+                viewport->setProperty("contentY", target);
+            }
+            if (m_propertiesToggleStage == 1) {
+                // Wait again: the click must hit the header at its rendered position.
+                waitForFrame(2);
+                return;
+            }
+            if (m_propertiesToggleStage == 2) {
+                clickHeader();
+                waitForFrame(3);
+                return;
+            }
+            if (m_propertiesToggleStage == 3) {
+                if (accessed->isVisible()) {
+                    qWarning() << "pointer click did not collapse the Time section" << headerTop;
+                    finishSmoke(693); return;
+                }
+                clickHeader();
+                waitForFrame(4);
+                return;
+            }
+            if (!accessed->isVisible()) {
+                qWarning() << "second pointer click did not re-expand the Time section" << headerTop;
+                finishSmoke(694); return;
+            }
+            viewport->setProperty("contentY", 0.0);
+            m_propertiesToggleChecked = true;
+        }
+        if (qEnvironmentVariableIntValue("HICS_FM_TEST_SYNTHETIC_CAPABILITY") == 1
+            && m_propertiesStage == 1 && m_propertiesMetaChecked
+            && !m_propertiesCapabilityChecked) {
+            if (m_propertiesCapabilityGrab)
+                return;
+            if (!m_propertiesCapabilityLayoutReady) {
+                // Wait for a real rendered frame before reading contentHeight/contentY:
+                // the narrow layout may not have produced its final scroll extent yet.
+                m_propertiesCapabilityGrab = window->contentItem()->grabToImage();
+                if (!m_propertiesCapabilityGrab) { finishSmoke(679); return; }
+                connect(m_propertiesCapabilityGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+                    m_propertiesCapabilityGrab.clear();
+                    m_propertiesCapabilityLayoutReady = true;
+                    check();
+                });
+                return;
+            }
+            auto* scroll = root->findChild<QObject*>("propertiesScroll");
+            auto* viewport = scroll ? scroll->property("contentItem").value<QQuickItem*>() : nullptr;
+            auto* flow = root->findChild<QQuickItem*>("propertiesCapabilityFlow");
+            if (!scroll || !viewport || !flow) { finishSmoke(679); return; }
+            const auto top = flow->mapToItem(viewport, QPointF(0, 0)).y();
+            if (top < -0.5 || top + flow->height() > viewport->height() + 0.5) {
+                const auto maximum = qMax(0.0, viewport->property("contentHeight").toDouble() - viewport->height());
+                const auto target = qBound(0.0, viewport->property("contentY").toDouble()
+                    + top + flow->height() / 2.0 - viewport->height() / 2.0, maximum);
+                viewport->setProperty("contentY", target);
+            }
+            m_propertiesCapabilityGrab = window->contentItem()->grabToImage();
+            if (!m_propertiesCapabilityGrab) { finishSmoke(680); return; }
+            connect(m_propertiesCapabilityGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+                if (!m_propertiesCapabilityGrab
+                    || !m_propertiesCapabilityGrab->saveToFile(m_output + ".capabilities.png")) {
+                    finishSmoke(681); return;
+                }
+                m_propertiesCapabilityGrab.clear();
+                auto* root = m_engine.rootObjects().value(0);
+                auto* metadata = root ? root->findChild<QObject*>("propertiesModel") : nullptr;
+                auto* scroll = root ? root->findChild<QObject*>("propertiesScroll") : nullptr;
+                auto* viewport = scroll ? scroll->property("contentItem").value<QQuickItem*>() : nullptr;
+                auto* flow = root ? root->findChild<QQuickItem*>("propertiesCapabilityFlow") : nullptr;
+                if (!root || !metadata || !viewport || !flow) { finishSmoke(682); return; }
+                // Independent oracle: these sets come from tests/properties-capability.c,
+                // not from the inspection JSON that the UI renders.
+                const auto variant = qEnvironmentVariable("HICS_FM_TEST_CAPABILITY_VARIANT", "multiple");
+                QStringList expectedPermitted;
+                QStringList expectedInheritable;
+                if (variant == QStringLiteral("short")) {
+                    expectedPermitted << QStringLiteral("cap_setuid");
+                } else if (variant == QStringLiteral("long")) {
+                    expectedPermitted << QStringLiteral("cap_checkpoint_restore");
+                } else {
+                    expectedPermitted << QStringLiteral("cap_setuid")
+                        << QStringLiteral("cap_net_bind_service") << QStringLiteral("cap_sys_admin")
+                        << QStringLiteral("cap_setfcap") << QStringLiteral("cap_checkpoint_restore");
+                    expectedInheritable << QStringLiteral("cap_dac_read_search")
+                        << QStringLiteral("cap_net_bind_service");
+                }
+                const auto templateText = QCoreApplication::translate("PropertiesDialog", "%1 — %2");
+                const auto effectiveText = QCoreApplication::translate("PropertiesDialog", "effective");
+                const auto inheritableText = QCoreApplication::translate("PropertiesDialog", "inheritable");
+                QStringList expected;
+                for (const auto& name : expectedPermitted)
+                    expected << templateText.arg(name).arg(effectiveText);
+                for (const auto& name : expectedInheritable)
+                    expected << templateText.arg(name).arg(inheritableText);
+                // The stored model must independently match the same fixture oracle.
+                const auto inspection = QJsonDocument::fromJson(
+                    metadata->property("inspection").toString().toUtf8()).object();
+                const auto capabilities = inspection.value("capabilities").toObject();
+                auto modelPermitted = capabilities.value("permitted").toArray();
+                auto modelInheritable = capabilities.value("inheritable").toArray();
+                QStringList storedPermitted;
+                QStringList storedInheritable;
+                for (const auto& name : modelPermitted) storedPermitted << name.toString();
+                for (const auto& name : modelInheritable) storedInheritable << name.toString();
+                expectedPermitted.sort();
+                expectedInheritable.sort();
+                storedPermitted.sort();
+                storedInheritable.sort();
+                if (!capabilities.value("effective").toBool()
+                    || !capabilities.value("rootId").isNull()
+                    || storedPermitted != expectedPermitted
+                    || storedInheritable != expectedInheritable) {
+                    qWarning() << "stored capability model differs from fixture oracle" << capabilities
+                        << expectedPermitted << expectedInheritable;
+                    finishSmoke(689); return;
+                }
+                QList<QQuickItem*> badges;
+                std::function<void(QQuickItem*)> collectBadges = [&](QQuickItem* item) {
+                    for (auto* child : item->childItems()) {
+                        if (child->objectName() == QStringLiteral("propertiesCapabilityBadge"))
+                            badges.append(child);
+                        collectBadges(child);
+                    }
+                };
+                collectBadges(flow);
+                if (badges.size() != expected.size()) {
+                    qWarning() << "capability badge count" << badges.size() << expected;
+                    finishSmoke(683); return;
+                }
+                QStringList actual;
+                QSet<int> rows;
+                for (int i = 0; i < badges.size(); ++i) {
+                    auto* badge = badges.at(i);
+                    const auto text = badge->property("text").toString();
+                    actual << text;
+                    if (badge->width() <= 0 || badge->height() <= 0
+                        || badge->width() > flow->width() + 0.5
+                        || (badge->property("truncated").isValid() && badge->property("truncated").toBool())) {
+                        qWarning() << "capability badge geometry or clipped text" << text
+                            << badge->width() << badge->height() << flow->width();
+                        finishSmoke(684); return;
+                    }
+                    const auto relative = badge->mapToItem(flow, QPointF(0, 0));
+                    rows.insert(qRound(relative.y()));
+                    if (relative.x() < -0.5 || relative.y() < -0.5
+                        || relative.x() + badge->width() > flow->width() + 0.5
+                        || relative.y() + badge->height() > flow->height() + 0.5) {
+                        qWarning() << "capability badge outside its flow" << text << relative
+                            << badge->width() << badge->height() << flow->width() << flow->height();
+                        finishSmoke(685); return;
+                    }
+                    const auto position = badge->mapToItem(viewport, QPointF(0, 0));
+                    const QRectF rect(position, QSizeF(badge->width(), badge->height()));
+                    if (rect.left() < -0.5 || rect.top() < -0.5
+                        || rect.right() > viewport->width() + 0.5
+                        || rect.bottom() > viewport->height() + 0.5) {
+                        qWarning() << "capability badge outside the viewport" << text << rect
+                            << viewport->width() << viewport->height();
+                        finishSmoke(686); return;
+                    }
+                    auto* accessible = QAccessible::queryAccessibleInterface(badge);
+                    if (!accessible || accessible->text(QAccessible::Name).isEmpty()) {
+                        qWarning() << "capability badge has no accessible name" << text;
+                        finishSmoke(687); return;
+                    }
+                    for (int j = 0; j < i; ++j) {
+                        auto* other = badges.at(j);
+                        const auto otherPosition = other->mapToItem(viewport, QPointF(0, 0));
+                        const QRectF otherRect(otherPosition, QSizeF(other->width(), other->height()));
+                        const auto overlap = rect.intersected(otherRect);
+                        if (overlap.width() > 0.5 && overlap.height() > 0.5) {
+                            qWarning() << "capability badges overlap" << text
+                                << other->property("text").toString();
+                            finishSmoke(688); return;
+                        }
+                    }
+                }
+                actual.sort();
+                expected.sort();
+                if (actual != expected) {
+                    qWarning() << "capability badge texts" << actual << expected;
+                    finishSmoke(689); return;
+                }
+                if (qEnvironmentVariable("HICS_FM_TEST_CAPABILITY_VARIANT", "multiple")
+                        == QStringLiteral("multiple") && rows.size() < 2) {
+                    qWarning() << "capability badges did not wrap to two or more rows" << rows;
+                    finishSmoke(690); return;
+                }
+                std::fprintf(stderr, "PASS capability badges: %d items, %lld rows fully visible\n",
+                    int(badges.size()), (long long)rows.size());
+                viewport->setProperty("contentY", 0.0);
+                m_propertiesCapabilityChecked = true;
+                check();
+            });
+            return;
         }
         if (m_propertiesStage == 2) {
             m_propertiesStage = 4;

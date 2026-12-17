@@ -4,6 +4,7 @@ ToolbarButton 1.0 ToolbarButton.qml
 MaterialIcon 1.0 MaterialIcon.qml
 MetadataTip 1.0 MetadataTip.qml
 PropertyField 1.0 PropertyField.qml
+PropertySection 1.0 PropertySection.qml
 PropertiesDialog 1.0 PropertiesDialog.qml
 FileView 1.0 FileView.qml
 EmptyState 1.0 EmptyState.qml

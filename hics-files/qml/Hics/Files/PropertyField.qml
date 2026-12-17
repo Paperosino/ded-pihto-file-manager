@@ -2,12 +2,24 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Hics.Files 1.0
+
+/// Read-only labelled value. Values are selectable and copyable but deliberately do
+/// not look like editable inputs: tonal grouping comes from the owning section card.
 ColumnLayout {
     id: field
     required property string label
     required property string value
-    spacing: 4
-    Label { text: field.label; color: Theme.mOnSurfaceVariant; textFormat: Text.PlainText }
+    spacing: Theme.spaceXS
+
+    Label {
+        Layout.fillWidth: true
+        text: field.label
+        color: Theme.mOnSurfaceVariant
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontNormal
+        textFormat: Text.PlainText
+    }
     TextArea {
         Layout.fillWidth: true
         text: field.value
@@ -17,15 +29,16 @@ ColumnLayout {
         textFormat: TextEdit.PlainText
         color: Theme.mOnSurface
         selectionColor: Theme.primaryContainer
-        selectedTextColor: Theme.mOnSurface
+        selectedTextColor: Theme.onPrimaryContainer
         font.family: Theme.fontFamily
-        padding: Theme.small
+        font.pixelSize: Theme.fontNormal
+        padding: Theme.spaceXS
         Accessible.name: field.label
         background: Rectangle {
-            color: Theme.surfaceContainer
-            radius: Theme.radiusSmall
-            border.width: parent.activeFocus ? 2 : 0
+            color: "transparent"
+            border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0
             border.color: Theme.primary
+            radius: Theme.radiusXS
         }
     }
 }

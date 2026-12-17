@@ -44,6 +44,7 @@ mod qobject {
         #[qproperty(QString, io_block_size, cxx_name = "ioBlockSize")]
         #[qproperty(QString, item_count, cxx_name = "itemCount")]
         #[qproperty(QString, file_type, cxx_name = "fileType")]
+        #[qproperty(QString, icon_symbol, cxx_name = "iconSymbol")]
         #[qproperty(QString, usage)]
         #[qproperty(bool, measuring)]
         #[qproperty(i32, kind)]
@@ -122,6 +123,7 @@ pub struct PropertiesModelRust {
     io_block_size: QString,
     item_count: QString,
     file_type: QString,
+    icon_symbol: QString,
     usage: QString,
     measuring: bool,
     measurement: CancellationToken,
@@ -218,6 +220,7 @@ impl qobject::PropertiesModel {
         self.as_mut().set_kind(0);
         self.as_mut().set_usage(QString::default());
         self.as_mut().set_file_type(QString::default());
+        self.as_mut().set_icon_symbol(QString::default());
         self.as_mut().set_mode(0);
         self.as_mut().set_special_bits(false);
         self.as_mut().set_mode_editable(false);
@@ -302,11 +305,11 @@ impl qobject::PropertiesModel {
             if cancellation.is_cancelled() {
                 return;
             }
-            let file_type = if matches!(&result, Ok(m) if m.kind == EntryKind::File) {
+            let (file_type, file_symbol) = if matches!(&result, Ok(m) if m.kind == EntryKind::File) {
                 tokio::task::spawn_blocking(move || localized_type(&parsed))
                     .await.ok().flatten().unwrap_or_default()
             } else {
-                String::new()
+                (String::new(), String::new())
             };
             let ids = result.as_ref().ok().and_then(|meta| meta.uid.zip(meta.gid));
             let extended = acl.is_some();
@@ -321,6 +324,13 @@ impl qobject::PropertiesModel {
                 match result {
                     Ok(meta) => {
                         model.as_mut().set_file_type(QString::from(&file_type));
+                        let icon_symbol = match meta.kind {
+                            EntryKind::Directory => "folder",
+                            EntryKind::Symlink => "link",
+                            EntryKind::File => file_symbol.as_str(),
+                            _ => "draft",
+                        };
+                        model.as_mut().set_icon_symbol(QString::from(icon_symbol));
                         model.as_mut().set_cloud_folder(cloud_folder);
                         model.as_mut().set_size(QString::from(
                             &meta.size.filter(|_| !cloud_folder).map(|n| n.to_string()).unwrap_or_default(),
@@ -723,11 +733,13 @@ fn lookup_acl_id(group: bool, id: u32) -> Option<String> {
     if group { lookup_group(id) } else { lookup_user(id) }
 }
 
-fn localized_type(uri: &Uri) -> Option<String> {
+fn localized_type(uri: &Uri) -> Option<(String, String)> {
     let bytes = uri.local_bytes().rsplit(|b| *b == b'/').next()?;
     let name = hics_fm_core::EntryName::new(bytes.to_vec()).ok()?;
     let mime = hics_fm_core::MimeCache::shared()?.lookup(&name.display_one_line())?;
-    Some(crate::model::qobject::hics_mime_description(&QString::from(&mime)).to_string())
+    let description =
+        crate::model::qobject::hics_mime_description(&QString::from(&mime)).to_string();
+    Some((description, hics_fm_core::symbol_for(&mime, false).to_owned()))
 }
 
 fn principal_text(
@@ -876,6 +888,31 @@ fn read_user_fields(uri: &Uri, id: hics_fm_vfs::LocalIdentity) -> Option<serde_j
     }
     Some(own)
 }
+fn encode_capabilities(
+    inspection: &hics_fm_backend_local::CapabilityInspection,
+) -> (serde_json::Value, serde_json::Value) {
+    use hics_fm_backend_local::CapabilityInspection;
+    match inspection {
+        CapabilityInspection::Present(caps) => (
+            serde_json::json!({
+                "permitted":caps.permitted, "inheritable":caps.inheritable,
+                "effective":caps.effective, "rootId":caps.root_id
+            }),
+            serde_json::Value::Null,
+        ),
+        CapabilityInspection::Absent => (serde_json::Value::Null, serde_json::Value::Null),
+        CapabilityInspection::Unsupported => {
+            (serde_json::Value::Null, serde_json::json!("unsupported"))
+        },
+        CapabilityInspection::PermissionDenied => {
+            (serde_json::Value::Null, serde_json::json!("denied"))
+        },
+        CapabilityInspection::Unreadable => {
+            (serde_json::Value::Null, serde_json::json!("unreadable"))
+        },
+        CapabilityInspection::Invalid => (serde_json::Value::Null, serde_json::json!("invalid")),
+    }
+}
 fn encode_inspection(
     snapshot: &hics_fm_backend_local::FileInspection,
     own: Option<serde_json::Value>,
@@ -892,9 +929,12 @@ fn encode_inspection(
             })
             .collect::<Vec<_>>()
     });
+    let (capabilities, capability_issue) = encode_capabilities(&snapshot.capabilities);
     serde_json::json!({
         "attributes":names, "own":own,
         "label":snapshot.selinux.as_deref().map(escaped_attribute),
+        "capabilities":capabilities,
+        "capabilityIssue":capability_issue,
         "flags":snapshot.flags,
         "project":snapshot.project,
         "allocated":snapshot.stat.blocks.and_then(|n| n.checked_mul(512)).map(|n| n.to_string()),
@@ -903,6 +943,37 @@ fn encode_inspection(
     .to_string()
 }
 
+#[test]
+fn capability_states_retain_their_distinct_reason_in_validation_json() {
+    use hics_fm_backend_local::{CapabilityInspection, CapabilitySet};
+    let present = CapabilitySet {
+        permitted: vec!["cap_setuid"],
+        inheritable: vec!["cap_dac_read_search"],
+        effective: true,
+        root_id: Some(1000),
+    };
+    let (encoded, issue) = encode_capabilities(&CapabilityInspection::Present(present));
+    assert_eq!(encoded["permitted"], serde_json::json!(["cap_setuid"]), "permitted set");
+    assert_eq!(
+        encoded["inheritable"],
+        serde_json::json!(["cap_dac_read_search"]),
+        "inheritable set"
+    );
+    assert_eq!(encoded["effective"], serde_json::json!(true), "effective flag");
+    assert_eq!(encoded["rootId"], serde_json::json!(1000), "root id");
+    assert!(issue.is_null(), "present capabilities must not carry an issue");
+    for (state, expected) in [
+        (CapabilityInspection::Absent, serde_json::Value::Null),
+        (CapabilityInspection::Unsupported, serde_json::json!("unsupported")),
+        (CapabilityInspection::PermissionDenied, serde_json::json!("denied")),
+        (CapabilityInspection::Unreadable, serde_json::json!("unreadable")),
+        (CapabilityInspection::Invalid, serde_json::json!("invalid")),
+    ] {
+        let (encoded, issue) = encode_capabilities(&state);
+        assert!(encoded.is_null(), "capability payload must stay empty for {state:?}");
+        assert_eq!(issue, expected, "issue category for {state:?}");
+    }
+}
 #[test]
 fn xattr_names_escape_control_bytes_and_distinguish_literal_backslashes() {
     assert_eq!(escaped_attribute(b"user.\xff"), r"user.\xFF");

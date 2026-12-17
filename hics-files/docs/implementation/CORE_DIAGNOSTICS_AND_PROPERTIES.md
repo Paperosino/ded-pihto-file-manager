@@ -29,13 +29,104 @@ ctime и размер. При изменении размера или ctime д�
 При замене объекта результат отклоняется. Это проверка наблюдаемой согласованности,
 без блокировки записи и без гарантии атомарного снимка файловой системы.
 
-Показаны только имена произвольных xattr. Отдельно читаются ACL и контекст SELinux.
-Список ограничен первыми 200 именами с явным остатком. Невалидные байты, управляющие
-символы и обратные косые черты различимы. Копирование передаёт исходные байты.
-Карта показывает диапазоны SEEK_DATA и SEEK_HOLE, которые сообщает ФС.
+Показаны только имена произвольных xattr. Отдельно читаются ACL, контекст SELinux и
+`security.capability` (REQ-META-021): V1/V2/V3, permitted/inheritable, effective flag
+и root id для V3. Чтение возвращает типизированный `CapabilityInspection`: отсутствие
+атрибута, отказ доступа, неподдерживаемая ФС, иная ошибка чтения, повреждённое/неизвестное
+значение и валидный набор различимы и не сводятся к одному `None`. Неизвестная ревизия,
+лишние биты, усечённое значение или неизвестные flags не превращаются в частичный набор.
+В свойствах capabilities отображаются бейджами с подписями effective/inheritable; root id
+показывается отдельной строкой. Если атрибут не удалось прочитать, интерфейс явно
+сообщает причину, а не изображает отсутствие возможностей. Это чтение, а не редактор
+capabilities и не проверка прав на их установку. Известные имена — стабильные Linux
+`cap_*` до `cap_checkpoint_restore`.
+
+Список xattr ограничен первыми 200 именами с явным остатком. Невалидные байты,
+управляющие символы и обратные косые черты различимы. Копирование передаёт исходные
+байты. Карта показывает диапазоны SEEK_DATA и SEEK_HOLE, которые сообщает ФС.
 При неподдерживаемой операции или более чем 512 диапазонах карта скрыта целиком.
 Занятое место рассчитывается независимо по блокам по 512 байт. Для reflink
 это число нельзя использовать как оценку освобождаемого места.
+
+### Секционированный диалог свойств
+
+Диалог разделён на `PropertySection`-карточки: «Обзор», «Время», «Безопасность»,
+«Хранение» и «Дополнительно». «Обзор» — постоянная шапка объекта с иконкой MIME,
+именем, типом, путём, размером и элементами; остальные секции имеют заголовок-кнопку с
+`expand_more`/`expand_less`, доступным описанием «развёрнуто/свёрнуто» и состоянием,
+которое не теряется при обновлении того же объекта. Технические детали (xattr, project
+id, device, block size, hex имени) отделены от безопасности и хранения. Пользовательские
+теги/оценки/комментарий остаются в обзоре; локальное предупреждение не прячется в
+свёрнутой секции.
+
+Карточки используют `surfaceContainerLow`, `outlineVariant` и `radiusLarge`; модальная
+поверхность — новые токены `radiusDialog` (28) и `fontHeadline` (24), обычные отступы —
+`Theme.space*`, размеры строк — `Theme.rowHeights`. В `PropertiesDialog.qml`,
+`PropertySection.qml` и `PropertyField.qml` больше нет прежних жёстко заданных
+`padding: 24`, `radius: 28` и `font.pixelSize: 24`. Читаемые значения «Свойства»
+оформлены как `PropertyField` без залитой формы, но остаются выделяемыми и копируемыми;
+настоящие редакторы (восьмеричное поле, сетка прав) сохраняют явную поверхность ввода.
+Для восьмеричного поля задан `placeholderTextColor: Theme.mOnSurfaceVariant`, иначе
+системный placeholder был нечитаем на тёмной теме.
+
+Заголовки секций выровнены по левому краю через новый `ToolbarButton.textAlignment`
+(значение по умолчанию для остальных кнопок не изменено). Индикатор «Показать/скрыть
+расположение данных» использует `expand_more`/`expand_less`, а действие измерения —
+`calculate`/`close.`
+
+Capabilities в синтетическом GUI-прогоне заданы байтами
+`tests/properties-capability.c`; ожидаемые permitted/inheritable/effective наборы в
+`application.cpp` объявлены независимо от JSON модели. Проверяются точные имена,
+локальные подписи состояний, число бейджей, перенос на несколько строк в узком окне,
+полное попадание в viewport, отсутствие обрезки и пересечений, доступное имя через
+`QAccessible`. Реальный backend-тест сверяет тот же набор с независимым выводом
+`getcap` и с закреплённой идентичностью файла, а не только с именами путей.
+Отрицательный юнит-тест с пропущенным старшим битом (`cap_checkpoint_restore`) падает,
+поэтому потеря бита выше 31 не может остаться незамеченной.
+
+#### Воспроизведение
+
+```bash
+cargo test --locked --offline -p hics-fm-backend-local --lib capabilities
+cargo test --locked --offline -p hics-fm-backend-local --test inspection_capabilities
+cargo test --locked --offline -p hics-fm-backend-local --test copy_metadata
+cargo test --locked --offline -p hics-fm-qt properties::
+cargo build --locked --offline -p hics-fm-app
+```
+
+Для кадров свойства открываются настоящим окном через `scripts/gui-smoke.py`; ниже
+`binary` — собранный `hics-fm-app`, `out` — принадлежащий проходу дисковой каталог.
+Синтетические capabilities включаются только в дочернем процессе через
+`LD_PRELOAD`; объект без маркера `user.test-\xFF` остаётся контрольным и после перехода
+к папке не показывает ни данных, ни старого бейджа.
+
+```bash
+HICS_FM_SMOKE_PROPERTIES=1 HICS_FM_SMOKE_PROPERTIES_EXACT=1 \
+  HICS_FM_TEST_EXTENDED_PROPERTIES=1 HICS_FM_TEST_SYNTHETIC_CAPABILITY=1 \
+  python3 -B scripts/gui-smoke.py --binary "$binary" --output "$out/multiple.png"
+HICS_FM_TEST_CAPABILITY_VARIANT=short ...   # один короткий cap_setuid
+HICS_FM_TEST_CAPABILITY_VARIANT=long ...    # один cap_checkpoint_restore
+HICS_FM_SMOKE_NARROW=1 HICS_FM_REDUCED_MOTION=1 ...   # 640×480
+HICS_FM_FORCE_RTL=1 ...                     # RTL
+HICS_FM_PSEUDOLOCALE="$PWD/i18n/hics-files_qps-ploc.qm" ...
+```
+
+Проход 17.12.2026 (сборка `hics-fm-app` SHA-256
+`0869c854bc955ad4497d7c00a46568d59a0d26242d6b09975962c51a130fc169`, debug,
+`CARGO_TARGET_DIR=/var/tmp/dpfm/target-base`) прошёл `multiple-ru` (5 строк),
+`multiple-en` (4), `narrow-ru` (5), `short-ru` (1), `long-ru` (1), `rtl-ru` (5) и
+псевдолокаль (7 строк). Просмотрены `multiple-ru.png`, `multiple-ru.png.capabilities.png`,
+`narrow-ru.png.usage.png`, `permissions.png` и `props-ploc-final-223605/ploc.png.capabilities.png`:
+подписи и значения читаемы, бейджи не обрезаны и не наезжают друг на друга, заголовки
+секций выровнены, закрывающая кнопка и фокусная рамка видны. Отдельно проверены
+ACL-проба, права, MIME, RAW_RENAME и GALLERY после изменения общих компонентов.
+
+Отрицательная сторона: в этом проходе не снят отдельный кадр для `denied`/`invalid`/
+`unsupported` capabilityIssue; их категории и JSON-мэппинг покрыты Rust-тестами, а
+сообщения в QML переведены. Реальный AT-SPI-скринридер, светлая палитра, увеличенный
+масштаб и физический Wayland-композитор для этого диалога не проверялись. Сворачивание
+и повторное раскрытие Time-секции проверены настоящими кликами мыши с ожиданием
+отрисованного кадра в обычном и узком окнах; кадр свёрнутого состояния не сохранён.
 
 ### Повторная проверка
 
@@ -45,7 +136,9 @@ ctime и размер. При изменении размера или ctime д�
 В отсутствие тестовой библиотеки на стенде fgetxattr вернул ENODATA.
 
 ```bash
+cargo test --locked --offline -p hics-fm-backend-local --lib capabilities
 cargo test --locked --offline -p hics-fm-backend-local --lib inspection
+cargo test --locked --offline -p hics-fm-backend-local --test inspection_capabilities
 cargo test --locked --offline -p hics-fm-backend-local --test copy_metadata
 cargo test --locked --offline -p hics-fm-vfs --test contracts
 cargo build --locked --offline -p hics-fm-app
@@ -63,7 +156,10 @@ cargo build --locked --offline -p hics-fm-app
 ```
 
 На кадрах `*.details.png` проверить подписи, читаемость имён, флаги, доступность
-кнопки закрытия и различие между размером данных и занятыми блоками.
+кнопки закрытия и различие между размером данных и занятыми блоками. Capability-бейджи
+и секционированный диалог приняты по матрице выше; реальный backend-тест отдельно
+сверяет атрибут с `getcap` и закреплённой идентичностью. Старая SELinux-проба остаётся
+синтетической и не доказывает реальную метку на стенде.
 
 ## Прогретые измерения T7
 
