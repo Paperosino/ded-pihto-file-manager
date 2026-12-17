@@ -1,0 +1,39 @@
+{
+ "id": "REQ-META-055",
+ "version": 1,
+ "spec": "| REQ-META-055 | Установка ACL MUST идти через `setxattr` только после валидации в `PosixAcl::encode`; сырые байты из UI запрещены. | MUST | code review |",
+ "build": "1c368b8 + ACL editor worktree; hics-fm-app ce362c2f2cb40583; /var/tmp/dpfm disk fixtures",
+ "review": "The UI sends JSON entries; QML has no raw xattr path; PropertiesModel parses AclEntry; LocalBackend validates/encodes in PosixAcl before fsetxattr. Unit/integration tests cover invalid shapes and the foreign-owner syscall.",
+ "criteria": [
+  {
+   "condition": "UI передаёт структурированные записи, не сырые байты",
+   "route": "AclEditorDialog JSON.stringify(entries) -> PropertiesModel.parse_acl_entries -> engine Mutation::Acl",
+   "check": "code review and qml/action route; real GUI apply",
+   "expected": "entries with tag/id/permissions; no xattr bytes in QML or C++ bridge",
+   "observed": "PASS: QML sends JSON array; Rust parses tag/id/permissions into AclEntry; no raw bytes cross UI",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "PosixAcl::encode валидирует до syscall",
+   "route": "hics-fm-backend-local acl_edit.rs PosixAcl::validate/encode; sys/acl_wire",
+   "check": "cargo test -p hics-fm-backend-local --test acl_codec validation_rejects_duplicate_missing_and_misordered_entries",
+   "expected": "missing base, named without mask, duplicates, wrong ids/order rejected",
+   "observed": "PASS: all invalid shapes are rejected before the attribute write",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "setxattr только после валидации",
+   "route": "acl_edit::set_checked calls PosixAcl::new(entries).encode() then sys::access::set_attribute; engine/journal path",
+   "check": "code inspection and real GUI/engine apply; permission/unsupported backend tests",
+   "expected": "no raw metadata syscall before encode/validate; default empty removal is explicit",
+   "observed": "PASS: structured entries are validated/encoded first; real apply and error paths exercised; default empty uses explicit fremovexattr",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  }
+ ]
+}

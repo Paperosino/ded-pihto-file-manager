@@ -332,6 +332,11 @@ private:
     QSharedPointer<QQuickItemGrabResult> m_fileClipboardGrab;
     QSharedPointer<QQuickItemGrabResult> m_prepareGrab;
     QSharedPointer<QQuickItemGrabResult> m_grab;
+    QSharedPointer<QQuickItemGrabResult> m_aclEditorGrab;
+    int m_aclEditorStage = 0;
+    bool m_aclEditorDone = false;
+    int m_aclDefaultStage = 0;
+    bool m_aclDefaultDone = false;
     QSharedPointer<QQuickItemGrabResult> m_propertiesCapabilityGrab;
     bool m_propertiesCapabilityChecked = false;
     bool m_propertiesCapabilityLayoutReady = false;

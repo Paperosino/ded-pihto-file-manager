@@ -2,6 +2,7 @@
 #![deny(rustdoc::broken_intra_doc_links)]
 
 mod acl;
+mod acl_edit;
 mod ancestry;
 mod blocking;
 mod capabilities;
@@ -14,6 +15,7 @@ mod directory_metadata;
 mod hardlink;
 mod inspection;
 mod metadata;
+pub use acl_edit::PosixAcl;
 pub use capabilities::{CapabilityInspection, CapabilitySet};
 pub mod volume;
 pub use inspection::{FileInspection, FileRegion, inspect_file};
@@ -84,6 +86,17 @@ impl VfsBackend for LocalBackend {
             keep_special,
             context,
         ))
+    }
+    fn set_acl_checked(
+        &self,
+        uri: &Uri,
+        expected: hics_fm_vfs::LocalIdentity,
+        kind: hics_fm_vfs::AclKind,
+        previous: Vec<hics_fm_vfs::AclEntry>,
+        entries: Vec<hics_fm_vfs::AclEntry>,
+        context: OpContext,
+    ) -> hics_fm_vfs::AclRequest {
+        Box::pin(acl_edit::set_acl_checked(uri.clone(), expected, kind, previous, entries, context))
     }
     fn open_read(&self, uri: &Uri, cx: OpContext) -> hics_fm_vfs::OpenRequest {
         handle::open(uri.clone(), cx)

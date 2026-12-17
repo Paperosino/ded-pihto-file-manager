@@ -1332,6 +1332,14 @@ pub(crate) mod codes {
     pub(crate) const PERMISSIONS_CHANGED: &str = "permissions_changed";
     // REQ-META-005: the kernel itself dropped a special bit the change asked to keep.
     pub(crate) const PERMISSIONS_SPECIAL_CLEARED: &str = "permissions_special_cleared";
+    // ACL editor failures, named by their actual cause.
+    pub(crate) const ACL_INVALID: &str = "acl_invalid";
+    pub(crate) const ACL_UNSUPPORTED: &str = "acl_unsupported";
+    pub(crate) const ACL_PERMISSION: &str = "acl_permission";
+    pub(crate) const ACL_CHANGED: &str = "acl_changed";
+    pub(crate) const ACL_READ_ONLY: &str = "acl_read_only";
+    pub(crate) const ACL_REFUSED: &str = "acl_refused";
+    pub(crate) const ACL_UNAVAILABLE: &str = "acl_unavailable";
 }
 
 /// Localized text for a message code, with optional positional parameters.

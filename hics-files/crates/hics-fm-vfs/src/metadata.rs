@@ -15,6 +15,15 @@ pub struct AclEntry {
     pub permissions: u16,
 }
 
+/// Which POSIX ACL an edit addresses.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AclKind {
+    /// The access ACL (`system.posix_acl_access`).
+    Access,
+    /// The default ACL of a directory (`system.posix_acl_default`).
+    Default,
+}
+
 /// The result of asking a backend whether an object carries an extended ACL (REQ-META-118).
 ///
 /// The entries are kept so the properties panel can show what the `+` stands for, and so a

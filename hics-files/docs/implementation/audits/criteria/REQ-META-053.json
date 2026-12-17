@@ -1,0 +1,39 @@
+{
+ "id": "REQ-META-053",
+ "version": 1,
+ "spec": "| REQ-META-053 | Редактор ACL MUST сохранять порядок записей и MUST NOT «нормализовать» ACL, отбрасывая маску. | MUST | round-trip тест: `parse(encode(x)) == x` на 50 реальных ACL |",
+ "build": "1c368b8 + ACL editor worktree; hics-fm-app ce362c2f2cb40583; /var/tmp/dpfm disk fixtures",
+ "review": "Real kernel/libacl ACLs through a raw xattr round-trip and a structured editor. The test writes 50 distinct ACLs with libacl and requires byte equality; addition preserves existing order and mask.",
+ "criteria": [
+  {
+   "condition": "parse(encode(x)) == x на 50 реальных ACL",
+   "route": "PosixAcl::parse/encode; sys/acl_wire::decode; tests/acl_codec.rs",
+   "check": "cargo test -p hics-fm-backend-local --test acl_codec fifty_real_acl_round_trips_preserve_order_and_mask",
+   "expected": "50 distinct libacl-written xattrs byte-identical after parse/encode",
+   "observed": "PASS: test asserts checked == 50 and raw bytes equality with named users, group, mask and base entries",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Порядок записей сохраняется при редактировании",
+   "route": "AclEditorDialog load/toggle clone; insertRanked preserves existing sequence; backend encoder preserves input",
+   "check": "real GUI add/remove and toggle; 50 ACL round-trip; code inspection of insertRanked",
+   "expected": "existing entry order not sorted or normalized away",
+   "observed": "PASS: editor loads stored order and insertion only places new entries after same tag; real add/remove tests pass",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Маска не отбрасывается",
+   "route": "AclEditorDialog mask row; PosixAcl validation requires mask for named entries; backend preserves mask",
+   "check": "real default/access GUI frames and getfacl; integration invalid test named-without-mask",
+   "expected": "mask visible, editable, required and present in disk bytes",
+   "observed": "PASS: frames show mask; named entries require mask; ACL bytes contain mask after round-trip",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  }
+ ]
+}

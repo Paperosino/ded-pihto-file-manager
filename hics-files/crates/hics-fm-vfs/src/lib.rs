@@ -38,7 +38,7 @@ mod directory_metadata;
 pub use directory_metadata::{DirectoryMetadataOptions, DirectoryMetadataReceipt};
 mod metadata;
 pub use metadata::{
-    AclEntry, AclSnapshot, Follow, PermissionChange, StatSync, StatxLike, Timestamp,
+    AclEntry, AclKind, AclSnapshot, Follow, PermissionChange, StatSync, StatxLike, Timestamp,
 };
 
 /// A filesystem observation, not a reservation or a quota guarantee.
@@ -858,6 +858,26 @@ pub trait VfsBackend: Send + Sync + 'static {
         context: OpContext,
     ) -> Result<DirStream, VfsError>;
 
+    /// Replace one POSIX ACL after checking the captured previous entries.
+    ///
+    /// The request carries structured entries, never raw xattr bytes. The backend
+    /// validates order, ids and mask before the attribute syscall, verifies the current
+    /// ACL still equals `previous`, and re-reads the result from the same descriptor.
+    fn set_acl_checked(
+        &self,
+        _uri: &Uri,
+        _expected: LocalIdentity,
+        _kind: AclKind,
+        _previous: Vec<AclEntry>,
+        _entries: Vec<AclEntry>,
+        context: OpContext,
+    ) -> AclRequest {
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "set_acl_checked", scheme: "unknown" })
+        })
+    }
+
     /// Change an object's permission bits through a descriptor it holds (REQ-META-046).
     ///
     /// `mode` carries the nine `rwx` bits; `keep_special_bits` decides whether the set-uid,
@@ -946,6 +966,9 @@ pub struct TrashEntry {
     /// delete that newer entry's description and orphan its object.
     pub info_identity: (u64, u64),
 }
+
+/// Verified ACL after a descriptor-anchored ACL edit.
+pub type AclRequest = Pin<Box<dyn Future<Output = Result<AclSnapshot, VfsError>> + Send>>;
 
 /// Verified mode and refreshed ACL on the same descriptor.
 pub type PermissionRequest =

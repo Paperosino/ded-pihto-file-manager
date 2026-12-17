@@ -2128,6 +2128,22 @@
             <translation>Возможности файла</translation>
         </message>
         <message>
+            <source>Default ACL</source>
+            <translation>ACL по умолчанию</translation>
+        </message>
+        <message>
+            <source>No default ACL is set for this folder.</source>
+            <translation>Для этой папки ACL по умолчанию не задан.</translation>
+        </message>
+        <message>
+            <source>Edit ACL…</source>
+            <translation>Изменить ACL…</translation>
+        </message>
+        <message>
+            <source>ACL editing is not available for this object.</source>
+            <translation>Редактирование ACL для этого объекта недоступно.</translation>
+        </message>
+        <message>
             <source>File capabilities are not supported by this filesystem.</source>
             <translation>Файловая система не поддерживает возможности файла.</translation>
         </message>
@@ -3098,6 +3114,34 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>The report exceeds 64 MiB. The previous file is unchanged.</source>
             <translation>Отчёт превышает лимит 64 МиБ; предыдущий файл не изменён.</translation>
+        </message>
+        <message>
+            <source>The ACL is invalid. Keep one owner, group and other entry; named entries require a mask; duplicate entries and unknown ids are not allowed.</source>
+            <translation>ACL некорректен. Должны быть ровно одна запись владельца, группы и остальных; именованные записи требуют маски; дубликаты и неизвестные идентификаторы недопустимы.</translation>
+        </message>
+        <message>
+            <source>This filesystem does not support ACLs.</source>
+            <translation>Эта файловая система не поддерживает ACL.</translation>
+        </message>
+        <message>
+            <source>You do not have permission to change this ACL. Ask the owner or an administrator.</source>
+            <translation>У вас нет прав на изменение этого ACL. Обратитесь к владельцу или администратору.</translation>
+        </message>
+        <message>
+            <source>The ACL or the object changed while the editor was open. Reopen Properties and try again.</source>
+            <translation>ACL или объект изменились во время редактирования. Откройте свойства заново и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>The volume is mounted read-only, so its ACL cannot be changed.</source>
+            <translation>Том смонтирован только для чтения, поэтому ACL изменить нельзя.</translation>
+        </message>
+        <message>
+            <source>The filesystem refused the ACL change.</source>
+            <translation>Файловая система отклонила изменение ACL.</translation>
+        </message>
+        <message>
+            <source>ACL editing is not available for this object.</source>
+            <translation>Редактирование ACL для этого объекта недоступно.</translation>
         </message>
         <message>
             <source>This name is reserved by the file system.</source>
@@ -5715,6 +5759,191 @@ Details: %2</source>
         <message>
             <source>Collapsed</source>
             <translation>Свёрнуто</translation>
+        </message>
+    </context>
+    <context>
+        <name>AclEditorDialog</name>
+        <message>
+            <source>Edit ACL</source>
+            <translation>Изменить ACL</translation>
+        </message>
+        <message>
+            <source>Owner</source>
+            <translation>Владелец</translation>
+        </message>
+        <message>
+            <source>Group</source>
+            <translation>Группа</translation>
+        </message>
+        <message>
+            <source>Mask</source>
+            <translation>Маска</translation>
+        </message>
+        <message>
+            <source>Other</source>
+            <translation>Остальные</translation>
+        </message>
+        <message>
+            <source>User: %1 (%2)</source>
+            <extracomment>%1 is the resolved user name, %2 is the numeric user ID.</extracomment>
+            <translation>Пользователь: %1 (%2)</translation>
+        </message>
+        <message>
+            <source>User: %1</source>
+            <extracomment>%1 is the numeric user ID.</extracomment>
+            <translation>Пользователь: %1</translation>
+        </message>
+        <message>
+            <source>Group: %1 (%2)</source>
+            <extracomment>%1 is the resolved group name, %2 is the numeric group ID.</extracomment>
+            <translation>Группа: %1 (%2)</translation>
+        </message>
+        <message>
+            <source>Group: %1</source>
+            <extracomment>%1 is the numeric group ID.</extracomment>
+            <translation>Группа: %1</translation>
+        </message>
+        <message>
+            <source>Unknown</source>
+            <translation>Неизвестно</translation>
+        </message>
+        <message>
+            <source>Enter a numeric user or group ID.</source>
+            <translation>Введите числовой идентификатор пользователя или группы.</translation>
+        </message>
+        <message>
+            <source>The user or group ID is out of range.</source>
+            <translation>Идентификатор пользователя или группы вне допустимого диапазона.</translation>
+        </message>
+        <message>
+            <source>This entry already exists.</source>
+            <translation>Такая запись уже существует.</translation>
+        </message>
+        <message>
+            <source>Named entries require the mask.</source>
+            <translation>Именованные записи требуют маски.</translation>
+        </message>
+        <message>
+            <source>Access</source>
+            <translation>Доступ</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>По умолчанию</translation>
+        </message>
+        <message>
+            <source>Applies only to newly created items.</source>
+            <translation>Применяется только к новым элементам.</translation>
+        </message>
+        <message>
+            <source>ACL editing is not available for this object.</source>
+            <translation>Редактирование ACL для этого объекта недоступно.</translation>
+        </message>
+        <message>
+            <source>No default ACL is set for this folder.</source>
+            <translation>Для этой папки ACL по умолчанию не задан.</translation>
+        </message>
+        <message>
+            <source>Create default ACL</source>
+            <translation>Создать ACL по умолчанию</translation>
+        </message>
+        <message>
+            <source>Permissions are applied through the mask. Named entries require a mask.</source>
+            <translation>Права применяются через маску. Именованные записи требуют маски.</translation>
+        </message>
+        <message>
+            <source>Entry</source>
+            <translation>Запись</translation>
+        </message>
+        <message>
+            <source>R</source>
+            <translation>Ч</translation>
+        </message>
+        <message>
+            <source>Read</source>
+            <translation>Чтение</translation>
+        </message>
+        <message>
+            <source>W</source>
+            <translation>З</translation>
+        </message>
+        <message>
+            <source>Write</source>
+            <translation>Запись</translation>
+        </message>
+        <message>
+            <source>X</source>
+            <translation>И</translation>
+        </message>
+        <message>
+            <source>Execute</source>
+            <translation>Исполнение</translation>
+        </message>
+        <message>
+            <source>Effective</source>
+            <translation>Эффективные</translation>
+        </message>
+        <message>
+            <source>read</source>
+            <translation>чтение</translation>
+        </message>
+        <message>
+            <source>write</source>
+            <translation>запись</translation>
+        </message>
+        <message>
+            <source>execute</source>
+            <translation>исполнение</translation>
+        </message>
+        <message>
+            <source>Effective permissions: %1</source>
+            <extracomment>%1 is the effective permissions in rwx form.</extracomment>
+            <translation>Эффективные права: %1</translation>
+        </message>
+        <message>
+            <source>Remove</source>
+            <translation>Удалить</translation>
+        </message>
+        <message>
+            <source>Remove %1</source>
+            <extracomment>%1 is the ACL row label, such as a user or group.</extracomment>
+            <translation>Удалить %1</translation>
+        </message>
+        <message>
+            <source>Add named entry (numeric UID/GID)</source>
+            <translation>Добавить именованную запись (числовой UID/GID)</translation>
+        </message>
+        <message>
+            <source>ID</source>
+            <translation>ID</translation>
+        </message>
+        <message>
+            <source>Numeric user or group ID</source>
+            <translation>Числовой идентификатор пользователя или группы</translation>
+        </message>
+        <message>
+            <source>Add user</source>
+            <translation>Добавить пользователя</translation>
+        </message>
+        <message>
+            <source>Add group</source>
+            <translation>Добавить группу</translation>
+        </message>
+        <message>
+            <source>Remove default ACL</source>
+            <translation>Удалить ACL по умолчанию</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Applying…</source>
+            <translation>Применение…</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Применить</translation>
         </message>
     </context>
 </TS>

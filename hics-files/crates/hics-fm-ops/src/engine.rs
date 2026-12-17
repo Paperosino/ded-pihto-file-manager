@@ -47,6 +47,19 @@ pub enum Mutation {
         /// Retain the previous special bits.
         keep_special: bool,
     },
+    /// Replace one access or default POSIX ACL after checking its prior entries.
+    Acl {
+        /// Object selected by the properties dialog.
+        source: Uri,
+        /// Identity captured before the dialog edits.
+        expected: hics_fm_vfs::LocalIdentity,
+        /// Access ACL or directory default ACL.
+        kind: hics_fm_vfs::AclKind,
+        /// Entries observed when the editor opened.
+        previous: Vec<hics_fm_vfs::AclEntry>,
+        /// Structured replacement entries; never raw xattr bytes.
+        entries: Vec<hics_fm_vfs::AclEntry>,
+    },
     /// Trash a verified object without preselecting a payload name.
     Trash {
         /// Object selected by the user.
@@ -156,6 +169,8 @@ pub enum Mutation {
 pub struct Receipt {
     /// Applied mode and optional extended ACL after chmod.
     pub permissions: Option<(hics_fm_vfs::PermissionChange, Option<hics_fm_vfs::AclSnapshot>)>,
+    /// Verified ACL after an ACL-only edit, absent for other operations.
+    pub acl: Option<hics_fm_vfs::AclSnapshot>,
     /// Durable operation ID.
     pub op: OpId,
     /// Actual destination.
@@ -477,6 +492,9 @@ impl OperationEngine {
             Mutation::Permissions { source, .. } => {
                 (Some(source.clone()), source.clone(), MutationKind::Permissions)
             },
+            Mutation::Acl { source, .. } => {
+                (Some(source.clone()), source.clone(), MutationKind::Acl)
+            },
             Mutation::PurgeTrash { entry, .. } => {
                 let uri =
                     Uri::from_absolute_bytes(entry.object_path.as_os_str().as_encoded_bytes())
@@ -733,6 +751,7 @@ impl OperationEngine {
                             MutationKind::DirectoryMetadata
                                 | MutationKind::DeletePermanent
                                 | MutationKind::Permissions
+                                | MutationKind::Acl
                         ))
                         .then_some(begin_target),
                         tmp: None,
@@ -763,6 +782,7 @@ impl OperationEngine {
         let mut linked_file = None;
         let mut applied_metadata = None;
         let mut permissions = None;
+        let mut acl = None;
         let mut trash_anchors = None;
         let mut copied_symlink = None;
         let result = if self.0.paused.load(Ordering::Acquire) {
@@ -882,6 +902,22 @@ impl OperationEngine {
                     .await
                     .map(|p| {
                         permissions = Some(p);
+                        None
+                    }),
+                Mutation::Acl { source, expected, kind, previous, entries } => self
+                    .0
+                    .backend
+                    .set_acl_checked(
+                        &source,
+                        expected,
+                        kind,
+                        previous.clone(),
+                        entries.clone(),
+                        context.child(),
+                    )
+                    .await
+                    .map(|value| {
+                        acl = Some(value);
                         None
                     }),
                 Mutation::PurgeTrash { entry, .. } => match expected_source {
@@ -1091,7 +1127,8 @@ impl OperationEngine {
             after.as_ref().ok().copied().filter(|_| kind != MutationKind::DeletePermanent);
         let changed_identity = before.is_some()
             && match kind {
-                MutationKind::Permissions
+                MutationKind::Acl
+                | MutationKind::Permissions
                 | MutationKind::Trash
                 | MutationKind::UserMetadata
                 | MutationKind::RestoreTrash
@@ -1132,6 +1169,7 @@ impl OperationEngine {
                             MutationKind::DirectoryMetadata
                                 | MutationKind::DeletePermanent
                                 | MutationKind::Permissions
+                                | MutationKind::Acl
                         ))
                         .then_some(logged_target),
                         tmp: None,
@@ -1182,6 +1220,7 @@ impl OperationEngine {
         match after {
             Ok(observed) if !changed_identity => Ok(Receipt {
                 permissions,
+                acl,
                 op,
                 target,
                 observed,

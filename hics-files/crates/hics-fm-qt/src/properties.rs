@@ -28,6 +28,13 @@ mod qobject {
         // REQ-META-118: the entries of an extended access ACL, one per line, empty when the
         // file has no ACL that grants anything beyond its mode.
         #[qproperty(QString, acl, cxx_name = "acl")]
+        // Structured access/default ACL entries for the editor; names are resolved for display.
+        #[qproperty(QString, acl_access, cxx_name = "aclAccess")]
+        #[qproperty(QString, acl_default, cxx_name = "aclDefault")]
+        #[qproperty(QString, acl_default_text, cxx_name = "aclDefaultText")]
+        #[qproperty(bool, acl_available, cxx_name = "aclAvailable")]
+        #[qproperty(bool, acl_saving, cxx_name = "aclSaving")]
+        #[qproperty(QString, acl_error, cxx_name = "aclError")]
         // REQ-META-013: the number of hard links, "1" for a file with a single name.
         #[qproperty(QString, links)]
         #[qproperty(QString, owner)]
@@ -66,6 +73,10 @@ mod qobject {
         fn cancel(self: Pin<&mut PropertiesModel>);
         #[qinvokable]
         fn measure(self: Pin<&mut PropertiesModel>);
+        /// Apply structured ACL entries. The UI never sends raw xattr bytes.
+        #[qinvokable]
+        #[cxx_name = "applyAcl"]
+        fn apply_acl(self: Pin<&mut PropertiesModel>, entries: &QString, default_acl: bool);
         /// Apply one bit of the nine `rwx` bits (REQ-META-005).
         #[qinvokable]
         #[cxx_name = "togglePermission"]
@@ -108,6 +119,12 @@ pub struct PropertiesModelRust {
     size: QString,
     permissions: QString,
     acl: QString,
+    acl_access: QString,
+    acl_default: QString,
+    acl_default_text: QString,
+    acl_available: bool,
+    acl_saving: bool,
+    acl_error: QString,
     links: QString,
     owner: QString,
     inspection: QString,
@@ -203,6 +220,12 @@ impl qobject::PropertiesModel {
         self.as_mut().set_size(QString::default());
         self.as_mut().set_permissions(QString::default());
         self.as_mut().set_acl(QString::default());
+        self.as_mut().set_acl_access(QString::default());
+        self.as_mut().set_acl_default(QString::default());
+        self.as_mut().set_acl_default_text(QString::default());
+        self.as_mut().set_acl_available(false);
+        self.as_mut().set_acl_saving(false);
+        self.as_mut().set_acl_error(QString::default());
         self.as_mut().set_links(QString::default());
         self.as_mut().set_owner(QString::default());
         self.as_mut().set_inspection(QString::default());
@@ -276,6 +299,8 @@ impl qobject::PropertiesModel {
             };
             let mut inspection = String::new();
             let mut acl = None;
+            let mut acl_access_entries = None;
+            let mut acl_default_entries = None;
             let identity = result.as_ref().ok()
                 .filter(|m| !cloud_folder && matches!(m.kind, EntryKind::File | EntryKind::Directory))
                 .and_then(|m| m.local_identity);
@@ -292,6 +317,8 @@ impl qobject::PropertiesModel {
                             read_user_fields(&uri,expected)
                         }).await.ok().flatten();
                         inspection = encode_inspection(&snapshot,own);
+                        acl_access_entries = snapshot.acl_access;
+                        acl_default_entries = snapshot.acl_default;
                         acl = snapshot.acl;
                         result = Ok(snapshot.stat);
                     },
@@ -316,6 +343,10 @@ impl qobject::PropertiesModel {
             let (owner, acl_display) = tokio::select! {
                 () = cancellation.cancelled() => return,
                 names = resolve_principals(ids, acl) => names,
+            };
+            let (acl_access_json, acl_default_json, acl_default_text, acl_available) = tokio::select! {
+                () = cancellation.cancelled() => return,
+                values = resolve_acl(acl_access_entries, acl_default_entries) => values,
             };
             let _ = qt.queue(move |mut model| { crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
@@ -356,6 +387,10 @@ impl qobject::PropertiesModel {
                         model.as_mut().set_acl(QString::from(
                             &acl_display,
                         ));
+                        model.as_mut().set_acl_access(QString::from(&acl_access_json));
+                        model.as_mut().set_acl_default(QString::from(&acl_default_json));
+                        model.as_mut().set_acl_default_text(QString::from(&acl_default_text));
+                        model.as_mut().set_acl_available(acl_available);
                         // REQ-META-013: the number of names the inode has. Shown for every
                         // kind because a directory's two is also a fact worth having.
                         model.as_mut().set_links(QString::from(
@@ -504,6 +539,110 @@ impl qobject::PropertiesModel {
     pub fn clear_special_bits(mut self: Pin<&mut Self>) {
         let normal = *self.mode() & 0o777;
         self.as_mut().apply_mode_internal(normal, Saving::ClearSpecial);
+    }
+
+    /// Apply the structured ACL sent by the editor. The previous entries are the ones
+    /// this dialog loaded; the backend refuses the edit if the disk changed since.
+    pub fn apply_acl(mut self: Pin<&mut Self>, entries: &QString, default_acl: bool) {
+        if *self.busy() || *self.saving() || *self.acl_saving() {
+            return;
+        }
+        if !*self.acl_available() {
+            self.as_mut().set_acl_error(message(codes::ACL_UNAVAILABLE, &[]));
+            return;
+        }
+        let kind =
+            if default_acl { hics_fm_vfs::AclKind::Default } else { hics_fm_vfs::AclKind::Access };
+        if default_acl && *self.kind() != 1 {
+            self.as_mut().set_acl_error(message(codes::ACL_INVALID, &[]));
+            return;
+        }
+        let Some(previous) = parse_acl_entries(&if default_acl {
+            self.acl_default().to_string()
+        } else {
+            self.acl_access().to_string()
+        }) else {
+            self.as_mut().set_acl_error(message(codes::ACL_INVALID, &[]));
+            return;
+        };
+        let Some(new_entries) = parse_acl_entries(&entries.to_string()) else {
+            self.as_mut().set_acl_error(message(codes::ACL_INVALID, &[]));
+            return;
+        };
+        let Some(uri) = self.rust().uri.clone() else { return };
+        let Some(expected) = self.rust().inspected_identity else { return };
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.as_mut().set_acl_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
+            return;
+        };
+        let Some(generation) = self.rust().generation.checked_add(1) else {
+            self.as_mut().set_acl_error(message(codes::ACL_INVALID, &[]));
+            return;
+        };
+        let mut context = OpContext::new(DirGeneration(generation));
+        context.deadline = Some(Instant::now() + Duration::from_secs(10));
+        self.as_mut().rust_mut().generation = generation;
+        self.as_mut().rust_mut().cancellation = context.cancellation.clone();
+        let cancellation = context.cancellation.clone();
+        let uri_text = self.requested_uri().clone();
+        let display = self.display_name().clone();
+        self.as_mut().set_acl_error(QString::default());
+        self.as_mut().set_acl_saving(true);
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let result = async {
+                let engine = crate::operations::engine().await?;
+                engine
+                    .execute(
+                        hics_fm_ops::Mutation::Acl {
+                            source: uri,
+                            expected,
+                            kind,
+                            previous,
+                            entries: new_entries,
+                        },
+                        context,
+                    )
+                    .await
+                    .map(|_| ())
+            }
+            .await;
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if cancellation.is_cancelled() || model.rust().generation != generation {
+                    return;
+                }
+                model.as_mut().set_acl_saving(false);
+                match result {
+                    Ok(()) => model.as_mut().inspect(&uri_text, &display),
+                    Err(hics_fm_ops::OperationError::Backend(error)) => {
+                        model.as_mut().set_acl_error(describe_acl_error(&error))
+                    },
+                    Err(hics_fm_ops::OperationError::Uncertain { op, detail }) => {
+                        model.as_mut().set_acl_error(message(
+                            codes::NAMESPACE_UNCERTAIN,
+                            &[&op.to_string(), &detail],
+                        ))
+                    },
+                    Err(hics_fm_ops::OperationError::RecoveryRequired) => model
+                        .as_mut()
+                        .set_acl_error(message(codes::NAMESPACE_RECOVERY_REQUIRED, &[])),
+                    Err(hics_fm_ops::OperationError::Journal(error)) => {
+                        model.as_mut().set_acl_error(message(
+                            codes::NAMESPACE_JOURNAL_FAILED,
+                            &[&error.to_string()],
+                        ))
+                    },
+                    Err(hics_fm_ops::OperationError::Busy) => {
+                        model.as_mut().set_acl_error(message(codes::ACL_REFUSED, &[]))
+                    },
+                    Err(hics_fm_ops::OperationError::Worker(_)) => {
+                        model.as_mut().set_acl_error(message(codes::ACL_REFUSED, &[]))
+                    },
+                    Err(_) => model.as_mut().set_acl_error(message(codes::ACL_REFUSED, &[])),
+                }
+            });
+        });
     }
 
     /// The one place a permission change starts, whichever control asked for it.
@@ -659,6 +798,50 @@ fn describe_read_error(error: &VfsError) -> QString {
     message(code, &[])
 }
 
+fn parse_acl_entries(text: &str) -> Option<Vec<hics_fm_vfs::AclEntry>> {
+    if text.trim().is_empty() {
+        return Some(Vec::new());
+    }
+    let value: serde_json::Value = serde_json::from_str(text).ok()?;
+    let rows = value.as_array()?;
+    let mut entries = Vec::with_capacity(rows.len());
+    for row in rows {
+        let tag = u16::try_from(row.get("tag")?.as_u64()?).ok()?;
+        if !matches!(tag, 0x01 | 0x02 | 0x04 | 0x08 | 0x10 | 0x20) {
+            return None;
+        }
+        let id = match row.get("id") {
+            None | Some(serde_json::Value::Null) => None,
+            Some(value) => Some(u32::try_from(value.as_u64()?).ok()?),
+        };
+        let permissions = u16::try_from(row.get("permissions")?.as_u64()?).ok()?;
+        if permissions > 7 {
+            return None;
+        }
+        if matches!(tag, 0x02 | 0x08) != id.is_some() {
+            return None;
+        }
+        entries.push(hics_fm_vfs::AclEntry { tag, id, permissions });
+    }
+    Some(entries)
+}
+
+fn describe_acl_error(error: &VfsError) -> QString {
+    match error {
+        VfsError::Unsupported { .. } => message(codes::ACL_UNSUPPORTED, &[]),
+        VfsError::PermissionDenied { .. } => message(codes::ACL_PERMISSION, &[]),
+        VfsError::InvalidInput(_) => message(codes::ACL_INVALID, &[]),
+        VfsError::SourceChanged { .. } | VfsError::NotFound { .. } => {
+            message(codes::ACL_CHANGED, &[])
+        },
+        VfsError::Io { source, .. } if source.raw_os_error() == Some(libc::EROFS) => {
+            message(codes::ACL_READ_ONLY, &[])
+        },
+        VfsError::Cancelled | VfsError::Timeout => message(codes::OPERATION_CANCELLED, &[]),
+        _ => message(codes::ACL_REFUSED, &[]),
+    }
+}
+
 fn describe_change_error(error: &VfsError) -> QString {
     match error {
         VfsError::PermissionDenied { .. } => message(codes::PERMISSIONS_NOT_OWNER, &[]),
@@ -682,8 +865,8 @@ fn describe_change_error(error: &VfsError) -> QString {
 /// keywords (REQ-META-118). The permissions are the entry's own, before the mask; the
 /// kernel applies the mask, so a reader who needs the effective grant sees it in the
 /// `mask::` line right below.
-fn acl_text(
-    acl: &hics_fm_vfs::AclSnapshot,
+fn acl_entries_text(
+    entries: &[hics_fm_vfs::AclEntry],
     lookup: impl Fn(bool, u32) -> Option<String>,
 ) -> String {
     let permission = |bits: u16| {
@@ -695,7 +878,7 @@ fn acl_text(
         .into_iter()
         .collect::<String>()
     };
-    acl.entries
+    entries
         .iter()
         .map(|entry| {
             let (kind, id) = match entry.tag {
@@ -714,6 +897,71 @@ fn acl_text(
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+fn acl_text(
+    acl: &hics_fm_vfs::AclSnapshot,
+    lookup: impl Fn(bool, u32) -> Option<String>,
+) -> String {
+    acl_entries_text(&acl.entries, lookup)
+}
+
+fn acl_entries_json(
+    entries: &[hics_fm_vfs::AclEntry],
+    lookup: impl Fn(bool, u32) -> Option<String>,
+) -> String {
+    let values = entries
+        .iter()
+        .map(|entry| {
+            let group = entry.tag == 0x08;
+            let name = if matches!(entry.tag, 0x02 | 0x08) {
+                entry.id.and_then(|id| lookup(group, id)).unwrap_or_default()
+            } else {
+                String::new()
+            };
+            serde_json::json!({
+                "tag": entry.tag,
+                "id": entry.id,
+                "name": name,
+                "permissions": entry.permissions,
+            })
+        })
+        .collect::<Vec<_>>();
+    serde_json::Value::Array(values).to_string()
+}
+
+async fn resolve_acl(
+    access: Option<Vec<hics_fm_vfs::AclEntry>>,
+    default: Option<Vec<hics_fm_vfs::AclEntry>>,
+) -> (String, String, String, bool) {
+    let available = access.is_some();
+    let Some(access) = access else {
+        return (String::new(), String::new(), String::new(), false);
+    };
+    let default = default.unwrap_or_default();
+    let numeric_access = access.clone();
+    let numeric_default = default.clone();
+    static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
+    if let Ok(permit) = SLOTS.try_acquire() {
+        let worker = tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            (
+                acl_entries_json(&access, lookup_acl_id),
+                acl_entries_json(&default, lookup_acl_id),
+                acl_entries_text(&default, lookup_acl_id),
+            )
+        });
+        if let Ok(Ok(values)) = tokio::time::timeout(Duration::from_secs(2), worker).await {
+            let (access_json, default_json, default_text) = values;
+            return (access_json, default_json, default_text, available);
+        }
+    }
+    (
+        acl_entries_json(&numeric_access, |_, _| None),
+        acl_entries_json(&numeric_default, |_, _| None),
+        acl_entries_text(&numeric_default, |_, _| None),
+        available,
+    )
 }
 
 /// One named ACL entry's identity: the name when NSS knows it, the number otherwise.
@@ -983,4 +1231,23 @@ fn xattr_names_escape_control_bytes_and_distinguish_literal_backslashes() {
     assert_eq!(escaped_attribute(br"user.\xFF"), r"user.\\xFF");
     assert_eq!(escaped_attribute("user.я/\n".as_bytes()), r"user.я/\n");
     assert_eq!(escaped_attribute("user.\u{202e}".as_bytes()), r"user.\u{202e}");
+}
+
+#[test]
+fn acl_error_causes_keep_their_distinct_localized_messages()
+-> Result<(), Box<dyn std::error::Error>> {
+    let uri = hics_fm_core::Uri::parse("file:///var/tmp/x")?;
+    let unsupported = VfsError::Unsupported { op: "set_acl", scheme: "file" };
+    let denied = VfsError::PermissionDenied { uri: uri.clone() };
+    let invalid = VfsError::InvalidInput("bad acl".into());
+    let changed = VfsError::SourceChanged { uri: uri.clone() };
+    let read_only =
+        VfsError::Io { source: std::io::Error::from_raw_os_error(libc::EROFS), uri: Some(uri) };
+    assert_eq!(describe_acl_error(&unsupported), message(codes::ACL_UNSUPPORTED, &[]));
+    assert_eq!(describe_acl_error(&denied), message(codes::ACL_PERMISSION, &[]));
+    assert_eq!(describe_acl_error(&invalid), message(codes::ACL_INVALID, &[]));
+    assert_eq!(describe_acl_error(&changed), message(codes::ACL_CHANGED, &[]));
+    assert_eq!(describe_acl_error(&read_only), message(codes::ACL_READ_ONLY, &[]));
+    assert_eq!(describe_acl_error(&VfsError::Cancelled), message(codes::OPERATION_CANCELLED, &[]));
+    Ok(())
 }

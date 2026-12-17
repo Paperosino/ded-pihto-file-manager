@@ -87,6 +87,8 @@ pub enum MutationKind {
     Storage,
     /// In-place mode change.
     Permissions,
+    /// In-place POSIX ACL replacement.
+    Acl,
     /// Grouped two-phase rename, valid only with the version-three streamed header.
     BatchRename,
     /// Copy literal symbolic-link bytes without following the referent.
@@ -113,7 +115,6 @@ pub enum MutationKind {
     #[serde(rename = "copy_unsafe")]
     CopyFileUnsafe,
 }
-
 pub(crate) fn storage_action(action: &str) -> bool {
     matches!(
         action,
@@ -139,7 +140,6 @@ impl MutationKind {
     pub fn is_unsafe(self) -> bool {
         matches!(self, MutationKind::CopyFileUnsafe)
     }
-
     /// The stable name used in reports (REQ-OPS-955).
     #[must_use]
     pub fn report_name(self) -> &'static str {
@@ -147,6 +147,7 @@ impl MutationKind {
             MutationKind::Trash => "trash",
             MutationKind::RestoreTrash => "restore-trash",
             MutationKind::Permissions => "permissions",
+            MutationKind::Acl => "acl",
             MutationKind::UserMetadata => "user-metadata",
             MutationKind::Storage => "storage",
             MutationKind::DeletePermanent => "delete-permanent-irreversible",
@@ -1234,10 +1235,12 @@ impl Journal {
                 {
                     return Err(JournalError::Invalid("invalid trash operation intent"));
                 }
-                if matches!(kind, MutationKind::DeletePermanent | MutationKind::UserMetadata)
-                    && (source.as_ref() != Some(target)
-                        || !observed
-                            .is_some_and(|id| id.birth.is_none_or(|(_, ns)| ns < 1_000_000_000)))
+                if matches!(
+                    kind,
+                    MutationKind::DeletePermanent | MutationKind::UserMetadata | MutationKind::Acl
+                ) && (source.as_ref() != Some(target)
+                    || !observed
+                        .is_some_and(|id| id.birth.is_none_or(|(_, ns)| ns < 1_000_000_000)))
                 {
                     return Err(JournalError::Invalid(
                         "in-place operation needs one observed leaf",

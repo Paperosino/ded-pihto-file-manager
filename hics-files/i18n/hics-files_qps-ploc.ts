@@ -2128,6 +2128,22 @@
             <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉáṕáƀíĺíţíéš·····</translation>
         </message>
         <message>
+            <source>Default ACL</source>
+            <translation>Ĥíĉš Fíĺéš: Đéƒáúĺţ ÁĈĹ···</translation>
+        </message>
+        <message>
+            <source>No default ACL is set for this folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó đéƒáúĺţ ÁĈĹ íš šéţ ƒóŕ ţĥíš ƒóĺđéŕ.·············</translation>
+        </message>
+        <message>
+            <source>Edit ACL…</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ ÁĈĹ…···</translation>
+        </message>
+        <message>
+            <source>ACL editing is not available for this object.</source>
+            <translation>Ĥíĉš Fíĺéš: ÁĈĹ éđíţíńĝ íš ńóţ áṽáíĺáƀĺé ƒóŕ ţĥíš óƀĵéĉţ.···············</translation>
+        </message>
+        <message>
             <source>File capabilities are not supported by this filesystem.</source>
             <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉáṕáƀíĺíţíéš áŕé ńóţ šúṕṕóŕţéđ ƀý ţĥíš ƒíĺéšýšţém.···················</translation>
         </message>
@@ -3098,6 +3114,34 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>The report exceeds 64 MiB. The previous file is unchanged.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéṕóŕţ éẋĉééđš 64 MíƁ. Ţĥé ṕŕéṽíóúš ƒíĺé íš úńĉĥáńĝéđ.····················</translation>
+        </message>
+        <message>
+            <source>The ACL is invalid. Keep one owner, group and other entry; named entries require a mask; duplicate entries and unknown ids are not allowed.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ÁĈĹ íš íńṽáĺíđ. Ķééṕ óńé óŵńéŕ, ĝŕóúṕ áńđ óţĥéŕ éńţŕý; ńáméđ éńţŕíéš ŕéqúíŕé á mášķ; đúṕĺíĉáţé éńţŕíéš áńđ úńķńóŵń íđš áŕé ńóţ áĺĺóŵéđ.················································</translation>
+        </message>
+        <message>
+            <source>This filesystem does not support ACLs.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ƒíĺéšýšţém đóéš ńóţ šúṕṕóŕţ ÁĈĹš.·············</translation>
+        </message>
+        <message>
+            <source>You do not have permission to change this ACL. Ask the owner or an administrator.</source>
+            <translation>Ĥíĉš Fíĺéš: Ýóú đó ńóţ ĥáṽé ṕéŕmíššíóń ţó ĉĥáńĝé ţĥíš ÁĈĹ. Ášķ ţĥé óŵńéŕ óŕ áń áđmíńíšţŕáţóŕ.····························</translation>
+        </message>
+        <message>
+            <source>The ACL or the object changed while the editor was open. Reopen Properties and try again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ÁĈĹ óŕ ţĥé óƀĵéĉţ ĉĥáńĝéđ ŵĥíĺé ţĥé éđíţóŕ ŵáš óṕéń. Ŕéóṕéń Ṕŕóṕéŕţíéš áńđ ţŕý áĝáíń.·······························</translation>
+        </message>
+        <message>
+            <source>The volume is mounted read-only, so its ACL cannot be changed.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ṽóĺúmé íš móúńţéđ ŕéáđ-óńĺý, šó íţš ÁĈĹ ĉáńńóţ ƀé ĉĥáńĝéđ.·····················</translation>
+        </message>
+        <message>
+            <source>The filesystem refused the ACL change.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ƒíĺéšýšţém ŕéƒúšéđ ţĥé ÁĈĹ ĉĥáńĝé.·············</translation>
+        </message>
+        <message>
+            <source>ACL editing is not available for this object.</source>
+            <translation>Ĥíĉš Fíĺéš: ÁĈĹ éđíţíńĝ íš ńóţ áṽáíĺáƀĺé ƒóŕ ţĥíš óƀĵéĉţ.···············</translation>
         </message>
         <message>
             <source>This name is reserved by the file system.</source>
@@ -5715,6 +5759,191 @@ Details: %2</source>
         <message>
             <source>Collapsed</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóĺĺáṕšéđ···</translation>
+        </message>
+    </context>
+    <context>
+        <name>AclEditorDialog</name>
+        <message>
+            <source>Edit ACL</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ ÁĈĹ··</translation>
+        </message>
+        <message>
+            <source>Owner</source>
+            <translation>Ĥíĉš Fíĺéš: Óŵńéŕ·</translation>
+        </message>
+        <message>
+            <source>Group</source>
+            <translation>Ĥíĉš Fíĺéš: Ĝŕóúṕ·</translation>
+        </message>
+        <message>
+            <source>Mask</source>
+            <translation>Ĥíĉš Fíĺéš: Mášķ·</translation>
+        </message>
+        <message>
+            <source>Other</source>
+            <translation>Ĥíĉš Fíĺéš: Óţĥéŕ·</translation>
+        </message>
+        <message>
+            <source>User: %1 (%2)</source>
+            <extracomment>%1 is the resolved user name, %2 is the numeric user ID.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Úšéŕ: %1 (%2)····</translation>
+        </message>
+        <message>
+            <source>User: %1</source>
+            <extracomment>%1 is the numeric user ID.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Úšéŕ: %1··</translation>
+        </message>
+        <message>
+            <source>Group: %1 (%2)</source>
+            <extracomment>%1 is the resolved group name, %2 is the numeric group ID.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĝŕóúṕ: %1 (%2)····</translation>
+        </message>
+        <message>
+            <source>Group: %1</source>
+            <extracomment>%1 is the numeric group ID.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĝŕóúṕ: %1···</translation>
+        </message>
+        <message>
+            <source>Unknown</source>
+            <translation>Ĥíĉš Fíĺéš: Úńķńóŵń··</translation>
+        </message>
+        <message>
+            <source>Enter a numeric user or group ID.</source>
+            <translation>Ĥíĉš Fíĺéš: Éńţéŕ á ńúméŕíĉ úšéŕ óŕ ĝŕóúṕ ÍĐ.···········</translation>
+        </message>
+        <message>
+            <source>The user or group ID is out of range.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé úšéŕ óŕ ĝŕóúṕ ÍĐ íš óúţ óƒ ŕáńĝé.············</translation>
+        </message>
+        <message>
+            <source>This entry already exists.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš éńţŕý áĺŕéáđý éẋíšţš.·········</translation>
+        </message>
+        <message>
+            <source>Named entries require the mask.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńáméđ éńţŕíéš ŕéqúíŕé ţĥé mášķ.··········</translation>
+        </message>
+        <message>
+            <source>Access</source>
+            <translation>Ĥíĉš Fíĺéš: Áĉĉéšš··</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>Ĥíĉš Fíĺéš: Đéƒáúĺţ··</translation>
+        </message>
+        <message>
+            <source>Applies only to newly created items.</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺíéš óńĺý ţó ńéŵĺý ĉŕéáţéđ íţémš.············</translation>
+        </message>
+        <message>
+            <source>ACL editing is not available for this object.</source>
+            <translation>Ĥíĉš Fíĺéš: ÁĈĹ éđíţíńĝ íš ńóţ áṽáíĺáƀĺé ƒóŕ ţĥíš óƀĵéĉţ.···············</translation>
+        </message>
+        <message>
+            <source>No default ACL is set for this folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó đéƒáúĺţ ÁĈĹ íš šéţ ƒóŕ ţĥíš ƒóĺđéŕ.·············</translation>
+        </message>
+        <message>
+            <source>Create default ACL</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé đéƒáúĺţ ÁĈĹ······</translation>
+        </message>
+        <message>
+            <source>Permissions are applied through the mask. Named entries require a mask.</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕéŕmíššíóńš áŕé áṕṕĺíéđ ţĥŕóúĝĥ ţĥé mášķ. Ńáméđ éńţŕíéš ŕéqúíŕé á mášķ.························</translation>
+        </message>
+        <message>
+            <source>Entry</source>
+            <translation>Ĥíĉš Fíĺéš: Éńţŕý·</translation>
+        </message>
+        <message>
+            <source>R</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕ</translation>
+        </message>
+        <message>
+            <source>Read</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđ·</translation>
+        </message>
+        <message>
+            <source>W</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵ</translation>
+        </message>
+        <message>
+            <source>Write</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵŕíţé·</translation>
+        </message>
+        <message>
+            <source>X</source>
+            <translation>Ĥíĉš Fíĺéš: Ẋ</translation>
+        </message>
+        <message>
+            <source>Execute</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋéĉúţé··</translation>
+        </message>
+        <message>
+            <source>Effective</source>
+            <translation>Ĥíĉš Fíĺéš: Éƒƒéĉţíṽé···</translation>
+        </message>
+        <message>
+            <source>read</source>
+            <translation>Ĥíĉš Fíĺéš: ŕéáđ·</translation>
+        </message>
+        <message>
+            <source>write</source>
+            <translation>Ĥíĉš Fíĺéš: ŵŕíţé·</translation>
+        </message>
+        <message>
+            <source>execute</source>
+            <translation>Ĥíĉš Fíĺéš: éẋéĉúţé··</translation>
+        </message>
+        <message>
+            <source>Effective permissions: %1</source>
+            <extracomment>%1 is the effective permissions in rwx form.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Éƒƒéĉţíṽé ṕéŕmíššíóńš: %1········</translation>
+        </message>
+        <message>
+            <source>Remove</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕémóṽé··</translation>
+        </message>
+        <message>
+            <source>Remove %1</source>
+            <extracomment>%1 is the ACL row label, such as a user or group.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕémóṽé %1···</translation>
+        </message>
+        <message>
+            <source>Add named entry (numeric UID/GID)</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđ ńáméđ éńţŕý (ńúméŕíĉ ÚÍĐ/ĜÍĐ)···········</translation>
+        </message>
+        <message>
+            <source>ID</source>
+            <translation>Ĥíĉš Fíĺéš: ÍĐ</translation>
+        </message>
+        <message>
+            <source>Numeric user or group ID</source>
+            <translation>Ĥíĉš Fíĺéš: Ńúméŕíĉ úšéŕ óŕ ĝŕóúṕ ÍĐ········</translation>
+        </message>
+        <message>
+            <source>Add user</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđ úšéŕ··</translation>
+        </message>
+        <message>
+            <source>Add group</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđ ĝŕóúṕ···</translation>
+        </message>
+        <message>
+            <source>Remove default ACL</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕémóṽé đéƒáúĺţ ÁĈĹ······</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Applying…</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺýíńĝ…···</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
         </message>
     </context>
 </TS>

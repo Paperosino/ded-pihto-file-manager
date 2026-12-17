@@ -47,6 +47,15 @@ fn word(bytes: &[u8], offset: usize) -> Option<u32> {
     Some(u32::from_be_bytes([slice[0], slice[1], slice[2], slice[3]]))
 }
 
+/// Number of stride-wide records that can actually fit after a table count.
+///
+/// The counters in a damaged mime.cache are untrusted 32-bit values. A loop must be
+/// limited by the bytes present in the cache, not by the value supplied by the file.
+fn table_capacity(bytes: &[u8], offset: usize, stride: usize) -> usize {
+    let start = offset.checked_add(4).unwrap_or(usize::MAX);
+    bytes.len().saturating_sub(start) / stride
+}
+
 /// Read a zero-terminated string at `offset`.
 fn text(bytes: &[u8], offset: usize) -> Option<String> {
     if offset == 0 || offset >= bytes.len() {
@@ -181,7 +190,8 @@ impl MimeCache {
         let mut result = Vec::new();
         let Some(list) = word(&self.bytes, 8).map(|value| value as usize) else { return result };
         let Some(count) = word(&self.bytes, list) else { return result };
-        for index in 0..count as usize {
+        let count = (count as usize).min(table_capacity(&self.bytes, list, 8));
+        for index in 0..count {
             let Some(entry) = list.checked_add(4).and_then(|base| base.checked_add(index * 8))
             else {
                 break;
@@ -198,9 +208,11 @@ impl MimeCache {
                 continue;
             };
             let Some(parent_count) = word(&self.bytes, parents) else { continue };
-            for parent_index in 0..parent_count as usize {
-                let Some(offset) =
-                    parents.checked_add(4).and_then(|base| base.checked_add(parent_index * 4))
+            let parent_count = (parent_count as usize).min(table_capacity(&self.bytes, parents, 4));
+            for parent_index in 0..parent_count {
+                let Some(offset) = parents
+                    .checked_add(4)
+                    .and_then(|base| base.checked_add(parent_index.checked_mul(4)?))
                 else {
                     break;
                 };
@@ -237,7 +249,8 @@ impl MimeCache {
         }
         let Some(list) = word(&self.bytes, 8).map(|value| value as usize) else { return false };
         let Some(count) = word(&self.bytes, list) else { return false };
-        for index in 0..count as usize {
+        let count = (count as usize).min(table_capacity(&self.bytes, list, 8));
+        for index in 0..count {
             let Some(entry) = list.checked_add(4).and_then(|base| base.checked_add(index * 8))
             else {
                 return false;
@@ -254,8 +267,14 @@ impl MimeCache {
                 continue;
             };
             let Some(parent_count) = word(&self.bytes, parents) else { continue };
-            for parent_index in 0..parent_count as usize {
-                let offset = parents + 4 + parent_index * 4;
+            let parent_count = (parent_count as usize).min(table_capacity(&self.bytes, parents, 4));
+            for parent_index in 0..parent_count {
+                let Some(offset) = parents
+                    .checked_add(4)
+                    .and_then(|base| base.checked_add(parent_index.checked_mul(4)?))
+                else {
+                    break;
+                };
                 if word(&self.bytes, offset)
                     .and_then(|value| text(&self.bytes, value as usize))
                     .is_some_and(|name| name == parent)
@@ -866,6 +885,28 @@ mod resolve_tests {
         // Nothing read at all.
         assert_eq!(text_or_binary(None), "application/octet-stream");
         assert_eq!(text_or_binary(Some(&[])), "application/x-zerosize");
+    }
+
+    /// A corrupted count must not turn a parent lookup into a multi-billion-iteration loop.
+    #[test]
+    fn corrupted_parent_counts_are_bounded_by_the_cache_size() -> Result<(), CacheError> {
+        let mut bytes = vec![0u8; 40];
+        bytes[0..2].copy_from_slice(&1u16.to_be_bytes());
+        bytes[8..12].copy_from_slice(&32u32.to_be_bytes());
+        bytes[32..36].copy_from_slice(&u32::MAX.to_be_bytes());
+        let cache = MimeCache::parse(bytes)?;
+        let started = std::time::Instant::now();
+        assert!(cache.parents("text/plain").is_empty(), "damaged cache invented parents");
+        assert!(
+            !cache.is_subclass("application/x-child", "application/x-parent"),
+            "damaged cache invented a subclass relation"
+        );
+        assert!(
+            started.elapsed() < std::time::Duration::from_millis(250),
+            "damaged parent table took {:?} for a 40-byte cache",
+            started.elapsed()
+        );
+        Ok(())
     }
 
     /// A real shared-mime-info cache must expose the parent edges used by icon fallback.

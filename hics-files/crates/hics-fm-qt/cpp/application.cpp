@@ -7644,6 +7644,117 @@ void SmokeProbe::check() {
             return;
         }
         if (metadata->property("busy").toBool() || !dialog->property("opened").toBool()) return;
+        if (m_propertiesStage == 4
+            && qEnvironmentVariableIntValue("HICS_FM_TEST_ACL_DEFAULT") == 1
+            && !m_aclDefaultDone
+            && metadata->property("kind").toInt() == 1) {
+            auto* editor = root->findChild<QObject*>("aclEditor");
+            auto* editButton = root->findChild<QQuickItem*>("editAclButton");
+            if (!editor || !editButton) { finishSmoke(945); return; }
+            QTimer::singleShot(50, this, &SmokeProbe::check);
+            auto findVisual = [](QQuickItem* from, const QString& name) {
+                std::function<QQuickItem*(QQuickItem*)> walk = [&](QQuickItem* item) -> QQuickItem* {
+                    if (!item) return nullptr;
+                    if (item->objectName() == name) return item;
+                    for (auto* child : item->childItems())
+                        if (auto* found = walk(child)) return found;
+                    return nullptr;
+                };
+                return walk(from);
+            };
+            auto aclDefaultText = [&](const QString& uri) -> QString {
+                QProcess process;
+                process.start(QStringLiteral("getfacl"),
+                    {QStringLiteral("-d"), QStringLiteral("-p"), QUrl(uri).toLocalFile()});
+                if (!process.waitForFinished(5000) || process.exitStatus() != QProcess::NormalExit
+                    || process.exitCode() != 0) {
+                    return {};
+                }
+                return QString::fromUtf8(process.readAllStandardOutput());
+            };
+            auto toggle = [&](const char* name) {
+                auto* bit = findVisual(window->contentItem(), QString::fromLatin1(name));
+                if (!bit || !bit->isVisible()) return false;
+                bit->forceActiveFocus();
+                QKeyEvent press(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
+                QKeyEvent release(QEvent::KeyRelease, Qt::Key_Space, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &press);
+                QCoreApplication::sendEvent(window, &release);
+                return true;
+            };
+            const auto uri = metadata->property("requestedUri").toString();
+            switch (m_aclDefaultStage) {
+            case 0:
+                if (!editButton->isEnabled() || !QMetaObject::invokeMethod(editButton, "clicked")) {
+                    finishSmoke(946); return;
+                }
+                m_aclDefaultStage = 1;
+                return;
+            case 1: {
+                if (!editor->property("visible").toBool()) return;
+                auto* tab = findVisual(window->contentItem(), QStringLiteral("aclDefaultTab"));
+                if (!tab || !tab->isEnabled()
+                    || !QMetaObject::invokeMethod(tab, "clicked")) {
+                    finishSmoke(948); return;
+                }
+                m_aclDefaultStage = 2;
+                return;
+            }
+            case 2:
+                if (!editor->property("visible").toBool()) return;
+                if (editor->property("kind").toString() != QStringLiteral("default")) return;
+                if (m_aclEditorGrab)
+                    return;
+                m_aclEditorGrab = window->contentItem()->grabToImage();
+                if (!m_aclEditorGrab) { finishSmoke(949); return; }
+                connect(m_aclEditorGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+                    if (!m_aclEditorGrab
+                        || !m_aclEditorGrab->saveToFile(m_output + ".acl-default-editor.png")) {
+                        finishSmoke(950); return;
+                    }
+                    m_aclEditorGrab.clear();
+                    m_aclDefaultStage = 3;
+                    check();
+                });
+                return;
+            case 3:
+                if (!toggle("aclBit1-2") || !toggle("aclBit3-2")) { finishSmoke(951); return; }
+                m_aclDefaultStage = 4;
+                return;
+            case 4: {
+                auto* apply = findVisual(window->contentItem(), QStringLiteral("aclApplyButton"));
+                if (!apply || !apply->isEnabled()) { finishSmoke(952); return; }
+                apply->forceActiveFocus();
+                QKeyEvent press(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
+                QKeyEvent release(QEvent::KeyRelease, Qt::Key_Space, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &press);
+                QCoreApplication::sendEvent(window, &release);
+                m_aclDefaultStage = 5;
+                return;
+            }
+            case 5:
+                if (metadata->property("aclSaving").toBool() || metadata->property("busy").toBool()
+                    || editor->property("visible").toBool())
+                    return;
+                if (!metadata->property("aclError").toString().isEmpty()) { finishSmoke(953); return; }
+                {
+                    const auto text = aclDefaultText(uri);
+                    const auto propertiesText = metadata->property("aclDefaultText").toString();
+                    if (text.isEmpty() || !text.contains(QStringLiteral("user:nobody:rw-"))
+                        || !text.contains(QStringLiteral("mask::rw-"))
+                        || !propertiesText.contains(QStringLiteral("user:nobody:rw-"))
+                        || !propertiesText.contains(QStringLiteral("mask::rw-"))) {
+                        qWarning() << "default ACL apply did not reach disk or properties" << text
+                                   << propertiesText;
+                        finishSmoke(954); return;
+                    }
+                }
+                std::fprintf(stderr, "PASS ACL default editor: user:nobody:rw- and mask::rw- on disk\n");
+                m_aclDefaultDone = true;
+                m_aclDefaultStage = 6;
+                return;
+            }
+        }
         if (m_propertiesStage == 4) {
             if (qEnvironmentVariableIntValue("HICS_FM_TEST_SYNTHETIC_CAPABILITY") == 1) {
                 auto* previousFlow = root->findChild<QQuickItem*>("propertiesCapabilityFlow");
@@ -7684,6 +7795,20 @@ void SmokeProbe::check() {
         }
         if (m_propertiesStage == 5) {
             if (metadata->property("measuring").toBool()) return;
+            // The usage label reveals itself after its text/height settles (Qt.callLater).
+            // Poll until the actual viewport contains it; a frame taken before that is not
+            // evidence that the label is clipped.
+            auto* usageItem = root->findChild<QQuickItem*>("folderUsage");
+            auto* usageScroll = root->findChild<QObject*>("propertiesScroll");
+            auto* usageViewport = usageScroll
+                ? usageScroll->property("contentItem").value<QQuickItem*>() : nullptr;
+            if (!usageItem || !usageViewport) { finishSmoke(45); return; }
+            const auto usageTop = usageItem->mapToItem(usageViewport, QPointF()).y();
+            if (usageTop < -0.5
+                || usageTop + usageItem->height() > usageViewport->height() + 0.5) {
+                QTimer::singleShot(50, this, &SmokeProbe::check);
+                return;
+            }
             // Geometry is meaningful after the label has been laid out and drawn.
             m_propertiesStage = 6;
             m_grab = window->contentItem()->grabToImage();
@@ -7862,6 +7987,156 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "properties probe: a mode-only file reports an ACL (%s / %s)\n",
                     qPrintable(perms), qPrintable(acl));
                 finishSmoke(79); return;
+            }
+        }
+        if (m_propertiesStage == 1 && m_propertiesMetaChecked
+            && qEnvironmentVariableIntValue("HICS_FM_TEST_ACL_EDIT") == 1
+            && !m_aclEditorDone) {
+            auto* editor = root->findChild<QObject*>("aclEditor");
+            auto* editButton = root->findChild<QQuickItem*>("editAclButton");
+            auto* metadata = root->findChild<QObject*>("propertiesModel");
+            if (!editor || !editButton || !metadata) { finishSmoke(930); return; }
+            QTimer::singleShot(50, this, &SmokeProbe::check);
+            auto aclText = [&](const QString& uri) -> QString {
+                QProcess process;
+                process.start(QStringLiteral("getfacl"), {QStringLiteral("-p"), QUrl(uri).toLocalFile()});
+                if (!process.waitForFinished(5000) || process.exitStatus() != QProcess::NormalExit
+                    || process.exitCode() != 0) {
+                    return {};
+                }
+                return QString::fromUtf8(process.readAllStandardOutput());
+            };
+            const auto uri = metadata->property("requestedUri").toString();
+            auto findVisual = [](QQuickItem* from, const QString& name) {
+                std::function<QQuickItem*(QQuickItem*)> walk = [&](QQuickItem* item) -> QQuickItem* {
+                    if (!item) return nullptr;
+                    if (item->objectName() == name) return item;
+                    for (auto* child : item->childItems())
+                        if (auto* found = walk(child)) return found;
+                    return nullptr;
+                };
+                return walk(from);
+            };
+            auto toggle = [&](const char* name) {
+                auto* bit = findVisual(window->contentItem(), QString::fromLatin1(name));
+                if (!bit || !bit->isVisible()) return false;
+                bit->forceActiveFocus();
+                QKeyEvent press(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
+                QKeyEvent release(QEvent::KeyRelease, Qt::Key_Space, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &press);
+                QCoreApplication::sendEvent(window, &release);
+                return true;
+            };
+            switch (m_aclEditorStage) {
+            case 0:
+                if (!editButton->isEnabled()) { finishSmoke(931); return; }
+                if (!QMetaObject::invokeMethod(editButton, "clicked")) { finishSmoke(932); return; }
+                m_aclEditorStage = 1;
+                return;
+            case 1:
+                if (!editor->property("visible").toBool()) return;
+                if (editor->property("kind").toString() != QStringLiteral("access")) {
+                    finishSmoke(933); return;
+                }
+                if (m_aclEditorGrab)
+                    return;
+                m_aclEditorGrab = window->contentItem()->grabToImage();
+                if (!m_aclEditorGrab) { finishSmoke(934); return; }
+                connect(m_aclEditorGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+                    if (!m_aclEditorGrab
+                        || !m_aclEditorGrab->saveToFile(m_output + ".acl-editor.png")) {
+                        finishSmoke(935); return;
+                    }
+                    m_aclEditorGrab.clear();
+                    m_aclEditorStage = 2;
+                    check();
+                });
+                return;
+            case 2:
+                if (!toggle("aclBit1-2")) { finishSmoke(936); return; }
+                m_aclEditorStage = 3;
+                return;
+            case 3: {
+                auto entries = editor->property("entries").toList();
+                if (entries.size() < 2 || entries.at(1).toMap().value("permissions").toInt() != 6) {
+                    finishSmoke(937); return;
+                }
+                QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &escape);
+                m_aclEditorStage = 4;
+                return;
+            }
+            case 4:
+                if (editor->property("visible").toBool()) return;
+                {
+                    const auto text = aclText(uri);
+                    if (text.isEmpty()) { finishSmoke(938); return; }
+                    if (text.contains(QStringLiteral("user:nobody:rw-"))) {
+                        qWarning() << "ACL cancel changed the file" << text;
+                        finishSmoke(939); return;
+                    }
+                }
+                if (!QMetaObject::invokeMethod(editButton, "clicked")) { finishSmoke(940); return; }
+                m_aclEditorStage = 5;
+                return;
+            case 5:
+                if (!editor->property("visible").toBool()) return;
+                if (!toggle("aclBit1-2") || !toggle("aclBit3-2")) { finishSmoke(941); return; }
+                {
+                    auto* newId = findVisual(window->contentItem(), QStringLiteral("aclNewId"));
+                    auto* addUser = findVisual(window->contentItem(), QStringLiteral("aclAddUser"));
+                    auto* addGroup = findVisual(window->contentItem(), QStringLiteral("aclAddGroup"));
+                    if (!newId || !addUser || !addGroup) { finishSmoke(942); return; }
+                    newId->setProperty("text", QStringLiteral("12345"));
+                    if (!QMetaObject::invokeMethod(addUser, "clicked")) { finishSmoke(943); return; }
+                    newId->setProperty("text", QStringLiteral("23456"));
+                    if (!QMetaObject::invokeMethod(addGroup, "clicked")) { finishSmoke(944); return; }
+                }
+                m_aclEditorStage = 6;
+                return;
+            case 6:
+                {
+                    auto* remove = findVisual(window->contentItem(), QStringLiteral("aclRemove4"));
+                    if (!remove || !QMetaObject::invokeMethod(remove, "clicked")) {
+                        finishSmoke(945); return;
+                    }
+                }
+                m_aclEditorStage = 7;
+                return;
+            case 7: {
+                auto* apply = findVisual(window->contentItem(), QStringLiteral("aclApplyButton"));
+                if (!apply || !apply->isEnabled()) { finishSmoke(946); return; }
+                apply->forceActiveFocus();
+                QKeyEvent press(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
+                QKeyEvent release(QEvent::KeyRelease, Qt::Key_Space, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &press);
+                QCoreApplication::sendEvent(window, &release);
+                m_aclEditorStage = 8;
+                return;
+            }
+            case 8:
+                if (metadata->property("aclSaving").toBool() || metadata->property("busy").toBool()
+                    || editor->property("visible").toBool())
+                    return;
+                if (!metadata->property("aclError").toString().isEmpty()) { finishSmoke(943); return; }
+                {
+                    const auto text = aclText(uri);
+                    const auto propertiesText = metadata->property("acl").toString();
+                    if (text.isEmpty() || !text.contains(QStringLiteral("user:nobody:rw-"))
+                        || !text.contains(QStringLiteral("user:12345:---"))
+                        || !text.contains(QStringLiteral("mask::rw-"))
+                        || text.contains(QStringLiteral("group:23456:"))
+                        || !propertiesText.contains(QStringLiteral("user:nobody:rw-"))
+                        || !propertiesText.contains(QStringLiteral("user:12345:---"))) {
+                        qWarning() << "ACL apply did not reach disk or the refreshed properties" << text
+                                   << propertiesText;
+                        finishSmoke(947); return;
+                    }
+                }
+                std::fprintf(stderr, "PASS ACL editor: opened, keyboard-toggled, added/removed named entries, cancelled, applied; disk and properties agree\n");
+                m_aclEditorDone = true;
+                m_aclEditorStage = 9;
+                return;
             }
         }
         if (m_propertiesStage == 1 && m_propertiesMetaChecked && !m_propertiesToggleChecked) {

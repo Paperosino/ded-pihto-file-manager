@@ -178,6 +178,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     # itself, so the application's marker is compared against the filesystem's answer and
     # not against a value the probe wrote.
     acl_probe = os.environ.get("HICS_FM_SMOKE_ACL") == "1"
+    acl_edit_probe = os.environ.get("HICS_FM_SMOKE_ACL_EDIT") == "1"
+    acl_default_probe = os.environ.get("HICS_FM_SMOKE_ACL_DEFAULT") == "1"
+    if (acl_edit_probe or acl_default_probe) and not acl_probe:
+        raise SystemExit("the ACL editor probe extends the ACL fixture: set HICS_FM_SMOKE_ACL=1")
     if acl_probe:
         if os.environ.get("HICS_FM_SMOKE_PROPERTIES") != "1":
             raise SystemExit("the ACL probe extends the properties probe: set HICS_FM_SMOKE_PROPERTIES=1")
@@ -203,6 +207,15 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         raise SystemExit("raw destination uses an existing directory; mkdir editing has its own fixture")
     folder_name = os.fsdecode(b"folder-\xff\n") if raw_destination else "folder"
     (home / folder_name).mkdir()
+    if acl_default_probe:
+        applied = subprocess.run(["setfacl", "-d", "-m", "u:nobody:r,m::r", str(home / folder_name)],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if applied.returncode:
+            raise SystemExit(f"setfacl could not add the default fixture ACL: {applied.stderr.strip()}")
+        listing = subprocess.run(["getfacl", "-d", "-p", str(home / folder_name)],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if listing.returncode or "user:nobody:r--" not in listing.stdout:
+            raise SystemExit("getfacl does not confirm the default fixture ACL")
     if os.environ.get("HICS_FM_SMOKE_PROPERTIES") == "1":
         (home / folder_name / "sub").mkdir()
         payload = home / folder_name / "plain"
@@ -533,6 +546,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         environment["LANGUAGE"] = a11y_language
         environment["LC_ALL"] = a11y_locale
         environment["LANG"] = a11y_locale
+    if acl_edit_probe:
+        environment["HICS_FM_TEST_ACL_EDIT"] = "1"
+    if acl_default_probe:
+        environment["HICS_FM_TEST_ACL_DEFAULT"] = "1"
     if mime_probe:
         environment["HICS_FM_TEST_MIME_NAME"] = "hdr"
         environment["HICS_FM_TEST_MIME_EXPECT"] = "image/png"
@@ -1448,6 +1465,27 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         frame = Path(str(output) + ".mime.png")
         fixture_check(frame.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", invariant="MIME probe did not save its frame")
         print(f"PASS: extensionless PNG shows content MIME image/png in the Type column; frame {frame}")
+    if acl_default_probe:
+        listing = subprocess.run(["getfacl", "-d", "-p", str(home / folder_name)],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if listing.returncode:
+            raise SystemExit(f"getfacl -d could not verify the default ACL: {listing.stderr.strip()}")
+        if "user:nobody:rw-" not in listing.stdout or "mask::rw-" not in listing.stdout:
+            raise SystemExit("ACL default apply did not produce user:nobody:rw- and mask::rw-\n" + listing.stdout)
+        print("PASS: default ACL editor applied user:nobody:rw- and mask::rw- on the folder")
+    if acl_edit_probe:
+        listing = subprocess.run(["getfacl", "-p", str(home / "file2.txt")],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if listing.returncode:
+            raise SystemExit(f"getfacl could not verify the edited ACL: {listing.stderr.strip()}")
+        if ("user:nobody:rw-" not in listing.stdout or "user:12345:---" not in listing.stdout
+                or "mask::rw-" not in listing.stdout or "group:23456:" in listing.stdout):
+            raise SystemExit("ACL editor apply did not produce user:nobody:rw-, user:12345:--- and mask::rw-, or removed group 23456\n" + listing.stdout)
+        journal = private / "state/hics-fm/undo.jsonl"
+        rows = [json.loads(row) for row in journal.read_text().splitlines()] if journal.exists() else []
+        if not any('"kind":"acl"' in json.dumps(row, separators=(",", ":")) or row.get("kind") == "acl" for row in rows):
+            raise SystemExit("ACL editor did not record an acl mutation in the operation journal")
+        print("PASS: ACL editor opened, keyboard-toggled, cancel left disk unchanged, apply produced user:nobody:rw- and mask::rw- (journal has acl)")
     print(f"PASS: actual QML root, {int(environment['HICS_FM_EXPECTED_ROWS']) + int(refresh_probe) - removed} directory rows, frame saved to {output}")
     if copy_guard_probe:
         expect_equal((home / "file2.txt").read_bytes(), b"second file", case=args.output.name)
@@ -1480,7 +1518,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         journal = private / "state/hics-fm/undo.jsonl"
         fixture_check(not journal.exists() or journal.read_bytes() == b"", invariant="space confirmation started a mutation")
         print("PASS: actual sparse-file space warning, cancellation without mutation/source changes")
-    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_ACL", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_BAND", "HICS_FM_SMOKE_PERMISSIONS", "HICS_FM_SMOKE_A11Y"):
+    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_ACL", "HICS_FM_SMOKE_ACL_EDIT", "HICS_FM_SMOKE_ACL_DEFAULT", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_BAND", "HICS_FM_SMOKE_PERMISSIONS", "HICS_FM_SMOKE_A11Y"):
         if environment.get(flag) == "1":
             print(f"PASS: {flag}")
     if result.stderr.strip():

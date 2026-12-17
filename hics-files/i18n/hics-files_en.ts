@@ -2101,6 +2101,22 @@
             <translation>File capabilities</translation>
         </message>
         <message>
+            <source>Default ACL</source>
+            <translation>Default ACL</translation>
+        </message>
+        <message>
+            <source>No default ACL is set for this folder.</source>
+            <translation>No default ACL is set for this folder.</translation>
+        </message>
+        <message>
+            <source>Edit ACL…</source>
+            <translation>Edit ACL…</translation>
+        </message>
+        <message>
+            <source>ACL editing is not available for this object.</source>
+            <translation>ACL editing is not available for this object.</translation>
+        </message>
+        <message>
             <source>File capabilities are not supported by this filesystem.</source>
             <translation>File capabilities are not supported by this filesystem.</translation>
         </message>
@@ -3066,6 +3082,34 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>The report exceeds 64 MiB. The previous file is unchanged.</source>
             <translation>The report exceeds 64 MiB. The previous file is unchanged.</translation>
+        </message>
+        <message>
+            <source>The ACL is invalid. Keep one owner, group and other entry; named entries require a mask; duplicate entries and unknown ids are not allowed.</source>
+            <translation>The ACL is invalid. Keep one owner, group and other entry; named entries require a mask; duplicate entries and unknown ids are not allowed.</translation>
+        </message>
+        <message>
+            <source>This filesystem does not support ACLs.</source>
+            <translation>This filesystem does not support ACLs.</translation>
+        </message>
+        <message>
+            <source>You do not have permission to change this ACL. Ask the owner or an administrator.</source>
+            <translation>You do not have permission to change this ACL. Ask the owner or an administrator.</translation>
+        </message>
+        <message>
+            <source>The ACL or the object changed while the editor was open. Reopen Properties and try again.</source>
+            <translation>The ACL or the object changed while the editor was open. Reopen Properties and try again.</translation>
+        </message>
+        <message>
+            <source>The volume is mounted read-only, so its ACL cannot be changed.</source>
+            <translation>The volume is mounted read-only, so its ACL cannot be changed.</translation>
+        </message>
+        <message>
+            <source>The filesystem refused the ACL change.</source>
+            <translation>The filesystem refused the ACL change.</translation>
+        </message>
+        <message>
+            <source>ACL editing is not available for this object.</source>
+            <translation>ACL editing is not available for this object.</translation>
         </message>
         <message>
             <source>This name is reserved by the file system.</source>
@@ -5670,6 +5714,191 @@ Details: %2</translation>
         <message>
             <source>Collapsed</source>
             <translation>Collapsed</translation>
+        </message>
+    </context>
+    <context>
+        <name>AclEditorDialog</name>
+        <message>
+            <source>Edit ACL</source>
+            <translation>Edit ACL</translation>
+        </message>
+        <message>
+            <source>Owner</source>
+            <translation>Owner</translation>
+        </message>
+        <message>
+            <source>Group</source>
+            <translation>Group</translation>
+        </message>
+        <message>
+            <source>Mask</source>
+            <translation>Mask</translation>
+        </message>
+        <message>
+            <source>Other</source>
+            <translation>Other</translation>
+        </message>
+        <message>
+            <source>User: %1 (%2)</source>
+            <extracomment>%1 is the resolved user name, %2 is the numeric user ID.</extracomment>
+            <translation>User: %1 (%2)</translation>
+        </message>
+        <message>
+            <source>User: %1</source>
+            <extracomment>%1 is the numeric user ID.</extracomment>
+            <translation>User: %1</translation>
+        </message>
+        <message>
+            <source>Group: %1 (%2)</source>
+            <extracomment>%1 is the resolved group name, %2 is the numeric group ID.</extracomment>
+            <translation>Group: %1 (%2)</translation>
+        </message>
+        <message>
+            <source>Group: %1</source>
+            <extracomment>%1 is the numeric group ID.</extracomment>
+            <translation>Group: %1</translation>
+        </message>
+        <message>
+            <source>Unknown</source>
+            <translation>Unknown</translation>
+        </message>
+        <message>
+            <source>Enter a numeric user or group ID.</source>
+            <translation>Enter a numeric user or group ID.</translation>
+        </message>
+        <message>
+            <source>The user or group ID is out of range.</source>
+            <translation>The user or group ID is out of range.</translation>
+        </message>
+        <message>
+            <source>This entry already exists.</source>
+            <translation>This entry already exists.</translation>
+        </message>
+        <message>
+            <source>Named entries require the mask.</source>
+            <translation>Named entries require the mask.</translation>
+        </message>
+        <message>
+            <source>Access</source>
+            <translation>Access</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>Default</translation>
+        </message>
+        <message>
+            <source>Applies only to newly created items.</source>
+            <translation>Applies only to newly created items.</translation>
+        </message>
+        <message>
+            <source>ACL editing is not available for this object.</source>
+            <translation>ACL editing is not available for this object.</translation>
+        </message>
+        <message>
+            <source>No default ACL is set for this folder.</source>
+            <translation>No default ACL is set for this folder.</translation>
+        </message>
+        <message>
+            <source>Create default ACL</source>
+            <translation>Create default ACL</translation>
+        </message>
+        <message>
+            <source>Permissions are applied through the mask. Named entries require a mask.</source>
+            <translation>Permissions are applied through the mask. Named entries require a mask.</translation>
+        </message>
+        <message>
+            <source>Entry</source>
+            <translation>Entry</translation>
+        </message>
+        <message>
+            <source>R</source>
+            <translation>R</translation>
+        </message>
+        <message>
+            <source>Read</source>
+            <translation>Read</translation>
+        </message>
+        <message>
+            <source>W</source>
+            <translation>W</translation>
+        </message>
+        <message>
+            <source>Write</source>
+            <translation>Write</translation>
+        </message>
+        <message>
+            <source>X</source>
+            <translation>X</translation>
+        </message>
+        <message>
+            <source>Execute</source>
+            <translation>Execute</translation>
+        </message>
+        <message>
+            <source>Effective</source>
+            <translation>Effective</translation>
+        </message>
+        <message>
+            <source>read</source>
+            <translation>read</translation>
+        </message>
+        <message>
+            <source>write</source>
+            <translation>write</translation>
+        </message>
+        <message>
+            <source>execute</source>
+            <translation>execute</translation>
+        </message>
+        <message>
+            <source>Effective permissions: %1</source>
+            <extracomment>%1 is the effective permissions in rwx form.</extracomment>
+            <translation>Effective permissions: %1</translation>
+        </message>
+        <message>
+            <source>Remove</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>Remove %1</source>
+            <extracomment>%1 is the ACL row label, such as a user or group.</extracomment>
+            <translation>Remove %1</translation>
+        </message>
+        <message>
+            <source>Add named entry (numeric UID/GID)</source>
+            <translation>Add named entry (numeric UID/GID)</translation>
+        </message>
+        <message>
+            <source>ID</source>
+            <translation>ID</translation>
+        </message>
+        <message>
+            <source>Numeric user or group ID</source>
+            <translation>Numeric user or group ID</translation>
+        </message>
+        <message>
+            <source>Add user</source>
+            <translation>Add user</translation>
+        </message>
+        <message>
+            <source>Add group</source>
+            <translation>Add group</translation>
+        </message>
+        <message>
+            <source>Remove default ACL</source>
+            <translation>Remove default ACL</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Applying…</source>
+            <translation>Applying…</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Apply</translation>
         </message>
     </context>
 </TS>

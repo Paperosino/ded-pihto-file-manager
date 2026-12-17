@@ -356,6 +356,7 @@ ApplicationWindow {
     /// a dialog at Polite, a conflict at Assertive. The focus move belongs to the dialog.
     function announceOpened(name, assertive) { if (name && name.length) announce(name, assertive === true) }
     Connections { target: properties; function onOpened() { window.announceOpened(properties.accessibleName, false) } }
+    Connections { target: properties.aclDialog; function onOpened() { window.announceOpened(properties.aclDialog.accessibleName, false) } }
     Connections { target: riskDialog; function onOpened() { window.announceOpened(riskDialog.accessibleName, true) } }
     Connections { target: permanentDelete; function onOpened() { window.announceOpened(permanentDelete.accessibleName, false) } }
     Connections { target: recoveryDialog; function onOpened() { window.announceOpened(recoveryDialog.accessibleName, false) } }

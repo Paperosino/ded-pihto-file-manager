@@ -54,7 +54,7 @@ pub(crate) fn access_acl(
 /// grants anything beyond the mode (what `+` reports), and the group class already
 /// intersected with the mask, because the kernel applies the mask before a named entry or
 /// the group entry can grant anything.
-fn snapshot(entries: &[AclEntry]) -> AclSnapshot {
+pub(crate) fn snapshot(entries: &[AclEntry]) -> AclSnapshot {
     let find = |wanted: u16| entries.iter().find(|entry| entry.tag == wanted);
     let mask = find(TAG_MASK).map(|entry| entry.permissions);
     AclSnapshot {

@@ -270,6 +270,36 @@ async fn c47_set_mode_checked_refuses_unsupported_and_cancelled_requests() -> Te
     Ok(())
 }
 
+#[tokio::test]
+async fn c49_set_acl_checked_refuses_unsupported_and_cancelled_requests() -> Test {
+    let path = Uri::from_absolute_bytes(b"/file")?;
+    let fs = FakeVfs::new(42, || 7, 5);
+    let id =
+        LocalIdentity { device_major: 0, device_minor: 1, inode: 1, mount_id: None, birth: None };
+    let entries = vec![
+        AclEntry { tag: 0x01, id: None, permissions: 0o7 },
+        AclEntry { tag: 0x04, id: None, permissions: 0o5 },
+        AclEntry { tag: 0x20, id: None, permissions: 0o5 },
+    ];
+    let failure = fs
+        .set_acl_checked(&path, id, AclKind::Access, entries.clone(), entries.clone(), cx())
+        .await
+        .err();
+    assert!(
+        matches!(failure, Some(VfsError::Unsupported { op: "set_acl_checked", .. })),
+        "FakeVfs seed 42 should refuse set_acl_checked, got error {failure:?}"
+    );
+    let cancelled = cx();
+    cancelled.cancellation.cancel();
+    let outcome =
+        fs.set_acl_checked(&path, id, AclKind::Access, entries.clone(), entries, cancelled).await;
+    assert!(
+        matches!(outcome, Err(VfsError::Cancelled)),
+        "cancelled ACL change of {path:?} returned {outcome:?}"
+    );
+    Ok(())
+}
+
 #[test]
 fn c48_backend_without_group_support_declines_before_scheduling() -> Test {
     let fs = FakeVfs::new(42, || 7, 5);

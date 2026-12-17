@@ -9,6 +9,8 @@ use std::{ffi::CString, fs::File, io, os::fd::AsRawFd};
 
 /// The attribute that carries a file's access ACL.
 pub(crate) const ACCESS_ACL: &[u8] = b"system.posix_acl_access";
+/// The attribute that carries a directory's default ACL.
+pub(crate) const DEFAULT_ACL: &[u8] = b"system.posix_acl_default";
 
 /// POSIX ACL version tag, little endian in the on-disk layout.
 pub(crate) const ACL_VERSION: u32 = 2;

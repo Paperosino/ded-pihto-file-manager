@@ -79,6 +79,14 @@ fn count(result: libc::ssize_t) -> io::Result<usize> {
         usize::try_from(result).map_err(io::Error::other)
     }
 }
+pub(crate) fn remove_attribute(target: &File, name: &CString) -> io::Result<()> {
+    // SAFETY: owned descriptor and a terminated attribute name.
+    if unsafe { libc::fremovexattr(target.as_raw_fd(), name.as_ptr()) } != 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
 pub(crate) fn set_attribute(target: &File, name: &CString, value: &[u8]) -> io::Result<()> {
     // SAFETY: owned descriptor, terminated name and readable bytes of the supplied length.
     if unsafe {

@@ -8462,15 +8462,18 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "Properties reads the access ACL through access_acl and renders user::/mask::/other:: entries; an extended ACL adds the `+` marker next to the octal mode. A mode-only file has no named entries or marker."
+    "Properties reads access and directory default ACLs through descriptor-anchored backend-local code. AclEditorDialog edits structured entries, named users/groups, mask, effective permissions and default ACLs; PropertiesModel sends only parsed AclEntry values through OperationEngine Mutation::Acl. Backend PosixAcl validates/encodes before fsetxattr and re-reads the accepted ACL."
    ],
    "verification_evidence": [
-    "HICS_FM_SMOKE_PROPERTIES=1 HICS_FM_SMOKE_ACL=1 passes on the current build (probes-final-225304). The probe checks both an extended ACL and a mode-only file.",
+    "Real GUI ACL_EDIT: toggle, add user 12345, add/remove group 23456, apply, cancel, properties re-read; journal has acl. Frame /var/tmp/dpfm/acl-ACL_EDIT-004142/acl.png.acl-editor.png.",
+    "Real GUI ACL_DEFAULT: default tab, apply user:nobody:rw- and mask::rw-; getfacl -d and metadata.aclDefaultText agree; frame /var/tmp/dpfm/acl-ACL_DEFAULT-004144/acl.png.acl-default-editor.png.",
+    "tests/acl_codec: 50 real ACL round trips, validation, default non-retroactivity, unsupported procfs and foreign-owner PermissionDenied.",
     "docs/implementation/audits/criteria/REQ-META-019.json",
     "docs/implementation/audits/ACCEPTANCE_REVIEW_B4A811B.md",
-    "docs/implementation/audits/ACCEPTANCE_REVIEW_B4A811B.md"
+    "scripts/test-dialog-visual.py PASS: ru 1100x760, ru 640x480, en 1100x760, qps-ploc 1100x760; qps headers/rows and field truncation fixed; frames under /var/tmp/dialog-visual-wrap.cIreJHnN.",
+    "Product frames /var/tmp/dpfm/acl-ACL_DEFAULT-hosthidden-011329 and /var/tmp/dpfm/acl-ACL_EDIT-hosthidden-011326: parent properties hidden, dialog surface 650px, actions within right edge."
    ],
-   "remaining": "Требование включает редактор ACL. Сейчас есть только чтение и отображение; отсутствуют добавление/изменение/удаление записей, управление mask, default ACL каталогов, валидация, применение и ошибки. Нужна полная реализация и приёмка."
+   "remaining": "ACL-редактор реализован и проверен для access/default, пользователей/групп, mask, effective, validation, apply/cancel, reread и ошибок EPERM/EOPNOTSUPP. Не проверен маршрут указателя (мыши) внутри модального Qt Quick диалога: стенд не доставляет синтетические pointer events. Нужна реальная pointer-инъекция или ручная приёмка; клавиатурный тест проверяет тот же обработчик, но не попадание/геометрию/перекрытие/прокрутку."
   },
   {
    "id": "REQ-META-020",
@@ -9199,9 +9202,14 @@
    "source": "docs/spec/08-metadata.md",
    "line": 618,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "PosixAcl::parse/encode preserves the stored entry sequence; AclEditorDialog loads that order and insertRanked adds new entries without sorting existing ones; mask is retained."
+   ],
+   "verification_evidence": [
+    "tests/acl_codec.rs fifty_real_acl_round_trips_preserve_order_and_mask: 50 libacl-written real ACLs byte-identical; real GUI add/remove preserves mask.",
+    "docs/implementation/audits/criteria/REQ-META-053.json"
+   ]
   },
   {
    "id": "REQ-META-054",
@@ -9221,9 +9229,14 @@
    "source": "docs/spec/08-metadata.md",
    "line": 620,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "AclEditorDialog sends JSON entries; PropertiesModel parses AclEntry; backend PosixAcl::encode validates before fsetxattr; default removal uses explicit fremovexattr."
+   ],
+   "verification_evidence": [
+    "tests/acl_codec.rs validation, real apply, permission and unsupported tests; code review of QML/model/engine/backend route.",
+    "docs/implementation/audits/criteria/REQ-META-055.json"
+   ]
   },
   {
    "id": "REQ-META-056",
@@ -9237,7 +9250,9 @@
    ],
    "verification_evidence": [
     "directory_finalization_preserves_initial_times_attributes_and_both_acls_then_clears_inherited_default compares child ACL before and after through libacl. PROPERTIES checks the localized hint. See docs/implementation/METADATA_NAMES_USAGE_ACCEPTANCE.md.",
-    "[Historical] 204 workspace tests PASS: real populated-dir initial nanosecond times/mode/user xattr/named access+default ACL and empty default removal independent of non-ACL xattr flag; existing child ACL unchanged; precondition/symlink/bounds/pause/resume/cancel; actual partial-mode cancellation Published and injected attribute failure before source ACL grant; mkdir→copy→metadata chain, no false created event, policy validation, postmutation identity/mode failure pending, late cancel/allowed warning Commit, denied warning pending. Narrow reduced-motion metadata recovery/warning GUI preserves target mode/ctime/child bytes, plus legacy warning and 103-source copy/report/restart/retry regressions. Full editor/Undo/resume/hardware/remote matrix remains open."
+    "[Historical] 204 workspace tests PASS: real populated-dir initial nanosecond times/mode/user xattr/named access+default ACL and empty default removal independent of non-ACL xattr flag; existing child ACL unchanged; precondition/symlink/bounds/pause/resume/cancel; actual partial-mode cancellation Published and injected attribute failure before source ACL grant; mkdir→copy→metadata chain, no false created event, policy validation, postmutation identity/mode failure pending, late cancel/allowed warning Commit, denied warning pending. Narrow reduced-motion metadata recovery/warning GUI preserves target mode/ctime/child bytes, plus legacy warning and 103-source copy/report/restart/retry regressions. Full editor/Undo/resume/hardware/remote matrix remains open.",
+    "Current ACL integration test changing_default_acl_does_not_rewrite_an_existing_child checks an existing child mode and libacl ACL before/after parent default change; UI default hint present in AclEditorDialog and PropertiesDialog.",
+    "docs/implementation/audits/criteria/REQ-META-056.json"
    ]
   },
   {
@@ -10123,13 +10138,14 @@
    "level": "MUST",
    "status": "met",
    "implementation_evidence": [
-    "MimeCache::parents reads real sub-class-of edges; symbol_for_mime_with_parents walks them breadth-first, stops on repeated types, and is used by row icons and properties."
+    "MimeCache::parents reads real sub-class-of edges; symbol_for_mime_with_parents walks them breadth-first, stops on repeated types, and is used by row icons and properties. Parent-entry and parent-list counts are capped by the actual cache bytes, not by untrusted u32 counters."
    ],
    "verification_evidence": [
     "crates/hics-fm-core mime_icon tests cover exact, one-level, multi-level, missing, cycle, damaged parents and 20 rare chains; real cache test reads text/x-c++hdr -> text/x-chdr.",
     "HICS_FM_SMOKE_MIME=1 uses rare.wwf (application/x-wwf, parent application/pdf) and checks the model IconRole == description; independent gio reports application/x-wwf. Frame /var/tmp/dpfm/mime-parent-234146/mime.png.mime.png.",
     "docs/implementation/audits/ACCEPTANCE_REVIEW_B4A811B.md",
-    "docs/implementation/audits/criteria/REQ-META-120.json"
+    "docs/implementation/audits/criteria/REQ-META-120.json",
+    "crates/hics-fm-core corrupted_parent_counts_are_bounded_by_the_cache_size: 40-byte damaged mime.cache with u32::MAX counters; parents and is_subclass bounded by actual bytes, no invented relation, <250ms."
    ]
   },
   {

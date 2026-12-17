@@ -1,7 +1,7 @@
 # Повторная приёмка 20 требований коммита b4a811b
 
 База: `b4a811b` (коммит принятия). Начальный HEAD аудита: `c82cebc`.
-Статус документа: аудит и исправления продолжаются; вердикты строк относятся к проверенной версии и будут обновлены.
+Статус документа: аудит и исправления продолжаются. После текущих исправлений 8 из 20 ID имеют `met`, 12 остаются `partial`; вердикты относятся к проверенной версии. `REQ-META-019` — partial: редактор реализован, но pointer-проверка внутри модального Qt Quick диалога заблокирована стендом.
 
 ## Метод
 
@@ -17,7 +17,7 @@
 |---|---|---|---|
 | REQ-API-011 | met | met | В библиотеках нет регистрации глобальных обработчиков сигналов, panic hook или atexit. |
 | REQ-META-003 | met | met | Размер файла берётся из statx; каталог показывает «—»; режимы единиц и SI по умолчанию проверены. |
-| REQ-META-019 | met | partial | Редактора ACL нет; есть только отображение access ACL. |
+| REQ-META-019 | met | partial | Редактор ACL реализован и проверен: access/default, пользователи/группы, mask, effective, validation, apply/cancel, повторное чтение, ошибки EPERM/EOPNOTSUPP, 50 реальных ACL. Pointer-маршрут внутри модального Qt Quick окна не проверен: стенд не доставляет синтетику; клавиатура не заменяет проверку попадания/геометрии/перекрытия. |
 | REQ-META-021 | met | partial | Реальный backend проверен, но GUI проверен только синтетическим LD_PRELOAD; нет сквозного реального V3 GUI и всех error states. |
 | REQ-META-057 | met | met | Реальная трасса подтверждает fchown → обычный fchmod → отдельный fchmod SUID/SGID. |
 | REQ-META-059 | met | met | Реальная трасса/CLI подтверждают снятие SUID/SGID при чужом владельце и предупреждение в журнале. |
@@ -36,6 +36,15 @@
 | REQ-OPS-147 | met | partial | Native clipboard проверен, но межпрограммный DnD в обе стороны не проверен; clipboard не доказывает DnD. |
 | REQ-UX-009 | met | partial | Нет контролируемого наблюдения сетевых попыток на сценариях запуска, простоя, навигации, свойств, поиска, индекса, настроек, восстановления и выхода. |
 
+## Текущий итог после исправлений
+
+| Группа | Количество |
+|---|---|
+| Из 20 проверяемых: `met` | 8 (`REQ-API-011`, `REQ-META-003`, `057`, `059`, `075`, `080`, `120`, `REQ-OPS-143`) |
+| Из 20 проверяемых: `partial` | 12 (`REQ-META-019`, `021`, `060`, `066`, `077`, `079`, `101`, `REQ-OPS-133`, `134`, `137`, `147`, `REQ-UX-009`) |
+| Реестр целиком | 1142 `met`, 21 `partial`, 715 `unassessed` (60.8%) |
+| Дополнительно закрыто | `REQ-META-053`, `REQ-META-055` (ранее `unassessed`); `REQ-META-056` сохраняет `met` и получил новый тест |
+
 ## Матрица условий
 
 | REQ | Условие | Реализация | Метод проверки | Ожидание | Фактический результат | Статус |
@@ -46,10 +55,13 @@
 | REQ-META-003 | Источник размера — statx stx_size, не вычисленный размер | `row.rs::make_row` берёт `entry.size`; backend statx | Исходник и `stat`/список; GUI sparse | Размер файла = stx_size | Согласуется; sparse-проба показывает logical/allocated | PASS |
 | REQ-META-003 | Каталог показывает «—» до подсчёта | `make_row` задаёт `size=-1` для каталога | Новый unit-тест `directory_has_no_size...`; QML fallback | `size=-1`, QML `—` | PASS, 1 GiB sparse и directory-тест | PASS |
 | REQ-META-003 | Режимы IEC/SI/bytes и SI по умолчанию | `format.cpp` default Si; `preferences.rs` | Код + sparse tooltip | SI по умолчанию, IEC/bytes выбираются | Подтверждено; в §13.1 прозаический IEC конфликтует с таблицей/REQ-META-109, использовано решение пользователя SI | PASS |
-| REQ-META-019 | Таблица ACL в свойствах | `properties.rs`, `PropertiesDialog.qml`, `access_acl` | `HICS_FM_SMOKE_PROPERTIES=1 HICS_FM_SMOKE_ACL=1` | Видны owner/group/mask/other и `+` | PASS | PASS |
-| REQ-META-019 | Редактор access ACL | Отсутствует | Поиск QML/студий и пользовательский маршрут | Есть добавление/изменение/удаление | FAIL: кнопки/маршрута нет | FAIL |
-| REQ-META-019 | Редактор default ACL каталога | Не читается в FileInspection и не редактируется | Поиск `posix_acl_default`, свойства каталога | Видимость и редактирование default ACL | FAIL | FAIL |
-| REQ-META-019 | Валидация, apply/cancel, повторное чтение | Нет редактора | Поиск операций ACL | Ошибки/успех/перечитывание | FAIL | FAIL |
+| REQ-META-019 | Таблица access ACL в свойствах | `properties.rs`, `PropertiesDialog.qml`, `access_acl` | `HICS_FM_SMOKE_PROPERTIES=1 HICS_FM_SMOKE_ACL=1` | Видны owner/group/mask/other и `+` | PASS | PASS |
+| REQ-META-019 | Редактор access ACL, пользователи/группы, mask, effective | `AclEditorDialog.qml`; `PropertiesModel.applyAcl`; `Mutation::Acl`; `PosixAcl` | `HICS_FM_SMOKE_ACL_EDIT=1`: toggle, add user 12345, add/remove group 23456, apply, cancel | Есть добавление/изменение/удаление, mask и effective | PASS: disk user:nobody:rw-, user:12345:---; group:23456 removed; journal has acl; properties re-read | PASS |
+| REQ-META-019 | Редактор default ACL каталога | `FileInspection.acl_default`; `AclEditorDialog` Default tab; `AclKind::Default` | `HICS_FM_SMOKE_ACL_DEFAULT=1` on folder with real default ACL | Видимость и редактирование default ACL; подсказка только новым детям | PASS: getfacl -d and metadata.aclDefaultText show user:nobody:rw- and mask::rw-; Default frame includes hint | PASS |
+| REQ-META-019 | Валидация, apply/cancel, повторное чтение, ошибки прав/ФС | `PosixAcl::validate/encode`; backend CAS; properties re-inspect; `describe_acl_error` | `acl_codec` tests (invalid, EPERM foreign owner, procfs unsupported); GUI cancel/apply; Qt mapping test | Ошибки/успех/перечитывание | PASS: invalid shapes rejected before syscall; EPERM and EOPNOTSUPP classified; cancel leaves disk; apply refreshes properties | PASS |
+| REQ-META-019 | Клавиатура/M3 и доступность | `AclBit`, `ToolbarButton`, Theme tokens, accessible names/live region | Space/Escape in real GUI; frames; announce connection | Реальные клавиатурные действия, доступные имена, M3 | PASS: keyboard and frames/names verified | PASS |
+| REQ-META-019 | Указатель (мышь) внутри модального ACL-редактора | standard QQuick CheckBox/ToolbarButton pointer handlers | Стенд не доставляет синтетические pointer events; отдельной реальной инъекции указателя нет | Проверить попадание, перекрытие, геометрию клика, прокрутку и модальность | BLOCKED: keyboard не доказывает pointer-маршрут | BLOCKED |
+| REQ-META-019 | Визуальная геометрия 1100×760, 640×480, ru/en/qps | `scripts/test-dialog-visual.py`, real Theme/translation, product frames | Все четыре варианта; PNG открыты | Нет выхода за поверхность, обрезки и пересечений; поле themed | PASS: 4/4; qps headers wrap, 640 list scrolls, parent properties hidden; product frames reviewed | PASS |
 | REQ-META-021 | Реальный V1/V2/V3 парсер и root id | `capabilities.rs` с тестами; реальный V2 getcap | `cargo test ... capabilities`; real `/usr/bin/newuidmap` | Точные допустимые множества | PASS для парсера/backend | PASS |
 | REQ-META-021 | Реальный GUI с security.capability | GUI использовал synthetic LD_PRELOAD | Нужен GUI на реальном xattr | Бейджи и root id на реальном файле | NOT RUN; создан реальный V3 fixture, GUI-тест ещё не добавлен | NOT RUN |
 | REQ-META-021 | Отсутствие/отказ/повреждение/неподдерживаемый формат | Типизированный backend и сообщения QML | Unit-тесты классификации и парсера; GUI error variants | Различимые причины | Unit PASS; GUI error-state не снят | NOT RUN |
@@ -76,6 +88,7 @@
 | REQ-META-120 | Цикл/повреждённый/нет родителя → generic без зависания | BFS с seen-set и пустой parent table | Unit parent_chain_handles... | Терминированный fallback | PASS | PASS |
 | REQ-META-120 | 20 редких типов | synthetic parent-edge chains | twenty_rare_types... | Все 20 проходят цепочку | PASS | PASS |
 | REQ-META-120 | Изменение темы | Material Symbols + Theme color tokens | Исходники | Symbol не зависит от палитры | N/A: нет desktop icon-theme | N/A |
+| REQ-META-120 | Повреждённые счётчики parent table | MimeCache::parents/is_subclass + table_capacity | Unit: 40-byte cache with u32::MAX counts | Обход ограничен фактическим размером | PASS: <250 ms, пустая связь | PASS |
 | REQ-OPS-133 | Пофайловый и агрегированный прогресс, скорость, ETA | `copy_job.rs`, `transfer_estimate.rs` | `cargo test -p hics-fm-qt`; GUI copy job | Значения и ETA | Unit/GUI PASS | PASS |
 | REQ-OPS-133 | Реальные интервалы обновления при непрерывной передаче | `ProgressClock` leading edge + 100ms ticks | Нужен измерительный прогон с таймстампами | ≤100ms или ≥100ms — по выбранной семантике | NOT RUN | NOT RUN |
 | REQ-OPS-133 | «Не чаще 10/с» и «не позднее 100мс» разведены | Сейчас один `ProgressClock` без trailing | Анализ `copy_job.rs`/`copy_batch.rs` | Два независимых инварианта | Не доказано | FAIL |

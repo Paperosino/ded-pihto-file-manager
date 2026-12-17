@@ -54,6 +54,16 @@
    "verdict": "N/A",
    "reason": "В продукте нет переключаемого desktop icon-theme; смена светлой/тёмной палитры не меняет Material symbol.",
    "basis": "REQ-META-027/UX theme design uses HICS Material symbols; there is no desktop icon-theme setting to vary."
+  },
+  {
+   "condition": "Повреждённые счётчики mime.cache ограничены размером",
+   "route": "MimeCache::parents/is_subclass + table_capacity; cache bytes",
+   "check": "cargo test -p hics-fm-core --lib corrupted_parent_counts_are_bounded_by_the_cache_size",
+   "expected": "40-byte cache with u32::MAX counts returns empty quickly, never loops by the untrusted count",
+   "observed": "PASS: both parent lookup and is_subclass count are capped by bytes; test completes in <250 ms and invents no parent",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
   }
  ]
 }

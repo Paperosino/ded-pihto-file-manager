@@ -9,6 +9,7 @@ Dialog {
 
     // REQ-A11Y-016: the name a screen reader hears when the dialog takes focus.
     readonly property string accessibleName: qsTr("Properties")
+    readonly property alias aclDialog: aclEditor
     property Item returnFocusItem
     readonly property var extra: metadata.inspection.length ? JSON.parse(metadata.inspection) : ({})
     readonly property var own: extra.own || ({})
@@ -16,6 +17,8 @@ Dialog {
     readonly property bool hasSecurity: metadata.owner.length > 0
         || metadata.permissions.length > 0
         || metadata.acl.length > 0
+        || metadata.aclDefaultText.length > 0
+        || metadata.aclAvailable
         || metadata.specialBits
         || !!dialog.extra.label
         || (dialog.extra.flags?.length || 0) > 0
@@ -619,6 +622,43 @@ Dialog {
                         value: metadata.acl
                         visible: metadata.acl.length > 0
                     }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesDefaultAclField"
+                        label: qsTr("Default ACL")
+                        value: metadata.aclDefaultText
+                        visible: metadata.kind === 1 && metadata.aclDefaultText.length > 0
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        Accessible.role: Accessible.StaticText
+                        visible: metadata.kind === 1 && metadata.aclDefaultText.length === 0
+                        text: qsTr("No default ACL is set for this folder.")
+                        color: Theme.mOnSurfaceVariant
+                        wrapMode: Text.Wrap
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.spaceS
+                        visible: metadata.kind === 1 || metadata.kind === 2
+                        ToolbarButton {
+                            id: editAclButton
+                            objectName: "editAclButton"
+                            text: qsTr("Edit ACL…")
+                            symbol: "edit"
+                            compact: true
+                            enabled: metadata.aclAvailable && !metadata.saving && !metadata.aclSaving
+                            onClicked: aclEditor.open()
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            Accessible.role: Accessible.StaticText
+                            visible: (metadata.kind === 1 || metadata.kind === 2) && !metadata.aclAvailable
+                            text: qsTr("ACL editing is not available for this object.")
+                            color: Theme.mOnSurfaceVariant
+                            wrapMode: Text.Wrap
+                        }
+                    }
                     Label {
                         Layout.fillWidth: true
                         Accessible.role: Accessible.StaticText
@@ -944,6 +984,7 @@ Dialog {
     }
 
     onClosed: {
+        aclEditor.close();
         metadata.cancel();
         if (returnFocusItem)
             returnFocusItem.forceActiveFocus();
@@ -954,5 +995,12 @@ Dialog {
         id: metadata
 
         objectName: "propertiesModel"
+    }
+    AclEditorDialog {
+        id: aclEditor
+        metadata: metadata
+        hostDialog: dialog
+        returnFocusItem: editAclButton
+        objectName: "aclEditor"
     }
 }

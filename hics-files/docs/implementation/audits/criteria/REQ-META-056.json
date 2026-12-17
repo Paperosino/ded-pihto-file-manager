@@ -1,0 +1,39 @@
+{
+ "id": "REQ-META-056",
+ "version": 1,
+ "spec": "| REQ-META-056 | Изменение default ACL каталога MUST NOT ретроактивно менять существующих детей (это поведение ядра, мы его не эмулируем). | MUST | тест + текст подсказки в UI |",
+ "build": "1c368b8 + ACL editor worktree; hics-fm-app ce362c2f2cb40583; real /var/tmp fixtures",
+ "review": "The backend writes only the directory default xattr and never walks children. A real integration test creates a child before installing the parent default ACL and compares child mode plus libacl ACL; the UI states the inheritance boundary.",
+ "criteria": [
+  {
+   "condition": "Изменение default ACL не эмулируется обходом детей",
+   "route": "backend-local acl_edit.rs set_checked; fsetxattr system.posix_acl_default; no child traversal",
+   "check": "code review of acl_edit.rs and inspection of the real syscall path",
+   "expected": "only the parent directory attribute is written; children are untouched",
+   "observed": "PASS: set_checked validates/encodes and writes only the named parent attribute; no child API is called",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Реальный тест существующего ребёнка",
+   "route": "tests/acl_codec.rs changing_default_acl_does_not_rewrite_an_existing_child",
+   "check": "cargo test -p hics-fm-backend-local --test acl_codec changing_default_acl_does_not_rewrite_an_existing_child",
+   "expected": "child mode and libacl access ACL are unchanged after parent default change",
+   "observed": "PASS: test asserts mode and libacl comparison before/after; default ACL installed on parent",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Текст подсказки в UI",
+   "route": "AclEditorDialog Default tab hint and PropertiesDialog permissions tip",
+   "check": "real default-editor frame; source text search",
+   "expected": "user sees that default ACLs apply only to newly created items",
+   "observed": "PASS: default tab frame shows 'Applies only to newly created items'; properties tip states the same",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  }
+ ]
+}

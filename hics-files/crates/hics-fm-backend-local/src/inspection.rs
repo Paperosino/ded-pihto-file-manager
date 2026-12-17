@@ -3,7 +3,8 @@ use crate::CapabilityInspection;
 use crate::{metadata::EntryPath, sys};
 use hics_fm_core::Uri;
 use hics_fm_vfs::{
-    AclSnapshot, EntryKind, Follow, LocalIdentity, OpContext, StatSync, StatxLike, VfsError,
+    AclEntry, AclSnapshot, EntryKind, Follow, LocalIdentity, OpContext, StatSync, StatxLike,
+    VfsError,
 };
 use rustix::fs::{IFlags, SeekFrom, ioctl_getflags, seek};
 use std::{fs::File, io, os::fd::AsRawFd};
@@ -24,8 +25,12 @@ pub struct FileRegion {
 pub struct FileInspection {
     /// Basic fields confirmed after collecting the optional properties.
     pub stat: StatxLike,
-    /// Extended access ACL, when present.
+    /// Extended access ACL, when present, for the read-only summary.
     pub acl: Option<AclSnapshot>,
+    /// Every access-ACL entry (base entries included), when ACLs are readable.
+    pub acl_access: Option<Vec<AclEntry>>,
+    /// Default ACL entries of a directory, when ACLs are readable.
+    pub acl_default: Option<Vec<AclEntry>>,
     /// Raw, unmodified names, including non-UTF-8 names.
     pub attributes: Option<Vec<Vec<u8>>>,
     /// Raw security label, without the trailing terminator.
@@ -209,6 +214,12 @@ fn inspect(
             })
             .filter(|s| !s.is_empty());
         let acl = crate::acl::access_acl(&file, cx).ok().flatten().filter(|a| a.extended);
+        let acl_access = crate::acl_edit::access_entries(&file, uri, cx).ok().flatten();
+        let acl_default = if before.kind == EntryKind::Directory {
+            crate::acl_edit::default_entries(&file, uri, cx).ok().flatten()
+        } else {
+            None
+        };
         let mut flags = Vec::new();
         if let Ok(value) = ioctl_getflags(&file) {
             for (mask, key) in [
@@ -244,6 +255,8 @@ fn inspect(
             return Ok(FileInspection {
                 stat,
                 acl,
+                acl_access,
+                acl_default,
                 attributes,
                 capabilities,
                 selinux,
