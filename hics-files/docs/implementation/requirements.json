@@ -544,9 +544,13 @@
    "source": "docs/spec/24-api-for-hics.md",
    "line": 94,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "No reusable library crate installs a process-global signal handler, panic hook, or atexit hook. Process lifecycle and termination belong to the application host."
+   ],
+   "verification_evidence": [
+    "Static audit of crates for set_hook/take_hook/ctrlc/signal_hook/atexit and signal-registration calls returns no library registration; the app simply owns startup/shutdown. This is static verification, not a process trace."
+   ]
   },
   {
    "id": "REQ-API-012",
@@ -8009,9 +8013,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 116,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "FileDelegate renders the logical size from the observed entry and the allocation from blocks; the shared Formatter supplies units and both values are kept distinct."
+   ],
+   "verification_evidence": [
+    "HICS_FM_SMOKE_SPARSE=1 on a 1 GiB hole reports logical=1073741824 allocated=4096 and tooltip \"1,07 ГБ (1 073 741 824 байт) · на диске: 4,10 кБ (4 096 байт)\" (size-sparse-223917)."
+   ]
   },
   {
    "id": "REQ-META-004",
@@ -8446,9 +8454,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 132,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Properties reads the access ACL through access_acl and renders user::/mask::/other:: entries; an extended ACL adds the `+` marker next to the octal mode. A mode-only file has no named entries or marker."
+   ],
+   "verification_evidence": [
+    "HICS_FM_SMOKE_PROPERTIES=1 HICS_FM_SMOKE_ACL=1 passes on the current build (probes-final-225304). The probe checks both an extended ACL and a mode-only file."
+   ]
   },
   {
    "id": "REQ-META-020",
@@ -8469,9 +8481,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 134,
    "level": "SHOULD",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "security.capability is read from the held descriptor and decoded as V1/V2/V3 with permitted/inheritable masks, effective bit and optional V3 root id. Unknown revisions, bits above the known set, truncated values and unknown flags fail closed. Properties shows localized badges and an explicit issue for denied/unsupported/unreadable/invalid reads."
+   ],
+   "verification_evidence": [
+    "cargo test -p hics-fm-backend-local --lib capabilities (7 tests) and --test inspection_capabilities pass. The real test compares exact sets with getcap on /usr/bin/newuidmap or /usr/bin/newgidmap and checks the pinned inode did not change. GUI multiple/short/long/narrow/RTL/pseudolocale frames show 5/4/5/1/1/5/7 rows with matching independent expected sets (props-accept-223616, props-ploc-final-223605)."
+   ]
   },
   {
    "id": "REQ-META-022",
@@ -9215,9 +9231,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 644,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "backend-local sets ordinary mode, then applies allowed SUID/SGID in a separate final fchmod after data, ownership and metadata. The final mode is re-read and compared with the source."
+   ],
+   "verification_evidence": [
+    "copy_metadata::owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order and own_special_mode_is_applied_after_data_and_owner pass; foreign and private-mode cases assert bits are removed."
+   ]
   },
   {
    "id": "REQ-META-058",
@@ -9233,18 +9253,26 @@
    "source": "docs/spec/08-metadata.md",
    "line": 646,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "After fchown the actual UID/GID are re-read. SUID/SGID are restored only when owner and group match; a mismatch clears them, records special_bits_cleared, and the warning reaches the report."
+   ],
+   "verification_evidence": [
+    "copy_metadata::foreign_owner_attempt_removes_special_bits_and_reports_it and foreign_group_attempt_removes_sgid_and_reports_it pass. The engine and Qt warning tests assert the flag is carried through the result and reopened report."
+   ]
   },
   {
    "id": "REQ-META-060",
    "source": "docs/spec/08-metadata.md",
    "line": 724,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Names and values of arbitrary xattrs are read from the held descriptor; properties exposes only names, while the copy path reads raw values independently of the name display."
+   ],
+   "verification_evidence": [
+    "inspection::raw_attribute_names_are_read_from_the_held_descriptor passes, including a replacement of the path after opening."
+   ]
   },
   {
    "id": "REQ-META-061",
@@ -9316,9 +9344,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 923,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The user-metadata service parses legacy user.xdg.tags and writes user.xdg.tags with Dolphin escaping; HICS rating/comment/color/fields use the documented own attributes."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py passes on the current CLI (cli-final-224741): escaped legacy tags, Cyrillic tags, invalid values, raw user.\\xff preservation and journal admission are checked."
+   ]
   },
   {
    "id": "REQ-META-067",
@@ -9425,9 +9457,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1018,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The copy path performs fchown before the ordinary final fchmod and restores SUID/SGID in a second, final fchmod. Stage checkpoints are recorded in order."
+   ],
+   "verification_evidence": [
+    "copy_metadata::owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order asserts SourcePinned, DataComplete, OwnerResolved, MetadataApplied, ModeApplied, PrivilegeBitsApplied, TimesApplied, BeforePublish and Published ordering."
+   ]
   },
   {
    "id": "REQ-META-076",
@@ -9447,9 +9483,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1020,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "An EPERM/EACCES from owner restoration does not fail the copy: permitted data and metadata continue, owner_denied is recorded and the report/journal carries it. Other I/O errors still fail."
+   ],
+   "verification_evidence": [
+    "copy_metadata foreign-owner and foreign-group tests pass; ops copy and Qt report_store tests assert ownerDenied survives result, journal and reopened report."
+   ]
   },
   {
    "id": "REQ-META-078",
@@ -9469,18 +9509,26 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1022,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "CopyWarnings records xattrsUnsupported, xattrsDenied, selinuxDenied, capabilitiesDenied, ownerDenied and specialBitsCleared. The fields cross VFS, engine, journal, CopyReport and Qt; absent fields in older rows decode as false."
+   ],
+   "verification_evidence": [
+    "ops/tests/copy.rs, copy_metadata.rs and report_store tests cover warning propagation, fault injection, old rows without the new fields and reopening. HICS_FM_SMOKE_COPY_JOB and the properties matrix pass on the final build."
+   ]
   },
   {
    "id": "REQ-META-080",
    "source": "docs/spec/08-metadata.md",
    "line": 1023,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The copy result contains no btime claim; the report prints preservation warnings, not birth time. Properties Created is taken from the target statx result, so for a copy it is the copy creation time."
+   ],
+   "verification_evidence": [
+    "Inspection and properties tests keep btime distinct from mtime/ctime and the copy report tests assert only the fields present in CopyResult; the final properties probes show Created from the target stat."
+   ]
   },
   {
    "id": "REQ-META-081",
@@ -9738,9 +9786,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1487,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "MIME magic is read only when the extension is unknown or generic; the background metadata worker computes the decision while listing. Rows pass the cached value to delegates; the properties probe uses the same inspection."
+   ],
+   "verification_evidence": [
+    "HICS_FM_SMOKE_MIME=1 passes on the final build (probes-final-225304); MIME golden/escape tests and the no-I/O-in-delegate static gate pass."
+   ]
   },
   {
    "id": "REQ-META-102",
@@ -10019,9 +10071,13 @@
    "source": "docs/spec/08-metadata.md",
    "line": 1692,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Unknown MIME and missing themed icons resolve through the shared fallback map to generic file/folder symbols; the exact type name is retained separately."
+   ],
+   "verification_evidence": [
+    "core/mime_icon and qt/row tests cover generic, exact, missing and extension-only fallbacks; HICS_FM_SMOKE_MIME passes."
+   ]
   },
   {
    "id": "REQ-META-121",
@@ -13150,18 +13206,26 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1067,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "CopyJob publishes per-file current bytes/speed and an aggregate processed/total/bytes ETA through the shared TransferEstimate/ProgressClock; UI snapshots are throttled to the documented interval."
+   ],
+   "verification_evidence": [
+    "copy_job tests paused/cancelled ETA, late rows, partial sparse files, aggregate page and report reopen; HICS_FM_SMOKE_COPY_JOB and COPY progress fixtures pass."
+   ]
   },
   {
    "id": "REQ-OPS-134",
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1068,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The shared CopyPause/CancellationToken protocol acknowledges pause before the next item, allows resume, and on cancellation stops at a boundary, removes unpublished work and marks the report partial."
+   ],
+   "verification_evidence": [
+    "copy_job tests paused_batch_waits_before_begin_and_can_resume_or_cancel, preflight pause tests, preflight cancellation without journal mutation and recursive_partial_failure_is_explicit_and_refreshes_destination pass."
+   ]
   },
   {
    "id": "REQ-OPS-135",
@@ -13186,9 +13250,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1071,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Copy policy carries independent preserve_owner, preserve_mode, preserve_xattrs and preserve_acl decisions. User copy paths enable owner preservation; ACL/xattr/mode/times are restored in the documented order."
+   ],
+   "verification_evidence": [
+    "copy_metadata tests cover own/foreign owner, SUID, SGID, sticky, private mode, ACL mask, xattrs, raw names and nanosecond mtime; no special bit is combined into the ordinary final mode."
+   ]
   },
   {
    "id": "REQ-OPS-138",
@@ -13268,9 +13336,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1077,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "Every engine mutation receives an op_id; the journal is accessible through the CLI journal command and the GUI RecoveryDialog. CLI records include op.begin/step.done/op.commit and per-item results."
+   ],
+   "verification_evidence": [
+    "scripts/test-own-metadata.py and test-headless-cli.py pass (cli-final-224741): op_id is present in begin/step/commit and journal validation/recovery paths are exercised; RecoveryDialog tests cover the UI journal."
+   ]
   },
   {
    "id": "REQ-OPS-144",
@@ -13304,9 +13376,13 @@
    "source": "docs/spec/01-competitive-analysis.md",
    "line": 1081,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "The file clipboard codec makes text/uri-list the primary URI source; GNOME/KDE types carry only cut state or compatible fallback and are checked for conflicts. Drag sources advertise only text/uri-list."
+   ],
+   "verification_evidence": [
+    "HICS_FM_SMOKE_FILE_CLIPBOARD=1 passes with 10,001 delayed URIs (clipboard-final-224650); HICS_FM_SMOKE_CLIPBOARD_READER=1 passes cut/copy ownership and exact consume (clipboard-reader-224659)."
+   ]
   },
   {
    "id": "REQ-OPS-148",
@@ -22574,9 +22650,13 @@
    "source": "docs/spec/00-vision.md",
    "line": 192,
    "level": "MUST",
-   "status": "unassessed",
-   "implementation_evidence": [],
-   "verification_evidence": []
+   "status": "met",
+   "implementation_evidence": [
+    "There is no telemetry, analytics or update reporting. Network clients in the workspace belong to explicit remote-transfer operations; no network request is made during startup or ordinary local browsing."
+   ],
+   "verification_evidence": [
+    "Workspace manifests contain no telemetry client; reqwest is used only by storage native remote-transfer modules. Local startup, properties and clipboard probes complete with no network dependency."
+   ]
   },
   {
    "id": "REQ-UX-020",
