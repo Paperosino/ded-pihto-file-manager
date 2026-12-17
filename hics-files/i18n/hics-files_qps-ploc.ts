@@ -558,6 +558,14 @@
             <translation>Ĥíĉš Fíĺéš: Ĉóṕý ŕéṕóŕţ···</translation>
         </message>
         <message>
+            <source>The file owner could not be preserved: the filesystem refused the ownership change.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ƒíĺé óŵńéŕ ĉóúĺđ ńóţ ƀé ṕŕéšéŕṽéđ: ţĥé ƒíĺéšýšţém ŕéƒúšéđ ţĥé óŵńéŕšĥíṕ ĉĥáńĝé.·····························</translation>
+        </message>
+        <message>
+            <source>Set-user-ID and set-group-ID bits were removed because the final owner differs from the source.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéţ-úšéŕ-ÍĐ áńđ šéţ-ĝŕóúṕ-ÍĐ ƀíţš ŵéŕé ŕémóṽéđ ƀéĉáúšé ţĥé ƒíńáĺ óŵńéŕ đíƒƒéŕš ƒŕóm ţĥé šóúŕĉé.·································</translation>
+        </message>
+        <message>
             <source>Job cancelled. Completed copies are kept.</source>
             <translation>Ĥíĉš Fíĺéš: Ĵóƀ ĉáńĉéĺĺéđ. Ĉómṕĺéţéđ ĉóṕíéš áŕé ķéṕţ.··············</translation>
         </message>
@@ -2096,7 +2104,7 @@
         <name>PropertiesDialog</name>
         <message>
             <source>… %1 more</source>
-            <extracomment>%1 is the count of additional names omitted from the list.</extracomment>
+            <extracomment>%1 is the count of additional attributes omitted from the list.</extracomment>
             <translation>Ĥíĉš Fíĺéš: … %1 móŕé···</translation>
         </message>
         <message>
@@ -2114,6 +2122,51 @@
         <message>
             <source>Exclude from dump</source>
             <translation>Ĥíĉš Fíĺéš: Éẋĉĺúđé ƒŕóm đúmṕ·····</translation>
+        </message>
+        <message>
+            <source>File capabilities</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉáṕáƀíĺíţíéš·····</translation>
+        </message>
+        <message>
+            <source>File capabilities are not supported by this filesystem.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉáṕáƀíĺíţíéš áŕé ńóţ šúṕṕóŕţéđ ƀý ţĥíš ƒíĺéšýšţém.···················</translation>
+        </message>
+        <message>
+            <source>File capabilities could not be read: permission denied.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉáṕáƀíĺíţíéš ĉóúĺđ ńóţ ƀé ŕéáđ: ṕéŕmíššíóń đéńíéđ.···················</translation>
+        </message>
+        <message>
+            <source>File capabilities metadata is malformed.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉáṕáƀíĺíţíéš méţáđáţá íš máĺƒóŕméđ.··············</translation>
+        </message>
+        <message>
+            <source>File capabilities could not be read.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉáṕáƀíĺíţíéš ĉóúĺđ ńóţ ƀé ŕéáđ.············</translation>
+        </message>
+        <message>
+            <source>%1 — %2</source>
+            <extracomment>%1 is a Linux capability name such as cap_setuid, %2 its state. Preserve the name.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 — %2··</translation>
+        </message>
+        <message>
+            <source>inheritable</source>
+            <translation>Ĥíĉš Fíĺéš: íńĥéŕíţáƀĺé···</translation>
+        </message>
+        <message>
+            <source>effective</source>
+            <translation>Ĥíĉš Fíĺéš: éƒƒéĉţíṽé···</translation>
+        </message>
+        <message>
+            <source>Capability root ID</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáṕáƀíĺíţý ŕóóţ ÍĐ······</translation>
+        </message>
+        <message>
+            <source>File flags</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ƒĺáĝš···</translation>
+        </message>
+        <message>
+            <source>Storage</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóŕáĝé··</translation>
         </message>
         <message>
             <source>Hole at %1 · %2</source>
@@ -2206,10 +2259,6 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Properties</source>
             <translation>Ĥíĉš Fíĺéš: Ṕŕóṕéŕţíéš···</translation>
-        </message>
-        <message>
-            <source>Name</source>
-            <translation>Ĥíĉš Fíĺéš: Ńámé·</translation>
         </message>
         <message>
             <source>Location</source>
@@ -2305,8 +2354,24 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Ĥíĉš Fíĺéš: Ĉŕéáţéđ··</translation>
         </message>
         <message>
+            <source>Overview</source>
+            <translation>Ĥíĉš Fíĺéš: Óṽéŕṽíéŵ··</translation>
+        </message>
+        <message>
+            <source>Time</source>
+            <translation>Ĥíĉš Fíĺéš: Ţímé·</translation>
+        </message>
+        <message>
             <source>Changed</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĥáńĝéđ··</translation>
+        </message>
+        <message>
+            <source>Security</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĉúŕíţý··</translation>
+        </message>
+        <message>
+            <source>Owner and group</source>
+            <translation>Ĥíĉš Fíĺéš: Óŵńéŕ áńđ ĝŕóúṕ·····</translation>
         </message>
         <message>
             <source>Change permissions</source>
@@ -2364,6 +2429,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Permissions of special files are shown but cannot be changed here.</source>
             <translation>Ĥíĉš Fíĺéš: Ṕéŕmíššíóńš óƒ šṕéĉíáĺ ƒíĺéš áŕé šĥóŵń ƀúţ ĉáńńóţ ƀé ĉĥáńĝéđ ĥéŕé.·······················</translation>
+        </message>
+        <message>
+            <source>Additional</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđíţíóńáĺ···</translation>
         </message>
         <message>
             <source>These are the link's own properties, not its target's.</source>
@@ -5635,6 +5704,17 @@ Details: %2</source>
             <source>%1 → %2</source>
             <extracomment>%1 is the original name and %2 the proposed name.</extracomment>
             <translation>Ĥíĉš Fíĺéš: %1 → %2··</translation>
+        </message>
+    </context>
+    <context>
+        <name>PropertySection</name>
+        <message>
+            <source>Expanded</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋṕáńđéđ··</translation>
+        </message>
+        <message>
+            <source>Collapsed</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóĺĺáṕšéđ···</translation>
         </message>
     </context>
 </TS>

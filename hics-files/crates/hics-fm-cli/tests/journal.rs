@@ -118,6 +118,8 @@ fn cli_exposes_committed_warnings_without_reclassifying_or_rewriting()
                 xattrs_unsupported: true,
                 selinux_denied: false,
                 capabilities_denied: false,
+                owner_denied: false,
+                special_bits_cleared: false,
             }),
         },
     )?)?;

@@ -12,9 +12,13 @@ pub struct CopyFileOptions {
     pub reflink: bool,
     /// Preserve holes using extent discovery; unsupported discovery fails explicitly.
     pub preserve_sparse: bool,
-    /// Preserve rwx permissions. Special permission bits require a future explicit policy.
-    /// Otherwise the result is private mode 0600, independent of source permissions.
+    /// Preserve rwx permissions. When the final owner still matches the source, preserve
+    /// S_ISUID/S_ISGID as well; otherwise those bits are cleared and reported. Without this
+    /// flag the result is private mode 0600, independent of source permissions.
     pub preserve_mode: bool,
+    /// Try to set the published inode's uid/gid to the source's owner. Ownership is a
+    /// privileged attribute: an EPERM degradation is reported, never silently ignored.
+    pub preserve_owner: bool,
     /// Preserve the source's pre-read atime and mtime.
     pub preserve_times: bool,
     /// Preserve visible non-ACL extended attributes; refusal is not silently ignored.
@@ -37,6 +41,7 @@ impl CopyFileOptions {
             reflink: true,
             preserve_sparse: true,
             preserve_mode: false,
+            preserve_owner: false,
             preserve_times: false,
             preserve_xattrs: false,
             preserve_acl: false,
@@ -70,12 +75,20 @@ pub struct CopyWarnings {
     pub selinux_denied: bool,
     /// File capability preservation was denied by the current credentials.
     pub capabilities_denied: bool,
+    /// The requested source uid/gid could not be applied. File ownership differs.
+    pub owner_denied: bool,
+    /// The final owner differs from the source, so S_ISUID/S_ISGID were removed.
+    pub special_bits_cleared: bool,
 }
 impl CopyWarnings {
     /// No metadata degradation was reported.
     #[must_use]
     pub const fn is_empty(self) -> bool {
-        !self.xattrs_unsupported && !self.selinux_denied && !self.capabilities_denied
+        !self.xattrs_unsupported
+            && !self.selinux_denied
+            && !self.capabilities_denied
+            && !self.owner_denied
+            && !self.special_bits_cleared
     }
 }
 /// Successful publication of a complete regular file, not an Undo authorization token.

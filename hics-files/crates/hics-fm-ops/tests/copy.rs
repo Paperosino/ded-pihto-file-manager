@@ -234,6 +234,8 @@ impl VfsBackend for Backend {
             if matches!(fault, Fault::Warnings) {
                 receipt.warnings.xattrs_unsupported = true;
                 receipt.warnings.selinux_denied = true;
+                receipt.warnings.owner_denied = true;
+                receipt.warnings.special_bits_cleared = true;
             }
             published.store(true, Ordering::Release);
             entered.add_permits(1);
@@ -575,6 +577,7 @@ async fn acl_policy_is_journaled_and_old_copy_policy_remains_readable() -> TestR
     std::fs::write(&source, b"metadata")?;
     let mut options = CopyFileOptions::private_data();
     options.preserve_mode = true;
+    options.preserve_owner = true;
     options.preserve_acl = true;
     options.preserve_xattrs = true;
     let engine =
@@ -587,16 +590,18 @@ async fn acl_policy_is_journaled_and_old_copy_policy_remains_readable() -> TestR
         .await?;
     let rows = events(&path)?;
     assert!(
-        matches!(rows[0].kind,EventKind::Begin{copy:Some(policy),..} if policy.preserve_acl && policy.preserve_xattrs),
-        "the journal keeps the requested ACL/xattr policy: {:?}",
+        matches!(rows[0].kind,EventKind::Begin{copy:Some(policy),..} if policy.preserve_owner && policy.preserve_acl && policy.preserve_xattrs),
+        "the journal keeps the requested owner/ACL/xattr policy: {:?}",
         rows[0]
     );
     let mut legacy = serde_json::to_value(&rows[0])?;
-    legacy["copy"].as_object_mut().ok_or("policy object missing")?.remove("preserve_acl");
+    let policy = legacy["copy"].as_object_mut().ok_or("policy object missing")?;
+    policy.remove("preserve_acl");
+    policy.remove("preserve_owner");
     let restored: Event = serde_json::from_value(legacy)?;
     assert!(
-        matches!(restored.kind,EventKind::Begin{copy:Some(policy),..} if !policy.preserve_acl && policy.preserve_xattrs),
-        "an older journal without preserve_acl reads as not preserving ACL: {:?}",
+        matches!(restored.kind,EventKind::Begin{copy:Some(policy),..} if !policy.preserve_acl && !policy.preserve_owner && policy.preserve_xattrs),
+        "an older journal without new preserve fields reads them as false: {:?}",
         restored
     );
     assert_eq!(std::fs::read(target)?, b"metadata");
@@ -626,15 +631,24 @@ async fn completed_metadata_warnings_are_durable_visible_and_do_not_require_revi
         )
         .await?;
     assert!(
-        receipt
-            .copied
-            .is_some_and(|copy| copy.warnings.xattrs_unsupported && copy.warnings.selinux_denied),
-        "with allow_metadata_warnings the copy completes and reports both warnings: {receipt:?}"
+        receipt.copied.is_some_and(|copy| {
+            copy.warnings.xattrs_unsupported
+                && copy.warnings.selinux_denied
+                && copy.warnings.owner_denied
+                && copy.warnings.special_bits_cleared
+        }),
+        "with allow_metadata_warnings the copy completes and reports every warning: {receipt:?}"
     );
     let report = engine.recovery_report().await?;
     assert!(report.pending.is_empty(), "a warned completion is committed, not pending: {report:?}");
     assert_eq!(report.warnings.len(), 1);
     assert_eq!(report.warnings[0].bytes, 12);
+    assert!(
+        report.warnings[0].warnings.owner_denied
+            && report.warnings[0].warnings.special_bits_cleared,
+        "new warning categories must survive journal reopen: {:?}",
+        report.warnings
+    );
     assert_eq!(std::fs::read(&target)?, b"warning data");
     drop(engine);
     let report = hics_fm_ops::inspect_recovery_file(&path, Limits::default())?;

@@ -144,6 +144,7 @@ async fn prepare(
     options.expected_source = Some(expected);
     options.expected_target_parent = Some(directory);
     options.preserve_mode = true;
+    options.preserve_owner = true;
     options.preserve_times = true;
     options.preserve_xattrs = true;
     options.preserve_acl = true;

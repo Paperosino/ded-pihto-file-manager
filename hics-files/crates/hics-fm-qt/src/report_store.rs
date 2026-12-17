@@ -214,10 +214,16 @@ fn validate(report: &Value) -> io::Result<String> {
             }
         }
         if let Some(flags) = row.get("metadataWarnings") {
+            // Reports saved before ownership warnings existed omit the last two
+            // fields. Their absence means false; if present, each must be boolean.
             if !flags.is_object()
                 || ["xattrsUnsupported", "selinuxDenied", "capabilitiesDenied"]
                     .iter()
                     .any(|key| !flags[*key].is_boolean())
+                || ["ownerDenied", "specialBitsCleared"]
+                    .iter()
+                    .filter_map(|key| flags.get(*key))
+                    .any(|value| !value.is_boolean())
             {
                 return Err(invalid(&crate::model::message("report_warnings", &[]).to_string()));
             }
@@ -261,7 +267,7 @@ mod tests {
             "requestedSources":["file:///source/raw-%FF%0A","file:///source/cancelled","file:///source/unprocessed"],
             "results":[{"uri":"file:///source/raw-%FF%0A","name":"raw-\\xFF\\n","detail":"reason\nfull",
                 "status":"warning","targetUri":"file:///target/raw-%FF%0A","operationId":"op1","logicalBytes":"123",
-                "metadataWarnings":{"xattrsUnsupported":true,"selinuxDenied":false,"capabilitiesDenied":false}},
+                "metadataWarnings":{"xattrsUnsupported":true,"selinuxDenied":false,"capabilitiesDenied":false,"ownerDenied":false,"specialBitsCleared":false}},
                 {"uri":"file:///source/cancelled","name":"cancelled","detail":"cancelled","status":"cancelled"}],
             "summary":{"phase":4,"total":3,"processed":2,"copied":1,"failed":0,"warnings":1,"unprocessed":1,"error":"cancelled"}})
     }
@@ -280,6 +286,18 @@ mod tests {
         assert_eq!(summary["total"], 3);
         assert_eq!(summary["warnings"], 1);
         assert!(summary.get("rows").is_none(), "summary leaked detailed rows");
+        Ok(())
+    }
+    #[test]
+    fn old_warning_rows_without_new_categories_still_validate()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut report = valid_report();
+        let warnings = report["results"][0]["metadataWarnings"]
+            .as_object_mut()
+            .ok_or("missing metadataWarnings fixture")?;
+        warnings.remove("ownerDenied");
+        warnings.remove("specialBitsCleared");
+        validate(&report)?;
         Ok(())
     }
     #[test]

@@ -743,7 +743,7 @@ impl Report {
             row.insert("operationId".into(), Value::String(receipt.op.to_string()));
             row.insert("targetUri".into(), Value::String(receipt.target.to_string()));
             if let Some(copy) = receipt.symlink {
-                row.insert("metadataWarnings".into(), json!({"xattrsUnsupported":copy.warnings.xattrs_unsupported,"selinuxDenied":copy.warnings.selinux_denied,"capabilitiesDenied":copy.warnings.capabilities_denied}));
+                row.insert("metadataWarnings".into(), json!({"xattrsUnsupported":copy.warnings.xattrs_unsupported,"selinuxDenied":copy.warnings.selinux_denied,"capabilitiesDenied":copy.warnings.capabilities_denied,"ownerDenied":copy.warnings.owner_denied,"specialBitsCleared":copy.warnings.special_bits_cleared}));
             }
             if let Some(copy) = receipt.copied {
                 row.insert("logicalBytes".into(), Value::String(copy.logical_bytes.to_string()));
@@ -751,7 +751,7 @@ impl Report {
                     row.insert("dataBytes".into(), json!((copy.logical_bytes - holes).to_string()));
                     row.insert("holeBytes".into(), json!(holes.to_string()));
                 }
-                row.insert("metadataWarnings".into(), json!({"xattrsUnsupported":copy.warnings.xattrs_unsupported,"selinuxDenied":copy.warnings.selinux_denied,"capabilitiesDenied":copy.warnings.capabilities_denied}));
+                row.insert("metadataWarnings".into(), json!({"xattrsUnsupported":copy.warnings.xattrs_unsupported,"selinuxDenied":copy.warnings.selinux_denied,"capabilitiesDenied":copy.warnings.capabilities_denied,"ownerDenied":copy.warnings.owner_denied,"specialBitsCleared":copy.warnings.special_bits_cleared}));
             }
         }
     }
@@ -771,8 +771,10 @@ impl Report {
                 flags.xattrs_unsupported |= warnings.xattrs_unsupported;
                 flags.selinux_denied |= warnings.selinux_denied;
                 flags.capabilities_denied |= warnings.capabilities_denied;
+                flags.owner_denied |= warnings.owner_denied;
+                flags.special_bits_cleared |= warnings.special_bits_cleared;
             }
-            row.insert("metadataWarnings".into(), json!({"xattrsUnsupported":flags.xattrs_unsupported,"selinuxDenied":flags.selinux_denied,"capabilitiesDenied":flags.capabilities_denied}));
+            row.insert("metadataWarnings".into(), json!({"xattrsUnsupported":flags.xattrs_unsupported,"selinuxDenied":flags.selinux_denied,"capabilitiesDenied":flags.capabilities_denied,"ownerDenied":flags.owner_denied,"specialBitsCleared":flags.special_bits_cleared}));
 
             if matches!(row["status"].as_str(), Some("error" | "cancelled")) {
                 let detail = row["detail"].as_str().unwrap_or_default();

@@ -17,10 +17,15 @@ use std::{
 const MAX_EXTENTS: usize = 1_000_000;
 const CHUNK: usize = 1024 * 1024;
 const BUFFER: usize = 256 * 1024;
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Checkpoint {
     SourcePinned,
     DataComplete,
+    OwnerResolved,
+    MetadataApplied,
+    ModeApplied,
+    PrivilegeBitsApplied,
+    TimesApplied,
     BeforePublish,
     Published,
 }
@@ -185,9 +190,6 @@ fn copy_inner(
             | libc::CGROUP2_SUPER_MAGIC
     ) {
         return Err(unsupported("copy pseudo-files requires bounded stream semantics"));
-    }
-    if options.preserve_mode && initial.mode() & 0o7000 != 0 {
-        return Err(unsupported("copy special permission bits requires an explicit policy"));
     }
     let size = i64::try_from(initial.size())
         .map_err(|_| VfsError::InvalidInput("file exceeds signed offset range".into()))?;
@@ -425,13 +427,64 @@ fn copy_inner(
         if !unchanged(&before, &source.metadata().map_err(|e| VfsError::from_io(e, from))?) {
             return Err(VfsError::SourceChanged { uri: from.clone() });
         }
-        let mode = if options.preserve_mode { initial.mode() & 0o777 } else { 0o600 };
-        let warnings = extra.apply(&output, to, context)?;
+        // Ownership is applied before xattrs/ACL and before the final mode. `chown`
+        // clears S_ISUID/S_ISGID and may clear capability xattrs, so it must precede
+        // both the final chmod and the metadata snapshot publication (REQ-META-057/075).
+        let current = output.metadata().map_err(map_target)?;
+        let mut owner_denied = false;
+        if options.preserve_owner
+            && (current.uid() != initial.uid() || current.gid() != initial.gid())
+        {
+            match crate::sys::copy_io::owner(&output, initial.uid(), initial.gid()) {
+                Ok(()) => {},
+                Err(error) if matches!(error.raw_os_error(), Some(libc::EPERM | libc::EACCES)) => {
+                    // Ownership is a best-effort privilege, but the loss must be
+                    // reported rather than silently claiming a cp -a copy (META-077).
+                    owner_denied = true;
+                },
+                Err(error) => return Err(map_target(error)),
+            }
+        }
+        checkpoint(Checkpoint::OwnerResolved);
+        let current = output.metadata().map_err(map_target)?;
+        let owner_matches = current.uid() == initial.uid() && current.gid() == initial.gid();
+        // Sticky is part of the ordinary source mode, not a privilege-bearing bit.
+        // `preserve_mode` keeps it; dropping it here would silently change the mode.
+        let mode = if options.preserve_mode { initial.mode() & 0o1777 } else { 0o600 };
+        let mut special_bits_cleared = false;
+        let special = if !options.preserve_mode {
+            0
+        } else if owner_matches {
+            initial.mode() & 0o6000
+        } else {
+            // Never turn a foreign SUID/SGID file into an executable for the
+            // copying user's owner/group. The requirement is to clear and report.
+            special_bits_cleared = initial.mode() & 0o6000 != 0;
+            0
+        };
+        let mut warnings = extra.apply(&output, to, context)?;
+        checkpoint(Checkpoint::MetadataApplied);
+        warnings.owner_denied |= owner_denied;
+        warnings.special_bits_cleared |= special_bits_cleared;
         if !unchanged(&before, &source.metadata().map_err(|e| VfsError::from_io(e, from))?) {
             return Err(VfsError::SourceChanged { uri: from.clone() });
         }
-        // Apply the final mode after xattrs and ACLs, before restoring timestamps.
+        // REQ-META-074/075/057: ordinary permissions first, privilege bits in a
+        // separate *last* chmod after fchown, data and xattrs/ACL. A single combined
+        // mode would lose the provenance of the privilege grant and is not accepted.
         output.set_permissions(Permissions::from_mode(mode)).map_err(map_target)?;
+        checkpoint(Checkpoint::ModeApplied);
+        if special != 0 {
+            output.set_permissions(Permissions::from_mode(mode | special)).map_err(map_target)?;
+            checkpoint(Checkpoint::PrivilegeBitsApplied);
+        }
+        let actual_mode = output.metadata().map_err(map_target)?.mode() & 0o7777;
+        let expected_mode = mode | special;
+        if actual_mode != expected_mode {
+            return Err(VfsError::InvalidInput(format!(
+                "copy mode verification failed: expected {expected_mode:o}, got {actual_mode:o}"
+            )));
+        }
         if options.preserve_times {
             let times = [
                 libc::timespec { tv_sec: initial.atime(), tv_nsec: initial.atime_nsec() },
@@ -441,6 +494,7 @@ fn copy_inner(
             if crate::sys::copy_io::times(output.as_raw_fd(), &times) != 0 {
                 return Err(map_target(io::Error::last_os_error()));
             }
+            checkpoint(Checkpoint::TimesApplied);
         }
         if direct || options.strict_durability {
             output.sync_all().map_err(map_target)?;
@@ -707,6 +761,10 @@ impl TransferPaths {
         Ok(method)
     }
 }
+
+#[cfg(test)]
+#[path = "copy_privilege_tests.rs"]
+mod privilege_tests;
 
 #[cfg(test)]
 mod tests {

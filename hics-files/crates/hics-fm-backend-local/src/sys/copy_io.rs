@@ -27,6 +27,14 @@ pub(crate) fn times(fd: RawFd, times: &[libc::timespec; 2]) -> i32 {
     // SAFETY: exactly two initialized timespecs.
     unsafe { libc::futimens(fd, times.as_ptr()) }
 }
+pub(crate) fn owner(file: &File, uid: u32, gid: u32) -> io::Result<()> {
+    // SAFETY: owned regular output descriptor; uid/gid are scalar values, no pointers.
+    if unsafe { libc::fchown(file.as_raw_fd(), uid, gid) } == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}
 pub(crate) fn link_times(fd: RawFd, times: &[libc::timespec; 2]) -> i32 {
     // SAFETY: empty C string and two initialized timespecs for the pinned link.
     unsafe {

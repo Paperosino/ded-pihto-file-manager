@@ -504,6 +504,7 @@ pub(super) async fn run_batch(
         options.expected_source = metadata.local_identity;
         options.expected_target_parent = Some(target_identity);
         options.preserve_mode = true;
+        options.preserve_owner = true;
         options.preserve_times = true;
         options.preserve_xattrs = true;
         options.preserve_acl = true;

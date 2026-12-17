@@ -166,6 +166,8 @@ impl ReportPages {
                     ("selinuxDenied", "SELinux"),
                     ("capabilitiesDenied", "capabilities"),
                     ("xattrsUnsupported", "xattr"),
+                    ("ownerDenied", "ownership"),
+                    ("specialBitsCleared", "special mode"),
                 ] {
                     if row["metadataWarnings"][key] == true && contains(text)? {
                         return Ok(true);

@@ -69,6 +69,7 @@ async fn access_acl_mask_and_attributes_are_preserved_through_libacl() -> TestRe
     set_acl(&file, c"u::rw-,u:42042:rwx,g::rwx,m::r--,o::---")?;
     attr(&file, c"user.mark", b"metadata")?;
     attr(&file, c"user.\xff", b"\x00\xfe")?;
+    file.set_permissions(Permissions::from_mode(0o6750))?;
     let mut options = CopyFileOptions::private_data();
     options.preserve_mode = true;
     options.preserve_acl = true;
@@ -79,7 +80,11 @@ async fn access_acl_mask_and_attributes_are_preserved_through_libacl() -> TestRe
     LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, context()).await?;
     let copied = File::open(target)?;
     same_acl(&file, &copied)?;
-    assert_eq!(copied.metadata()?.mode() & 0o777, before.mode() & 0o777);
+    assert_eq!(
+        copied.metadata()?.mode() & 0o7777,
+        before.mode() & 0o7777,
+        "access ACL plus SUID/SGID/sticky mode after copy"
+    );
     assert_eq!(value(&copied, c"user.mark")?, b"metadata");
     assert_eq!(value(&copied, c"user.\xff")?, b"\x00\xfe");
     assert_eq!(
@@ -154,5 +159,157 @@ async fn selected_chmod_refreshes_extended_acl_mask_from_held_file() -> TestResu
         "ACL marker after saving mode 0620"
     );
     assert_eq!(file.metadata()?.mode() & 0o777, 0o620, "returned mode must match disk");
+    Ok(())
+}
+
+#[tokio::test]
+async fn own_special_mode_is_applied_after_data_and_owner() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("setuid-source");
+    let target = root.path().join("setuid-target");
+    std::fs::write(&source, b"privileged payload")?;
+    std::fs::set_permissions(&source, Permissions::from_mode(0o5750))?;
+    let owner = File::open(&source)?.metadata()?;
+    let mut options = CopyFileOptions::private_data();
+    options.preserve_mode = true;
+    options.preserve_owner = true;
+    options.allow_metadata_warnings = true;
+    let receipt =
+        LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, context()).await?;
+    assert!(receipt.warnings.is_empty(), "an own SUID copy must not report metadata loss");
+    let copied = File::open(&target)?;
+    let meta = copied.metadata()?;
+    assert_eq!(std::fs::read(&target)?, b"privileged payload");
+    assert_eq!(meta.mode() & 0o7777, 0o5750, "own SUID and sticky mode must survive final chmod");
+    assert_eq!(meta.uid(), owner.uid(), "the source owner must be preserved");
+    assert_eq!(meta.gid(), owner.gid(), "the source group must be preserved");
+    Ok(())
+}
+
+#[tokio::test]
+async fn foreign_owner_attempt_removes_special_bits_and_reports_it() -> TestResult {
+    // A root-owned executable is readable by the test user and exercises the real
+    // EPERM path of fchown without requiring privilege to create the fixture.
+    let source = ["/usr/bin/passwd", "/usr/bin/su", "/bin/su", "/bin/mount"]
+        .into_iter()
+        .map(Path::new)
+        .find(|path| {
+            std::fs::symlink_metadata(path).is_ok_and(|meta| {
+                meta.is_file()
+                    && meta.uid() == 0
+                    && meta.mode() & 0o4000 != 0
+                    && std::fs::File::open(path).is_ok()
+            })
+        });
+    let Some(source) = source else {
+        hics_fm_core::test_support::skipped(
+            "foreign_owner_attempt_removes_special_bits_and_reports_it",
+            "no readable root-owned SUID fixture executable",
+        );
+        return Ok(());
+    };
+    let root = tempfile::tempdir()?;
+    let target = root.path().join("foreign-suid-target");
+    let source_meta = std::fs::metadata(source)?;
+    let mut options = CopyFileOptions::private_data();
+    options.preserve_mode = true;
+    options.preserve_owner = true;
+    options.allow_metadata_warnings = true;
+    let receipt = LocalBackend.copy_file(&uri(source)?, &uri(&target)?, options, context()).await?;
+    let meta = std::fs::metadata(&target)?;
+    if hics_fm_backend_local::linux::effective_uid() == 0 {
+        assert_eq!(meta.uid(), 0, "root can preserve the source owner");
+        assert_eq!(meta.gid(), source_meta.gid(), "root can preserve the source group");
+        assert_eq!(meta.mode() & 0o6000, 0o4000, "root keeps the SUID bit after chown");
+        assert!(!receipt.warnings.owner_denied, "root must not report a refused chown");
+    } else {
+        assert_ne!(meta.uid(), source_meta.uid(), "unprivileged chown cannot change the owner");
+        assert_eq!(
+            meta.mode() & 0o6000,
+            0,
+            "a foreign SUID/SGID file must not execute as its new user"
+        );
+        assert!(receipt.warnings.owner_denied, "the refused ownership change must be reported");
+        assert!(receipt.warnings.special_bits_cleared, "the removed special bits must be reported");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn foreign_group_attempt_removes_sgid_and_reports_it() -> TestResult {
+    let source = ["/usr/bin/wall", "/usr/bin/write", "/usr/bin/plocate"]
+        .into_iter()
+        .map(Path::new)
+        .find(|path| {
+            std::fs::symlink_metadata(path).is_ok_and(|meta| {
+                meta.is_file()
+                    && meta.uid() == 0
+                    && meta.mode() & 0o2000 != 0
+                    && std::fs::File::open(path).is_ok()
+            })
+        });
+    let Some(source) = source else {
+        hics_fm_core::test_support::skipped(
+            "foreign_group_attempt_removes_sgid_and_reports_it",
+            "no readable root-owned SGID fixture executable",
+        );
+        return Ok(());
+    };
+    let root = tempfile::tempdir()?;
+    let target = root.path().join("foreign-sgid-target");
+    let mut options = CopyFileOptions::private_data();
+    options.preserve_mode = true;
+    options.preserve_owner = true;
+    options.allow_metadata_warnings = true;
+    let receipt = LocalBackend.copy_file(&uri(source)?, &uri(&target)?, options, context()).await?;
+    let meta = std::fs::metadata(&target)?;
+    if hics_fm_backend_local::linux::effective_uid() == 0 {
+        assert_eq!(meta.uid(), 0, "root can preserve the source uid");
+        assert_eq!(
+            meta.gid(),
+            std::fs::metadata(source)?.gid(),
+            "root can preserve the source gid"
+        );
+    } else {
+        assert_ne!(meta.uid(), 0, "an unprivileged copy cannot adopt root ownership");
+        assert_eq!(meta.mode() & 0o2000, 0, "foreign SGID must not be retained");
+        assert!(receipt.warnings.owner_denied, "the refused ownership change must be reported");
+        assert!(receipt.warnings.special_bits_cleared, "the removed SGID bit must be reported");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn sticky_bit_is_preserved_without_suid_or_sgid() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("sticky-source");
+    let target = root.path().join("sticky-target");
+    std::fs::write(&source, b"sticky payload")?;
+    std::fs::set_permissions(&source, Permissions::from_mode(0o1755))?;
+    let mut options = CopyFileOptions::private_data();
+    options.preserve_mode = true;
+    options.preserve_owner = true;
+    options.allow_metadata_warnings = true;
+    let receipt =
+        LocalBackend.copy_file(&uri(&source)?, &uri(&target)?, options, context()).await?;
+    let meta = std::fs::metadata(&target)?;
+    assert_eq!(meta.mode() & 0o7777, 0o1755, "sticky bit without SUID/SGID after copy");
+    assert!(receipt.warnings.is_empty(), "a preserved sticky bit must not be reported as loss");
+    Ok(())
+}
+
+#[tokio::test]
+async fn private_mode_policy_still_drops_all_special_bits() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("special-source");
+    let target = root.path().join("special-target");
+    std::fs::write(&source, b"private payload")?;
+    std::fs::set_permissions(&source, Permissions::from_mode(0o7755))?;
+    let receipt = LocalBackend
+        .copy_file(&uri(&source)?, &uri(&target)?, CopyFileOptions::private_data(), context())
+        .await?;
+    let meta = std::fs::metadata(&target)?;
+    assert_eq!(meta.mode() & 0o7777, 0o600, "private policy must ignore source special bits");
+    assert!(receipt.warnings.is_empty(), "private mode is intentional, not a metadata loss");
     Ok(())
 }

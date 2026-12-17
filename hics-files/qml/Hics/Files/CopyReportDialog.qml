@@ -45,6 +45,8 @@ Dialog {
             if (row.metadataWarnings.xattrsUnsupported) lines.push(qsTr("Extended attributes were not preserved: the filesystem does not support them."))
             if (row.metadataWarnings.selinuxDenied) lines.push(qsTr("Saving the SELinux context is denied by the current permissions."))
             if (row.metadataWarnings.capabilitiesDenied) lines.push(qsTr("Saving file capabilities is denied by the current permissions."))
+            if (row.metadataWarnings.ownerDenied) lines.push(qsTr("The file owner could not be preserved: the filesystem refused the ownership change."))
+            if (row.metadataWarnings.specialBitsCleared) lines.push(qsTr("Set-user-ID and set-group-ID bits were removed because the final owner differs from the source."))
         }
         if (row.completedSteps) {
             //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.

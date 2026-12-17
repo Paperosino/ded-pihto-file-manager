@@ -11,6 +11,9 @@ pub struct CopyPolicy {
     pub preserve_sparse: bool,
     /// Preserve rwx permissions.
     pub preserve_mode: bool,
+    /// Try to preserve the source uid/gid. Older records did not request ownership.
+    #[serde(default)]
+    pub preserve_owner: bool,
     /// Preserve atime/mtime.
     pub preserve_times: bool,
     /// Require visible non-ACL extended attributes.
@@ -30,6 +33,7 @@ impl From<CopyFileOptions> for CopyPolicy {
             reflink: value.reflink,
             preserve_sparse: value.preserve_sparse,
             preserve_mode: value.preserve_mode,
+            preserve_owner: value.preserve_owner,
             preserve_times: value.preserve_times,
             preserve_xattrs: value.preserve_xattrs,
             preserve_acl: value.preserve_acl,
@@ -49,6 +53,12 @@ pub struct MetadataWarnings {
     pub selinux_denied: bool,
     /// Denied capability preservation.
     pub capabilities_denied: bool,
+    /// The source uid/gid could not be preserved.
+    #[serde(default)]
+    pub owner_denied: bool,
+    /// S_ISUID/S_ISGID were removed because ownership differs.
+    #[serde(default)]
+    pub special_bits_cleared: bool,
 }
 impl From<hics_fm_vfs::CopyWarnings> for MetadataWarnings {
     fn from(value: hics_fm_vfs::CopyWarnings) -> Self {
@@ -56,6 +66,8 @@ impl From<hics_fm_vfs::CopyWarnings> for MetadataWarnings {
             xattrs_unsupported: value.xattrs_unsupported,
             selinux_denied: value.selinux_denied,
             capabilities_denied: value.capabilities_denied,
+            owner_denied: value.owner_denied,
+            special_bits_cleared: value.special_bits_cleared,
         }
     }
 }
@@ -64,6 +76,30 @@ impl MetadataWarnings {
     /// No metadata losses were reported.
     #[must_use]
     pub const fn is_empty(self) -> bool {
-        !self.xattrs_unsupported && !self.selinux_denied && !self.capabilities_denied
+        !self.xattrs_unsupported
+            && !self.selinux_denied
+            && !self.capabilities_denied
+            && !self.owner_denied
+            && !self.special_bits_cleared
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn legacy_commit_warnings_default_new_categories_to_false()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let legacy = serde_json::json!({
+            "xattrs_unsupported": true,
+            "selinux_denied": false,
+            "capabilities_denied": false
+        });
+        let restored: MetadataWarnings = serde_json::from_value(legacy)?;
+        assert!(
+            !restored.owner_denied && !restored.special_bits_cleared,
+            "older commit warnings must read as no ownership or privilege-bit loss: {restored:?}"
+        );
+        Ok(())
     }
 }

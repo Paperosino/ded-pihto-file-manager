@@ -279,6 +279,7 @@ async fn move_entry_with_engine(
         options.expected_target_parent = Some(*identity);
     }
     options.preserve_mode = true;
+    options.preserve_owner = true;
     options.preserve_times = true;
     options.preserve_xattrs = true;
     options.preserve_acl = true;

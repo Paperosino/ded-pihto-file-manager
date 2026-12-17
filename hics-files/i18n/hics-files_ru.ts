@@ -558,6 +558,14 @@
             <translation>Отчёт о копировании</translation>
         </message>
         <message>
+            <source>The file owner could not be preserved: the filesystem refused the ownership change.</source>
+            <translation>Владельца файла не удалось сохранить: файловая система отклонила смену владельца.</translation>
+        </message>
+        <message>
+            <source>Set-user-ID and set-group-ID bits were removed because the final owner differs from the source.</source>
+            <translation>Биты set-user-ID и set-group-ID сняты, потому что итоговый владелец отличается от исходного.</translation>
+        </message>
+        <message>
             <source>Job cancelled. Completed copies are kept.</source>
             <translation>Задание отменено. Завершённые копии сохранены.</translation>
         </message>
@@ -2096,7 +2104,7 @@
         <name>PropertiesDialog</name>
         <message>
             <source>… %1 more</source>
-            <extracomment>%1 is the count of additional names omitted from the list.</extracomment>
+            <extracomment>%1 is the count of additional attributes omitted from the list.</extracomment>
             <translation>… ещё %1</translation>
         </message>
         <message>
@@ -2114,6 +2122,51 @@
         <message>
             <source>Exclude from dump</source>
             <translation>Исключён из dump</translation>
+        </message>
+        <message>
+            <source>File capabilities</source>
+            <translation>Возможности файла</translation>
+        </message>
+        <message>
+            <source>File capabilities are not supported by this filesystem.</source>
+            <translation>Файловая система не поддерживает возможности файла.</translation>
+        </message>
+        <message>
+            <source>File capabilities could not be read: permission denied.</source>
+            <translation>Не удалось прочитать возможности файла: доступ запрещён.</translation>
+        </message>
+        <message>
+            <source>File capabilities metadata is malformed.</source>
+            <translation>Метаданные возможностей файла повреждены.</translation>
+        </message>
+        <message>
+            <source>File capabilities could not be read.</source>
+            <translation>Не удалось прочитать возможности файла.</translation>
+        </message>
+        <message>
+            <source>%1 — %2</source>
+            <extracomment>%1 is a Linux capability name such as cap_setuid, %2 its state. Preserve the name.</extracomment>
+            <translation>%1 — %2</translation>
+        </message>
+        <message>
+            <source>inheritable</source>
+            <translation>наследуемая</translation>
+        </message>
+        <message>
+            <source>effective</source>
+            <translation>действующая</translation>
+        </message>
+        <message>
+            <source>Capability root ID</source>
+            <translation>Корневой ID возможностей</translation>
+        </message>
+        <message>
+            <source>File flags</source>
+            <translation>Флаги файла</translation>
+        </message>
+        <message>
+            <source>Storage</source>
+            <translation>Хранение</translation>
         </message>
         <message>
             <source>Hole at %1 · %2</source>
@@ -2206,10 +2259,6 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Properties</source>
             <translation>Свойства</translation>
-        </message>
-        <message>
-            <source>Name</source>
-            <translation>Имя</translation>
         </message>
         <message>
             <source>Location</source>
@@ -2305,8 +2354,24 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Создан</translation>
         </message>
         <message>
+            <source>Overview</source>
+            <translation>Обзор</translation>
+        </message>
+        <message>
+            <source>Time</source>
+            <translation>Время</translation>
+        </message>
+        <message>
             <source>Changed</source>
             <translation>Изменён</translation>
+        </message>
+        <message>
+            <source>Security</source>
+            <translation>Безопасность</translation>
+        </message>
+        <message>
+            <source>Owner and group</source>
+            <translation>Владелец и группа</translation>
         </message>
         <message>
             <source>Change permissions</source>
@@ -2364,6 +2429,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Permissions of special files are shown but cannot be changed here.</source>
             <translation>Права специальных файлов показаны, но здесь не изменяются.</translation>
+        </message>
+        <message>
+            <source>Additional</source>
+            <translation>Дополнительно</translation>
         </message>
         <message>
             <source>These are the link's own properties, not its target's.</source>
@@ -5635,6 +5704,17 @@ Details: %2</source>
             <source>%1 → %2</source>
             <extracomment>%1 is the original name and %2 the proposed name.</extracomment>
             <translation>%1 → %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>PropertySection</name>
+        <message>
+            <source>Expanded</source>
+            <translation>Развёрнуто</translation>
+        </message>
+        <message>
+            <source>Collapsed</source>
+            <translation>Свёрнуто</translation>
         </message>
     </context>
 </TS>

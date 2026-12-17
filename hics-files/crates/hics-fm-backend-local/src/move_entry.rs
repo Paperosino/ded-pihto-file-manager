@@ -82,6 +82,7 @@ fn path_of(uri: &Uri) -> PathBuf {
 fn move_options() -> CopyFileOptions {
     let mut options = CopyFileOptions::private_data();
     options.preserve_mode = true;
+    options.preserve_owner = true;
     options.preserve_times = true;
     options.preserve_xattrs = true;
     options.preserve_acl = true;

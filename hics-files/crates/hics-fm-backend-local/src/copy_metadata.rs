@@ -402,7 +402,9 @@ mod tests {
             CopyWarnings {
                 xattrs_unsupported: true,
                 selinux_denied: true,
-                capabilities_denied: true
+                capabilities_denied: true,
+                owner_denied: false,
+                special_bits_cleared: false
             }
         );
         Ok(())
