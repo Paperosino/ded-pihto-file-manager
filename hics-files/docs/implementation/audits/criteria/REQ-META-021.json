@@ -1,0 +1,49 @@
+{
+ "id": "REQ-META-021",
+ "version": 1,
+ "spec": "| Capabilities | `getxattr(\"security.capability\")` | `T2` | lazy | разобранный набор `cap_*` + бейдж | REQ-META-021 | SHOULD |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "Реальный V1/V2/V3 парсер, permitted/inheritable/effective/root id",
+   "route": "capabilities.rs; unit tests",
+   "check": "cargo test -p hics-fm-backend-local --lib capabilities",
+   "expected": "Точные наборы и ошибки формата",
+   "observed": "PASS (7 тестов)",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Реальный backend security.capability против getcap",
+   "route": "inspection_capabilities.rs",
+   "check": "cargo test ... --test inspection_capabilities",
+   "expected": "Точные permitted/inheritable/effective",
+   "observed": "PASS на /usr/bin/newuidmap",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Реальный V3 xattr в GUI и отображение root id",
+   "route": "GUI",
+   "check": "Открыть свойства файла с реальным V3 xattr",
+   "expected": "Бейджи и root id на реальном файле",
+   "observed": "",
+   "verdict": "NOT RUN",
+   "reason": "GUI-проба пока использует LD_PRELOAD.",
+   "basis": ""
+  },
+  {
+   "condition": "Отсутствие/отказ/повреждение/неподдерживаемая версия в GUI",
+   "route": "Типизированный backend + QML",
+   "check": "Проверить error states в GUI",
+   "expected": "Различимые сообщения",
+   "observed": "",
+   "verdict": "NOT RUN",
+   "reason": "Unit-классификация есть; GUI-кадры не сняты",
+   "basis": ""
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "id": "REQ-META-066",
+ "version": 1,
+ "spec": "| REQ-META-066 | Формат `user.xdg.tags` MUST быть совместим с Dolphin (запятые, экранирование `\\,` и `\\\\`). | MUST | golden-тест: файл, размеченный Dolphin, читается без потерь; и обратно |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "Собственный round-trip user.xdg.tags",
+   "route": "meta::codec",
+   "check": "scripts/test-own-metadata.py",
+   "expected": "Codек round-trip",
+   "observed": "PASS для собственного формата",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Совместимость с реальным Dolphin/KFileMetaData",
+   "route": "KFileMetaData 6.32 oracle",
+   "check": "setTags/tags + сравнение raw xattr",
+   "expected": "Теги и байты совпадают",
+   "observed": "FAIL: KDE пишет/читает без escaping; HICS экранирует \\ и читает KDE \\ как escape",
+   "verdict": "FAIL",
+   "reason": "Независимый KFileMetaData 6.32 выявил несовместимость.",
+   "basis": ""
+  }
+ ]
+}

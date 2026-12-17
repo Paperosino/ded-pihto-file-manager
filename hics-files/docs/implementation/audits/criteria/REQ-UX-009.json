@@ -1,0 +1,39 @@
+{
+ "id": "REQ-UX-009",
+ "version": 1,
+ "spec": "| REQ-UX-009 | Приложение MUST NOT отправлять никаких данных в сеть, кроме явно инициированных пользователем подключений. | MUST |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "Нет телеметрии и обязательного сетевого клиента",
+   "route": "Манифесты/исходники",
+   "check": "Поиск telemetry/analytics/reqwest",
+   "expected": "Только явные remote-операции",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Холодный запуск/простой/навигация/свойства/миниатюры/поиск/индекс/настройки/восстановление/выход без сетевых попыток",
+   "route": "Не измерялось",
+   "check": "strace/isolated env",
+   "expected": "Ноль AF_INET/AF_INET6/DNS",
+   "observed": "",
+   "verdict": "NOT RUN",
+   "reason": "Не выполнено",
+   "basis": ""
+  },
+  {
+   "condition": "Положительный контроль чувствительности",
+   "route": "Локальный сервер",
+   "check": "strace заведомо сетевого клиента",
+   "expected": "Соединение обнаружено",
+   "observed": "",
+   "verdict": "NOT RUN",
+   "reason": "Не выполнено",
+   "basis": ""
+  }
+ ]
+}

@@ -220,7 +220,16 @@ pub(crate) async fn move_directory_across_filesystems(
             &plan,
             target.clone(),
             expected_parent,
-            hics_fm_vfs::CopyFileOptions::private_data(),
+            {
+                let mut options = hics_fm_vfs::CopyFileOptions::private_data();
+                options.preserve_mode = true;
+                options.preserve_owner = true;
+                options.preserve_times = true;
+                options.preserve_xattrs = true;
+                options.preserve_acl = true;
+                options.allow_metadata_warnings = true;
+                options
+            },
             context.child(),
         )
         .await

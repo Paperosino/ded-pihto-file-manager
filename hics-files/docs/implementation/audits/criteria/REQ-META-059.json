@@ -1,0 +1,29 @@
+{
+ "id": "REQ-META-059",
+ "version": 1,
+ "spec": "| REQ-META-059 | Если итоговый владелец файла ≠ владелец источника, SUID/SGID MUST быть сняты и это MUST быть отражено в отчёте. | MUST | тест: копия от другого пользователя |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "При несовпадении владельца SUID/SGID снимаются",
+   "route": "copy.rs owner_matches",
+   "check": "scripts/test-copy-metadata-order.py; реальная копия /usr/bin/passwd",
+   "expected": "0755 без SUID",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Снятие отражено в отчёте",
+   "route": "CLI journal; QML CopyReport",
+   "check": "CLI test; GUI chain",
+   "expected": "ownerDenied/specialBitsCleared",
+   "observed": "CLI-журнал и CLI-регрессия PASS; GUI-цепочка входит в отдельные условия META-077/079",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  }
+ ]
+}

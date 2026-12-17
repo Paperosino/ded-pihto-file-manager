@@ -1,0 +1,39 @@
+{
+ "id": "REQ-OPS-143",
+ "version": 1,
+ "spec": "| REQ-OPS-143 | Каждая операция имеет `op_id` (ULID); журнал операций доступен в UI и через `hics-fm --journal` | MUST | G-15 | найти `op_id` в логе и в журнале |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "op_id у операций engine",
+   "route": "engine.rs OpId",
+   "check": "CLI copy test + GUI gui-reviewed",
+   "expected": "ULID в begin/commit",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Журнал доступен в UI и CLI",
+   "route": "RecoveryDialog; CLI journal",
+   "check": "gui-reviewed probe + CLI",
+   "expected": "Видимые записи",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Совпадение op_id между представлением, журналом и диагностикой",
+   "route": "CLI test; GUI probe",
+   "check": "CLI и GUI",
+   "expected": "Один и тот же ID",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  }
+ ]
+}

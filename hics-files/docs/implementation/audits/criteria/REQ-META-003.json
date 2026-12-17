@@ -1,0 +1,39 @@
+{
+ "id": "REQ-META-003",
+ "version": 1,
+ "spec": "| Размер | `statx` `STATX_SIZE` (`stx_size`) | `T1` | eager | IEC-формат (§13.1); для каталогов — «—» до подсчёта | REQ-META-003 | MUST |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "Размер файла берётся из statx stx_size",
+   "route": "row.rs make_row; backend list/stat",
+   "check": "Исходник + HICS_FM_SMOKE_SPARSE",
+   "expected": "Файл показывает stx_size",
+   "observed": "Логический размер и allocated различаются; sparse-проба PASS",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Каталог показывает «—» до подсчёта",
+   "route": "row.rs size=-1; FileDelegate",
+   "check": "Новый unit-тест directory_has_no_size...",
+   "expected": "size=-1/—",
+   "observed": "Тест PASS",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Режимы единиц IEC/SI/bytes; SI по умолчанию согласован пользователем",
+   "route": "format.cpp; preferences.rs",
+   "check": "Код + sparse tooltip + предпочтения",
+   "expected": "SI default, IEC/bytes selectable",
+   "observed": "PASS; формулировка IEC в §13.1 конфликтует с таблицей/REQ-META-109, использовано решение пользователя SI",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  }
+ ]
+}

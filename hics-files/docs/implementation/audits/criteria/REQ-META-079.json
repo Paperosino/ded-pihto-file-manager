@@ -1,0 +1,39 @@
+{
+ "id": "REQ-META-079",
+ "version": 1,
+ "spec": "| REQ-META-079 | В отчёте операции MUST быть перечислены атрибуты, которые не удалось сохранить, с причиной. | MUST | UI-тест: копия на vfat показывает «xattr не сохранены» |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "CLI-журнал перечисляет ownerDenied/specialBitsCleared с причиной",
+   "route": "copy_job/CLI; journal",
+   "check": "CLI regression + strace script",
+   "expected": "Предупреждения в commit",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Старые отчёты без новых полей читаются",
+   "route": "report_store",
+   "check": "cargo test -p hics-fm-qt report_store",
+   "expected": "Старые rows без полей",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "GUI отчёт, сохранение и повторное открытие",
+   "route": "CopyReportDialog; report_store",
+   "check": "GUI-проба с реальным EPERM",
+   "expected": "Причина видна во всех звеньях",
+   "observed": "",
+   "verdict": "NOT RUN",
+   "reason": "GUI-проба не выполнена",
+   "basis": ""
+  }
+ ]
+}

@@ -1,0 +1,39 @@
+{
+ "id": "REQ-OPS-147",
+ "version": 1,
+ "spec": "| REQ-OPS-147 | DnD и буфер обмена используют `text/uri-list` как единственный источник истины; другие типы — только как дополнение | MUST | §5.5 | перетащить файл из другого менеджера в обе стороны |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "Форматы/приоритеты/конфликты file clipboard",
+   "route": "core/clipboard.rs; CLI probes",
+   "check": "FILE_CLIPBOARD/CLIPBOARD_READER; unit",
+   "expected": "text/uri-list primary; conflicts rejected",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Внутренний copy/move через буфер",
+   "route": "native probes",
+   "check": "FILE_CLIPBOARD",
+   "expected": "Cut/copy и paste",
+   "observed": "PASS для внутреннего маршрута",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Межпрограммный clipboard/DnD в обе стороны на Wayland",
+   "route": "Нет реального межпрограммного прогона",
+   "check": "Nautilus + Wayland",
+   "expected": "Файл передаётся обеими сторонами",
+   "observed": "",
+   "verdict": "NOT RUN",
+   "reason": "Не выполнено",
+   "basis": ""
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "id": "REQ-META-075",
+ "version": 1,
+ "spec": "| REQ-META-075 | `fchown` MUST вызываться до `fchmod`; восстановление suid/sgid — отдельным последним вызовом. | MUST | тест: копия SUID-файла сохраняет бит только при наличии прав |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "fchown до fchmod",
+   "route": "copy.rs; strace",
+   "check": "scripts/test-copy-metadata-order.py",
+   "expected": "fchown раньше fchmod",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "SUID/SGID отдельным последним fchmod",
+   "route": "copy.rs; strace",
+   "check": "Тот же тест",
+   "expected": "Два fchmod",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  }
+ ]
+}

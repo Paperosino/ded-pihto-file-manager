@@ -378,6 +378,30 @@ mod mime_worker_tests {
     use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
 
     #[test]
+    fn directory_has_no_size_and_a_regular_file_keeps_its_measured_size()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let uri = Uri::from_absolute_bytes(b"/sample")?;
+        let mimes = Arc::new(MimeRows::default());
+        let mut folder = DirEntry::new(
+            hics_fm_core::EntryId(1),
+            EntryName::new(b"folder".to_vec())?,
+            EntryKind::Directory,
+        );
+        folder.size = Some(12345);
+        let folder = make_row(&uri, &folder, &mimes)?;
+        assert_eq!(folder.size, -1, "a directory must show no size before its measurement");
+        let mut file = DirEntry::new(
+            hics_fm_core::EntryId(2),
+            EntryName::new(b"file".to_vec())?,
+            EntryKind::File,
+        );
+        file.size = Some(42);
+        let file = make_row(&uri, &file, &mimes)?;
+        assert_eq!(file.size, 42, "a regular file must retain the statx size");
+        Ok(())
+    }
+
+    #[test]
     fn fixed_kind_precedes_filename_even_without_a_readable_target()
     -> Result<(), Box<dyn std::error::Error>> {
         let parent = Uri::from_absolute_bytes(b"/absent")?;

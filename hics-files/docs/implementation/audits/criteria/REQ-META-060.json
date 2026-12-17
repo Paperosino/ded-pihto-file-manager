@@ -1,0 +1,29 @@
+{
+ "id": "REQ-META-060",
+ "version": 1,
+ "spec": "| REQ-META-060 | `listxattr` MUST выполняться по открытому fd (`flistxattr`), а не по пути. | MUST | code review |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "listxattr обычных файлов через fd",
+   "route": "inspection.rs::names",
+   "check": "unit raw_attribute_names_are_read_from_the_held_descriptor",
+   "expected": "flistxattr по held fd",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Симлинки без path-based обхода",
+   "route": "xattr_fd.rs",
+   "check": "listxattrat AT_EMPTY_PATH на O_PATH",
+   "expected": "fd-only или документированное исключение",
+   "observed": "",
+   "verdict": "BLOCKED",
+   "reason": "Kernel возвращает EBADF на O_PATH; используется /proc/self/fd path. Требует специального решения/исключения.",
+   "basis": ""
+  }
+ ]
+}

@@ -283,6 +283,7 @@ async fn move_entry_with_engine(
     options.preserve_times = true;
     options.preserve_xattrs = true;
     options.preserve_acl = true;
+    options.allow_metadata_warnings = true;
     options.strict_durability = true;
     // execute owns the worker and writes durable Begin before publishing any copy.
     // There is no source mutation and no implicit deletion task after this receipt.

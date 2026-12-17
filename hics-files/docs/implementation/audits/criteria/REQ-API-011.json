@@ -1,0 +1,39 @@
+{
+ "id": "REQ-API-011",
+ "version": 1,
+ "spec": "| REQ-API-011 | Библиотека MUST NOT регистрировать глобальные обработчики сигналов, `panic::set_hook`, `atexit`. | MUST |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "Библиотечные крейты не устанавливают глобальные обработчики сигналов",
+   "route": "Исходники crates/*, исключая app",
+   "check": "grep по sigaction/signal/ctrlc/signal_hook вне app",
+   "expected": "Ноль вызовов регистрации",
+   "observed": "Ноль совпадений",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Нет panic::set_hook и take_hook",
+   "route": "Исходники библиотек",
+   "check": "grep по set_hook/take_hook",
+   "expected": "Ноль вызовов",
+   "observed": "Ноль совпадений",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Нет atexit/on_exit/qAddPostRoutine",
+   "route": "Исходники библиотек",
+   "check": "grep по atexit/on_exit/qAddPostRoutine",
+   "expected": "Ноль вызовов",
+   "observed": "Ноль совпадений",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  }
+ ]
+}

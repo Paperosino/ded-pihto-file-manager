@@ -1,0 +1,39 @@
+{
+ "id": "REQ-OPS-134",
+ "version": 1,
+ "spec": "| REQ-OPS-134 | Пауза, возобновление, отмена в любой момент; отмена оставляет частичный результат, помеченный как частичный | MUST | Dolphin, Krusader | отменить на 50 %, проверить отчёт |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "Отмена до начала и в preflight",
+   "route": "copy_job_tests",
+   "check": "Unit-тесты preflight cancel",
+   "expected": "Нет мутации/журнала",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Пауза/возобновление/отмена на коротких gated-фикстурах",
+   "route": "copy_job_tests",
+   "check": "Unit-тесты",
+   "expected": "Состояния паузы/отмены",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Длительная реальная операция: 50%, finalize, long pause, повторная отмена",
+   "route": "Нет длительной матрицы",
+   "check": "Реальная многостадийная передача",
+   "expected": "Проверены ФС/журнал/Undo/отчёт",
+   "observed": "",
+   "verdict": "NOT RUN",
+   "reason": "Не выполнено",
+   "basis": ""
+  }
+ ]
+}

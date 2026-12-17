@@ -1,0 +1,39 @@
+{
+ "id": "REQ-OPS-133",
+ "version": 1,
+ "spec": "| REQ-OPS-133 | Прогресс: пофайловый и агрегированный, с ETA; обновление ≤100 мс | MUST | §4/34 | визуальная проверка + лог частоты обновлений |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "Пофайловый/агрегированный прогресс, скорость, ETA",
+   "route": "copy_job.rs; transfer_estimate.rs",
+   "check": "copy_job tests; GUI copy job",
+   "expected": "Значения и ETA",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Реальные интервалы UI-обновлений при непрерывной передаче",
+   "route": "CopyJob/CopyDialog",
+   "check": "Измерительный GUI-прогон с таймстампами",
+   "expected": "Подтверждённый численный контракт",
+   "observed": "",
+   "verdict": "NOT RUN",
+   "reason": "Не выполнено",
+   "basis": ""
+  },
+  {
+   "condition": "Разделение «не чаще 10/с» и «не позднее 100 мс»",
+   "route": "ProgressClock + 100ms ticks",
+   "check": "Анализ и измерение",
+   "expected": "Два независимых инварианта",
+   "observed": "FAIL",
+   "verdict": "FAIL",
+   "reason": "Один leading-edge gate, trailing-гарантии нет.",
+   "basis": ""
+  }
+ ]
+}

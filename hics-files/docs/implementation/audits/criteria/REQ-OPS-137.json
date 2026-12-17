@@ -1,0 +1,39 @@
+{
+ "id": "REQ-OPS-137",
+ "version": 1,
+ "spec": "| REQ-OPS-137 | При копировании сохраняются mode, mtime, owner (если можно), xattr, ACL; невозможность сохранить — явное предупреждение, а не тишина | MUST | §4/51 | `getfacl`/`getfattr` до и после |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "Mode/owner/group/mtime/xattr/ACL на btrfs",
+   "route": "copy_metadata.rs; trace",
+   "check": "10 реальных тестов + CLI",
+   "expected": "Независимое совпадение",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "CLI-предупреждение при невозможности сохранить",
+   "route": "CLI policy fix",
+   "check": "test-copy-metadata-order.py",
+   "expected": "ownerDenied/specialBitsCleared",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Матрица разных ФС и политик",
+   "route": "Только btrfs/второй subvolume",
+   "check": "Нужны ext4/vfat/другие",
+   "expected": "Разные файловые системы",
+   "observed": "",
+   "verdict": "NOT RUN",
+   "reason": "Не выполнено",
+   "basis": ""
+  }
+ ]
+}

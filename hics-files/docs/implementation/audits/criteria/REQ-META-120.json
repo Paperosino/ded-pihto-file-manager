@@ -1,0 +1,39 @@
+{
+ "id": "REQ-META-120",
+ "version": 1,
+ "spec": "| REQ-META-120 | Для типа без иконки MUST быть fallback-цепочка: точный тип → родитель (`sub-class-of`) → `text-x-generic`/`application-x-generic`. | MUST | тест на 20 редких типах |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "Точный MIME → symbol",
+   "route": "mime_icon.rs exact table",
+   "check": "Unit + GUI MIME",
+   "expected": "Известный тип имеет symbol",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Нет специализированной иконки → общий fallback",
+   "route": "mime_icon.rs",
+   "check": "Unit",
+   "expected": "Generic symbol",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "sub-class-of родительская цепочка (включая несколько уровней)",
+   "route": "Нет обхода parents",
+   "check": "Поиск/новый тест редких типов",
+   "expected": "Точный → родитель → generic",
+   "observed": "FAIL",
+   "verdict": "FAIL",
+   "reason": "Родительская цепочка не реализована.",
+   "basis": ""
+  }
+ ]
+}

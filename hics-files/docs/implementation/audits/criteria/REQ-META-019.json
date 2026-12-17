@@ -1,0 +1,49 @@
+{
+ "id": "REQ-META-019",
+ "version": 1,
+ "spec": "| ACL | `getxattr(\"system.posix_acl_access\")` | `T2` | lazy | таблица в свойствах, редактор ACL | REQ-META-019 | MUST |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "Таблица access ACL в свойствах",
+   "route": "properties.rs; PropertiesDialog.qml; access_acl",
+   "check": "HICS_FM_SMOKE_PROPERTIES=1 HICS_FM_SMOKE_ACL=1",
+   "expected": "ACL entries и + видны",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Редактор access ACL доступен пользователю",
+   "route": "Отсутствует",
+   "check": "Поиск кнопки/маршрута в QML и C++",
+   "expected": "Есть редактор с добавлением/изменением/удалением",
+   "observed": "FAIL: редактора нет",
+   "verdict": "FAIL",
+   "reason": "Единственный подтверждённый маршрут — чтение.",
+   "basis": ""
+  },
+  {
+   "condition": "Редактор default ACL каталога",
+   "route": "Не читается и не редактируется",
+   "check": "Поиск system.posix_acl_default и UI",
+   "expected": "Есть просмотр/редактирование default ACL",
+   "observed": "FAIL: реализации нет",
+   "verdict": "FAIL",
+   "reason": "Редактор default ACL отсутствует.",
+   "basis": ""
+  },
+  {
+   "condition": "Валидация, применение, отмена, повторное чтение и ошибки прав/ФС",
+   "route": "Нет редактора",
+   "check": "Проверка маршрута",
+   "expected": "Все обязательные действия и ошибки",
+   "observed": "FAIL",
+   "verdict": "FAIL",
+   "reason": "Нет пользовательского маршрута для этих условий.",
+   "basis": ""
+  }
+ ]
+}

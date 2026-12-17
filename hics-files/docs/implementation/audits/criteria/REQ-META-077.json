@@ -1,0 +1,29 @@
+{
+ "id": "REQ-META-077",
+ "version": 1,
+ "spec": "| REQ-META-077 | Если `fchown` вернул `EPERM`, операция MUST продолжаться, а факт — попасть в отчёт операции и в лог. | MUST | тест от непривилегированного пользователя |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "EPERM fchown не прекращает допустимое копирование",
+   "route": "CLI/политика; copy.rs",
+   "check": "scripts/test-copy-metadata-order.py",
+   "expected": "exit 0, файл опубликован",
+   "observed": "PASS после исправления allow_metadata_warnings",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "GUI-цепочка EPERM → отчёт → сохранённый отчёт → повторное открытие",
+   "route": "CopyReportDialog",
+   "check": "GUI-проба с реальным root-owned SUID",
+   "expected": "Предупреждение видно и перечитывается",
+   "observed": "",
+   "verdict": "NOT RUN",
+   "reason": "GUI-проба не выполнена",
+   "basis": ""
+  }
+ ]
+}

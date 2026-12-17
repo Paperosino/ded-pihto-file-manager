@@ -148,6 +148,7 @@ async fn prepare(
     options.preserve_times = true;
     options.preserve_xattrs = true;
     options.preserve_acl = true;
+    options.allow_metadata_warnings = true;
     options.strict_durability = true;
     Ok(Mutation::CopyFile { source, target, options })
 }

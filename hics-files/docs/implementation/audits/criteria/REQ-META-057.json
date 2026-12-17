@@ -1,0 +1,39 @@
+{
+ "id": "REQ-META-057",
+ "version": 1,
+ "spec": "| REQ-META-057 | При копировании `S_ISUID`/`S_ISGID` MUST устанавливаться последним шагом, после `chown` и записи данных. | MUST | тест: скопировать SUID-файл, проверить порядок через `strace`/лог |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "fchown/данные/метаданные до финального fchmod",
+   "route": "copy.rs",
+   "check": "scripts/test-copy-metadata-order.py",
+   "expected": "fchown → metadata → fchmod",
+   "observed": "PASS: реальная strace-трасса",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "SUID/SGID отдельным последним fchmod",
+   "route": "copy.rs; checkpoint",
+   "check": "Тот же тест",
+   "expected": "Два fchmod: 01750 и 07750",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Фактические биты проверяются на диске",
+   "route": "copy.rs actual_mode",
+   "check": "stat/unit",
+   "expected": "07750",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  }
+ ]
+}

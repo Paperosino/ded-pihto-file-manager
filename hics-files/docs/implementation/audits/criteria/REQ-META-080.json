@@ -1,0 +1,29 @@
+{
+ "id": "REQ-META-080",
+ "version": 1,
+ "spec": "| REQ-META-080 | `btime` MUST NOT отображаться как «сохранён» ни в одном отчёте; в свойствах копии — «Создан» = время создания копии. | MUST | ручная проверка + тест |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "btime копии — время создания копии, mtime сохранён",
+   "route": "properties.rs; CLI stat",
+   "check": "CLI copy test (source/target stat)",
+   "expected": "target btime > source btime, mtime равен",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Отчёт не заявляет сохранение btime",
+   "route": "CopyResult/JSON/QML",
+   "check": "Поиск/JSON",
+   "expected": "Нет btime claim",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  }
+ ]
+}

@@ -1,0 +1,39 @@
+{
+ "id": "REQ-META-101",
+ "version": 1,
+ "spec": "| REQ-META-101 | Magic MUST применяться только lazy: файлы без расширения, «Определить тип» в свойствах, drag&drop-получатель. | MUST | тест: листинг 10 000 файлов не открывает ни одного файла (`strace` без `openat`) |",
+ "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
+ "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "criteria": [
+  {
+   "condition": "Magic для файлов без расширения",
+   "route": "row.rs sniff_entry; smoke_mime.inc",
+   "check": "HICS_FM_SMOKE_MIME=1",
+   "expected": "Extensionless тип по содержимому",
+   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Пользовательский маршрут «Определить тип» в свойствах",
+   "route": "Отсутствует",
+   "check": "Поиск кнопки/метода",
+   "expected": "Есть действие",
+   "observed": "FAIL",
+   "verdict": "FAIL",
+   "reason": "Пользовательского маршрута нет.",
+   "basis": ""
+  },
+  {
+   "condition": "Lazy MIME для DnD-получателя",
+   "route": "Отсутствует",
+   "check": "Поиск DnD/MIME",
+   "expected": "Получатель читает magic",
+   "observed": "FAIL",
+   "verdict": "FAIL",
+   "reason": "Межпрограммный DnD-получатель не реализован.",
+   "basis": ""
+  }
+ ]
+}
