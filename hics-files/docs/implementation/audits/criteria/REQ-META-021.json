@@ -2,8 +2,8 @@
  "id": "REQ-META-021",
  "version": 1,
  "spec": "| Capabilities | `getxattr(\"security.capability\")` | `T2` | lazy | разобранный набор `cap_*` + бейдж | REQ-META-021 | SHOULD |",
- "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
- "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "build": "6464ce7 + capability GUI worktree; hics-fm-app current build; rootless V3 fixture and LD_PRELOAD error fixture on /var/tmp/dpfm",
+ "review": "Independent re-audit of b4a811b. The backend parser is checked against real getcap and the pinned inode; the GUI now uses a real V3 xattr created by rootless setcap, verifies permitted/inheritable/effective/root id and the root field, and exercises all classified error states through the GUI. Synthetic error injection is recorded separately from the real xattr.",
  "criteria": [
   {
    "condition": "Реальный V1/V2/V3 парсер, permitted/inheritable/effective/root id",
@@ -27,22 +27,32 @@
   },
   {
    "condition": "Реальный V3 xattr в GUI и отображение root id",
-   "route": "GUI",
-   "check": "Открыть свойства файла с реальным V3 xattr",
-   "expected": "Бейджи и root id на реальном файле",
-   "observed": "",
-   "verdict": "NOT RUN",
-   "reason": "GUI-проба пока использует LD_PRELOAD.",
+   "route": "PropertiesModel inspect_file -> capabilities.rs -> properties.rs -> PropertiesDialog badges/root field; script fixture unshare -Ur setcap",
+   "check": "HICS_FM_SMOKE_CAPABILITY=1 HICS_FM_SMOKE_PROPERTIES=1 on file2.txt; getcap and raw V3 bytes checked; frame cap.png.capabilities.png",
+   "expected": "real V3 permitted set and root id 1000 shown; badges and root field visible; no synthetic preload",
+   "observed": "PASS: rootless setcap wrote revision 3, root id 1000; getcap matches cap_setuid,cap_net_bind_service=ep; GUI badges 2 and root field 1000; frame /var/tmp/dpfm/capability-v3-012522/cap.png.capabilities.png",
+   "verdict": "PASS",
+   "reason": "",
    "basis": ""
   },
   {
    "condition": "Отсутствие/отказ/повреждение/неподдерживаемая версия в GUI",
-   "route": "Типизированный backend + QML",
-   "check": "Проверить error states в GUI",
-   "expected": "Различимые сообщения",
-   "observed": "",
-   "verdict": "NOT RUN",
-   "reason": "Unit-классификация есть; GUI-кадры не сняты",
+   "route": "PropertiesDialog propertiesCapabilityIssue; type-classified backend states; LD_PRELOAD error fixture only for classification UI",
+   "check": "HICS_FM_SMOKE_PROPERTIES=1 HICS_FM_TEST_SYNTHETIC_CAPABILITY=1 HICS_FM_TEST_CAPABILITY_ERROR={unsupported,denied,invalid,unreadable}; frames; normal absent fixture",
+   "expected": "distinct localized messages and no badges for unsupported/denied/invalid/unreadable; normal absence shows nothing",
+   "observed": "PASS: all four GUI modes show the specific message and no capability UI; normal properties without the marker shows no badges; backend unit tests cover absence/unsupported/denied/unreadable/invalid. Frames /var/tmp/dpfm/capability-error-*/cap.png.capabilities-error-*.png",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": ""
+  },
+  {
+   "condition": "Отсутствие capability не рисует ложный бейдж",
+   "route": "PropertiesDialog normal absent fixture; CapabilityInspection::Absent",
+   "check": "HICS_FM_SMOKE_PROPERTIES=1 without capability marker/xattr",
+   "expected": "no capability badges, no issue label, no root field",
+   "observed": "PASS: normal properties probe has no capability UI and no error; backend unit covers Absent",
+   "verdict": "PASS",
+   "reason": "",
    "basis": ""
   }
  ]

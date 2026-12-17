@@ -180,6 +180,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     acl_probe = os.environ.get("HICS_FM_SMOKE_ACL") == "1"
     acl_edit_probe = os.environ.get("HICS_FM_SMOKE_ACL_EDIT") == "1"
     acl_default_probe = os.environ.get("HICS_FM_SMOKE_ACL_DEFAULT") == "1"
+    capability_probe = os.environ.get("HICS_FM_SMOKE_CAPABILITY") == "1"
     if (acl_edit_probe or acl_default_probe) and not acl_probe:
         raise SystemExit("the ACL editor probe extends the ACL fixture: set HICS_FM_SMOKE_ACL=1")
     if acl_probe:
@@ -193,6 +194,30 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         if listing.returncode or "user:nobody:r--" not in listing.stdout:
             raise SystemExit("getfacl does not confirm the fixture ACL")
+    if capability_probe:
+        if os.environ.get("HICS_FM_SMOKE_PROPERTIES") != "1":
+            raise SystemExit("the real-capability probe extends the properties probe: set HICS_FM_SMOKE_PROPERTIES=1")
+        if os.environ.get("HICS_FM_TEST_SYNTHETIC_CAPABILITY") == "1":
+            raise SystemExit("real V3 capability and synthetic LD_PRELOAD capability cannot share a run")
+        if shutil.which("unshare") is None or shutil.which("setcap") is None:
+            raise SystemExit("real V3 capability requires unshare and setcap")
+        fixture = home / "file2.txt"
+        applied = subprocess.run(
+            ["unshare", "-Ur", "setcap", "cap_setuid,cap_net_bind_service+ep", str(fixture)],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if applied.returncode:
+            raise SystemExit(f"rootless setcap could not create the V3 fixture: {applied.stderr.strip()}")
+        raw = os.getxattr(fixture, "security.capability")
+        magic = int.from_bytes(raw[:4], "little")
+        capability_root = fixture.stat().st_uid
+        if ((magic >> 24) & 0xFF) != 3 or len(raw) != 24:
+            raise SystemExit(f"fixture is not a V3 capability: len={len(raw)} magic={magic:#x}")
+        if int.from_bytes(raw[20:24], "little") != capability_root:
+            raise SystemExit("V3 capability root id does not match the fixture owner")
+        oracle = subprocess.run(["getcap", str(fixture)],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if oracle.returncode or "cap_setuid,cap_net_bind_service=ep" not in oracle.stdout:
+            raise SystemExit("getcap does not confirm the real V3 fixture: " + oracle.stdout + oracle.stderr)
     # REQ-META-005: changing permissions from the dialog is a mutation, so it runs in its own
     # fixture. `file10.txt` carries every special bit the probe must prove survives: set-user-ID
     # is kept through a grid change and dropped only by the explicit action, and the link to it
@@ -392,8 +417,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         subprocess.run(["chattr", "+d", str(home / "file2.txt")], check=True)
         environment["LD_PRELOAD"] = str(library)
     if os.environ.get("HICS_FM_TEST_SYNTHETIC_CAPABILITY") == "1":
-        if os.environ.get("HICS_FM_SMOKE_PROPERTIES") != "1" or os.environ.get("HICS_FM_TEST_EXTENDED_PROPERTIES") != "1":
-            raise SystemExit("Synthetic capability requires the extended properties fixture")
+        if os.environ.get("HICS_FM_SMOKE_PROPERTIES") != "1":
+            raise SystemExit("Synthetic capability requires HICS_FM_SMOKE_PROPERTIES=1")
+        # The LD_PRELOAD fixture only rewrites the attribute when this disposable marker
+        # is present. It does not need the extended-sparse-properties fixture.
+        if "user.test-\xff" not in os.listxattr(home / "file2.txt"):
+            os.setxattr(home / "file2.txt", b"user.test-\xff", b"capability-fixture")
         library = private / "properties-capability.so"
         subprocess.run(["cc", "-shared", "-fPIC", "-Wall", "-Wextra", "-Werror",
                         str(root / "tests/properties-capability.c"), "-o", str(library)], check=True)
@@ -550,6 +579,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         environment["HICS_FM_TEST_ACL_EDIT"] = "1"
     if acl_default_probe:
         environment["HICS_FM_TEST_ACL_DEFAULT"] = "1"
+    if capability_probe:
+        environment["HICS_FM_TEST_REAL_CAPABILITY"] = "1"
+        environment["HICS_FM_TEST_CAPABILITY_PERMITTED"] = "cap_setuid,cap_net_bind_service"
+        environment["HICS_FM_TEST_CAPABILITY_INHERITABLE"] = ""
+        environment["HICS_FM_TEST_CAPABILITY_EFFECTIVE"] = "1"
+        environment["HICS_FM_TEST_CAPABILITY_ROOT"] = str(capability_root)
     if mime_probe:
         environment["HICS_FM_TEST_MIME_NAME"] = "hdr"
         environment["HICS_FM_TEST_MIME_EXPECT"] = "image/png"
@@ -901,10 +936,15 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print("PASS: properties show sparse runs and byte names without changing the attribute")
     if environment.get("HICS_FM_TEST_SYNTHETIC_CAPABILITY") == "1":
         fixture_check(environment.get("HICS_FM_SMOKE_PROPERTIES"), '==', "1")
-        fixture_check("fixture: returned synthetic file capability", 'in', result.stderr)
-        fixture_check("PASS capability badges", 'in', result.stderr)
-        fixture_check(Path(output).read_bytes()[:8], '==', b"\x89PNG\r\n\x1a\n")
-        fixture_check(Path(str(output) + ".capabilities.png").read_bytes()[:8], '==', b"\x89PNG\r\n\x1a\n")
+        mode = environment.get("HICS_FM_TEST_CAPABILITY_ERROR")
+        if mode:
+            fixture_check(("PASS capability error state: " + mode) in result.stderr)
+            fixture_check((Path(str(output) + ".capabilities-error-" + mode + ".png")).exists())
+        else:
+            fixture_check("fixture: returned synthetic file capability", 'in', result.stderr)
+            fixture_check("PASS capability badges", 'in', result.stderr)
+            fixture_check(Path(output).read_bytes()[:8], '==', b"\x89PNG\r\n\x1a\n")
+            fixture_check(Path(str(output) + ".capabilities.png").read_bytes()[:8], '==', b"\x89PNG\r\n\x1a\n")
     if large_prefix:
         assert 'PASS type-ahead prefix and match in status bar "fil" "file2.txt" 10000' in result.stderr, result.stderr[-1500:]
     if list_batches:
@@ -1473,6 +1513,17 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         if "user:nobody:rw-" not in listing.stdout or "mask::rw-" not in listing.stdout:
             raise SystemExit("ACL default apply did not produce user:nobody:rw- and mask::rw-\n" + listing.stdout)
         print("PASS: default ACL editor applied user:nobody:rw- and mask::rw- on the folder")
+    if capability_probe:
+        raw = os.getxattr(home / "file2.txt", "security.capability")
+        magic = int.from_bytes(raw[:4], "little")
+        root = int.from_bytes(raw[20:24], "little") if len(raw) == 24 else None
+        oracle = subprocess.run(["getcap", str(home / "file2.txt")],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if (((magic >> 24) & 0xFF) != 3 or root != capability_root
+                or oracle.returncode
+                or "cap_setuid,cap_net_bind_service=ep" not in oracle.stdout):
+            raise SystemExit("real V3 capability fixture changed after the GUI run")
+        print("PASS: real V3 capability displayed; getcap and V3 root id confirmed")
     if acl_edit_probe:
         listing = subprocess.run(["getfacl", "-p", str(home / "file2.txt")],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -1518,7 +1569,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         journal = private / "state/hics-fm/undo.jsonl"
         fixture_check(not journal.exists() or journal.read_bytes() == b"", invariant="space confirmation started a mutation")
         print("PASS: actual sparse-file space warning, cancellation without mutation/source changes")
-    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_ACL", "HICS_FM_SMOKE_ACL_EDIT", "HICS_FM_SMOKE_ACL_DEFAULT", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_BAND", "HICS_FM_SMOKE_PERMISSIONS", "HICS_FM_SMOKE_A11Y"):
+    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_ACL", "HICS_FM_SMOKE_ACL_EDIT", "HICS_FM_SMOKE_ACL_DEFAULT", "HICS_FM_SMOKE_CAPABILITY", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_BAND", "HICS_FM_SMOKE_PERMISSIONS", "HICS_FM_SMOKE_A11Y"):
         if environment.get(flag) == "1":
             print(f"PASS: {flag}")
     if result.stderr.strip():

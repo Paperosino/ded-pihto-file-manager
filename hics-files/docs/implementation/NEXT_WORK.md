@@ -4,10 +4,9 @@
 
 ## 1. Завершить повторную приёмку b4a811b
 
-Активный журнал — `sessions/20261217T201825Z.md`; полный разбор — `audits/ACCEPTANCE_REVIEW_B4A811B.md`. Проверено 20 ID, но 12 остаются partial:
+Активный журнал — `sessions/20261217T201825Z.md`; полный разбор — `audits/ACCEPTANCE_REVIEW_B4A811B.md`. Проверено 20 ID, но 11 остаются partial:
 
 - `REQ-META-019` — редактор ACL работает, но pointer-маршрут внутри модального Qt Quick диалога не проверен (стенд не доставляет синтетические pointer events).
-- `REQ-META-021` — реальный V3 capability в GUI и все error states.
 - `REQ-META-060` — O_PATH/fd-only симлинки; на этом ядре listxattrat с AT_EMPTY_PATH недоступен, есть документированный procfs-путь.
 - `REQ-META-066` — KFileMetaData 6.32 не экранирует `,`/`\`; совместимость с Dolphin конфликтует с формулировкой ТЗ.
 - `REQ-META-077`, `079` — GUI-цепочка предупреждений ownerDenied/specialBitsCleared → отчёт → сохранение → повторное открытие.
@@ -18,7 +17,7 @@
 - `REQ-OPS-147` — межпрограммный clipboard/DnD в Wayland.
 - `REQ-UX-009` — контролируемое наблюдение сети с положительным контролем.
 
-Закрыто в этом проходе: `REQ-META-120`, а также связанные `REQ-META-053`, `REQ-META-055` (ранее unassessed); `REQ-META-056` сохраняет met и получил новый тест. `REQ-META-019` реализован, но остаётся partial из-за pointer-проверки. Реестр: 1142 met, 21 partial, 715 unassessed.
+Закрыто в этом проходе: `REQ-META-120`, `REQ-META-021`, а также связанные `REQ-META-053`, `REQ-META-055` (ранее unassessed); `REQ-META-056` сохраняет met и получил новый тест. `REQ-META-019` реализован, но остаётся partial из-за pointer-проверки. Реестр: 1143 met, 20 partial, 715 unassessed.
 
 ## 2. Системные задачи из partial
 

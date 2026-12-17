@@ -8494,17 +8494,16 @@
    "source": "docs/spec/08-metadata.md",
    "line": 134,
    "level": "SHOULD",
-   "status": "partial",
+   "status": "met",
    "implementation_evidence": [
-    "security.capability is read from the held descriptor and decoded as V1/V2/V3 with permitted/inheritable masks, effective bit and optional V3 root id. Unknown revisions, bits above the known set, truncated values and unknown flags fail closed. Properties shows localized badges and an explicit issue for denied/unsupported/unreadable/invalid reads."
+    "Backend capabilities.rs decodes V1/V2/V3 and classifies absent/unsupported/denied/unreadable/invalid. PropertiesDialog shows the parsed permitted/inheritable/effective sets, error text and V3 namespace root id."
    ],
    "verification_evidence": [
-    "cargo test -p hics-fm-backend-local --lib capabilities (7 tests) and --test inspection_capabilities pass. The real test compares exact sets with getcap on /usr/bin/newuidmap or /usr/bin/newgidmap and checks the pinned inode did not change. GUI multiple/short/long/narrow/RTL/pseudolocale frames show 5/4/5/1/1/5/7 rows with matching independent expected sets (props-accept-223616, props-ploc-final-223605).",
+    "HICS_FM_SMOKE_CAPABILITY=1: real V3 xattr created by unshare -Ur setcap on file2.txt; getcap matches cap_setuid,cap_net_bind_service=ep; root id 1000; GUI badges and root field verified. Frame /var/tmp/dpfm/capability-v3-012522/cap.png.capabilities.png.",
+    "HICS_FM_TEST_CAPABILITY_ERROR={unsupported,denied,invalid,unreadable}: all four GUI labels/frames verified; absent normal path has no badges; backend capability unit tests and real getcap test pass.",
     "docs/implementation/audits/criteria/REQ-META-021.json",
-    "docs/implementation/audits/ACCEPTANCE_REVIEW_B4A811B.md",
     "docs/implementation/audits/ACCEPTANCE_REVIEW_B4A811B.md"
-   ],
-   "remaining": "Реальный xattr проверен backend-тестом с getcap, но GUI-приёмка выполнена только на синтетическом LD_PRELOAD. Нужен сквозной GUI на реальном V3 xattr и проверка отсутствия/отказа/повреждения/неподдерживаемого формата."
+   ]
   },
   {
    "id": "REQ-META-022",

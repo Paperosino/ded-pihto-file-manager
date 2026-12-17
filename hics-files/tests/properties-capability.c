@@ -37,6 +37,18 @@ ssize_t fgetxattr(int fd, const char *name, void *data, size_t size)
 {
     if (!strcmp(name, "security.capability")
         && syscall(SYS_fgetxattr, fd, "user.test-\xff", NULL, 0) >= 0) {
+        const char *error = getenv("HICS_FM_TEST_CAPABILITY_ERROR");
+        if (error) {
+            if (!strcmp(error, "unsupported")) { errno = EOPNOTSUPP; return -1; }
+            if (!strcmp(error, "denied")) { errno = EACCES; return -1; }
+            if (!strcmp(error, "unreadable")) { errno = EIO; return -1; }
+            if (!strcmp(error, "invalid")) {
+                static const unsigned char invalid[20] = {0};
+                if (size && size < 20) { errno = ERANGE; return -1; }
+                if (size) memcpy(data, invalid, 20);
+                return 20;
+            }
+        }
         const char *variant = getenv("HICS_FM_TEST_CAPABILITY_VARIANT");
         const unsigned char *value = capability;
         if (variant && !strcmp(variant, "short"))

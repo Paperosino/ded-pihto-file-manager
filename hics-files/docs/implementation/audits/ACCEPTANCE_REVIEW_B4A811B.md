@@ -1,7 +1,7 @@
 # Повторная приёмка 20 требований коммита b4a811b
 
 База: `b4a811b` (коммит принятия). Начальный HEAD аудита: `c82cebc`.
-Статус документа: аудит и исправления продолжаются. После текущих исправлений 8 из 20 ID имеют `met`, 12 остаются `partial`; вердикты относятся к проверенной версии. `REQ-META-019` — partial: редактор реализован, но pointer-проверка внутри модального Qt Quick диалога заблокирована стендом.
+Статус документа: аудит и исправления продолжаются. После текущих исправлений 9 из 20 ID имеют `met`, 11 остаются `partial`; вердикты относятся к проверенной версии. `REQ-META-019` — partial: редактор реализован, но pointer-проверка внутри модального Qt Quick диалога заблокирована стендом.
 
 ## Метод
 
@@ -18,7 +18,7 @@
 | REQ-API-011 | met | met | В библиотеках нет регистрации глобальных обработчиков сигналов, panic hook или atexit. |
 | REQ-META-003 | met | met | Размер файла берётся из statx; каталог показывает «—»; режимы единиц и SI по умолчанию проверены. |
 | REQ-META-019 | met | partial | Редактор ACL реализован и проверен: access/default, пользователи/группы, mask, effective, validation, apply/cancel, повторное чтение, ошибки EPERM/EOPNOTSUPP, 50 реальных ACL. Pointer-маршрут внутри модального Qt Quick окна не проверен: стенд не доставляет синтетику; клавиатура не заменяет проверку попадания/геометрии/перекрытия. |
-| REQ-META-021 | met | partial | Реальный backend проверен, но GUI проверен только синтетическим LD_PRELOAD; нет сквозного реального V3 GUI и всех error states. |
+| REQ-META-021 | met | met | Реальный V3 xattr через rootless setcap, getcap и root id 1000 проверены в GUI; все error states (unsupported/denied/invalid/unreadable) и отсутствие показывают различимые состояния. |
 | REQ-META-057 | met | met | Реальная трасса подтверждает fchown → обычный fchmod → отдельный fchmod SUID/SGID. |
 | REQ-META-059 | met | met | Реальная трасса/CLI подтверждают снятие SUID/SGID при чужом владельце и предупреждение в журнале. |
 | REQ-META-060 | met | partial | Для O_PATH-симлинков listxattr/flistxattr дают EBADF; используется path-based `/proc/self/fd`. |
@@ -41,8 +41,8 @@
 | Группа | Количество |
 |---|---|
 | Из 20 проверяемых: `met` | 8 (`REQ-API-011`, `REQ-META-003`, `057`, `059`, `075`, `080`, `120`, `REQ-OPS-143`) |
-| Из 20 проверяемых: `partial` | 12 (`REQ-META-019`, `021`, `060`, `066`, `077`, `079`, `101`, `REQ-OPS-133`, `134`, `137`, `147`, `REQ-UX-009`) |
-| Реестр целиком | 1142 `met`, 21 `partial`, 715 `unassessed` (60.8%) |
+| Из 20 проверяемых: `partial` | 11 (`REQ-META-019`, `060`, `066`, `077`, `079`, `101`, `REQ-OPS-133`, `134`, `137`, `147`, `REQ-UX-009`) |
+| Реестр целиком | 1143 `met`, 20 `partial`, 715 `unassessed` (60.9%) |
 | Дополнительно закрыто | `REQ-META-053`, `REQ-META-055` (ранее `unassessed`); `REQ-META-056` сохраняет `met` и получил новый тест |
 
 ## Матрица условий
@@ -83,6 +83,8 @@
 | REQ-META-101 | Magic для файлов без расширения | `sniff_entry`, `smoke_mime.inc` | `HICS_FM_SMOKE_MIME=1` | Тип по содержимому | PASS | PASS |
 | REQ-META-101 | «Определить тип» в свойствах | Отсутствует | Поиск кнопки/маршрута | Есть явное действие | FAIL | FAIL |
 | REQ-META-101 | DnD-получатель определяет MIME lazy | Не найден | Поиск DnD/MIME | Получатель читает magic | FAIL | FAIL |
+| REQ-META-021 | Реальный V3 capability GUI | rootless setcap fixture; capabilities.rs; PropertiesDialog | `HICS_FM_SMOKE_CAPABILITY=1`; getcap; badges/root field; frame | 2 permitted, root 1000 | PASS | PASS |
+| REQ-META-021 | Error states и отсутствие | `HICS_FM_TEST_CAPABILITY_ERROR` LD_PRELOAD classification; QML issue label | Four modes; normal absent path | Различимые сообщения без бейджей | PASS 4/4 + absent | PASS |
 | REQ-META-120 | Точный MIME → symbol | `mime_icon.rs` exact table | Unit + GUI MIME | Известный тип | PASS | PASS |
 | REQ-META-120 | sub-class-of parent fallback, несколько уровней | `MimeCache::parents`; `symbol_for_mime_with_parents`; row/properties | Unit chains + real text/x-c++hdr → text/x-chdr + GUI rare.wwf → application/pdf | Parent с иконкой | PASS: rare.wwf icon description; 20 synthetic chains pass | PASS |
 | REQ-META-120 | Цикл/повреждённый/нет родителя → generic без зависания | BFS с seen-set и пустой parent table | Unit parent_chain_handles... | Терминированный fallback | PASS | PASS |

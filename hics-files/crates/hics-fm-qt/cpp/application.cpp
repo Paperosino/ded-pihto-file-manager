@@ -7868,7 +7868,8 @@ void SmokeProbe::check() {
             if (!sizeField || !sizeField->isVisible() || !sizeField->property("value").toString().contains(exact)) {
                 qWarning()<<"missing exact bytes"<<exact; finishSmoke(670); return;
             }
-            if (qEnvironmentVariableIntValue("HICS_FM_TEST_SYNTHETIC_CAPABILITY") == 1) {
+            if (qEnvironmentVariableIntValue("HICS_FM_TEST_SYNTHETIC_CAPABILITY") == 1
+                && qEnvironmentVariableIsEmpty("HICS_FM_TEST_CAPABILITY_ERROR")) {
                 const auto inspection = QJsonDocument::fromJson(metadata->property("inspection").toString().toUtf8()).object();
                 const auto capabilities = inspection.value("capabilities").toObject();
                 auto* flow = root->findChild<QQuickItem*>("propertiesCapabilityFlow");
@@ -8207,7 +8208,60 @@ void SmokeProbe::check() {
             viewport->setProperty("contentY", 0.0);
             m_propertiesToggleChecked = true;
         }
-        if (qEnvironmentVariableIntValue("HICS_FM_TEST_SYNTHETIC_CAPABILITY") == 1
+        const auto capabilityError = qEnvironmentVariable("HICS_FM_TEST_CAPABILITY_ERROR");
+        if (!capabilityError.isEmpty() && m_propertiesStage == 1
+            && m_propertiesMetaChecked && !m_propertiesCapabilityChecked) {
+            const auto inspection = QJsonDocument::fromJson(
+                metadata->property("inspection").toString().toUtf8()).object();
+            const auto capabilities = inspection.value("capabilities");
+            const auto issue = inspection.value("capabilityIssue").toString();
+            QString expectedText;
+            if (capabilityError == QStringLiteral("unsupported"))
+                expectedText = QCoreApplication::translate("PropertiesDialog",
+                    "File capabilities are not supported by this filesystem.");
+            else if (capabilityError == QStringLiteral("denied"))
+                expectedText = QCoreApplication::translate("PropertiesDialog",
+                    "File capabilities could not be read: permission denied.");
+            else if (capabilityError == QStringLiteral("invalid"))
+                expectedText = QCoreApplication::translate("PropertiesDialog",
+                    "File capabilities metadata is malformed.");
+            else
+                expectedText = QCoreApplication::translate("PropertiesDialog",
+                    "File capabilities could not be read.");
+            auto* label = root->findChild<QQuickItem*>("propertiesCapabilityIssue");
+            auto* scroll = root->findChild<QObject*>("propertiesScroll");
+            auto* viewport = scroll
+                ? scroll->property("contentItem").value<QQuickItem*>() : nullptr;
+            if (!label || !viewport) { finishSmoke(693); return; }
+            const auto top = label->mapToItem(viewport, QPointF(0, 0)).y();
+            if (top < -0.5 || top + label->height() > viewport->height() + 0.5) {
+                const auto maximum = qMax(0.0,
+                    viewport->property("contentHeight").toDouble() - viewport->height());
+                const auto target = qBound(0.0,
+                    viewport->property("contentY").toDouble() + top + label->height() / 2.0
+                        - viewport->height() / 2.0, maximum);
+                viewport->setProperty("contentY", target);
+                QTimer::singleShot(50, this, &SmokeProbe::check);
+                return;
+            }
+            if (issue != capabilityError || !capabilities.isNull() || !label->isVisible()
+                || label->property("text").toString() != expectedText) {
+                qWarning() << "capability error state differs" << issue << capabilities
+                           << (label ? label->property("text") : QVariant());
+                finishSmoke(694); return;
+            }
+            if (!window->grabWindow().save(
+                    m_output + ".capabilities-error-" + capabilityError + ".png")) {
+                finishSmoke(695); return;
+            }
+            std::fprintf(stderr, "PASS capability error state: %s\n", qPrintable(capabilityError));
+            m_propertiesCapabilityChecked = true;
+            check();
+            return;
+        }
+        const bool syntheticCapability = qEnvironmentVariableIntValue("HICS_FM_TEST_SYNTHETIC_CAPABILITY") == 1;
+        const bool realCapability = qEnvironmentVariableIntValue("HICS_FM_TEST_REAL_CAPABILITY") == 1;
+        if ((syntheticCapability || realCapability)
             && m_propertiesStage == 1 && m_propertiesMetaChecked
             && !m_propertiesCapabilityChecked) {
             if (m_propertiesCapabilityGrab)
@@ -8237,7 +8291,8 @@ void SmokeProbe::check() {
             }
             m_propertiesCapabilityGrab = window->contentItem()->grabToImage();
             if (!m_propertiesCapabilityGrab) { finishSmoke(680); return; }
-            connect(m_propertiesCapabilityGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+            connect(m_propertiesCapabilityGrab.data(), &QQuickItemGrabResult::ready, this,
+                [this, syntheticCapability, realCapability] {
                 if (!m_propertiesCapabilityGrab
                     || !m_propertiesCapabilityGrab->saveToFile(m_output + ".capabilities.png")) {
                     finishSmoke(681); return;
@@ -8251,10 +8306,17 @@ void SmokeProbe::check() {
                 if (!root || !metadata || !viewport || !flow) { finishSmoke(682); return; }
                 // Independent oracle: these sets come from tests/properties-capability.c,
                 // not from the inspection JSON that the UI renders.
-                const auto variant = qEnvironmentVariable("HICS_FM_TEST_CAPABILITY_VARIANT", "multiple");
+                const auto variant = realCapability
+                    ? QStringLiteral("real")
+                    : qEnvironmentVariable("HICS_FM_TEST_CAPABILITY_VARIANT", "multiple");
                 QStringList expectedPermitted;
                 QStringList expectedInheritable;
-                if (variant == QStringLiteral("short")) {
+                if (realCapability) {
+                    expectedPermitted = qEnvironmentVariable("HICS_FM_TEST_CAPABILITY_PERMITTED")
+                        .split(QLatin1Char(','), Qt::SkipEmptyParts);
+                    expectedInheritable = qEnvironmentVariable("HICS_FM_TEST_CAPABILITY_INHERITABLE")
+                        .split(QLatin1Char(','), Qt::SkipEmptyParts);
+                } else if (variant == QStringLiteral("short")) {
                     expectedPermitted << QStringLiteral("cap_setuid");
                 } else if (variant == QStringLiteral("long")) {
                     expectedPermitted << QStringLiteral("cap_checkpoint_restore");
@@ -8287,13 +8349,34 @@ void SmokeProbe::check() {
                 expectedInheritable.sort();
                 storedPermitted.sort();
                 storedInheritable.sort();
-                if (!capabilities.value("effective").toBool()
-                    || !capabilities.value("rootId").isNull()
+                const int expectedRoot = realCapability
+                    ? qEnvironmentVariableIntValue("HICS_FM_TEST_CAPABILITY_ROOT") : -1;
+                const bool expectedEffective = realCapability
+                    ? qEnvironmentVariableIntValue("HICS_FM_TEST_CAPABILITY_EFFECTIVE") == 1 : true;
+                const bool rootMatches = realCapability
+                    ? capabilities.value("rootId").isDouble()
+                        && capabilities.value("rootId").toInt() == expectedRoot
+                    : capabilities.value("rootId").isNull();
+                if (capabilities.value("effective").toBool() != expectedEffective
+                    || !rootMatches
                     || storedPermitted != expectedPermitted
                     || storedInheritable != expectedInheritable) {
                     qWarning() << "stored capability model differs from fixture oracle" << capabilities
                         << expectedPermitted << expectedInheritable;
                     finishSmoke(689); return;
+                }
+                auto* rootField = root->findChild<QQuickItem*>("propertiesCapabilityRootField");
+                if (realCapability) {
+                    if (!rootField || !rootField->isVisible()
+                        || rootField->property("value").toString() != QString::number(expectedRoot)) {
+                        qWarning() << "capability root field does not show the V3 root id"
+                                   << (rootField ? rootField->property("value") : QVariant())
+                                   << expectedRoot;
+                        finishSmoke(691); return;
+                    }
+                } else if (rootField && rootField->isVisible()) {
+                    qWarning() << "V2 capability shows a namespace root field";
+                    finishSmoke(692); return;
                 }
                 QList<QQuickItem*> badges;
                 std::function<void(QQuickItem*)> collectBadges = [&](QQuickItem* item) {
@@ -8362,7 +8445,8 @@ void SmokeProbe::check() {
                     qWarning() << "capability badge texts" << actual << expected;
                     finishSmoke(689); return;
                 }
-                if (qEnvironmentVariable("HICS_FM_TEST_CAPABILITY_VARIANT", "multiple")
+                if (syntheticCapability
+                    && qEnvironmentVariable("HICS_FM_TEST_CAPABILITY_VARIANT", "multiple")
                         == QStringLiteral("multiple") && rows.size() < 2) {
                     qWarning() << "capability badges did not wrap to two or more rows" << rows;
                     finishSmoke(690); return;

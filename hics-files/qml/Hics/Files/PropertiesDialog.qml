@@ -661,6 +661,7 @@ Dialog {
                     }
                     Label {
                         Layout.fillWidth: true
+                        objectName: "propertiesCapabilityIssue"
                         Accessible.role: Accessible.StaticText
                         visible: !!dialog.extra.capabilityIssue
                         text: {
