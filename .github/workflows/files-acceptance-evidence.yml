@@ -1,0 +1,39 @@
+name: HICS Files acceptance evidence
+on:
+  pull_request:
+    paths:
+      - 'hics-files/**'
+      - '.github/workflows/files-acceptance-evidence.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'hics-files/**'
+      - '.github/workflows/files-acceptance-evidence.yml'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: hics-files
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: python3 -B scripts/test-agent-work.py
+      - run: python3 -B scripts/check-requirements.py
+      - name: Validate new claims against the actual change range
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$BEFORE" =~ ^0+$ ]]; then
+            echo "Missing prior revision for initial push; establish a reviewed baseline" >&2
+            exit 1
+          fi
+          base=$(git merge-base "$BEFORE" HEAD)
+          python3 -B scripts/agent_work.py check --base "$base"

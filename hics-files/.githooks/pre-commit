@@ -8,3 +8,4 @@ python3 -B scripts/check-motion.py
 python3 -B scripts/check-translations.py
 python3 -B scripts/check-allow.py
 python3 -B scripts/check-domain.py --staged
+python3 -B scripts/agent_work.py check --staged
