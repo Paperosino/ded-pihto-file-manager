@@ -7843,10 +7843,11 @@ void SmokeProbe::check() {
             QMetaObject::invokeMethod(dialog, "close");
             return;
         }
-        if (!metadata->property("error").toString().isEmpty()
-            || metadata->property("displayName").toString() != "file2.txt"
-            || metadata->property("size").toString() != (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PROPERTIES_EXACT") ? "1234567" : "11")
-            || metadata->property("kind").toInt() != 2) { finishSmoke(43); return; }
+        if ((qEnvironmentVariableIntValue("HICS_FM_TEST_DETECT_TYPE") != 1 || m_detectStage == 0)
+            && (!metadata->property("error").toString().isEmpty()
+                || metadata->property("displayName").toString() != "file2.txt"
+                || metadata->property("size").toString() != (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PROPERTIES_EXACT") ? "1234567" : "11")
+                || metadata->property("kind").toInt() != 2)) { finishSmoke(43); return; }
         if (m_propertiesStage == 1 && !m_propertiesMetaChecked) {
             if (qEnvironmentVariableIntValue("HICS_FM_TEST_OWN_META") == 1) {
                 const auto own = QJsonDocument::fromJson(metadata->property("inspection").toString().toUtf8())
@@ -8139,6 +8140,67 @@ void SmokeProbe::check() {
                 m_aclEditorStage = 9;
                 return;
             }
+        }
+        if (m_propertiesStage == 1 && m_propertiesMetaChecked
+            && qEnvironmentVariableIntValue("HICS_FM_TEST_DETECT_TYPE") == 1
+            && !m_detectChecked) {
+            QTimer::singleShot(50, this, &SmokeProbe::check);
+            auto* cards = qobject_cast<QAbstractItemModel*>(model);
+            if (!cards) { finishSmoke(696); return; }
+            int row = -1;
+            for (int candidate = 0; candidate < cards->rowCount(); ++candidate) {
+                const QString name = cards->data(cards->index(candidate, 0), FolderModelShim::NameRole)
+                    .toString().remove(QChar(0x2068)).remove(QChar(0x2069));
+                if (name == QStringLiteral("hdr")) { row = candidate; break; }
+            }
+            if (row < 0) { finishSmoke(697); return; }
+            const QString uri = cards->data(cards->index(row, 0), FolderModelShim::UriRole).toString();
+            const QString rowType = cards->data(cards->index(row, 0), FolderModelShim::TypeDescriptionRole).toString();
+            const QString rowIcon = cards->data(cards->index(row, 0), FolderModelShim::IconRole).toString();
+            const QString rowMime = cards->data(cards->index(row, 0), FolderModelShim::MimeRole).toString();
+            if (rowMime != QStringLiteral("image/png")) {
+                qWarning() << "detect-type fixture row is not PNG" << rowMime;
+                finishSmoke(698); return;
+            }
+            if (m_detectStage == 0) {
+                if (!QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, uri), Q_ARG(QString, QStringLiteral("hdr")))) {
+                    finishSmoke(699); return;
+                }
+                m_detectStage = 1;
+                return;
+            }
+            if (m_detectStage == 1) {
+                if (metadata->property("busy").toBool()) return;
+                if (metadata->property("displayName").toString() != QStringLiteral("hdr")
+                    || metadata->property("fileType").toString() == rowType) {
+                    qWarning() << "detect-type initial state wrong" << metadata->property("fileType") << rowType;
+                    finishSmoke(700); return;
+                }
+                auto* button = root->findChild<QQuickItem*>("detectTypeButton");
+                if (!button || !button->isVisible() || !button->isEnabled()
+                    || !QMetaObject::invokeMethod(button, "clicked")) {
+                    finishSmoke(701); return;
+                }
+                m_detectStage = 2;
+                return;
+            }
+            if (metadata->property("typeDetecting").toBool()) return;
+            if (metadata->property("fileType").toString() != rowType
+                || metadata->property("iconSymbol").toString() != rowIcon
+                || !metadata->property("typeDetectionError").toString().isEmpty()) {
+                qWarning() << "detect-type result differs" << metadata->property("fileType") << rowType
+                           << metadata->property("iconSymbol") << rowIcon
+                           << metadata->property("typeDetectionError");
+                finishSmoke(702); return;
+            }
+            const auto frame = window->grabWindow();
+            if (frame.isNull() || !frame.save(m_output + ".detect-type.png")) {
+                finishSmoke(703); return;
+            }
+            std::fprintf(stderr, "PASS detect type: hdr content type %s\n", qPrintable(rowType));
+            m_detectChecked = true;
+            m_detectStage = 3;
+            return;
         }
         if (m_propertiesStage == 1 && m_propertiesMetaChecked && !m_propertiesToggleChecked) {
             if (m_propertiesToggleGrab)

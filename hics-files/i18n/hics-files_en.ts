@@ -2101,6 +2101,14 @@
             <translation>File capabilities</translation>
         </message>
         <message>
+            <source>Detecting…</source>
+            <translation>Detecting…</translation>
+        </message>
+        <message>
+            <source>Detect type</source>
+            <translation>Detect type</translation>
+        </message>
+        <message>
             <source>Default ACL</source>
             <translation>Default ACL</translation>
         </message>

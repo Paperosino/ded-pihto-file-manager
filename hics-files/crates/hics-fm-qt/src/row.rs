@@ -28,7 +28,11 @@ fn mime_fingerprint(entry: &DirEntry) -> String {
     format!("{:?}", (entry.kind, entry.local_identity, entry.size, entry.modified))
 }
 
-fn sniff_entry(uri: &Uri, entry: &DirEntry, context: &OpContext) -> Result<String, VfsError> {
+pub(crate) fn sniff_entry(
+    uri: &Uri,
+    entry: &DirEntry,
+    context: &OpContext,
+) -> Result<String, VfsError> {
     use std::{
         io::Read,
         os::unix::{

@@ -337,6 +337,8 @@ private:
     bool m_aclEditorDone = false;
     int m_aclDefaultStage = 0;
     bool m_aclDefaultDone = false;
+    int m_detectStage = 0;
+    bool m_detectChecked = false;
     QSharedPointer<QQuickItemGrabResult> m_propertiesCapabilityGrab;
     bool m_propertiesCapabilityChecked = false;
     bool m_propertiesCapabilityLayoutReady = false;

@@ -151,11 +151,39 @@ Dialog {
                             wrapMode: Text.WrapAnywhere
                         }
                     }
-                    PropertyField {
+                    RowLayout {
                         Layout.fillWidth: true
-                        objectName: "propertiesTypeField"
-                        label: qsTr("Type")
-                        value: metadata.fileType || [qsTr("Unknown"), qsTr("Folder"), qsTr("File"), qsTr("Symbolic link"), qsTr("Special file")][metadata.kind]
+                        spacing: Theme.spaceS
+                        PropertyField {
+                            Layout.fillWidth: true
+                            objectName: "propertiesTypeField"
+                            label: qsTr("Type")
+                            value: metadata.fileType || [qsTr("Unknown"), qsTr("Folder"), qsTr("File"), qsTr("Symbolic link"), qsTr("Special file")][metadata.kind]
+                        }
+                        ToolbarButton {
+                            objectName: "detectTypeButton"
+                            Layout.alignment: Qt.AlignBottom
+                            // Pseudo-localized labels are much wider than the English source.
+                            // Cap the button so the type value keeps room and the label wraps
+                            // inside the dialog at 640 px instead of escaping its right edge.
+                            Layout.maximumWidth: 220
+                            text: metadata.typeDetecting ? qsTr("Detecting…") : qsTr("Detect type")
+                            symbol: "search"
+                            compact: false
+                            wrapText: true
+                            visible: metadata.kind === 2
+                            enabled: metadata.typeDetectionAvailable && !metadata.busy && !metadata.typeDetecting
+                            onClicked: metadata.detectType()
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        objectName: "typeDetectionError"
+                        visible: metadata.typeDetectionError.length > 0
+                        text: metadata.typeDetectionError
+                        color: Theme.error
+                        wrapMode: Text.Wrap
+                        Accessible.role: Accessible.AlertMessage
                     }
                     PropertyField {
                         Layout.fillWidth: true

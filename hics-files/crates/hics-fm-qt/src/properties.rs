@@ -52,6 +52,9 @@ mod qobject {
         #[qproperty(QString, item_count, cxx_name = "itemCount")]
         #[qproperty(QString, file_type, cxx_name = "fileType")]
         #[qproperty(QString, icon_symbol, cxx_name = "iconSymbol")]
+        #[qproperty(bool, type_detecting, cxx_name = "typeDetecting")]
+        #[qproperty(bool, type_detection_available, cxx_name = "typeDetectionAvailable")]
+        #[qproperty(QString, type_detection_error, cxx_name = "typeDetectionError")]
         #[qproperty(QString, usage)]
         #[qproperty(bool, measuring)]
         #[qproperty(i32, kind)]
@@ -71,6 +74,10 @@ mod qobject {
         fn inspect(self: Pin<&mut PropertiesModel>, uri: &QString, name: &QString);
         #[qinvokable]
         fn cancel(self: Pin<&mut PropertiesModel>);
+        /// Lazily sniff the file content when the user asks for the type.
+        #[qinvokable]
+        #[cxx_name = "detectType"]
+        fn detect_type(self: Pin<&mut PropertiesModel>);
         #[qinvokable]
         fn measure(self: Pin<&mut PropertiesModel>);
         /// Apply structured ACL entries. The UI never sends raw xattr bytes.
@@ -100,8 +107,8 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 pub use details::DetailColumnsRust;
 use hics_fm_backend_local::LocalBackend;
-use hics_fm_core::{DirGeneration, Uri};
-use hics_fm_vfs::{EntryKind, Follow, OpContext, StatSync, VfsBackend, VfsError};
+use hics_fm_core::{DirGeneration, EntryId, EntryName, Uri};
+use hics_fm_vfs::{DirEntry, EntryKind, Follow, OpContext, StatSync, VfsBackend, VfsError};
 use std::{
     pin::Pin,
     time::{Duration, Instant},
@@ -141,6 +148,10 @@ pub struct PropertiesModelRust {
     item_count: QString,
     file_type: QString,
     icon_symbol: QString,
+    type_detecting: bool,
+    type_detection_available: bool,
+    type_detection_error: QString,
+    sniff_target: Option<(Uri, DirEntry)>,
     usage: QString,
     measuring: bool,
     measurement: CancellationToken,
@@ -203,10 +214,72 @@ impl qobject::PropertiesModel {
         });
     }
 
+    /// Lazily read the inspected file's content and update the displayed type. This is the
+    /// only property path which may open the file for magic; the initial inspection and the
+    /// listing stay name-only.
+    pub fn detect_type(mut self: Pin<&mut Self>) {
+        if *self.busy()
+            || *self.saving()
+            || *self.acl_saving()
+            || *self.type_detecting()
+            || !*self.type_detection_available()
+        {
+            return;
+        }
+        let Some((parent, entry)) = self.rust().sniff_target.clone() else {
+            return;
+        };
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.as_mut().set_type_detection_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
+            return;
+        };
+        let Some(generation) = self.rust().generation.checked_add(1) else {
+            self.as_mut().set_type_detection_error(message("properties_unavailable", &[]));
+            return;
+        };
+        let mut context = OpContext::new(DirGeneration(generation));
+        context.deadline = Some(Instant::now() + Duration::from_secs(5));
+        self.as_mut().rust_mut().generation = generation;
+        self.as_mut().rust_mut().cancellation = context.cancellation.clone();
+        let cancellation = context.cancellation.clone();
+        self.as_mut().set_type_detecting(true);
+        self.as_mut().set_type_detection_error(QString::default());
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let result = tokio::task::spawn_blocking(move || {
+                crate::row::sniff_entry(&parent, &entry, &context).map(|mime| describe_mime(&mime))
+            })
+            .await;
+            let result = match result {
+                Ok(Ok(value)) => Ok(value),
+                Ok(Err(error)) => Err(error),
+                Err(error) => Err(VfsError::Worker(error.to_string())),
+            };
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if cancellation.is_cancelled() || model.rust().generation != generation {
+                    return;
+                }
+                model.as_mut().set_type_detecting(false);
+                match result {
+                    Ok((description, symbol)) => {
+                        model.as_mut().set_file_type(QString::from(&description));
+                        model.as_mut().set_icon_symbol(QString::from(&symbol));
+                        model.as_mut().set_type_detection_error(QString::default());
+                    },
+                    Err(error) => {
+                        model.as_mut().set_type_detection_error(describe_read_error(&error))
+                    },
+                }
+            });
+        });
+    }
+
     pub fn cancel(mut self: Pin<&mut Self>) {
         self.as_mut().set_measuring(false);
         self.rust().cancellation.cancel();
         self.as_mut().set_busy(false);
+        self.as_mut().set_type_detecting(false);
     }
 
     pub fn inspect(mut self: Pin<&mut Self>, uri: &QString, name: &QString) {
@@ -244,6 +317,10 @@ impl qobject::PropertiesModel {
         self.as_mut().set_usage(QString::default());
         self.as_mut().set_file_type(QString::default());
         self.as_mut().set_icon_symbol(QString::default());
+        self.as_mut().set_type_detecting(false);
+        self.as_mut().set_type_detection_available(false);
+        self.as_mut().set_type_detection_error(QString::default());
+        self.as_mut().rust_mut().sniff_target = None;
         self.as_mut().set_mode(0);
         self.as_mut().set_special_bits(false);
         self.as_mut().set_mode_editable(false);
@@ -301,6 +378,7 @@ impl qobject::PropertiesModel {
             let mut acl = None;
             let mut acl_access_entries = None;
             let mut acl_default_entries = None;
+            let mut sniff_target = None;
             let identity = result.as_ref().ok()
                 .filter(|m| !cloud_folder && matches!(m.kind, EntryKind::File | EntryKind::Directory))
                 .and_then(|m| m.local_identity);
@@ -319,6 +397,7 @@ impl qobject::PropertiesModel {
                         inspection = encode_inspection(&snapshot,own);
                         acl_access_entries = snapshot.acl_access;
                         acl_default_entries = snapshot.acl_default;
+                        sniff_target = sniff_target_for(&parsed, &snapshot.stat);
                         acl = snapshot.acl;
                         result = Ok(snapshot.stat);
                     },
@@ -355,6 +434,8 @@ impl qobject::PropertiesModel {
                 match result {
                     Ok(meta) => {
                         model.as_mut().set_file_type(QString::from(&file_type));
+                        model.as_mut().set_type_detection_available(sniff_target.is_some());
+                        model.as_mut().rust_mut().sniff_target = sniff_target;
                         let icon_symbol = match meta.kind {
                             EntryKind::Directory => "folder",
                             EntryKind::Symlink => "link",
@@ -981,16 +1062,44 @@ fn lookup_acl_id(group: bool, id: u32) -> Option<String> {
     if group { lookup_group(id) } else { lookup_user(id) }
 }
 
+fn describe_mime(mime: &str) -> (String, String) {
+    let cache = hics_fm_core::MimeCache::shared();
+    let description =
+        crate::model::qobject::hics_mime_description(&QString::from(mime)).to_string();
+    let symbol = cache
+        .and_then(|cache| {
+            hics_fm_core::symbol_for_mime_with_parents(mime, |parent| cache.parents(parent))
+        })
+        .unwrap_or_else(|| hics_fm_core::symbol_for(mime, false));
+    (description, symbol.to_owned())
+}
+
 fn localized_type(uri: &Uri) -> Option<(String, String)> {
     let bytes = uri.local_bytes().rsplit(|b| *b == b'/').next()?;
     let name = hics_fm_core::EntryName::new(bytes.to_vec()).ok()?;
     let cache = hics_fm_core::MimeCache::shared()?;
     let mime = cache.lookup(&name.display_one_line())?;
-    let description =
-        crate::model::qobject::hics_mime_description(&QString::from(&mime)).to_string();
-    let symbol = hics_fm_core::symbol_for_mime_with_parents(&mime, |parent| cache.parents(parent))
-        .unwrap_or_else(|| hics_fm_core::symbol_for(&mime, false));
-    Some((description, symbol.to_owned()))
+    Some(describe_mime(&mime))
+}
+
+fn sniff_target_for(uri: &Uri, stat: &hics_fm_vfs::StatxLike) -> Option<(Uri, DirEntry)> {
+    if stat.kind != EntryKind::File {
+        return None;
+    }
+    let path = uri.local_bytes();
+    let split = path.iter().rposition(|byte| *byte == b'/')?;
+    let name = &path[split + 1..];
+    if name.is_empty() {
+        return None;
+    }
+    let parent_bytes = if split == 0 { b"/".as_slice() } else { &path[..split] };
+    let parent = Uri::from_absolute_bytes(parent_bytes).ok()?;
+    let name = EntryName::new(name.to_vec()).ok()?;
+    let mut entry = DirEntry::new(EntryId(0), name, stat.kind);
+    entry.size = stat.size;
+    entry.modified = stat.mtime;
+    entry.local_identity = stat.local_identity;
+    Some((parent, entry))
 }
 
 fn principal_text(

@@ -2128,6 +2128,14 @@
             <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉáṕáƀíĺíţíéš·····</translation>
         </message>
         <message>
+            <source>Detecting…</source>
+            <translation>Ĥíĉš Fíĺéš: Đéţéĉţíńĝ…···</translation>
+        </message>
+        <message>
+            <source>Detect type</source>
+            <translation>Ĥíĉš Fíĺéš: Đéţéĉţ ţýṕé···</translation>
+        </message>
+        <message>
             <source>Default ACL</source>
             <translation>Ĥíĉš Fíĺéš: Đéƒáúĺţ ÁĈĹ···</translation>
         </message>

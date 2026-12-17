@@ -181,6 +181,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     acl_edit_probe = os.environ.get("HICS_FM_SMOKE_ACL_EDIT") == "1"
     acl_default_probe = os.environ.get("HICS_FM_SMOKE_ACL_DEFAULT") == "1"
     capability_probe = os.environ.get("HICS_FM_SMOKE_CAPABILITY") == "1"
+    detect_type_probe = os.environ.get("HICS_FM_SMOKE_DETECT_TYPE") == "1"
     if (acl_edit_probe or acl_default_probe) and not acl_probe:
         raise SystemExit("the ACL editor probe extends the ACL fixture: set HICS_FM_SMOKE_ACL=1")
     if acl_probe:
@@ -194,6 +195,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         if listing.returncode or "user:nobody:r--" not in listing.stdout:
             raise SystemExit("getfacl does not confirm the fixture ACL")
+    if detect_type_probe:
+        if os.environ.get("HICS_FM_SMOKE_PROPERTIES") != "1":
+            raise SystemExit("the Detect type probe extends the properties fixture: set HICS_FM_SMOKE_PROPERTIES=1")
+        write_png(home / "hdr")
     if capability_probe:
         if os.environ.get("HICS_FM_SMOKE_PROPERTIES") != "1":
             raise SystemExit("the real-capability probe extends the properties probe: set HICS_FM_SMOKE_PROPERTIES=1")
@@ -540,7 +545,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent-hics-fm-test-bus",
         HICS_FM_SMOKE_OUTPUT=str(output),
         HICS_FM_EXPECTED_ROWS=(
-            "10000" if large_prefix else "2305" if list_batches else str(payload_count + 3) if long_copy else "7" if mime_probe
+            "10000" if large_prefix else "2305" if list_batches else str(payload_count + 3) if long_copy else "4" if detect_type_probe else "7" if mime_probe
             else "103" if live_times else "5" if gallery_probe else "4" if tree_copy_probe else "103" if report_pages_probe else "123" if refresh_probe
             # The permission fixture adds a symlink beside the usual three entries.
             else "4" if permissions_probe
@@ -579,6 +584,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         environment["HICS_FM_TEST_ACL_EDIT"] = "1"
     if acl_default_probe:
         environment["HICS_FM_TEST_ACL_DEFAULT"] = "1"
+    if detect_type_probe:
+        environment["HICS_FM_TEST_DETECT_TYPE"] = "1"
     if capability_probe:
         environment["HICS_FM_TEST_REAL_CAPABILITY"] = "1"
         environment["HICS_FM_TEST_CAPABILITY_PERMITTED"] = "cap_setuid,cap_net_bind_service"
@@ -1513,6 +1520,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         if "user:nobody:rw-" not in listing.stdout or "mask::rw-" not in listing.stdout:
             raise SystemExit("ACL default apply did not produce user:nobody:rw- and mask::rw-\n" + listing.stdout)
         print("PASS: default ACL editor applied user:nobody:rw- and mask::rw- on the folder")
+    if detect_type_probe:
+        fixture_check(Path(str(output) + ".detect-type.png").exists(), invariant="Detect type frame missing")
+        print("PASS: properties Detect type used content magic for extensionless hdr")
     if capability_probe:
         raw = os.getxattr(home / "file2.txt", "security.capability")
         magic = int.from_bytes(raw[:4], "little")
@@ -1569,7 +1579,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         journal = private / "state/hics-fm/undo.jsonl"
         fixture_check(not journal.exists() or journal.read_bytes() == b"", invariant="space confirmation started a mutation")
         print("PASS: actual sparse-file space warning, cancellation without mutation/source changes")
-    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_ACL", "HICS_FM_SMOKE_ACL_EDIT", "HICS_FM_SMOKE_ACL_DEFAULT", "HICS_FM_SMOKE_CAPABILITY", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_BAND", "HICS_FM_SMOKE_PERMISSIONS", "HICS_FM_SMOKE_A11Y"):
+    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_ACL", "HICS_FM_SMOKE_ACL_EDIT", "HICS_FM_SMOKE_ACL_DEFAULT", "HICS_FM_SMOKE_CAPABILITY", "HICS_FM_SMOKE_DETECT_TYPE", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_BAND", "HICS_FM_SMOKE_PERMISSIONS", "HICS_FM_SMOKE_A11Y"):
         if environment.get(flag) == "1":
             print(f"PASS: {flag}")
     if result.stderr.strip():

@@ -9848,15 +9848,17 @@
    "level": "MUST",
    "status": "partial",
    "implementation_evidence": [
-    "MIME magic is read only when the extension is unknown or generic; the background metadata worker computes the decision while listing. Rows pass the cached value to delegates; the properties probe uses the same inspection."
+    "MIME magic is read only when the extension is unknown or generic; the background metadata worker computes the decision while listing. Rows pass the cached value to delegates; the properties probe uses the same inspection.",
+    "PropertiesModel.detect_type runs row::sniff_entry on a blocking worker with pinned identity and 5 s context; PropertiesDialog has the Detect type button and typeDetectionError label. Name-only inspection remains unchanged."
    ],
    "verification_evidence": [
     "HICS_FM_SMOKE_MIME=1 passes on the final build (probes-final-225304); MIME golden/escape tests and the no-I/O-in-delegate static gate pass.",
     "docs/implementation/audits/criteria/REQ-META-101.json",
     "docs/implementation/audits/ACCEPTANCE_REVIEW_B4A811B.md",
-    "docs/implementation/audits/ACCEPTANCE_REVIEW_B4A811B.md"
+    "docs/implementation/audits/ACCEPTANCE_REVIEW_B4A811B.md",
+    "HICS_FM_SMOKE_DETECT_TYPE=1: extensionless hdr PNG; initial name type differs; real button click in PropertiesDialog; fileType \"Изображение PNG\" and image icon match the listing row; frame /var/tmp/dpfm/detect-type-015059/detect.png.detect-type.png. Visual checks at 640 and qps-ploc passed with wrapped button; pseudo-localized frame /var/tmp/dpfm/detect-qps3-narrow-015710/qps.png."
    ],
-   "remaining": "Magic применяется в листинге к файлам без расширения, но отсутствуют пользовательский маршрут «Определить тип» в свойствах и lazy-определение для DnD-получателя. Полный контракт не выполнен."
+   "remaining": "Листинг 10000 имён без openat и «Определить тип» в свойствах подтверждены. Остался только lazy MIME для DnD-получателя."
   },
   {
    "id": "REQ-META-102",

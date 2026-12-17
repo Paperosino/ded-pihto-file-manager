@@ -2128,6 +2128,14 @@
             <translation>Возможности файла</translation>
         </message>
         <message>
+            <source>Detecting…</source>
+            <translation>Определение…</translation>
+        </message>
+        <message>
+            <source>Detect type</source>
+            <translation>Определить тип</translation>
+        </message>
+        <message>
             <source>Default ACL</source>
             <translation>ACL по умолчанию</translation>
         </message>

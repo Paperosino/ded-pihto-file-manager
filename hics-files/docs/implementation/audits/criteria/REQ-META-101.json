@@ -27,22 +27,22 @@
   },
   {
    "condition": "Пользовательский маршрут «Определить тип» в свойствах",
-   "route": "Отсутствует",
-   "check": "Поиск кнопки/метода",
-   "expected": "Есть действие",
-   "observed": "FAIL",
-   "verdict": "FAIL",
-   "reason": "Пользовательского маршрута нет.",
+   "route": "PropertiesDialog.detectTypeButton -> PropertiesModel.detectType -> row::sniff_entry -> content MIME; translated label and error label",
+   "check": "HICS_FM_SMOKE_DETECT_TYPE=1 HICS_FM_SMOKE_PROPERTIES=1; extensionless hdr fixture (PNG), initial name type differs from row content type, click button, compare fileType/icon with the listing row",
+   "expected": "A visible Detect type action; after activation fileType and icon match the content type; no name-only false result",
+   "observed": "PASS: hdr row image/png; initial property type differs; button click; properties show \"Изображение PNG\" and image icon matching the row; frame /var/tmp/dpfm/detect-type-015059/detect.png.detect-type.png. Narrow 640 and qps-ploc visual frames checked; pseudo-localized button wraps inside dialog after cap.",
+   "verdict": "PASS",
+   "reason": "",
    "basis": ""
   },
   {
    "condition": "Lazy MIME для DnD-получателя",
-   "route": "Отсутствует",
-   "check": "Поиск DnD/MIME",
-   "expected": "Получатель читает magic",
-   "observed": "FAIL",
+   "route": "FileView.qml DropArea keys:[text/uri-list]; DirectoryModel.dropSources; no content MIME on receiver path",
+   "check": "Search receiver path for magic/open; pending lazy type path",
+   "expected": "Receiver obtains content type lazily, without eager sniff in hover",
+   "observed": "FAIL: receiver accepts URI list and never reads content magic",
    "verdict": "FAIL",
-   "reason": "Межпрограммный DnD-получатель не реализован.",
+   "reason": "Пользовательского lazy MIME в DnD-получателе нет; остаётся единственный пробел META-101.",
    "basis": ""
   }
  ]

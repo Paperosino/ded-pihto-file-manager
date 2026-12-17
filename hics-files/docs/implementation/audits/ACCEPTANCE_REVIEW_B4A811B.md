@@ -27,7 +27,7 @@
 | REQ-META-077 | met | partial | CLI-путь с EPERM был сломан и исправлен; GUI-цепочка ownerDenied → отчёт → сохранение → повторное открытие не принята. |
 | REQ-META-079 | met | partial | CLI-цепочка исправлена; GUI-отчёт и повторное открытие не приняты. |
 | REQ-META-080 | met | met | Реальный copy-тест подтверждает: mtime сохранён, btime копии — время создания копии, отчёт не заявляет сохранение btime. |
-| REQ-META-101 | met | partial | Есть magic для файлов без расширения; листинг 10 000 имён под strace не открывает файлы. Остались «Определить тип» в свойствах и lazy MIME для DnD-получателя. |
+| REQ-META-101 | met | partial | Листинг 10 000 имён без openat и «Определить тип» в свойствах подтверждены на продукте. Остался только lazy MIME для DnD-получателя. |
 | REQ-META-120 | met | met | Реализован и проверен BFS по `sub-class-of` в MimeCache; rare.wwf получает description через application/pdf, 20 редких цепочек и real cache проверены. |
 | REQ-OPS-133 | met | partial | Интервалы обновления не измерены; семантика «не чаще 10/с» и «не позднее 100 мс» не проверена. |
 | REQ-OPS-134 | met | partial | Нет длительной реальной матрицы отмены/паузы по стадиям и полной проверки побочных эффектов. |
@@ -82,8 +82,8 @@
 | REQ-META-080 | Отчёт не заявляет сохранение btime | Отчётные поля/JSON не содержат | CLI JSON + QML review | Нет ложного claim | PASS | PASS |
 | REQ-META-101 | Magic для файлов без расширения | `sniff_entry`, `smoke_mime.inc` | `HICS_FM_SMOKE_MIME=1` | Тип по содержимому | PASS | PASS |
 | REQ-META-101 | Листинг 10 000 имён без openat | `scripts/test-mime-lazy.py`: gui-smoke typeahead + strace | Реальный запуск | 10000 строк, ни одного файла | PASS: 1324 openat, ни одного fixture/.txt | PASS |
-| REQ-META-101 | «Определить тип» в свойствах | Отсутствует | Поиск кнопки/маршрута | Есть явное действие | FAIL | FAIL |
-| REQ-META-101 | DnD-получатель определяет MIME lazy | Не найден | Поиск DnD/MIME | Получатель читает magic | FAIL | FAIL |
+| REQ-META-101 | «Определить тип» в свойствах | `PropertiesDialog.detectTypeButton` → `PropertiesModel.detect_type` → `row::sniff_entry` | `HICS_FM_SMOKE_DETECT_TYPE=1`, hdr PNG, нажатие кнопки | Тип и иконка по содержимому | PASS: «Изображение PNG», кадр; 640/qps | PASS |
+| REQ-META-101 | DnD-получатель определяет MIME lazy | `FileView.qml` DropArea, `dropSources` | Поиск DnD/MIME | Получатель читает magic | FAIL: приёмник URI-списка не читает magic | FAIL |
 | REQ-META-021 | Реальный V3 capability GUI | rootless setcap fixture; capabilities.rs; PropertiesDialog | `HICS_FM_SMOKE_CAPABILITY=1`; getcap; badges/root field; frame | 2 permitted, root 1000 | PASS | PASS |
 | REQ-META-021 | Error states и отсутствие | `HICS_FM_TEST_CAPABILITY_ERROR` LD_PRELOAD classification; QML issue label | Four modes; normal absent path | Различимые сообщения без бейджей | PASS 4/4 + absent | PASS |
 | REQ-META-120 | Точный MIME → symbol | `mime_icon.rs` exact table | Unit + GUI MIME | Известный тип | PASS | PASS |
