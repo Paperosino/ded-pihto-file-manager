@@ -1299,7 +1299,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             assert "mkdir background baseline during visible menu exit" in log, log
             fixture_check(not os.path.lexists(home / "background-draft"), invariant="canceled background draft created a namespace entry")
         journal = private / "state/hics-fm/undo.jsonl"
-        records = [json.loads(line) for line in journal.read_text().splitlines()]
+        all_records = [json.loads(line) for line in journal.read_text().splitlines()]
+        # A completed copy job writes one standalone copy.batch Undo record with
+        # its own op id; the per-file mutation count below covers op.* records.
+        batch_records = [event for event in all_records if event["k"] == "copy.batch"]
+        records = [event for event in all_records if event["k"] != "copy.batch"]
+        created_targets = set()
         pending = set()
         for event in records:
             if event["k"] == "op.begin":
@@ -1309,9 +1314,21 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
                     fixture_check(event.get("observed"), invariant="rename begin lacks source observation")
             elif event["k"] == "step.done":
                 fixture_check(event.get("observed"), invariant="successful step lacks target observation")
+                if event.get("created"):
+                    created_targets.add(event["created"])
             elif event["k"] in ("op.commit", "op.abort", "op.reviewed"):
                 pending.remove(event["op"])
         fixture_check(not pending, invariant="GUI exit left an unconfirmed mutation")
+        seen_batch = set()
+        for event in batch_records:
+            entries = event.get("entries") or []
+            fixture_check(entries, invariant="copy.batch has no entries")
+            fixture_check(event["op"], 'not in', seen_batch, invariant="duplicate copy.batch op id")
+            seen_batch.add(event["op"])
+            targets = [entry["target"] for entry in entries]
+            fixture_check(len(targets) == len(set(targets)), invariant="copy.batch duplicate target")
+            fixture_check(set(targets) <= created_targets,
+                          invariant="copy.batch target was not an observed created target")
         expected = (5 if environment.get("HICS_FM_SMOKE_MKDIR") == "1" else 0) + (8 if environment.get("HICS_FM_SMOKE_RENAME") == "1" else 0)
         if raw_rename:
             expected += 3
@@ -1334,6 +1351,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             fixture_check(f'PASS: long copy finished {payload_count + 2} files', 'in', result.stderr)
             expected = 500 * 3
         assert len(records) == expected, (len(records), expected)
+        if environment.get("HICS_FM_SMOKE_COPY_JOB") == "1":
+            expected_batches = 1 + int(environment.get("HICS_FM_SMOKE_COPY_RENAME") == "1")
+            assert len(batch_records) == expected_batches, (len(batch_records), expected_batches)
+        else:
+            assert not batch_records, "copy batch without a copy job"
         print("PASS: actual GUI mutations persisted begin/step/terminal records with identities")
     if environment.get("HICS_FM_SMOKE_COPY_JOB") == "1":
         copy_target = home / folder_name

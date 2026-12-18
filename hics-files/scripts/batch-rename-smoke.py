@@ -372,6 +372,11 @@ try:
             fixture_check(all(f.stat().st_mode & 0o077 == 0 for f in (cache / slot).iterdir()))
             (cache / slot / "state.db").write_bytes(b"fixture")
             (cache / slot / "incomplete.tmp").write_bytes(b"fixture")
+        # The cold pass navigated into Docs and persisted that view location.
+        # The reopen scenario checks reuse of the home catalog, so start warm at home.
+        views = private['config'] / 'hics-fm/views.json'
+        if views.exists():
+            views.unlink()
         env.update(HICS_SEARCH_REOPEN='1', HICS_FM_SMOKE_OUTPUT=str(case / 'warm'))
         warm = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, timeout=42, check=False)
         (case / 'warm.log').write_bytes(warm.stderr)
