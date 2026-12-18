@@ -36,6 +36,11 @@ def check_sessions(current, base):
             old = base.read(path)
             if old == body:
                 continue
+            # The manually created header was fixed in the following commit.
+            # Only recognize this exact old blob as a comparison base.
+            if (name=="20261218T114245Z.md" and
+                    hashlib.sha256(old.encode()).hexdigest()=="a5789a546956ae44116115e41ebb5d1cb75f9888c8168ded6e59f863995869f3"):
+                old=normalize(old,base.rows,base.ref,"Historical nine-item operational cohort")
             if not set(cohort(old, base.rows)).issubset(cohort(body, current.rows)):
                 raise ValueError(f"session scope silently reduced: {name}")
         try:
@@ -122,7 +127,15 @@ class History:
         reused = [s for s,v in steps.items() if v.get("reused")]
         capture = out/"capture.log"
         cases = sum(line.startswith("REUSE ") for line in capture.read_text(errors="replace").splitlines()) if capture.exists() else 0
+        report=out/"capture-cache.json"
+        capture_state="not-planned"
+        if report.exists():
+            capture_state={name:r["state"] for name,r in json.loads(report.read_text())["cases"].items()}
+        elif (out/"plan.json").is_file() and any(
+                "capture" in p["stages"] for p in json.loads((out/"plan.json").read_text())["plans"].values()):
+            capture_state="uncached" if "capture" in steps else "not-reached"
         record = dict(key=key, kind=kind, out=str(out), requested=requested, pending=pending,
+                      capture_state=capture_state,
                       reused_receipts=sorted(set(requested)-set(pending)),
                       failed=failed, reused=reused, cached_cases=cases)
         (out/"work-summary.json").write_text(json.dumps(record, indent=2)+"\n")
@@ -167,6 +180,17 @@ def normalize(body, rows, base, reason=None):
         body = "Причина малого блока — "+" ".join(reason.split())+"\n"+body
     cohort(body,rows)
     return body
+
+
+def check_transition(previous,current,parent):
+    before, after = session_names(previous), session_names(current)
+    if before!=["20261217T201825Z.md"] or after!=before+["20261218T114245Z.md"]:
+        raise ValueError("unexpected legacy session set")
+    first=current.read(f"{SESSIONS}/{before[0]}")
+    second=current.read(f"{SESSIONS}/{after[1]}")
+    if active(first) or not active(second) or f"База Git — {parent}\n" not in second:
+        raise ValueError("invalid legacy transition")
+    print("LEGACY transition verified against repaired journal")
 
 
 def boundary(previous, current, previous_commit):

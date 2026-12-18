@@ -65,6 +65,13 @@ class Cache:
             # invalidate the unchanged CLI probe. Retain all external resources.
             data={p:v for p,v in data.items() if not (p.startswith("crates/") and
                   p.endswith((".rs",".cpp",".h")))}
+            if stage=="capture":
+                # Only capture producers affect raw frames. Audits and product
+                # policy always rerun. Keep unknown scripts as dependencies.
+                bookkeeping={"scripts/"+n+".py" for n in (
+                    "agent_work","work_guard","acceptance_contract","test-agent-work",
+                    "test-work-guard","test-acceptance","test-oracles")}
+                data={p:v for p,v in data.items() if p not in bookkeeping and not p.startswith(".githooks/")}
         elif stage in ("contrast","motion","fields","hierarchy","translations"):
             data={p:v for p,v in data.items() if not (p.startswith("crates/") and
                   p.endswith(".rs") and not p.startswith("crates/hics-fm-qt/"))}
@@ -122,6 +129,20 @@ class Cache:
         build=pair[0]
         keys={c:self.key("capture",[pair,locale,c]) for c in cases}
         hits={c:self.fetch(k) for c,k in keys.items()}
+        report={}
+        for case,folder in hits.items():
+            key=keys[case]
+            if folder:
+                state="hit"
+            elif (self.root/key).exists():
+                state="invalid-or-expired"
+            else:
+                state="no-matching-key"
+            report[case]=dict(key=key,state=state)
+            print("CAPTURE",case,locale,state,key[:12],flush=True)
+        (out/"capture-cache.json").write_text(json.dumps(dict(
+            binary=build,cli=pair[1],locale=locale,environment=self.context,
+            resources=self.key("capture"),cases=report),indent=2)+"\n")
         missing=[c for c in cases if not hits[c]]
         visual=out/"visual"
         if missing:
@@ -138,6 +159,8 @@ class Cache:
             for case,folder in hits.items():
                 if folder:
                     shutil.copytree(folder,visual/case)
+                    if file_map(visual/case)!=json.loads((folder.parent/"proof.json").read_text())["files"]:
+                        raise ValueError(f"{case}: capture changed while restoring cache")
                     print("REUSE",case,keys[case],file=stream)
                     print("REUSE capture",case)
         (visual/"run.json").write_text(json.dumps(dict(binary=build,locale=locale,cases=dict.fromkeys(cases,0))))

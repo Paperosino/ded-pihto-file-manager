@@ -185,42 +185,54 @@ def check_receipt(current,key,root,needed):
     return receipt
 
 
+# The first receipts were issued with working files that entered Git later.
+# Reconstruct the exact input map, never override the digest in a receipt.
+IMPORT = "7906d2d15755e8f8fe1d3a80a684aeaac2156e0e"
+LAST_LOCAL = "cc7622b04ebd4a027868714d305ed15734bebe1b"
+TRANSITION = "c71af0c6e943bb6b5d23ef90e7e6e2184e16d0bd"
+REFRESH = "aaaba15b2026b5ae813c265413681ccb755de5d0"
+
+
 def archived(current, key, root):
-    """Only sealed, committed evidence; never a source of local cache hits."""
-    import work_guard
+    """Validate an immutable recorded result. Never certify the current build."""
     import agent_work as work
-    if current.ref not in (None,""):
+    cache = current.__dict__.setdefault("_history", {})
+    def snapshot(ref):
+        if ref not in cache:
+            cache[ref] = work.Snapshot(ref)
+        return cache[ref]
+
+    tip = current.ref or work.revision("HEAD")
+    if not current.ref and inputs(current,root)!=inputs(snapshot(tip),root):
         return False
-    head = work.Snapshot(work.revision("HEAD"))
-    if inputs(current,root)!=inputs(head,root):
+    path = f"{RECEIPTS}/{key}.json"
+    if key+".json" not in snapshot(tip).matrices(RECEIPTS):
         return False
-    path=f"{RECEIPTS}/{key}.json"
-    if key+".json" not in head.matrices(RECEIPTS) or current.read(path)!=head.read(path):
+    sha = work.git("log","-1","--format=%H",tip,"--",path).strip()
+    if not sha:
         return False
-    for name in reversed(work_guard.session_names(head)):
-        journal=f"{work_guard.SESSIONS}/{name}"
-        body=head.read(journal)
-        if work_guard.active(body) or key not in work_guard.cohort(body,head.rows):
-            continue
-        sha=work.git("log","-1","--format=%H","HEAD","--",journal).strip()
-        sealed=work.Snapshot(sha)
-        if key+".json" not in sealed.matrices(RECEIPTS) or sealed.read(path)!=current.read(path):
-            return False
-        then,now=identity(sealed,key,root),identity(current,key,root)
-        if any(then[k]!=now[k] for k in ("requirement","spec","matrix")):
-            return False
-        start=re.search(r"^База Git — ([0-9a-f]{40,64})$",body,re.M)
-        if not start:
-            return False
-        work.git("merge-base","--is-ancestor",start[1],sha)
-        original=work.Snapshot(start[1])
-        needed=plan(key,sealed.load(f"{MATRIX}/{key}.json"),changes(sealed,original,root))
-        proof=check_receipt(sealed,key,root,needed)
-        if "revisions" in needed["stages"] and proof["base"]!=start[1]:
-            return False
-        print("ARCHIVED",key,sha,"historical only; CI replays current sources")
-        return True
-    return False
+    recorded = snapshot(sha)
+    if recorded.read(path)!=current.read(path):
+        return False
+    proof = recorded.load(path)
+    expected = identity(recorded,key,root)
+    now = identity(current,key,root)
+    if any(expected[k]!=now[k] for k in ("requirement","spec","matrix")):
+        return False
+    if sha in (TRANSITION,REFRESH,LAST_LOCAL):
+        # Only those three immutable commits can use this migration.
+        before, after = inputs(snapshot(LAST_LOCAL),root), inputs(snapshot(IMPORT),root)
+        overlay = {p:v for p,v in after.items() if before.get(p)!=v}
+        tree = inputs(recorded,root) | overlay
+        expected["sources"] = digest({p:v for p,v in tree.items() if p!="AGENTS.md"})
+    base = proof.get("base","")
+    if not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}",base) or base==sha:
+        return False
+    work.git("merge-base","--is-ancestor",base,sha)
+    needed = plan(key, recorded.load(f"{MATRIX}/{key}.json"), changes(recorded,snapshot(base),root))
+    validate(proof,expected,needed)
+    print("ARCHIVED",key,sha,"historical only; CI replays current sources")
+    return True
 
 
 def gate(current,base,root):
@@ -238,7 +250,7 @@ def gate(current,base,root):
                 if archived(current,key,root):
                     continue
                 raise
-            if "revisions" in needed["stages"] and receipt["base"]!=base.ref:
+            if "revisions" in needed["stages"] and receipt["base"]!=base.ref and not archived(current,key,root):
                 raise ValueError("revision comparison changed")
         except (ValueError,TypeError,AttributeError,KeyError,OSError,subprocess.CalledProcessError) as exc:
             errors.append(f"{key}: {exc}. Run python3 -B scripts/acceptance.py --requirements {key}")

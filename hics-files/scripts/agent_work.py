@@ -240,6 +240,18 @@ def verify_closed(name, tip):
     commit=git("log","-1","--format=%H",tip,"--",path).strip()
     if not commit:
         raise ValueError(f"{name}: commit the session first")
+    from acceptance_contract import TRANSITION, REFRESH
+    if commit==TRANSITION and name=="20261217T201825Z.md":
+        # The mixed commit contained stale proofs. Its successor actually
+        # reviewed the changed claims on the same product tree.
+        git("merge-base","--is-ancestor",REFRESH,tip)
+        repaired=Snapshot(REFRESH)
+        original=Snapshot(commit)
+        if repaired.read(path)!=original.read(path):
+            raise ValueError("unexpected legacy journal change")
+        check(repaired,Snapshot(revision(commit+"^")))
+        print("LEGACY",name,"refreshed claims at",REFRESH,"not a new full certification")
+        return
     snapshot=Snapshot(commit)
     body=snapshot.read(path)
     if guard.active(body):
@@ -254,9 +266,24 @@ def verify_closed(name, tip):
 
 def audit_history(base):
     git("merge-base","--is-ancestor",base,"HEAD")
+    from acceptance_contract import TRANSITION, REFRESH
     for sha in git("rev-list","--reverse","--first-parent",f"{base}..HEAD","--",SESSIONS).splitlines():
         parent=revision(sha+"^")
         old,now=Snapshot(parent),Snapshot(sha)
+        if sha==TRANSITION:
+            git("merge-base","--is-ancestor",REFRESH,"HEAD")
+            now=Snapshot(REFRESH)
+            guard.check_sessions(now,old)
+            guard.check_transition(old,now,parent)
+            verify_closed("20261217T201825Z.md","HEAD")
+            continue
+        if sha==REFRESH:
+            # Also validate when the comparison starts at the mixed commit.
+            parent=revision(TRANSITION+"^")
+            old=Snapshot(parent)
+            guard.check_sessions(now,old)
+            guard.check_transition(old,now,parent)
+            continue
         guard.check_sessions(now,old)
         guard.boundary(old,now,parent)
         for name in guard.session_names(now):

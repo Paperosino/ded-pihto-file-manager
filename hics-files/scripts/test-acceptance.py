@@ -137,6 +137,21 @@ class Acceptance(unittest.TestCase):
         self.assertEqual(capture(3,["ACL"]),[])
         self.assertEqual(capture(4,["ACL"],"en"),["ACL"])
 
+        report=cli.read(self.root/"2/capture-cache.json")
+        self.assertEqual(report["cases"]["ACL"]["state"],"hit")
+        self.assertEqual(report["cases"]["REPORT"]["state"],"no-matching-key")
+        key=report["cases"]["ACL"]["key"]
+        (self.root/"local"/key/"data/frames/1.png").write_bytes(b"corrupt")
+        self.assertEqual(capture(5,["ACL","REPORT"]),["ACL"])
+        self.assertEqual(cli.read(self.root/"5/capture-cache.json")["cases"]["ACL"]["state"],"invalid-or-expired")
+
+    def test_capture_key_includes_product_not_session_bookkeeping(self):
+        def key(files):
+            return cli.cachelib.Cache(self.root,files,"env","local").key("capture",[["app","cli"],"ru","VIEWS"])
+        self.assertEqual(key({}),key({"scripts/work_guard.py":1}))
+        for path in ("scripts/gui-smoke.py","scripts/visual/observer.cpp","qml/X.qml","i18n/ru.qm"):
+            self.assertNotEqual(key({}),key({path:1}))
+
     def test_stage_replay_and_binary_replacement(self):
         (self.root/"debug").mkdir()
         for name in ("hics-fm-app","hics-fm-cli"):

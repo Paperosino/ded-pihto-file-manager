@@ -193,6 +193,9 @@ if __name__ == "__main__":
         name = git("branch", "--show-current").strip()
         if name and name != "main":
             check_branch(name)
-        commit(Path(sys.argv[1]).read_text())
+        try:
+            commit(Path(sys.argv[1]).read_text())
+        except ValueError as exc:
+            sys.exit(f"{exc}. Example: feat(qml): update pane selection")
     else:
         check(json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["pull_request"])

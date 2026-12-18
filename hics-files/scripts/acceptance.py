@@ -217,7 +217,7 @@ def execute(out,plans,selected,base,cache=None):
                         dependency=pair
                     key=cache.key(stage,dependency)
                     hit=cache.fetch(key)
-                print("REUSE" if hit else "RUN",stage,flush=True)
+                print("CHECK CACHE" if cache and stage=="capture" else ("REUSE" if hit else "RUN"),stage,flush=True)
                 if hit:
                     shutil.copyfile(hit/"log",log)
                     code=0
@@ -344,7 +344,7 @@ def save_cache(cache):
         print("Cache not saved:",error,file=sys.stderr)
 
 
-def partition(current,base,ids,selected):
+def partition(current,base,ids,selected,allow_history=False):
     pending=[]
     paths=contract.changes(current,base,ROOT)
     binary=Path(os.environ.get("CARGO_TARGET_DIR","target")).resolve()/"debug/hics-fm-app"
@@ -357,6 +357,8 @@ def partition(current,base,ids,selected):
             matrix=current.load(f"{work.MATRIX}/{key}.json")
             work.validate(key,current.rows[key],matrix,current.anchor(key))
             plan=contract.plan(key,matrix,paths)
+            if allow_history and contract.archived(current,key,ROOT):
+                continue
             proof=contract.check_receipt(current,key,ROOT,plan)
             require(proof["mode"]==selected and [proof["binary"],proof.get("cli")]==actual,"mode or binary changed")
             require(proof.get("environment")==context,"execution environment changed")
@@ -420,9 +422,9 @@ def main():
     if track:
         candidates=[k for k in ids if current.rows.get(k,{}).get("status")=="met"]
         if candidates:
-            ids=sorted((set(ids)-set(candidates)) | set(partition(current,base,candidates,selected)))
+            ids=sorted((set(ids)-set(candidates)) | set(partition(current,base,candidates,selected,allow_history=not args.requirements)))
         if not ids:
-            print("All requested receipts verified",len(requested))
+            print("All requested receipts verified",len(requested),"(ARCHIVED is history only)")
             if not args.plan:
                 guard.History(work.git("rev-parse","--absolute-git-dir").strip()).events(
                     dict(kind="reuse",requested=requested,pending=[]))

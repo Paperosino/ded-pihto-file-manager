@@ -41,6 +41,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Check tracked gate imports and executable hooks
+        run: |
+          set -euo pipefail
+          test -x .githooks/pre-commit
+          test -x .githooks/commit-msg
+          PYTHONPATH=scripts python3 -B -c "import acceptance, acceptance_cache, acceptance_contract, agent_work, work_guard"
+          git config --local core.hooksPath hics-files/.githooks
+          echo "ci: verify clean checkout" > "$RUNNER_TEMP/commit-title"
+          git hook run commit-msg -- "$RUNNER_TEMP/commit-title"
       - run: python3 -B scripts/test-agent-work.py
       - run: python3 -B scripts/test-work-guard.py
       - run: python3 -B scripts/test-oracles.py
