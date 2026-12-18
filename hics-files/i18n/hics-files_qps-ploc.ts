@@ -665,6 +665,14 @@
             <translation>Ĥíĉš Fíĺéš: Šáṽé ţĥé ƒúĺĺ ŕéṕóŕţ·······</translation>
         </message>
         <message>
+            <source>Undoing…</source>
+            <translation>Ĥíĉš Fíĺéš: Úńđóíńĝ…··</translation>
+        </message>
+        <message>
+            <source>Undo copy</source>
+            <translation>Ĥíĉš Fíĺéš: Úńđó ĉóṕý···</translation>
+        </message>
+        <message>
             <source>Summary</source>
             <translation>Ĥíĉš Fíĺéš: Šúmmáŕý··</translation>
         </message>

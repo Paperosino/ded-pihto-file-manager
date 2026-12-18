@@ -210,6 +210,7 @@ Dialog {
             ToolbarButton { objectName: "copyReportNext"; text: qsTr("Next"); enabled: !dialog.searchPending && dialog.pageIndex + 1 < dialog.pageData.pages; onClicked: dialog.loadPage(dialog.pageIndex + 1) }
         }
         ToolbarButton { objectName: "saveCopyReport"; visible: !dialog.showResults; text: dialog.copyJob.savingReport ? qsTr("Saving…") : qsTr("Save the full report"); enabled: dialog.copyJob.hasReport && !dialog.copyJob.savingReport; onClicked: dialog.copyJob.saveReport() }
+        ToolbarButton { objectName: "undoCopyButton"; visible: !dialog.showResults && dialog.copyJob.canUndo; text: dialog.copyJob.busy ? qsTr("Undoing…") : qsTr("Undo copy"); symbol: "undo"; enabled: dialog.copyJob.canUndo && !dialog.copyJob.busy; onClicked: dialog.copyJob.undoCopy() }
         ScrollView {
             id: statusScroll
             Layout.fillWidth: true

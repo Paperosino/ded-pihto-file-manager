@@ -655,6 +655,14 @@
             <translation>Save the full report</translation>
         </message>
         <message>
+            <source>Undoing…</source>
+            <translation>Undoing…</translation>
+        </message>
+        <message>
+            <source>Undo copy</source>
+            <translation>Undo copy</translation>
+        </message>
+        <message>
             <source>Summary</source>
             <translation>Summary</translation>
         </message>

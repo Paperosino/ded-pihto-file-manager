@@ -46,7 +46,7 @@ This draft maps routes, not claims. A row is PASS only after real pointer and ke
 | 39 | Command palette | — | Ctrl+Shift+P, Ctrl+K | CommandPalette | — |
 | 40 | Context menu | right click | Menu/Shift+F10 | FileView Keys.onPressed handles Key_Menu and Shift+F10 | — |
 | 41 | Scroll | wheel/bar | arrows/PgUp/PgDn/Home/End | ListView/ScrollView | — |
-| 42 | Undo | undo bar | Ctrl+Z | batchUndoBar/Ctrl+Z | copy-batch Undo absent |
+| 42 | Undo | undo bar / copy report | Ctrl+Z | batch undo/redo; copy-batch Undo offered from the copy report; Ctrl+Z covers rename/move | — |
 | 43 | Redo | batch redo action | Ctrl+Shift+Z | batch redo implemented (`redo_batch`, `BatchUndoBar` redo, `canRedo`); single-move redo remains the existing Undo-of-undo route | — |
 
 Status remains partial: 9-12,15,17,21,25-26,29,35-36,40,43 require real mouse+keyboard

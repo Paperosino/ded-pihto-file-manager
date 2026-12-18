@@ -25,6 +25,7 @@ mod qobject {
         #[qproperty(QString, report_page_error, cxx_name = "reportPageError")]
         #[qproperty(bool, report_loading, cxx_name = "reportLoading")]
         #[qproperty(bool, pause_requested, cxx_name = "pauseRequested")]
+        #[qproperty(bool, can_undo, cxx_name = "canUndo")]
         type CopyJob = super::CopyJobRust;
         #[qinvokable]
         #[cxx_name = "compareConflict"]
@@ -77,6 +78,9 @@ mod qobject {
         fn cancel(self: Pin<&mut CopyJob>);
         #[qinvokable]
         fn reset(self: Pin<&mut CopyJob>);
+        #[qinvokable]
+        #[cxx_name = "undoCopy"]
+        fn undo_copy(self: Pin<&mut CopyJob>);
     }
     unsafe extern "RustQt" {
         #[qsignal]
@@ -118,6 +122,7 @@ pub struct CopyJobRust {
     probe: CancellationToken,
     busy: bool,
     pause_requested: bool,
+    can_undo: bool,
     pause_control: Arc<CopyPause>,
     snapshot: QString,
     has_report: bool,
@@ -139,6 +144,7 @@ pub struct CopyJobRust {
     report_serial: u64,
     serial: u64,
     cancellation: CancellationToken,
+    undo_op: Option<hics_fm_ops::OpId>,
 }
 impl Drop for CopyJobRust {
     fn drop(&mut self) {
@@ -149,6 +155,38 @@ impl Drop for CopyJobRust {
     }
 }
 impl qobject::CopyJob {
+    pub fn undo_copy(mut self: Pin<&mut Self>) {
+        if *self.busy() || !*self.can_undo() {
+            return;
+        }
+        let Some(op) = self.rust().undo_op else { return };
+        let Some(runtime) = crate::RUNTIME.get() else { return };
+        self.as_mut().set_busy(true);
+        self.as_mut().set_can_undo(false);
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let result = async {
+                let engine = crate::operations::engine().await?;
+                engine.undo_copy_batch(op, OpContext::new(DirGeneration(0))).await
+            }
+            .await;
+            let _ = qt.queue(move |mut job| {
+                crate::require_gui_thread();
+                job.as_mut().set_busy(false);
+                job.as_mut().rust_mut().undo_op = None;
+                job.as_mut().set_can_undo(false);
+                if let Ok(receipts) = result {
+                    for receipt in receipts {
+                        if let Some(parent) =
+                            receipt.target.to_string().rsplit_once('/').map(|(p, _)| p.to_string())
+                        {
+                            job.as_mut().directory_changed(&QString::from(&parent));
+                        }
+                    }
+                }
+            });
+        });
+    }
     pub fn reset(mut self: Pin<&mut Self>) {
         if !*self.busy() {
             self.as_mut().rust_mut().space_prompt = None;
@@ -529,7 +567,7 @@ impl qobject::CopyJob {
                     match crate::operations::engine().await {
                         Ok(engine) => {
                             let undo_context = OpContext::new(context.generation);
-                            let report = run_batch(
+                            let mut report = run_batch(
                                 engine,
                                 &LocalBackend,
                                 sources,
@@ -548,7 +586,8 @@ impl qobject::CopyJob {
                                         identity: (*identity).into(),
                                     })
                                     .collect();
-                                let _ = engine.remember_copy_batch(entries, undo_context).await;
+                                report.undo_op =
+                                    engine.remember_copy_batch(entries, undo_context).await.ok();
                             }
                             report
                         },
@@ -563,6 +602,7 @@ impl qobject::CopyJob {
             finished.store(true, Ordering::Release);
             let changed =
                 report.changed || report.copied > 0 || (report.phase == 5 && report.total > 0);
+            let undo_op = report.undo_op;
             let snapshot = report.encode(true);
             let summary = report.encode(false);
             let prompt = (report.phase == 6).then(|| {
@@ -583,6 +623,8 @@ impl qobject::CopyJob {
                     return;
                 }
                 job.as_mut().rust_mut().space_prompt = prompt;
+                job.as_mut().rust_mut().undo_op = undo_op;
+                job.as_mut().set_can_undo(undo_op.is_some());
                 if let Some(archive) = archive {
                     job.rust().page_cancellation.cancel();
                     job.as_mut().rust_mut().last_report = Some(archive);
@@ -711,6 +753,7 @@ struct Report {
     /// reached the space check.
     copy_safety: String,
     created_targets: Vec<(String, hics_fm_vfs::LocalIdentity)>,
+    undo_op: Option<hics_fm_ops::OpId>,
 }
 impl Default for Report {
     fn default() -> Self {
@@ -740,6 +783,7 @@ impl Default for Report {
             // Staging is what the product does unless the measurement says otherwise.
             copy_safety: "safe".to_string(),
             created_targets: Vec::new(),
+            undo_op: None,
         }
     }
 }

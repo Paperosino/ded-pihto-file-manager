@@ -665,6 +665,14 @@
             <translation>Сохранить полный отчёт</translation>
         </message>
         <message>
+            <source>Undoing…</source>
+            <translation>Отмена…</translation>
+        </message>
+        <message>
+            <source>Undo copy</source>
+            <translation>Отменить копирование</translation>
+        </message>
+        <message>
             <source>Summary</source>
             <translation>Сводка</translation>
         </message>
