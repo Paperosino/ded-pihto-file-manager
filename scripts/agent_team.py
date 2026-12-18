@@ -316,8 +316,8 @@ def verify(state,run):
     clean(repo)
     root=repo/"hics-files"
     target=repo.parent/"target"
-    tmp=repo.parent/"tmp"
-    tmp.mkdir(exist_ok=True)
+    tmp=Path("/var/tmp/dpfm/tmp")  # different filesystem from the /home worktree; non-hidden disk fixture root
+    tmp.mkdir(parents=True,exist_ok=True)
     require(tmp.resolve()==tmp and target.resolve()==target,"unsafe build directory")
     for folder in (tmp, target.parent):
         budget(folder)
@@ -520,7 +520,7 @@ def main():
                 if state:
                     save(control/(state["plan"]["wave"]+".archive.json"),state)
                 require(not (control/(plan["wave"]+".archive.json")).exists(),"use a unique new wave")
-                folder=tempfile.mkdtemp(prefix="hics-team-",dir="/var/tmp")
+                folder=tempfile.mkdtemp(prefix="hics-team-",dir=str(REPO.parent))
                 state=dict(dir=folder,plan=plan,common=str(common),base=head(REPO),tip=head(REPO),
                            started=time.time(),ack=info["fingerprint"],
                            branch=git(REPO,"branch","--show-current"),submitted={},merged=[],
@@ -563,7 +563,7 @@ def main():
             state.pop("verified",None)
             persist()
             with lock(LOCK,900):
-                run=Path(tempfile.mkdtemp(prefix="evidence-",dir=state["dir"]))
+                run=Path(tempfile.mkdtemp(prefix="evidence-",dir="/var/tmp/dpfm"))
                 print("Evidence:",run,flush=True)
                 started=time.monotonic()
                 try:
