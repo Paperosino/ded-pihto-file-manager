@@ -1,4 +1,7 @@
 //! Explicit initial single-regular-file copy policy, separate from user-facing defaults.
+use crate::{FileHandle, OpContext, VfsError};
+use hics_fm_core::Uri;
+use std::{future::Future, pin::Pin};
 /// Requested capabilities. No Default: callers must choose preservation/durability explicitly.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
@@ -65,6 +68,8 @@ pub enum CopyMethod {
     Sendfile,
     /// Positioned read/write fallback with a bounded buffer.
     Buffered,
+    /// Bounded VFS stream into a local destination (the archive-backend strategy).
+    ArchiveStream,
 }
 /// Bounded, deduplicated metadata degradation; values and attribute names are not stored.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -90,6 +95,72 @@ impl CopyWarnings {
             && !self.owner_denied
             && !self.special_bits_cleared
     }
+}
+/// Exact container stamp and member evidence for a non-local stream source.
+///
+/// The stamp describes the outer container file that was opened. `member_uri` is the exact
+/// typed archive URI (container path plus selector/chain) and `member_crc32` is computed over
+/// the verified snapshot bytes. The container stamp catches replacement or modification of the
+/// outer file; the URI and CRC distinguish the selected member and its bytes.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ArchiveSourceIdentity {
+    /// Container device major number.
+    pub container_device_major: u32,
+    /// Container device minor number.
+    pub container_device_minor: u32,
+    /// Container inode number.
+    pub container_inode: u64,
+    /// Container file length in bytes.
+    pub container_size: u64,
+    /// Container modification time, whole seconds.
+    pub container_mtime_sec: i64,
+    /// Container modification time, nanoseconds.
+    pub container_mtime_nsec: i64,
+    /// Container status-change time, whole seconds.
+    pub container_ctime_sec: i64,
+    /// Container status-change time, nanoseconds.
+    pub container_ctime_nsec: i64,
+    /// Exact typed archive URI of the selected member.
+    pub member_uri: String,
+    /// Decoded member length in bytes.
+    pub member_size: u64,
+    /// CRC32 of the verified decoded member bytes.
+    pub member_crc32: u32,
+}
+/// Typed identity of a read-only VFS stream source.
+#[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum SourceIdentity {
+    /// Archive container and member evidence.
+    Archive(ArchiveSourceIdentity),
+}
+/// Verified read-only VFS source ready for a cross-backend stream copy.
+#[derive(Clone)]
+pub struct StreamSource {
+    /// Opaque bounded positional reader over the verified snapshot.
+    pub handle: FileHandle,
+    /// Identity of the exact snapshot carried by `handle`.
+    pub identity: SourceIdentity,
+    /// Logical byte length of the snapshot.
+    pub logical_bytes: u64,
+}
+/// Result of opening a read-only non-local stream source.
+pub type StreamSourceRequest = Pin<Box<dyn Future<Output = Result<StreamSource, VfsError>> + Send>>;
+/// Destination backend contract for a verified VFS stream.
+///
+/// This is a separate typed boundary from `VfsBackend::copy_file`: the source is not a local
+/// path and must not be projected onto one. A destination implementation owns the local
+/// staging, publication, metadata and durability pipeline.
+pub trait StreamDestination: Send + Sync + 'static {
+    /// Copy one verified read-only VFS stream into a local-file destination.
+    fn copy_file_from_stream(
+        &self,
+        source: &Uri,
+        stream: StreamSource,
+        target: &Uri,
+        options: CopyFileOptions,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<CopyReceipt, VfsError>> + Send>>;
 }
 /// Successful publication of a complete regular file, not an Undo authorization token.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -8,6 +8,7 @@ pub type StatGroup =
 pub const UNIQUE_MOUNT_MASK: u32 = linux_raw_sys::general::STATX_MNT_ID_UNIQUE;
 mod handle;
 pub use handle::{FileHandle, ReadRequest, ReadSource};
+pub mod blocking;
 /// Opening an opaque reader using a backend-owned worker.
 pub type OpenRequest = Pin<Box<dyn Future<Output = Result<FileHandle, VfsError>> + Send>>;
 mod registry;
@@ -27,8 +28,9 @@ mod pause;
 pub use pause::{CopyPause, PauseObservation, PauseStatus};
 mod copy;
 pub use copy::{
-    CopyFileOptions, CopyMethod, CopyProgress, CopyProgressSnapshot, CopyReceipt, CopySafety,
-    CopyStage, CopyWarnings,
+    ArchiveSourceIdentity, CopyFileOptions, CopyMethod, CopyProgress, CopyProgressSnapshot,
+    CopyReceipt, CopySafety, CopyStage, CopyWarnings, SourceIdentity, StreamDestination,
+    StreamSource, StreamSourceRequest,
 };
 mod batch;
 pub use batch::{stat_batch, statx_batch};
@@ -565,6 +567,16 @@ pub trait VfsBackend: Send + Sync + 'static {
         Box::pin(async move {
             cx.check()?;
             Err(VfsError::Unsupported { op: "open_read", scheme: "unknown" })
+        })
+    }
+    /// Open a read-only non-local source together with typed snapshot identity evidence.
+    ///
+    /// Backends without such evidence return `Unsupported` (or `StreamSourceRequest` refusal)
+    /// rather than inventing a local identity. The default never delegates to a local path.
+    fn open_stream_source(&self, _uri: &Uri, cx: OpContext) -> crate::StreamSourceRequest {
+        Box::pin(async move {
+            cx.check()?;
+            Err(VfsError::Unsupported { op: "open_stream_source", scheme: "unknown" })
         })
     }
     /// Optional WATCH capability. Returning the interface itself keeps the

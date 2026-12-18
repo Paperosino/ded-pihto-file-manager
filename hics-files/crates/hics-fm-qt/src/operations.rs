@@ -4,16 +4,34 @@ use hics_fm_core::Uri;
 use hics_fm_ops::{JournalError, Limits, Mutation, OperationEngine, OperationError, Receipt};
 use hics_fm_vfs::OpContext;
 use std::{path::PathBuf, sync::Arc, time::Duration};
-fn operation_backend() -> Result<Arc<dyn hics_fm_vfs::VfsBackend>, hics_fm_vfs::VfsError> {
+fn operation_providers() -> Result<
+    (
+        Arc<dyn hics_fm_vfs::VfsBackend>,
+        Arc<hics_fm_vfs::BackendRegistry>,
+        Arc<dyn hics_fm_vfs::StreamDestination>,
+    ),
+    hics_fm_vfs::VfsError,
+> {
     let mut registry = hics_fm_vfs::BackendRegistry::default();
-    registry.register("file", "local", 0, Arc::new(LocalBackend))?;
-    registry.resolve("file", None)
+    let local: Arc<dyn hics_fm_vfs::VfsBackend> = Arc::new(LocalBackend);
+    let stream: Arc<dyn hics_fm_vfs::StreamDestination> = Arc::new(LocalBackend);
+    registry.register("file", "local", 0, local.clone())?;
+    hics_fm_backend_archive::ArchiveBackend::default().register(&mut registry)?;
+    Ok((local, Arc::new(registry), stream))
 }
 static ENGINE: tokio::sync::OnceCell<OperationEngine> = tokio::sync::OnceCell::const_new();
 pub(crate) async fn engine() -> Result<&'static OperationEngine, OperationError> {
     ENGINE
         .get_or_try_init(|| async {
-            OperationEngine::open(journal_path()?, operation_backend()?, Limits::default()).await
+            let (backend, sources, stream_destination) = operation_providers()?;
+            OperationEngine::open_with_providers(
+                journal_path()?,
+                backend,
+                sources,
+                Some(stream_destination),
+                Limits::default(),
+            )
+            .await
         })
         .await
 }
@@ -24,9 +42,12 @@ pub(crate) fn active_engine() -> Option<&'static OperationEngine> {
 async fn recovery_engine() -> Result<&'static OperationEngine, OperationError> {
     ENGINE
         .get_or_try_init(|| async {
-            OperationEngine::open_for_recovery(
+            let (backend, sources, stream_destination) = operation_providers()?;
+            OperationEngine::open_for_recovery_with_providers(
                 journal_path()?,
-                operation_backend()?,
+                backend,
+                sources,
+                Some(stream_destination),
                 Limits::default(),
             )
             .await

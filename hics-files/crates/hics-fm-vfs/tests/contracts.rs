@@ -238,6 +238,18 @@ async fn c45_trash_requires_explicit_backend_support() -> Test {
 }
 
 #[tokio::test]
+async fn c48_open_stream_source_requires_backend_support() -> Test {
+    let fs = FakeVfs::new(42, || 7, 5);
+    let root = Uri::from_absolute_bytes(b"/")?;
+    let failure = fs.open_stream_source(&root, cx()).await.err();
+    assert!(
+        matches!(failure, Some(VfsError::Unsupported { op: "open_stream_source", .. })),
+        "FakeVfs seed 42 should refuse open_stream_source, got error {failure:?}"
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn c46_open_read_requires_backend_support() -> Test {
     let fs = FakeVfs::new(42, || 7, 5);
     let root = Uri::from_absolute_bytes(b"/")?;

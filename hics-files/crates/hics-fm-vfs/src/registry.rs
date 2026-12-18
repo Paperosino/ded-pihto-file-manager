@@ -66,6 +66,18 @@ impl BackendRegistry {
             .map(|c| Arc::clone(&c.backend))
             .ok_or(VfsError::BackendUnavailable { scheme, reason: "preferred_backend_missing" })
     }
+
+    /// Resolve the provider for a typed local or archive URI.
+    ///
+    /// Dispatch uses the URI's scheme instead of reinterpreting an archive member as a
+    /// local path. A scheme with no registration remains a typed `BackendUnavailable`.
+    pub fn resolve_uri(
+        &self,
+        uri: &hics_fm_core::Uri,
+        preferred: Option<&str>,
+    ) -> Result<Arc<dyn VfsBackend>, VfsError> {
+        self.resolve(uri.scheme().as_str(), preferred)
+    }
 }
 
 /// Convert external transfer URIs only at the local operation boundary.
@@ -102,5 +114,29 @@ fn transfer_boundary_rejects_virtual_writes_before_path_resolution() -> Result<(
         assert!(transfer_uri(input).is_err(), "noncanonical transfer URI {input:?} was accepted");
     }
     assert_eq!(transfer_uri("file:///data/%FF")?.local_bytes(), b"/data/\xff");
+    Ok(())
+}
+
+#[test]
+fn typed_route_selects_archive_scheme_without_a_local_fallback() -> Result<(), VfsError> {
+    let registry = BackendRegistry::default();
+    let archive = hics_fm_core::Uri::parse("archive:///tmp/a.zip!/member")
+        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    assert!(
+        matches!(
+            registry.resolve_uri(&archive, None),
+            Err(VfsError::BackendUnavailable { scheme, .. }) if scheme == "archive"
+        ),
+        "an archive member must resolve the archive scheme, never the local file scheme"
+    );
+    let local = hics_fm_core::Uri::parse("file:///tmp/a")
+        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    assert!(
+        matches!(
+            registry.resolve_uri(&local, None),
+            Err(VfsError::BackendUnavailable { scheme, .. }) if scheme == "file"
+        ),
+        "a local file must resolve the file scheme"
+    );
     Ok(())
 }

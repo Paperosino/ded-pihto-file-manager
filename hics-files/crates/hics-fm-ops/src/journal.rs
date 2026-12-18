@@ -291,6 +291,10 @@ pub struct Event {
     /// Last extent transfer method from a completed file copy. Absent in older journals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copy_method: Option<hics_fm_vfs::CopyMethod>,
+    /// Exact archive container/member evidence for an archive→local Begin. Absent in older
+    /// records and non-archive operations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archive_source: Option<hics_fm_vfs::ArchiveSourceIdentity>,
     /// Explicit retirement intent, valid only on a version-two rename Begin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retirement: Option<RetirementIntent>,
@@ -344,6 +348,7 @@ impl Event {
             trash_anchors: None,
             move_parents: None,
             copy_method: None,
+            archive_source: None,
             retained_anchor: None,
             restore_of: None,
             restore_claim: None,

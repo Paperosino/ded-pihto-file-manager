@@ -1,10 +1,13 @@
 //! Headless adapters. The operation engine owns all filesystem mutations.
 use super::extract::{absolute, emit, journal};
-use hics_fm_backend_archive::{Address, Archive};
+use hics_fm_backend_archive::{Address, Archive, ArchiveBackend};
 use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_ops::{Limits, Mutation, OperationEngine, OperationError};
-use hics_fm_vfs::{CopyFileOptions, EntryKind, Follow, OpContext, StatSync, VfsBackend, VfsError};
+use hics_fm_vfs::{
+    BackendRegistry, CopyFileOptions, EntryKind, Follow, OpContext, StatSync, StreamDestination,
+    VfsBackend, VfsError,
+};
 use serde_json::json;
 use std::{
     ffi::{OsStr, OsString},
@@ -26,6 +29,22 @@ enum Job {
 
 fn path(uri: &Uri) -> &Path {
     Path::new(OsStr::from_bytes(uri.local_bytes()))
+}
+
+fn operand(value: &OsStr) -> Result<Uri> {
+    if value.as_bytes().starts_with(b"archive://") {
+        Ok(Uri::parse(value.to_str().ok_or("invalid archive URI")?)?)
+    } else {
+        absolute(value)
+    }
+}
+
+fn has_leaf(uri: &Uri) -> bool {
+    if uri.is_archive() {
+        Path::new(OsStr::from_bytes(&uri.path_bytes())).file_name().is_some()
+    } else {
+        path(uri).file_name().is_some()
+    }
 }
 fn parse(cmd: OsString, mut args: Vec<OsString>) -> Result<Job> {
     args.retain(|a| a != "--json");
@@ -85,8 +104,8 @@ fn parse(cmd: OsString, mut args: Vec<OsString>) -> Result<Job> {
         "delete" if !operands.is_empty() => None,
         _ => return Err("unknown operation or wrong argument count".into()),
     };
-    let sources = operands.iter().map(|p| absolute(p)).collect::<Result<Vec<_>>>()?;
-    if sources.iter().any(|u| path(u).file_name().is_none()) {
+    let sources = operands.iter().map(|p| operand(p)).collect::<Result<Vec<_>>>()?;
+    if sources.iter().any(|u| !has_leaf(u)) {
         return Err("cannot operate on root".into());
     }
     Ok(Job::Files { kind, sources, dst, dry })
@@ -99,9 +118,21 @@ async fn prepare(
     multiple: bool,
     ctx: &OpContext,
 ) -> Result<Mutation> {
-    let stat = LocalBackend.stat(&source, Follow::NoFollow, StatSync::Refresh, ctx.child()).await?;
-    let expected = stat.local_identity.ok_or("source identity unavailable")?;
+    let archive = source.is_archive();
+    if archive && kind != "copy" {
+        return Err("archive source supports copy only".into());
+    }
+    let stat = if archive {
+        None
+    } else {
+        Some(LocalBackend.stat(&source, Follow::NoFollow, StatSync::Refresh, ctx.child()).await?)
+    };
+    let expected = match &stat {
+        Some(stat) => Some(stat.local_identity.ok_or("source identity unavailable")?),
+        None => None,
+    };
     let Some(dst) = dst else {
+        let expected = expected.ok_or("source identity unavailable")?;
         return Ok(Mutation::Trash { source, expected });
     };
     let container =
@@ -111,11 +142,15 @@ async fn prepare(
             Err(VfsError::NotFound { .. }) if !multiple => false,
             Err(e) => return Err(e.into()),
         };
-    let target = if container {
-        dst.join(path(&source).file_name().ok_or("missing leaf")?.as_bytes())?
+    let leaf = if archive {
+        Path::new(OsStr::from_bytes(&source.path_bytes()))
+            .file_name()
+            .ok_or("missing leaf")?
+            .to_os_string()
     } else {
-        dst.clone()
+        path(&source).file_name().ok_or("missing leaf")?.to_os_string()
     };
+    let target = if container { dst.join(leaf.as_bytes())? } else { dst.clone() };
     if container {
         match LocalBackend.stat(&target, Follow::NoFollow, StatSync::Refresh, ctx.child()).await {
             Err(VfsError::NotFound { .. }) => {},
@@ -126,6 +161,8 @@ async fn prepare(
     let parent = absolute(path(&target).parent().ok_or("missing parent")?.as_os_str())?;
     let directory = super::extract::identity(&parent, ctx).await?;
     if kind != "copy" {
+        let expected = expected.ok_or("source identity unavailable")?;
+        let stat = stat.ok_or("source identity unavailable")?;
         if (directory.device_major, directory.device_minor)
             != (expected.device_major, expected.device_minor)
             || directory.mount_id.zip(expected.mount_id).is_some_and(|(a, b)| a != b)
@@ -137,17 +174,21 @@ async fn prepare(
         }
         return Ok(Mutation::Rename { source, target, expected_source: Some(expected) });
     }
-    if stat.kind != EntryKind::File {
+    if !archive && stat.as_ref().is_some_and(|stat| stat.kind != EntryKind::File) {
         return Err("copy requires a regular file".into());
     }
     let mut options = CopyFileOptions::private_data();
-    options.expected_source = Some(expected);
+    if archive {
+        options.expected_source = None;
+    } else {
+        options.expected_source = Some(expected.ok_or("source identity unavailable")?);
+        options.preserve_mode = true;
+        options.preserve_owner = true;
+        options.preserve_times = true;
+        options.preserve_xattrs = true;
+        options.preserve_acl = true;
+    }
     options.expected_target_parent = Some(directory);
-    options.preserve_mode = true;
-    options.preserve_owner = true;
-    options.preserve_times = true;
-    options.preserve_xattrs = true;
-    options.preserve_acl = true;
     options.allow_metadata_warnings = true;
     options.strict_durability = true;
     Ok(Mutation::CopyFile { source, target, options })
@@ -183,7 +224,19 @@ async fn files(
     let engine = if dry || plans.iter().all(|(_, p)| p.is_err()) {
         None
     } else {
-        Some(OperationEngine::open(journal()?, Arc::new(LocalBackend), Limits::default()).await?)
+        let mut registry = BackendRegistry::default();
+        registry.register("archive", "archive", 0, Arc::new(ArchiveBackend::default()))?;
+        registry.register("file", "local", 0, Arc::new(LocalBackend))?;
+        Some(
+            OperationEngine::open_with_providers(
+                journal()?,
+                Arc::new(LocalBackend),
+                Arc::new(registry),
+                Some(Arc::new(LocalBackend) as Arc<dyn StreamDestination>),
+                Limits::default(),
+            )
+            .await?,
+        )
     };
     let mut done = 0usize;
     for (index, (source, plan)) in plans.into_iter().enumerate() {

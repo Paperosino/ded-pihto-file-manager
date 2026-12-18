@@ -1,5 +1,6 @@
 //! Read-only ZIP and TAR directories, bounded entry decoding and byte-exact archive URIs.
 mod address;
+mod backend;
 mod extract;
 pub use extract::{Extraction, ExtractionOptions, Step};
 use hics_fm_vfs::OpContext;
@@ -8,6 +9,7 @@ mod names;
 mod tar_index;
 
 pub use address::Address;
+pub use backend::ArchiveBackend;
 use hics_fm_core::EntryName;
 use index::{Input, Record, read_at, word};
 pub use names::Legacy;
@@ -82,6 +84,8 @@ pub struct Entry {
     pub method: Option<u16>,
     /// Encrypted contents cannot be opened in this reader.
     pub encrypted: bool,
+    /// Links, devices, or other non-regular entries; listed but not readable as file bytes.
+    pub special: bool,
 }
 
 fn stamp(meta: &Metadata) -> (u64, i64, i64, i64, i64) {
@@ -252,6 +256,7 @@ impl Archive {
                 size: (!directory).then_some(record.size),
                 method: (!directory && record.crc.is_some()).then_some(record.method),
                 encrypted: !directory && record.flags & 1 != 0,
+                special: !directory && record.special,
             };
             if let Some(old) = rows.insert(name, entry) {
                 if !directory || !old.directory {

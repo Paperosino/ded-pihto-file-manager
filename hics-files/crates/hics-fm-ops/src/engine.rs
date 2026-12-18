@@ -2,8 +2,8 @@
 use crate::{Event, EventKind, Journal, JournalError, Limits, MutationKind, ObjectIdentity, OpId};
 use hics_fm_core::{EntryName, Uri};
 use hics_fm_vfs::{
-    CopyFileOptions, CopyReceipt, EntryKind, Follow, OpContext, RenameFlags, StatSync, VfsBackend,
-    VfsError,
+    BackendRegistry, CopyFileOptions, CopyReceipt, EntryKind, Follow, OpContext, RenameFlags,
+    SourceIdentity, StatSync, StreamDestination, StreamSource, VfsBackend, VfsError,
 };
 use std::{
     collections::BTreeMap,
@@ -221,6 +221,8 @@ pub enum OperationError {
 }
 struct Inner {
     backend: Arc<dyn VfsBackend>,
+    sources: Arc<BackendRegistry>,
+    stream_destination: Option<Arc<dyn StreamDestination>>,
     journal: Arc<Mutex<Journal>>,
     queue: Arc<Semaphore>,
     running: Arc<Semaphore>,
@@ -282,6 +284,46 @@ impl OperationEngine {
         }
         Ok(Self(Arc::new(Inner {
             backend,
+            sources: Arc::new(BackendRegistry::default()),
+            stream_destination: None,
+            journal: Arc::new(Mutex::new(journal)),
+            queue: Arc::new(Semaphore::new(64)),
+            running: Arc::new(Semaphore::new(RUNNING as usize)),
+            directories: StdMutex::new(BTreeMap::new()),
+            paused: AtomicBool::new(false),
+            closing: AtomicBool::new(false),
+        })))
+    }
+    /// Open an engine with typed source routing and a local stream destination.
+    ///
+    /// `sources` resolves non-local schemes (for example `archive`) to a read-only
+    /// `VfsBackend`; `stream_destination` is the local backend boundary that owns staging,
+    /// publication, metadata and durability for stream copies. Existing single-backend
+    /// callers use [`OperationEngine::open`] and keep their local→local behavior.
+    pub async fn open_with_providers(
+        path: PathBuf,
+        backend: Arc<dyn VfsBackend>,
+        sources: Arc<BackendRegistry>,
+        stream_destination: Option<Arc<dyn StreamDestination>>,
+        limits: Limits,
+    ) -> Result<Self, OperationError> {
+        let journal = tokio::task::spawn_blocking(move || {
+            if !path.is_absolute() {
+                return Err(JournalError::Invalid("journal path must be absolute"));
+            }
+            let parent = path.parent().ok_or(JournalError::Invalid("journal parent required"))?;
+            std::fs::DirBuilder::new().recursive(true).mode(0o700).create(parent)?;
+            Journal::open(&path, limits)
+        })
+        .await
+        .map_err(|error| OperationError::Worker(error.to_string()))??;
+        if journal.tail_offset().is_some() || journal.unresolved().next().is_some() {
+            return Err(OperationError::RecoveryRequired);
+        }
+        Ok(Self(Arc::new(Inner {
+            backend,
+            sources,
+            stream_destination,
             journal: Arc::new(Mutex::new(journal)),
             queue: Arc::new(Semaphore::new(64)),
             running: Arc::new(Semaphore::new(RUNNING as usize)),
@@ -299,6 +341,24 @@ impl OperationEngine {
         backend: Arc<dyn VfsBackend>,
         limits: Limits,
     ) -> Result<Self, OperationError> {
+        Self::open_for_recovery_with_providers(
+            path,
+            backend,
+            Arc::new(BackendRegistry::default()),
+            None,
+            limits,
+        )
+        .await
+    }
+    /// Recovery admission retaining the same typed source/destination providers as the
+    /// ordinary engine. Recovery never turns an archive source into a local path.
+    pub async fn open_for_recovery_with_providers(
+        path: PathBuf,
+        backend: Arc<dyn VfsBackend>,
+        sources: Arc<BackendRegistry>,
+        stream_destination: Option<Arc<dyn StreamDestination>>,
+        limits: Limits,
+    ) -> Result<Self, OperationError> {
         let journal = tokio::task::spawn_blocking(move || Journal::open_existing(&path, limits))
             .await
             .map_err(|error| OperationError::Worker(error.to_string()))??;
@@ -308,6 +368,8 @@ impl OperationEngine {
         let paused = journal.unresolved().next().is_some();
         Ok(Self(Arc::new(Inner {
             backend,
+            sources,
+            stream_destination,
             journal: Arc::new(Mutex::new(journal)),
             queue: Arc::new(Semaphore::new(64)),
             running: Arc::new(Semaphore::new(RUNNING as usize)),
@@ -324,6 +386,26 @@ impl OperationEngine {
         context: OpContext,
     ) -> Result<Receipt, OperationError> {
         self.execute_mode(mutation, context, MoveMode::Ordinary).await
+    }
+    /// Copy one verified archive member stream into a local destination.
+    ///
+    /// This is the narrow OPS-020 engine route: the engine must have been opened with
+    /// [`OperationEngine::open_with_providers`], a registry containing the `archive` source
+    /// backend, and a local [`StreamDestination`]. A local→archive target is refused by
+    /// `execute` with a typed `Unsupported`; no local-path fallback is attempted.
+    ///
+    /// The §5.2 archive row is authoritative: `reflink`/`preserve_sparse` are normalized off
+    /// for an archive source and the copy is reported as `CopyMethod::ArchiveStream`.
+    /// Archive entries carry no Unix owner/mode/xattr/ACL or atime evidence, so options that
+    /// request those metadata classes are refused with typed `Unsupported` before intent.
+    pub async fn copy_archive_to_local(
+        &self,
+        source: Uri,
+        target: Uri,
+        options: CopyFileOptions,
+        context: OpContext,
+    ) -> Result<Receipt, OperationError> {
+        self.execute(Mutation::CopyFile { source, target, options }, context).await
     }
     async fn execute_mode(
         &self,
@@ -480,6 +562,40 @@ impl OperationEngine {
     ) -> Result<Receipt, OperationError> {
         self.ready()?;
         context.check()?;
+        // The §5.2 archive row is authoritative: an archive source is copied as a bounded
+        // stream, not through local-fd reflink or sparse-extent discovery. Normalize the
+        // strategy-only options before they become durable policy evidence.
+        let mutation = match mutation {
+            Mutation::CopyFile { source, target, mut options } if source.is_archive() => {
+                options.reflink = false;
+                options.preserve_sparse = false;
+                Mutation::CopyFile { source, target, options }
+            },
+            other => other,
+        };
+        let archive_copy = match &mutation {
+            Mutation::CopyFile { source, target, .. } => {
+                if !target.is_local() {
+                    return Err(VfsError::Unsupported {
+                        op: "copy",
+                        scheme: target.scheme().as_str(),
+                    }
+                    .into());
+                }
+                if source.is_archive() {
+                    Some(source.clone())
+                } else if source.is_local() {
+                    None
+                } else {
+                    return Err(VfsError::Unsupported {
+                        op: "copy",
+                        scheme: source.scheme().as_str(),
+                    }
+                    .into());
+                }
+            },
+            _ => None,
+        };
         let (source, mut target, kind) = match &mutation {
             Mutation::Trash { source, .. } => {
                 (Some(source.clone()), source.clone(), MutationKind::Trash)
@@ -542,7 +658,9 @@ impl OperationEngine {
         }
         let mut keys = vec![parent_key(&target)?];
         if let Some(source) = &source {
-            keys.push(parent_key(source)?);
+            if source.is_local() {
+                keys.push(parent_key(source)?);
+            }
         }
         keys.sort();
         keys.dedup();
@@ -571,13 +689,63 @@ impl OperationEngine {
         context.check()?;
         self.ready()?;
         let move_parents = self.prepare_move(&mode, source.as_ref(), &target, &mut context).await?;
+        let mut archive_stream: Option<StreamSource> = None;
+        let mut archive_identity: Option<hics_fm_vfs::ArchiveSourceIdentity> = None;
+        if let Some(source_uri) = &archive_copy {
+            if let Mutation::CopyFile { options, .. } = &mutation {
+                if options.expected_source.is_some() {
+                    return Err(VfsError::Unsupported {
+                        op: "archive source local identity",
+                        scheme: "archive",
+                    }
+                    .into());
+                }
+                if options.preserve_mode
+                    || options.preserve_owner
+                    || options.preserve_times
+                    || options.preserve_xattrs
+                    || options.preserve_acl
+                {
+                    return Err(VfsError::Unsupported {
+                        op: "archive metadata preservation",
+                        scheme: "archive",
+                    }
+                    .into());
+                }
+            }
+            if self.0.stream_destination.is_none() {
+                return Err(VfsError::Unsupported {
+                    op: "copy_file_from_stream",
+                    scheme: "archive",
+                }
+                .into());
+            }
+            let source_backend = self.0.sources.resolve_uri(source_uri, None)?;
+            let opened = source_backend.open_stream_source(source_uri, context.child()).await?;
+            let identity = match &opened.identity {
+                SourceIdentity::Archive(identity) => identity.clone(),
+                _ => {
+                    return Err(VfsError::Unsupported {
+                        op: "archive source identity",
+                        scheme: "archive",
+                    }
+                    .into());
+                },
+            };
+            archive_identity = Some(identity);
+            archive_stream = Some(opened);
+        }
         let source_metadata = if let Some(source) = &source {
-            Some(
-                self.0
-                    .backend
-                    .stat(source, Follow::NoFollow, StatSync::Refresh, context.child())
-                    .await?,
-            )
+            if archive_copy.is_some() {
+                None
+            } else {
+                Some(
+                    self.0
+                        .backend
+                        .stat(source, Follow::NoFollow, StatSync::Refresh, context.child())
+                        .await?,
+                )
+            }
         } else {
             None
         };
@@ -740,6 +908,7 @@ impl OperationEngine {
                         target: begin_target.clone(),
                     },
                 )?;
+                begin.archive_source = archive_identity;
                 begin.permission_modes = permission_modes;
                 begin.move_parents = move_parents.map(Box::new);
                 let step = Event::new(
@@ -960,11 +1129,36 @@ impl OperationEngine {
                 },
                 Mutation::CopyFile { source, target, mut options } => {
                     options.expected_source = expected_source;
-                    self.0
-                        .backend
-                        .copy_file(&source, &target, options, context.child())
-                        .await
-                        .map(Some)
+                    if let Some(stream) = archive_stream.take() {
+                        if let Some(destination) = self.0.stream_destination.as_ref() {
+                            destination
+                                .copy_file_from_stream(
+                                    &source,
+                                    stream,
+                                    &target,
+                                    options,
+                                    context.child(),
+                                )
+                                .await
+                                .map(Some)
+                        } else {
+                            Err(VfsError::Unsupported {
+                                op: "copy_file_from_stream",
+                                scheme: "archive",
+                            })
+                        }
+                    } else if source.is_archive() {
+                        Err(VfsError::Unsupported {
+                            op: "copy_file_from_stream",
+                            scheme: "archive",
+                        })
+                    } else {
+                        self.0
+                            .backend
+                            .copy_file(&source, &target, options, context.child())
+                            .await
+                            .map(Some)
+                    }
                 },
             }
         };
@@ -1266,6 +1460,158 @@ async fn wait<T>(context: &OpContext, future: impl Future<Output = T>) -> Result
         _ = context.cancellation.cancelled() => Err(VfsError::Cancelled),
         _ = async { match context.deadline { Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await, None => std::future::pending().await } } => Err(VfsError::Timeout),
         result = future => Ok(result),
+    }
+}
+
+#[cfg(test)]
+mod archive_copy_tests {
+    use super::*;
+    use hics_fm_backend_local::LocalBackend;
+    use hics_fm_core::DirGeneration;
+    use hics_fm_vfs::{
+        BackendRegistry, CopyMethod, DirStream, FileHandle, ListOptions, ReadRequest, ReadSource,
+        SourceIdentity, StatxLike, StreamDestination, StreamSource, StreamSourceRequest,
+        VfsBackend,
+    };
+    use std::sync::Arc;
+
+    struct Memory(Arc<[u8]>);
+
+    impl ReadSource for Memory {
+        fn read_at(&self, offset: u64, length: usize, cx: OpContext) -> ReadRequest {
+            let bytes = Arc::clone(&self.0);
+            Box::pin(async move {
+                cx.check()?;
+                let Ok(start) = usize::try_from(offset) else {
+                    return Ok(Vec::new());
+                };
+                if start >= bytes.len() {
+                    return Ok(Vec::new());
+                }
+                let end = start.saturating_add(length).min(bytes.len());
+                Ok(bytes[start..end].to_vec())
+            })
+        }
+    }
+
+    struct ArchiveSource {
+        payload: Arc<[u8]>,
+    }
+
+    impl VfsBackend for ArchiveSource {
+        fn stat(
+            &self,
+            _uri: &Uri,
+            _follow: Follow,
+            _sync: StatSync,
+            cx: OpContext,
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<StatxLike, VfsError>> + Send>>
+        {
+            Box::pin(async move {
+                cx.check()?;
+                Err(VfsError::Unsupported { op: "stat", scheme: "archive" })
+            })
+        }
+
+        fn list(
+            &self,
+            _uri: &Uri,
+            _options: ListOptions,
+            cx: OpContext,
+        ) -> Result<DirStream, VfsError> {
+            cx.check()?;
+            Err(VfsError::Unsupported { op: "list", scheme: "archive" })
+        }
+
+        fn open_stream_source(&self, uri: &Uri, cx: OpContext) -> StreamSourceRequest {
+            let bytes = Arc::clone(&self.payload);
+            let member_uri = uri.as_str().to_owned();
+            Box::pin(async move {
+                cx.check()?;
+                let size = u64::try_from(bytes.len())
+                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+                Ok(StreamSource {
+                    handle: FileHandle::new(Memory(Arc::clone(&bytes))),
+                    identity: SourceIdentity::Archive(hics_fm_vfs::ArchiveSourceIdentity {
+                        container_device_major: 1,
+                        container_device_minor: 2,
+                        container_inode: 3,
+                        container_size: 4,
+                        container_mtime_sec: 5,
+                        container_mtime_nsec: 6,
+                        container_ctime_sec: 7,
+                        container_ctime_nsec: 8,
+                        member_uri,
+                        member_size: size,
+                        member_crc32: 0,
+                    }),
+                    logical_bytes: size,
+                })
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn engine_routes_typed_archive_source_to_local_destination()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let payload = Arc::<[u8]>::from(b"engine archive payload".to_vec());
+        let source_uri = Uri::parse("archive:///tmp/container.zip!/member")?;
+        let target_path = root.path().join("target");
+        let target_uri = Uri::from_absolute_bytes(target_path.as_os_str().as_encoded_bytes())?;
+        let mut registry = BackendRegistry::default();
+        registry.register(
+            "archive",
+            "fake-archive",
+            0,
+            Arc::new(ArchiveSource { payload: Arc::clone(&payload) }),
+        )?;
+        let engine = OperationEngine::open_with_providers(
+            root.path().join("undo.jsonl"),
+            Arc::new(LocalBackend),
+            Arc::new(registry),
+            Some(Arc::new(LocalBackend) as Arc<dyn StreamDestination>),
+            Limits::default(),
+        )
+        .await?;
+        let receipt = engine
+            .copy_archive_to_local(
+                source_uri.clone(),
+                target_uri.clone(),
+                CopyFileOptions::private_data(),
+                OpContext::new(DirGeneration(1)),
+            )
+            .await?;
+        assert_eq!(
+            receipt.copied.as_ref().map(|copy| copy.method),
+            Some(CopyMethod::ArchiveStream),
+            "engine must persist the archive stream transfer method"
+        );
+        assert_eq!(std::fs::read(&target_path)?, payload.to_vec(), "destination bytes");
+
+        let local_path = root.path().join("local");
+        std::fs::write(&local_path, b"local")?;
+        let local_source = Uri::from_absolute_bytes(local_path.as_os_str().as_encoded_bytes())?;
+        let archive_target = Uri::parse("archive:///tmp/container.zip!/other")?;
+        let error = engine
+            .copy_archive_to_local(
+                local_source,
+                archive_target,
+                CopyFileOptions::private_data(),
+                OpContext::new(DirGeneration(1)),
+            )
+            .await;
+        assert!(
+            matches!(
+                error,
+                Err(OperationError::Backend(VfsError::Unsupported {
+                    op: "copy",
+                    scheme: "archive"
+                }))
+            ),
+            "local→archive must be a typed refusal, got {error:?}"
+        );
+        Ok(())
     }
 }
 

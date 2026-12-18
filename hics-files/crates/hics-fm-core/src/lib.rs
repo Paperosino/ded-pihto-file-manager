@@ -82,7 +82,7 @@ pub use sort::{EntrySort, NameSort, SortEntry, SortField, natural_compare};
 pub use type_ahead::{
     MatchKind, MatchRank, MatchText, type_ahead_find, type_ahead_rank, type_ahead_rows,
 };
-pub use uri::{Uri, UriError};
+pub use uri::{Uri, UriError, UriScheme};
 
 /// Stable identity within one directory generation; not an inode or row number.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]

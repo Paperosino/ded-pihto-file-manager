@@ -1619,6 +1619,7 @@ dependencies = [
  "tar",
  "tempfile",
  "thiserror 2.0.18",
+ "tokio",
  "zip",
 ]
 
@@ -1725,6 +1726,7 @@ dependencies = [
  "cxx-qt",
  "cxx-qt-build",
  "cxx-qt-lib",
+ "hics-fm-backend-archive",
  "hics-fm-backend-gvfs",
  "hics-fm-backend-local",
  "hics-fm-core",

@@ -1,0 +1,130 @@
+//! Blocking-pool handoff for backends without their own runtime dependency.
+use crate::{DirStream, DirectoryBatch, OpContext, VfsError};
+use std::{
+    future::Future,
+    pin::Pin,
+    sync::{Arc, LazyLock},
+    time::Instant,
+};
+use tokio::sync::Semaphore;
+
+static SLOTS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(8)));
+
+struct Request<T> {
+    context: OpContext,
+    worker: tokio::task::JoinHandle<Result<T, VfsError>>,
+}
+impl<T> Drop for Request<T> {
+    fn drop(&mut self) {
+        self.context.cancellation.cancel();
+        // Tokio can abort queued blocking work, but cannot interrupt an already running syscall.
+        self.worker.abort();
+    }
+}
+
+/// Run one backend blocking operation on Tokio's blocking pool.
+///
+/// Cancellation and the absolute deadline are honored before the closure starts and after it
+/// returns. The closure receives its own child context so it may check progress internally.
+pub fn run<T, F>(
+    context: OpContext,
+    operation: F,
+) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>>
+where
+    T: Send + 'static,
+    F: FnOnce(OpContext) -> Result<T, VfsError> + Send + 'static,
+{
+    let context = context.child();
+    Box::pin(async move {
+        context.check()?;
+        let runtime = tokio::runtime::Handle::try_current().map_err(|_| {
+            VfsError::InvalidInput("filesystem request requires a running Tokio runtime".into())
+        })?;
+        let permit = tokio::select! {
+            biased;
+            _ = context.cancellation.cancelled() => return Err(VfsError::Cancelled),
+            _ = wait_deadline(context.deadline) => return Err(VfsError::Timeout),
+            result = SLOTS.clone().acquire_owned() => {
+                result.map_err(|error| VfsError::Worker(error.to_string()))?
+            },
+        };
+        context.check()?;
+        let worker_context = context.clone();
+        let worker = runtime.spawn_blocking(move || {
+            let _permit = permit;
+            worker_context.check()?;
+            let result = operation(worker_context.clone());
+            worker_context.check()?;
+            result
+        });
+        let mut request = Request { context, worker };
+        let token = request.context.cancellation.clone();
+        let deadline = request.context.deadline;
+        tokio::select! {
+            biased;
+            _ = token.cancelled() => Err(VfsError::Cancelled),
+            _ = wait_deadline(deadline) => Err(VfsError::Timeout),
+            result = &mut request.worker => {
+                request.context.check()?;
+                result.map_err(|error| VfsError::Worker(error.to_string()))?
+            },
+        }
+    })
+}
+
+/// Stream bounded directory batches from a backend-owned blocking producer.
+///
+/// The producer runs on the blocking pool, never on a runtime worker. At most one pending
+/// batch is buffered. Cancellation closes the stream; the producer must check the context it
+/// receives between expensive steps and must return at most `batch_max` entries per batch.
+pub fn dir_stream<F>(context: OpContext, produce: F) -> Result<DirStream, VfsError>
+where
+    F: FnOnce(&OpContext) -> Result<Vec<DirectoryBatch>, VfsError> + Send + 'static,
+{
+    context.check()?;
+    let runtime = tokio::runtime::Handle::try_current()
+        .map_err(|_| VfsError::InvalidInput("listing requires a running Tokio runtime".into()))?;
+    let context = context.child();
+    let stream_context = context.clone();
+    let (sender, receiver) = tokio::sync::mpsc::channel(1);
+    let worker = tokio::task::spawn_blocking(move || {
+        let send = |value: Result<DirectoryBatch, VfsError>| -> Result<(), VfsError> {
+            runtime.block_on(async {
+                let deadline = async {
+                    match context.deadline {
+                        Some(at) => {
+                            tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await
+                        },
+                        None => std::future::pending::<()>().await,
+                    }
+                };
+                tokio::select! {
+                    biased;
+                    _ = context.cancellation.cancelled() => Err(VfsError::Cancelled),
+                    _ = deadline => Err(VfsError::Timeout),
+                    result = sender.send(value) => result.map_err(|_| VfsError::Cancelled),
+                }
+            })
+        };
+        match produce(&context) {
+            Ok(batches) => {
+                for batch in batches {
+                    if send(Ok(batch)).is_err() {
+                        break;
+                    }
+                }
+            },
+            Err(error) => {
+                let _ = send(Err(error));
+            },
+        }
+    });
+    Ok(DirStream::new(receiver, stream_context, worker))
+}
+
+async fn wait_deadline(deadline: Option<Instant>) {
+    match deadline {
+        Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await,
+        None => std::future::pending::<()>().await,
+    }
+}
