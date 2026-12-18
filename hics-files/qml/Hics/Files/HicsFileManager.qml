@@ -819,6 +819,22 @@ ApplicationWindow {
             if (window.focusNavigationAllowed) activeFileView.forceActiveFocus()
         }
     }
+    function openInOtherPane() {
+        if (window.anyModalOpen || folder.busy || folder.creatingDirectory) return
+        const source = activeFileView
+        const model = source.activeDirectoryModel
+        if (!model || model.busy || model.refreshing) return
+        const row = source.currentIndex
+        const uri = source.treeActive ? source.treeCurrentUri : model.rowUri(row)
+        if (!uri.length) return
+        const location = source.treeActive || model.isDirectoryRow(row) ? uri : source.activeLocation
+        const open = () => {
+            const target = window.otherFileView
+            if (target) target.navigateTo(location)
+        }
+        if (!splitOpen) { toggleSplit(); Qt.callLater(open) }
+        else open()
+    }
     /// Freeze visible sources before opening the existing copy destination picker.
     function sendToOtherPanel() {
         if (!splitOpen || !secondaryLoader.item || window.anyModalOpen) return
@@ -2272,6 +2288,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Shift+Z"; autoRepeat: false; enabled: batchRenameModel.canRedo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: batchUndoBar.redo() }
     Shortcut { sequence: "Ctrl+Shift+R"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount > 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("batchRename") }
     Shortcut { sequence: "Ctrl+Shift+V"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && activeFileView.pasteEnabled && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: activeFileView.pasteIntoSelectedFolder() }
+    Shortcut { sequence: "Ctrl+Shift+Enter"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: window.openInOtherPane() }
     Shortcut { sequence: "F2"; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount > 0 && !activeFileView.typeAheadComposing; onActivated: registry.dispatch("rename") }
     // Shared by menu/toolbar, keyboard routes and the palette. Keep callbacks late-bound
     // to the current pane, and re-check availability when a command is dispatched.
@@ -2321,6 +2338,7 @@ ApplicationWindow {
             action("open", qsTr("Open"), "open_in_new", ["Enter"], needsSelection, () => activeFileView.activate(activeFileView.currentIndex)),
             action("quickView", qsTr("Quick view"), "visibility", ["Space"], needsSelection, () => activeFileView.quickViewRequested(activeFileView.currentIndex)),
             action("openWith", qsTr("Open with…"), "open_in_new", ["Ctrl+Shift+O"], needsSelection, () => activeFileView.contextOpenRequested(activeFileView.currentIndex, true)),
+            action("openOtherPane", qsTr("Open in other pane"), "view_column", ["Ctrl+Shift+Enter"], needsSelection, () => window.openInOtherPane()),
             action("trash", qsTr("Move to Trash"), "delete", ["Delete"], needsSelection, () => activeFileView.requestTrash()),
             action("deletePermanent", qsTr("Delete permanently"), "delete_forever", ["Shift+Delete"], needsSelection, () => activeFileView.permanentDeleteRequested()),
             action("rename", qsTr("Rename"), "edit", ["F2"], needsSelection, () => activeFileView.beginRename()),

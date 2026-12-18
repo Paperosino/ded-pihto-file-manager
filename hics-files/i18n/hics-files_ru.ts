@@ -1181,6 +1181,10 @@
             <translation>Быстрый просмотр</translation>
         </message>
         <message>
+            <source>Open in other pane</source>
+            <translation>Открыть в другой панели</translation>
+        </message>
+        <message>
             <source>Move to Trash</source>
             <translation>Переместить в корзину</translation>
         </message>

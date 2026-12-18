@@ -16,7 +16,7 @@ This draft maps routes, not claims. A row is PASS only after real pointer and ke
 | 9 | Open | double click | Enter | registry `open` via FileView activationRequested | — |
 | 10 | Open in new tab | middle/Ctrl+click menu | Ctrl+Enter | not located | gap |
 | 11 | Open in new window | Ctrl+middle | Ctrl+Shift+Enter | not located | gap |
-| 12 | Open in other pane | menu/DnD | Ctrl+Shift+Enter (split) | split exists; route unverified | gap |
+| 12 | Open in other pane | menu/DnD | Ctrl+Shift+Enter | registry `openOtherPane`, split open + secondary navigateTo | — |
 | 13 | Quick view | Space | Space | registry `quickView` via FileView | — |
 | 14 | Rename | slow click/F2 | F2 | registry `rename` | — |
 | 15 | Batch rename | menu | Ctrl+Shift+R | registry `batchRename`; Shortcut Ctrl+Shift+R | — |

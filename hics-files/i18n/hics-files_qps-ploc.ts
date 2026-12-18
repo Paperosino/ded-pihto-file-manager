@@ -1181,6 +1181,10 @@
             <translation>Ĥíĉš Fíĺéš: Qúíĉķ ṽíéŵ···</translation>
         </message>
         <message>
+            <source>Open in other pane</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń íń óţĥéŕ ṕáńé······</translation>
+        </message>
+        <message>
             <source>Move to Trash</source>
             <translation>Ĥíĉš Fíĺéš: Móṽé ţó Ţŕášĥ····</translation>
         </message>

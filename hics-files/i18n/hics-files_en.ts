@@ -1168,6 +1168,10 @@
             <translation>Quick view</translation>
         </message>
         <message>
+            <source>Open in other pane</source>
+            <translation>Open in other pane</translation>
+        </message>
+        <message>
             <source>Move to Trash</source>
             <translation>Move to Trash</translation>
         </message>
