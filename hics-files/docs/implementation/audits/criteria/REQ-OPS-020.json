@@ -22,7 +22,7 @@
    "route": "backend-archive extract; VFS streaming path",
    "check": "Archive VFS/streaming acceptance not complete",
    "observed": "Local extract streams Store/Deflate but full archive VFS streaming acceptance is open",
-   "reason": "",
+   "reason": "Архивный VFS streaming не реализован: записи архива не доступны как VFS-stream; batch-путь §5.4 для архива не подтверждён реальным стендом.",
    "verdict": "FAIL",
    "basis": "",
    "probes": []
@@ -33,7 +33,7 @@
    "route": "copy_batch/OperationEngine",
    "check": "Full section 5.4 batch acceptance",
    "observed": "Batch metadata groups exist, but full batch acceptance and grouped transfer remain open",
-   "reason": "",
+   "reason": "Batch-путь §5.4 для архива не подтверждён реальным стендом; batch-копирование архива не реализовано.",
    "verdict": "FAIL",
    "basis": "",
    "probes": []

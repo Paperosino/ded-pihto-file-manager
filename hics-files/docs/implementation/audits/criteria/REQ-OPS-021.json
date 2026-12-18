@@ -11,7 +11,7 @@
    "route": "copy_batch/copy_window",
    "check": "Review of UI copy adapter and batch path",
    "observed": "Current UI batch is a sequential adapter over per-file operations, not the §5.4 batch fast path",
-   "reason": "",
+   "reason": "Локальный→локальный batch-путь §5.4, когда применим, не реализован и не подтверждён.",
    "verdict": "FAIL",
    "basis": "",
    "probes": []
@@ -33,7 +33,7 @@
    "route": "CopyJob per-file progress; no grouped data transfer",
    "check": "Inspect progress model and copy UI",
    "observed": "Only per-file/aggregate progress is implemented; grouped data transfer is absent",
-   "reason": "",
+   "reason": "Групповой прогресс batch-переноса не реализован.",
    "verdict": "FAIL",
    "basis": "",
    "probes": []
@@ -44,7 +44,7 @@
    "route": "OperationEngine per-file mutation records",
    "check": "Inspect journal and Undo path",
    "observed": "Each file operation has its own record; no single batch Undo record",
-   "reason": "",
+   "reason": "Единая Undo-запись на batch не реализована.",
    "verdict": "FAIL",
    "basis": "",
    "probes": []
