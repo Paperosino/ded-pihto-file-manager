@@ -103,6 +103,10 @@ impl qobject::FileActivation {
                 return;
             },
         };
+        if let Err(error) = crate::model::local_uri_bytes(&uri) {
+            self.set_preparation_error(crate::model::message("action_open", &[&error.to_string()]));
+            return;
+        }
         let Some(runtime) = crate::RUNTIME.get() else {
             self.set_preparation_error(crate::model::message("job_runtime", &[]));
             return;

@@ -94,10 +94,14 @@ fn compatible(old: &DirEntry, entry: &DirEntry) -> bool {
             _ => true, // Provisional raw-name matching is not a filesystem capability.
         }
 }
-fn directory_key(uri: &Uri) -> &[u8] {
-    let bytes = uri.local_bytes();
-    let end = bytes.iter().rposition(|byte| *byte != b'/').map_or(1, |index| index + 1);
-    &bytes[..end]
+fn directory_key(uri: &Uri) -> Result<&[u8], hics_fm_core::UriError> {
+    // Local refresh keys only. Archive URIs are accepted by Uri::parse but are
+    // not local; reject them explicitly instead of slicing the empty
+    // local_bytes() projection as if it were the local root.
+    let bytes = crate::model::local_uri_bytes(uri)?;
+    let end =
+        bytes.iter().rposition(|byte| *byte != b'/').map_or(bytes.len().min(1), |index| index + 1);
+    Ok(&bytes[..end])
 }
 impl qobject::FolderModel {
     pub fn refresh(mut self: Pin<&mut Self>) {
@@ -117,10 +121,10 @@ impl qobject::FolderModel {
             Uri::parse(&text)
         };
         let matches = parsed.ok().is_some_and(|target| {
-            self.rust()
-                .uri
-                .as_ref()
-                .is_some_and(|current| directory_key(&target) == directory_key(current))
+            let Ok(target_key) = directory_key(&target) else { return false };
+            self.rust().uri.as_ref().is_some_and(|current| {
+                directory_key(current).is_ok_and(|current_key| current_key == target_key)
+            })
         });
         if matches {
             self.refresh();
@@ -499,13 +503,13 @@ mod tests {
         }
         assert_ne!(reconcile(&old, vec![replaced], 1)?.0[0].id, EntryId(1));
         assert_eq!(
-            directory_key(&Uri::from_absolute_bytes(b"/raw-\xff/")?),
-            directory_key(&Uri::from_absolute_bytes(b"/raw-\xff")?)
+            directory_key(&Uri::from_absolute_bytes(b"/raw-\xff/")?)?,
+            directory_key(&Uri::from_absolute_bytes(b"/raw-\xff")?)?
         );
-        assert_eq!(directory_key(&Uri::from_absolute_bytes(b"///")?), b"/");
+        assert_eq!(directory_key(&Uri::from_absolute_bytes(b"///")?)?, b"/");
         assert_ne!(
-            directory_key(&Uri::from_absolute_bytes(b"/a")?),
-            directory_key(&Uri::from_absolute_bytes(b"/ab")?)
+            directory_key(&Uri::from_absolute_bytes(b"/a")?)?,
+            directory_key(&Uri::from_absolute_bytes(b"/ab")?)?
         );
         Ok(())
     }

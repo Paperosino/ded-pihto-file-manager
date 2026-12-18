@@ -140,10 +140,9 @@ impl qobject::FolderModel {
             .tree_selected_receipts()
             .into_iter()
             .filter_map(|(uri, identity)| {
-                Some(crate::copy_sources::Source {
-                    uri: Uri::parse(&uri).ok()?,
-                    expected: Some(identity),
-                })
+                let uri = Uri::parse(&uri).ok()?;
+                crate::model::local_uri_bytes(&uri).ok()?;
+                Some(crate::copy_sources::Source { uri, expected: Some(identity) })
             })
             .collect();
         if sources.is_empty() {
@@ -244,6 +243,9 @@ impl qobject::FolderModel {
     /// Open a directory row in the tree; `true` means its listing has to be fetched.
     pub fn tree_expand(&self, path: &QString) -> bool {
         let Ok(uri) = Uri::parse(&path.to_string()) else { return false };
+        if crate::model::local_uri_bytes(&uri).is_err() {
+            return false;
+        }
         let mut tree = tree_state(self.rust());
         let fetch = tree.begin_expand(&uri);
         if let Some(root) = self.rust().uri.as_ref() {
@@ -255,6 +257,9 @@ impl qobject::FolderModel {
     /// Close a directory row in the tree.
     pub fn tree_collapse(&self, path: &QString) {
         if let Ok(uri) = Uri::parse(&path.to_string()) {
+            if crate::model::local_uri_bytes(&uri).is_err() {
+                return;
+            }
             let mut tree = tree_state(self.rust());
             tree.collapse(&uri);
             if let Some(root) = self.rust().uri.as_ref() {
@@ -275,6 +280,9 @@ impl qobject::FolderModel {
     }
     pub(super) fn update_tree_children(&self, path: &QString, names_json: &QString, failed: bool) {
         let Ok(uri) = Uri::parse(&path.to_string()) else { return };
+        if crate::model::local_uri_bytes(&uri).is_err() {
+            return;
+        }
         let mut state = tree_state(self.rust());
         if failed {
             state.set_failed(&uri);
@@ -303,7 +311,7 @@ impl qobject::FolderModel {
                     );
                 }
                 let child = Uri::parse(value["uri"].as_str()?).ok()?;
-                let raw = child.local_bytes();
+                let raw = crate::model::local_uri_bytes(&child).ok()?;
                 let split = raw.iter().rposition(|b| *b == b'/')?;
                 let parent = if split == 0 { b"/".as_slice() } else { &raw[..split] };
                 if parent != uri.local_bytes() {

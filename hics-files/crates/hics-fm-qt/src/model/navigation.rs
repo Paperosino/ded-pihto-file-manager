@@ -237,6 +237,9 @@ impl qobject::FolderModel {
     }
     pub fn drop_sources(&self, payload: &QString, target: &QString) -> QString {
         let Ok(target) = Uri::parse(&target.to_string()) else { return QString::default() };
+        if crate::model::local_uri_bytes(&target).is_err() {
+            return QString::default();
+        }
         let payload = payload.to_string();
         if payload.contains(char::REPLACEMENT_CHARACTER) {
             return QString::default();

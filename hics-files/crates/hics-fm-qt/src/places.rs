@@ -80,9 +80,9 @@ fn config_paths() -> io::Result<[PathBuf; 3]> {
     Ok([base.join("user-dirs.dirs"), base.join("user-dirs.locale"), bookmarks])
 }
 fn local_path(uri: &str) -> Option<PathBuf> {
-    Uri::parse(uri)
-        .ok()
-        .map(|uri| PathBuf::from(std::ffi::OsString::from_vec(uri.local_bytes().to_vec())))
+    let uri = Uri::parse(uri).ok()?;
+    let bytes = crate::model::local_uri_bytes(&uri).ok()?;
+    Some(PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
 }
 fn row(id: &str, uri: String, label: String, icon: &str, group: &str, kind: &str) -> Value {
     let available = local_path(&uri).is_some_and(|path| path.is_dir());

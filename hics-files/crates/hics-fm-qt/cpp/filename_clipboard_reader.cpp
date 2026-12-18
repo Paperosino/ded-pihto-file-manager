@@ -101,8 +101,9 @@ void FilenameClipboardReader::begin() {
     if (!m_source || QGuiApplication::clipboard()->mimeData(m_mode) != m_source.data()) {
         finish({}, false, QStringLiteral("clipboard-changed"));return;
     }
-    // This final private class is created only by publishText. Arbitrary concrete
-    // QMimeData and ownsClipboard() alone are deliberately not trusted.
+    // This final private class is created only by publishText. For Clipboard,
+    // arbitrary concrete QMimeData and ownsClipboard() alone are deliberately
+    // not trusted; Selection follows the same exact immutable publication rule.
     if (const auto* owned = dynamic_cast<const OwnedTextMimeData*>(m_source.data())) {
         m_captured = true;
         const auto token = m_request;

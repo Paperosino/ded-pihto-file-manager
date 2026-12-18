@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 
 Dialog {
     id: dialog
@@ -25,6 +26,11 @@ Dialog {
     signal reveal(var item, var hit)
     property bool recentMode: false
     property bool unavailable: false
+    FilenamePastePolicy {
+        id: searchPaste
+        target: input
+        plainText: true
+    }
     function showRecent(view) {
         owner = view
         recentMode = true

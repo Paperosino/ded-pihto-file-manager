@@ -711,6 +711,9 @@ fn parse_request(sources: &str, target: &str) -> Result<(Vec<Source>, Uri), Stri
         Uri::parse(target)
     }
     .map_err(|_| crate::model::message("job_absolute", &[]).to_string())?;
+    if crate::model::local_uri_bytes(&target).is_err() {
+        return Err(crate::model::message("job_absolute", &[]).to_string());
+    }
     if target.local_bytes().split(|b| *b == b'/').any(|part| part == b"..") {
         return Err(crate::model::message("job_parent", &[]).to_string());
     }

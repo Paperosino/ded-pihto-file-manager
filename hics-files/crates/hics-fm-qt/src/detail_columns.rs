@@ -61,7 +61,8 @@ impl qobject::DetailColumns {
 fn fetch(text: &str, owner: bool, link: bool) -> Option<(String, String)> {
     use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
     let uri = Uri::parse(text).ok()?;
-    let path = std::path::Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()));
+    let bytes = crate::model::local_uri_bytes(&uri).ok()?;
+    let path = std::path::Path::new(std::ffi::OsStr::from_bytes(bytes));
     let before = std::fs::symlink_metadata(path).ok()?;
     let target = if link && before.is_symlink() {
         let raw = std::fs::read_link(path).ok()?;

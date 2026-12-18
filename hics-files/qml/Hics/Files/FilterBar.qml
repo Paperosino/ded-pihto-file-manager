@@ -4,6 +4,7 @@ import QtQuick.Controls
 import QtQuick.Controls.Basic as Basic
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 
 /// Directory filter bar (docs/spec/09-search-and-index.md §4).
 ///
@@ -24,6 +25,11 @@ Item {
     readonly property int debounceMs: 50
     visible: visibleBar
     implicitHeight: visible ? row.implicitHeight + Theme.spaceM * 2 : 0
+    FilenamePastePolicy {
+        id: filterPaste
+        target: needle
+        plainText: true
+    }
     function open() {
         visibleBar = true
         needle.forceActiveFocus()

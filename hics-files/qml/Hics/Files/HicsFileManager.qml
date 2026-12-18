@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 
 ApplicationWindow {
     id: window
@@ -1016,6 +1017,11 @@ ApplicationWindow {
                     LayoutMirroring.childrenInherit: false
                     readonly property bool editing: address.activeFocus || address.text !== folder.location
                     readonly property string location: activeFileView.activeLocation
+                    FilenamePastePolicy {
+                        id: addressPaste
+                        target: address
+                        plainText: true
+                    }
                     TextField {
                         id: address
                         objectName: "addressField"

@@ -984,7 +984,7 @@ pub(crate) fn prepare_blob_probe_graphics() {
 /// bridge plus its lifecycle, and lets `model_support_tests` exercise them directly.
 #[path = "model_support.rs"]
 mod support;
-pub(crate) use support::{canonical_location_uri, matching_visible_source_ids};
+pub(crate) use support::{canonical_location_uri, local_uri_bytes, matching_visible_source_ids};
 
 /// The address-bar text for a folder: exact bytes when they are printable, else the URI.
 pub(crate) fn location_text(uri: &Uri) -> &str {
@@ -997,10 +997,7 @@ pub(crate) fn location_text(uri: &Uri) -> &str {
 /// Convert a local `file://` URI to a filesystem path without losing raw bytes.
 fn local_path_of(uri: &Uri) -> Option<std::path::PathBuf> {
     use std::os::unix::ffi::OsStringExt;
-    let bytes = uri.local_bytes();
-    if bytes.is_empty() {
-        return None;
-    }
+    let bytes = local_uri_bytes(uri).ok()?;
     Some(std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
 }
 

@@ -358,7 +358,8 @@ impl qobject::FolderModel {
                         return Err(2);
                     }
                     let uri = Uri::parse(encoded).map_err(|_| 2)?;
-                    let name = uri.local_bytes().rsplit(|b| *b == b'/').next().ok_or(2)?;
+                    let bytes = crate::model::local_uri_bytes(&uri).map_err(|_| 2)?;
+                    let name = bytes.rsplit(|b| *b == b'/').next().ok_or(2)?;
                     if glob.matches(&String::from_utf8_lossy(name)).map_err(|_| 2)? {
                         matches.push((encoded.clone(), *id));
                     }

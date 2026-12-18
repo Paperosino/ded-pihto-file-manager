@@ -591,6 +591,7 @@ pub(crate) fn expanded(root: &hics_fm_core::Uri) -> Vec<hics_fm_core::Uri> {
         .into_iter()
         .flatten()
         .filter_map(|v| hics_fm_core::Uri::parse(v).ok())
+        .filter(|uri| crate::model::local_uri_bytes(uri).is_ok())
         .collect()
 }
 

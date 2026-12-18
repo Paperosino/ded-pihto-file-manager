@@ -334,6 +334,10 @@ impl qobject::PropertiesModel {
                 return;
             },
         };
+        if crate::model::local_uri_bytes(&parsed).is_err() {
+            self.set_error(message("properties_invalid_uri", &[]));
+            return;
+        }
         self.as_mut().rust_mut().uri = Some(parsed.clone());
         let bytes = parsed.local_bytes().rsplit(|b| *b == b'/').next().unwrap_or_default();
         let hex = bytes.iter().map(|byte| format!("{byte:02X}")).collect::<Vec<_>>().join(" ");

@@ -112,6 +112,10 @@ impl qobject::PreviewModel {
                 return;
             },
         };
+        if crate::model::local_uri_bytes(&parsed).is_err() {
+            self.set_error_code(QString::from("invalid_uri"));
+            return;
+        }
         let Some(generation) = self.rust().generation.checked_add(1) else {
             self.set_error_code(QString::from("generation_exhausted"));
             return;

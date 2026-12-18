@@ -119,6 +119,20 @@ QString oneLine(QString text) {
             || c == QChar(0x2028) || c == QChar(0x2029)) c = u' ';
     return text;
 }
+bool isMouseOrTouchpad(const QMouseEvent* event) {
+    const auto* device = event ? event->pointingDevice() : nullptr;
+    if (!device) return false;
+    const auto type = device->type();
+    // Match QQuickTextInput's PRIMARY semantics:
+    // QQuickDeliveryAgentPrivate::isEventFromMouseOrTouchpad accepts exactly
+    // Mouse and TouchPad. TouchScreen and stylus events can be synthesized as
+    // QMouseEvents, but Qt keeps their real device type in pointingDevice() and
+    // does not copy/paste PRIMARY for them. Intercepting those synthesized
+    // releases would fabricate a PRIMARY publication or swallow their release
+    // handling, so only the two Qt-proven pointer devices are intercepted.
+    return type == QInputDevice::DeviceType::Mouse
+        || type == QInputDevice::DeviceType::TouchPad;
+}
 }
 namespace hics {
 FilenamePastePolicy::FilenamePastePolicy(QObject* parent)
@@ -188,13 +202,15 @@ void FilenamePastePolicy::setTarget(QQuickTextInput* target) {
 }
 bool FilenamePastePolicy::eventFilter(QObject* watched, QEvent* event) {
     if (watched != m_target) return false;
-    if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->matches(QKeySequence::Copy)) {
+    // Generic plain-text fields keep their ordinary keyboard clipboard path;
+    // this policy only replaces their untracked PRIMARY publication/paste.
+    if (!m_plainText && event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->matches(QKeySequence::Copy)) {
         copy();return true;
     }
-    if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->matches(QKeySequence::Cut)) {
+    if (!m_plainText && event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->matches(QKeySequence::Cut)) {
         cut();return true;
     }
-    if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->matches(QKeySequence::Paste)) {
+    if (!m_plainText && event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->matches(QKeySequence::Paste)) {
         paste();
         return true;
     }
@@ -208,7 +224,7 @@ bool FilenamePastePolicy::eventFilter(QObject* watched, QEvent* event) {
     }
     if (event->type() == QEvent::MouseButtonRelease
             && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton
-            && static_cast<QMouseEvent*>(event)->pointingDevice()->type() == QInputDevice::DeviceType::Mouse
+            && isMouseOrTouchpad(static_cast<const QMouseEvent*>(event))
             && QGuiApplication::clipboard()->supportsSelection()) {
         // Keep Qt's release/grab cleanup, replacing only its untracked PRIMARY
         // publication with the same selected text plus immutable provenance.
@@ -227,6 +243,7 @@ bool FilenamePastePolicy::eventFilter(QObject* watched, QEvent* event) {
     }
     if (event->type() == QEvent::MouseButtonRelease
             && static_cast<QMouseEvent*>(event)->button() == Qt::MiddleButton
+            && isMouseOrTouchpad(static_cast<const QMouseEvent*>(event))
             && QGuiApplication::clipboard()->supportsSelection()) {
         // Let Qt finish its press/grab lifecycle, but remove the middle-button
         // discriminator so this release cannot perform the unfiltered paste.
@@ -265,6 +282,7 @@ void FilenamePastePolicy::paste(bool primary) {
     const quint64 editEpoch = m_editEpoch;
     const double inputRevision = m_inputRevision;
     const bool escaped = m_escaped;
+    const bool plainText = m_plainText;
     const QString current = field->text();
     const int savedCursor = field->cursorPosition();
     const int savedStart = field->selectionStart();
@@ -273,7 +291,7 @@ void FilenamePastePolicy::paste(bool primary) {
         if (!self || !field) return false;
         return self->m_target == field && self->m_scopeEpoch == scopeEpoch
             && self->m_editEpoch == expectedEditEpoch && self->m_inputRevision == inputRevision
-            && self->m_escaped == escaped && !self->m_blocked
+            && self->m_escaped == escaped && self->m_plainText == plainText && !self->m_blocked
             && field->isEnabled() && !field->isReadOnly() && !field->isInputMethodComposing()
             && field->text() == current && field->cursorPosition() == savedCursor
             && (deselected ? field->selectionStart() == field->selectionEnd()
@@ -307,7 +325,7 @@ void FilenamePastePolicy::paste(bool primary) {
             auto scopeCurrent = [&](quint64 expectedEditEpoch) {
                 return self && field && self->m_target == field && self->m_scopeEpoch == scopeEpoch
                     && self->m_editEpoch == expectedEditEpoch && self->m_inputRevision == inputRevision
-                    && self->m_escaped == escaped && !self->m_blocked;
+                    && self->m_escaped == escaped && self->m_plainText == plainText && !self->m_blocked;
             };
             if (!undoBoundary(field, [&] { return scopeCurrent(insertionEditEpoch); })) return;
             if (!valid(insertionEditEpoch, primary)) return;
@@ -322,6 +340,15 @@ void FilenamePastePolicy::paste(bool primary) {
             if (truncated) field->select(start, start + value.size());
             if (self && (truncated || normalized)) emit adjusted(truncated);
         };
+        if (plainText) {
+            // Generic text fields insert the bounded clipboard text verbatim:
+            // no filename byte budget, escape grammar or line folding applies.
+            // A truncated prefix is refused instead of silently pasting a
+            // different address/filter/search string.
+            if (sourceTruncated) { emit rejected(); return; }
+            apply(original, false, false);
+            return;
+        }
         // Editing a hex nibble inside an existing escape is valid when the complete
         // proposed spelling decodes and fits. The fragments need not decode alone.
         // Bound this fast path by the maximum possible 255-byte escaped spelling.

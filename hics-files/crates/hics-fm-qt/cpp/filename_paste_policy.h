@@ -6,11 +6,15 @@
 #include <QtQuick/private/qquicktextinput_p.h>
 namespace hics {
 class FilenameClipboardReader;
-// Opt-in policy for filename fields only. Ordinary typing remains owned by Qt.
+// Opt-in policy for filename fields and bounded plain-text fields. Ordinary
+// typing remains owned by Qt; only clipboard/PRIMARY routing changes.
 class FilenamePastePolicy : public QObject {
     Q_OBJECT
     Q_PROPERTY(QQuickTextInput* target READ target WRITE setTarget NOTIFY targetChanged)
     Q_PROPERTY(bool escaped READ escaped WRITE setEscaped)
+    // Plain text mode keeps filename byte/escape limits out of generic fields
+    // while sharing the same owned PRIMARY publisher and bounded async reader.
+    Q_PROPERTY(bool plainText READ plainText WRITE setPlainText NOTIFY plainTextChanged)
     Q_PROPERTY(bool blocked READ blocked WRITE setBlocked)
     Q_PROPERTY(double inputRevision READ inputRevision WRITE setInputRevision)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
@@ -24,6 +28,14 @@ public:
     void setTarget(QQuickTextInput* target);
     bool escaped() const { return m_escaped; }
     void setEscaped(bool value) { if (m_escaped != value) { m_escaped = value; invalidateScope(); } }
+    bool plainText() const { return m_plainText; }
+    void setPlainText(bool value) {
+        if (m_plainText != value) {
+            m_plainText = value;
+            invalidateScope();
+            emit plainTextChanged();
+        }
+    }
     bool blocked() const { return m_blocked; }
     void setBlocked(bool value) { if (m_blocked != value) { m_blocked = value; invalidateScope(); } }
     double inputRevision() const { return m_inputRevision; }
@@ -34,6 +46,7 @@ public:
     Q_INVOKABLE void paste(bool primary = false);
 Q_SIGNALS:
     void targetChanged();
+    void plainTextChanged();
     void busyChanged();
     void readFailed(const QString& errorCode);
     void adjusted(bool truncated);
@@ -45,6 +58,7 @@ private:
     bool m_busy = false;
     QPointer<QQuickTextInput> m_target;
     bool m_escaped = false;
+    bool m_plainText = false;
     bool m_blocked = false;
     double m_inputRevision = 0;
     quint64 m_scopeEpoch = 0;

@@ -9,9 +9,19 @@
 //! `location_text`) stay in `model.rs`: `child_uri` is the shared child-URI rule the
 //! restore path already depends on there, and moving it would have touched every call
 //! site in the same change as the bridge.
-use hics_fm_core::{EntryId, Uri};
+use hics_fm_core::{EntryId, Uri, UriError, UriScheme};
 use hics_fm_vfs::DirEntry;
 use std::collections::BTreeMap;
+
+/// Local-only consumers must reject archive URIs instead of treating the
+/// empty `local_bytes()` projection as a path. The Uri contract itself keeps
+/// archive addresses for the VFS registry; this guard belongs to local callers.
+pub(crate) fn local_uri_bytes(uri: &Uri) -> Result<&[u8], UriError> {
+    if uri.scheme() != UriScheme::File {
+        return Err(UriError::NotLocal);
+    }
+    uri.try_local_bytes().ok_or(UriError::NotLocal)
+}
 
 /// A cache/navigation key, not a filesystem canonicalization or symlink resolution.
 pub(crate) fn canonical_location_uri(text: &str) -> Result<Uri, hics_fm_core::UriError> {
@@ -20,7 +30,7 @@ pub(crate) fn canonical_location_uri(text: &str) -> Result<Uri, hics_fm_core::Ur
     } else {
         Uri::from_absolute_bytes(text.as_bytes())?
     };
-    let mut bytes = parsed.local_bytes();
+    let mut bytes = local_uri_bytes(&parsed)?;
     if bytes.split(|b| *b == b'/').any(|part| part == b"." || part == b"..") {
         return Err(hics_fm_core::UriError::Invalid);
     }
