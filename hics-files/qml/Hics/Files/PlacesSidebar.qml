@@ -48,6 +48,7 @@ Rectangle {
     signal storageRequested()
     signal recentRequested()
     signal navigateRequested(string uri)
+    signal newTabRequested(string uri)
     readonly property alias navigationItem: destinations
     function focusSidebar() { if (destinations.currentIndex < 0 && rows.count) destinations.currentIndex = 0; destinations.forceActiveFocus(Qt.ShortcutFocusReason) }
     readonly property bool editorOpen: editor.visible
@@ -372,6 +373,11 @@ Rectangle {
                     //: %1 identifies the unavailable item for assistive technology.
                     Accessible.name: destination.model.available ? text : qsTr("%1, unavailable").arg(Format.displayName(text))
                     onClicked: { destinations.currentIndex = destination.index; destinations.forceActiveFocus(); sidebar.choose(destination.record) }
+                    TapHandler {
+                        acceptedButtons: Qt.MiddleButton
+                        enabled: destination.model.available && !sidebar.places.busy && !sidebar.reorderActive
+                        onTapped: sidebar.newTabRequested(destination.model.uri)
+                    }
                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: { destinations.currentIndex = destination.index; sidebar.contextRow = destination.record; placeMenu.popup(button) } }
                     Rectangle { anchors.fill: parent; color: "transparent"; radius: Theme.radiusLarge; border.width: (destinations.activeFocus && destinations.currentIndex === destination.index) || (sidebar.dropId.length && sidebar.dropId === destination.model.bookmarkId) ? Theme.focusStrokeWidth : 0; border.color: Theme.primary }
                 }

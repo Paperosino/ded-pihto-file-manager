@@ -371,6 +371,20 @@ void watch_shutdown(QQmlApplicationEngine& engine, qint32 fd) {
 }
 
 void load_ui(QQmlApplicationEngine& engine) {
+    // REQ-UX-023/REQ-UX-025: X11 (including XWayland's xcb platform) is not a
+    // supported product platform. The launcher refuses it before QPA selection;
+    // this post-construction guard covers direct load_ui callers.
+    const QString platform = QGuiApplication::platformName();
+    if (platform.compare(QLatin1String("xcb"), Qt::CaseInsensitive) == 0
+        || platform.compare(QLatin1String("x11"), Qt::CaseInsensitive) == 0) {
+        std::fprintf(stderr, "hics-fm: X11 is not supported (platform '%s'); use Wayland\n",
+                     platform.toUtf8().constData());
+        // exit() before exec() has no running event loop to stop; defer it so
+        // both the normal and smoke event loops return the refusal status.
+        QMetaObject::invokeMethod(QCoreApplication::instance(), [] { QCoreApplication::exit(1); },
+                                  Qt::QueuedConnection);
+        return;
+    }
     // REQ-I18N-024: the layout direction follows the application locale (Qt's default),
     // and the probe can force right-to-left so mirroring is testable on any machine.
     if (qEnvironmentVariableIntValue("HICS_FM_FORCE_RTL") == 1)

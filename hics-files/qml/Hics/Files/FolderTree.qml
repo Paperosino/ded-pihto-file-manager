@@ -23,6 +23,7 @@ ListView {
     property string notice: ""
     signal listingNeeded(string uri)
     signal activationRequested(string uri, string name)
+    signal newTabUriRequested(string uri)
     signal previewRequested(string uri, string name, bool directory)
     signal interacted()
     signal contextMenuRequested(int index, real sceneX, real sceneY)
@@ -355,6 +356,14 @@ ListView {
                 if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
                 const position = treeRow.mapToItem(null, point.position.x, point.position.y)
                 treeView.requestContext(treeRow.index, position.x, position.y)
+            }
+        }
+        TapHandler {
+            enabled: treeView.interactionEnabled
+            acceptedButtons: Qt.MiddleButton
+            onTapped: {
+                if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
+                if (treeRow.modelData.directory) treeView.newTabUriRequested(treeRow.modelData.uri)
             }
         }
         HoverHandler { id: rowHover }

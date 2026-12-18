@@ -65,6 +65,11 @@ ApplicationWindow {
             }
         }
     }
+    function openPlaceInNewTab(uri) {
+        if (!uri || !uri.length || folder.busy) return
+        if (placesDrawer.visible) placesDrawer.close()
+        openNewTab(uri)
+    }
     onNarrowPlacesChanged: if (!narrowPlaces) placesDrawer.close()
     PlacesModel { id: placesModel; objectName: "placesModel"; Component.onCompleted: initialize() }
     Drawer {
@@ -102,6 +107,7 @@ ApplicationWindow {
             currentLocation: window.activeFileView.activeLocation
             returnFocusItem: window.activeFileView
             onNavigateRequested: uri => window.navigatePlace(uri)
+            onNewTabRequested: uri => window.openPlaceInNewTab(uri)
         }
     }
     property bool secondaryCreated: false
@@ -610,7 +616,10 @@ ApplicationWindow {
                     return
                 }
             }
-            if (!fileClipboardReader.read()) {
+            if (!fileClipboardReader.read() && window.pasteView) {
+                // A synchronous failed() already cleared pasteView and showed the
+                // specific reason (for example no Wayland display or missing focus);
+                // only an unannounced refusal such as a busy channel needs this fallback.
                 window.cancelPasteRead()
                 trashErrorBanner.show(qsTr("Could not read the clipboard. Try again."))
             }
@@ -1019,7 +1028,9 @@ ApplicationWindow {
                         // REQ-I18N-026: isolate the path so its segments stay in LTR order.
                         anchors.fill: parent
                         opacity: pathBar.editing ? 1 : 0
-                        activeFocusOnPress: pathBar.editing
+                        // Middle-button PRIMARY paste must focus and enter editing from
+                        // the crumb state; left clicks stay on the overlay MouseArea.
+                        activeFocusOnPress: true
                         text: folder.location
                         color: Theme.mOnSurface
                         selectionColor: Theme.primaryContainer
@@ -1692,6 +1703,7 @@ ApplicationWindow {
             currentLocation: window.activeFileView.activeLocation
             returnFocusItem: window.activeFileView
             onNavigateRequested: uri => window.navigatePlace(uri)
+            onNewTabRequested: uri => window.openPlaceInNewTab(uri)
         }
         FileView {
             paneActive: !window.secondaryActive
@@ -2356,6 +2368,9 @@ ApplicationWindow {
                 const uri = model.rowUri(row)
                 if (uri.length) window.openNewTab(uri)
             }
+        }
+        function onNewTabUriRequested(uri) {
+            if (uri && uri.length) window.openNewTab(uri)
         }
     }
     Shortcut { sequence: "Ctrl+Z"; autoRepeat: false; enabled: batchRenameModel.canUndo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: batchUndoBar.undo() }

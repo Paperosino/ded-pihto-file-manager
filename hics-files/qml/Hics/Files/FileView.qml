@@ -1109,6 +1109,9 @@ FocusScope {
     signal modeReady()
     signal activationRequested(int row)
     signal newTabRequested(int row)
+    // View-specific middle click routes by URI so a mixed column never resolves
+    // the click against another column's active model. It never pastes PRIMARY.
+    signal newTabUriRequested(string uri)
     function newTab(row) {
         if (row >= 0 && row < activeDirectoryModel.count) newTabRequested(row)
     }
@@ -2150,6 +2153,7 @@ FocusScope {
             currentIndex: root.currentIndex
             onCurrentIndexChanged: root.currentIndex = currentIndex
             onActivationRequested: row => root.activationRequested(row)
+            onNewTabUriRequested: uri => root.newTabUriRequested(uri)
             onQuickViewRequested: row => root.quickViewRequested(row)
             onPropertiesRequested: row => root.propertiesRequested(row)
             onContextMenuRequested: (row, sceneX, sceneY) => {
@@ -2178,6 +2182,7 @@ FocusScope {
             renameEditingUri: root.inlineRenameUri
             onCurrentIndexChanged: root.currentIndex = currentIndex
             onActivationRequested: row => root.activationRequested(row)
+            onNewTabUriRequested: uri => root.newTabUriRequested(uri)
             onContextOpenRequested: (row, ask) => root.contextOpenRequested(row, ask)
             onQuickViewRequested: row => root.quickViewRequested(row)
             onPropertiesRequested: row => root.propertiesRequested(row)
@@ -2199,6 +2204,7 @@ FocusScope {
             renameEditingUri: root.inlineRenameUri
             directoryModel: root.directoryModel
             onActivationRequested: (uri, name) => root.treeActivationRequested(uri, name)
+            onNewTabUriRequested: uri => root.newTabUriRequested(uri)
             onPreviewRequested: (uri, name, directory) => root.treeQuickViewRequested(uri, name, directory)
             onContextMenuRequested: (index, sceneX, sceneY) => root.showTreeContext(index, sceneX, sceneY)
             onInteracted: root.activated()

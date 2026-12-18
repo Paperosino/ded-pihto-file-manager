@@ -81,6 +81,7 @@ FocusScope {
     property bool allowPaste: false
     signal emptyAction(var owner, string action)
     signal activationRequested(int row)
+    signal newTabUriRequested(string uri)
     signal contextOpenRequested(int row, bool ask)
     signal quickViewRequested(int row)
     signal propertiesRequested(int row)
@@ -1005,6 +1006,14 @@ FocusScope {
                                         else { card.setCursor(row.index); columns.currentIndex = row.index; card.folderModel.moveSelectionCursor(row.index) }
                                         const position = row.mapToItem(null, row.width / 2, row.height / 2)
                                         columns.contextMenuRequested(row.index, position.x, position.y)
+                                    }
+                                }
+                                TapHandler {
+                                    acceptedButtons: Qt.MiddleButton
+                                    enabled: columns.interactionEnabled
+                                    onTapped: {
+                                        if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
+                                        if (row.isDirectory) columns.newTabUriRequested(row.entryUri)
                                     }
                                 }
                             }

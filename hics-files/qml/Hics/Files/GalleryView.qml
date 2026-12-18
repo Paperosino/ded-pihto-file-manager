@@ -85,6 +85,7 @@ FocusScope {
     readonly property bool imageReady: preview.kind === "image" && picture.status === Image.Ready && !imageFailed
     signal interacted()
     signal activationRequested(int row)
+    signal newTabUriRequested(string uri)
     signal quickViewRequested(int row)
     signal propertiesRequested(int row)
     signal contextMenuRequested(int row, real sceneX, real sceneY)
@@ -484,6 +485,15 @@ FocusScope {
                         gallery.choose(card.index, (point.modifiers & Qt.ControlModifier ? 1 : 0) | (point.modifiers & Qt.ShiftModifier ? 2 : 0))
                 }
                 onDoubleTapped: if (!point.modifiers) gallery.activationRequested(card.index)
+                }
+                TapHandler {
+                    enabled: gallery.interactionEnabled
+                    acceptedButtons: Qt.MiddleButton
+                    onTapped: {
+                        if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
+                        if (gallery.directoryModel.isDirectoryRow(card.index))
+                            gallery.newTabUriRequested(card.entryUri)
+                    }
                 }
                 TapHandler { enabled: gallery.interactionEnabled; acceptedButtons: Qt.RightButton; onTapped: { if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return; if (!card.isSelected) gallery.choose(card.index, 0); else { gallery.interacted(); gallery.currentIndex = card.index; gallery.directoryModel.moveSelectionCursor(card.index) } const p = card.mapToItem(null, point.position.x, point.position.y); gallery.contextMenuRequested(card.index, p.x, p.y) } }
                 Label { objectName: "cutVisualBadge"; z: 1; anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Theme.spaceS; visible: card.cutPending; text: qsTr("Cut", "state"); textFormat: Text.PlainText; color: Theme.mOnSurface; font.pixelSize: Theme.fontSmall; background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall } }
