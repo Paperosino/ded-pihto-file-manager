@@ -23,6 +23,8 @@ tar = { version = "=0.4.46", default-features = false }
 [dev-dependencies]
 tempfile.workspace = true
 zip = { version = "=2.4.2", default-features = false, features = ["deflate"] }
+hics-fm-ops.workspace = true
+hics-fm-backend-local.workspace = true
 
 [lints]
 workspace = true
