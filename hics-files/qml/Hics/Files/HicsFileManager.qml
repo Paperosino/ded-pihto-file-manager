@@ -2348,6 +2348,13 @@ ApplicationWindow {
         function onSearchEverywhere(query) { searchDialog.everywhere = true; searchDialog.showFor(window.activeFileView, query) }
         function onBatchUndoRequested() { batchUndoBar.undo() }
         function onBatchRenameRequested(sources, owner) { batchRenameDialog.showFor(sources, owner) }
+        function onNewTabRequested(row) {
+            const model = window.activeFileView.activeDirectoryModel
+            if (model && model.isDirectoryRow(row)) {
+                const uri = model.rowUri(row)
+                if (uri.length) window.openNewTab(uri)
+            }
+        }
     }
     Shortcut { sequence: "Ctrl+Z"; autoRepeat: false; enabled: batchRenameModel.canUndo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: batchUndoBar.undo() }
     Shortcut { sequence: "Ctrl+Shift+Z"; autoRepeat: false; enabled: batchRenameModel.canRedo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: batchUndoBar.redo() }

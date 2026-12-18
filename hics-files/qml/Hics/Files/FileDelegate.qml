@@ -367,6 +367,11 @@ Rectangle {
         onPressedChanged: if (pressed) row.controller.cancelPendingOpen()
         onTapped: {
             if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
+            if (point.modifiers & Qt.ControlModifier) {
+                row.controller.cancelPendingOpen()
+                row.controller.newTab(row.index)
+                return
+            }
             row.controller.clearTypeAhead()
             row.controller.forceActiveFocus()
             row.controller.currentIndex = row.index
@@ -386,6 +391,11 @@ Rectangle {
             if (!(point.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier)))
                 row.controller.activate(row.index)
         }
+    }
+    TapHandler {
+        enabled: !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuShowing
+        acceptedButtons: Qt.MiddleButton
+        onTapped: row.controller.newTab(row.index)
     }
     TapHandler {
         enabled: !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuShowing

@@ -1108,6 +1108,10 @@ FocusScope {
     property int viewGeneration: 0
     signal modeReady()
     signal activationRequested(int row)
+    signal newTabRequested(int row)
+    function newTab(row) {
+        if (row >= 0 && row < activeDirectoryModel.count) newTabRequested(row)
+    }
     signal treeActivationRequested(string uri, string name)
     signal treeQuickViewRequested(string uri, string name, bool directory)
     // A mode binding can update before Loader has replaced its previous component.
