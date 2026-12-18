@@ -124,6 +124,17 @@ fn run_gui(runtime: &tokio::runtime::Runtime) -> Result<i32, Box<dyn Error>> {
     // desktop OpenGL profile before the first window creates a context.
     hics_fm_qt::prepare_blob_probe_graphics();
     let _ = hics_fm_qt::byte_order();
+    // REQ-UX-023: the supported GUI platform is Wayland. A headless/offscreen QPA is
+    // allowed for controlled probes, but an X11 QPA and an X11-only session are refused.
+    if let Ok(platform) = std::env::var("QT_QPA_PLATFORM") {
+        if platform.split(':').any(|part| part == "xcb" || part.starts_with("xcb-")) {
+            eprintln!("HICS Files requires Wayland; the X11 QPA is not supported");
+            return Err("X11 platform is not supported".into());
+        }
+    } else if std::env::var_os("WAYLAND_DISPLAY").is_none() {
+        eprintln!("HICS Files requires a Wayland session");
+        return Err("Wayland session required".into());
+    }
     let mut app = QGuiApplication::new();
     let mut engine = QQmlApplicationEngine::new();
     let status;
