@@ -1,0 +1,54 @@
+# REQ-SEL-001 parity audit (draft, 2026-12-18)
+
+Source: docs/spec/13-interaction.md §3.7. ActionRegistry has 34 commands; §3.7 has 42 rows.
+This draft maps routes, not claims. A row is PASS only after real pointer and keyboard checks.
+
+| # | Action | Mouse route | Keyboard route | Registry/shortcut evidence | Gap |
+|---|---|---|---|---|---|
+| 1 | Select one | click | arrows/Home/End | SelectionController; existing probes | — |
+| 2 | Add to selection | Ctrl+click | Ctrl+Space | SelectionController | — |
+| 3 | Select range | Shift+click | Shift+arrows/PgUp/PgDn | SelectionController | — |
+| 4 | Add range | Ctrl+Shift+click | Ctrl+Shift+arrows | SelectionController | — |
+| 5 | Select all | menu | Ctrl+A | registry `all` | — |
+| 6 | Invert | menu | Ctrl+Shift+A | registry `invert` | — |
+| 7 | Select by pattern | menu | Ctrl+Shift+S | registry `pattern` | — |
+| 8 | Clear | background click | Ctrl+Shift+Space | registry `clear` | — |
+| 9 | Open | double click | Enter | FileView activationRequested | registry has no `open` |
+| 10 | Open in new tab | middle/Ctrl+click menu | Ctrl+Enter | not located | gap |
+| 11 | Open in new window | Ctrl+middle | Ctrl+Shift+Enter | not located | gap |
+| 12 | Open in other pane | menu/DnD | Ctrl+Shift+Enter (split) | split exists; route unverified | gap |
+| 13 | Quick view | Space | Space | FileView quickViewRequested | registry has no `quickView` |
+| 14 | Rename | slow click/F2 | F2 | registry `rename` | — |
+| 15 | Batch rename | menu | Ctrl+Shift+R | FileView beginRename multi | shortcut/registry not located |
+| 16 | Trash | menu Delete | Delete | FileView requestTrash | registry has no `trash` |
+| 17 | Delete permanently | menu Shift+Delete | Shift+Delete | FileView permanentDeleteRequested | registry has no `deletePermanent` |
+| 18 | Copy | menu/Ctrl+C | Ctrl+C | registry `copy` | — |
+| 19 | Cut | menu/Ctrl+X | Ctrl+X | registry `cut` | — |
+| 20 | Paste | background menu | Ctrl+V | registry `paste` | — |
+| 21 | Paste into folder | folder menu | Ctrl+Shift+V | FileView pasteIntoRequested | registry/shortcut not located |
+| 22 | Create folder | menu | Ctrl+Shift+N | registry `newFolder` | — |
+| 23 | Create file | menu | Ctrl+Shift+M | registry `newFile` | — |
+| 24 | Properties | context menu last | Alt+Enter | registry `properties` | — |
+| 25 | Show in terminal | context menu | Shift+F4 | not located | gap |
+| 26 | Open with | submenu | Ctrl+Shift+O | activateUri(..., ask) used only context | shortcut not located |
+| 27 | Copy path | submenu | Ctrl+Shift+C | registry `copyPath` | — |
+| 28 | Copy name | submenu | Ctrl+Alt+C | registry `copyName` | — |
+| 29 | Rename bookmark/tag | slow click in panel | F2 in panel | panel edit route unverified | gap/needs probe |
+| 30 | Refresh | F5/button | F5, Ctrl+R | registry `refresh`; window keys | — |
+| 31 | Back/forward | buttons | Alt+Left/Right | registry `back`/`forward` | — |
+| 32 | Up | crumbs/.. | Alt+Up/Backspace | registry `up` | — |
+| 33 | Zoom | Ctrl+wheel | Ctrl+=/Ctrl+-/Ctrl+0 | registry zoom* | — |
+| 34 | Change view | menu/toolbar | Ctrl+1..4 | registry icons/list/columns/tree/gallery | — |
+| 35 | Toggle panel | button | F9/F10 | not located in ActionRegistry | gap/needs shortcut verification |
+| 36 | Switch panel | click | F6 | not located in ActionRegistry | gap/needs shortcut verification |
+| 37 | Filter | field | Ctrl+F | registry `filter` | — |
+| 38 | Global search | icon | Ctrl+Shift+F | registry `search` | — |
+| 39 | Command palette | — | Ctrl+Shift+P, Ctrl+K | CommandPalette | — |
+| 40 | Context menu | right click | Menu/Shift+F10 | FileView context menu | registry has no context command |
+| 41 | Scroll | wheel/bar | arrows/PgUp/PgDn/Home/End | ListView/ScrollView | — |
+| 42 | Undo | undo bar | Ctrl+Z | batchUndoBar/Ctrl+Z | copy-batch Undo absent |
+| 43 | Redo | — | Ctrl+Shift+Z | not implemented | gap |
+
+Status remains partial: 9-12,15,17,21,25-26,29,35-36,40,43 require real mouse+keyboard
+scenarios and, for terminal/new-tab/new-window/redo, new product routes. ActionRegistry
+is not the only keyboard channel, so this table is not a status claim.
