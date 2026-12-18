@@ -1353,9 +1353,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         assert len(records) == expected, (len(records), expected)
         if environment.get("HICS_FM_SMOKE_COPY_JOB") == "1":
             expected_batches = 1 + int(environment.get("HICS_FM_SMOKE_COPY_RENAME") == "1")
-            assert len(batch_records) == expected_batches, (len(batch_records), expected_batches)
+            fixture_check(len(batch_records), '==', expected_batches, invariant="copy.batch count")
         else:
-            assert not batch_records, "copy batch without a copy job"
+            fixture_check(not batch_records, invariant="copy batch without a copy job")
         print("PASS: actual GUI mutations persisted begin/step/terminal records with identities")
     if environment.get("HICS_FM_SMOKE_COPY_JOB") == "1":
         copy_target = home / folder_name
