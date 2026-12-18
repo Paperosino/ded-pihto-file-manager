@@ -4,14 +4,12 @@ use hics_fm_core::Uri;
 use hics_fm_ops::{JournalError, Limits, Mutation, OperationEngine, OperationError, Receipt};
 use hics_fm_vfs::OpContext;
 use std::{path::PathBuf, sync::Arc, time::Duration};
-fn operation_providers() -> Result<
-    (
-        Arc<dyn hics_fm_vfs::VfsBackend>,
-        Arc<hics_fm_vfs::BackendRegistry>,
-        Arc<dyn hics_fm_vfs::StreamDestination>,
-    ),
-    hics_fm_vfs::VfsError,
-> {
+type OperationProviders = (
+    Arc<dyn hics_fm_vfs::VfsBackend>,
+    Arc<hics_fm_vfs::BackendRegistry>,
+    Arc<dyn hics_fm_vfs::StreamDestination>,
+);
+fn operation_providers() -> Result<OperationProviders, hics_fm_vfs::VfsError> {
     let mut registry = hics_fm_vfs::BackendRegistry::default();
     let local: Arc<dyn hics_fm_vfs::VfsBackend> = Arc::new(LocalBackend);
     let stream: Arc<dyn hics_fm_vfs::StreamDestination> = Arc::new(LocalBackend);

@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Git exports GIT_DIR for hooks. Pin the absolute worktree root before moving
+# into hics-files so every git call resolves the same repository in linked worktrees.
+export GIT_WORK_TREE="$PWD"
 cd "$(dirname "$0")/.."
 python3 -B ../scripts/team_monitor.py
 cargo fmt --all -- --check

@@ -228,7 +228,7 @@ impl Uri {
         Self::parse_file(&format!("file://{decoded_disk}"))?;
         for (index, part) in parts.iter().skip(1).enumerate() {
             let chain = index + 1 < depth;
-            Self::validate_archive_component(*part, !chain)?;
+            Self::validate_archive_component(part, !chain)?;
         }
         let path = decode_archive_path(tail)?;
         Ok(Self(Arc::new(UriData { encoded: input.into(), target: Target::Archive(path) })))
