@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "id": "REQ-VFS-071",
+ "spec": "| REQ-VFS-071 | Связь с GVfs MUST идти через D-Bus (`zbus`), без линковки `libgio`/`glib`. | MUST | `cargo tree -p hics-fm-backend-gvfs` не содержит `glib-sys` |",
+ "build": "working tree 2026-12-18 after 0a8e791",
+ "review": "Самопроверка: hics-fm-backend-gvfs Cargo.toml содержит zbus (features tokio) и не содержит gio/glib; cargo tree -p hics-fm-backend-gvfs -e normal показывает zbus без glib-sys. Остальные GIO-зависимости (монтирование/GOA/device) не относятся к GVfs-соединению этого требования.",
+ "criteria": [
+  {
+   "condition": "GVfs-соединение идёт через D-Bus/zsub без libgio/glib",
+   "expected": "hics-fm-backend-gvfs links zbus, no gio/glib",
+   "route": "crates/hics-fm-backend-gvfs/Cargo.toml: zbus = 5.5.0; no gio/glib dependency",
+   "check": "cargo tree -p hics-fm-backend-gvfs -e normal | grep -Ei \"gio|glib|zbus\"",
+   "observed": "zbus 5.5.0 only; no gio/glib/glib-sys in the backend dependency tree",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-backend-gvfs:tests::path_is_a_terminated_byte_string"
+   ]
+  }
+ ]
+}

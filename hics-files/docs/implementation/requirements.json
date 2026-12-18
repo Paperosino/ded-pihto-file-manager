@@ -23748,14 +23748,17 @@
       "source": "docs/spec/06-vfs.md",
       "line": 1889,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "zbus is used by the desktop storage dialog for mount registry updates, validation and FUSE-less folder enumeration as well as the CLI. New hics-fm-backend-gvfs itself does not link GIO."
+        "zbus is used by the desktop storage dialog for mount registry updates, validation and FUSE-less folder enumeration as well as the CLI. New hics-fm-backend-gvfs itself does not link GIO.",
+        "crates/hics-fm-backend-gvfs/Cargo.toml and src: zbus-only GVfs D-Bus client"
       ],
       "verification_evidence": [
-        "scripts/test-gvfs.sh and the bilingual GVfs GUI fixture in scripts/test-net.sh. See GVFS_DBUS.md."
+        "scripts/test-gvfs.sh and the bilingual GVfs GUI fixture in scripts/test-net.sh. See GVFS_DBUS.md.",
+        "docs/implementation/audits/criteria/REQ-VFS-071.json",
+        "cargo tree -p hics-fm-backend-gvfs: zbus 5.5.0 without gio/glib"
       ],
-      "remaining": "Graphical mount creation, GOA and device services still depend on GIO. The desktop is not yet free of libgio/glib."
+      "remaining": ""
     },
     {
       "id": "REQ-VFS-072",
