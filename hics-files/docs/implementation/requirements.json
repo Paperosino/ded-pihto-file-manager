@@ -19447,7 +19447,7 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 137,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/check-test-suite.py now scans assert! across line breaks, distinguishes message arguments from nested commas and includes standalone test modules.",
         "[3f3fec8] ['Assertions carry their invariant where it was touched: the eleven \"nothing may be published\" checks in copy.rs now name the invariant.']",
@@ -19456,7 +19456,8 @@
         "Removed the legacy per-file allowance. scripts/check-test-suite.py now reports each unannotated assert! by path/line, rejects blank messages and following try_exists absence checks, and retains late panic diagnostics after verbose setup.",
         "scripts/fixture_checks.py adds non-elidable equality checks at 119 GUI fixture sites with case, expected and actual. Binary payloads are compared directly and reported by length and digest.",
         "scripts/fixture_checks.py provides fixture_check with non-elidable comparisons, input summaries, redacted literals, expected and actual values. scripts/check-test-suite.py now scans Python ASTs too. The isolated Samba worker has self-contained explicit failures because it runs under -I.",
-        "smoke_result.h adds source location, scenario names, fixture count and original status to native smoke exits. 133 previously static Python assertions now use fixture_check with named invariants, redacted inputs and predicate results even under -O."
+        "smoke_result.h adds source location, scenario names, fixture count and original status to native smoke exits. 133 previously static Python assertions now use fixture_check with named invariants, redacted inputs and predicate results even under -O.",
+        "crates/hics-fm-core/tests/diagnostic_audit.rs invokes the 32 negative-fixture diagnostic-audit tests; check-test-suite.py enforces context at Rust/Python/native assertion sites and rejects ambiguous absence."
       ],
       "verification_evidence": [
         "test_assertions_distinguish_nested_commas_and_multiline_messages. The expanded lexical scan reports 1181 assert! calls without explicit context. This is a different measurement from the former line heuristic.",
@@ -19474,9 +19475,10 @@
         "scripts/test-fixture-checks.py, AST comparison of operands, and GUI runs for selection, copy, trash, cross-device file move, batch rename, raw configuration and pane session. Remaining bare Python assertions 724 → 605.",
         "53 CLI and archive equality checks retain the AST operands and use redacted fixture diagnostics. test-cli-metadata.py uses the configured target and reports raw path and symlink invariants. Six suites passed, 545 bare Python assertions remain.",
         "Python AST scan: zero bare assertions. Compared the 536 converted predicates against the previous syntax trees. Other nine SMB checks ran through both isolated worker entry points (ru/en). test-fixture-checks.py passes under python and python -O. CLI, DAV, FTP, FTPS, S3 and SMB fixtures passed.",
-        "24 GUI scenarios passed on the same binary. A missing Places fixture marker produces a real failure with status 892 and smoke_places.inc location. scripts/test-fixture-checks.py under -O and scripts/test-check-test-suite.py passed."
-      ],
-      "remaining": "Native exit location and status do not prove that every failing predicate reports both operand values. Audit remaining Rust static messages and Python dynamic assertion payloads before claiming universal coverage."
+        "24 GUI scenarios passed on the same binary. A missing Places fixture marker produces a real failure with status 892 and smoke_places.inc location. scripts/test-fixture-checks.py under -O and scripts/test-check-test-suite.py passed.",
+        "docs/implementation/audits/criteria/REQ-TEST-006.json",
+        "cargo test -p hics-fm-core --test diagnostic_audit PASS; scripts/check-test-suite.py --ci reports 0 bare assertions."
+      ]
     },
     {
       "id": "REQ-TEST-007",

@@ -1,0 +1,118 @@
+{
+  "id": "REQ-TEST-006",
+  "schema": 2,
+  "sources": "416b28cbf455de6a56e1d60ca8a32f7351541eda64e8eb478b63b1a13e4b0078",
+  "requirement": "fd86725bf0cb20d027ad46d64ef9648240774cfcceff02ce8f862486bb833614",
+  "matrix": "a452400d6880a0725b212917e581588201b08eef49ecbbb5e81dd21e9414c761",
+  "spec": "ebf28a684db34fba95768ab7df01c84577fb42301626248ec5b5930d2907cf42",
+  "status": "PASS",
+  "mode": "development",
+  "base": "b31e3fc59346a81139b77a14aa9c055196c31662",
+  "binary": "575f926fd9d9324f1ffa5a1dacf5ca5b08dcc7639cffade89309d7d7c2074e09",
+  "cli": "ff1cac6262847d2c892732558004eec071b9d09279768422799ef06bb41f5b2f",
+  "environment": "cabe4b39da155bd577861563fa9d1f84ce374dbe9784b3265e8774e40a48372a",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0d753a59d180dec919763a204d2f97a0e6e8e2211122b7634a1f209fb8c510c2"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "86c7ee9fc1df574647ace698ce8076baa4f5258b6b6230b123feb39a0d915596",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7586909e889738ae894fb07abb03b4828c5ebdbfa90e51bb051dd216cd266c16",
+      "cacheKey": "ca6a7f23e28f792b1f2038b538b3337bb6aaa6207332ecf0a301c6eeb0125c8a",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3458c1405078beb27b935a23c6c9f81a39f3f2ffd6cd61ff89993759090339b3",
+      "cacheKey": "7cab2cb1ac120046b29890f813a321d9be7820fd97640a4b31f2ee4af268d1d8",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5687919d3b013b7f203348b74131dc4a30631a90f0a8b2507ce22cdeb48742ec",
+      "cacheKey": "ca4acd2a83a0c80141f032cb8969dad760737a304d261b107d76c612d6d1d63a",
+      "reused": false
+    },
+    "rust:hics-fm-core:diagnostic_audit_negative_fixtures_pass": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "259a5505997bd188642d17973fae4664adb89fc786596782fa682e6528cded4f",
+      "cacheKey": "a2f75ba6f12a1824ad9b856abf8f69eb5663460d6c39014325a3caac6e56a190",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a03c5e750ce9da51e2294ca07a4f7a9f2195e197f6cae5cf56d723db4ce7e068",
+      "cacheKey": "a7bcbd16755c929203279e97044bdb9667362fee3ed81d85450ff499142aac4b",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "2768f258b0a571d7778de8ab0a0dcf9b0e9227d5141f5b92b7f333f72f1d3a4e",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "93d079c5c05cceadd357df06180f368a051694b1e246ed3f1b280adaeb8d418e",
+      "cacheKey": "f5d285e233a4542012853db6c2f5f72d33ba287e6f6c06e397a1ac2234797b5a",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "eb0243aef7f9069d6ce1f5ad183ca4feefc2a3bc0018e1d474dbc578506146cc",
+      "cacheKey": "7cca18097c31065ce61192bb133f8c308c8e34e0f526dfe2b94413ccbff08630",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fdf818442ad17a653c4f03b187aa26b3aa323fe5a56f1807a030ce247db3d6b0",
+      "cacheKey": "a9b3a1d9213e921863633d9fffd8d483cd4efd892aa1c0b79550a9b43a4cc988",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1191db5d196b8b6d990bcb26e78c3cb91b2f5d91423e533823574d8d4c410c29"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3ee4f533455d63daa3a076da5988656860fdee26d8204d844aa26dec22e6375c"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "670e406b1c1a9f06047061e55702ef2c0728c1d8b5b311a2e9a78badd75c830f"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "71ee77c7201847eabbc11f10efc9f955fc500cc09a0123ce275ccc0534104591"
+    }
+  },
+  "frames": {
+    "VIEWS": {
+      "path": "VIEWS/frames/1548442-5.png",
+      "png": "3f6a74930a9fed3e21f3d5f292be4d87bb85779d4d474ebe0198a8b91b744d04",
+      "observation": "Icon view: folder, file2.txt selected, file10.txt; 32 px icon-size tooltip, Russian labels readable, no overlap or clipping; 1 of 3 selected."
+    }
+  }
+}

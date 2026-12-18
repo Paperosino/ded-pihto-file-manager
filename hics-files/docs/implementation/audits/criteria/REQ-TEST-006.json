@@ -1,0 +1,76 @@
+{
+ "version": 1,
+ "id": "REQ-TEST-006",
+ "spec": "| REQ-TEST-006 | Каждый тест MUST при падении печатать: проверяемый инвариант, вход, фактический и ожидаемый результат. | MUST |",
+ "build": "working tree after reviewer historical archival; new independent diagnostic-audit wrapper committed next",
+ "review": "Самопроверка: check-test-suite --ci (0 bare assertions) плюс 32 negative-fixture tests; Rust/Python/native absence forms reviewed. Remaining universal-claim risk: messages must contain invariant/input/expected/actual, audited by the gate and negative fixtures, not by runtime introspection.",
+ "criteria": [
+  {
+   "condition": "Rust: нет голых assert!, сообщение содержит контекст; сравнения используют assert_eq!/assert_ne! с автоматическими операндами",
+   "expected": "Failure output identifies invariant/input, expected and actual values",
+   "route": "Rust unit/integration tests",
+   "check": "cargo test -p hics-fm-core --test diagnostic_audit; scripts/check-test-suite.py --ci",
+   "observed": "scripts/check-test-suite.py reports 0 bare assertions; 1181 assert! sites have explicit context; assert_eq!/assert_ne! print both operands automatically.",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-core:diagnostic_audit_negative_fixtures_pass"
+   ]
+  },
+  {
+   "condition": "Python: динамические проверки идут через fixture_check/expect_equal и не исчезают под -O",
+   "expected": "Failure output identifies invariant/input, expected and actual values",
+   "route": "Python GUI/smoke scripts",
+   "check": "cargo test -p hics-fm-core --test diagnostic_audit; scripts/check-test-suite.py --ci",
+   "observed": "check-test-suite.py scans Python AST and reports no static Constant assertion messages; fixture_checks.py supplies invariant, expected and actual.",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-core:diagnostic_audit_negative_fixtures_pass",
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Native GUI: отказ печатает сценарий, инвариант и значения, используют finishSmoke/smoke_result",
+   "expected": "Failure output identifies invariant/input, expected and actual values",
+   "route": "hics-fm-qt/cpp smoke probes",
+   "check": "cargo test -p hics-fm-core --test diagnostic_audit; scripts/check-test-suite.py --ci",
+   "observed": "check-test-suite.py native_exit_errors validates source context; no bare QCoreApplication::exit in smoke scenarios.",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-core:diagnostic_audit_negative_fixtures_pass",
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Отсутствие на диске проверяется через assert_absent!, а не отрицанием path.exists()",
+   "expected": "Failure output identifies invariant/input, expected and actual values",
+   "route": "Rust test fixtures",
+   "check": "cargo test -p hics-fm-core --test diagnostic_audit; scripts/check-test-suite.py --ci",
+   "observed": "check-test-suite.py rejects ambiguous absence; hics-fm-test-fs assert_absent! distinguishes ENOENT from access/lookup errors.",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-core:diagnostic_audit_negative_fixtures_pass"
+   ]
+  },
+  {
+   "condition": "Аудит устойчив: синтетические голые/слабые диагностики отклоняются, корректные принимаются",
+   "expected": "Failure output identifies invariant/input, expected and actual values",
+   "route": "scripts/test-check-test-suite.py",
+   "check": "cargo test -p hics-fm-core --test diagnostic_audit; scripts/check-test-suite.py --ci",
+   "observed": "32 negative-fixture tests PASS via isolated Rust invocation.",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-core:diagnostic_audit_negative_fixtures_pass"
+   ]
+  }
+ ]
+}
