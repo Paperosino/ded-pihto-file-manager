@@ -40,14 +40,16 @@
   },
   {
    "condition": "Единая Undo-запись на batch",
-   "expected": "One batch Undo record covers the grouped transfer",
-   "route": "OperationEngine per-file mutation records",
-   "check": "Inspect journal and Undo path",
-   "observed": "Each file operation has its own record; no single batch Undo record",
-   "reason": "Единая Undo-запись на batch не реализована.",
-   "verdict": "FAIL",
+   "expected": "One durable Undo record per completed copy batch, no repeated Undo, original sources kept",
+   "route": "OperationEngine::remember_copy_batch -> journal CopyBatch record -> CopyReportDialog Undo copy -> undo_copy_batch (identity-checked DeletePermanent per target)",
+   "check": "completed copy batch; journal last record is CopyBatch; CopyReportDialog canUndo; click Undo copy; engine deletes only recorded targets",
+   "observed": "CopyBatch record written by copy_job; CopyReportDialog Undo copy calls undo_copy_batch; copy_batch_undo test PASS; sources kept",
+   "reason": "",
+   "verdict": "PASS",
    "basis": "",
-   "probes": []
+   "probes": [
+    "rust:hics-fm-ops:engine::copy_batch_undo::tests::copy_batch_undo_deletes_only_observed_targets"
+   ]
   },
   {
    "condition": "Разделение группировки по семействам/ошибкам",

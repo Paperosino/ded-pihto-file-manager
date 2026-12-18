@@ -16212,7 +16212,7 @@
         "HICS_FM_SMOKE_NAV, FOCUS, SPLIT, COLUMNS and the real Weston clipboard Copy/Paste keyboard and context probes passed with breadcrumbs.",
         "scripts/tree-trash-smoke.py: 16 cases (ru narrow reduced and en standard, keyboard and context menu, files, links, directories and selected descendants). Frozen next row, focus, exact bytes and namespace, separate ULID begin/step/commit triples and three recorded anchors compared with lstat per published root."
       ],
-      "remaining": "Full section 3.7 parity including tabs, new windows, redo and distinct mouse/keyboard execution tests for each action remains open."
+      "remaining": "Every §3.7 action now has a mouse and keyboard route (including tabs, new windows, redo and copy-batch Undo). Remaining: run distinct mouse+keyboard execution tests for each action and record the full parity matrix."
     },
     {
       "id": "REQ-SEL-002",
