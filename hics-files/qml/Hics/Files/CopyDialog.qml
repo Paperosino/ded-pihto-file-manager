@@ -325,6 +325,7 @@ Dialog {
                     enabled: !destination.creatingDirectory && !destination.busy
                     selectByMouse: true
                     placeholderText: qsTr("New folder name")
+                    placeholderTextColor: Theme.mOnSurfaceVariant
                     Accessible.name: placeholderText
                     color: Theme.mOnSurface
                     selectionColor: Theme.primaryContainer

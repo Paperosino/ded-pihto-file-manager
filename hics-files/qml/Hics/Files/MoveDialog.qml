@@ -61,6 +61,7 @@ Dialog {
                 objectName: "moveDestinationInput"
                 Layout.fillWidth: true
                 placeholderText: qsTr("Destination folder")
+                placeholderTextColor: Theme.mOnSurfaceVariant
                 Accessible.name: qsTr("Destination folder")
                 selectByMouse: true
                 color: Theme.mOnSurface

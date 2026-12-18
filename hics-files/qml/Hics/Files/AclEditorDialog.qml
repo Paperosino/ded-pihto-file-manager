@@ -18,6 +18,8 @@ Dialog {
     property string newId: ""
     property string localError: ""
     property bool applying: false
+    readonly property bool shortForm: height < 540
+    readonly property int entryWidth: Math.min(280, Math.max(160, availableWidth - 380))
     property bool confirmRemove: false
     readonly property bool isDefault: kind === "default"
     readonly property bool defaultSupported: metadata.kind === 1
@@ -327,7 +329,7 @@ Dialog {
     }
 
     contentItem: ColumnLayout {
-        spacing: Theme.spaceM
+        spacing: editor.shortForm ? Theme.spaceXS : Theme.spaceM
 
         RowLayout {
             Layout.fillWidth: true
@@ -349,8 +351,11 @@ Dialog {
                 enabled: editor.defaultSupported
                 onClicked: editor.switchKind("default")
             }
-            Item { Layout.fillWidth: true }
             Label {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                horizontalAlignment: Text.AlignRight
+                wrapMode: Text.Wrap
                 visible: editor.isDefault
                 text: qsTr("Applies only to newly created items.")
                 color: Theme.mOnSurfaceVariant
@@ -402,7 +407,7 @@ Dialog {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.spaceS
-                    Label { Layout.preferredWidth: 280; text: qsTr("Entry"); color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontNormal }
+                    Label { Layout.preferredWidth: editor.entryWidth; text: qsTr("Entry"); color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontNormal }
                     Label {
                         Layout.preferredWidth: 44
                         text: qsTr("R")
@@ -436,7 +441,7 @@ Dialog {
                         verticalAlignment: Text.AlignVCenter
                         wrapMode: Text.Wrap
                     }
-                    Label { Layout.fillWidth: true; text: qsTr("Effective"); color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontNormal }
+                    Label { Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; text: qsTr("Effective"); color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontNormal }
                     Item { Layout.preferredWidth: Theme.rowHeights[2] }
                 }
                 Repeater {
@@ -448,14 +453,15 @@ Dialog {
                         readonly property bool named: modelData.tag === 2 || modelData.tag === 8
                         readonly property bool removable: named || modelData.tag === 16
                         Layout.fillWidth: true
-                        implicitHeight: Theme.rowHeights[3]
+                        implicitHeight: Math.max(Theme.rowHeights[3], entryLabel.implicitHeight)
                         color: modelData.tag === 16 ? Theme.surfaceContainer : "transparent"
                         radius: Theme.radiusSmall
                         RowLayout {
                             anchors.fill: parent
                             spacing: Theme.spaceS
                             Label {
-                                Layout.preferredWidth: 280
+                                id: entryLabel
+                                Layout.preferredWidth: editor.entryWidth
                                 text: editor.rowLabel(modelData)
                                 color: Theme.mOnSurface
                                 font.pixelSize: Theme.fontNormal
@@ -557,14 +563,14 @@ Dialog {
                 objectName: "aclAddUser"
                 text: qsTr("Add user")
                 symbol: "person_add"
-                compact: false
+                compact: editor.shortForm
                 onClicked: editor.addNamed(2)
             }
             ToolbarButton {
                 objectName: "aclAddGroup"
                 text: qsTr("Add group")
                 symbol: "group_add"
-                compact: false
+                compact: editor.shortForm
                 onClicked: editor.addNamed(8)
             }
             ToolbarButton {
@@ -573,7 +579,7 @@ Dialog {
                 text: qsTr("Remove default ACL")
                 symbol: "delete"
                 destructive: true
-                compact: false
+                compact: editor.shortForm
                 onClicked: editor.removeDefault()
             }
         }
