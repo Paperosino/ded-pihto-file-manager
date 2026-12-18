@@ -29,7 +29,7 @@ This draft maps routes, not claims. A row is PASS only after real pointer and ke
 | 22 | Create folder | menu | Ctrl+Shift+N | registry `newFolder` | — |
 | 23 | Create file | menu | Ctrl+Shift+M | registry `newFile` | — |
 | 24 | Properties | context menu last | Alt+Enter | registry `properties` | — |
-| 25 | Show in terminal | context menu | Shift+F4 | not located | gap |
+| 25 | Show in terminal | context menu | Shift+F4 | registry `showTerminal`, Shortcut, ShellBridge::showInTerminal | — |
 | 26 | Open with | submenu | Ctrl+Shift+O | registry `openWith` via contextOpenRequested | — |
 | 27 | Copy path | submenu | Ctrl+Shift+C | registry `copyPath` | — |
 | 28 | Copy name | submenu | Ctrl+Alt+C | registry `copyName` | — |

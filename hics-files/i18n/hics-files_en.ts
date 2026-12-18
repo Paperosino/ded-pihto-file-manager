@@ -1172,6 +1172,10 @@
             <translation>Open in other pane</translation>
         </message>
         <message>
+            <source>Show in terminal</source>
+            <translation>Show in terminal</translation>
+        </message>
+        <message>
             <source>Move to Trash</source>
             <translation>Move to Trash</translation>
         </message>

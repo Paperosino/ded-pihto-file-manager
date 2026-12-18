@@ -1185,6 +1185,10 @@
             <translation>Открыть в другой панели</translation>
         </message>
         <message>
+            <source>Show in terminal</source>
+            <translation>Показать в терминале</translation>
+        </message>
+        <message>
             <source>Move to Trash</source>
             <translation>Переместить в корзину</translation>
         </message>

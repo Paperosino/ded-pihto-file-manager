@@ -43,6 +43,15 @@ private:
     QList<bool> m_assertive;
 };
 
+/// Shell integration for explicit, user-requested terminal/window routes.
+class ShellBridge : public QObject {
+    Q_OBJECT
+public:
+    explicit ShellBridge(QObject* parent = nullptr) : QObject(parent) {}
+    Q_INVOKABLE bool showInTerminal(const QString& directory);
+    Q_INVOKABLE bool openNewWindow(const QString& uri);
+};
+
 /// One published row, as the accessibility bridge exposes it (probe reading only).
 struct SmokeProbeAccess {
     struct AccessibleRow { QString name; QString description; bool focused; bool selected; };

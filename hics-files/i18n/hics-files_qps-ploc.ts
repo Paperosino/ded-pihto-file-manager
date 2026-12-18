@@ -1185,6 +1185,10 @@
             <translation>Ĥíĉš Fíĺéš: Óṕéń íń óţĥéŕ ṕáńé······</translation>
         </message>
         <message>
+            <source>Show in terminal</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵ íń ţéŕmíńáĺ·····</translation>
+        </message>
+        <message>
             <source>Move to Trash</source>
             <translation>Ĥíĉš Fíĺéš: Móṽé ţó Ţŕášĥ····</translation>
         </message>

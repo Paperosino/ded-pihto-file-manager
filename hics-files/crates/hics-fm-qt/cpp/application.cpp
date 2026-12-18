@@ -52,6 +52,7 @@
 #include <QColor>
 #include <QDir>
 #include <QFileInfo>
+#include <QStandardPaths>
 #include <QFile>
 #include <QQmlContext>
 #include <QAccessible>
@@ -109,6 +110,44 @@ Q_IMPORT_PLUGIN(Hics_Files_plugin);
 #include <QQmlProperty>
 
 namespace hics {
+bool ShellBridge::showInTerminal(const QString& directory) {
+    const QUrl url(directory);
+    const QString path = url.isLocalFile() ? url.toLocalFile() : directory;
+    const QFileInfo info(path);
+    if (!info.exists() || !info.isDir()) return false;
+    struct Candidate { const char* program; const char* mode; };
+    const Candidate candidates[] = {
+        {"x-terminal-emulator", "working-directory"},
+        {"gnome-terminal", "working-directory"},
+        {"konsole", "workdir"},
+        {"xfce4-terminal", "working-directory"},
+        {"mate-terminal", "working-directory"},
+        {"tilix", "working-directory"},
+        {"alacritty", "working-directory"},
+        {"kitty", "directory"},
+        {"foot", "directory"},
+        {"wezterm", "wezterm"},
+        {"qterminal", "working-directory"},
+        {"lxterminal", "working-directory"},
+    };
+    for (const Candidate& candidate : candidates) {
+        const QString program = QStandardPaths::findExecutable(QString::fromLatin1(candidate.program));
+        if (program.isEmpty()) continue;
+        QStringList arguments;
+        if (QLatin1String(candidate.mode) == QLatin1String("workdir")) arguments << QStringLiteral("--workdir");
+        else if (QLatin1String(candidate.mode) == QLatin1String("directory")) arguments << QStringLiteral("--directory");
+        else if (QLatin1String(candidate.mode) == QLatin1String("wezterm")) arguments << QStringLiteral("start") << QStringLiteral("--cwd");
+        else arguments << QStringLiteral("--working-directory");
+        arguments << info.absoluteFilePath();
+        if (QProcess::startDetached(program, arguments)) return true;
+    }
+    return false;
+}
+bool ShellBridge::openNewWindow(const QString& uri) {
+    const QString executable = QCoreApplication::applicationFilePath();
+    return QProcess::startDetached(executable, uri.isEmpty() ? QStringList{} : QStringList{uri});
+}
+
 // Smoke-only observation of directory reads and direct child opens. Watch failure,
 // overflow and unexpected read errors must never count as a quiet directory.
 class DirectoryReadProbe final {
@@ -359,6 +398,7 @@ void load_ui(QQmlApplicationEngine& engine) {
     // live-region element the window declares, so publishing needs no native QML type and
     // the text stays in QML (spec 21 §3.6, REQ-A11Y-025/026). Registered before `load()`.
     engine.rootContext()->setContextProperty("extension", new AnnounceBridge(&engine));
+    engine.rootContext()->setContextProperty("shellBridge", new ShellBridge(&engine));
     // Locale-aware numbers and sizes for QML (REQ-I18N-011/012/013).
     auto* formatter = new FormatHelper(&engine);
     formatter->setDateLocale(dateLocale);
