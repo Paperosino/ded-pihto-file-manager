@@ -4306,6 +4306,11 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ṽéŕíƒýíńĝ ĉĥáńĝéš…······</translation>
         </message>
         <message>
+            <source>Redoing changes — %1%</source>
+            <extracomment>%1 is a percentage without the percent sign. %1 is a percentage without the percent sign.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕéđóíńĝ ĉĥáńĝéš — %1%·······</translation>
+        </message>
+        <message>
             <source>Undoing changes — %1%</source>
             <extracomment>%1 is a percentage without the percent sign.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Úńđóíńĝ ĉĥáńĝéš — %1%·······</translation>
@@ -4315,8 +4320,20 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Šţóṕṕíńĝ úńđó…····</translation>
         </message>
         <message>
+            <source>Changes undone.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥáńĝéš úńđóńé.·····</translation>
+        </message>
+        <message>
             <source>Stop undo</source>
             <translation>Ĥíĉš Fíĺéš: Šţóṕ úńđó···</translation>
+        </message>
+        <message>
+            <source>Stop redo</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóṕ ŕéđó···</translation>
+        </message>
+        <message>
+            <source>Redo all renames</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéđó áĺĺ ŕéńáméš·····</translation>
         </message>
         <message>
             <source>Dismiss</source>

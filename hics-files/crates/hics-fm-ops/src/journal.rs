@@ -575,6 +575,10 @@ impl Journal {
     pub fn latest_batch(path: &Path) -> Result<Option<OpId>, JournalError> {
         Self::open_snapshot(path, Limits::default())?.last_batch()
     }
+    /// Discover the latest committed undo group that can be redone.
+    pub fn latest_redo(path: &Path) -> Result<Option<OpId>, JournalError> {
+        Self::open_snapshot(path, Limits::default())?.last_redo()
+    }
 
     pub(crate) fn last_batch(&self) -> Result<Option<OpId>, JournalError> {
         let journal = self;
@@ -603,18 +607,53 @@ impl Journal {
             return Ok((rolled_back.is_empty()
                 && candidate.is_none_or(|id| id == event.op)
                 && matches!(event.kind, EventKind::Commit { warnings: None, .. })
-                && journal.batch_available(event.op)?)
+                && journal.batch_available(event.op)?
+                && journal.is_original_batch(event.op))
             .then_some(event.op));
         }
         Ok(None)
     }
 
+    pub(crate) fn is_original_batch(&self, id: OpId) -> bool {
+        self.events
+            .iter()
+            .any(|e| e.op == id && matches!(e.kind, EventKind::BatchBegin { undo_of: None, .. }))
+    }
+
+    pub(crate) fn last_redo(&self) -> Result<Option<OpId>, JournalError> {
+        let journal = self;
+        if journal.tail_offset.is_some() || journal.unresolved().next().is_some() {
+            return Ok(None);
+        }
+        let Some(last) = journal.events.last() else { return Ok(None) };
+        if !matches!(last.kind, EventKind::Commit { warnings: None, .. })
+            || last.ts < history_cutoff()?
+        {
+            return Ok(None);
+        }
+        let op = last.op;
+        let Some(parent) = journal.events.iter().find_map(|e| match &e.kind {
+            EventKind::BatchBegin { undo_of: Some(parent), .. } if e.op == op => Some(*parent),
+            _ => None,
+        }) else {
+            return Ok(None);
+        };
+        if !journal.is_original_batch(parent)
+            || journal.state(parent) != Some(State::Committed)
+            || !journal.batch_available(op)?
+        {
+            return Ok(None);
+        }
+        Ok(Some(op))
+    }
+
     pub(crate) fn batch_available(&self, id: OpId) -> Result<bool, JournalError> {
         let cutoff = history_cutoff()?;
         Ok(self.state(id) == Some(State::Committed)
-            && self.events.iter().any(|e| {
-                e.op == id && matches!(e.kind, EventKind::BatchBegin { undo_of: None, .. })
-            })
+            && self
+                .events
+                .iter()
+                .any(|e| e.op == id && matches!(e.kind, EventKind::BatchBegin { .. }))
             && self.events.iter().any(|e| {
                 e.op == id && matches!(e.kind, EventKind::Commit { .. }) && e.ts >= cutoff
             })

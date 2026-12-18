@@ -119,6 +119,23 @@ impl OperationEngine {
     ) -> Result<BatchRenameReceipt, OperationError> {
         self.admit_batch(None, Some(op), context, None).await
     }
+    /// Redo a committed inverse group, refusing a replaced identity or repeated redo.
+    pub async fn redo_batch(
+        &self,
+        op: OpId,
+        context: OpContext,
+    ) -> Result<BatchRenameReceipt, OperationError> {
+        self.admit_batch(None, Some(op), context, None).await
+    }
+    /// Same as redo_batch with progress observation.
+    pub async fn redo_batch_observed(
+        &self,
+        op: OpId,
+        context: OpContext,
+        progress: tokio::sync::watch::Sender<BatchProgress>,
+    ) -> Result<BatchRenameReceipt, OperationError> {
+        self.admit_batch(None, Some(op), context, Some(progress)).await
+    }
     /// Report finished namespace steps and total steps. A rollback starts
     /// a separate count. Only the returned receipt means a durable commit.
     pub async fn undo_batch_observed(
@@ -532,3 +549,7 @@ impl OperationEngine {
 fn plan_count(records: &[Event]) -> usize {
     records.iter().filter(|e| matches!(e.kind, EventKind::BatchPlan { .. })).count()
 }
+
+#[cfg(test)]
+#[path = "batch_tests.rs"]
+mod tests;

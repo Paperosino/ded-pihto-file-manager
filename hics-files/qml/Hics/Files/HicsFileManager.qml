@@ -2269,6 +2269,7 @@ ApplicationWindow {
         function onBatchRenameRequested(sources, owner) { batchRenameDialog.showFor(sources, owner) }
     }
     Shortcut { sequence: "Ctrl+Z"; autoRepeat: false; enabled: batchRenameModel.canUndo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: batchUndoBar.undo() }
+    Shortcut { sequence: "Ctrl+Shift+Z"; autoRepeat: false; enabled: batchRenameModel.canRedo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: batchUndoBar.redo() }
     Shortcut { sequence: "F2"; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount > 0 && !activeFileView.typeAheadComposing; onActivated: registry.dispatch("rename") }
     // Shared by menu/toolbar, keyboard routes and the palette. Keep callbacks late-bound
     // to the current pane, and re-check availability when a command is dispatched.

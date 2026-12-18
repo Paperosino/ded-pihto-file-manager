@@ -4272,6 +4272,11 @@ Details: %2</translation>
             <translation>Verifying changes…</translation>
         </message>
         <message>
+            <source>Redoing changes — %1%</source>
+            <extracomment>%1 is a percentage without the percent sign. %1 is a percentage without the percent sign.</extracomment>
+            <translation>Redoing changes — %1%</translation>
+        </message>
+        <message>
             <source>Undoing changes — %1%</source>
             <extracomment>%1 is a percentage without the percent sign.</extracomment>
             <translation>Undoing changes — %1%</translation>
@@ -4281,8 +4286,20 @@ Details: %2</translation>
             <translation>Stopping undo…</translation>
         </message>
         <message>
+            <source>Changes undone.</source>
+            <translation>Changes undone.</translation>
+        </message>
+        <message>
             <source>Stop undo</source>
             <translation>Stop undo</translation>
+        </message>
+        <message>
+            <source>Stop redo</source>
+            <translation>Stop redo</translation>
+        </message>
+        <message>
+            <source>Redo all renames</source>
+            <translation>Redo all renames</translation>
         </message>
         <message>
             <source>Dismiss</source>

@@ -4306,6 +4306,11 @@ Details: %2</source>
             <translation>Проверяем изменения…</translation>
         </message>
         <message>
+            <source>Redoing changes — %1%</source>
+            <extracomment>%1 is a percentage without the percent sign. %1 is a percentage without the percent sign.</extracomment>
+            <translation>Повтор изменений — %1%</translation>
+        </message>
+        <message>
             <source>Undoing changes — %1%</source>
             <extracomment>%1 is a percentage without the percent sign.</extracomment>
             <translation>Отменяем изменения — %1%</translation>
@@ -4315,8 +4320,20 @@ Details: %2</source>
             <translation>Останавливаем отмену…</translation>
         </message>
         <message>
+            <source>Changes undone.</source>
+            <translation>Изменения отменены.</translation>
+        </message>
+        <message>
             <source>Stop undo</source>
             <translation>Остановить отмену</translation>
+        </message>
+        <message>
+            <source>Stop redo</source>
+            <translation>Остановить повтор</translation>
+        </message>
+        <message>
+            <source>Redo all renames</source>
+            <translation>Повторить все переименования</translation>
         </message>
         <message>
             <source>Dismiss</source>

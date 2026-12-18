@@ -15,6 +15,7 @@ mod qobject {
         #[qproperty(QString, preview_json, cxx_name = "previewJson", READ, NOTIFY)]
         #[qproperty(bool, can_apply, cxx_name = "canApply", READ, NOTIFY)]
         #[qproperty(bool, can_undo, cxx_name = "canUndo", READ, NOTIFY)]
+        #[qproperty(bool, can_redo, cxx_name = "canRedo", READ, NOTIFY)]
         #[qproperty(i32, undo_percent, cxx_name = "undoPercent", READ, NOTIFY)]
         #[qproperty(bool, move_undo, cxx_name = "moveUndo", READ, NOTIFY)]
         type BatchRenameModel = super::BatchRenameModelRust;
@@ -29,6 +30,8 @@ mod qobject {
         fn restore_undo(self: Pin<&mut BatchRenameModel>);
         #[qinvokable]
         fn undo(self: Pin<&mut BatchRenameModel>);
+        #[qinvokable]
+        fn redo(self: Pin<&mut BatchRenameModel>);
         #[qinvokable]
         fn reset(self: Pin<&mut BatchRenameModel>);
         #[qinvokable]
@@ -71,6 +74,7 @@ pub struct BatchRenameModelRust {
     preview_json: QString,
     can_apply: bool,
     can_undo: bool,
+    can_redo: bool,
     frozen: Arc<Vec<Frozen>>,
     entries: Vec<BatchRenameEntry>,
     // -1 idle, -2 compensating. 100 waits for durable sync.
@@ -78,6 +82,7 @@ pub struct BatchRenameModelRust {
     move_undo: bool,
     lookup: u64,
     undo_id: Option<OpId>,
+    redo_id: Option<OpId>,
     cancellation: CancellationToken,
     preparing: bool,
     applying: bool,
@@ -92,12 +97,14 @@ impl Default for BatchRenameModelRust {
             preview_json: QString::from("{}"),
             can_apply: false,
             can_undo: false,
+            can_redo: false,
             frozen: Arc::new(Vec::new()),
             entries: Vec::new(),
             undo_percent: -1,
             move_undo: false,
             lookup: 0,
             undo_id: None,
+            redo_id: None,
             cancellation: CancellationToken::new(),
             preparing: false,
             applying: false,
@@ -120,6 +127,7 @@ impl qobject::BatchRenameModel {
         self.as_mut().preview_json_changed();
         self.as_mut().can_apply_changed();
         self.as_mut().can_undo_changed();
+        self.as_mut().can_redo_changed();
     }
     fn invalidate(mut self: Pin<&mut Self>) {
         let mut rust = self.as_mut().rust_mut();
@@ -277,7 +285,7 @@ impl qobject::BatchRenameModel {
         if self.rust().busy || !self.rust().can_apply {
             return;
         }
-        self.as_mut().run(false);
+        self.as_mut().run(false, false);
     }
     fn restore_undo(mut self: Pin<&mut Self>) {
         let lookup = self.rust().lookup.wrapping_add(1);
@@ -286,16 +294,22 @@ impl qobject::BatchRenameModel {
         let qt = self.qt_thread();
         let revision = self.rust().revision;
         runtime.spawn(async move {
-            let current = if let Some(engine) = crate::operations::active_engine() {
+            let (current, redo) = if let Some(engine) = crate::operations::active_engine() {
                 let Ok(value) = engine.latest_undo().await else { return };
-                value
+                let Ok(redo) = engine.latest_redo().await else { return };
+                (value, redo)
             } else {
                 let Ok(Ok(value)) = tokio::task::spawn_blocking(|| {
                     let path = crate::operations::journal_path()?;
-                    if let Some(id) = hics_fm_ops::Journal::latest_move(&path)? {
-                        return Ok::<_, hics_fm_ops::JournalError>(Some((id, true)));
-                    }
-                    Ok(hics_fm_ops::Journal::latest_batch(&path)?.map(|id| (id, false)))
+                    let undo = if let Some(id) = hics_fm_ops::Journal::latest_move(&path)? {
+                        Some((id, true))
+                    } else {
+                        hics_fm_ops::Journal::latest_batch(&path)?.map(|id| (id, false))
+                    };
+                    Ok::<_, hics_fm_ops::JournalError>((
+                        undo,
+                        hics_fm_ops::Journal::latest_redo(&path)?,
+                    ))
                 })
                 .await
                 else {
@@ -314,11 +328,14 @@ impl qobject::BatchRenameModel {
                 {
                     let mut rust = model.as_mut().rust_mut();
                     rust.undo_id = current.map(|(id, _)| id);
+                    rust.redo_id = redo;
                     rust.move_undo = current.is_some_and(|(_, moved)| moved);
                     rust.can_undo = current.is_some();
+                    rust.can_redo = redo.is_some();
                 }
                 model.as_mut().move_undo_changed();
                 model.as_mut().can_undo_changed();
+                model.as_mut().can_redo_changed();
             });
         });
     }
@@ -326,14 +343,20 @@ impl qobject::BatchRenameModel {
         if self.rust().busy || !self.rust().can_undo {
             return;
         }
-        self.as_mut().run(true);
+        self.as_mut().run(true, false);
     }
-    fn run(mut self: Pin<&mut Self>, undo: bool) {
+    fn redo(mut self: Pin<&mut Self>) {
+        if self.rust().busy || !self.rust().can_redo {
+            return;
+        }
+        self.as_mut().run(false, true);
+    }
+    fn run(mut self: Pin<&mut Self>, undo: bool, redo: bool) {
         let Some(runtime) = crate::RUNTIME.get() else {
             return;
         };
         let entries = self.rust().entries.clone();
-        let op = self.rust().undo_id;
+        let op = if redo { self.rust().redo_id } else { self.rust().undo_id };
         let moving = undo && self.rust().move_undo;
         let context = OpContext::new(DirGeneration(0));
         {
@@ -341,7 +364,7 @@ impl qobject::BatchRenameModel {
             rust.cancellation = context.cancellation.clone();
             rust.busy = true;
             rust.applying = true;
-            rust.undo_percent = if undo { 0 } else { -1 };
+            rust.undo_percent = if undo || redo { 0 } else { -1 };
             rust.can_apply = false;
             rust.error = QString::default();
         }
@@ -355,10 +378,16 @@ impl qobject::BatchRenameModel {
                     let (receipt,source)=engine.undo_move(id,context).await?;
                     return Ok((receipt.op,vec![source,receipt.target]));
                 }
-                let receipt=if undo {
+                let receipt=if undo || redo {
                     let id=op.ok_or_else(||hics_fm_ops::OperationError::Worker(crate::model::message("batch_no_undo", &[]).to_string()))?;
                     let (tx,mut rx)=tokio::sync::watch::channel(hics_fm_ops::BatchProgress::default());
-                    let work=engine.undo_batch_observed(id,context,tx);
+                    let work=async move {
+                        if redo {
+                            engine.redo_batch_observed(id,context,tx).await
+                        } else {
+                            engine.undo_batch_observed(id,context,tx).await
+                        }
+                    };
                     tokio::pin!(work);
                     let mut last=0;
                     loop {
@@ -407,8 +436,10 @@ impl qobject::BatchRenameModel {
                         {
                             let mut rust = model.as_mut().rust_mut();
                             rust.move_undo=false;
-                            rust.undo_id = if undo { None } else { Some(receipt_id) };
-                            rust.can_undo = !undo;
+                            rust.undo_id = if undo || redo { None } else { Some(receipt_id) };
+                            rust.redo_id = None;
+                            rust.can_undo = !undo && !redo;
+                            rust.can_redo = false;
                             rust.entries.clear();
                             rust.preview_json = QString::from(if undo {
                                 "{\"outcome\":\"undone\"}"
@@ -433,7 +464,7 @@ impl qobject::BatchRenameModel {
                     Err(error) => {
                         model.as_mut().rust_mut().error = message(
                             if undo {
-                                codes::BATCH_RENAME_UNDO_FAILED
+                                if redo { codes::BATCH_RENAME_FAILED } else { codes::BATCH_RENAME_UNDO_FAILED }
                             } else {
                                 codes::BATCH_RENAME_FAILED
                             },

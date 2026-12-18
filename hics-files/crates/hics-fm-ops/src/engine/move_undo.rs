@@ -92,6 +92,11 @@ impl OperationEngine {
         .await
     }
 
+    /// Latest committed undo group that can be redone, if any.
+    pub async fn latest_redo(&self) -> Result<Option<OpId>, OperationError> {
+        self.journal(|journal| Ok(journal.last_redo()?)).await
+    }
+
     /// Persist both parent observations for an explicit move, preserving
     /// single-syscall publication and the normal EXDEV fallback contract.
     pub async fn move_checked(

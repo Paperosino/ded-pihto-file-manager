@@ -47,7 +47,7 @@ This draft maps routes, not claims. A row is PASS only after real pointer and ke
 | 40 | Context menu | right click | Menu/Shift+F10 | FileView context menu | registry has no context command |
 | 41 | Scroll | wheel/bar | arrows/PgUp/PgDn/Home/End | ListView/ScrollView | — |
 | 42 | Undo | undo bar | Ctrl+Z | batchUndoBar/Ctrl+Z | copy-batch Undo absent |
-| 43 | Redo | — | Ctrl+Shift+Z | not implemented; batch_available rejects undo-of-undo | requires redo_batch engine contract |
+| 43 | Redo | batch redo action | Ctrl+Shift+Z | batch redo implemented (`redo_batch`, `BatchUndoBar` redo, `canRedo`); single-move redo remains the existing Undo-of-undo route | — |
 
 Status remains partial: 9-12,15,17,21,25-26,29,35-36,40,43 require real mouse+keyboard
 scenarios and, for terminal/new-tab/new-window/redo, new product routes. ActionRegistry
