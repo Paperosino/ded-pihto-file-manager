@@ -1459,3 +1459,7 @@ mod sync_tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "copy_timing_tests.rs"]
+mod timing_tests;

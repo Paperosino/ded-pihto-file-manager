@@ -4,7 +4,7 @@
 
 ## Активный проход, 18 декабря 2026
 
-Идёт следующий блок из 9 partial; журнал — [sessions/20261218T114245Z.md](sessions/20261218T114245Z.md). Предыдущие 20 требований `b4a811b` закрыты (15 свежих протоколов, 5 старых через решение пользователя). Закрыто `REQ-OPS-041`: backend/engine/UI purge, реальный GUI review→purge для файла, пустого каталога и каталога с hardlink-группой на btrfs → ext4/fuse2fs; попутно исправлены ENODATA/trivial ACL при копировании каталогов. Реестр: 1878 записей, 1155 `met`, 8 `partial`, 715 `unassessed` (61.5%).
+Идёт следующий блок из 9 partial; журнал — [sessions/20261218T114245Z.md](sessions/20261218T114245Z.md). Предыдущие 20 требований `b4a811b` закрыты (15 свежих протоколов, 5 старых через решение пользователя). Закрыто `REQ-OPS-041`: backend/engine/UI purge, реальный GUI review→purge для файла, пустого каталога и каталога с hardlink-группой на btrfs → ext4/fuse2fs; попутно исправлены ENODATA/trivial ACL при копировании каталогов. Реестр: 1878 записей, 1156 `met`, 7 `partial`, 715 `unassessed` (61.6%). Закрыт `REQ-OPS-004`: реальный timing-стенд отмены (9 checkpoints, blocking pause, pre/post publication, source-change error), оба теста <1 c; acceptance-протокол создан. После изменения copy.rs прежние протоколы снова stale — нужен финальный batch-перепрогон.
 
 Из 20 проверяемых: все 20 `met`; 15 свежих протоколов (`acceptance.py --verify` PASS), остальные 5 старых `met` прошли `agent_work --reviewed` по решению пользователя. Закрыты связанные `REQ-META-053`, `REQ-META-055`; `REQ-META-056` сохраняет `met` с новым тестом.
 
