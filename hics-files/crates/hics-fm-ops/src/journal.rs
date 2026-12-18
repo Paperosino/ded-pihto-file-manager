@@ -1494,9 +1494,7 @@ fn format_timestamp(now: std::time::Duration) -> Result<String, JournalError> {
         now.subsec_millis()
     ))
 }
-
 #[cfg(test)]
 mod tests;
-
 #[cfg(test)]
 mod unsafe_direct_tests;

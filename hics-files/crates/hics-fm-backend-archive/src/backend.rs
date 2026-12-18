@@ -452,7 +452,7 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let dir = TempDir::new()?;
         let archive = dir.path().join("fixture #1!.tar");
-        fs::write(&archive, tar(&[("dir/hello.txt", b"member bytes"), ("missing.txt", b"x")]))?;
+        fs::write(&archive, tar(&[("dir/hello.txt", b"member bytes")]))?;
         fs::create_dir_all(dir.path().join("dir"))?;
         fs::write(dir.path().join("dir/hello.txt"), b"local decoy")?;
         let encoded = encode(archive.as_os_str().as_encoded_bytes());
@@ -467,14 +467,16 @@ mod tests {
         handle.close();
         let missing = Uri::parse(&format!("{root}missing.txt"))?;
         let error = backend.stat(&missing, Follow::NoFollow, StatSync::Cached, context()).await;
+        let failure = error.err();
         assert!(
-            matches!(error, Err(VfsError::NotFound { uri }) if uri == missing),
-            "missing member must be NotFound, got {error:?}"
+            matches!(failure, Some(VfsError::NotFound { ref uri, .. }) if uri == &missing),
+            "missing member must be NotFound, got {failure:?}"
         );
         let error = backend.open_read(&missing, context()).await;
+        let failure = error.err();
         assert!(
-            matches!(error, Err(VfsError::NotFound { uri }) if uri == missing),
-            "missing open must be NotFound, got {error:?}"
+            matches!(failure, Some(VfsError::NotFound { ref uri, .. }) if uri == &missing),
+            "missing open must be NotFound, got {failure:?}"
         );
         let error = handle_error(&backend, &file).await?;
         assert_eq!(error.code(), "vfs.invalid_input");

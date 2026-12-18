@@ -3,7 +3,7 @@
 use super::*;
 use std::{fs, io::Read, path::PathBuf};
 
-pub(super) struct Stage<'a> {
+pub(crate) struct Stage<'a> {
     parent: &'a File,
     dir: File,
     label: String,
@@ -19,7 +19,7 @@ fn identity(metadata: &Metadata) -> (u64, u64) {
 }
 
 impl<'a> Stage<'a> {
-    pub(super) fn create(parent: &'a File) -> io::Result<(Self, File)> {
+    pub(crate) fn create(parent: &'a File) -> io::Result<(Self, File)> {
         let mut random = [0; 16];
         File::open("/dev/urandom")?.read_exact(&mut random)?;
         let label = format!(".hics-copy-{:032x}", u128::from_le_bytes(random));
@@ -57,7 +57,7 @@ impl<'a> Stage<'a> {
         // Never recursively remove contents created by another owner.
         fs::remove_dir(folder)
     }
-    pub(super) fn finish(mut self) -> io::Result<()> {
+    pub(crate) fn finish(mut self) -> io::Result<()> {
         self.removed = true;
         self.cleanup()
     }

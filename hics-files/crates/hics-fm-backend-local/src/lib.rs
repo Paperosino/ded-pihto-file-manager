@@ -7,6 +7,7 @@ mod ancestry;
 mod blocking;
 mod capabilities;
 mod copy;
+mod copy_stream;
 mod handle;
 pub use copy::batch_directory;
 mod copy_metadata;
