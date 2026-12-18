@@ -1,13 +1,17 @@
 //! Read-only VFS view over a local archive container.
 //!
-//! The handle returned by `open_read` owns the verified member snapshot bytes only. It keeps
-//! no local file descriptor and never derives a local path from an archive member.
-use super::{Address, Archive, DEFAULT_CHUNK, Entry, Error};
+//! `open_read` owns the verified member snapshot bytes only. `open_stream_source` returns a
+//! non-clone forward-only cursor and a separate EOF evidence handle; it never keeps a local
+//! member path or materializes a whole member. Neither path derives a local path from a member.
+use super::{
+    Address, Archive, DEFAULT_CHUNK, Entry, Error, MAX_ARCHIVE_CHAIN_DEPTH, stream::MemberStream,
+};
 use hics_fm_core::{EntryId, Uri, UriScheme};
 use hics_fm_vfs::{
     ArchiveSourceIdentity, BackendRegistry, DirEntry, DirStream, DirectoryBatch, EntryKind,
     FileHandle, Follow, ListOptions, OpContext, ReadRequest, ReadSource, SourceIdentity, StatSync,
-    StatxLike, StreamSource, StreamSourceRequest, Timestamp, VfsBackend, VfsError,
+    StatxLike, StreamCursor, StreamEvidence, StreamRead, StreamSource, StreamSourceRequest,
+    Timestamp, VerifiedSourceIdentity, VfsBackend, VfsError,
 };
 use std::{future::Future, io, os::unix::fs::MetadataExt, pin::Pin, sync::Arc};
 
@@ -15,8 +19,9 @@ const MAX_VFS_READ: usize = 1024 * 1024;
 
 /// Read-only archive backend registered under the `archive` scheme.
 ///
-/// Only `stat`, `list`, and `open_read` are implemented. Every mutating operation is the
-/// trait's explicit `Unsupported`, so a local path can never be reached as a fallback.
+/// `stat`, `list`, `open_read` and bounded `open_stream_source` are implemented. Every
+/// mutating operation is the trait's explicit `Unsupported`, so a local path can never be
+/// reached as a fallback.
 #[derive(Clone, Debug)]
 pub struct ArchiveBackend {
     max_chain_depth: usize,
@@ -41,7 +46,7 @@ impl ArchiveBackend {
     /// `max_chain_depth` is the configured nested-archive limit (the archive clause caps the
     /// effective value at eight); `chunk` is `archive.io_chunk_bytes`.
     pub fn with_limits(max_chain_depth: usize, chunk: usize) -> Result<Self, VfsError> {
-        if !(1..=8).contains(&max_chain_depth) {
+        if !(1..=MAX_ARCHIVE_CHAIN_DEPTH).contains(&max_chain_depth) {
             return Err(VfsError::InvalidInput("archive.max_chain_depth must be 1..8".into()));
         }
         if !(4096..=1048576).contains(&chunk) {
@@ -150,6 +155,62 @@ impl ReadSource for ArchiveFile {
     }
 }
 
+/// Forward-only adapter over the archive-owned member cursor.
+///
+/// The container descriptor and decoder live in `MemberStream`; this adapter only maps its
+/// errors to VFS errors and keeps the same pinned fd alive until every forward read and
+/// `finish`. Futures borrow the reader so a test can wrap or gate it without losing the
+/// cursor's one-shot ownership.
+struct ArchiveStream {
+    stream: MemberStream,
+    uri: Uri,
+}
+
+impl StreamRead for ArchiveStream {
+    fn read_next<'a>(
+        &'a mut self,
+        max_length: u32,
+        cx: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + 'a>> {
+        let uri = self.uri.clone();
+        Box::pin(async move {
+            if let Err(error) = cx.check() {
+                self.stream.fail();
+                return Err(error);
+            }
+            match self.stream.read_next_chunk(max_length, &cx) {
+                Ok(data) => {
+                    if let Err(error) = cx.check() {
+                        self.stream.fail();
+                        return Err(error);
+                    }
+                    Ok(data)
+                },
+                Err(error) => {
+                    self.stream.fail();
+                    Err(map_error(error, &uri, "open_stream_source"))
+                },
+            }
+        })
+    }
+
+    fn finish<'a>(
+        &'a mut self,
+        cx: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<VerifiedSourceIdentity, VfsError>> + Send + 'a>> {
+        let uri = self.uri.clone();
+        Box::pin(async move {
+            match self.stream.finish_verification(&cx) {
+                Ok(verified) => Ok(verified),
+                Err(error) => {
+                    self.stream.fail();
+                    Err(map_error(error, &uri, "open_stream_source"))
+                },
+            }
+        })
+    }
+}
+
 impl VfsBackend for ArchiveBackend {
     fn open_read(&self, uri: &Uri, cx: OpContext) -> hics_fm_vfs::OpenRequest {
         let backend = self.clone();
@@ -164,9 +225,31 @@ impl VfsBackend for ArchiveBackend {
         let backend = self.clone();
         let uri = uri.clone();
         hics_fm_vfs::blocking::run(cx, move |worker| {
-            let (bytes, stamp) = backend.open_bytes(&uri, &worker, "open_stream_source")?;
-            let size = u64::try_from(bytes.len())
-                .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+            worker.check()?;
+            let address = backend.address(&uri, "open_stream_source")?;
+            if !address.chain.is_empty() {
+                return Err(VfsError::Unsupported {
+                    op: "open_stream_source",
+                    scheme: ArchiveBackend::SCHEME,
+                });
+            }
+            let archive = Archive::open_top_level(address, backend.chunk, &worker)
+                .map_err(|error| map_error(error, &uri, "open_stream_source"))?;
+            let stamp = ContainerStamp {
+                device_major: libc::major(archive.initial.dev()),
+                device_minor: libc::minor(archive.initial.dev()),
+                inode: archive.initial.ino(),
+                size: archive.initial.len(),
+                mtime_sec: archive.initial.mtime(),
+                mtime_nsec: archive.initial.mtime_nsec(),
+                ctime_sec: archive.initial.ctime(),
+                ctime_nsec: archive.initial.ctime_nsec(),
+            };
+            let evidence = StreamEvidence::new();
+            let stream = archive
+                .into_stream(uri.as_str().to_owned(), evidence.clone(), &worker)
+                .map_err(|error| map_error(error, &uri, "open_stream_source"))?;
+            let size = stream.declared_size();
             let identity = ArchiveSourceIdentity {
                 container_device_major: stamp.device_major,
                 container_device_minor: stamp.device_minor,
@@ -178,12 +261,14 @@ impl VfsBackend for ArchiveBackend {
                 container_ctime_nsec: stamp.ctime_nsec,
                 member_uri: uri.as_str().to_owned(),
                 member_size: size,
-                member_crc32: crc32fast::hash(&bytes),
+                member_crc32: stream.declared_crc(),
             };
+            worker.check()?;
             Ok(StreamSource {
-                handle: FileHandle::new(ArchiveFile { bytes: Arc::clone(&bytes) }),
+                reader: StreamCursor::new(ArchiveStream { stream, uri }),
                 identity: SourceIdentity::Archive(identity),
                 logical_bytes: size,
+                evidence,
             })
         })
     }
@@ -348,7 +433,10 @@ fn map_error(error: Error, uri: &Uri, op: &'static str) -> VfsError {
             },
             "only regular archive entries can be read"
             | "encrypted ZIP entry unsupported"
-            | "archive member exceeds snapshot limit" => {
+            | "archive member exceeds snapshot limit"
+            | "archive member exceeds streaming size limit"
+            | "archive member exceeds streaming compression ratio"
+            | "archive member compression ratio overflow" => {
                 VfsError::Unsupported { op, scheme: ArchiveBackend::SCHEME }
             },
             other => VfsError::InvalidInput(other.into()),
@@ -359,7 +447,9 @@ fn map_error(error: Error, uri: &Uri, op: &'static str) -> VfsError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use hics_fm_vfs::StreamCrcPolicy;
     use std::fs;
+    use std::io::Write;
     use tempfile::TempDir;
 
     fn octal(field: &mut [u8], value: u64) {
@@ -400,6 +490,19 @@ mod tests {
         }
         bytes.resize(bytes.len() + 1024, 0);
         bytes
+    }
+
+    fn zip_bytes(
+        members: &[(&str, &[u8])],
+        method: zip::CompressionMethod,
+    ) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default().compression_method(method);
+        for &(name, payload) in members {
+            writer.start_file(name, options)?;
+            writer.write_all(payload)?;
+        }
+        Ok(writer.finish()?.into_inner())
     }
 
     fn encode(bytes: &[u8]) -> String {
@@ -523,6 +626,240 @@ mod tests {
         assert!(complete, "archive stream never reached EOF");
         names.sort();
         assert_eq!(names, vec![b"a.txt".to_vec(), b"b.txt".to_vec(), b"dir".to_vec()]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn streaming_tar_and_zip_publish_evidence_only_at_finish()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = TempDir::new()?;
+        let payload = b"bounded streaming payload".to_vec();
+        let backend = ArchiveBackend::default();
+
+        let tar_path = dir.path().join("stream.tar");
+        fs::write(&tar_path, tar(&[("member.bin", payload.as_slice())]))?;
+        let tar_uri = Uri::parse(&format!(
+            "archive://{}!/member.bin",
+            encode(tar_path.as_os_str().as_encoded_bytes())
+        ))?;
+        let mut stream = backend.open_stream_source(&tar_uri, context()).await?;
+        let declared = match &stream.identity {
+            SourceIdentity::Archive(identity) => identity.clone(),
+            other => return Err(format!("expected archive identity, got {other:?}").into()),
+        };
+        assert_eq!(declared.member_crc32, None, "TAR declares no content CRC");
+        assert_eq!(declared.member_size, u64::try_from(payload.len())?, "TAR declared member size");
+        assert!(stream.evidence.verified().is_none(), "TAR evidence must be empty at open");
+        let prefix = stream.reader.read_next(4, context()).await?;
+        assert_eq!(prefix.as_slice(), &payload[..4], "TAR prefix bytes");
+        let rest = stream.reader.read_next(4096, context()).await?;
+        assert_eq!(rest.as_slice(), &payload[4..], "TAR remainder bytes");
+        assert!(
+            stream.evidence.verified().is_none(),
+            "TAR final data read must not publish evidence"
+        );
+        assert!(
+            stream.reader.read_next(1, context()).await?.is_empty(),
+            "TAR stream must report EOF after its declared bytes"
+        );
+        assert!(
+            stream.evidence.verified().is_none(),
+            "TAR EOF read must not publish evidence before finish"
+        );
+        let finished = stream.reader.finish(context()).await?;
+        assert!(finished.confirms(&declared), "TAR finish evidence must confirm declaration");
+        assert_eq!(finished.crc_policy, StreamCrcPolicy::NotDeclared, "TAR CRC policy");
+        assert_eq!(finished.verified_crc32, None, "TAR must not claim a verified content CRC");
+        assert!(finished.container_revalidated, "TAR finish must revalidate container");
+        assert_eq!(
+            stream.evidence.verified().as_ref(),
+            Some(&finished),
+            "TAR finish must publish evidence once"
+        );
+
+        for (label, method) in [
+            ("stored", zip::CompressionMethod::Stored),
+            ("deflated", zip::CompressionMethod::Deflated),
+        ] {
+            let zip_path = dir.path().join(format!("stream-{label}.zip"));
+            fs::write(&zip_path, zip_bytes(&[("member.bin", payload.as_slice())], method)?)?;
+            let zip_uri = Uri::parse(&format!(
+                "archive://{}!/member.bin",
+                encode(zip_path.as_os_str().as_encoded_bytes())
+            ))?;
+            let mut stream = backend.open_stream_source(&zip_uri, context()).await?;
+            let declared = match &stream.identity {
+                SourceIdentity::Archive(identity) => identity.clone(),
+                other => return Err(format!("expected archive identity, got {other:?}").into()),
+            };
+            let declared_crc = declared.member_crc32.ok_or("ZIP must declare a CRC")?;
+            let bytes = stream.reader.read_next(4096, context()).await?;
+            assert_eq!(bytes.as_slice(), payload.as_slice(), "ZIP {label} bytes");
+            assert!(
+                stream.evidence.verified().is_none(),
+                "ZIP {label} final data read must not publish evidence"
+            );
+            let finished = stream.reader.finish(context()).await?;
+            assert!(
+                finished.confirms(&declared),
+                "ZIP {label} finish evidence must confirm declaration"
+            );
+            assert_eq!(finished.crc_policy, StreamCrcPolicy::Declared, "ZIP {label} CRC policy");
+            assert_eq!(
+                finished.verified_crc32,
+                Some(declared_crc),
+                "ZIP {label} verified CRC must match declared CRC"
+            );
+            assert_eq!(
+                stream.evidence.verified().as_ref(),
+                Some(&finished),
+                "ZIP {label} evidence must be published by finish"
+            );
+            assert!(
+                stream.reader.read_next(1, context()).await?.is_empty(),
+                "ZIP {label} verified stream must report EOF"
+            );
+        }
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn streaming_crc_mismatch_fails_at_finish_and_poisons_evidence()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = TempDir::new()?;
+        let path = dir.path().join("bad-crc.zip");
+        let payload = b"crc checked bytes";
+        let mut bytes = zip_bytes(&[("member.bin", &payload[..])], zip::CompressionMethod::Stored)?;
+        let central = bytes
+            .windows(4)
+            .position(|window| window == b"PK\x01\x02")
+            .ok_or("ZIP central directory record missing")?;
+        bytes[central + 16] ^= 0xff;
+        fs::write(&path, bytes)?;
+        let uri = Uri::parse(&format!(
+            "archive://{}!/member.bin",
+            encode(path.as_os_str().as_encoded_bytes())
+        ))?;
+        let mut stream = ArchiveBackend::default().open_stream_source(&uri, context()).await?;
+        let read = stream.reader.read_next(4096, context()).await?;
+        assert_eq!(read.as_slice(), &payload[..], "CRC mismatch must not alter delivered bytes");
+        assert!(
+            stream.evidence.verified().is_none(),
+            "reaching declared bytes must not publish evidence"
+        );
+        let error = stream.reader.finish(context()).await;
+        assert!(
+            matches!(&error, Err(VfsError::InvalidInput(message)) if message.contains("CRC mismatch")),
+            "wrong declared CRC must fail at finish, got {error:?}"
+        );
+        assert!(stream.evidence.verified().is_none(), "failed CRC must not publish evidence");
+        let retry = stream.reader.finish(context()).await;
+        assert!(retry.is_err(), "failed finish must poison later finish, got {retry:?}");
+        assert!(stream.evidence.verified().is_none(), "poisoned retry must not publish evidence");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn streaming_cancelled_finish_publishes_no_evidence_and_poisons()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = TempDir::new()?;
+        let path = dir.path().join("cancel-finish.tar");
+        let payload = b"cancel finish payload".to_vec();
+        fs::write(&path, tar(&[("member.bin", payload.as_slice())]))?;
+        let uri = Uri::parse(&format!(
+            "archive://{}!/member.bin",
+            encode(path.as_os_str().as_encoded_bytes())
+        ))?;
+        let mut stream = ArchiveBackend::default().open_stream_source(&uri, context()).await?;
+        let bytes = stream.reader.read_next(4096, context()).await?;
+        assert_eq!(bytes.as_slice(), payload.as_slice(), "TAR payload before finish");
+        let cancelled = context();
+        cancelled.cancellation.cancel();
+        let error = stream.reader.finish(cancelled).await;
+        assert!(
+            matches!(error, Err(VfsError::Cancelled)),
+            "cancelled finish must be typed Cancelled, got {error:?}"
+        );
+        assert!(stream.evidence.verified().is_none(), "cancelled finish must not publish evidence");
+        let retry = stream.reader.finish(context()).await;
+        assert!(retry.is_err(), "cancelled finish must poison later finish, got {retry:?}");
+        assert!(
+            stream.evidence.verified().is_none(),
+            "poisoned finish must never publish evidence"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn streaming_revalidates_container_and_refuses_path_replacement()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = TempDir::new()?;
+        let path = dir.path().join("swapped.tar");
+        let payload = vec![7u8; 128 * 1024];
+        fs::write(&path, tar(&[("member.bin", payload.as_slice())]))?;
+        let uri = Uri::parse(&format!(
+            "archive://{}!/member.bin",
+            encode(path.as_os_str().as_encoded_bytes())
+        ))?;
+        let mut stream = ArchiveBackend::default().open_stream_source(&uri, context()).await?;
+        let first = stream.reader.read_next(1024, context()).await?;
+        assert_eq!(first.len(), 1024, "initial streamed chunk length");
+        let replacement = dir.path().join("replacement.tar");
+        fs::write(&replacement, tar(&[("member.bin", payload.as_slice())]))?;
+        fs::rename(&replacement, &path)?;
+        let error = stream.reader.read_next(1024, context()).await;
+        assert!(
+            matches!(&error, Err(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::ESTALE)),
+            "path inode switch must fail container revalidation, got {error:?}"
+        );
+        assert!(
+            stream.evidence.verified().is_none(),
+            "replaced container must not publish verified evidence"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn streaming_refuses_nested_chains_without_snapshot_fallback()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = TempDir::new()?;
+        let outer = dir.path().join("outer.zip");
+        fs::write(
+            &outer,
+            zip_bytes(&[("nested.zip", b"not read")], zip::CompressionMethod::Stored)?,
+        )?;
+        let outer_encoded = encode(outer.as_os_str().as_encoded_bytes()).replace('/', "%2F");
+        let uri =
+            Uri::parse(&format!("archive://archive%3A%2F%2F{outer_encoded}!/nested.zip!/member"))?;
+        let error = ArchiveBackend::default().open_stream_source(&uri, context()).await;
+        assert!(
+            matches!(
+                &error,
+                Err(VfsError::Unsupported { op: "open_stream_source", scheme: "archive" })
+            ),
+            "nested streaming chain must be typed Unsupported, got {:?}",
+            error.err()
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn streaming_open_honors_cancellation() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = TempDir::new()?;
+        let path = dir.path().join("cancel.tar");
+        fs::write(&path, tar(&[("member.bin", b"x")]))?;
+        let uri = Uri::parse(&format!(
+            "archive://{}!/member.bin",
+            encode(path.as_os_str().as_encoded_bytes())
+        ))?;
+        let cancelled = context();
+        cancelled.cancellation.cancel();
+        let error = ArchiveBackend::default().open_stream_source(&uri, cancelled).await;
+        assert!(
+            matches!(&error, Err(VfsError::Cancelled)),
+            "cancelled open must be typed Cancelled, got {:?}",
+            error.err()
+        );
         Ok(())
     }
 }

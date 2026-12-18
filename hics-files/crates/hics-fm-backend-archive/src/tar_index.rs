@@ -2,14 +2,22 @@
 //! Raw iteration keeps extension payloads out of memory. Unsupported extensions
 //! fail closed instead of applying only part of their path or size metadata.
 use super::{
-    Error, Result,
+    Error, MAX_TAR_ENTRIES, MAX_TAR_NAME_BYTES, Result,
     address::sanitize,
     index::{Input, Record, read_at},
     invalid,
 };
+use hics_fm_vfs::OpContext;
 use std::{collections::BTreeMap, io::SeekFrom};
 
-pub(super) fn load(input: &mut dyn Input, len: u64) -> Result<Vec<Record>> {
+pub(super) fn load(
+    input: &mut dyn Input,
+    len: u64,
+    ctx: Option<&OpContext>,
+) -> Result<Vec<Record>> {
+    if let Some(ctx) = ctx {
+        ctx.check()?;
+    }
     input.seek(SeekFrom::Start(0))?;
     let mut records = Vec::new();
     let mut regular = BTreeMap::new();
@@ -18,7 +26,10 @@ pub(super) fn load(input: &mut dyn Input, len: u64) -> Result<Vec<Record>> {
     {
         let mut archive = tar::Archive::new(&mut *input);
         for (index, entry) in archive.entries_with_seek()?.raw(true).enumerate() {
-            if index >= 100_000 {
+            if let Some(ctx) = ctx {
+                ctx.check()?;
+            }
+            if index >= MAX_TAR_ENTRIES {
                 return invalid("TAR entry count exceeds 100000");
             }
             let entry = entry?;
@@ -33,7 +44,7 @@ pub(super) fn load(input: &mut dyn Input, len: u64) -> Result<Vec<Record>> {
             let raw = entry.path_bytes().into_owned();
 
             names += raw.len();
-            if names > 32 << 20 {
+            if names > MAX_TAR_NAME_BYTES {
                 return invalid("TAR index exceeds name budget");
             }
             let body = entry.raw_file_position();

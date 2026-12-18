@@ -1,5 +1,5 @@
 //! Archive paths retain raw bytes at every layer.
-use crate::{Error, Result, invalid};
+use crate::{Error, MAX_ARCHIVE_CHAIN_DEPTH, Result, invalid};
 use hics_fm_core::Uri;
 use hics_fm_vfs::VfsError;
 
@@ -59,7 +59,9 @@ impl Address {
             depth += 1;
             rest = tail;
         }
-        if depth > max_chain_depth.min(8) || rest.matches("!/").count() > max_chain_depth.min(8) {
+        if depth > max_chain_depth.min(MAX_ARCHIVE_CHAIN_DEPTH)
+            || rest.matches("!/").count() > max_chain_depth.min(MAX_ARCHIVE_CHAIN_DEPTH)
+        {
             return Err(
                 VfsError::Unsupported { op: "archive.max_chain_depth", scheme: "archive" }.into()
             );

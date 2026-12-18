@@ -3,9 +3,10 @@ mod address;
 mod backend;
 mod extract;
 pub use extract::{Extraction, ExtractionOptions, Step};
-use hics_fm_vfs::OpContext;
+use hics_fm_vfs::{OpContext, VfsError};
 mod index;
 mod names;
+mod stream;
 mod tar_index;
 
 pub use address::Address;
@@ -95,6 +96,40 @@ fn stamp(meta: &Metadata) -> (u64, i64, i64, i64, i64) {
 /// Default compressed input block size in bytes.
 pub const DEFAULT_CHUNK: usize = 256 * 1024;
 
+/// Maximum decoded member size accepted by the bounded streaming reader.
+///
+/// This is the spec default `archive.max_entry_bytes` (16 GiB), independent of the 64 MiB /
+/// 80 MiB snapshot limits used by `Archive::open_entry`, so streaming can deliver larger
+/// members without materializing them.
+pub const MAX_STREAM_MEMBER_BYTES: u64 = 16_u64 << 30;
+
+/// Maximum accepted decoded-to-compressed ratio for a streamed member (`archive.max_ratio_entry`).
+pub const MAX_STREAM_COMPRESSION_RATIO: u64 = 1000;
+
+/// Maximum compressed bytes read from the container into the streaming input buffer.
+pub const MAX_STREAM_INPUT_BLOCK: usize = 256 * 1024;
+
+/// Maximum decoded bytes returned by one stream read.
+pub const MAX_STREAM_READ: usize = 1024 * 1024;
+
+/// Maximum ZIP central-directory bytes the archive index parses into memory.
+pub const MAX_ARCHIVE_INDEX_BYTES: u64 = 32 << 20;
+
+/// Hard ZIP entry ceiling accepted by the archive index.
+pub const MAX_ARCHIVE_ENTRIES: u64 = 1_000_000;
+
+/// Configured ZIP entry ceiling accepted by the archive index.
+pub const MAX_ARCHIVE_CONFIGURED_ENTRIES: u64 = 100_000;
+
+/// Maximum TAR entries accepted by the seek-only index.
+pub const MAX_TAR_ENTRIES: usize = 100_000;
+
+/// Maximum TAR name bytes retained by the seek-only index.
+pub const MAX_TAR_NAME_BYTES: usize = 32 << 20;
+
+/// Maximum archive chain depth (also the configured ceiling).
+pub const MAX_ARCHIVE_CHAIN_DEPTH: usize = 8;
+
 const OUTPUT_BLOCK: usize = 1024 * 1024;
 
 fn inflate(
@@ -164,6 +199,33 @@ impl Archive {
     }
     /// Use a bounded archive.io_chunk_bytes override for the compressed stream.
     pub fn open_with_chunk(address: Address, chunk: usize) -> Result<Self> {
+        let mut view = Self::open_container(address, chunk, None)?;
+        for i in 0..view.address.chain.len() {
+            let bytes = view.read_path(&view.address.chain[i].clone())?;
+            view.input = Box::new(bytes);
+            (view.records, view.boundary) = index::load(&mut *view.input, None)?;
+        }
+        view.check()?;
+        Ok(view)
+    }
+    /// Index only the outer container for a streaming source. Nested chains are refused before
+    /// any payload is accessed and are never materialized as a snapshot.
+    pub(crate) fn open_top_level(address: Address, chunk: usize, cx: &OpContext) -> Result<Self> {
+        cx.check()?;
+        if !address.chain.is_empty() {
+            return Err(
+                VfsError::Unsupported { op: "open_stream_source", scheme: "archive" }.into()
+            );
+        }
+        let view = Self::open_container(address, chunk, Some(cx))?;
+        cx.check()?;
+        view.check()?;
+        Ok(view)
+    }
+    fn open_container(address: Address, chunk: usize, cx: Option<&OpContext>) -> Result<Self> {
+        if let Some(cx) = cx {
+            cx.check()?;
+        }
         if !(4096..=1048576).contains(&chunk) {
             return invalid("archive.io_chunk_bytes must be 4096..1048576");
         }
@@ -175,16 +237,12 @@ impl Archive {
         if !initial.is_file() {
             return invalid("expected regular archive file");
         }
-        let mut input: Box<dyn Input> = Box::new(file.try_clone()?);
-        let (records, boundary) = index::load(&mut *input)?;
-        let mut view = Self { file, initial, input, records, boundary, address, chunk };
-        for i in 0..view.address.chain.len() {
-            let bytes = view.read_path(&view.address.chain[i].clone())?;
-            view.input = Box::new(bytes);
-            (view.records, view.boundary) = index::load(&mut *view.input)?;
+        if let Some(cx) = cx {
+            cx.check()?;
         }
-        view.check()?;
-        Ok(view)
+        let mut input: Box<dyn Input> = Box::new(file.try_clone()?);
+        let (records, boundary) = index::load(&mut *input, cx)?;
+        Ok(Self { file, initial, input, records, boundary, address, chunk })
     }
     fn check(&self) -> Result<()> {
         if stamp(&self.file.metadata()?) != stamp(&self.initial) {
@@ -302,35 +360,10 @@ impl Archive {
     }
 
     fn payload_offset(reader: &mut dyn Input, r: &Record, boundary: u64) -> Result<u64> {
-        if r.dir || r.special {
-            return invalid("only regular archive entries can be read");
-        }
-        if r.flags & 1 != 0 {
-            return invalid("encrypted ZIP entry unsupported");
-        }
         if r.size > 64 << 20 || r.compressed > 80 << 20 {
             return invalid("archive member exceeds snapshot limit");
         }
-        let start = if r.crc.is_none() {
-            r.offset
-        } else {
-            let header = read_at(reader, r.offset, 30)?;
-            if !header.starts_with(b"PK\x03\x04")
-                || word(&header, 8)? != r.method
-                || word(&header, 6)? != r.flags
-            {
-                return invalid("local header mismatch");
-            }
-            let len = usize::from(word(&header, 26)?);
-            if len != r.raw.len() || read_at(reader, r.offset + 30, len)? != r.raw {
-                return invalid("local name mismatch");
-            }
-            r.offset + 30 + u64::try_from(len)? + u64::from(word(&header, 28)?)
-        };
-        if start.checked_add(r.compressed).is_none_or(|end| end > boundary) {
-            return invalid("archive data outside payload");
-        }
-        Ok(start)
+        payload_cursor(reader, r, boundary)
     }
 
     // Only private, unpublished sinks may receive bytes before the final CRC.
@@ -378,6 +411,52 @@ impl Archive {
     }
 }
 
+/// Locate a regular member's payload without imposing the snapshot size limit.
+fn payload_cursor(reader: &mut dyn Input, r: &Record, boundary: u64) -> Result<u64> {
+    if r.dir || r.special {
+        return invalid("only regular archive entries can be read");
+    }
+    if r.flags & 1 != 0 {
+        return invalid("encrypted ZIP entry unsupported");
+    }
+    let start = if r.crc.is_none() {
+        r.offset
+    } else {
+        let header = read_at(reader, r.offset, 30)?;
+        if !header.starts_with(b"PK\x03\x04")
+            || word(&header, 8)? != r.method
+            || word(&header, 6)? != r.flags
+        {
+            return invalid("local header mismatch");
+        }
+        let len = usize::from(word(&header, 26)?);
+        if len != r.raw.len() || read_at(reader, r.offset + 30, len)? != r.raw {
+            return invalid("local name mismatch");
+        }
+        r.offset + 30 + u64::try_from(len)? + u64::from(word(&header, 28)?)
+    };
+    if start.checked_add(r.compressed).is_none_or(|end| end > boundary) {
+        return invalid("archive data outside payload");
+    }
+    Ok(start)
+}
+
+/// Enforce the explicit streaming member and compression-ratio policy before payload access.
+fn check_stream_limits(r: &Record) -> Result<()> {
+    if r.size > MAX_STREAM_MEMBER_BYTES {
+        return invalid("archive member exceeds streaming size limit");
+    }
+    if r.size > 0 {
+        let Some(limit) = r.compressed.checked_mul(MAX_STREAM_COMPRESSION_RATIO) else {
+            return invalid("archive member compression ratio overflow");
+        };
+        if r.size > limit {
+            return invalid("archive member exceeds streaming compression ratio");
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod stream_tests {
     use super::*;
@@ -420,6 +499,60 @@ mod stream_tests {
         assert!(
             matches!(result, Err(Error::Invalid("deflate output exceeds ZIP size"))),
             "truncated claim accepted or wrong rejection: {result:?}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn stream_limits_are_explicit_and_snapshot_limits_remain() -> Result<()> {
+        let base = Record {
+            path: vec![],
+            raw: vec![],
+            unicode: None,
+            dir: false,
+            method: 8,
+            flags: 0,
+            size: 1024,
+            compressed: 2,
+            offset: 0,
+            crc: Some(0),
+            special: false,
+            modified: None,
+        };
+        check_stream_limits(&base)?;
+        let oversized = Record { size: MAX_STREAM_MEMBER_BYTES + 1, compressed: 1, ..base.clone() };
+        assert!(
+            matches!(
+                check_stream_limits(&oversized),
+                Err(Error::Invalid("archive member exceeds streaming size limit"))
+            ),
+            "decoded member above the streaming cap must be refused"
+        );
+        let inflated = Record { size: 1001, compressed: 1, ..base.clone() };
+        assert!(
+            matches!(
+                check_stream_limits(&inflated),
+                Err(Error::Invalid("archive member exceeds streaming compression ratio"))
+            ),
+            "ratio above 1000:1 must be refused"
+        );
+        let ratio_overflow = Record { size: 1, compressed: u64::MAX, ..base.clone() };
+        assert!(
+            matches!(
+                check_stream_limits(&ratio_overflow),
+                Err(Error::Invalid("archive member compression ratio overflow"))
+            ),
+            "u64 overflow in the ratio policy must be refused"
+        );
+        let snapshot =
+            Record { size: (64 << 20) + 1, compressed: (64 << 20) + 1, crc: None, ..base };
+        let mut empty = Cursor::new(Vec::new());
+        assert!(
+            matches!(
+                Archive::payload_offset(&mut empty, &snapshot, u64::MAX),
+                Err(Error::Invalid("archive member exceeds snapshot limit"))
+            ),
+            "the existing 64 MiB snapshot limit must remain for open_read"
         );
         Ok(())
     }

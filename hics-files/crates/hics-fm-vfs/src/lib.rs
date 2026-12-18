@@ -29,8 +29,9 @@ pub use pause::{CopyPause, PauseObservation, PauseStatus};
 mod copy;
 pub use copy::{
     ArchiveSourceIdentity, CopyFileOptions, CopyMethod, CopyProgress, CopyProgressSnapshot,
-    CopyReceipt, CopySafety, CopyStage, CopyWarnings, SourceIdentity, StreamDestination,
-    StreamSource, StreamSourceRequest,
+    CopyReceipt, CopySafety, CopyStage, CopyWarnings, SourceIdentity, StreamCrcPolicy,
+    StreamCursor, StreamDestination, StreamEvidence, StreamRead, StreamSource, StreamSourceRequest,
+    VerifiedSourceIdentity,
 };
 mod batch;
 pub use batch::{stat_batch, statx_batch};
@@ -569,10 +570,14 @@ pub trait VfsBackend: Send + Sync + 'static {
             Err(VfsError::Unsupported { op: "open_read", scheme: "unknown" })
         })
     }
-    /// Open a read-only non-local source together with typed snapshot identity evidence.
+    /// Open a read-only non-local source together with typed declared identity evidence.
     ///
-    /// Backends without such evidence return `Unsupported` (or `StreamSourceRequest` refusal)
-    /// rather than inventing a local identity. The default never delegates to a local path.
+    /// The returned `StreamSource` carries a non-clone forward-only `StreamCursor` and a shared
+    /// `StreamEvidence` handle that stays empty until `finish` succeeds after verifying the
+    /// declared member and revalidating the pinned container. Reaching the declared byte count
+    /// in `read_next` must not publish evidence. Backends without such evidence return
+    /// `Unsupported` (or `StreamSourceRequest` refusal) rather than inventing a local identity.
+    /// The default never delegates to a local path.
     fn open_stream_source(&self, _uri: &Uri, cx: OpContext) -> crate::StreamSourceRequest {
         Box::pin(async move {
             cx.check()?;

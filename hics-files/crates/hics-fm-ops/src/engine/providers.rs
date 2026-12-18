@@ -178,27 +178,58 @@ mod archive_copy_tests {
     use hics_fm_backend_local::LocalBackend;
     use hics_fm_core::DirGeneration;
     use hics_fm_vfs::{
-        BackendRegistry, CopyMethod, DirStream, FileHandle, ListOptions, ReadRequest, ReadSource,
-        SourceIdentity, StatxLike, StreamDestination, StreamSource, StreamSourceRequest,
-        VfsBackend,
+        BackendRegistry, CopyMethod, DirStream, ListOptions, SourceIdentity, StatxLike,
+        StreamCrcPolicy, StreamCursor, StreamDestination, StreamEvidence, StreamRead, StreamSource,
+        StreamSourceRequest, VfsBackend,
     };
-    use std::sync::Arc;
+    use std::{future::Future, pin::Pin, sync::Arc};
 
-    struct Memory(Arc<[u8]>);
+    struct Memory {
+        bytes: Arc<[u8]>,
+        position: usize,
+        evidence: StreamEvidence,
+        verified: hics_fm_vfs::VerifiedSourceIdentity,
+    }
 
-    impl ReadSource for Memory {
-        fn read_at(&self, offset: u64, length: usize, cx: OpContext) -> ReadRequest {
-            let bytes = Arc::clone(&self.0);
+    impl StreamRead for Memory {
+        fn read_next<'a>(
+            &'a mut self,
+            max_length: u32,
+            cx: OpContext,
+        ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + 'a>> {
+            let start = self.position;
+            let max = usize::try_from(max_length).unwrap_or(0);
+            let end = start.saturating_add(max).min(self.bytes.len());
+            let data = self.bytes[start..end].to_vec();
+            self.position = end;
             Box::pin(async move {
                 cx.check()?;
-                let Ok(start) = usize::try_from(offset) else {
-                    return Ok(Vec::new());
-                };
-                if start >= bytes.len() {
-                    return Ok(Vec::new());
+                Ok(data)
+            })
+        }
+
+        fn finish<'a>(
+            &'a mut self,
+            cx: OpContext,
+        ) -> Pin<
+            Box<
+                dyn Future<Output = Result<hics_fm_vfs::VerifiedSourceIdentity, VfsError>>
+                    + Send
+                    + 'a,
+            >,
+        > {
+            let evidence = self.evidence.clone();
+            let verified = self.verified.clone();
+            let complete = self.position == self.bytes.len();
+            Box::pin(async move {
+                cx.check()?;
+                if !complete {
+                    return Err(VfsError::InvalidInput("incomplete archive stream".into()));
                 }
-                let end = start.saturating_add(length).min(bytes.len());
-                Ok(bytes[start..end].to_vec())
+                if !evidence.publish(verified.clone()) {
+                    return Err(VfsError::InvalidInput("evidence already published".into()));
+                }
+                Ok(verified)
             })
         }
     }
@@ -239,8 +270,30 @@ mod archive_copy_tests {
                 cx.check()?;
                 let size = u64::try_from(bytes.len())
                     .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+                let evidence = StreamEvidence::new();
+                let verified = hics_fm_vfs::VerifiedSourceIdentity {
+                    member_uri: member_uri.clone(),
+                    verified_size: size,
+                    declared_crc32: None,
+                    verified_crc32: None,
+                    crc_policy: StreamCrcPolicy::NotDeclared,
+                    container_device_major: 1,
+                    container_device_minor: 2,
+                    container_inode: 3,
+                    container_size: 4,
+                    container_mtime_sec: 5,
+                    container_mtime_nsec: 6,
+                    container_ctime_sec: 7,
+                    container_ctime_nsec: 8,
+                    container_revalidated: true,
+                };
                 Ok(StreamSource {
-                    handle: FileHandle::new(Memory(Arc::clone(&bytes))),
+                    reader: StreamCursor::new(Memory {
+                        bytes: Arc::clone(&bytes),
+                        position: 0,
+                        evidence: evidence.clone(),
+                        verified,
+                    }),
                     identity: SourceIdentity::Archive(hics_fm_vfs::ArchiveSourceIdentity {
                         container_device_major: 1,
                         container_device_minor: 2,
@@ -252,9 +305,10 @@ mod archive_copy_tests {
                         container_ctime_nsec: 8,
                         member_uri,
                         member_size: size,
-                        member_crc32: 0,
+                        member_crc32: None,
                     }),
                     logical_bytes: size,
+                    evidence,
                 })
             })
         }
