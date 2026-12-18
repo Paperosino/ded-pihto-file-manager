@@ -1185,6 +1185,10 @@
             <translation>Открыть в другой панели</translation>
         </message>
         <message>
+            <source>Open in new window</source>
+            <translation>Открыть в новом окне</translation>
+        </message>
+        <message>
             <source>Show in terminal</source>
             <translation>Показать в терминале</translation>
         </message>

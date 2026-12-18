@@ -1185,6 +1185,10 @@
             <translation>Ĥíĉš Fíĺéš: Óṕéń íń óţĥéŕ ṕáńé······</translation>
         </message>
         <message>
+            <source>Open in new window</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń íń ńéŵ ŵíńđóŵ······</translation>
+        </message>
+        <message>
             <source>Show in terminal</source>
             <translation>Ĥíĉš Fíĺéš: Šĥóŵ íń ţéŕmíńáĺ·····</translation>
         </message>

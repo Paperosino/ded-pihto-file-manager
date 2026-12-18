@@ -1172,6 +1172,10 @@
             <translation>Open in other pane</translation>
         </message>
         <message>
+            <source>Open in new window</source>
+            <translation>Open in new window</translation>
+        </message>
+        <message>
             <source>Show in terminal</source>
             <translation>Show in terminal</translation>
         </message>

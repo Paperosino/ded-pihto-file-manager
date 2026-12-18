@@ -17,6 +17,7 @@ ApplicationWindow {
     }
     function vimFilter() { filterBar.open() }
     property bool splitOpen: false
+    property string initialLocation: typeof hicsInitialLocation === "string" ? hicsInitialLocation : ""
     property bool placesVisible: true
     readonly property var placesKeys: ["F9", "F10", "Ctrl+Alt+P"]
     readonly property var refreshKeys: ["F5", "Ctrl+R"]
@@ -689,6 +690,7 @@ ApplicationWindow {
             splitOpen = true
         }
         syncWatchActivity()
+        if (initialLocation.length) Qt.callLater(() => { if (initialLocation.length) activeFileView.navigateTo(initialLocation) })
     }
     function operationCounts(total, processed, failed) {
         //: %Ln counts processed entries, %1 skipped entries, %2 failures.
@@ -818,6 +820,16 @@ ApplicationWindow {
             splitOpen = false
             if (window.focusNavigationAllowed) activeFileView.forceActiveFocus()
         }
+    }
+    function openInNewWindow() {
+        if (window.anyModalOpen || folder.busy || folder.creatingDirectory) return
+        const source = activeFileView
+        const model = source.activeDirectoryModel
+        if (!model || model.busy || model.refreshing) return
+        const row = source.currentIndex
+        const uri = source.treeActive ? source.treeCurrentUri
+            : (row >= 0 && model.isDirectoryRow(row) ? model.rowUri(row) : source.activeLocation)
+        if (uri.length) shellBridge.openNewWindow(uri)
     }
     function openInOtherPane() {
         if (window.anyModalOpen || folder.busy || folder.creatingDirectory) return
@@ -2288,7 +2300,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Shift+Z"; autoRepeat: false; enabled: batchRenameModel.canRedo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: batchUndoBar.redo() }
     Shortcut { sequence: "Ctrl+Shift+R"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount > 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("batchRename") }
     Shortcut { sequence: "Ctrl+Shift+V"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && activeFileView.pasteEnabled && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: activeFileView.pasteIntoSelectedFolder() }
-    Shortcut { sequence: "Ctrl+Shift+Enter"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: window.openInOtherPane() }
+    Shortcut { sequence: "Ctrl+Shift+Enter"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: window.splitOpen ? window.openInOtherPane() : registry.dispatch("openNewWindow") }
     Shortcut { sequence: "Shift+F4"; autoRepeat: false; enabled: activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("showTerminal") }
     Shortcut { sequence: "F2"; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount > 0 && !activeFileView.typeAheadComposing; onActivated: registry.dispatch("rename") }
     // Shared by menu/toolbar, keyboard routes and the palette. Keep callbacks late-bound
@@ -2340,6 +2352,7 @@ ApplicationWindow {
             action("quickView", qsTr("Quick view"), "visibility", ["Space"], needsSelection, () => activeFileView.quickViewRequested(activeFileView.currentIndex)),
             action("openWith", qsTr("Open with…"), "open_in_new", ["Ctrl+Shift+O"], needsSelection, () => activeFileView.contextOpenRequested(activeFileView.currentIndex, true)),
             action("openOtherPane", qsTr("Open in other pane"), "view_column", ["Ctrl+Shift+Enter"], needsSelection, () => window.openInOtherPane()),
+            action("openNewWindow", qsTr("Open in new window"), "open_in_new", ["Ctrl+Shift+Enter"], needsSelection, () => window.openInNewWindow()),
             action("showTerminal", qsTr("Show in terminal"), "terminal", ["Shift+F4"], "", () => shellBridge.showInTerminal(activeFileView.activeLocation)),
             action("trash", qsTr("Move to Trash"), "delete", ["Delete"], needsSelection, () => activeFileView.requestTrash()),
             action("deletePermanent", qsTr("Delete permanently"), "delete_forever", ["Shift+Delete"], needsSelection, () => activeFileView.permanentDeleteRequested()),

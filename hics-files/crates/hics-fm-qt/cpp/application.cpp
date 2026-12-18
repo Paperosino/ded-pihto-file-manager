@@ -399,6 +399,15 @@ void load_ui(QQmlApplicationEngine& engine) {
     // the text stays in QML (spec 21 §3.6, REQ-A11Y-025/026). Registered before `load()`.
     engine.rootContext()->setContextProperty("extension", new AnnounceBridge(&engine));
     engine.rootContext()->setContextProperty("shellBridge", new ShellBridge(&engine));
+    QString initialLocation;
+    const QStringList commandLine = QCoreApplication::arguments();
+    for (int index = 1; index < commandLine.size(); ++index) {
+        const QString argument = commandLine.at(index);
+        if (argument.startsWith(QLatin1Char('-'))) continue;
+        initialLocation = argument;
+        break;
+    }
+    engine.rootContext()->setContextProperty("hicsInitialLocation", initialLocation);
     // Locale-aware numbers and sizes for QML (REQ-I18N-011/012/013).
     auto* formatter = new FormatHelper(&engine);
     formatter->setDateLocale(dateLocale);
