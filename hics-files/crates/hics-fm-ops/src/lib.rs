@@ -65,3 +65,4 @@ pub use retirement_coverage::{RetirementCoverage, retirement_coverage};
 
 // Public wire rows allow recovery consumers to display every exact group name.
 pub use engine::batch::{BatchIdentity, PersistedEntry};
+pub use journal::CopyBatchEntry;

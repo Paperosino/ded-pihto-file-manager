@@ -528,7 +528,8 @@ impl qobject::CopyJob {
                         .collect();
                     match crate::operations::engine().await {
                         Ok(engine) => {
-                            run_batch(
+                            let undo_context = OpContext::new(context.generation);
+                            let report = run_batch(
                                 engine,
                                 &LocalBackend,
                                 sources,
@@ -537,7 +538,19 @@ impl qobject::CopyJob {
                                 BatchOptions { allow_low_space, keep_both },
                                 &mut progress,
                             )
-                            .await
+                            .await;
+                            if !report.created_targets.is_empty() {
+                                let entries = report
+                                    .created_targets
+                                    .iter()
+                                    .map(|(target, identity)| hics_fm_ops::CopyBatchEntry {
+                                        target: target.clone(),
+                                        identity: (*identity).into(),
+                                    })
+                                    .collect();
+                                let _ = engine.remember_copy_batch(entries, undo_context).await;
+                            }
+                            report
                         },
                         Err(error) => Report {
                             total: sources.len(),
@@ -697,6 +710,7 @@ struct Report {
     /// says otherwise: an empty value would read as "unknown" for every copy that never
     /// reached the space check.
     copy_safety: String,
+    created_targets: Vec<(String, hics_fm_vfs::LocalIdentity)>,
 }
 impl Default for Report {
     fn default() -> Self {
@@ -725,6 +739,7 @@ impl Default for Report {
             uncertain_direct: None,
             // Staging is what the product does unless the measurement says otherwise.
             copy_safety: "safe".to_string(),
+            created_targets: Vec::new(),
         }
     }
 }
