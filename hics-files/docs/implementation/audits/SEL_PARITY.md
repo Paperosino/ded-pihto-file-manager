@@ -44,7 +44,7 @@ This draft maps routes, not claims. A row is PASS only after real pointer and ke
 | 37 | Filter | field | Ctrl+F | registry `filter` | — |
 | 38 | Global search | icon | Ctrl+Shift+F | registry `search` | — |
 | 39 | Command palette | — | Ctrl+Shift+P, Ctrl+K | CommandPalette | — |
-| 40 | Context menu | right click | Menu/Shift+F10 | FileView context menu | registry has no context command |
+| 40 | Context menu | right click | Menu/Shift+F10 | FileView Keys.onPressed handles Key_Menu and Shift+F10 | — |
 | 41 | Scroll | wheel/bar | arrows/PgUp/PgDn/Home/End | ListView/ScrollView | — |
 | 42 | Undo | undo bar | Ctrl+Z | batchUndoBar/Ctrl+Z | copy-batch Undo absent |
 | 43 | Redo | batch redo action | Ctrl+Shift+Z | batch redo implemented (`redo_batch`, `BatchUndoBar` redo, `canRedo`); single-move redo remains the existing Undo-of-undo route | — |
