@@ -12454,7 +12454,7 @@
         "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
         "scripts/test-archive-sshfs.sh strace and scripts/test-archive-sequential.py byte checks."
       ],
-      "remaining": "The full strategy matrix still requires archive VFS streaming and batch acceptance under section 5.4."
+      "remaining": "Archive VFS streaming: read-only archive location through a cross-backend VFS->VFS 1 MiB stream; §5.4 is local-only and not required for archive."
     },
     {
       "id": "REQ-OPS-021",

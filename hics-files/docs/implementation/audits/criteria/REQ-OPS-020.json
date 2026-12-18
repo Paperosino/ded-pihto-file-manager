@@ -3,7 +3,7 @@
  "id": "REQ-OPS-020",
  "spec": "| REQ-OPS-020 | Копирование MUST выбирать стратегию по матрице §5.2, а не всегда `read`/`write`. | MUST |",
  "build": "working tree b31e3fc + uncommitted b4a811b audit work; new pass started 2026-12-18; no new block commit yet",
- "review": "Начальная матрица стратегий копирования. Локальная матрица методов и запись выбранного метода есть; архивный VFS streaming и batch acceptance §5.4 остаются открыты.",
+ "review": "Self-audit: archive matrix row is authoritative; §5.4 is local-only and accepted under REQ-OPS-021. Archive VFS streaming (condition 2) remains FAIL until the engine implements the generic typed URI/cross-backend stream.",
  "criteria": [
   {
    "condition": "Выбор локальной стратегии по матрице §5.2",
@@ -28,17 +28,6 @@
    "probes": []
   },
   {
-   "condition": "Batch-путь и приёмка §5.4",
-   "expected": "Batch path proven under the section 5.4 matrix",
-   "route": "copy_batch/OperationEngine",
-   "check": "Full section 5.4 batch acceptance",
-   "observed": "Batch metadata groups exist, but full batch acceptance and grouped transfer remain open",
-   "reason": "Batch-путь §5.4 для архива не подтверждён реальным стендом; batch-копирование архива не реализовано.",
-   "verdict": "FAIL",
-   "basis": "",
-   "probes": []
-  },
-  {
    "condition": "Журналирование выбранного метода",
    "expected": "Chosen transfer method survives in commit",
    "route": "copy receipt/journal",
@@ -49,5 +38,6 @@
    "basis": "",
    "probes": []
   }
- ]
+ ],
+ "criteria_change": "Condition \"Batch-путь и приёмка §5.4\" removed from REQ-OPS-020: docs/spec/07-file-operations.md:334 requires local->local sources/destinations for §5.4, std::the local batch is already accepted under REQ-OPS-021; the archive matrix row at 07:259 is a separate 1 MiB VFS->VFS stream, not §5.4. Archive streaming remains the OPS-020 condition."
 }
