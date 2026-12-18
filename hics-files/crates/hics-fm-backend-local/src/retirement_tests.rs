@@ -876,3 +876,41 @@ async fn relocated_quarantine_cannot_be_reported_as_verified_at_intended_path() 
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn verified_retained_payload_is_purged_only_after_anchor_check() -> TestResult {
+    let f = Fixture::new()?;
+    let claim = claim(f.prepare().await?, b".hics-retained-test".to_vec(), &context(), |_| Ok(()))?;
+    let anchor = claim.anchor.ok_or("retained anchor missing")?;
+    let payload = claim.payload.clone().ok_or("confirmed retained payload missing")?;
+    let result = crate::LocalBackend
+        .purge_retained_source(uri(&f.source)?, payload, anchor, context())
+        .await?;
+    assert!(
+        matches!(result, RetainedSourcePurge::Purged { .. }),
+        "verified retained payload was not purged: {result:?}"
+    );
+    hics_fm_test_fs::assert_absent!(f._root.path().join(".hics-retained-test/payload"));
+    assert_eq!(fs::read(f.target.join("file"))?, b"verified bytes");
+    hics_fm_test_fs::assert_absent!(f.source);
+    Ok(())
+}
+
+#[tokio::test]
+async fn purge_refuses_a_replaced_payload_and_keeps_the_replacement() -> TestResult {
+    let f = Fixture::new()?;
+    let claim = claim(f.prepare().await?, b".hics-retained-test".to_vec(), &context(), |_| Ok(()))?;
+    let anchor = claim.anchor.ok_or("retained anchor missing")?;
+    let payload = claim.payload.clone().ok_or("confirmed retained payload missing")?;
+    let payload_path = f._root.path().join(".hics-retained-test/payload");
+    fs::rename(&payload_path, f._root.path().join("saved-payload"))?;
+    fs::create_dir(&payload_path)?;
+    fs::write(payload_path.join("foreign"), b"must survive")?;
+    let result = crate::LocalBackend
+        .purge_retained_source(uri(&f.source)?, payload, anchor, context())
+        .await;
+    assert!(result.is_err(), "purge accepted a replaced payload: {result:?}");
+    assert_eq!(fs::read(payload_path.join("foreign"))?, b"must survive");
+    assert_eq!(fs::read(f._root.path().join("saved-payload/file"))?, b"verified bytes");
+    Ok(())
+}

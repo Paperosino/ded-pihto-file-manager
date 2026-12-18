@@ -288,9 +288,10 @@ fn copy_inner(
                     Some(libc::EOPNOTSUPP | libc::EINVAL | libc::ENOSYS | libc::EISDIR)
                 ) =>
             {
-                if !crate::sys::is_nfs(&target) {
-                    return Err(unsupported("atomic copy requires O_TMPFILE support"));
-                }
+                // A private staging directory is the portable safe fallback when the
+                // filesystem rejects O_TMPFILE. Publication still uses the pinned file
+                // descriptor and no-clobber link/rename; the payload is never visible
+                // under the final name before verification.
                 context.check()?;
                 let (stage, file) = nfs_stage::Stage::create(&target).map_err(map_target)?;
                 named_stage = Some(stage);

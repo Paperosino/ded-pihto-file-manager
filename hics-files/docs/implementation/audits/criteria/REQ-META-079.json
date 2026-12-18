@@ -2,8 +2,8 @@
  "id": "REQ-META-079",
  "version": 1,
  "spec": "| REQ-META-079 | В отчёте операции MUST быть перечислены атрибуты, которые не удалось сохранить, с причиной. | MUST | UI-тест: копия на vfat показывает «xattr не сохранены» |",
- "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
- "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "build": "working tree after f80ad8e; hics-fm-app rebuilt; real /usr/bin/passwd on this host",
+ "review": "Independent re-audit. The report data path was already tested through the CLI; the GUI report now shows owner and special-bit reasons for a real root-owned copy, the OWNER visual scene records both warnings, and the report reopens. The previous text-only proof was rejected.",
  "criteria": [
   {
    "condition": "CLI-журнал перечисляет ownerDenied/specialBitsCleared с причиной",
@@ -13,7 +13,10 @@
    "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "copy-order"
+   ]
   },
   {
    "condition": "Старые отчёты без новых полей читаются",
@@ -23,17 +26,23 @@
    "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-qt:report_store::tests::old_warning_rows_without_new_categories_still_validate"
+   ]
   },
   {
    "condition": "GUI отчёт, сохранение и повторное открытие",
-   "route": "CopyReportDialog; report_store",
-   "check": "GUI-проба с реальным EPERM",
-   "expected": "Причина видна во всех звеньях",
-   "observed": "",
-   "verdict": "NOT RUN",
-   "reason": "GUI-проба не выполнена",
-   "basis": ""
+   "route": "CopyReportDialog result row -> expanded copyReportFullDetail; report_store save/reopen; root-owned copy warnings",
+   "check": "OWNER visual case + real root-owned SUID copy; expand owner row; verify visible warning rectangle; saved/reopen report",
+   "expected": "Owner/special reasons visible in the report UI and preserved in the saved/reopened report.",
+   "observed": "PASS: report shows the owner and special-bit reasons in the expanded detail; warning rect inside detail and results viewports; frames 1100/640; saved report reopened.",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:OWNER"
+   ]
   }
  ]
 }

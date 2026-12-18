@@ -1082,7 +1082,10 @@ fn localized_type(uri: &Uri) -> Option<(String, String)> {
     Some(describe_mime(&mime))
 }
 
-fn sniff_target_for(uri: &Uri, stat: &hics_fm_vfs::StatxLike) -> Option<(Uri, DirEntry)> {
+pub(crate) fn sniff_target_for(
+    uri: &Uri,
+    stat: &hics_fm_vfs::StatxLike,
+) -> Option<(Uri, DirEntry)> {
     if stat.kind != EntryKind::File {
         return None;
     }

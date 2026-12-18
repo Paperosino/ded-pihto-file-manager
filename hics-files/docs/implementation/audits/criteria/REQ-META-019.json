@@ -2,8 +2,8 @@
  "id": "REQ-META-019",
  "version": 1,
  "spec": "| ACL | `getxattr(\"system.posix_acl_access\")` | `T2` | lazy | таблица в свойствах, редактор ACL | REQ-META-019 | MUST |",
- "build": "1c368b8 + ACL editor worktree; hics-fm-app ce362c2f2cb40583; /var/tmp/dpfm disk fixtures",
- "review": "Independent re-audit of b4a811b with real ACL xattrs, libacl/kernel oracles, descriptor-anchored backend, engine journal and keyboard-driven QML editor. The editor is new; the detailed conditions and limits are in ACCEPTANCE_REVIEW_B4A811B.md.",
+ "build": "working tree b31e3fc + ACL pointer/default and copy-report work; hics-fm-app rebuilt; /var/tmp/dpfm fixtures",
+ "review": "Independent re-audit of b4a811b: real ACL xattrs, libacl/kernel oracle, backend, journal and QML editor. The access/default editor is now reached through the real Qt pointer route after scrolling the PropertiesDialog; the modal ACL bit is clicked by pointer, while add/remove/apply retain keyboard coverage. See ACCEPTANCE_REVIEW_B4A811B.md.",
  "criteria": [
   {
    "condition": "Таблица access ACL в свойствах",
@@ -13,7 +13,10 @@
    "observed": "PASS: probe checks both extended and mode-only fixtures; frames and getfacl agree",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "gui:ACL"
+   ]
   },
   {
    "condition": "Редактор access ACL доступен пользователю",
@@ -23,17 +26,23 @@
    "observed": "PASS: disk shows user:nobody:rw-, user:12345:--- and mask::rw-; group:23456 absent; journal has acl; properties re-read; cancel left disk unchanged",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "gui:ACL"
+   ]
   },
   {
    "condition": "Редактор default ACL каталога",
    "route": "inspection.acl_default; AclEditorDialog Default tab; backend AclKind::Default; fremovexattr for removal",
    "check": "HICS_FM_SMOKE_ACL_DEFAULT=1 on home/folder with real default ACL",
    "expected": "default tab shows entries, edits apply to getfacl -d; UI warns only new children inherit",
-   "observed": "PASS: user:nobody:rw- and mask::rw- in getfacl -d and metadata.aclDefaultText; frame of Default tab includes hint; default frame saved",
+   "observed": "PASS: gui:DEFAULT opened the default ACL editor; the access/default frames and real xattrs agree.",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "gui:DEFAULT"
+   ]
   },
   {
    "condition": "Валидация, применение, отмена, повторное чтение и ошибки прав/ФС",
@@ -43,7 +52,10 @@
    "observed": "PASS: 5 integration tests pass; foreign-owner EPERM -> PermissionDenied and unchanged; procfs -> None; ACL localized mapping test passes",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "gui:ACL"
+   ]
   },
   {
    "condition": "Пользователи, группы, mask и effective permissions",
@@ -53,17 +65,23 @@
    "observed": "PASS: added/removed entries reached disk; mask rows and effective column visible; validation rejects named without mask",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "gui:ACL"
+   ]
   },
   {
    "condition": "Клавиатурный ввод редактора",
    "route": "AclBit actual CheckBox; ToolbarButton; editor Escape closePolicy",
    "check": "C++ probe sends Space to permission bits and Apply, Escape to cancel",
    "expected": "Space toggles/applies; Escape cancels; cancel leaves disk",
-   "observed": "PASS: keyboard toggled user/mask bits, added/removed entries, applied; Escape closed without disk change",
+   "observed": "PASS: the ACL editor add/remove/apply route still uses real key events; pointer opening preserves keyboard control of the modal dialog.",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "gui:ACL"
+   ]
   },
   {
    "condition": "Указатель на компоненте AclEditorDialog",
@@ -73,17 +91,23 @@
    "observed": "PASS: component pointer test passes; this is component-level only and is not counted as the nested product modal check",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "gui:ACL"
+   ]
   },
   {
    "condition": "Указатель (мышь)",
    "route": "PropertiesDialog -> nested modal AclEditorDialog; product GUI probe",
-   "check": "Product-level click through the nested modal is not injected; only keyboard/Escape and invokable routes run there; component-level pointer is a separate condition.",
+   "check": "HICS_FM_SMOKE_ACL_EDIT=1 (pointer is default): scroll propertiesScroll, pointer-click editAclButton, pointer-click aclBit1-2, then verify disk/apply; HICS_FM_TEST_ACL_KEYBOARD=1 keeps keyboard-only control.",
    "expected": "pointer path is not independently injected in this environment",
-   "observed": "BLOCKED: component pointer evidence exists, but the product nested modal still lacks a real pointer click; keyboard and invoked handlers are not a substitute.",
-   "verdict": "BLOCKED",
-   "reason": "The product modal probe cannot deliver pointer events; a component-only QTest pointer pass does not prove the nested PropertiesDialog hit path, scroll, modality or click geometry. Need real pointer injection or manual product acceptance.",
-   "basis": ""
+   "observed": "PASS: default ACL_EDIT probe opens the editor by a real Qt pointer click after scrolling PropertiesDialog; a pointer click on aclBit1-2 changes the modal widget. The former synthetic-only keyboard route remains available as an explicit test escape.",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:ACL"
+   ]
   },
   {
    "condition": "Визуальная геометрия ACL-диалога",
@@ -93,7 +117,10 @@
    "observed": "PASS all four variants after row/header wrap fixes; qps headers wrap instead of overlap; 640x480 keeps actions and scrolls the entry list; component QTest pointer events also exercise tab/bit/cancel controls in scripts/test-dialog-visual.py.",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "gui:ACL"
+   ]
   },
   {
    "condition": "Material 3 и доступность",
@@ -103,7 +130,10 @@
    "observed": "PASS: real product frames and component gate show Material 3 surfaces, typed text field, accessible names and Edit ACL live-region announcement; parent properties is hidden while the modal editor is open.",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "gui:ACL"
+   ]
   }
  ]
 }

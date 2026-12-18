@@ -2764,8 +2764,8 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Ĥíĉš Fíĺéš: Ŕéţáíńéđ šóúŕĉé đáţá·······</translation>
         </message>
         <message>
-            <source>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent cleanup is not available here.</source>
-            <translation>Ĥíĉš Fíĺéš: Ŕéṽíéŵ ķééṕš ţĥé ŕéţáíńéđ đáţá. Ŕéšţóŕé íš áṽáíĺáƀĺé óńĺý ƒóŕ ŕéĉóŕđš ŵíţĥ ṽéŕíƒíéđ íđéńţíţíéš áńđ ńéṽéŕ ŕéṕĺáĉéš áń éẋíšţíńĝ šóúŕĉé. Ṕéŕmáńéńţ ĉĺéáńúṕ íš ńóţ áṽáíĺáƀĺé ĥéŕé.····························································</translation>
+            <source>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent purge is available only after review and revalidates the pinned identities before deletion.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṽíéŵ ķééṕš ţĥé ŕéţáíńéđ đáţá. Ŕéšţóŕé íš áṽáíĺáƀĺé óńĺý ƒóŕ ŕéĉóŕđš ŵíţĥ ṽéŕíƒíéđ íđéńţíţíéš áńđ ńéṽéŕ ŕéṕĺáĉéš áń éẋíšţíńĝ šóúŕĉé. Ṕéŕmáńéńţ ṕúŕĝé íš áṽáíĺáƀĺé óńĺý áƒţéŕ ŕéṽíéŵ áńđ ŕéṽáĺíđáţéš ţĥé ṕíńńéđ íđéńţíţíéš ƀéƒóŕé đéĺéţíóń.··················································································</translation>
         </message>
         <message>
             <source>Source restored; destination copy kept</source>
@@ -2778,6 +2778,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Review required</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéṽíéŵ ŕéqúíŕéđ·····</translation>
+        </message>
+        <message>
+            <source>Retained payload permanently purged; destination copy kept</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéţáíńéđ ṕáýĺóáđ ṕéŕmáńéńţĺý ṕúŕĝéđ; đéšţíńáţíóń ĉóṕý ķéṕţ····················</translation>
         </message>
         <message>
             <source>Original source: %1</source>
@@ -2813,6 +2817,14 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Show restored source folder</source>
             <translation>Ĥíĉš Fíĺéš: Šĥóŵ ŕéšţóŕéđ šóúŕĉé ƒóĺđéŕ·········</translation>
+        </message>
+        <message>
+            <source>Confirm permanent purge</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńƒíŕm ṕéŕmáńéńţ ṕúŕĝé········</translation>
+        </message>
+        <message>
+            <source>Purge retained source…</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕúŕĝé ŕéţáíńéđ šóúŕĉé…·······</translation>
         </message>
         <message>
             <source>Folder metadata saved with warnings</source>
@@ -3158,6 +3170,28 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>This character is not allowed on this file system.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥíš ĉĥáŕáĉţéŕ íš ńóţ áĺĺóŵéđ óń ţĥíš ƒíĺé šýšţém.·················</translation>
+        </message>
+        <message>
+            <source>The reviewed retained payload was permanently removed. The destination copy was kept.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéṽíéŵéđ ŕéţáíńéđ ṕáýĺóáđ ŵáš ṕéŕmáńéńţĺý ŕémóṽéđ. Ţĥé đéšţíńáţíóń ĉóṕý ŵáš ķéṕţ.·····························</translation>
+        </message>
+        <message>
+            <source>The retained-source purge was refused or not confirmed. Check the operation journal and the retained location before retrying.
+%1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéţáíńéđ-šóúŕĉé ṕúŕĝé ŵáš ŕéƒúšéđ óŕ ńóţ ĉóńƒíŕméđ. Ĉĥéĉķ ţĥé óṕéŕáţíóń ĵóúŕńáĺ áńđ ţĥé ŕéţáíńéđ ĺóĉáţíóń ƀéƒóŕé ŕéţŕýíńĝ.
+%1·············································</translation>
+        </message>
+        <message>
+            <source>The purge outcome is unknown; no rollback is assumed. Check the retained payload and journal before reviewing the operation.
+Recorded payload: %1
+Last observed location: %2
+%3</source>
+            <extracomment>%1 is the recorded payload, %2 the last observed location, %3 diagnostic detail.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ṕúŕĝé óúţĉómé íš úńķńóŵń; ńó ŕóĺĺƀáĉķ íš áššúméđ. Ĉĥéĉķ ţĥé ŕéţáíńéđ ṕáýĺóáđ áńđ ĵóúŕńáĺ ƀéƒóŕé ŕéṽíéŵíńĝ ţĥé óṕéŕáţíóń.
+Ŕéĉóŕđéđ ṕáýĺóáđ: %1
+Ĺášţ óƀšéŕṽéđ ĺóĉáţíóń: %2
+%3·····························································</translation>
         </message>
         <message>
             <source>Use a private directory for reports, not a symbolic link. The existing file is unchanged.</source>

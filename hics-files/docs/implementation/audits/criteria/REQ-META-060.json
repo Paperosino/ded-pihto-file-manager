@@ -2,28 +2,41 @@
  "id": "REQ-META-060",
  "version": 1,
  "spec": "| REQ-META-060 | `listxattr` MUST выполняться по открытому fd (`flistxattr`), а не по пути. | MUST | code review |",
- "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
- "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "build": "working tree b31e3fc + O_PATH symlink xattr exception; hics-fm-backend-local lib tests and hics-fm-app rebuilt",
+ "review": "User-authorized normative exception REQ-META-060: ordinary files/catalogs keep mandatory flistxattr; only symlinks pinned O_PATH|O_NOFOLLOW may use trusted /proc/self/fd with the descriptor held, never the source pathname. The helper now rejects non-symlink/non-O_PATH descriptors. Regressions cover path substitution, unlink, dangling target, referent isolation and the trusted procfs alias. The exception is in the normative spec and architecture and is to be revisited when an fd-only API exists.",
  "criteria": [
   {
    "condition": "listxattr обычных файлов через fd",
-   "route": "inspection.rs::names",
-   "check": "unit raw_attribute_names_are_read_from_the_held_descriptor",
-   "expected": "flistxattr по held fd",
-   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "route": "inspection.rs::names for listing; copy_metadata.rs::read_kind uses sys::access::list (flistxattr) for non-symlinks",
+   "check": "inspection unit raw_attribute_names_are_read_from_the_held_descriptor; real copy-order CLI xattr preservation",
+   "expected": "flistxattr по удерживаемому fd для обычных файлов и каталогов",
+   "observed": "PASS: ordinary listing and copy metadata use flistxattr on the held descriptor; the symlink helper rejects a regular O_PATH descriptor with EINVAL. No ordinary descriptor enters the procfs exception.",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "copy-order",
+    "rust:hics-fm-backend-local:inspection::tests::raw_attribute_names_are_read_from_the_held_descriptor"
+   ]
   },
   {
-   "condition": "Симлинки без path-based обхода",
-   "route": "xattr_fd.rs",
-   "check": "listxattrat AT_EMPTY_PATH на O_PATH",
-   "expected": "fd-only или документированное исключение",
-   "observed": "",
-   "verdict": "BLOCKED",
-   "reason": "Kernel возвращает EBADF на O_PATH; используется /proc/self/fd path. Требует специального решения/исключения.",
-   "basis": ""
+   "condition": "Симлинки: закреплённый O_PATH и документированное procfs-исключение",
+   "route": "symlink_copy.rs pins O_PATH|O_NOFOLLOW; copy_metadata::read_symlink uses xattr_fd.rs; xattr_fd requires symlink+O_PATH and uses only /proc/self/fd/<fd>",
+   "check": "6 real xattr_fd tests: path substitution, unlink, dangling target, referent isolation, regular rejection, trusted alias; held descriptor; no source-path fallback",
+   "expected": "Исключение только для O_PATH|O_NOFOLLOW; доверенный procfs с удержанием fd; без fallback к исходному пути; явная ошибка при недоступном procfs; нет перехода к цели",
+   "observed": "PASS: path substitution keeps the old symlink inode alias; unlinked symlink still resolves via held fd; dangling symlink does not list/read/write target; regular O_PATH is rejected with EINVAL; path is exactly /proc/self/fd/<fd>. Missing procfs has no fallback and surfaces the syscall error. Tests: /var/tmp/dpfm/target-base cargo test -p hics-fm-backend-local --lib sys::xattr_fd::tests (6 passed).",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-backend-local:sys::xattr_fd::tests::procfs_alias_is_trusted_procfs_only",
+    "rust:hics-fm-backend-local:sys::xattr_fd::tests::regular_descriptor_never_uses_symlink_procfs_exception",
+    "rust:hics-fm-backend-local:sys::xattr_fd::tests::pinned_symlink_alias_survives_path_substitution",
+    "rust:hics-fm-backend-local:sys::xattr_fd::tests::removed_symlink_keeps_pinned_procfs_alias",
+    "rust:hics-fm-backend-local:sys::xattr_fd::tests::dangling_symlink_never_touches_target",
+    "rust:hics-fm-backend-local:sys::xattr_fd::tests::symlink_fd_xattrs_never_operate_on_referent"
+   ]
   }
- ]
+ ],
+ "criteria_change": "Condition 2 was clarified from \"without path-based bypass\" to the user-authorized exception for symlinks pinned O_PATH|O_NOFOLLOW; ordinary files remain fd-only and no user-path fallback is allowed. Basis: user decision of 18 Dec 2026 and docs/spec/08-metadata.md §6.3."
 }

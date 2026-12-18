@@ -139,6 +139,8 @@ pub(crate) mod qobject {
         #[qproperty(i32, trash_done, cxx_name = "trashDone")]
         #[qproperty(QString, trash_error, cxx_name = "trashError")]
         #[qproperty(QString, review_op, cxx_name = "reviewOp")]
+        /// MIME resolved lazily for the most recent external drop receiver.
+        #[qproperty(QString, drop_mime, cxx_name = "dropMime")]
         type FolderModel = super::FolderModelRust;
         #[qinvokable]
         #[cxx_name = "prepareRename"]
@@ -428,6 +430,11 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "dropSources"]
         fn drop_sources(self: &FolderModel, payload: &QString, target: &QString) -> QString;
+        /// Resolve the dropped file's type off the GUI thread. Extension-bearing
+        /// sources are answered by name; content magic is read only when needed.
+        #[qinvokable]
+        #[cxx_name = "probeDropMime"]
+        fn probe_drop_mime(self: Pin<&mut FolderModel>, sources: &QString);
         #[qinvokable]
         #[cxx_name = "commandKey"]
         fn command_key(self: &FolderModel, value: &QString) -> QString;
@@ -859,6 +866,8 @@ pub struct FolderModelRust {
     trash_processed: i32,
     trash_error: QString,
     review_op: QString,
+    drop_mime: QString,
+    drop_mime_serial: u64,
     trash_serial: u64,
     trash_cancellation: CancellationToken,
     history: NavigationHistory,

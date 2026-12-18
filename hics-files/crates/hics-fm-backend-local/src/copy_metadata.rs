@@ -1,5 +1,16 @@
 //! Bounded descriptor-only xattr snapshots and mature libacl access-ACL handling.
 use crate::sys::access::{Acl, set_attribute};
+
+fn read_optional_acl(read: impl FnOnce() -> std::io::Result<Acl>) -> std::io::Result<Option<Acl>> {
+    match read() {
+        Ok(acl) => Ok(Some(acl)),
+        // ENODATA means the attribute is absent, not a failed read. Keep it distinct
+        // from EOPNOTSUPP/other I/O errors, which must still fail the copy.
+        Err(error) if error.raw_os_error() == Some(libc::ENODATA) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 use hics_fm_core::Uri;
 use hics_fm_vfs::{CopyFileOptions, CopyWarnings, OpContext, VfsError};
 use std::{ffi::CString, fs::File, io};
@@ -66,9 +77,10 @@ impl Snapshot {
         let fail = |error| metadata_error(error, uri);
         context.check()?;
         if options.preserve_acl {
-            snapshot.acl = Some(Acl::read(file).map_err(fail)?);
+            snapshot.acl = read_optional_acl(|| Acl::read(file)).map_err(fail)?;
             if file.metadata().map_err(fail)?.is_dir() {
-                snapshot.default_acl = Some(Acl::read_default(file).map_err(fail)?);
+                snapshot.default_acl =
+                    read_optional_acl(|| Acl::read_default(file)).map_err(fail)?;
             }
         }
         if !options.preserve_xattrs {
@@ -174,15 +186,59 @@ impl Snapshot {
     fn apply_acls(&self, target: &File, uri: &Uri, default_first: bool) -> Result<(), VfsError> {
         if default_first {
             if let Some(acl) = &self.default_acl {
-                acl.apply_default(target).map_err(|e| metadata_error(e, uri))?;
+                let empty = acl.is_empty().map_err(|e| metadata_error(e, uri))?;
+                match acl.apply_default(target) {
+                    Ok(()) => {},
+                    // An empty default ACL only asks to remove inherited defaults and has
+                    // no rights entries to lose. Filesystems without default-ACL support
+                    // reject that removal with ENODATA/EOPNOTSUPP; keep going because
+                    // there is no ACL content being discarded. Non-empty ACL failures and
+                    // all access-ACL failures remain hard errors.
+                    Err(error)
+                        if empty
+                            && matches!(
+                                error.raw_os_error(),
+                                Some(libc::ENODATA | libc::EOPNOTSUPP | libc::ENOSYS)
+                            ) => {},
+                    Err(error) => return Err(metadata_error(error, uri)),
+                }
             }
         }
         if let Some(acl) = &self.acl {
-            acl.apply(target).map_err(|e| metadata_error(e, uri))?;
+            let source_extended = acl.is_extended().map_err(|e| metadata_error(e, uri))?;
+            let target_extended = match Acl::read(target) {
+                Ok(target_acl) => target_acl.is_extended().map_err(|e| metadata_error(e, uri))?,
+                Err(error)
+                    if matches!(
+                        error.raw_os_error(),
+                        Some(libc::ENODATA | libc::EOPNOTSUPP | libc::ENOSYS)
+                    ) =>
+                {
+                    false
+                },
+                Err(error) => return Err(metadata_error(error, uri)),
+            };
+            // A trivial source ACL only needs to be pushed when the target has
+            // inherited named access entries that must be removed. A mode-only
+            // target without ACL support would otherwise fail with ENODATA on a
+            // no-op, and an extended source ACL still always applies.
+            if source_extended || target_extended {
+                acl.apply(target).map_err(|e| metadata_error(e, uri))?;
+            }
         }
         if !default_first {
             if let Some(acl) = &self.default_acl {
-                acl.apply_default(target).map_err(|e| metadata_error(e, uri))?;
+                let empty = acl.is_empty().map_err(|e| metadata_error(e, uri))?;
+                match acl.apply_default(target) {
+                    Ok(()) => {},
+                    Err(error)
+                        if empty
+                            && matches!(
+                                error.raw_os_error(),
+                                Some(libc::ENODATA | libc::EOPNOTSUPP | libc::ENOSYS)
+                            ) => {},
+                    Err(error) => return Err(metadata_error(error, uri)),
+                }
             }
         }
         Ok(())

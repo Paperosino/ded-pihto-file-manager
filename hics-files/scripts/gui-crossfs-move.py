@@ -19,9 +19,11 @@ parser.add_argument('--binary', type=Path, default=root / 'target/debug/hics-fm-
 parser.add_argument('--kind', choices=['file', 'directory', 'empty'], required=True)
 parser.add_argument('--deny-hardlink', action='store_true', help='Simulate EOPNOTSUPP on an existing regular file in the two-name fixture')
 parser.add_argument('--restore', action='store_true', help='Use the real two-step retained source restore after the partial directory move')
+parser.add_argument('--purge', action='store_true', help='Review and permanently purge the retained payload through the real recovery UI')
 parser.add_argument('--output', type=Path, required=True, help='Fresh evidence directory')
 args = parser.parse_args()
-if args.deny_hardlink and (args.kind != 'directory' or args.restore): parser.error('use directory without restore for hardlink rejection')
+if args.restore and args.purge: parser.error('choose restore or purge, not both')
+if args.deny_hardlink and (args.kind != 'directory' or args.restore or args.purge): parser.error('use directory without restore/purge for hardlink rejection')
 def verified_disk_directory(path):
     path = Path(path).resolve(strict=True)
     if not path.is_dir():
@@ -54,7 +56,7 @@ private = Path(tempfile.mkdtemp(prefix='hics-crossfs-gui-', dir=scratch))
 destination_root = None
 process = None
 passed = False
-record = {'status': 'running', 'kind': args.kind, 'restoreRequested': args.restore, 'scope': 'Actual offscreen pointer picker; distinct real filesystems; partial retained move, not full OPS-041'}
+record = {'status': 'running', 'kind': args.kind, 'restoreRequested': args.restore, 'purgeRequested': args.purge, 'scope': 'Actual offscreen pointer picker; distinct real filesystems; retained move with explicit review/purge'} 
 try:
     destination_root = Path(tempfile.mkdtemp(prefix='hics-crossfs-target-', dir=second))
     # Invalid UTF-8 + literal percent/hash exercise the exact URI passed by the picker.
@@ -84,7 +86,7 @@ try:
         DBUS_SESSION_BUS_ADDRESS='unix:path='+str(private/'absent-session-bus'), DBUS_SYSTEM_BUS_ADDRESS='unix:path='+str(private/'absent-system-bus'),
         HICS_FM_SMOKE_CROSSFS_MOVE='1', HICS_FM_SMOKE_VERBOSE='1', HICS_FM_SMOKE_OUTPUT=str(output/'frame.png'), HICS_FM_EXPECTED_ROWS='2',
         HICS_FM_TEST_CROSSFS_SOURCE=source.as_uri(), HICS_FM_TEST_CROSSFS_TARGET=destination.as_uri(), HICS_FM_TEST_CROSSFS_KIND=args.kind,
-        HICS_FM_TEST_CROSSFS_RESTORE='1' if args.restore else '0')
+        HICS_FM_TEST_CROSSFS_RESTORE='1' if args.restore else '0', HICS_FM_TEST_CROSSFS_PURGE='1' if args.purge else '0')
     command = [str(binary),'--smoke-test']
     if args.deny_hardlink:
         env['HICS_TEST_DENY_HARDLINK']='1'
@@ -94,7 +96,7 @@ try:
         env["LD_PRELOAD"] = str(fixture)
     with (output/'session.log').open('w') as log:
         process = subprocess.Popen(command, env=env, stdout=log, stderr=log, start_new_session=True)
-        status = process.wait(timeout=40)
+        status = process.wait(timeout=75)
     log = (output/'session.log').read_text()
     assert status == 0 and 'PASS crossfs actual pointer' in log, log[-5000:]
     fixture_check((output/'frame.png.partial.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
@@ -119,9 +121,13 @@ try:
         fixture_check(len(observations)==1 and observations[0].get('retained_anchor'))
         retained = Path(os.fsdecode(unquote_to_bytes(observations[0]['created'][7:])))
         fixture_check(retained.is_relative_to(home))
-        data = source if args.restore else retained
-        fixture_check((data.is_file() if args.kind == "file" else data.is_dir()))
-        fixture_check((data.stat().st_dev, data.stat().st_ino), '==', (before.st_dev,before.st_ino))
+        if args.purge:
+            fixture_check(not retained.exists(), invariant='purged payload still exists')
+            data = target
+        else:
+            data = source if args.restore else retained
+            fixture_check((data.is_file() if args.kind == "file" else data.is_dir()))
+            fixture_check((data.stat().st_dev, data.stat().st_ino), '==', (before.st_dev,before.st_ino))
         if args.restore:
             record['restoredSourceUri'] = source.as_uri()
             fixture_check(not retained.exists())
@@ -130,6 +136,14 @@ try:
             fixture_check(any(event['op']==restores[0]['op'] and event.get('restore_result',{}).get('status')=='restored' for event in events))
             fixture_check(any(event['op']==restores[0]['op'] and event['k']=='op.commit' for event in events))
             fixture_check('explicit two-step source restore', 'in', log)
+        if args.purge:
+            fixture_check(not source.exists() and not retained.exists(), invariant='source or retained payload survived purge')
+            purges = [event for event in events if event.get('retirement')=='purge_source']
+            fixture_check(len(purges)==1 and purges[0]['restore_of']==begins[0]['op'])
+            fixture_check(any(event['op']==purges[0]['op'] and event.get('restore_result',{}).get('status')=='purged' for event in events))
+            fixture_check(any(event['op']==purges[0]['op'] and event['k']=='op.commit' for event in events))
+            fixture_check('explicit review and permanent purge', 'in', log)
+            record['purgedUri'] = retained.as_uri()
         if args.kind == 'file':
             fixture_check(data.read_bytes() == expected == target.read_bytes())
             copies = [e for e in events if e['k']=='op.begin' and e.get('kind')=='copy']
@@ -147,7 +161,7 @@ try:
         else: fixture_check(not list(data.iterdir()) and not list(target.iterdir()))
         record['retainedUri']=retained.as_uri()
     passed=True; record['status']='passed'
-    print('PASS actual pointer crossfs',args.kind,': lossless picker, journal, zero completed moves, all synthetic data kept')
+    print('PASS actual pointer crossfs',args.kind,': lossless picker, journal, zero completed moves, retained review/restore/purge, all synthetic data kept')
 finally:
     if process is not None and process.poll() is None:
         os.killpg(process.pid,signal.SIGTERM)

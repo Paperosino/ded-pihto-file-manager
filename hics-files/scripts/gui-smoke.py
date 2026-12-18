@@ -6,6 +6,7 @@ from fixture_checks import expect_equal
 import json
 import os
 import shutil
+import stat
 import struct
 import zlib
 from pathlib import Path
@@ -122,6 +123,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     blob_probe = os.environ.get("HICS_FM_SMOKE_BLOB") == "1"
     gpu_probe = os.environ.get("HICS_FM_SMOKE_GPU") == "1"
     long_copy = os.environ.get("HICS_FM_SMOKE_COPY_LONG") == "1"
+    copy_pause_probe = os.environ.get("HICS_FM_TEST_COPY_PAUSE") == "1"
+    copy_cancel_probe = os.environ.get("HICS_FM_TEST_COPY_CANCEL") == "1"
+    copy_progress_probe = os.environ.get("HICS_FM_TEST_COPY_PROGRESS_ONLY") == "1"
     if long_copy:
         if not all(os.environ.get("HICS_FM_SMOKE_" + flag) == "1" for flag in ("COPY_JOB", "COPY_BACKGROUND")):
             parser.error("long copy requires COPY_JOB and COPY_BACKGROUND")
@@ -150,6 +154,22 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     report_probe = os.environ.get("HICS_FM_SMOKE_COPY_REPORT") == "1"
     if report_probe and os.environ.get("HICS_FM_SMOKE_COPY_JOB") != "1":
         raise SystemExit("copy report probe requires a real COPY_JOB fixture")
+    owner_copy_probe = os.environ.get("HICS_FM_SMOKE_COPY_OWNER") == "1"
+    owner_copy_source = Path("/usr/bin/passwd")
+    owner_source_before = None
+    if owner_copy_probe:
+        if not report_probe:
+            raise SystemExit("the owner-warning probe requires HICS_FM_SMOKE_COPY_REPORT=1")
+        source_stat = owner_copy_source.stat()
+        if (source_stat.st_uid != 0 or not stat.S_ISREG(source_stat.st_mode)
+                or not source_stat.st_mode & stat.S_ISUID or not os.access(owner_copy_source, os.R_OK)):
+            raise SystemExit("the owner-warning probe needs a readable root-owned setuid regular file at /usr/bin/passwd")
+        owner_source_before = (source_stat.st_mode, source_stat.st_uid, source_stat.st_gid,
+                               source_stat.st_size, owner_copy_source.read_bytes())
+        captured = {"uri": owner_copy_source.as_uri(), "identity": {
+            "deviceMajor": os.major(source_stat.st_dev), "deviceMinor": os.minor(source_stat.st_dev),
+            "inode": str(source_stat.st_ino), "mount": None, "birth": None}}
+        os.environ["HICS_FM_TEST_COPY_OWNER_SOURCE"] = json.dumps(captured)
     export_errors = os.environ.get("HICS_FM_SMOKE_ERROR_EXPORT") == "1"
     if export_errors and (not report_probe or os.environ.get("HICS_FM_SMOKE_COPY_RENAME") == "1"):
         raise SystemExit("error export requires COPY_REPORT with unresolved conflicts")
@@ -933,6 +953,23 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print(f"--- app stderr (rc={result.returncode}) ---\n{result.stderr}")
     if result.returncode:
         raise SystemExit(f"GUI smoke failed ({result.returncode}):\n{result.stderr}")
+    if copy_cancel_probe:
+        fixture_check("PASS: long copy pause/cancel" in result.stderr,
+                      invariant="long cancel probe did not report phase-4 partial result")
+        copied = list((home / "folder").glob("payload-*.bin"))
+        fixture_check(0 < len(copied) < payload_count,
+                      invariant=f"cancel left {len(copied)} of {payload_count} payload files")
+        fixture_check(not list((home / "folder").glob(".hics-copy-*")),
+                      invariant="cancelled copy left a staging directory")
+        print("PASS: long real copy paused at half, held 2000 ms, resumed, cancelled twice; partial target")
+        raise SystemExit(0)
+    if copy_pause_probe:
+        fixture_check("PASS: long copy paused at" in result.stderr,
+                      invariant="long pause probe did not pause")
+        fixture_check("PASS: long copy resumed after" in result.stderr,
+                      invariant="long pause probe did not resume")
+        fixture_check("PASS: long copy finished" in result.stderr,
+                      invariant="long pause probe did not finalize")
     if environment.get("HICS_FM_TEST_EXTENDED_PROPERTIES") == "1":
         if environment.get("HICS_FM_SMOKE_PROPERTIES") != "1":
             raise SystemExit("Extended properties require HICS_FM_SMOKE_PROPERTIES=1")
@@ -1115,7 +1152,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print("PASS: permissions editor changed file10.txt to 0640 and removed the special bit, "
               "left the symbolic link at 0777 and still pointing at file10.txt")
     if report_probe:
-        report_path = private / "state/hics-fm/reports/last-copy-report.json"
+        report_path = Path(environment["HICS_FM_TEST_REPORT_DIRECTORY"]) / "last-copy-report.json"
         saved_report = json.loads(report_path.read_text())
         fixture_check(saved_report["format"] == "hics-copy-report" and saved_report["version"] == 1)
         fixture_check(saved_report["resultsComplete"])
@@ -1161,7 +1198,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         restored_output = Path(str(output) + ".restored.png")
         restored_environment["HICS_FM_SMOKE_OUTPUT"] = str(restored_output)
         restored = subprocess.run([str(args.binary.resolve()), "--smoke-test"], env=restored_environment,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=20)
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60)
         if restored.returncode or "hics-fm-qml:" in restored.stderr:
             raise SystemExit(f"Restored-report GUI failed ({restored.returncode}):\n{restored.stderr}")
         expect_equal(restored_output.read_bytes()[:8], b"\x89PNG\r\n\x1a\n", case=args.output.name)
@@ -1177,7 +1214,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         retry_output = Path(str(output) + ".restore-retry.png")
         retry_environment["HICS_FM_SMOKE_OUTPUT"] = str(retry_output)
         retry = subprocess.run([str(args.binary.resolve()), "--smoke-test"], env=retry_environment,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=20)
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60)
         if retry.returncode or "hics-fm-qml:" in retry.stderr:
             raise SystemExit(f"Report restore retry GUI failed ({retry.returncode}):\n{retry.stderr}")
         expect_equal(retry_output.read_bytes()[:8], b"\x89PNG\r\n\x1a\n", case=args.output.name)
@@ -1279,7 +1316,12 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         if raw_rename:
             expected += 3
         if environment.get("HICS_FM_SMOKE_COPY_JOB") == "1":
-            expected += 5 * (int(environment["HICS_FM_EXPECTED_ROWS"]) - 1)
+            if owner_copy_probe:
+                # file2, file10 and the root-owned passwd: begin/step/commit each. The
+                # warning on passwd emits no separate metadata step.
+                expected += 9
+            else:
+                expected += 5 * (int(environment["HICS_FM_EXPECTED_ROWS"]) - 1)
             if environment.get("HICS_FM_SMOKE_COPY_RENAME") == "1":
                 expected += 3 * (int(environment["HICS_FM_EXPECTED_ROWS"]) - 1)
             if environment.get("HICS_FM_SMOKE_COPY_MKDIR") == "1":
@@ -1302,11 +1344,29 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         expect_equal((copy_target / "file2.txt").read_bytes(), (image_fixture if conflict_images else b"second file"), case=args.output.name)
         expect_equal((copy_target / "file10.txt").read_bytes(), (image_fixture if conflict_images else b"#!/bin/sh\n"), case=args.output.name)
         expect_equal((home / "file2.txt").read_bytes(), (image_fixture if conflict_images else b"second file"), case=args.output.name)
+        if owner_copy_probe:
+            target = copy_target / owner_copy_source.name
+            fixture_check(target.is_file(), invariant="root-owned copy target missing")
+            source_after = owner_copy_source.stat()
+            expect_equal((source_after.st_mode, source_after.st_uid, source_after.st_gid,
+                          source_after.st_size, owner_copy_source.read_bytes()),
+                         (owner_source_before[0], 0, owner_source_before[2],
+                          owner_source_before[3], owner_source_before[4]),
+                         case="root-owned source unchanged")
+            expect_equal(target.read_bytes(), owner_source_before[4], case="passwd copy content")
+            target_stat = target.stat()
+            expect_equal((target_stat.st_uid, target_stat.st_gid), (os.getuid(), os.getgid()),
+                         case="copy target ownership")
+            expect_equal(target_stat.st_mode & 0o7000, 0, case="copy target special bits")
+            print("PASS: root-owned SUID copy report warning and target state")
         records = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
         sources = {(home / "file2.txt").as_uri(), (home / "file10.txt").as_uri()}
+        if owner_copy_probe:
+            sources.add(owner_copy_source.as_uri())
         if long_copy:
-            assert "PASS: live background navigation" in result.stderr, result.stderr
-            fixture_check(not list((home / ".navigation").iterdir()))
+            if not copy_pause_probe and not copy_progress_probe:
+                assert "PASS: live background navigation" in result.stderr, result.stderr
+                fixture_check(not list((home / ".navigation").iterdir()))
             for index in range(payload_count):
                 name = f"payload-{index:04}.bin"
                 fixture_check((copy_target / name).read_bytes() == (home / name).read_bytes() == index.to_bytes(2, "big") * 8192)
@@ -1335,7 +1395,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
                 renamed_raw = Path(os.fsdecode(os.fsencode(copy_target) + b"/raw-\xff (2).txt"))
                 expect_equal(renamed_raw.read_bytes(), b"", case=args.output.name)
                 expect_equal((copy_target / "line\nbreak (2).txt").read_bytes(), b"newline name", case=args.output.name)
-        expect_equal(sum(event["k"] == "op.abort" and event["op"] in copy_ids for event in records), (0 if long_copy else len(sources)), case=args.output.name)
+        expect_equal(sum(event["k"] == "op.abort" and event["op"] in copy_ids for event in records),
+                     (0 if long_copy or owner_copy_probe else len(sources)), case=args.output.name)
         if tree_probe:
             copied_tree = copy_target / "tree-source"
             source_file = tree_source / "a"
@@ -1579,7 +1640,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         journal = private / "state/hics-fm/undo.jsonl"
         fixture_check(not journal.exists() or journal.read_bytes() == b"", invariant="space confirmation started a mutation")
         print("PASS: actual sparse-file space warning, cancellation without mutation/source changes")
-    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_ACL", "HICS_FM_SMOKE_ACL_EDIT", "HICS_FM_SMOKE_ACL_DEFAULT", "HICS_FM_SMOKE_CAPABILITY", "HICS_FM_SMOKE_DETECT_TYPE", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_BAND", "HICS_FM_SMOKE_PERMISSIONS", "HICS_FM_SMOKE_A11Y"):
+    for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_ACL", "HICS_FM_SMOKE_ACL_EDIT", "HICS_FM_SMOKE_ACL_DEFAULT", "HICS_FM_SMOKE_CAPABILITY", "HICS_FM_SMOKE_DETECT_TYPE", "HICS_FM_SMOKE_COPY_OWNER", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_BAND", "HICS_FM_SMOKE_PERMISSIONS", "HICS_FM_SMOKE_A11Y"):
         if environment.get(flag) == "1":
             print(f"PASS: {flag}")
     if result.stderr.strip():

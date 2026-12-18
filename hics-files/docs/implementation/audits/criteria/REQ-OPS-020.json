@@ -1,0 +1,53 @@
+{
+ "version": 1,
+ "id": "REQ-OPS-020",
+ "spec": "| REQ-OPS-020 | Копирование MUST выбирать стратегию по матрице §5.2, а не всегда `read`/`write`. | MUST |",
+ "build": "working tree b31e3fc + uncommitted b4a811b audit work; new pass started 2026-12-18; no new block commit yet",
+ "review": "Начальная матрица стратегий копирования. Локальная матрица методов и запись выбранного метода есть; архивный VFS streaming и batch acceptance §5.4 остаются открыты.",
+ "criteria": [
+  {
+   "condition": "Выбор локальной стратегии по матрице §5.2",
+   "expected": "Not always read/write; selected method persisted",
+   "route": "copy.rs strategy chain; COPY_MODE_ACCEPTANCE",
+   "check": "Real btrfs/ext4/NFS/sendfile/buffer tests",
+   "observed": "COPY_MODE_ACCEPTANCE documents btrfs/ext4 journal checks and NFS sendfile; method is recorded",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": []
+  },
+  {
+   "condition": "Архивный VFS streaming",
+   "expected": "Archive copying streams through VFS and records strategy",
+   "route": "backend-archive extract; VFS streaming path",
+   "check": "Archive VFS/streaming acceptance not complete",
+   "observed": "Local extract streams Store/Deflate but full archive VFS streaming acceptance is open",
+   "reason": "",
+   "verdict": "FAIL",
+   "basis": "",
+   "probes": []
+  },
+  {
+   "condition": "Batch-путь и приёмка §5.4",
+   "expected": "Batch path proven under the section 5.4 matrix",
+   "route": "copy_batch/OperationEngine",
+   "check": "Full section 5.4 batch acceptance",
+   "observed": "Batch metadata groups exist, but full batch acceptance and grouped transfer remain open",
+   "reason": "",
+   "verdict": "FAIL",
+   "basis": "",
+   "probes": []
+  },
+  {
+   "condition": "Журналирование выбранного метода",
+   "expected": "Chosen transfer method survives in commit",
+   "route": "copy receipt/journal",
+   "check": "COPY_MODE_ACCEPTANCE",
+   "observed": "Method is persisted in copy commit; full archive/batch matrix still absent",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": []
+  }
+ ]
+}

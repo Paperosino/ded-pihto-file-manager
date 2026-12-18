@@ -89,6 +89,57 @@ pub(crate) async fn restore_retained(
         .await
         .map_err(|error| error.to_string())
 }
+
+/// Explicit terminal purge of a reviewed retained payload; backend validates pinned anchors.
+pub(crate) async fn purge_retained(
+    op: hics_fm_ops::OpId,
+) -> Result<hics_fm_ops::RetainedSourceRestore, String> {
+    fn local(id: hics_fm_ops::ObjectIdentity) -> hics_fm_vfs::LocalIdentity {
+        hics_fm_vfs::LocalIdentity {
+            device_major: id.device_major,
+            device_minor: id.device_minor,
+            inode: id.inode,
+            birth: id.birth,
+            mount_id: None,
+        }
+    }
+    let engine = recovery_engine().await.map_err(|error| error.to_string())?;
+    engine
+        .purge_retained_source_with(
+            op,
+            OpContext::new(hics_fm_core::DirGeneration(0)),
+            |request, context| async move {
+                let anchor = hics_fm_backend_local::RetainedSourceAnchor {
+                    source_parent: local(request.anchor.source_parent),
+                    quarantine: local(request.anchor.quarantine),
+                    payload: local(request.anchor.payload),
+                };
+                let claim = request.payload.to_string();
+                let outcome = LocalBackend
+                    .purge_retained_source(request.source, request.payload, anchor, context)
+                    .await?;
+                Ok(match outcome {
+                    hics_fm_backend_local::RetainedSourcePurge::Purged {
+                        payload,
+                        observed,
+                        ..
+                    } => hics_fm_ops::RetainedSourceRestore::Purged {
+                        payload: payload.to_string(),
+                        observed: observed.into(),
+                    },
+                    hics_fm_backend_local::RetainedSourcePurge::Unknown { detail } => {
+                        hics_fm_ops::RetainedSourceRestore::Unknown {
+                            claim,
+                            confirmed: None,
+                            detail,
+                        }
+                    },
+                })
+            },
+        )
+        .await
+        .map_err(|error| error.to_string())
+}
 fn destination_parent(target: &Uri) -> Result<Uri, hics_fm_vfs::VfsError> {
     use hics_fm_vfs::VfsError;
     let bytes = target.local_bytes();

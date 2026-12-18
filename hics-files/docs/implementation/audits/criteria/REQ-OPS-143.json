@@ -13,7 +13,11 @@
    "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "copy-order",
+    "gui:REPORT"
+   ]
   },
   {
    "condition": "Журнал доступен в UI и CLI",
@@ -23,7 +27,11 @@
    "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "copy-order",
+    "gui:REPORT"
+   ]
   },
   {
    "condition": "Совпадение op_id между представлением, журналом и диагностикой",
@@ -33,7 +41,11 @@
    "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "copy-order",
+    "gui:REPORT"
+   ]
   }
  ]
 }

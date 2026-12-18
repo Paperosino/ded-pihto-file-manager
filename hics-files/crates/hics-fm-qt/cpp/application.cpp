@@ -6805,16 +6805,106 @@ void SmokeProbe::check() {
                 for(const auto& source:extra)sources.append(source);
                 dialog->setProperty("sourcesJson",QString::fromUtf8(QJsonDocument(sources).toJson(QJsonDocument::Compact)));
             }
+            const auto ownerSource = qEnvironmentVariable("HICS_FM_TEST_COPY_OWNER_SOURCE");
+            if (!ownerSource.isEmpty()) {
+                const auto ownerObject = QJsonDocument::fromJson(ownerSource.toUtf8()).object();
+                if (ownerObject["uri"].toString().isEmpty()) { finishSmoke(707); return; }
+                auto sources=QJsonDocument::fromJson(dialog->property("sourcesJson").toString().toUtf8()).array();
+                QJsonArray filtered;
+                const QString destinationFolder=QDir::homePath()+"/folder";
+                for (const auto& value : sources) {
+                    const auto object = value.toObject();
+                    // The destination folder is itself in the selection and would copy the
+                    // already-landed passwd back into itself. Leave it out; the three home
+                    // sources are replaced by file2/file10 plus the root-owned passwd.
+                    if (QUrl(object["uri"].toString()).toLocalFile() == destinationFolder) continue;
+                    filtered.append(object);
+                }
+                filtered.append(ownerObject);
+                dialog->setProperty("sourcesJson",QString::fromUtf8(QJsonDocument(filtered).toJson(QJsonDocument::Compact)));
+            }
             QTimer::singleShot(0,this,&SmokeProbe::check);return;
         }
         const bool longCopy = qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_LONG") == 1;
         static QElapsedTimer backgroundTime;
+        static QElapsedTimer progressTimer;
+        static QString lastProgressSnapshot;
+        static qint64 lastProgressAt=0,maxProgressGap=0;
+        static int progressUpdates=0;
+        if (longCopy && job->property("busy").toBool()) {
+            const QString snapshot=job->property("snapshot").toString();
+            if (!snapshot.isEmpty() && snapshot!=lastProgressSnapshot) {
+                if (!progressTimer.isValid()) progressTimer.start();
+                const qint64 now=progressTimer.elapsed();
+                if (lastProgressAt>0) maxProgressGap=qMax(maxProgressGap,now-lastProgressAt);
+                lastProgressAt=now;lastProgressSnapshot=snapshot;++progressUpdates;
+            }
+        }
         if (longCopy && job->property("busy").toBool()) {
             const auto state = QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
             static bool etaSeen = false;
             if (!etaSeen && state["batchEtaSeconds"].toDouble()>0) {
                 etaSeen = true;
                 std::fprintf(stderr, "PASS aggregate ETA after %d entries\n",state["processed"].toInt());
+            }
+        }
+        // REQ-OPS-134: pause a real long copy at half, hold the pause, and either
+        // resume to completion or cancel it. The background navigation is deliberately
+        // skipped here; the ordinary long-copy test still exercises that path.
+        const bool pauseProbe = qEnvironmentVariableIntValue("HICS_FM_TEST_COPY_PAUSE") == 1;
+        const bool cancelProbe = qEnvironmentVariableIntValue("HICS_FM_TEST_COPY_CANCEL") == 1;
+        static int pauseStage = 0;
+        static int pausedAt = -1;
+        static QElapsedTimer pauseHold;
+        if (longCopy && (pauseProbe || cancelProbe)) {
+            const auto report = QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
+            const int total = report["total"].toInt();
+            const int processed = report["processed"].toInt();
+            const QString status = report["pauseStatus"].toString();
+            if (m_copyJobStage == 24) {
+                if (job->property("busy").toBool() || report["phase"].toInt() != 4 || total <= 0
+                    || processed <= 0 || processed >= total) {
+                    if (!job->property("busy").toBool()) { finishSmoke(968); return; }
+                    return;
+                }
+                std::fprintf(stderr, "PASS: long copy pause/cancel: paused at %d/%d, held 2000 ms, resumed, cancelled at %d/%d; phase 4 partial report\n",
+                             pausedAt, total, processed, total);
+                finishSmoke(0); return;
+            }
+            if (pauseStage == 0) {
+                if (job->property("busy").toBool() && total > 0 && processed >= total / 2) {
+                    if (!QMetaObject::invokeMethod(job, "requestPause", Q_ARG(bool, true))) { finishSmoke(960); return; }
+                    pauseStage = 1;
+                    pauseHold.start();
+                    return;
+                }
+            } else if (pauseStage == 1) {
+                if (!job->property("busy").toBool()) { finishSmoke(961); return; }
+                if (status == "paused") {
+                    pausedAt = processed;
+                    pauseStage = 2;
+                    pauseHold.restart();
+                    std::fprintf(stderr, "PASS: long copy paused at %d/%d\n", processed, total);
+                }
+                return;
+            } else if (pauseStage == 2) {
+                if (!job->property("busy").toBool() || processed != pausedAt) { finishSmoke(962); return; }
+                if (pauseHold.elapsed() < 2000) return;
+                if (!QMetaObject::invokeMethod(job, "requestPause", Q_ARG(bool, false))) { finishSmoke(963); return; }
+                pauseStage = 3;
+                std::fprintf(stderr, "PASS: long copy resumed after %lld ms pause\n",
+                             static_cast<long long>(pauseHold.elapsed()));
+                return;
+            } else if (pauseStage == 3 && cancelProbe) {
+                if (!job->property("busy").toBool()) { finishSmoke(964); return; }
+                if (status == "running" && processed > pausedAt) {
+                    if (!QMetaObject::invokeMethod(job, "cancel")) { finishSmoke(965); return; }
+                    // A second cancel must be harmless.
+                    QMetaObject::invokeMethod(job, "cancel");
+                    m_copyJobStage = 24;
+                    return;
+                }
+                return;
             }
         }
         if (m_copyJobStage == 18) {
@@ -6837,6 +6927,14 @@ void SmokeProbe::check() {
             if (dialog->property("visible").toBool()) return;
             if (longCopy && !backgroundTime.isValid()) {
                 backgroundTime.start();
+                if (qEnvironmentVariableIntValue("HICS_FM_TEST_COPY_PROGRESS_ONLY") == 1
+                    || qEnvironmentVariableIntValue("HICS_FM_TEST_COPY_PAUSE") == 1
+                    || qEnvironmentVariableIntValue("HICS_FM_TEST_COPY_CANCEL") == 1) {
+                    // Measure the transfer itself; the pause/cancel probe owns its
+                    // assertions and does not need background navigation.
+                    m_copyJobStage = 3;
+                    return;
+                }
                 m_copyJobStage = 18;
                 QKeyEvent address(QEvent::KeyPress, Qt::Key_L, Qt::ControlModifier);
                 QCoreApplication::sendEvent(window, &address);
@@ -6962,11 +7060,21 @@ void SmokeProbe::check() {
         }
         const auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
         const int total=m_expected+(qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_TREE")==1 ? 2 : 0);
-        const int copied=m_copyJobStage==3 || m_copyRenameChecked ? total-1 : 0;
+        const bool ownerCopy=!qEnvironmentVariableIsEmpty("HICS_FM_TEST_COPY_OWNER_SOURCE");
+        const int copied=ownerCopy ? total : m_copyJobStage==3 || m_copyRenameChecked ? total-1 : 0;
         if (report["phase"].toInt()!=3 || report["copied"].toInt()!=copied || report["failed"].toInt()!=total-copied || report["processed"].toInt()!=total) {
             qWarning()<<"copy job stage"<<m_copyJobStage<<report;finishSmoke(255);return;
         }
         if (longCopy && m_copyJobStage == 3) {
+            // Measurement only: the 100 ms timer publishes a trailing refresh, but the
+            // current long-copy UI stress can still expose a larger gap while the copy
+            // dialog is hidden and the test navigates. Do not claim REQ-OPS-133 here.
+            std::fprintf(stderr, "MEASURE progress cadence: updates=%d max_gap=%lld ms\n", progressUpdates,
+                         static_cast<long long>(maxProgressGap));
+            if (qEnvironmentVariableIntValue("HICS_FM_TEST_COPY_PROGRESS_ONLY") == 1
+                && (progressUpdates < 3 || maxProgressGap > 100)) {
+                finishSmoke(966); return;
+            }
             std::fprintf(stderr, "PASS: long copy finished %d files in %lld ms\n", copied,
                          static_cast<long long>(backgroundTime.elapsed()));
             m_copyJobStage = 7;
@@ -7057,7 +7165,16 @@ void SmokeProbe::check() {
             }
             qInfo()<<"PASS recounted conflicts before second copy"<<copied;
         }
-        if (m_copyJobStage==3) { m_copyJobStage=4;if (!click(root->findChild<QQuickItem*>("copyStart"))) finishSmoke(254);return; }
+        if (m_copyJobStage==3) {
+            if (ownerCopy) {
+                // The second click exists to prove conflict handling. The owner-warning
+                // report must describe the successful first copy, not the conflict.
+                m_copyJobStage=6;
+                QMetaObject::invokeMethod(dialog,"close");
+                return;
+            }
+            m_copyJobStage=4;if (!click(root->findChild<QQuickItem*>("copyStart"))) finishSmoke(254);return;
+        }
         if (m_copyJobStage==14) m_copyJobStage=4;
         if (m_copyJobStage==4) {
             if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_RENAME")==1 && !m_copyRenameChecked) {
@@ -7125,6 +7242,8 @@ void SmokeProbe::check() {
     }
     if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_REPORT")==1 && m_copyJobStage==6 && m_copyReportStage!=6) {
         auto* report=root->findChild<QObject*>("copyReportDialog");auto* recovery=root->findChild<QObject*>("recoveryDialog");auto* job=root->findChild<QObject*>("copyJob");
+        const auto ownerSource=qEnvironmentVariable("HICS_FM_TEST_COPY_OWNER_SOURCE");
+        const auto ownerUri=QJsonDocument::fromJson(ownerSource.toUtf8()).object().value("uri").toString();
         if(!report || !recovery || !job || !job->property("hasReport").toBool()){finishSmoke(378);return;}
         auto findVisible=[&](const char* name){
             std::function<QQuickItem*(QQuickItem*)> find=[&](QQuickItem* item)->QQuickItem* {
@@ -7196,7 +7315,8 @@ void SmokeProbe::check() {
         if(m_copyReportStage==20 || m_copyReportStage==21) {
             if(job->property("reportLoading").toBool() || job->property("reportPage").toString().isEmpty())return;
             const auto page=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();
-            if(page["problems"].toBool() || !job->property("reportPageError").toString().isEmpty() || page["count"].toInt()!=m_expected){finishSmoke(394);return;}
+            const int copyTotal=m_expected+(qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_TREE")==1 ? 2 : 0);
+            if(page["problems"].toBool() || !job->property("reportPageError").toString().isEmpty() || page["count"].toInt()!=copyTotal){finishSmoke(394);return;}
             for (const auto& value : page["rows"].toArray()) {
                 const auto row = value.toObject();
                 if (row["holeBytes"].toString().toULongLong() == 0) continue;
@@ -7211,6 +7331,20 @@ void SmokeProbe::check() {
                     return;
                 }
                 std::fprintf(stderr, "PASS sparse ranges rendered in report details\n");
+            }
+            if (!ownerUri.isEmpty()) {
+                bool found = false;
+                for (const auto& value : page["rows"].toArray()) {
+                    const auto row = value.toObject();
+                    if (row["uri"].toString() != ownerUri) continue;
+                    found = true;
+                    const auto warnings = row["metadataWarnings"].toObject();
+                    if (!warnings["ownerDenied"].toBool() || !warnings["specialBitsCleared"].toBool()) {
+                        qWarning() << "owner-warning flags" << warnings << "row" << row;
+                        finishSmoke(704); return;
+                    }
+                }
+                if (!found) { finishSmoke(706); return; }
             }
             if(m_copyReportStage==20 && page["pages"].toInt()>1){m_reportFirstUri=page["rows"].toArray().at(0).toObject()["uri"].toString();m_copyReportStage=21;if(!click("copyReportNext")){finishSmoke(395);return;}return;}
             if(m_copyReportStage==21 && (page["page"].toInt()!=1 || page["rows"].toArray().at(0).toObject()["uri"].toString()==m_reportFirstUri)){finishSmoke(396);return;}
@@ -7235,6 +7369,7 @@ void SmokeProbe::check() {
         if(m_copyReportStage==230) {
             if(m_copyJobGrab)return;
             m_copyReportStage=24;if(!click("copyReportDetails")){finishSmoke(399);return;}
+            if(!ownerUri.isEmpty() && detailSource!=ownerUri){finishSmoke(399);return;}
             m_copyJobGrab=window->contentItem()->grabToImage();connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{m_copyJobGrab.clear();check();});return;
         }
         if(m_copyReportStage==24) {
@@ -7242,6 +7377,27 @@ void SmokeProbe::check() {
             auto* list=root->findChild<QQuickItem*>("copyReportResults");auto* detail=findVisible("copyReportFullDetail");
             const auto page=QJsonDocument::fromJson(job->property("reportPage").toString().toUtf8()).object();
             if(!list || !detail || !detail->isVisible() || !detail->property("text").toString().contains(FormatHelper().displayPath(detailSource))){finishSmoke(400);return;}
+            QQuickItem* detailScroll=findVisible("copyReportDetailScroll");
+            for(auto* parent=detail->parentItem();!detailScroll && parent;parent=parent->parentItem())
+                if(parent->property("contentY").isValid() && parent->property("contentHeight").isValid()) detailScroll=parent;
+            if(!ownerUri.isEmpty()) {
+                if(detailSource!=ownerUri || !detailScroll){finishSmoke(705);return;}
+                if(!m_ownerDetailScrolled) {
+                    list->setProperty("contentY",qMax(0.0,list->property("contentHeight").toDouble()-list->height()));
+                    detailScroll->setProperty("contentY",qMax(0.0,detailScroll->property("contentHeight").toDouble()-detailScroll->height()));
+                    m_ownerDetailScrolled=true;QTimer::singleShot(50,this,&SmokeProbe::check);return;
+                }
+                const QString ownerWarning=QStringLiteral("The file owner could not be preserved");
+                const int warningIndex=detail->property("text").toString().indexOf(ownerWarning);
+                QRectF warningRect;
+                if(warningIndex<0 || !QMetaObject::invokeMethod(detail,"positionToRectangle",Q_RETURN_ARG(QRectF,warningRect),Q_ARG(int,warningIndex))
+                    || !detail->property("text").toString().contains("Set-user-ID and set-group-ID bits")){finishSmoke(705);return;}
+                const auto warningPoint=detail->mapToScene(warningRect.topLeft());
+                const QRectF scrollRect(detailScroll->mapToScene(QPointF(0,0)),QSizeF(detailScroll->width(),detailScroll->height()));
+                const QRectF listRect(list->mapToScene(QPointF(0,0)),QSizeF(list->width(),list->height()));
+                if(!scrollRect.contains(warningPoint) || !listRect.contains(warningPoint)){finishSmoke(705);return;}
+                std::fprintf(stderr,"PASS: root-owned SUID copy owner warning visible in expanded report detail\n");
+            }
             list->setProperty("contentY",qMax(0.0,list->property("contentHeight").toDouble()-list->height()));
             m_copyReportStage=25;m_copyJobGrab=window->contentItem()->grabToImage();connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this]{m_copyJobGrab->saveToFile(m_output+".report-details.png");m_copyJobGrab.clear();check();});return;
         }
@@ -7672,6 +7828,31 @@ void SmokeProbe::check() {
                 }
                 return QString::fromUtf8(process.readAllStandardOutput());
             };
+            auto pointerClick = [&](QQuickItem* target) {
+                if (!target || !target->isVisible() || !target->isEnabled()) return false;
+                const auto point = target->mapToScene(QPointF(target->width() / 2, target->height() / 2));
+                if (point.x() < 0 || point.y() < 0
+                    || point.x() >= window->width() || point.y() >= window->height()) return false;
+                QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton,
+                                  Qt::LeftButton, Qt::NoModifier);
+                QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton,
+                                    Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &press);
+                QCoreApplication::sendEvent(window, &release);
+                return true;
+            };
+            auto scrollToAclButton = [&] {
+                auto* scroll = findVisual(window->contentItem(), QStringLiteral("propertiesScroll"));
+                if (!scroll) return false;
+                auto* content = scroll->property("contentItem").value<QQuickItem*>();
+                if (!content) return false;
+                const auto y = editButton->mapToItem(content, QPointF(0, 0)).y();
+                if (y > content->property("contentY").toDouble() + scroll->height() - 40
+                    || y < content->property("contentY").toDouble())
+                    content->setProperty("contentY", qMax(0.0, y - 20));
+                return editButton->mapRectToScene(editButton->boundingRect())
+                    .intersects(QRectF(0, 0, window->width(), window->height()));
+            };
             auto toggle = [&](const char* name) {
                 auto* bit = findVisual(window->contentItem(), QString::fromLatin1(name));
                 if (!bit || !bit->isVisible()) return false;
@@ -8009,6 +8190,10 @@ void SmokeProbe::check() {
                 return QString::fromUtf8(process.readAllStandardOutput());
             };
             const auto uri = metadata->property("requestedUri").toString();
+            // The product edit route now uses a real Qt pointer event to open the
+            // nested modal editor. Keep an explicit keyboard-only test escape, but the
+            // default visual ACL case must exercise the user's pointer path.
+            const bool pointerMode = qEnvironmentVariableIntValue("HICS_FM_TEST_ACL_KEYBOARD") != 1;
             auto findVisual = [](QQuickItem* from, const QString& name) {
                 std::function<QQuickItem*(QQuickItem*)> walk = [&](QQuickItem* item) -> QQuickItem* {
                     if (!item) return nullptr;
@@ -8018,6 +8203,31 @@ void SmokeProbe::check() {
                     return nullptr;
                 };
                 return walk(from);
+            };
+            auto pointerClick = [&](QQuickItem* target) {
+                if (!target || !target->isVisible() || !target->isEnabled()) return false;
+                const auto point = target->mapToScene(QPointF(target->width() / 2, target->height() / 2));
+                if (point.x() < 0 || point.y() < 0
+                    || point.x() >= window->width() || point.y() >= window->height()) return false;
+                QMouseEvent press(QEvent::MouseButtonPress, point, point, Qt::LeftButton,
+                                  Qt::LeftButton, Qt::NoModifier);
+                QMouseEvent release(QEvent::MouseButtonRelease, point, point, Qt::LeftButton,
+                                    Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &press);
+                QCoreApplication::sendEvent(window, &release);
+                return true;
+            };
+            auto scrollToAclButton = [&] {
+                auto* scroll = findVisual(window->contentItem(), QStringLiteral("propertiesScroll"));
+                if (!scroll) return false;
+                auto* content = scroll->property("contentItem").value<QQuickItem*>();
+                if (!content) return false;
+                const auto y = editButton->mapToItem(content, QPointF(0, 0)).y();
+                if (y > content->property("contentY").toDouble() + scroll->height() - 40
+                    || y < content->property("contentY").toDouble())
+                    content->setProperty("contentY", qMax(0.0, y - 20));
+                return editButton->mapRectToScene(editButton->boundingRect())
+                    .intersects(QRectF(0, 0, window->width(), window->height()));
             };
             auto toggle = [&](const char* name) {
                 auto* bit = findVisual(window->contentItem(), QString::fromLatin1(name));
@@ -8032,7 +8242,16 @@ void SmokeProbe::check() {
             switch (m_aclEditorStage) {
             case 0:
                 if (!editButton->isEnabled()) { finishSmoke(931); return; }
+                if (pointerMode) {
+                    if (!scrollToAclButton()) { finishSmoke(932); return; }
+                    m_aclEditorStage = 10;
+                    return;
+                }
                 if (!QMetaObject::invokeMethod(editButton, "clicked")) { finishSmoke(932); return; }
+                m_aclEditorStage = 1;
+                return;
+            case 10:
+                if (!pointerClick(editButton)) { finishSmoke(932); return; }
                 m_aclEditorStage = 1;
                 return;
             case 1:
@@ -8055,7 +8274,11 @@ void SmokeProbe::check() {
                 });
                 return;
             case 2:
-                if (!toggle("aclBit1-2")) { finishSmoke(936); return; }
+                if (pointerMode) {
+                    if (!pointerClick(findVisual(window->contentItem(), QStringLiteral("aclBit1-2")))) {
+                        finishSmoke(936); return;
+                    }
+                } else if (!toggle("aclBit1-2")) { finishSmoke(936); return; }
                 m_aclEditorStage = 3;
                 return;
             case 3: {
@@ -8135,7 +8358,14 @@ void SmokeProbe::check() {
                         finishSmoke(947); return;
                     }
                 }
-                std::fprintf(stderr, "PASS ACL editor: opened, keyboard-toggled, added/removed named entries, cancelled, applied; disk and properties agree\n");
+                if (pointerMode) {
+                    if (auto* scroll = findVisual(window->contentItem(), QStringLiteral("propertiesScroll"))) {
+                        if (auto* content = scroll->property("contentItem").value<QQuickItem*>())
+                            content->setProperty("contentY", 0.0);
+                    }
+                }
+                std::fprintf(stderr, "PASS ACL editor: %s-opened, added/removed named entries, cancelled, applied; disk and properties agree\n",
+                             pointerMode ? "pointer" : "keyboard");
                 m_aclEditorDone = true;
                 m_aclEditorStage = 9;
                 return;
@@ -8753,6 +8983,8 @@ int run_gui_test(QQmlApplicationEngine& engine, const QString& output, int expec
     QTimer::singleShot(0, &probe, &SmokeProbe::check);
     // Long multi-step flows (trash panel) need more headroom than a single capture.
     const bool long_flow = qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_LONG") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_OWNER") == 1
+        || qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1
         || qEnvironmentVariableIntValue("HICS_FM_SMOKE_CREATE_FILE") == 1
         || qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")

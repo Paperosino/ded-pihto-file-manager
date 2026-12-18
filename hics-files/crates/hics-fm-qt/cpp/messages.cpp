@@ -121,6 +121,11 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("restore_source_failed")) return tr("The source restore was not confirmed. Check the operation journal before retrying.\n%1").arg(parts.value(0));
     //: %1 is the recorded claim, %2 the observed path, %3 diagnostic detail.
     if (key == QLatin1String("restore_source_unknown")) return tr("The restore outcome is unknown; no rollback is assumed. Check these locations before reviewing the operation.\nRecorded claim: %1\nLast observed location: %2\n%3").arg(parts.value(0), parts.value(1), parts.value(2));
+    if (key == QLatin1String("purge_source_done")) return tr("The reviewed retained payload was permanently removed. The destination copy was kept.");
+    //: %1 is diagnostic detail supplied by the operation or system service.
+    if (key == QLatin1String("purge_source_failed")) return tr("The retained-source purge was refused or not confirmed. Check the operation journal and the retained location before retrying.\n%1").arg(parts.value(0));
+    //: %1 is the recorded payload, %2 the last observed location, %3 diagnostic detail.
+    if (key == QLatin1String("purge_source_unknown")) return tr("The purge outcome is unknown; no rollback is assumed. Check the retained payload and journal before reviewing the operation.\nRecorded payload: %1\nLast observed location: %2\n%3").arg(parts.value(0), parts.value(1), parts.value(2));
     if (key == QLatin1String("invalid_byte_name")) {
         return tr("Invalid byte name. Use \\xHH, \\n, \\r, \\t, \\u{HEX} or \\\\. "
                   "A name cannot contain / or NUL.");

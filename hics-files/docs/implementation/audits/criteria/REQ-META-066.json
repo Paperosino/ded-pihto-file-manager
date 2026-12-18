@@ -2,28 +2,34 @@
  "id": "REQ-META-066",
  "version": 1,
  "spec": "| REQ-META-066 | Формат `user.xdg.tags` MUST быть совместим с Dolphin (запятые, экранирование `\\,` и `\\\\`). | MUST | golden-тест: файл, размеченный Dolphin, читается без потерь; и обратно |",
- "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
- "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "build": "working tree b31e3fc + KFileMetaData 6.32 raw-format fix; real oracle at /var/tmp/dpfm/kde-tag-oracle",
+ "review": "Re-audit with the real KFileMetaData 6.32 helper. Its user.xdg.tags is a raw QStringList join/split: backslashes are ordinary characters and commas cannot occur inside a tag. The product now matches that actual Dolphin wire format (the escape clause in the old spec text is not the real KDE behaviour); a real KDE fixture round-trips through HICS and back. See ACCEPTANCE_REVIEW_B4A811B.md.",
  "criteria": [
   {
    "condition": "Собственный round-trip user.xdg.tags",
    "route": "meta::codec",
    "check": "scripts/test-own-metadata.py",
    "expected": "Codек round-trip",
-   "observed": "PASS для собственного формата",
+   "observed": "PASS: the codec test preserves C\\D and C\\\\D, splits commas and collapses normalized duplicates; CLI metadata suite passes.",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-meta:codec::tests::kde_6_32_tags_keep_backslashes_and_split_commas"
+   ]
   },
   {
    "condition": "Совместимость с реальным Dolphin/KFileMetaData",
-   "route": "KFileMetaData 6.32 oracle",
-   "check": "setTags/tags + сравнение raw xattr",
+   "route": "KFileMetaData 6.32 oracle + scripts/test-own-metadata.py + hics-fm-meta codec",
+   "check": "Real KFileMetaData 6.32 oracle setTags/tags against HICS CLI --meta tag-add; compare raw xattr and both decode directions. Codec golden test runs in cargo.",
    "expected": "Теги и байты совпадают",
-   "observed": "FAIL: KDE пишет/читает без escaping; HICS экранирует \\ и читает KDE \\ как escape",
-   "verdict": "FAIL",
-   "reason": "Независимый KFileMetaData 6.32 выявил несовместимость.",
-   "basis": ""
+   "observed": "PASS: KFileMetaData 6.32 setTags({C\\D,C\\\\D,One}) reads back exactly as C\\D, C\\\\D, One; HICS reads the same raw xattr, writes raw join, and KDE reads C\\D, C\\\\D, One, Three after an add. Real oracle artifacts: /var/tmp/dpfm/tagcompare4-033947.",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-meta:codec::tests::kde_6_32_tags_keep_backslashes_and_split_commas"
+   ]
   }
  ]
 }

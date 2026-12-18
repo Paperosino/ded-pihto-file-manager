@@ -247,6 +247,42 @@ impl qobject::FolderModel {
         let urls: Vec<_> = offer.uris.iter().map(Uri::as_str).collect();
         QString::from(&serde_json::to_string(&urls).unwrap_or_default())
     }
+    pub fn probe_drop_mime(mut self: Pin<&mut Self>, sources: &QString) {
+        let Ok(raw) = serde_json::from_str::<Vec<String>>(&sources.to_string()) else { return };
+        let Some(first) = raw.first() else { return };
+        let Ok(uri) = Uri::parse(first) else { return };
+        if !uri.local_bytes().starts_with(b"/") {
+            return;
+        }
+        let Some(runtime) = crate::RUNTIME.get() else { return };
+        let Some(serial) = self.rust().drop_mime_serial.checked_add(1) else { return };
+        self.as_mut().rust_mut().drop_mime_serial = serial;
+        self.as_mut().set_drop_mime(QString::default());
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let context = OpContext::new(DirGeneration(serial));
+            let Ok(stat) = LocalBackend
+                .stat(&uri, hics_fm_vfs::Follow::NoFollow, StatSync::Refresh, context.child())
+                .await
+            else {
+                return;
+            };
+            let Some((parent, entry)) = crate::properties::sniff_target_for(&uri, &stat) else {
+                return;
+            };
+            let result = tokio::task::spawn_blocking(move || {
+                crate::row::sniff_entry(&parent, &entry, &context)
+            })
+            .await;
+            let mime = result.ok().and_then(Result::ok).unwrap_or_default();
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if model.rust().drop_mime_serial == serial {
+                    model.as_mut().set_drop_mime(QString::from(&mime));
+                }
+            });
+        });
+    }
     pub fn command_key(&self, value: &QString) -> QString {
         let text = value.to_string();
         let folded = hics_fm_unicode::prepare(&text).map_or(text, |key| key.folded);

@@ -2,8 +2,8 @@
  "id": "REQ-OPS-134",
  "version": 1,
  "spec": "| REQ-OPS-134 | Пауза, возобновление, отмена в любой момент; отмена оставляет частичный результат, помеченный как частичный | MUST | Dolphin, Krusader | отменить на 50 %, проверить отчёт |",
- "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
- "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "build": "working tree b31e3fc + real 512-file pause/finalize/cancel probes; /var/tmp/dpfm/longpause-084436 and longcancel-084450",
+ "review": "Re-audit of pause/resume/cancel. Short gated unit tests were retained, and two real 512-file runs now exercise pause at half, 2 s hold, resume, full finalize, and a second run with two cancel calls and a phase-4 partial report. The copy dialog is backgrounded in the long runs, so this is not a visible modal-button proof; the unit route covers the same job API.",
  "criteria": [
   {
    "condition": "Отмена до начала и в preflight",
@@ -13,7 +13,11 @@
    "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-qt:copy_job::tests::preflight_pause_before_target_can_cancel_without_issuing_any_request",
+    "rust:hics-fm-qt:copy_job::tests::cancellation_during_last_preflight_is_not_relabelled_as_invalid_selection"
+   ]
   },
   {
    "condition": "Пауза/возобновление/отмена на коротких gated-фикстурах",
@@ -23,17 +27,25 @@
    "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-qt:copy_job::tests::paused_batch_waits_before_begin_and_can_resume_or_cancel",
+    "rust:hics-fm-qt:copy_job::tests::active_transfer_reports_data_and_finalization_before_commit"
+   ]
   },
   {
    "condition": "Длительная реальная операция: 50%, finalize, long pause, повторная отмена",
-   "route": "Нет длительной матрицы",
-   "check": "Реальная многостадийная передача",
+   "route": "product smoke runner + real 512-file copy job",
+   "check": "scripts/test-long-copy.py --mode pause and --mode cancel through the real product smoke runner; 512-file fixture, job snapshot and target checks.",
    "expected": "Проверены ФС/журнал/Undo/отчёт",
-   "observed": "",
-   "verdict": "NOT RUN",
-   "reason": "Не выполнено",
-   "basis": ""
+   "observed": "PASS: 512-file run paused at 306/515, held 2104 ms, resumed and finished 514 files; second run paused, resumed, cancelled twice, report phase 4 with partial target. Artifacts: /var/tmp/dpfm/longpause-084436, /var/tmp/dpfm/longcancel-084450.",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "script:long-pause",
+    "script:long-cancel"
+   ]
   }
  ]
 }

@@ -4,7 +4,9 @@
 After EXDEV it copies a regular file with the existing verified copy engine, or
 creates an empty directory, and returns `MoveKind::SourceRetained`. This is a typed
 partial outcome, never a completed move. No cross-filesystem source is unlinked,
-rmdir'ed, renamed, or purged by this API. This removes the former check→unlinkat
+rmdir'ed, renamed, or purged by this API. A separate explicit recovery route
+(`purge_source`) removes only an identity-checked retained payload after user
+review; it is never automatic and never runs as part of this move API. This removes the former check→unlinkat
 race: Linux unlinkat has no expected-inode argument, and an O_PATH descriptor does
 not make a subsequent pathname mutation conditional.
 

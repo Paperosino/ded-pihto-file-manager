@@ -2735,8 +2735,8 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Retained source data</translation>
         </message>
         <message>
-            <source>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent cleanup is not available here.</source>
-            <translation>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent cleanup is not available here.</translation>
+            <source>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent purge is available only after review and revalidates the pinned identities before deletion.</source>
+            <translation>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent purge is available only after review and revalidates the pinned identities before deletion.</translation>
         </message>
         <message>
             <source>Source restored; destination copy kept</source>
@@ -2749,6 +2749,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Review required</source>
             <translation>Review required</translation>
+        </message>
+        <message>
+            <source>Retained payload permanently purged; destination copy kept</source>
+            <translation>Retained payload permanently purged; destination copy kept</translation>
         </message>
         <message>
             <source>Original source: %1</source>
@@ -2784,6 +2788,14 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Show restored source folder</source>
             <translation>Show restored source folder</translation>
+        </message>
+        <message>
+            <source>Confirm permanent purge</source>
+            <translation>Confirm permanent purge</translation>
+        </message>
+        <message>
+            <source>Purge retained source…</source>
+            <translation>Purge retained source…</translation>
         </message>
         <message>
             <source>Folder metadata saved with warnings</source>
@@ -3126,6 +3138,28 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>This character is not allowed on this file system.</source>
             <translation>This character is not allowed on this file system.</translation>
+        </message>
+        <message>
+            <source>The reviewed retained payload was permanently removed. The destination copy was kept.</source>
+            <translation>The reviewed retained payload was permanently removed. The destination copy was kept.</translation>
+        </message>
+        <message>
+            <source>The retained-source purge was refused or not confirmed. Check the operation journal and the retained location before retrying.
+%1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
+            <translation>The retained-source purge was refused or not confirmed. Check the operation journal and the retained location before retrying.
+%1</translation>
+        </message>
+        <message>
+            <source>The purge outcome is unknown; no rollback is assumed. Check the retained payload and journal before reviewing the operation.
+Recorded payload: %1
+Last observed location: %2
+%3</source>
+            <extracomment>%1 is the recorded payload, %2 the last observed location, %3 diagnostic detail.</extracomment>
+            <translation>The purge outcome is unknown; no rollback is assumed. Check the retained payload and journal before reviewing the operation.
+Recorded payload: %1
+Last observed location: %2
+%3</translation>
         </message>
         <message>
             <source>Use a private directory for reports, not a symbolic link. The existing file is unchanged.</source>

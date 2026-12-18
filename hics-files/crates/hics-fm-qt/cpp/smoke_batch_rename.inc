@@ -33,7 +33,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         finishSmoke(915);
     };
     if (p.deadline.elapsed() > 30000) { fail("deadline"); return; }
-    if (!view || !batch || !dialog || !field || !applyButton) { fail("missing controls"); return; }
+    const auto scenario = qEnvironmentVariable("HICS_FM_TEST_FLOW");
+    const bool batchFlow = scenario.isEmpty() || scenario == "restartUndo" || scenario == "selection"
+        || scenario == "validation" || scenario == "order" || scenario == "presets"
+        || scenario == "failure" || scenario == "bar" || scenario == "hover"
+        || scenario == "folders" || scenario == "empty";
+    if (!view || (batchFlow && (!batch || !dialog || !field || !applyButton))) {
+        fail("missing controls"); return;
+    }
     const auto home = QDir::cleanPath(qEnvironmentVariable("HOME"));
     if (!home.startsWith("/var/tmp/dpfm/") || !QFileInfo::exists(home + "/../batch-fixture")
         || QFileInfo(m_output).absolutePath() != QFileInfo(home).absolutePath()) {
@@ -78,7 +85,6 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             fail("draft did not invalidate the previous plan");
         else ++p.stage;
     };
-    const auto scenario = qEnvironmentVariable("HICS_FM_TEST_FLOW");
     auto* bar = root->findChild<QQuickItem*>("batchUndoBar");
     static QElapsedTimer observation;
     if (scenario == "s3" || scenario == "nfs" || scenario == "sftp" || scenario == "storage" || scenario == "dav" || scenario == "ftp" || scenario == "smb") {

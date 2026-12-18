@@ -1,0 +1,131 @@
+{
+  "id": "REQ-META-019",
+  "schema": 2,
+  "sources": "27a8527c8b46473576d2cbdbc1a58e3dc1fc3e56de82325c5a31155bcc41b569",
+  "requirement": "c686d3a87c92adaca78d99bb6b77aa54e00ff42c637ad5b993f7424f7f70010e",
+  "matrix": "3c667101cf9289e9543ba7e821f12f90f2ef2537bbe95f25820987abe971858e",
+  "spec": "a663600526985bf58723c2ccc3cd73ccfb982582ae84d51490332a24bfa061f0",
+  "status": "PASS",
+  "mode": "development",
+  "base": "b31e3fc59346a81139b77a14aa9c055196c31662",
+  "binary": "4fa2e18a7b7256a5a73b9f22c214e9acf67efb20574aa251dcbdc823ecff06fa",
+  "cli": "1ecb3b078c0f4bf224ea148f38088e9261665ffe3cf03df20b984d9b13a3c73e",
+  "environment": "77b4c914e4437451115fc26f122cf780a7f8d6079596360f14c25f269fcfad2f",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c5e2d730aa9d370bb6996b63ef4ec4f46667b750e4ce99acb9ee414fb2f5cd2"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "0409ac05cc3938916faeed1d9e38e55f1d3c69c889ecddf1069dde59fe7354db",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "996b79f8450b367b40e462a1794c12be6148e14d247018b2dd2bbfc093d319b4",
+      "cacheKey": "d5517224cf9e0750a6987f89703142c1624b03c5ad94af6e0fece0c8cea0b686",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2231416e558d129bb61f7d50a3dd2a35c493e69077398c93b96d6ea1ad134bac",
+      "cacheKey": "954f7905086a0012b1638012009848f0412a15872b87ec4700f9cfb21edb8f7d",
+      "reused": true
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e8f0418f4ecd5e968cf88a215ef27bb93786b6c109c5eab64c84c840badb3b4a",
+      "cacheKey": "5ef35826fd7b33dd4bfb33133beba3f52b76a6062a59d7a395c29fd59322714e",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a03c5e750ce9da51e2294ca07a4f7a9f2195e197f6cae5cf56d723db4ce7e068",
+      "cacheKey": "58d4a8e83a0f0fc040ad430d1e773432e45e51a30ec4af21004dfab97b8dda53",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "f263171c6ee290ae81db032ed39f111d8ad180f5067b66a64b14dcf54ca3256c",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "93d079c5c05cceadd357df06180f368a051694b1e246ed3f1b280adaeb8d418e",
+      "cacheKey": "f841bf5625dea82ac46f3cacc14a86334e220907661489945d9190d337d48d9f",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "eb0243aef7f9069d6ce1f5ad183ca4feefc2a3bc0018e1d474dbc578506146cc",
+      "cacheKey": "50a306737ceee0d3a315fa087eac29c9d1209cb3954afd3fa57e3ffdf2308328",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0f21e8dcc86db13ac01fbaa89b8029600abced12f9be67f8b55b090355d8dc74",
+      "cacheKey": "8501ea37cafe5a07b5cdfa2d2b8f15f874d36af0a3b66b2d3225d8da11a27f6d",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4954bb366a8b5b3c14d8caab8287a7f526747e36f0618cce821fae7b245f5590"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "31c68ea3dd59e8f7122527cf3b4212ba6a5d1db2c1a58793e40a0afcf89bfdd2"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a6ae28b8313912856bb7bcf47e727c948684e53669939f6803aabbd21b25149f"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "632177129274675d3298423887677b3d7ddaf930ed9de14a6ce761e932ee528a"
+    },
+    "pointer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "788f52e926963393b044a90da58e380eeafef4746dfee28966934b25ea30a9cd"
+    },
+    "revisions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "eee96878970d13d617a4f6a81d6625f11c27d23698b634e00e7cf5ee119c9871"
+    }
+  },
+  "frames": {
+    "ACL": {
+      "path": "ACL/frames/1237562-12.png",
+      "png": "d4185a753eb27a8b9afb8e656a5d8e5d22ceac891634d8e9d671b1c854e454ac",
+      "observation": "1100×760 English: modal Edit ACL over hidden properties; Access tab: Owner rw-, User nobody (65534) rw-, User 12345 ---, Group r-, Mask rw-, Other r-; Effective columns agree, ID field and actions inside dialog."
+    },
+    "DEFAULT": {
+      "path": "DEFAULT/frames/1237618-18.png",
+      "png": "5d0880a70b6443ba947a71f8910571a9c65df298ee4f1032c3ca5d4158a8734f",
+      "observation": "1100×760 English: Default tab with hint Applies only to newly created items.; Owner rwx, nobody rw-, Group r-, Mask rw-, Other r-x; Remove default ACL only here; dialog centered over hidden properties."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/1238287-5.png",
+      "png": "a6bdcab24f3b0b92460bfa29f615ace9a7bd6b57f479fe744d3addffdd75888c",
+      "observation": "1100×760 icons view home: folder, selected file2.txt and file10.txt fully visible with Folder/File labels; sidebar, breadcrumb and Selected 1 of 3 are not clipped; icon size 32 px."
+    }
+  }
+}

@@ -13,7 +13,10 @@
    "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "copy-order"
+   ]
   },
   {
    "condition": "Отчёт не заявляет сохранение btime",
@@ -23,7 +26,11 @@
    "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "copy-order",
+    "gui:REPORT"
+   ]
   }
  ]
 }

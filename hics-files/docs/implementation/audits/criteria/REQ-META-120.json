@@ -13,7 +13,11 @@
    "observed": "PASS: exact table tests and real extensionless PNG GUI probe",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "gui:MIME",
+    "rust:hics-fm-core:mime_icon::tests::parent_chain_handles_one_level_multiple_levels_missing_and_cycles"
+   ]
   },
   {
    "condition": "sub-class-of родительская цепочка (включая несколько уровней)",
@@ -23,7 +27,10 @@
    "observed": "PASS: rare.wwf icon description through application/pdf; unit chains pass",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "gui:MIME"
+   ]
   },
   {
    "condition": "Нет специализированной иконки → общий fallback",
@@ -33,7 +40,10 @@
    "observed": "PASS: cycle/damaged/unknown cases return None and callers use generic symbol",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-core:mime_icon::tests::parent_chain_handles_one_level_multiple_levels_missing_and_cycles"
+   ]
   },
   {
    "condition": "20 редких типов проходят цепочку",
@@ -43,7 +53,10 @@
    "observed": "PASS: 20 synthetic parent-edge chains resolve",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-core:mime_icon::tests::twenty_rare_types_resolve_through_recorded_parent_edges"
+   ]
   },
   {
    "condition": "Изменение темы",
@@ -63,7 +76,10 @@
    "observed": "PASS: both parent lookup and is_subclass count are capped by bytes; test completes in <250 ms and invents no parent",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-core:mime::resolve_tests::corrupted_parent_counts_are_bounded_by_the_cache_size"
+   ]
   }
  ]
 }

@@ -2,8 +2,8 @@
  "id": "REQ-META-101",
  "version": 1,
  "spec": "| REQ-META-101 | Magic MUST применяться только lazy: файлы без расширения, «Определить тип» в свойствах, drag&drop-получатель. | MUST | тест: листинг 10 000 файлов не открывает ни одного файла (`strace` без `openat`) |",
- "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
- "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "build": "working tree b31e3fc + lazy dropMime receiver; hics-fm-app rebuilt; host DnD artifact /var/tmp/dpfm/hostdnd-mime2-092419",
+ "review": "Re-audit of the lazy magic contract. The listing still performs no content open, Detect type uses the worker, and the DnD receiver now resolves the first extensionless dropped file off the GUI thread through row::sniff_entry and exposes dropMime. A real external Gtk drop of an extensionless PNG produced dropMime=image/png and the copied file.",
  "criteria": [
   {
    "condition": "Magic для файлов без расширения",
@@ -13,17 +13,23 @@
    "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "gui:MIME"
+   ]
   },
   {
    "condition": "Листинг 10 000 имён не открывает файлы",
-   "route": "scripts/test-mime-lazy.py: real gui-smoke typeahead + strace -e openat",
+   "route": "scripts/test-mime-lazy.py: real product smoke typeahead + strace -e openat",
    "check": "python3 -B scripts/test-mime-lazy.py --binary <hics-fm-app>",
    "expected": "10000 rows listed; no openat of any fixture file (no path under private HOME, no .txt)",
    "observed": "PASS: 10000 rows, 1324 openat calls, no fixture path under the private home and no .txt opened; trace /var/tmp/dpfm/tmp/hics-mime-lazy-b9ylpd21/openat.log",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "mime-lazy"
+   ]
   },
   {
    "condition": "Пользовательский маршрут «Определить тип» в свойствах",
@@ -33,17 +39,23 @@
    "observed": "PASS: hdr row image/png; initial property type differs; button click; properties show \"Изображение PNG\" and image icon matching the row; frame /var/tmp/dpfm/detect-type-015059/detect.png.detect-type.png. Narrow 640 and qps-ploc visual frames checked; pseudo-localized button wraps inside dialog after cap.",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "gui:PROPERTIES"
+   ]
   },
   {
    "condition": "Lazy MIME для DnD-получателя",
-   "route": "FileView.qml DropArea keys:[text/uri-list]; DirectoryModel.dropSources; no content MIME on receiver path",
-   "check": "Search receiver path for magic/open; pending lazy type path",
-   "expected": "Receiver obtains content type lazily, without eager sniff in hover",
-   "observed": "FAIL: receiver accepts URI list and never reads content magic",
-   "verdict": "FAIL",
-   "reason": "Пользовательского lazy MIME в DnD-получателе нет; остаётся единственный пробел META-101.",
-   "basis": ""
+   "route": "FolderModel.probeDropMime -> LocalBackend.stat -> sniff_target_for -> row::sniff_entry on blocking worker; visible dropMime label",
+   "check": "scripts/test-interprogram.py: host-interprogram-dnd.py external Gtk source drops extensionless foreign-drop (PNG magic); assert receiver state dropMime=image/png; plus native product->Gtk and native clipboard peer.",
+   "expected": "Receiver resolves the content MIME lazily after drop and shows the resulting type; no eager magic during drag/hover",
+   "observed": "PASS: dropMime=image/png for extensionless PNG; source bytes preserved, target copied, host artifact /var/tmp/dpfm/hostdnd-mime2-092419; product label shows the type.",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "script:interprogram"
+   ]
   }
  ]
 }

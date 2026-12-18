@@ -173,6 +173,7 @@ Dialog {
                     ToolbarButton { objectName: "copyReportDetails"; text: resultRow.expanded ? qsTr("Hide details") : qsTr("Details"); onClicked: resultRow.expanded = !resultRow.expanded }
                     ScrollView {
                         id: detailScroll
+                        objectName: "copyReportDetailScroll"
                         Layout.fillWidth: true
                         Layout.preferredHeight: Math.min(240, fullDetail.implicitHeight)
                         visible: resultRow.expanded

@@ -33,8 +33,8 @@ mod rename;
 mod retirement;
 mod sync_directory;
 pub use retirement::{
-    PreparedRetirement, RetainedSourceAnchor, RetainedSourceRestore, RetirementClaim,
-    RetirementDisposition, RetirementNode,
+    PreparedRetirement, RetainedSourceAnchor, RetainedSourcePurge, RetainedSourceRestore,
+    RetirementClaim, RetirementDisposition, RetirementNode,
 };
 mod space;
 mod space_mode;

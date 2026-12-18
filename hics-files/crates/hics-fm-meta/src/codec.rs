@@ -17,41 +17,23 @@ pub(crate) fn key(s: &str) -> String {
     s.nfc().collect::<String>().to_lowercase()
 }
 fn tags(raw: &str) -> Vec<String> {
-    let mut tag = String::new();
+    // KFileMetaData 6.32 writes QStringList::join(',') and reads split(',') with
+    // no backslash escaping. A backslash is an ordinary tag character, and a
+    // comma cannot be part of a tag; this is the real Dolphin on-disk format.
     let mut found = BTreeSet::new();
-    let mut list = Vec::new();
-    let mut chars = raw.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            ',' => {
-                let name = tag.trim();
-                if !name.is_empty() && found.insert(key(name)) {
-                    list.push(name.to_owned());
-                }
-                tag.clear();
-            },
-            '\\' if matches!(chars.peek(), Some(',' | '\\')) => {
-                if let Some(next) = chars.next() {
-                    tag.push(next);
-                }
-            },
-            _ => tag.push(c),
-        }
-    }
-    let name = tag.trim();
-    if !name.is_empty() && found.insert(key(name)) {
-        list.push(name.to_owned());
-    }
-    list
+    raw.split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .filter(|name| found.insert(key(name)))
+        .map(str::to_owned)
+        .collect()
 }
 fn update_tags(text: &str, tag: &str, add: bool) -> Result<String> {
     if tag.is_empty()
         || tag.len() > 64
         || tag.trim() != tag
         || tag.chars().any(char::is_control)
-        // Existing escaped labels may be removed as one exact label. SRC-069
-        // still disallows creating new labels containing commas.
-        || (add && tag.contains(','))
+        || tag.contains(',')
     {
         return Err(Invalid(
             "expected a nonempty tag up to 64 bytes without commas or surrounding spaces",
@@ -66,11 +48,7 @@ fn update_tags(text: &str, tag: &str, add: bool) -> Result<String> {
     } else {
         list.retain(|t| key(t) != id);
     }
-    let encoded = list
-        .iter()
-        .map(|t| t.replace('\\', "\\\\").replace(',', "\\,"))
-        .collect::<Vec<_>>()
-        .join(",");
+    let encoded = list.join(",");
     if list.len() > 64 || encoded.len() > 4096 {
         return Err(Invalid("tag list exceeds 64 tags or 4 KiB"));
     }
@@ -156,15 +134,16 @@ mod tests {
         }
     }
     #[test]
-    fn escaped_import_preserves_spelling_and_collapses_normalized_duplicates() -> Result<()> {
-        let text = r"One\,Two,three\\four,Ёж";
-        let result = update_tags(text, "е\u{308}ж", true)?;
-        assert_eq!(result, text, "NFC duplicate should retain the original form");
+    fn kde_6_32_tags_keep_backslashes_and_split_commas() -> Result<()> {
+        // Raw bytes written by KFileMetaData 6.32 setTags({C\D, C\\D, One, Two}).
+        let text = r"C\D,C\\D,One,Two";
         assert_eq!(
             tags(text),
-            ["One,Two", "three\\four", "Ёж"],
-            "decode escaped comma and backslash"
+            [r"C\D", r"C\\D", "One", "Two"],
+            "KDE backslashes are data, not escapes"
         );
+        let result = update_tags(text, "One", false)?;
+        assert_eq!(result, r"C\D,C\\D,Two");
         Ok(())
     }
 }

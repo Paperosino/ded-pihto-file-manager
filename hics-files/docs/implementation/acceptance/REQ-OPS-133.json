@@ -1,0 +1,121 @@
+{
+  "id": "REQ-OPS-133",
+  "schema": 2,
+  "sources": "27a8527c8b46473576d2cbdbc1a58e3dc1fc3e56de82325c5a31155bcc41b569",
+  "requirement": "d13d64613ee30d1c54226ba30e1145ef07088ce3602a26e8a0ae4dd9144aed8f",
+  "matrix": "548ebd2fa7b1638dc32bdde4fc9d6f0b7fb9568a256908aa88d76fa8cc132cf0",
+  "spec": "5a6327f33db6aba0d6b7c5ff595825ded9e9de394a6280e632298d224ce5a9e0",
+  "status": "PASS",
+  "mode": "development",
+  "base": "b31e3fc59346a81139b77a14aa9c055196c31662",
+  "binary": "77db5b729d0081e92fb068a430ec4f24f808d0894e336c3be236ec35f03f96d2",
+  "cli": "1ecb3b078c0f4bf224ea148f38088e9261665ffe3cf03df20b984d9b13a3c73e",
+  "environment": "77b4c914e4437451115fc26f122cf780a7f8d6079596360f14c25f269fcfad2f",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c5e2d730aa9d370bb6996b63ef4ec4f46667b750e4ce99acb9ee414fb2f5cd2"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "0409ac05cc3938916faeed1d9e38e55f1d3c69c889ecddf1069dde59fe7354db",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "996b79f8450b367b40e462a1794c12be6148e14d247018b2dd2bbfc093d319b4",
+      "cacheKey": "d5517224cf9e0750a6987f89703142c1624b03c5ad94af6e0fece0c8cea0b686",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2231416e558d129bb61f7d50a3dd2a35c493e69077398c93b96d6ea1ad134bac",
+      "cacheKey": "954f7905086a0012b1638012009848f0412a15872b87ec4700f9cfb21edb8f7d",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "73e4a5ecc1621d40c2fc870c061a1dccbe30fc28e27b870ee0749dfb7979fe40",
+      "cacheKey": "45fbc37bcec56e32220a638c88ba1bf66406d2b3641b30f7de9b68faa716ae48",
+      "reused": false
+    },
+    "script:progress": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e2a40167be0a9758ed47e68f90616f2ddd80a9477d76a4f358543dbeff2ce739"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a03c5e750ce9da51e2294ca07a4f7a9f2195e197f6cae5cf56d723db4ce7e068",
+      "cacheKey": "58d4a8e83a0f0fc040ad430d1e773432e45e51a30ec4af21004dfab97b8dda53",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "f263171c6ee290ae81db032ed39f111d8ad180f5067b66a64b14dcf54ca3256c",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "93d079c5c05cceadd357df06180f368a051694b1e246ed3f1b280adaeb8d418e",
+      "cacheKey": "f841bf5625dea82ac46f3cacc14a86334e220907661489945d9190d337d48d9f",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "eb0243aef7f9069d6ce1f5ad183ca4feefc2a3bc0018e1d474dbc578506146cc",
+      "cacheKey": "50a306737ceee0d3a315fa087eac29c9d1209cb3954afd3fa57e3ffdf2308328",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0f21e8dcc86db13ac01fbaa89b8029600abced12f9be67f8b55b090355d8dc74",
+      "cacheKey": "8501ea37cafe5a07b5cdfa2d2b8f15f874d36af0a3b66b2d3225d8da11a27f6d",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d98d155e5a8117527fba93ed91e27a4a992404ea163f14505f52441b8cf969d4"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9a6465de3ab5d29006d9c7003c2b5b79a236964ed97aaa3522d217374298cc87"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e6da5f160681fb826d5439ea320d2efbd2187745c943d6e1e728d20e9613e4b"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "446c4b8ec31242fee090676426b2b6aa57457c0891d8471a32eb9f8d62421970"
+    }
+  },
+  "frames": {
+    "COPY": {
+      "path": "COPY/frames/1227583-16.png",
+      "png": "197752e15c14ce36ac73f622c38b41b6e5926395bb824546528ea1eb7b98e567",
+      "observation": "1100×760: список home, выбраны folder, file2.txt и file10.txt (3 из 3); колонки «Имя», «Размер», «Изменён» и нижняя строка выделения видны; это стартовый экран реального COPY_JOB-сценария."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/1227644-5.png",
+      "png": "f78d56f6872dc32d3ef26c19b3376c001ae8e82bdfb8d32d591fa8e291eed6fe",
+      "observation": "1100×760: вид значков home, выбран file2.txt; folder и file10.txt видны, подписи «Папка»/«Файл», боковая панель и «Выделено: 1 из 3» не обрезаны."
+    }
+  }
+}

@@ -2,8 +2,8 @@
  "id": "REQ-META-077",
  "version": 1,
  "spec": "| REQ-META-077 | Если `fchown` вернул `EPERM`, операция MUST продолжаться, а факт — попасть в отчёт операции и в лог. | MUST | тест от непривилегированного пользователя |",
- "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
- "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "build": "working tree after f80ad8e; hics-fm-app rebuilt; real /usr/bin/passwd on this host",
+ "review": "Independent re-audit. The GUI proof now uses the real root-owned SUID copy, expands the owner report row, scrolls it and verifies the warning text rectangle is inside both the detail and results viewports. The visual OWNER scene records visibleWarnings. The previous text-only fullText check was rejected and removed.",
  "criteria": [
   {
    "condition": "EPERM fchown не прекращает допустимое копирование",
@@ -13,17 +13,23 @@
    "observed": "PASS после исправления allow_metadata_warnings",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "copy-order"
+   ]
   },
   {
    "condition": "GUI-цепочка EPERM → отчёт → сохранённый отчёт → повторное открытие",
-   "route": "CopyReportDialog",
-   "check": "GUI-проба с реальным root-owned SUID",
-   "expected": "Предупреждение видно и перечитывается",
-   "observed": "",
-   "verdict": "NOT RUN",
-   "reason": "GUI-проба не выполнена",
-   "basis": ""
+   "route": "CopyReportDialog row -> details -> copyReportFullDetail; CopyReportDialog warnings; report_store",
+   "check": "OWNER visual case + GUI smoke: real root-owned SUID /usr/bin/passwd; expand owner row; positionToRectangle within detail and results viewports; saved/reopen report",
+   "expected": "The owner/special explanation is rendered in the expanded report detail and remains visible after scrolling; the report is saved and reopened.",
+   "observed": "PASS: ownerDenied and specialBitsCleared row; both messages visible in the expanded detail at 1100 and 640 px (frames /var/tmp/dpfm/owner-vis-022243/owner.png.report-details.png and /var/tmp/dpfm/owner-vis-narrow-022458/owner.png.report-details.png); saved report reopened; target owned by user without setuid.",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:OWNER"
+   ]
   }
  ]
 }

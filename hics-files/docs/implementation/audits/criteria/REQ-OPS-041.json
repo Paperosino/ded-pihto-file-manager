@@ -1,0 +1,80 @@
+{
+ "version": 1,
+ "id": "REQ-OPS-041",
+ "spec": "| REQ-OPS-041 | Перемещение между ФС MUST выполняться как «копирование → проверка → удаление источника», с удалением источника только после успешной проверки. | MUST |",
+ "build": "working tree 2026-12-18 with purge engine/UI and ACL/empty-directory fixes; no block commit yet",
+ "review": "Самопроверка: backend descriptor purge, engine reviewed correlation/journal, real RecoveryDialog route, three cross-FS GUI runs (file/empty/directory) on btrfs -> ext4/fuse2fs; source kept on refusal/unknown. All three GUI runs PASS.",
+ "criteria": [
+  {
+   "condition": "Копирование между ФС с проверкой и сохранением источника до проверки",
+   "expected": "Source retained until the destination copy is verified; no source deletion before readback",
+   "route": "copy_file/copy_tree -> retirement readback -> private retained source",
+   "check": "cargo test -p hics-fm-backend-local retirement::tests; scripts/gui-crossfs-move.py for file/empty/directory",
+   "observed": "Cross-FS fixtures copy and verify; backend retirement tests pass; MOVE_ENTRY_SAFETY and accepted GUI runs retain source until verification.",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-backend-local:retirement::tests::verified_retained_payload_is_purged_only_after_anchor_check",
+    "gui:RECOVERY"
+   ]
+  },
+  {
+   "condition": "Удаление источника только после успешной проверки",
+   "expected": "Source payload deleted only after identity-checked verification and explicit review; destination and unrelated objects kept",
+   "route": "RecoveryDialog review -> purgeRetained -> OperationEngine::purge_retained_source_with -> LocalBackend::purge_retained_source",
+   "check": "cargo test -p hics-fm-ops purge_requires_review; local backend purge tests; scripts/gui-crossfs-move.py --kind {file,empty,directory} --purge",
+   "observed": "Engine requires explicit Reviewed original and a clean correlation; backend revalidates anchors; only Purged result commits and removes pinned payload. Real GUI review->purge PASS for file/empty/directory.",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-ops:engine::retirement::tests::purge_requires_review_commits_history_and_blocks_restore",
+    "rust:hics-fm-backend-local:retirement::tests::verified_retained_payload_is_purged_only_after_anchor_check",
+    "gui:RECOVERY"
+   ]
+  },
+  {
+   "condition": "Ошибка/отмена/неизвестный исход не удаляет источник",
+   "expected": "Failed/cancelled/unknown or replaced-payload scenarios keep all data and never claim a terminal move",
+   "route": "Retirement and restore journal",
+   "check": "cargo test -p hics-fm-ops correlated_unknown_restore; cargo test -p hics-fm-backend-local purge_refuses_a_replaced_payload",
+   "observed": "Unknown/failed outcomes never write Commit for purge; replaced payload is refused and kept; source remains on failed verification.",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-ops:engine::retirement::tests::correlated_unknown_restore_survives_reopen_and_blocks_duplicate_attempt",
+    "rust:hics-fm-backend-local:retirement::tests::purge_refuses_a_replaced_payload_and_keeps_the_replacement"
+   ]
+  },
+  {
+   "condition": "Восстановление сохранённого источника и журнал",
+   "expected": "Known evidence restores without clobbering; unknown outcome does not claim restored",
+   "route": "restore_retained_source; retained journal v2",
+   "check": "cargo test -p hics-fm-ops explicit_restore; scripts/gui-crossfs-move.py --restore; visual RECOVERY case",
+   "observed": "Restore requires review and never replaces an original-name occupant; retained journal distinguishes review/restored/purged; GUI recovery path passes.",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-ops:engine::retirement::tests::explicit_restore_requires_review_and_never_replaces_original_name_occupant",
+    "gui:RECOVERY"
+   ]
+  },
+  {
+   "condition": "Терминальное завершение перемещения после проверки",
+   "expected": "Verified cross-FS move terminates with purge committed; original source and retained payload absent, destination copy intact",
+   "route": "HICSFileManager -> RecoveryDialog review/purge -> RecoveryModel.purgeRetained -> shared OperationEngine",
+   "check": "scripts/gui-crossfs-move.py --kind file|empty|directory --purge with HICS_FM_TEST_SECOND_FS set to a distinct disk FS; no synthetic EXDEV",
+   "observed": "After explicit review, real pointer-driven GUI runs for file, empty directory and directory with hardlink group all report PASS; purge_source, Purged result and op.commit are present; stale move banner is cleared.",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-ops:engine::retirement::tests::purge_requires_review_commits_history_and_blocks_restore",
+    "gui:RECOVERY"
+   ]
+  }
+ ]
+}

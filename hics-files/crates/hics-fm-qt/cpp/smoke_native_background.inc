@@ -96,6 +96,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
                     if (!saved) finishSmoke(857);
                 });
             }
+            auto* pasteJob = root->findChild<QObject*>("pasteJob");
+            const bool pastePrepared = pasteJob && pasteJob->property("prepared").toBool();
             const QJsonObject state{
                 {"scrollY", viewport->property("contentY").toDouble()},
                 {"scrollLimit", view->property("scrollLimit").toInt()},
@@ -105,6 +107,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
                 {"sourceX",source.x()}, {"sourceY",source.y()},
                 {"dropUri",receiver ? receiver->property("destination").toString() : QString()},
                 {"dropReason",receiver ? receiver->property("reason").toString() : QString()},
+                {"lastDropRaw",receiver ? receiver->property("lastRaw").toString() : QString()},
+                {"lastDropSources",receiver ? receiver->property("lastSources").toString() : QString()},
+                {"lastDropReason",receiver ? receiver->property("lastReason").toString() : QString()},
+                {"dropMime",model->property("dropMime").toString()},
+                {"lastDeferredRaw",receiver ? receiver->property("lastDeferredRaw").toString() : QString()},
+                {"lastDeferredRequested",receiver ? receiver->property("lastDeferredRequested").toBool() : false},
                 {"pid", static_cast<qint64>(QCoreApplication::applicationPid())},
                 {"rowX", rowPoint.x()}, {"rowY", rowPoint.y()},
                 {"backgroundX", background.x()}, {"backgroundY", background.y()},
@@ -112,6 +120,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NATIVE_BACKGROUND") == 1) {
                 {"pendingOpenRow", view->property("pendingOpenRow").toInt()},
                 {"singleClickOpen", view->property("singleClickOpen").toBool()},
                 {"viewMode", view->property("mode").toString()},
+                {"canPasteFiles", root->property("canPasteFiles").toBool()},
+                {"anyModalOpen", root->property("anyModalOpen").toBool()},
+                {"pasteJobsIdle", root->property("pasteJobsIdle").toBool()},
+                {"pastePrepared", pastePrepared},
+                {"lastDropGate", QJsonObject::fromVariantMap(root->property("lastDropGate").toMap())},
+                {"pendingTransfer", root->property("pendingTransfer").isValid() && !root->property("pendingTransfer").isNull()},
+                {"pasteError", root->property("pasteReport").toMap().value("error").toString()},
                 {"location", model->property("location").toString()},
                 {"doubleClickInterval", QGuiApplication::styleHints()->mouseDoubleClickInterval()},
                 {"elapsed", lifetime.elapsed()}

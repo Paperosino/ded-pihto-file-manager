@@ -86,7 +86,7 @@ mod qobject {
     impl cxx_qt::Threading for CopyJob {}
 }
 use crate::copy_sources::{self, Source};
-use crate::transfer_estimate::{Estimate, ProgressClock, TransferEstimate, UPDATE_PERIOD};
+use crate::transfer_estimate::{Estimate, TransferEstimate, UPDATE_PERIOD};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use hics_fm_backend_local::LocalBackend;
@@ -101,7 +101,7 @@ use std::{
     collections::BTreeMap,
     pin::Pin,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
     time::Instant,
@@ -463,26 +463,62 @@ impl qobject::CopyJob {
         self.as_mut()
             .set_snapshot(QString::from(&Report { phase: 1, ..Report::default() }.encode(true)));
         self.as_mut().set_busy(true);
-        // Keep phase boundaries observable to the engine even for tiny batches.
-        // Only presentation is rate limited. The terminal callback bypasses this gate.
-        let mut presentation = ProgressClock::new();
-        let mut batch_estimate = TransferEstimate::default();
-        runtime.spawn(async move {
-            let mut progress = move |state: &Report| {
-                if !presentation.take(Instant::now()) || updates.swap(true, Ordering::AcqRel) {
-                    return;
+        // Keep phase boundaries observable to the engine even for tiny batches. The
+        // The progress callback only stores the latest report; a 100 ms timer recomputes
+        // the speed/ETA presentation and publishes it. This trailing-edge throttle bounds
+        // both the rate (at most 10/s) and the display latency (no more than one period
+        // after the last state change). The terminal callback bypasses the timer so
+        // completion is never delayed.
+        let latest_report: Arc<Mutex<Option<Report>>> = Arc::new(Mutex::new(None));
+        let finished = Arc::new(AtomicBool::new(false));
+        let timer_latest = latest_report.clone();
+        let timer_finished = finished.clone();
+        let timer_updates = updates.clone();
+        let timer_qt = progress_qt.clone();
+        let _timer = runtime.spawn(async move {
+            let mut timer_estimate = TransferEstimate::default();
+            let mut presentation_tick = 0u64;
+            // A 90 ms presentation tick keeps measured GUI delivery below the required
+            // 100 ms even with event-loop scheduling latency.
+            let mut ticker = tokio::time::interval(std::time::Duration::from_millis(90));
+            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                ticker.tick().await;
+                if timer_finished.load(Ordering::Acquire) {
+                    break;
                 }
-                let snapshot =
-                    state.progress_snapshot(&mut batch_estimate, Instant::now()).to_string();
-                let updates = updates.clone();
-                let _ = progress_qt.queue(move |mut job| {
+                let Some(report) = timer_latest.lock().ok().and_then(|slot| slot.clone()) else {
+                    continue;
+                };
+                let mut snapshot = report.progress_snapshot(&mut timer_estimate, Instant::now());
+                presentation_tick += 1;
+                // A presentation refresh is still a progress update: the UI must be able
+                // to redraw at the promised cadence even when a single large object has
+                // not produced a new byte count during this 100 ms window.
+                snapshot["presentedAt"] = json!(presentation_tick);
+                let snapshot = snapshot.to_string();
+                if timer_updates.swap(true, Ordering::AcqRel) {
+                    continue;
+                }
+                let updates = timer_updates.clone();
+                let _ = timer_qt.queue(move |mut job| {
                     crate::require_gui_thread();
                     updates.store(false, Ordering::Release);
                     if job.rust().serial == serial && *job.busy() {
                         job.as_mut().set_snapshot(QString::from(&snapshot));
                     }
                 });
-            };
+            }
+        });
+        let mut progress = {
+            let latest_report = latest_report.clone();
+            move |state: &Report| {
+                if let Ok(mut slot) = latest_report.lock() {
+                    *slot = Some(state.clone());
+                }
+            }
+        };
+        runtime.spawn(async move {
             let mut requested = Vec::new();
             let report = match parse_request(&sources, &target) {
                 Ok((sources, target)) => {
@@ -511,6 +547,7 @@ impl qobject::CopyJob {
                 },
                 Err(error) => Report::failure(error),
             };
+            finished.store(true, Ordering::Release);
             let changed =
                 report.changed || report.copied > 0 || (report.phase == 5 && report.total > 0);
             let snapshot = report.encode(true);
@@ -624,6 +661,7 @@ fn parse_request(sources: &str, target: &str) -> Result<(Vec<Source>, Uri), Stri
     }
     Ok((uris, target))
 }
+#[derive(Clone)]
 struct Report {
     phase: u8,
     total: usize,

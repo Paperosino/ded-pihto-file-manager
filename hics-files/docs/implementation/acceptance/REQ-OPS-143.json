@@ -1,0 +1,123 @@
+{
+  "id": "REQ-OPS-143",
+  "schema": 2,
+  "sources": "27a8527c8b46473576d2cbdbc1a58e3dc1fc3e56de82325c5a31155bcc41b569",
+  "requirement": "c93d20f328f5d6431410c7649b4c3dff3b9ffb370a98ea9075fbe820e2f4c70d",
+  "matrix": "046ab8ff963905ad1590e44c9ae6ab856ed97d387f50f989d8722078e2585d1d",
+  "spec": "847f0cd2a2f943af72be5a6f94658a458ab10f233932249ad96dd9730dccb832",
+  "status": "PASS",
+  "mode": "development",
+  "base": "b31e3fc59346a81139b77a14aa9c055196c31662",
+  "binary": "4fa2e18a7b7256a5a73b9f22c214e9acf67efb20574aa251dcbdc823ecff06fa",
+  "cli": "1ecb3b078c0f4bf224ea148f38088e9261665ffe3cf03df20b984d9b13a3c73e",
+  "environment": "77b4c914e4437451115fc26f122cf780a7f8d6079596360f14c25f269fcfad2f",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c5e2d730aa9d370bb6996b63ef4ec4f46667b750e4ce99acb9ee414fb2f5cd2"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "0409ac05cc3938916faeed1d9e38e55f1d3c69c889ecddf1069dde59fe7354db",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "996b79f8450b367b40e462a1794c12be6148e14d247018b2dd2bbfc093d319b4",
+      "cacheKey": "d5517224cf9e0750a6987f89703142c1624b03c5ad94af6e0fece0c8cea0b686",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2231416e558d129bb61f7d50a3dd2a35c493e69077398c93b96d6ea1ad134bac",
+      "cacheKey": "954f7905086a0012b1638012009848f0412a15872b87ec4700f9cfb21edb8f7d",
+      "reused": true
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e8f0418f4ecd5e968cf88a215ef27bb93786b6c109c5eab64c84c840badb3b4a",
+      "cacheKey": "5ef35826fd7b33dd4bfb33133beba3f52b76a6062a59d7a395c29fd59322714e",
+      "reused": false
+    },
+    "copy-order": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ddc8653a8e9b35a883ebb312d9a67cd612cb801a657336ceb0c1d4e7ca65e06e",
+      "cacheKey": "f35ae77212d562506c8afa941006bda10e91e38d818ae836103d075f2d370eb8",
+      "reused": true
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a03c5e750ce9da51e2294ca07a4f7a9f2195e197f6cae5cf56d723db4ce7e068",
+      "cacheKey": "58d4a8e83a0f0fc040ad430d1e773432e45e51a30ec4af21004dfab97b8dda53",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "f263171c6ee290ae81db032ed39f111d8ad180f5067b66a64b14dcf54ca3256c",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "93d079c5c05cceadd357df06180f368a051694b1e246ed3f1b280adaeb8d418e",
+      "cacheKey": "f841bf5625dea82ac46f3cacc14a86334e220907661489945d9190d337d48d9f",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "eb0243aef7f9069d6ce1f5ad183ca4feefc2a3bc0018e1d474dbc578506146cc",
+      "cacheKey": "50a306737ceee0d3a315fa087eac29c9d1209cb3954afd3fa57e3ffdf2308328",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0f21e8dcc86db13ac01fbaa89b8029600abced12f9be67f8b55b090355d8dc74",
+      "cacheKey": "8501ea37cafe5a07b5cdfa2d2b8f15f874d36af0a3b66b2d3225d8da11a27f6d",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4954bb366a8b5b3c14d8caab8287a7f526747e36f0618cce821fae7b245f5590"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "31c68ea3dd59e8f7122527cf3b4212ba6a5d1db2c1a58793e40a0afcf89bfdd2"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a6ae28b8313912856bb7bcf47e727c948684e53669939f6803aabbd21b25149f"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "632177129274675d3298423887677b3d7ddaf930ed9de14a6ce761e932ee528a"
+    }
+  },
+  "frames": {
+    "REPORT": {
+      "path": "REPORT/frames/1238242-15.png",
+      "png": "783455f32276f5bb327d5e4c08ea9ec8f70a72be3c8287439dca26e6e61b45fa",
+      "observation": "1100×760 Copy report: Copied 102, Errors 1, Warnings 0, Page 1 of 5 / Total 103; folder error asks for a destination outside the copied folder; file2/file10 copied rows have Details buttons."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/1238287-5.png",
+      "png": "a6bdcab24f3b0b92460bfa29f615ace9a7bd6b57f479fe744d3addffdd75888c",
+      "observation": "1100×760 icons view home: folder, selected file2.txt and file10.txt fully visible with Folder/File labels; sidebar, breadcrumb and Selected 1 of 3 are not clipped; icon size 32 px."
+    }
+  }
+}

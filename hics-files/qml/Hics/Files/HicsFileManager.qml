@@ -511,8 +511,21 @@ ApplicationWindow {
     }
     property var draggingUris: null
     property var pendingTransfer: null
+    property var lastDropGate: ({})
     function beginTransfer(owner, sources, destination, row, identity) {
-        if (!canPasteFiles || !owner || !destination || owner.newFolderEditing) return
+        // A drop already carries its validated URI snapshot; it must not wait for the
+        // clipboard reader, which may concurrently be reading an unrelated clipboard.
+        const explicit = typeof sources === "string" && sources.length > 2
+        lastDropGate = ({ explicit: explicit, canPasteFiles: canPasteFiles,
+            transferJobsIdle: transferJobsIdle, pasteBusy: pasteJob.busy,
+            clipboardBusy: fileClipboardReader.busy, modal: window.anyModalOpen,
+            prepared: pasteJob.prepared, sourceBytes: typeof sources === "string" ? sources.length : 0,
+            destination: destination })
+        if (!(explicit ? (transferJobsIdle && !window.anyModalOpen) : canPasteFiles)
+            || !owner || !destination || owner.newFolderEditing) return
+        // Drop data is already complete. Cancel a previously prepared clipboard paste,
+        // whose target belongs to the old location, before beginning this destination.
+        if (explicit && pasteJob.prepared) pasteJob.cancel()
         pasteCutReceipt = ""
         pasteView = owner
         pasteLocation = owner.activeLocation
@@ -525,7 +538,8 @@ ApplicationWindow {
     property string pasteCutReceipt: ""
     property var pasteView: null
     property string pasteLocation: ""
-    readonly property bool pasteJobsIdle: !pasteJob.busy && !fileClipboardReader.busy && !copyDialog.reportJob.busy
+    readonly property bool transferJobsIdle: !pasteJob.busy && !copyDialog.reportJob.busy
+    readonly property bool pasteJobsIdle: transferJobsIdle && !fileClipboardReader.busy
     readonly property bool canPasteFiles: pasteJobsIdle && !window.anyModalOpen
     readonly property var pasteReport: pasteJob.snapshot.length ? JSON.parse(pasteJob.snapshot) : ({processed: 0, total: 0, error: "", rows: []})
     function cancelPasteRead() {

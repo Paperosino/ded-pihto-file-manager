@@ -1,0 +1,64 @@
+{
+ "version": 1,
+ "id": "REQ-OPS-021",
+ "spec": "| REQ-OPS-021 | Для локальный→локальный копирования MUST использоваться батч-путь (§5.4), если он применим. | MUST |",
+ "build": "working tree b31e3fc + uncommitted b4a811b audit work; new pass started 2026-12-18; no new block commit yet",
+ "review": "Начальная матрица batch-пути. Есть группировка соседних метаданных и shared parent fd; нет групповой передачи, группового прогресса и единой Undo-записи.",
+ "criteria": [
+  {
+   "condition": "Локальный→локальный batch-путь §5.4, когда применим",
+   "expected": "Local→local copying uses the §5.4 batch path when applicable",
+   "route": "copy_batch/copy_window",
+   "check": "Review of UI copy adapter and batch path",
+   "observed": "Current UI batch is a sequential adapter over per-file operations, not the §5.4 batch fast path",
+   "reason": "",
+   "verdict": "FAIL",
+   "basis": "",
+   "probes": []
+  },
+  {
+   "condition": "Адаптивная группировка метаданных и reuse дескриптора каталога",
+   "expected": "Adjacent metadata grouped; descriptor bounded by bytes/latency/errors",
+   "route": "copy_batch groups metadata; copy_window bounds destination handle reuse",
+   "check": "copy_group_tests: 128-file run, destination recheck",
+   "observed": "Grouping and shared destination descriptor exist; malformed/substitution tests pass",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": []
+  },
+  {
+   "condition": "Групповой прогресс переноса",
+   "expected": "Group progress is reported for grouped transfer",
+   "route": "CopyJob per-file progress; no grouped data transfer",
+   "check": "Inspect progress model and copy UI",
+   "observed": "Only per-file/aggregate progress is implemented; grouped data transfer is absent",
+   "reason": "",
+   "verdict": "FAIL",
+   "basis": "",
+   "probes": []
+  },
+  {
+   "condition": "Единая Undo-запись на batch",
+   "expected": "One batch Undo record covers the grouped transfer",
+   "route": "OperationEngine per-file mutation records",
+   "check": "Inspect journal and Undo path",
+   "observed": "Each file operation has its own record; no single batch Undo record",
+   "reason": "",
+   "verdict": "FAIL",
+   "basis": "",
+   "probes": []
+  },
+  {
+   "condition": "Разделение группировки по семействам/ошибкам",
+   "expected": "Fallback before mutation for failed metadata observations",
+   "route": "copy_window/copy_batch grouping policy",
+   "check": "copy_group_tests malformed/unsupported/source substitution",
+   "observed": "Grouping policy and fallback tests pass; grouped transfer/Undo remain open",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": []
+  }
+ ]
+}

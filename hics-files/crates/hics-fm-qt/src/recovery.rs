@@ -28,6 +28,9 @@ mod qobject {
         #[qinvokable]
         #[cxx_name = "restoreRetained"]
         fn restore_retained(self: Pin<&mut RecoveryModel>, id: &QString);
+        #[qinvokable]
+        #[cxx_name = "purgeRetained"]
+        fn purge_retained(self: Pin<&mut RecoveryModel>, id: &QString);
     }
     impl cxx_qt::Threading for RecoveryModel {}
 }
@@ -47,21 +50,21 @@ pub struct RecoveryModelRust {
 }
 impl qobject::RecoveryModel {
     pub fn refresh(self: Pin<&mut Self>) {
-        self.request(None, None);
+        self.request(None, None, None);
     }
     pub fn load_retained_page(mut self: Pin<&mut Self>, offset: i32) {
         if *self.busy() || !(0..=100_000).contains(&offset) {
             return;
         }
         self.as_mut().set_retained_offset(offset);
-        self.request(None, None);
+        self.request(None, None, None);
     }
     pub fn acknowledge(mut self: Pin<&mut Self>, id: &QString) {
         if *self.busy() {
             return;
         }
         match hics_fm_ops::OpId::try_from(id.to_string()) {
-            Ok(op) => self.request(Some(op), None),
+            Ok(op) => self.request(Some(op), None, None),
             Err(_) => self.as_mut().set_error(crate::model::message("recovery_invalid", &[])),
         }
     }
@@ -70,16 +73,28 @@ impl qobject::RecoveryModel {
             return;
         }
         match hics_fm_ops::OpId::try_from(id.to_string()) {
-            Ok(op) => self.request(None, Some(op)),
+            Ok(op) => self.request(None, Some(op), None),
             Err(error) => self
                 .as_mut()
                 .set_error(crate::model::message("restore_source_failed", &[&error.to_string()])),
+        }
+    }
+    pub fn purge_retained(mut self: Pin<&mut Self>, id: &QString) {
+        if *self.busy() {
+            return;
+        }
+        match hics_fm_ops::OpId::try_from(id.to_string()) {
+            Ok(op) => self.request(None, None, Some(op)),
+            Err(error) => self
+                .as_mut()
+                .set_error(crate::model::message("purge_source_failed", &[&error.to_string()])),
         }
     }
     fn request(
         mut self: Pin<&mut Self>,
         ack: Option<hics_fm_ops::OpId>,
         restore: Option<hics_fm_ops::OpId>,
+        purge: Option<hics_fm_ops::OpId>,
     ) {
         if *self.busy() {
             return;
@@ -99,6 +114,11 @@ impl qobject::RecoveryModel {
             } else {
                 None
             };
+            let purged = if let Some(op) = purge {
+                Some((op.to_string(), crate::operations::purge_retained(op).await))
+            } else {
+                None
+            };
             let report = crate::operations::review(ack).await.and_then(|report| {
                 let pending =
                     serde_json::to_string(&report.pending).map_err(|error| error.to_string())?;
@@ -114,6 +134,33 @@ impl qobject::RecoveryModel {
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 let mut errors = Vec::new();
+                if let Some((op, purged)) = purged {
+                    match purged {
+                        Ok(hics_fm_ops::RetainedSourceRestore::Purged { .. }) => {
+                            model.as_mut().set_restore_status(crate::model::message(
+                                "purge_source_done",
+                                &[],
+                            ));
+                            model.as_mut().set_restored_op(QString::from(&op));
+                        },
+                        Ok(hics_fm_ops::RetainedSourceRestore::Unknown { claim, confirmed, detail }) => {
+                            errors.push(
+                                crate::model::message(
+                                    "purge_source_unknown",
+                                    &[&claim, confirmed.as_deref().unwrap_or("—"), &detail],
+                                )
+                                .to_string(),
+                            )
+                        },
+                        Ok(_) => errors.push(
+                            "purge returned an unexpected non-purge result; review retained history"
+                                .to_string(),
+                        ),
+                        Err(error) => errors.push(
+                            crate::model::message("purge_source_failed", &[&error]).to_string(),
+                        ),
+                    }
+                }
                 if let Some((op, restored)) = restored {
                     match restored {
                         Ok(hics_fm_ops::RetainedSourceRestore::Restored { source, .. }) => {
@@ -133,6 +180,10 @@ impl qobject::RecoveryModel {
                                 &[&claim, confirmed.as_deref().unwrap_or("—"), &detail],
                             )
                             .to_string(),
+                        ),
+                        Ok(hics_fm_ops::RetainedSourceRestore::Purged { .. }) => errors.push(
+                            "restore returned an unexpected purge result; review retained history"
+                                .to_string(),
                         ),
                         Err(error) => errors.push(
                             crate::model::message("restore_source_failed", &[&error]).to_string(),

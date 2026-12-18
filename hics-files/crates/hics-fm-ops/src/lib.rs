@@ -13,6 +13,7 @@
 //! ```
 //! Blocking APIs in this crate must run outside the UI/render thread.
 mod journal;
+mod journal_retirement;
 pub use journal::{
     Event, EventKind, Journal, JournalError, Limits, MutationKind, ObjectIdentity, OpId,
     RetirementIntent, State,

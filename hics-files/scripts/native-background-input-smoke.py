@@ -29,7 +29,7 @@ parser.add_argument('--single-click-open', action='store_true', help='Additional
 parser.add_argument('--view-mode', choices=('list', 'icons'), default='list', help='Projection configured before native pointer delivery')
 parser.add_argument('--split-band', action='store_true', help='Capture a drag across the pane divider in a restored split')
 parser.add_argument('--scroll', type=int, help='Test selection edge scrolling at a configured speed')
-parser.add_argument('--drop', choices=('folder','file','background','cancel','external','multiple','self','replaced','split'), help='Real Wayland file drag instead of plain clicks')
+parser.add_argument('--drop', choices=('folder','file','background','cancel','external','external-source','multiple','self','replaced','split'), help='Real Wayland file drag instead of plain clicks')
 a = parser.parse_args()
 if a.drop and a.single_click_open:
     parser.error('choose a single input scenario')
@@ -119,7 +119,7 @@ def wait_state(predicate, seconds=5):
 
 def command(text):
     sock.sendto(text.encode(), str(control))
-    reply = sock.recv(128).decode()
+    reply = sock.recv(4096).decode()
     result['commands'].append(dict(command=text, reply=reply))
     assert reply.startswith('OK '), reply
 
@@ -176,6 +176,29 @@ try:
             wait_state(lambda s: s['edgeSpeed'] < 0 and s['scrollY'] < stopped['scrollY'])
             command('button 0')
             wait_state(lambda s: not s['bandActive'] and not s['edgeSpeed'])
+        elif a.drop == 'external-source':
+            result.update(mode="wayland-file-drop-external-source", assertions=["separate GTK drag source", "text/uri-list request", "product receives external drop", "source preserved", "verified disk result"])
+            src = output/'foreign-drop.txt'
+            src.write_bytes(b'foreign drop source')
+            stamp = src.stat().st_ino
+            peer = subprocess.Popen([sys.executable, '-B', str(Path(__file__).with_name('native-drop-source.py')), str(output)],
+                                    env=dict(env, HICS_NATIVE_SOURCE=str(src)), stdout=log, stderr=log)
+            wait_state(lambda s: (output/'mapped').exists())
+            command(f"move {peer.pid} 160 80")
+            command('button 1')
+            command(f"move {peer.pid} 180 90")
+            wait_state(lambda s: (output/'drag-begin').exists())
+            command(f"move {ready['pid']} {ready['rowX']} {ready['rowY']}")
+            wait_state(lambda s: s['dropUri'].endswith('/folder'))
+            wait_state(lambda s: (output/'frame.png.drag.png').exists())
+            command('button 0')
+            wait_state(lambda s: not s['dropUri'] and not s['dropReason'])
+            dst = home/'folder'/src.name
+            wait_state(lambda s: dst.is_file() and dst.read_bytes() == src.read_bytes())
+            fixture_check(dst.stat().st_ino, '!=', stamp)
+            fixture_check((output/'drag-end').exists(), invariant='GTK external drag did not finish')
+            fixture_check(peer.wait(timeout=4) == 0, invariant='external GTK source failed')
+            fixture_check(src.read_bytes() == b'foreign drop source' and src.stat().st_ino == stamp)
         elif a.drop:
             result.update(mode="wayland-file-drop-"+a.drop, assertions=["native start_drag", "copy-only", "source preserved", "verified disk result"])
             src = home/'file2.txt'
@@ -291,11 +314,17 @@ try:
         fixture_check('.offer("text/uri-list")' in text, invariant='missing file URI offer')
         if a.drop == 'external':
             fixture_check('.receive("text/uri-list",' in text, invariant='GTK did not request the URI list')
+        if a.drop == 'external-source':
+            fixture_check((output/'drag-end').exists(), invariant='GTK drag source did not complete')
+            fixture_check('.receive("text/uri-list",' in text, invariant='product did not request the GTK URI list')
         fixture_check(sorted(p.name for p in home.iterdir()), '==', ['file10.txt','file2.txt','folder'])
-        fixture_check(sorted(p.name for p in (home/'folder').iterdir()), '==', ['file10.txt','file2.txt'] if a.drop=='multiple' else ['file2.txt'] if a.drop in ('folder','split') else [])
+        fixture_check(sorted(p.name for p in (home/'folder').iterdir()), '==', ['file10.txt','file2.txt'] if a.drop=='multiple' else ['file2.txt'] if a.drop in ('folder','split') else ['foreign-drop.txt'] if a.drop=='external-source' else [])
         if a.drop == 'replaced':
             fixture_check(not list((output/'original-folder').iterdir()))
-        fixture_check(src.stat().st_ino==stamp and src.read_bytes()==b'second file')
+        if a.drop == 'external-source':
+            fixture_check(src.stat().st_ino==stamp and src.read_bytes()==b'foreign drop source')
+        else:
+            fixture_check(src.stat().st_ino==stamp and src.read_bytes()==b'second file')
         fixture_check((home/'file10.txt').read_bytes(), '==', b'tenth file')
         print("PASS native Wayland drag", a.drop, a.view_mode)
     elif a.single_click_open:

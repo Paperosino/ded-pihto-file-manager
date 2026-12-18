@@ -24,6 +24,7 @@ parser.add_argument('--key-undo', action='store_true')
 parser.add_argument('--flow', choices=('restartUndo', 'selection', 'validation', 'order', 'presets', 's3', 'nfs', 'sftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'limit', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 parser.add_argument('--reduced-motion', action='store_true')
+parser.add_argument('--search-cold-only', action='store_true', help='Stop after the first search/index session; do not exercise catalogue reopen')
 parser.add_argument('--range', action='store_true', help='Exercise grapheme ranges and explicit counter width')
 a = parser.parse_args()
 if a.range and a.flow:
@@ -362,6 +363,9 @@ try:
         assert run.returncode == 0 and b'PASS: search and reveal' in run.stderr, run.stderr[-2500:]
         assert b'hics-fm-qml:' not in run.stderr and inventory(home) == before, run.stderr
         expect_equal((private['cache'] / 'hics-fm/index').stat().st_mode & 0o777, 0o700, case=a.output.name)
+        if a.search_cold_only:
+            print('PASS: search and reveal (cold search/index session)')
+            raise SystemExit(0)
         cache = private['cache'] / 'hics-fm/index'
         for slot in ('catalog-v3', 'text-v3'):
             fixture_check((cache / slot / 'meta.json').is_file())

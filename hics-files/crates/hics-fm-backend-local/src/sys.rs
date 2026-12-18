@@ -4,7 +4,7 @@ pub(crate) mod removal;
 pub(crate) mod stat_batch;
 
 pub(crate) use native::{
-    LAZY_MASK, LISTING_MASK, batch_filesystem, decode_records, is_nfs, kind, mkdir_at, mount_flags,
+    LAZY_MASK, LISTING_MASK, batch_filesystem, decode_records, kind, mkdir_at, mount_flags,
     name_limit, open_at, read_directory, stat_at, stat_listing_at, statvfs_at,
 };
 

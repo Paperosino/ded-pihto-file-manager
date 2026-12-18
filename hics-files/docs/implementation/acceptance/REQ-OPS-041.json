@@ -1,0 +1,151 @@
+{
+  "id": "REQ-OPS-041",
+  "schema": 2,
+  "sources": "14dea4175f4c699d6906a331ce94866e407cb78756536fdef91750a12d0a1c32",
+  "requirement": "a2030e06aea6c448f610f2dc62912136f4097745cfbb68aebdd315428967709c",
+  "matrix": "f9634b23343cfeded47376bb608eb3a587b53e06f890940b64c05fe29fff8b31",
+  "spec": "35925f2e1f17e3d94319327e933b17cfe469d46ae74db2ea45295f8ebaaa7be3",
+  "status": "PASS",
+  "mode": "development",
+  "base": "b31e3fc59346a81139b77a14aa9c055196c31662",
+  "binary": "8e7f43e4389a87edc5faa17042ed3662fbfe2bf7ea053b161ec049e68000c5a3",
+  "cli": "ff1cac6262847d2c892732558004eec071b9d09279768422799ef06bb41f5b2f",
+  "environment": "b0f3050c348e55b64e5bac12545b693f21f3e9bb35da82eb5f93e04804728320",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c3fbce4e501eefe09bb16aca42f9df900515a3f507522f0739593ce8fcce600e"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "d4c4b65e64f65339f840f094cc1fffcd893abde1abd502eb3b900ffb7fe180b9",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "31e39d3b8b53d641d865efb55e4291a80765702d83c8c6aa47e77f49a0cb3810",
+      "cacheKey": "a1b05352b5762bd1b1c8b392874c0c0ce5e7dc51f3c55f34f92b8b67f9adc29e",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c916fb4190ca369bd40e2fde8eef7361ba3517263c96507968e5a4fb15f003b1",
+      "cacheKey": "e0c7d2b855f2615d330d3a9a4cf5f74b81a8bcb3f265f9699c1d062ab77f5543",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e8f0418f4ecd5e968cf88a215ef27bb93786b6c109c5eab64c84c840badb3b4a",
+      "cacheKey": "126a4b48844543da28e354502e54cb0190f66aeff409df2e9e1bf5e112a03fef",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:retirement::tests::purge_refuses_a_replaced_payload_and_keeps_the_replacement": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "538a2a5c80ce0e1fecc03dcc1e1c3789340dae5740e427e53d97d5b9aa9e2c27",
+      "cacheKey": "cca1fd65cf82c38c004566e451eae1bb3c0af08029cac2af659a3f8a660ee95a",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:retirement::tests::verified_retained_payload_is_purged_only_after_anchor_check": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c36adee4cbe85b4854b7006c4ff9760f8d941ada14e134c39a31a1c87682604f",
+      "cacheKey": "4ec9193135e87a2fad6ae09bd86909b1e4ace3380f347f28be704f711fd48994",
+      "reused": false
+    },
+    "rust:hics-fm-ops:engine::retirement::tests::correlated_unknown_restore_survives_reopen_and_blocks_duplicate_attempt": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1f3e27dac9de72329b2c9c9b9c5bf188e2d68d3b2b88e079b43d9bc04e3b17a6",
+      "cacheKey": "76ae864f927c3eae42faee67de576c37ad3b361f4d1e5f36735eca4de14038c0",
+      "reused": false
+    },
+    "rust:hics-fm-ops:engine::retirement::tests::explicit_restore_requires_review_and_never_replaces_original_name_occupant": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "020c3c2dd3c5feac78839a0a8c9d5c211f38c425305a01b6124b01baa9ec55ea",
+      "cacheKey": "ccd115a06a00e181aaf055ce907a3aaa00b8b7a7a5430bf944175aaf7eb6bfab",
+      "reused": false
+    },
+    "rust:hics-fm-ops:engine::retirement::tests::purge_requires_review_commits_history_and_blocks_restore": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "09b215747048a1dc9b616f978f4592b6ad38c81c1253cbd72639893c547184a0",
+      "cacheKey": "7162e147c575da7c29ea806a88e16cabe4d47aaae092a6914b8d865d7de5ed45",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a03c5e750ce9da51e2294ca07a4f7a9f2195e197f6cae5cf56d723db4ce7e068",
+      "cacheKey": "ba23922f793bd17d964d518a8ce41dcf13a7842d7e2374c93b189640664b8cd1",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "8580c1b013175d44bb1e48d706653b928d8fb9d8f5099540ac7bae8efe90b29a",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "93d079c5c05cceadd357df06180f368a051694b1e246ed3f1b280adaeb8d418e",
+      "cacheKey": "034a53a212666ca0e6b8cb499a67b92d5aa3e3ad764498abf9a6433aa2bc5f25",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "eb0243aef7f9069d6ce1f5ad183ca4feefc2a3bc0018e1d474dbc578506146cc",
+      "cacheKey": "6636455dd42d6a598dd7daa202d02f61beba8f6ac33a62d2ce9ea6d856ad1f70",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "45d63940c5d5c1797e80504f67d1264214a953ecd3836c0b1b60db99c3d928db",
+      "cacheKey": "9d87e212e03ae37db9baa8c43039236fe246f4695ffd59a576cf8bc88141b6f1",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "37450058beb6382eada69d43d512e6621e6bcafe09fef7632109160e5bab310b"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cc920d4e2ed474026c921defc0862d3432c59e093f0ad840483dc59ffb332eb9"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "570c79b09d73a36fb199762c8a316ebb792862fb50817c979d79091c3b9cf098"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "07e7f7c416f28bc5f327b386a4d9977b01235f6fc36909f764db0f24f3eaf43f"
+    }
+  },
+  "frames": {
+    "RECOVERY": {
+      "path": "RECOVERY/frames/1445218-25.png",
+      "png": "2275bf238decbcab490293f5309d9c1f27e42f5a6036b53fe1bf377ee3a4b45e",
+      "observation": "List view after recovery navigation: 3 rows (folder, file2.txt, file10.txt), breadcrumb and Places visible, Russian labels legible, no clipping/overlap; status 0 of 3 selected."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/1445279-5.png",
+      "png": "aba2a87104f52aed38a473a031ffa602ab160b68025f04b0e2d7f0e190b3d6bf",
+      "observation": "Icon view of the same folder: 3 items, file2.txt selected, 32 px size tooltip, Russian labels readable, no overlap or clipping."
+    }
+  }
+}

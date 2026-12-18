@@ -2764,8 +2764,8 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Сохранённые исходные данные</translation>
         </message>
         <message>
-            <source>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent cleanup is not available here.</source>
-            <translation>Проверка сохраняет данные. Восстановление доступно только для записей с проверенными идентификаторами и не заменяет существующий источник. Безвозвратная очистка здесь недоступна.</translation>
+            <source>Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent purge is available only after review and revalidates the pinned identities before deletion.</source>
+            <translation>Проверка сохраняет удерживаемые данные. Восстановление доступно только для записей с проверенными идентичностями и никогда не заменяет существующий источник. Окончательная очистка доступна только после проверки и повторно проверяет закреплённые идентичности перед удалением.</translation>
         </message>
         <message>
             <source>Source restored; destination copy kept</source>
@@ -2778,6 +2778,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Review required</source>
             <translation>Требуется проверка</translation>
+        </message>
+        <message>
+            <source>Retained payload permanently purged; destination copy kept</source>
+            <translation>Удерживаемый payload окончательно удалён; копия в назначении сохранена</translation>
         </message>
         <message>
             <source>Original source: %1</source>
@@ -2813,6 +2817,14 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Show restored source folder</source>
             <translation>Показать папку восстановленного источника</translation>
+        </message>
+        <message>
+            <source>Confirm permanent purge</source>
+            <translation>Подтвердить окончательное удаление</translation>
+        </message>
+        <message>
+            <source>Purge retained source…</source>
+            <translation>Удалить удерживаемый источник…</translation>
         </message>
         <message>
             <source>Folder metadata saved with warnings</source>
@@ -3158,6 +3170,28 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>This character is not allowed on this file system.</source>
             <translation>Этот символ недопустим в этой файловой системе.</translation>
+        </message>
+        <message>
+            <source>The reviewed retained payload was permanently removed. The destination copy was kept.</source>
+            <translation>Проверенный удерживаемый payload окончательно удалён. Копия в назначении сохранена.</translation>
+        </message>
+        <message>
+            <source>The retained-source purge was refused or not confirmed. Check the operation journal and the retained location before retrying.
+%1</source>
+            <extracomment>%1 is diagnostic detail supplied by the operation or system service.</extracomment>
+            <translation>Очистка удерживаемого источника отклонена или не подтверждена. Проверьте журнал операций и удерживаемое расположение перед повтором.
+%1</translation>
+        </message>
+        <message>
+            <source>The purge outcome is unknown; no rollback is assumed. Check the retained payload and journal before reviewing the operation.
+Recorded payload: %1
+Last observed location: %2
+%3</source>
+            <extracomment>%1 is the recorded payload, %2 the last observed location, %3 diagnostic detail.</extracomment>
+            <translation>Исход очистки неизвестен; откат не предполагается. Проверьте удерживаемый payload и журнал перед проверкой операции.
+Записанный payload: %1
+Последнее наблюдаемое расположение: %2
+%3</translation>
         </message>
         <message>
             <source>Use a private directory for reports, not a symbolic link. The existing file is unchanged.</source>

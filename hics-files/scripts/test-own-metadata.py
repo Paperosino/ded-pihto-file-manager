@@ -38,10 +38,10 @@ with tempfile.TemporaryDirectory() as tmp:
 
     expect_equal(call()["values"], {}, case="call()['values']")
     os.setxattr(item, b"user.\xff", b"private")
-    os.setxattr(item, "user.xdg.tags", rb"One\,Two,three\\four")
+    os.setxattr(item, "user.xdg.tags", rb"One,Two,three\four")
     fixture_check(not journal.exists(), invariant="read-only metadata request created history")
     first = call("tag-add", "Работа")
-    expect_equal(first["values"]["tags"], ["One,Two", "three\\four", "Работа"], case="first['values']['tags']")
+    expect_equal(first["values"]["tags"], ["One", "Two", "three\\four", "Работа"], case="first['values']['tags']")
     fixture_check(journal.is_file(), invariant="CLI mutation has no journal")
     records = [json.loads(row) for row in journal.read_bytes().splitlines()]
     assert [r["k"] for r in records] == ["op.begin", "step.done", "op.commit"], records
@@ -71,20 +71,20 @@ with tempfile.TemporaryDirectory() as tmp:
     fixture_check(call()["values"] == first["values"] and journal.read_bytes() == snapshot)
     print("PASS journal admission, raw identity, no value leakage and no mutation under contention")
     call("tag-add", "РАБОТА")
-    expect_equal(os.getxattr(item, "user.xdg.tags"), r"One\,Two,three\\four,Работа".encode(), case="os.getxattr(item, 'user.xdg.tags')")
+    expect_equal(os.getxattr(item, "user.xdg.tags"), "One,Two,three\\four,Работа".encode(), case="os.getxattr(item, 'user.xdg.tags')")
     call("tag-add", "ё"*32)
     fixture_check("ё"*32, 'in', call()["values"]["tags"])
     call("tag-remove", "ё"*32)
     for bad in [" bad", "bad ", "a,b", "", "ё"*33, "\n", b"\xff"]:
         call("tag-add", bad, status=2 if isinstance(bad, bytes) else 3)
     call("tag-remove", "работа")
-    expect_equal(os.getxattr(item, "user.xdg.tags"), rb"One\,Two,three\\four", case="os.getxattr(item, 'user.xdg.tags')")
+    expect_equal(os.getxattr(item, "user.xdg.tags"), rb"One,Two,three\four", case="os.getxattr(item, 'user.xdg.tags')")
     expect_equal(os.getxattr(item, b"user.\xff"), b"private", case="os.getxattr(item, b'user.\\xff')")
     for i in range(204):
         os.setxattr(item, f"user.zz-{i:03}", b"private")
     listing = call("names")
     fixture_check(len(listing["names"]) == 200 and listing["remaining"] == len(os.listxattr(item))-200)
-    print("PASS Unicode tags, escaped legacy names, bounded enumeration, unrelated raw xattr")
+    print("PASS Unicode tags, KDE raw backslashes, bounded enumeration, unrelated raw xattr")
     for action, value, key in [
             ("rating", "4", "user.hics.rating"), ("xdg-rating", "7", "user.xdg.rating"),
             ("comment", "ю"*2048, "user.hics.comment"), ("xdg-comment", "abc", "user.xdg.comment"),
@@ -174,10 +174,10 @@ with tempfile.TemporaryDirectory() as tmp:
 
     legacy = root / "legacy"
     legacy.touch()
-    os.setxattr(legacy, "user.xdg.tags", rb"One\,Two,three\\four,One,Two")
-    report = call("tag-remove", "One,Two", path=legacy)
-    assert report["values"]["tags"] == [r"three\four", "One", "Two"], report
-    assert os.getxattr(legacy, "user.xdg.tags") == rb"three\\four,One,Two", report
+    os.setxattr(legacy, "user.xdg.tags", rb"One,Two,three\four,One,Two")
+    report = call("tag-remove", "One", path=legacy)
+    assert report["values"]["tags"] == ["Two", r"three\four"], report
+    assert os.getxattr(legacy, "user.xdg.tags") == rb"Two,three\four", report
 
     # Force the index transaction to fail after fsetxattr. The next process
     # must surface the unresolved intent, not replay or silently roll it back.

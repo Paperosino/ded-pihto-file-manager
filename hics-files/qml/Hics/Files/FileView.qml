@@ -1949,6 +1949,11 @@ FocusScope {
         property string destination: ""
         property string identity: ""
         property string reason: ""
+        property string lastRaw: ""
+        property string lastSources: ""
+        property string lastReason: ""
+        property string lastDeferredRaw: ""
+        property bool lastDeferredRequested: false
         property int rowIndex: -1
         property int targetLeft: 0
         property int targetTop: 0
@@ -2030,13 +2035,26 @@ FocusScope {
                 reason = qsTr("The destination is unavailable.")
             if (!reason) {
                 const raw = drop.getDataAsString("text/uri-list")
-                const sources = root.directoryModel.dropSources(raw, destination)
+                lastRaw = raw
+                if (!raw) {
+                    // Wayland delivers the target data after the drop callback has returned.
+                    // Accept now and read the already requested MIME data on the next turn.
+                    lastDeferredRequested = true
+                    drop.accept(Qt.CopyAction)
+                    Qt.callLater(function () {
+                        lastDeferredRaw = drop.getDataAsString("text/uri-list")
+                    })
+                }
+                const sources = raw ? root.directoryModel.dropSources(raw, destination) : ""
+                lastSources = sources || ""
                 if (!sources) reason = qsTr("Cannot copy this file list here. Use local files and a different folder.")
                 else {
                     drop.accept(Qt.CopyAction)
+                    root.directoryModel.probeDropMime(sources)
                     root.filesDropped(sources, destination, rowIndex, identity)
                 }
             }
+            lastReason = reason
             if (reason) root.transferProblem(reason)
             clearTarget()
         }
@@ -2072,6 +2090,21 @@ FocusScope {
                 horizontalAlignment: Text.AlignHCenter
             }
         }
+    }
+    Label {
+        objectName: "dropMimeLabel"
+        visible: root.directoryModel && root.directoryModel.dropMime.length > 0
+        text: root.directoryModel ? root.directoryModel.dropMime : ""
+        color: Theme.onPrimaryContainer
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontLarger
+        padding: Theme.spaceS
+        z: 5
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: Theme.spaceM
+        background: Rectangle { color: Theme.primaryContainer; radius: Theme.radiusMedium }
+        Accessible.name: text
     }
     FolderPlaceholder {
         anchors.fill: loader

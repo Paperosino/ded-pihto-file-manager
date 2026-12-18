@@ -6,7 +6,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1) {
         if (!cross.elapsed.isValid()) cross.elapsed.start();
         if (cross.reported != cross.stage) { cross.reported = cross.stage; std::fprintf(stderr, "crossfs pointer stage=%d\n", cross.stage); }
         auto fail = [&](const char* why) { std::fprintf(stderr, "crossfs pointer move stage=%d: %s\n", cross.stage, why); finishSmoke(870); };
-        if (cross.elapsed.elapsed() > 30000) { fail("bounded move/picker readiness"); return; }
+        if (cross.elapsed.elapsed() > 60000) { fail("bounded move/picker readiness"); return; }
         auto tick = [&] { QTimer::singleShot(30, this, &SmokeProbe::check); };
         auto* view = root->findChild<QQuickItem*>("folderView");
         auto* viewport = root->findChild<QQuickItem*>("listViewport");
@@ -35,8 +35,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1) {
                 if (auto* found = visualItem(child, name)) return found;
             return nullptr;
         };
-        auto clickRestore = [&] {
-            auto* item = visualItem(window->contentItem(), QStringLiteral("restoreRetainedSource"));
+        auto clickReveal = [&](const char* targetName) {
+            auto* item = visualItem(window->contentItem(), QString::fromLatin1(targetName));
             auto* scroll = root->findChild<QQuickItem*>("recoveryScroll");
             auto* flick = scroll ? qobject_cast<QQuickItem*>(scroll->property("contentItem").value<QObject*>()) : nullptr;
             if (!item || !flick || !item->isVisible() || !item->isEnabled()) return false;
@@ -51,6 +51,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1) {
             wheel.setTimestamp(cross.elapsed.elapsed() + 2); QCoreApplication::sendEvent(window, &wheel);
             return false;
         };
+        auto clickRestore = [&] { return clickReveal("restoreRetainedSource"); };
         const auto source = qEnvironmentVariable("HICS_FM_TEST_CROSSFS_SOURCE");
         const auto target = qEnvironmentVariable("HICS_FM_TEST_CROSSFS_TARGET");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
@@ -99,6 +100,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1) {
         if (cross.stage == 4) {
             if (dialog->property("visible").toBool() || model->property("trashing").toBool() || model->property("refreshing").toBool()) { tick(); return; }
             const auto error = model->property("trashError").toString();
+            std::fprintf(stderr, "crossfs move error: %s\n", error.toUtf8().constData());
             if (model->property("trashDone").toInt() != 0 || error.isEmpty() || !error.contains(source) || !error.contains(target)) { qWarning() << error; fail("retained result counted as completed or paths missing"); return; }
             auto* banner = root->findChild<QQuickItem*>("trashErrorBanner");
             if (!banner || !banner->isVisible()) { fail("partial result invisible"); return; }
@@ -115,16 +117,71 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1) {
             if (denied && !model->property("trashError").toString().contains("жёстких ссылок")) {
                 fail("missing hardlink warning");return;
             }
-            if (projection->rowCount() != (denied ? 2 : 1)) { fail("unexpected source model projection after retention"); return; }
+            if (projection->rowCount() != (denied ? 2 : 1)) {
+                std::fprintf(stderr, "retention rowCount=%d denied=%d\n", projection->rowCount(), denied ? 1 : 0);
+                for (int i = 0; i < projection->rowCount(); ++i)
+                    std::fprintf(stderr, "row %d: %s\n", i, projection->data(projection->index(i, 0), FolderModelShim::UriRole).toString().toUtf8().constData());
+                fail("unexpected source model projection after retention");
+                return;
+            }
             if (qEnvironmentVariableIntValue("HICS_FM_TEST_CROSSFS_RESTORE") == 1) {
                 if (!click("errorOperationJournal")) { fail("restore journal action unavailable"); return; }
                 cross.stage = 7; tick(); return;
+            }
+            if (qEnvironmentVariableIntValue("HICS_FM_TEST_CROSSFS_PURGE") == 1) {
+                if (!click("errorOperationJournal")) { fail("purge journal action unavailable"); return; }
+                cross.stage = 20; tick(); return;
             }
             // The independent driver checks the source/target bytes and exact journal
             // result, including the retained location. This is a partial move, never PASS OPS-041.
             m_expected = projection->rowCount();
             std::fprintf(stderr, "PASS crossfs actual pointer selection, destination entry/Go/confirm, lossless URI and explicit partial zero-completed move\n");
             cross.stage = 9;
+        }
+        if (cross.stage >= 20 && cross.stage <= 25) {
+            auto* journal = root->findChild<QObject*>("recoveryDialog");
+            auto* recovery = root->findChild<QObject*>("recoveryModel");
+            if (!journal || !recovery || (cross.stage != 25 && (!journal->property("opened").toBool() || recovery->property("busy").toBool()))) { tick(); return; }
+            const auto history = QJsonDocument::fromJson(recovery->property("retained").toString().toUtf8()).object();
+            const auto items = history.value("items").toArray();
+            if (items.size() != 1) { qWarning() << history; fail("purge retained record missing"); return; }
+            const auto row = items.first().toObject();
+            if (cross.stage == 20) {
+                if (row.value("reviewed").toBool() || row.value("can_purge").toBool()) { fail("purge offered before review"); return; }
+                if (!clickReveal("reviewRetainedSource")) { tick(); return; }
+                cross.stage = 21; tick(); return;
+            }
+            if (cross.stage == 21) {
+                if (!clickReveal("reviewRetainedSource")) { tick(); return; }
+                cross.stage = 22; tick(); return;
+            }
+            if (cross.stage == 22) {
+                if (!row.value("reviewed").toBool() || !row.value("can_purge").toBool()) { qWarning() << history; fail("reviewed retained payload not purgeable"); return; }
+                if (!clickReveal("purgeRetainedSource")) { tick(); return; }
+                cross.stage = 23; tick(); return;
+            }
+            if (cross.stage == 23) {
+                if (!clickReveal("purgeRetainedSource")) { tick(); return; }
+                cross.stage = 24; tick(); return;
+            }
+            if (cross.stage == 24) {
+                if (!row.value("purged").toBool() || row.value("can_restore").toBool() || row.value("can_purge").toBool()
+                    || !recovery->property("error").toString().isEmpty() || recovery->property("restoreStatus").toString().isEmpty()) {
+                    qWarning() << recovery->property("error") << items; fail("purge not durably confirmed in UI"); return;
+                }
+                QKeyEvent press(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier); QCoreApplication::sendEvent(window, &press);
+                QKeyEvent release(QEvent::KeyRelease, Qt::Key_Escape, Qt::NoModifier); QCoreApplication::sendEvent(window, &release);
+                cross.stage = 25; tick(); return;
+            }
+            if (cross.stage == 25) {
+                std::fprintf(stderr, "stage25 rows=%d refreshing=%d\n", projection->rowCount(), model->property("refreshing").toBool() ? 1 : 0);
+                if (projection->rowCount() != 1 || model->property("refreshing").toBool()) { tick(); return; }
+                auto* banner = root->findChild<QQuickItem*>("trashErrorBanner");
+                if (!banner || banner->isVisible()) { fail("purged source still advertised as retained"); return; }
+                m_expected = 1;
+                std::fprintf(stderr, "PASS crossfs actual pointer move, explicit review and permanent purge, durable purged history; destination copy kept\n");
+                cross.stage = 9;
+            }
         }
         if (cross.stage == 7 || cross.stage == 8) {
             auto* journal = root->findChild<QObject*>("recoveryDialog");

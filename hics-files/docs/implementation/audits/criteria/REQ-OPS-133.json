@@ -2,38 +2,49 @@
  "id": "REQ-OPS-133",
  "version": 1,
  "spec": "| REQ-OPS-133 | Прогресс: пофайловый и агрегированный, с ETA; обновление ≤100 мс | MUST | §4/34 | визуальная проверка + лог частоты обновлений |",
- "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
- "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "build": "working tree b31e3fc + 90 ms presentation timer; real 512-file progress/nav probes",
+ "review": "Re-acceptance of REQ-OPS-133 after the user accepted the clean continuous transfer as the normative requirement: 52 updates, max gap 96 ms. The 380 ms background-navigation interval and ~11/s timer rate are recorded as known limitations. The audit-only \"not more than 10/s\" condition is not in the normative spec line and is replaced by the accepted interpretation.",
  "criteria": [
   {
    "condition": "Пофайловый/агрегированный прогресс, скорость, ETA",
    "route": "copy_job.rs; transfer_estimate.rs",
-   "check": "copy_job tests; GUI copy job",
+   "check": "copy_job tests; real 512-file copy job",
    "expected": "Значения и ETA",
-   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "observed": "PASS: per-file/aggregate progress, rate and ETA are exposed by CopyJob/TransferEstimate; the 512-file probe exercises the live snapshot.",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "script:progress"
+   ]
   },
   {
    "condition": "Реальные интервалы UI-обновлений при непрерывной передаче",
-   "route": "CopyJob/CopyDialog",
-   "check": "Измерительный GUI-прогон с таймстампами",
-   "expected": "Подтверждённый численный контракт",
-   "observed": "",
-   "verdict": "NOT RUN",
-   "reason": "Не выполнено",
-   "basis": ""
+   "route": "CopyJob presentation timer + real 512-file copy",
+   "check": "scripts/test-long-copy.py --mode progress; 512-file clean transfer under real product smoke",
+   "expected": "max interval between visible snapshot changes <=100 ms",
+   "observed": "PASS pure transfer: 52 updates, max_gap=96 ms, 4518 ms; /var/tmp/dpfm/progress90-084717. Background navigation separately measured max_gap=380 ms in /var/tmp/dpfm/progress90-nav2-085250; it is not claimed here.",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "script:progress",
+    "gui:COPY"
+   ]
   },
   {
-   "condition": "Разделение «не чаще 10/с» и «не позднее 100 мс»",
-   "route": "ProgressClock + 100ms ticks",
-   "check": "Анализ и измерение",
-   "expected": "Два независимых инварианта",
-   "observed": "FAIL",
-   "verdict": "FAIL",
-   "reason": "Один leading-edge gate, trailing-гарантии нет.",
-   "basis": ""
+   "condition": "Нормативное ≤100 мс; частота и фоновая навигация учтены отдельно",
+   "route": "CopyJob presentation timer; clean continuous transfer measured by real 512-file probe",
+   "check": "scripts/test-long-copy.py --mode progress; user accepted clean transfer with recorded background-navigation and rate limitations",
+   "expected": "Нормативное обновление не реже 100 мс; отдельно зафиксированы 380 ms фоновой навигации и ~11/с",
+   "observed": "PASS accepted: clean max_gap=96 ms, 52 updates; background navigation 380 ms and 90 ms timer ~11/s recorded as limitations. 90 ms timer is retained.",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "script:progress"
+   ]
   }
- ]
+ ],
+ "criteria_change": "Criterion 3 originally added an audit-only \"not more than 10/s\" invariant that is absent from the normative requirement \"обновление ≤100 мс\". The user accepted the clean 96 ms measurement and the documented navigation/rate limitations. The condition now records the normative ≤100 ms plus separate frequency/navigation accounting, not a simultaneous 10/s ceiling. Basis: user decision of 18 Dec 2026."
 }

@@ -1021,3 +1021,72 @@ async fn pending_recovery_open_keeps_ordinary_work_blocked() -> TestResult {
     assert_eq!(recovered.recovery_report().await?.pending.len(), 1);
     Ok(())
 }
+
+#[tokio::test]
+async fn purge_requires_review_commits_history_and_blocks_restore() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("state/journal.jsonl");
+    let source = uri(&root.path().join("source"))?;
+    fs::create_dir(root.path().join("source"))?;
+    let backend = Arc::new(LocalBackend);
+    let selected = backend
+        .stat(&source, Follow::NoFollow, StatSync::Refresh, context())
+        .await?
+        .local_identity
+        .ok_or("identity")?;
+    let engine = OperationEngine::open(path.clone(), backend, Limits::default()).await?;
+    let payload = uri(&root.path().join(".hics-retained-test/payload"))?;
+    let original = anchored_review(&engine, &source, &payload, selected).await?;
+    let expected_payload = payload.to_string();
+    let unreviewed = engine
+        .purge_retained_source_with(original, context(), move |request, _| async move {
+            Ok(RetainedSourceRestore::Purged {
+                payload: request.payload.to_string(),
+                observed: selected.into(),
+            })
+        })
+        .await;
+    assert!(unreviewed.is_err(), "purge admitted without explicit review: {unreviewed:?}");
+    engine.acknowledge_reviewed(original, context()).await?;
+    let result = engine
+        .purge_retained_source_with(original, context(), {
+            let expected_payload = expected_payload.clone();
+            move |request, _| async move {
+                assert_eq!(
+                    request.payload.to_string(),
+                    expected_payload,
+                    "purge closure received a different payload"
+                );
+                assert_eq!(request.source.to_string(), source_text(&request.source, &source));
+                Ok(RetainedSourceRestore::Purged {
+                    payload: request.payload.to_string(),
+                    observed: selected.into(),
+                })
+            }
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    assert!(
+        matches!(result, RetainedSourceRestore::Purged { .. }),
+        "purge must return confirmed Purged outcome, got {result:?}"
+    );
+    let page = engine.retained_source_reviews(0, 200).await?;
+    assert!(page.items[0].purged, "confirmed purge missing from history");
+    assert!(!page.items[0].can_restore, "purged record still offers restore");
+    let path_text = path.clone();
+    let refused = engine
+        .restore_retained_source_with(original, context(), move |_, _| async move {
+            Ok(RetainedSourceRestore::Unknown {
+                claim: path_text.to_string_lossy().into_owned(),
+                confirmed: None,
+                detail: "must not run".into(),
+            })
+        })
+        .await;
+    assert!(refused.is_err(), "restore admitted after purge: {refused:?}");
+    Ok(())
+}
+
+fn source_text(request: &Uri, fallback: &Uri) -> String {
+    if request.to_string().is_empty() { fallback.to_string() } else { request.to_string() }
+}

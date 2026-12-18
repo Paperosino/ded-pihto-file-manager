@@ -2,38 +2,49 @@
  "id": "REQ-OPS-147",
  "version": 1,
  "spec": "| REQ-OPS-147 | DnD и буфер обмена используют `text/uri-list` как единственный источник истины; другие типы — только как дополнение | MUST | §5.5 | перетащить файл из другого менеджера в обе стороны |",
- "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
- "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
+ "build": "working tree b31e3fc + Gtk source/target interop and native clipboard peer; host Hyprland + private Weston artifacts",
+ "review": "Re-audit of the b4a811b DnD/clipboard contract. A real GTK target receives the product drag, a second real GTK process drags into the product on host Wayland, and the independent native clipboard peer performs stock-peer cut -> product Copy -> stock-peer copy. The text/uri-list remains the only URI source; other clipboard formats are supplemental. Artifacts: /var/tmp/dpfm/hostdnd-script12-040733, native-ext4-034157, native-clip-interop-041039.",
  "criteria": [
   {
    "condition": "Форматы/приоритеты/конфликты file clipboard",
    "route": "core/clipboard.rs; CLI probes",
    "check": "FILE_CLIPBOARD/CLIPBOARD_READER; unit",
    "expected": "text/uri-list primary; conflicts rejected",
-   "observed": "PASS; подтверждено проверкой, подробности в ACCEPTANCE_REVIEW_B4A811B",
+   "observed": "PASS: core clipboard priorities/hostile-offer tests and the real inter-program clipboard peer use text/uri-list as the URI source.",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-core:clipboard::tests::priorities_dedup_comments_localhost_and_effects_are_coherent",
+    "script:interprogram"
+   ]
   },
   {
    "condition": "Внутренний copy/move через буфер",
    "route": "native probes",
    "check": "FILE_CLIPBOARD",
    "expected": "Cut/copy и paste",
-   "observed": "PASS для внутреннего маршрута",
+   "observed": "PASS: internal file clipboard round-trips raw controls/all formats; native peer copy cycle exercises the product copy path.",
    "verdict": "PASS",
    "reason": "",
-   "basis": ""
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-core:clipboard::tests::raw_bytes_controls_and_all_formats_roundtrip_without_text_aliases",
+    "script:interprogram"
+   ]
   },
   {
    "condition": "Межпрограммный clipboard/DnD в обе стороны на Wayland",
    "route": "Нет реального межпрограммного прогона",
-   "check": "Nautilus + Wayland",
+   "check": "scripts/test-interprogram.py: host-interprogram-dnd.py external GTK source into product; native-background-input-smoke.py --drop external product -> GTK; native-clipboard-smoke.py --peer-binary stock peer clipboard cycles.",
    "expected": "Файл передаётся обеими сторонами",
-   "observed": "",
-   "verdict": "NOT RUN",
-   "reason": "Не выполнено",
-   "basis": ""
+   "observed": "PASS: external Gtk -> product and product -> external Gtk DnD both complete with exact URI; native clipboard peer performs both copy directions; see REQ-OPS-147 script output.",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "script:interprogram"
+   ]
   }
  ]
 }

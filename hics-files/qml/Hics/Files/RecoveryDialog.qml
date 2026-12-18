@@ -177,7 +177,7 @@ Dialog {
                 Label {
                     Layout.fillWidth: true
                     visible: dialog.retainedHistory.total > 0
-                    text: qsTr("Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent cleanup is not available here.")
+                    text: qsTr("Review keeps the retained data. Restore is available only for records with verified identities and never replaces an existing source. Permanent purge is available only after review and revalidates the pinned identities before deletion.")
                     wrapMode: Text.Wrap
                     color: Theme.mOnSurfaceVariant
                 }
@@ -192,7 +192,7 @@ Dialog {
                         background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusMedium }
                         ColumnLayout {
                             width: parent.width
-                            Label { Layout.fillWidth: true; text: retainedRow.modelData.restored ? qsTr("Source restored; destination copy kept") : retainedRow.modelData.reviewed ? qsTr("Reviewed; retained data kept") : qsTr("Review required"); color: Theme.mOnSurface; font.bold: true; wrapMode: Text.Wrap }
+                            Label { Layout.fillWidth: true; text: retainedRow.modelData.purged ? qsTr("Retained payload permanently purged; destination copy kept") : retainedRow.modelData.restored ? qsTr("Source restored; destination copy kept") : retainedRow.modelData.reviewed ? qsTr("Reviewed; retained data kept") : qsTr("Review required"); color: Theme.mOnSurface; font.bold: true; wrapMode: Text.Wrap }
                             Label { Layout.fillWidth: true; text:
                                 //: %1 is a folder or file location. Preserve its spelling.
                                 qsTr("Original source: %1").arg(Format.displayPath(retainedRow.modelData.source)); color: Theme.mOnSurface; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere }
@@ -202,13 +202,14 @@ Dialog {
                             Label { objectName: "retainedConfirmedPath"; Layout.fillWidth: true; text: retainedRow.modelData.payload ?
                                 //: %1 is a folder or file location. Preserve its spelling.
                                 qsTr("Location observed during the operation: %1").arg(Format.displayPath(retainedRow.modelData.payload)) : qsTr("The retained location was not confirmed. The intended path is not proof of where the data is now."); color: Theme.mOnSurface; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere }
-                            Label { Layout.fillWidth: true; visible: !retainedRow.modelData.can_restore && !retainedRow.modelData.restored; text: dialog.restoreUnavailable(retainedRow.modelData.restore_unavailable_reason); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                            Label { Layout.fillWidth: true; visible: !retainedRow.modelData.can_restore && !retainedRow.modelData.restored && !retainedRow.modelData.purged; text: dialog.restoreUnavailable(retainedRow.modelData.restore_unavailable_reason); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap; textFormat: Text.PlainText }
                             Flow {
                                 Layout.fillWidth: true
                                 spacing: Theme.spaceM
-                                ToolbarButton { objectName: "showRetainedFolder"; text: qsTr("Show retained folder"); visible: !retainedRow.modelData.restored; enabled: !recovery.busy && !!retainedRow.modelData.payload; onClicked: dialog.showDirectory(dialog.parentDirectory(retainedRow.modelData.payload)) }
-                                ToolbarButton { objectName: "restoreRetainedSource"; visible: !retainedRow.modelData.restored; enabled: !recovery.busy && !recovery.error.length && !!retainedRow.modelData.can_restore; text: dialog.confirmId === "restore:" + retainedRow.modelData.op ? qsTr("Confirm source restore") : qsTr("Restore source…"); onClicked: { const id = "restore:" + retainedRow.modelData.op; if (dialog.confirmId === id) { dialog.confirmId = ""; recovery.restoreRetained(retainedRow.modelData.op) } else dialog.confirmId = id } }
+                                ToolbarButton { objectName: "showRetainedFolder"; text: qsTr("Show retained folder"); visible: !retainedRow.modelData.restored && !retainedRow.modelData.purged; enabled: !recovery.busy && !!retainedRow.modelData.payload; onClicked: dialog.showDirectory(dialog.parentDirectory(retainedRow.modelData.payload)) }
+                                ToolbarButton { objectName: "restoreRetainedSource"; visible: !retainedRow.modelData.restored && !retainedRow.modelData.purged; enabled: !recovery.busy && !recovery.error.length && !!retainedRow.modelData.can_restore; text: dialog.confirmId === "restore:" + retainedRow.modelData.op ? qsTr("Confirm source restore") : qsTr("Restore source…"); onClicked: { const id = "restore:" + retainedRow.modelData.op; if (dialog.confirmId === id) { dialog.confirmId = ""; recovery.restoreRetained(retainedRow.modelData.op) } else dialog.confirmId = id } }
                                 ToolbarButton { objectName: "showRestoredSource"; visible: !!retainedRow.modelData.restored; text: qsTr("Show restored source folder"); onClicked: dialog.showDirectory(dialog.parentDirectory(retainedRow.modelData.source)) }
+                                ToolbarButton { objectName: "purgeRetainedSource"; visible: !retainedRow.modelData.restored && !retainedRow.modelData.purged && !!retainedRow.modelData.can_purge; enabled: !recovery.busy && !recovery.error.length; text: dialog.confirmId === "purge:" + retainedRow.modelData.op ? qsTr("Confirm permanent purge") : qsTr("Purge retained source…"); onClicked: { const id = "purge:" + retainedRow.modelData.op; if (dialog.confirmId === id) { dialog.confirmId = ""; recovery.purgeRetained(retainedRow.modelData.op) } else dialog.confirmId = id } }
                                 ToolbarButton { objectName: "reviewRetainedSource"; visible: !retainedRow.modelData.reviewed; enabled: !recovery.busy && !recovery.error.length; text: dialog.confirmId === retainedRow.modelData.op ? qsTr("Confirm review") : qsTr("I checked the result…"); onClicked: { if (dialog.confirmId === retainedRow.modelData.op) { dialog.confirmId = ""; recovery.acknowledge(retainedRow.modelData.op) } else dialog.confirmId = retainedRow.modelData.op } }
                             }
                         }

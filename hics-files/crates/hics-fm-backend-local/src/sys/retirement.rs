@@ -45,3 +45,13 @@ pub(super) fn uid() -> u32 {
     // SAFETY: geteuid takes no arguments and has no failure mode.
     unsafe { libc::geteuid() }
 }
+
+/// Remove one already-validated child from a pinned private directory.
+pub(super) fn unlink(dir: &File, name: &CStr) -> io::Result<()> {
+    // SAFETY: live owned directory descriptor and a NUL-terminated single component.
+    if unsafe { libc::unlinkat(dir.as_raw_fd(), name.as_ptr(), 0) } == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}

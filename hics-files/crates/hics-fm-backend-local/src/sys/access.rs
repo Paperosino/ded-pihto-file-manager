@@ -16,6 +16,7 @@ unsafe extern "C" {
     -> libc::c_int;
     fn acl_set_fd(fd: libc::c_int, acl: *mut c_void) -> libc::c_int;
     fn acl_valid(acl: *mut c_void) -> libc::c_int;
+    fn acl_equiv_mode(acl: *mut c_void, mode: *mut libc::mode_t) -> libc::c_int;
     fn acl_free(acl: *mut c_void) -> libc::c_int;
 }
 pub(crate) struct Acl(NonNull<c_void>);
@@ -29,6 +30,21 @@ impl Acl {
             return Err(io::Error::last_os_error());
         }
         Ok(acl)
+    }
+    /// True when the ACL grants anything beyond the mode bits. A trivial ACL
+    /// synthesized from mode must not be pushed to a filesystem that rejects ACL
+    /// attributes with ENODATA/EOPNOTSUPP.
+    pub(crate) fn is_extended(&self) -> io::Result<bool> {
+        let mut mode: libc::mode_t = 0;
+        // SAFETY: live immutable ACL allocation; mode is a writable local out-parameter.
+        let result = unsafe { acl_equiv_mode(self.0.as_ptr(), &mut mode) };
+        if result < 0 { Err(io::Error::last_os_error()) } else { Ok(result != 0) }
+    }
+    pub(crate) fn is_empty(&self) -> io::Result<bool> {
+        let mut entry = std::ptr::null_mut();
+        // SAFETY: live immutable ACL allocation; entry is a writable out-parameter.
+        let count = unsafe { acl_get_entry(self.0.as_ptr(), 0, &mut entry) };
+        if count < 0 { Err(io::Error::last_os_error()) } else { Ok(count == 0) }
     }
     pub(crate) fn read_default(file: &File) -> io::Result<Self> {
         let path = CString::new(format!("/proc/self/fd/{}", file.as_raw_fd()))

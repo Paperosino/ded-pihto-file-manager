@@ -5,7 +5,7 @@ use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, OpContext, StatSync, VfsErro
 use std::{
     collections::{BTreeMap, BTreeSet},
     ffi::CString,
-    fs::File,
+    fs::{self, File},
     future::Future,
     io::{self, Write},
     os::{
@@ -561,6 +561,60 @@ fn claim(
     })
 }
 
+fn purge(
+    source: Uri,
+    payload: Uri,
+    anchor: RetainedSourceAnchor,
+    context: &OpContext,
+) -> Result<RetainedSourcePurge, VfsError> {
+    context.check()?;
+    if [anchor.source_parent, anchor.quarantine, anchor.payload]
+        .into_iter()
+        .any(|id| id.birth.is_none())
+    {
+        return Err(invalid("safe purge unavailable: persisted birth identity is missing"));
+    }
+    let (parent_path, _source_name) = crate::namespace::split(&source)?;
+    let parent = reopen(&crate::namespace::open(parent_path, &source)?)?;
+    if !stat(&parent)?.local_identity.is_some_and(|id| anchor.source_parent.matches_observation(id))
+    {
+        return Err(invalid("purge source parent identity changed"));
+    }
+    let (private_path, payload_name) = crate::namespace::split(&payload)?;
+    if payload_name.as_bytes() != b"payload" {
+        return Err(invalid("invalid retained payload name"));
+    }
+    let private = reopen(&crate::namespace::open(private_path, &payload)?)?;
+    let meta = private.metadata().map_err(|e| failure(e, &payload))?;
+    if meta.mode() & 0o777 != 0o700
+        || meta.uid() != native::uid()
+        || !stat(&private)?
+            .local_identity
+            .is_some_and(|id| anchor.quarantine.matches_observation(id))
+    {
+        return Err(invalid("purge quarantine identity/permissions changed"));
+    }
+    let selected = opened(&private, b"payload", libc::O_PATH)?;
+    let metadata = stat(&selected)?;
+    if !matches!(metadata.kind, EntryKind::Directory | EntryKind::File)
+        || !metadata.local_identity.is_some_and(|id| anchor.payload.matches_observation(id))
+    {
+        return Err(invalid("purge payload identity changed"));
+    }
+    context.check()?;
+    if metadata.kind == EntryKind::Directory {
+        // The private parent is held; only the single checked payload component is removed.
+        let path = format!("/proc/self/fd/{}/payload", private.as_raw_fd());
+        fs::remove_dir_all(&path)
+            .map_err(|source| VfsError::Published { uri: payload.clone(), source })?;
+    } else {
+        native::unlink(&private, c"payload")
+            .map_err(|source| VfsError::Published { uri: payload.clone(), source })?;
+    }
+    private.sync_all().map_err(|source| VfsError::Published { uri: payload.clone(), source })?;
+    Ok(RetainedSourcePurge::Purged { payload, kind: metadata.kind, observed: anchor.payload })
+}
+
 #[cfg(test)]
 #[path = "retirement_tests.rs"]
 mod tests;
@@ -595,6 +649,25 @@ pub enum RetainedSourceRestore {
         detail: String,
     },
 }
+/// Explicit terminal removal of a verified retained payload. Unknown requires review;
+/// this is never an automatic purge and never means the destination was verified here.
+#[derive(Debug)]
+pub enum RetainedSourcePurge {
+    /// Retained payload was durably removed after anchor validation.
+    Purged {
+        /// Confirmed retained payload URI that was removed.
+        payload: Uri,
+        /// Kind observed before removal.
+        kind: EntryKind,
+        /// Identity observed before removal.
+        observed: LocalIdentity,
+    },
+    /// The mutation may have happened; callers must review the retained state.
+    Unknown {
+        /// Reason requiring explicit review.
+        detail: String,
+    },
+}
 #[derive(Clone, Copy)]
 enum RestoreStage {
     BeforeClaim,
@@ -615,6 +688,21 @@ impl crate::LocalBackend {
     ) -> Pin<Box<dyn Future<Output = Result<RetainedSourceRestore, VfsError>> + Send>> {
         crate::blocking::run_mutation(context, move |context| {
             restore(source, payload, anchor, claim_name, context, |_| Ok(()))
+        })
+    }
+    /// Permanently remove an already-verified retained payload after explicit review.
+    /// The caller must have persisted a purge intent and confirmed the destination first.
+    /// The source parent and private quarantine/payload anchors are revalidated; no
+    /// user pathname is used for deletion. A missing birth identity is refused.
+    pub fn purge_retained_source(
+        &self,
+        source: Uri,
+        payload: Uri,
+        anchor: RetainedSourceAnchor,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<RetainedSourcePurge, VfsError>> + Send>> {
+        crate::blocking::run_mutation(context, move |context| {
+            purge(source, payload, anchor, context)
         })
     }
 }
