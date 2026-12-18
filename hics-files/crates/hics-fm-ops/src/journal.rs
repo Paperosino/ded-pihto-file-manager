@@ -190,6 +190,13 @@ pub enum EventKind {
     #[serde(rename = "batch.rolled_back")]
     BatchRolledBack,
 
+    /// One completed copy group, the single Undo record for its created targets.
+    #[serde(rename = "copy.batch")]
+    CopyBatch {
+        /// Created targets and their observed identities, in caller order.
+        entries: Vec<CopyBatchEntry>,
+    },
+
     /// Durable intent, written before a filesystem mutation.
     #[serde(rename = "op.begin")]
     Begin {
@@ -275,6 +282,7 @@ pub enum RetirementIntent {
     /// Explicit terminal removal of an already-reviewed retained payload.
     PurgeSource,
 }
+pub use crate::journal_copy_batch::CopyBatchEntry;
 /// One readable JSONL record. Unknown versions are rejected before any append.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Event {
@@ -647,6 +655,19 @@ impl Journal {
         Ok(Some(op))
     }
 
+    /// Discover the latest single copy-batch undo record without the writer lock.
+    pub fn latest_copy_batch(
+        path: &Path,
+    ) -> Result<Option<(OpId, Vec<CopyBatchEntry>)>, JournalError> {
+        Self::open_snapshot(path, Limits::default())?.last_copy_batch()
+    }
+
+    pub(crate) fn last_copy_batch(
+        &self,
+    ) -> Result<Option<(OpId, Vec<CopyBatchEntry>)>, JournalError> {
+        crate::journal_copy_batch::last(self, &history_cutoff()?)
+    }
+
     pub(crate) fn batch_available(&self, id: OpId) -> Result<bool, JournalError> {
         let cutoff = history_cutoff()?;
         Ok(self.state(id) == Some(State::Committed)
@@ -1006,11 +1027,13 @@ impl Journal {
                 return Err(JournalError::Invalid("invalid move anchors"));
             }
         }
+        crate::journal_copy_batch::valid(event, self.limits.record_bytes)?;
         let text_fields = match &event.kind {
             EventKind::BatchBegin { .. }
             | EventKind::BatchPlan { .. }
             | EventKind::BatchReady
-            | EventKind::BatchRolledBack => [event.ts.as_str(), "", ""],
+            | EventKind::BatchRolledBack
+            | EventKind::CopyBatch { .. } => [event.ts.as_str(), "", ""],
             EventKind::Begin { source, target, .. } => {
                 [event.ts.as_str(), source.as_deref().unwrap_or(""), target.as_str()]
             },
@@ -1305,6 +1328,13 @@ impl Journal {
                     ));
                 }
             },
+            EventKind::CopyBatch { .. } => {
+                if self.states.contains_key(&event.op)
+                    || self.events.iter().any(|e| e.op == event.op)
+                {
+                    return Err(JournalError::Invalid("copy batch outside its own operation"));
+                }
+            },
             kind => {
                 if self.state(event.op) != Some(State::Pending) {
                     return Err(JournalError::Invalid("event outside pending operation"));
@@ -1403,7 +1433,9 @@ impl Journal {
         let state = match event.kind {
             EventKind::Begin { .. } | EventKind::BatchBegin { .. } => Some(State::Pending),
             EventKind::BatchRolledBack => Some(State::RolledBack),
-            EventKind::BatchPlan { .. } | EventKind::BatchReady => None,
+            EventKind::BatchPlan { .. } | EventKind::BatchReady | EventKind::CopyBatch { .. } => {
+                None
+            },
             EventKind::Commit { .. } => Some(State::Committed),
             EventKind::Abort { .. } => Some(State::Aborted),
             EventKind::Reviewed => Some(State::Reviewed),

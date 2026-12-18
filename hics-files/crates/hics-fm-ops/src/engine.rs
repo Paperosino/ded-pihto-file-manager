@@ -20,6 +20,7 @@ use tokio::sync::{Mutex, Semaphore};
 mod move_undo;
 mod storage;
 pub use storage::{StorageAttempt, StorageOutcome};
+mod copy_batch_undo;
 #[path = "retirement.rs"]
 mod retirement;
 use move_undo::MoveMode;

@@ -37,7 +37,7 @@ pub struct BatchRenameReceipt {
 /// Durable identity including mount observation; not a filesystem capability.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct BatchIdentity {
-    object: ObjectIdentity,
+    pub(crate) object: ObjectIdentity,
     mount_id: Option<u64>,
 }
 impl From<LocalIdentity> for BatchIdentity {
@@ -46,7 +46,7 @@ impl From<LocalIdentity> for BatchIdentity {
     }
 }
 impl BatchIdentity {
-    fn local(&self) -> LocalIdentity {
+    pub(crate) fn local(&self) -> LocalIdentity {
         LocalIdentity {
             device_major: self.object.device_major,
             device_minor: self.object.device_minor,
