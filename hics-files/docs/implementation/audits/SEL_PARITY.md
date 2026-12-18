@@ -1,6 +1,6 @@
 # REQ-SEL-001 parity audit (draft, 2026-12-18)
 
-Source: docs/spec/13-interaction.md §3.7. ActionRegistry has 34 commands; §3.7 has 42 rows.
+Source: docs/spec/13-interaction.md §3.7. ActionRegistry has 48 commands; §3.7 has 43 rows.
 This draft maps routes, not claims. A row is PASS only after real pointer and keyboard checks.
 
 | # | Action | Mouse route | Keyboard route | Registry/shortcut evidence | Gap |
@@ -14,8 +14,8 @@ This draft maps routes, not claims. A row is PASS only after real pointer and ke
 | 7 | Select by pattern | menu | Ctrl+Shift+S | registry `pattern` | — |
 | 8 | Clear | background click | Ctrl+Shift+Space | registry `clear` | — |
 | 9 | Open | double click | Enter | registry `open` via FileView activationRequested | — |
-| 10 | Open in new tab | middle/Ctrl+click menu | Ctrl+Enter | not located | gap |
-| 11 | Open in new window | Ctrl+middle | Ctrl+Shift+Enter | not located | gap |
+| 10 | Open in new tab | tab bar, middle/Ctrl+click | Ctrl+Enter | location tab bar; FileDelegate gestures; registry `openNewTab`; Ctrl+Enter | — |
+| 11 | Open in new window | menu | Ctrl+Shift+Enter | registry `openNewWindow`; ShellBridge process + startup URI; split decides pane vs window | — |
 | 12 | Open in other pane | menu/DnD | Ctrl+Shift+Enter | registry `openOtherPane`, split open + secondary navigateTo | — |
 | 13 | Quick view | Space | Space | registry `quickView` via FileView | — |
 | 14 | Rename | slow click/F2 | F2 | registry `rename` | — |
@@ -49,6 +49,7 @@ This draft maps routes, not claims. A row is PASS only after real pointer and ke
 | 42 | Undo | undo bar / copy report | Ctrl+Z | batch undo/redo; copy-batch Undo offered from the copy report; Ctrl+Z covers rename/move | — |
 | 43 | Redo | batch redo action | Ctrl+Shift+Z | batch redo implemented (`redo_batch`, `BatchUndoBar` redo, `canRedo`); single-move redo remains the existing Undo-of-undo route | — |
 
-Status remains partial: 9-12,15,17,21,25-26,29,35-36,40,43 require real mouse+keyboard
-scenarios and, for terminal/new-tab/new-window/redo, new product routes. ActionRegistry
-is not the only keyboard channel, so this table is not a status claim.
+All 43 §3.7 actions now have both a mouse and a keyboard route in the product. Remaining:
+execute distinct mouse+keyboard scenarios for every row and record their evidence; this table
+is a route map, not a claim that those scenarios were executed. ActionRegistry is not the only
+keyboard channel.
