@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 Dialog {
     id: dialog
     objectName: "copyDialog"
@@ -31,6 +32,13 @@ Dialog {
     signal directoryChanged(string directory)
     property bool pathEdited: false
     property bool creatingTarget: false
+    // REQ-UX-023: destination path and new-folder name use the product-owned
+    // bounded async clipboard policy.
+    FilenamePastePolicy { id: copyPathPaste; target: path; plainText: true }
+    FilenamePastePolicy { id: copyTargetNamePaste; target: targetName; plainText: true }
+    readonly property bool pasteBusy: (copyPathPaste ? copyPathPaste.busy : false) || (copyTargetNamePaste ? copyTargetNamePaste.busy : false)
+    readonly property bool pasteFailed: (copyPathPaste ? copyPathPaste.readError.length > 0 || copyPathPaste.pasteRejected : false)
+        || (copyTargetNamePaste ? copyTargetNamePaste.readError.length > 0 || copyTargetNamePaste.pasteRejected : false)
     readonly property bool canBrowse: choosingTarget && report.phase !== 6
     readonly property bool choosingTarget: !job.busy && !destination.creatingDirectory && !creatingTarget
     readonly property var report: job.snapshot.length ? JSON.parse(job.snapshot) : ({checkedSources: 0, pauseStatus: "running", currentSpeedBps: null, currentEtaSeconds: null, currentStalled: false, currentBytes: "0", currentTotalBytes: null, currentStage: "preparing", requiredBytes: null, availableBytes: null, spaceWarning: "", phase: 0, total: 0, processed: 0, copied: 0, failed: 0, warnings: 0, bytes: "0", current: "", error: "", rows: [], truncated: false})
@@ -86,13 +94,13 @@ Dialog {
     onVisibleChanged: Qt.callLater(refreshConflicts)
     onSourcesJsonChanged: Qt.callLater(refreshConflicts)
     property bool minimized: false
-    onAboutToHide: minimized = job.busy
+    onAboutToHide: { copyPathPaste.invalidateScope(); copyTargetNamePaste.invalidateScope(); minimized = job.busy }
     onAboutToShow: minimized = false
     onOpened: {
         if (job.busy) minimizeAction.forceActiveFocus()
         else if (path.enabled && path.visible) path.forceActiveFocus()
     }
-    onClosed: { creatingTarget = false; destination.stopWatching(); if (returnFocusItem) returnFocusItem.forceActiveFocus() }
+    onClosed: { copyPathPaste.invalidateScope(); copyTargetNamePaste.invalidateScope(); creatingTarget = false; destination.stopWatching(); if (returnFocusItem) returnFocusItem.forceActiveFocus() }
     CopyJob {
         id: job
         objectName: "copyJob"
@@ -273,6 +281,7 @@ Dialog {
                 TextField {
                     id: path
                     objectName: "copyDestinationPath"
+                    ContextMenu.menu: TextPasteMenu { editor: path; policy: copyPathPaste }
                     Layout.fillWidth: true
                     Layout.minimumWidth: 80
                     enabled: dialog.canBrowse
@@ -315,12 +324,14 @@ Dialog {
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: dialog.creatingTarget
+                onVisibleChanged: if (!visible && copyTargetNamePaste) copyTargetNamePaste.invalidateScope()
                 Label { Layout.fillWidth: true; text:
                     //: %1 is a folder or file location. Preserve its spelling.
                     qsTr("New folder in %1").arg(Format.displayPath(destination.location)); textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Theme.mOnSurfaceVariant }
                 TextField {
                     id: targetName
                     objectName: "copyNewFolderName"
+                    ContextMenu.menu: TextPasteMenu { editor: targetName; policy: copyTargetNamePaste }
                     Layout.fillWidth: true
                     enabled: !destination.creatingDirectory && !destination.busy
                     selectByMouse: true
@@ -344,6 +355,11 @@ Dialog {
                     ToolbarButton { text: qsTr("Discard input"); enabled: !destination.creatingDirectory; onClicked: { dialog.creatingTarget = false; destination.clearCreationError(); path.forceActiveFocus() } }
                 }
                 Label { Layout.fillWidth: true; visible: destination.creationError.length > 0; text: destination.creationError; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Theme.error; Accessible.role: Accessible.AlertMessage }
+            }
+            TextPasteStatus {
+                objectName: "copyPasteStatus"
+                busy: dialog.pasteBusy
+                failed: dialog.pasteFailed
             }
             Label { Layout.fillWidth: true; visible: destination.watchMechanism === "polling"; text: qsTr("Folder auto-refresh: polling"); color: Theme.mOnSurfaceVariant; textFormat: Text.PlainText }
             Label { Layout.fillWidth: true; visible: destination.watchError.length > 0; text: destination.watchError; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap; Accessible.role: Accessible.AlertMessage }

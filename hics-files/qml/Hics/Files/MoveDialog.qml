@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 
 // Destination picker for "move to…" (REQ-OPS-040/041).
 //
@@ -21,6 +22,13 @@ Dialog {
     readonly property alias destination: picker
     /// Emitted with the chosen absolute directory when the user confirms.
     signal moveRequested(string directory, string sourcesJson)
+    // REQ-UX-023: product-owned bounded async clipboard publication/paste for
+    // the destination text.
+    FilenamePastePolicy {
+        id: destinationPaste
+        target: destinationInput
+        plainText: true
+    }
 
     parent: Overlay.overlay
     anchors.centerIn: parent
@@ -35,7 +43,8 @@ Dialog {
         if (startDirectory.length) picker.openDirectory(startDirectory)
         cancelButton.forceActiveFocus()
     }
-    onClosed: { picker.stopWatching(); if (returnFocusItem) returnFocusItem.forceActiveFocus() }
+    onAboutToHide: destinationPaste.invalidateScope()
+    onClosed: { destinationPaste.invalidateScope(); picker.stopWatching(); if (returnFocusItem) returnFocusItem.forceActiveFocus() }
 
     font.family: Theme.fontFamily
     background: Rectangle {
@@ -59,6 +68,7 @@ Dialog {
             TextField {
                 id: destinationInput
                 objectName: "moveDestinationInput"
+                ContextMenu.menu: TextPasteMenu { editor: destinationInput; policy: destinationPaste }
                 Layout.fillWidth: true
                 placeholderText: qsTr("Destination folder")
                 placeholderTextColor: Theme.mOnSurfaceVariant
@@ -80,6 +90,11 @@ Dialog {
                 enabled: !picker.busy && destinationInput.text.length > 0
                 onClicked: { dialog.pathEdited = false; picker.openDirectory(destinationInput.text) }
             }
+        }
+
+        TextPasteStatus {
+            objectName: "movePasteStatus"
+            policy: destinationPaste
         }
 
         RowLayout {

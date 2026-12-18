@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 
 Dialog {
     id: dialog
@@ -112,6 +113,22 @@ Dialog {
             border.color: parent.activeFocus ? Theme.primary : Theme.outlineVariant
         }
     }
+    // REQ-UX-023: every editable text field in the dialog uses the product-owned
+    // bounded async clipboard policy. Read-only previews keep no insertion policy.
+    FilenamePastePolicy { id: addressPaste; target: address; plainText: true }
+    FilenamePastePolicy { id: loginNamePaste; target: loginName; plainText: true }
+    FilenamePastePolicy { id: passwordPaste; target: password; plainText: true }
+    FilenamePastePolicy { id: bridgeLocationPaste; target: bridgeLocation; plainText: true }
+    FilenamePastePolicy { id: targetNamePaste; target: targetName; plainText: true }
+    FilenamePastePolicy { id: filterTextPaste; target: filterText; plainText: true }
+    function invalidatePasteScopes() {
+        addressPaste.invalidateScope()
+        loginNamePaste.invalidateScope()
+        passwordPaste.invalidateScope()
+        bridgeLocationPaste.invalidateScope()
+        targetNamePaste.invalidateScope()
+        filterTextPaste.invalidateScope()
+    }
     signal navigate(string uri)
     property string localFolder: ""
     property string localPath: ""
@@ -195,8 +212,8 @@ Dialog {
         } else service.request("connect", address.text.trim())
     }
     onOpened: { service.request("list", ""); address.forceActiveFocus() }
-    onAboutToHide: { service.leave(); password.clear(); loginName.clear(); address.clear(); systemMode.checked = false; remember.checked = false; agentMode.checked = false; editing = ""; captured = ""; uploadName = "" }
-    onClosed: if (owner && owner.visible) owner.forceActiveFocus()
+    onAboutToHide: { dialog.invalidatePasteScopes(); service.leave(); password.clear(); loginName.clear(); address.clear(); systemMode.checked = false; remember.checked = false; agentMode.checked = false; editing = ""; captured = ""; uploadName = "" }
+    onClosed: { dialog.invalidatePasteScopes(); if (owner && owner.visible) owner.forceActiveFocus() }
     StorageModel {
         id: service
         implicitTls: implicitMode.visible && implicitMode.checked
@@ -224,8 +241,10 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             visible: !dialog.listing
+            onVisibleChanged: if (!visible && addressPaste) addressPaste.invalidateScope()
             TextField {
                 id: address
+                ContextMenu.menu: TextPasteMenu { editor: address; policy: addressPaste }
                 enabled: !service.busy
                 onTextChanged: { if (!service.busy && !dialog.listing && service.failure) service.cancel(); nfsOptions.checked = false; publicMode.checked = false; dialog.needsLogin = false; password.clear(); implicitMode.checked = /^ftps:\/\/[^/]+:990(\/|$)/.test(text.trim()); if (dialog.ftpFamily || dialog.s3Address) systemMode.checked = false; agentMode.checked = !systemMode.checked && text.trim().startsWith("sftp://") && service.agentAvailable(); remember.checked = false }
                 objectName: "serverAddress"
@@ -272,11 +291,18 @@ Dialog {
             text: qsTr("FTP sends your password and files without encryption.")
             wrapMode: Text.Wrap
         }
+        TextPasteStatus {
+            objectName: "storageAddressPasteStatus"
+            policy: addressPaste
+        }
         RowLayout {
             visible: (dialog.nativeScheme || dialog.mountChallenge) && !dialog.listing
+            onVisibleChanged: if (!visible) { if (loginNamePaste) loginNamePaste.invalidateScope(); if (passwordPaste) passwordPaste.invalidateScope() }
             Layout.fillWidth: true
             LoginField {
                 id: loginName
+                ContextMenu.menu: TextPasteMenu { editor: loginName; policy: loginNamePaste }
+                onVisibleChanged: if (!visible && loginNamePaste) loginNamePaste.invalidateScope()
                 onTextChanged: dialog.needsLogin = false
                 objectName: "remoteUser"
                 visible: dialog.mountChallenge ? dialog.mountUser : dialog.useNative
@@ -287,6 +313,8 @@ Dialog {
             LoginField {
                 id: password
                 objectName: "remoteSecret"
+                ContextMenu.menu: TextPasteMenu { editor: password; policy: passwordPaste }
+                onVisibleChanged: if (!visible && passwordPaste) passwordPaste.invalidateScope()
                 visible: dialog.mountChallenge ? dialog.mountSecret : dialog.useNative && !agentMode.checked && !dialog.anonymous
                 enabled: dialog.mountChallenge || !service.busy
                 placeholderText: dialog.s3Address ? qsTr("Secret access key") : qsTr("Password")
@@ -311,6 +339,12 @@ Dialog {
                 enabled: !service.busy && !(dialog.scheme === "sftp" && dialog.routes.sftpRequired)
                 onToggled: { password.clear(); agentMode.checked = false; remember.checked = false }
             }
+        }
+        TextPasteStatus {
+            objectName: "storageLoginPasteStatus"
+            busy: (loginNamePaste ? loginNamePaste.busy : false) || (passwordPaste ? passwordPaste.busy : false)
+            failed: (loginNamePaste ? loginNamePaste.readError.length > 0 || loginNamePaste.pasteRejected : false)
+                || (passwordPaste ? passwordPaste.readError.length > 0 || passwordPaste.pasteRejected : false)
         }
         Flow {
             visible: dialog.useNative && !dialog.listing
@@ -386,6 +420,7 @@ Dialog {
         ColumnLayout {
             Layout.fillWidth: true
             visible: service.bridgePath.length > 0
+            onVisibleChanged: if (!visible && bridgeLocationPaste) bridgeLocationPaste.invalidateScope()
             spacing: Theme.spaceS
             Label {
                 Layout.fillWidth: true
@@ -398,6 +433,7 @@ Dialog {
                 Layout.fillWidth: true
                 LoginField {
                     id: bridgeLocation
+                    ContextMenu.menu: TextPasteMenu { editor: bridgeLocation; policy: bridgeLocationPaste }
                     text: service.bridgePath
                     placeholderText: qsTr("Mounted file path")
                     readOnly: true
@@ -407,7 +443,7 @@ Dialog {
                     symbol: "content_copy"
                     text: qsTr("Copy path")
                     compact: true
-                    onClicked: { bridgeLocation.selectAll(); bridgeLocation.copy(); bridgeLocation.deselect() }
+                    onClicked: { bridgeLocation.selectAll(); bridgeLocationPaste.copy(); bridgeLocation.deselect() }
                 }
                 ToolbarButton {
                     symbol: "close"
@@ -417,6 +453,10 @@ Dialog {
                     onClicked: service.transfer("releaseBridge", -1, "", "")
                 }
             }
+        }
+        TextPasteStatus {
+            objectName: "storageBridgePasteStatus"
+            policy: bridgeLocationPaste
         }
         Label {
             Layout.fillWidth: true
@@ -863,10 +903,12 @@ Dialog {
         }
         RowLayout {
             visible: !!dialog.editing && !dialog.confirming && !!dialog.listing
+            onVisibleChanged: if (!visible && targetNamePaste) targetNamePaste.invalidateScope()
             Layout.fillWidth: true
             LoginField {
                 id: targetName
                 objectName: "remoteName"
+                ContextMenu.menu: TextPasteMenu { editor: targetName; policy: targetNamePaste }
                 enabled: !service.busy
                 placeholderText: qsTr("New name")
                 onAccepted: dialog.submitTransfer()
@@ -880,6 +922,10 @@ Dialog {
                 onClicked: dialog.submitTransfer()
             }
             ToolbarButton { text: qsTr("Cancel"); symbol: "close"; compact: true; enabled: !service.busy; onClicked: dialog.editing = "" }
+        }
+        TextPasteStatus {
+            objectName: "storageNamePasteStatus"
+            policy: targetNamePaste
         }
         Label {
             Layout.fillWidth: true
@@ -899,6 +945,8 @@ Dialog {
         LoginField {
             id: filterText
             objectName: "remoteFilter"
+            ContextMenu.menu: TextPasteMenu { editor: filterText; policy: filterTextPaste }
+            onVisibleChanged: if (!visible && filterTextPaste) filterTextPaste.invalidateScope()
             visible: filterButton.checked && !!dialog.listing && !dialog.document && !dialog.editing
             placeholderText: qsTr("Filter by name…")
             onTextChanged: if (visible) filterTimer.restart()
@@ -908,6 +956,10 @@ Dialog {
                 filterButton.checked = false
                 remoteList.forceActiveFocus()
             }
+        }
+        TextPasteStatus {
+            objectName: "storageFilterPasteStatus"
+            policy: filterTextPaste
         }
         ListView {
             id: remoteList

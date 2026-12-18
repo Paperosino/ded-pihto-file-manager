@@ -4,6 +4,7 @@
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QQuickWindow>
 #include <QSignalBlocker>
 #include <QtQuick/private/qquicktextinput_p_p.h>
 #include <unicode/ubrk.h>
@@ -119,6 +120,14 @@ QString oneLine(QString text) {
             || c == QChar(0x2028) || c == QChar(0x2029)) c = u' ';
     return text;
 }
+// An async clipboard result belongs to the visible editor. A dialog hide or
+// popup close can leave a child's local visible property true, so admission,
+// completion and insertion require the effective chain through the window.
+bool effectivelyVisible(const QQuickTextInput* field) {
+    if (!field || !field->isVisible()) return false;
+    const QQuickWindow* window = field->window();
+    return window && window->isVisible();
+}
 bool isMouseOrTouchpad(const QMouseEvent* event) {
     const auto* device = event ? event->pointingDevice() : nullptr;
     if (!device) return false;
@@ -138,9 +147,33 @@ namespace hics {
 FilenamePastePolicy::FilenamePastePolicy(QObject* parent)
     : QObject(parent), m_reader(std::make_unique<FilenameClipboardReader>()) {}
 FilenamePastePolicy::~FilenamePastePolicy() = default;
+void FilenamePastePolicy::setReadError(const QString& errorCode) {
+    if (m_readError == errorCode) return;
+    m_readError = errorCode;
+    emit readErrorChanged();
+}
+void FilenamePastePolicy::setPasteRejected(bool rejected) {
+    if (m_pasteRejected == rejected) return;
+    m_pasteRejected = rejected;
+    emit pasteRejectedChanged();
+}
+void FilenamePastePolicy::rejectPaste() {
+    QPointer<FilenamePastePolicy> self(this);
+    setPasteRejected(true);
+    if (self) emit self->rejected();
+}
 void FilenamePastePolicy::invalidateScope() {
+    QPointer<FilenamePastePolicy> self(this);
     ++m_scopeEpoch;
     m_reader->cancel();
+    // Scope changes (typing, focus/visibility, target/mode changes and a
+    // superseding paste) end the previous failure message. A marker that
+    // outlived its field would keep showing on an unrelated draft. Property
+    // handlers may themselves destroy the policy, so re-check after each emit.
+    setReadError({});
+    if (!self) return;
+    setPasteRejected(false);
+    if (!self) return;
     if (m_busy || m_confirmationHold) {
         // Cancel the read immediately without enabling confirmation midway
         // through the press that cancelled it, before Qt target admission.
@@ -156,20 +189,20 @@ void FilenamePastePolicy::invalidateScope() {
 }
 void FilenamePastePolicy::copy() {
     QPointer<QQuickTextInput> field = m_target;
-    if (!field || !field->isEnabled() || field->echoMode() != QQuickTextInput::Normal
+    if (!field || !effectivelyVisible(field) || !field->isEnabled() || field->echoMode() != QQuickTextInput::Normal
             || field->selectionStart() >= field->selectionEnd() || field->selectedText().isEmpty()) return;
     FilenameClipboardReader::publishText(field->selectedText());
 }
 void FilenamePastePolicy::cut() {
     QPointer<FilenamePastePolicy> self(this);
     QPointer<QQuickTextInput> field = m_target;
-    if (!field || m_blocked || m_busy || !field->isEnabled() || field->isReadOnly()
+    if (!field || !effectivelyVisible(field) || m_blocked || m_busy || !field->isEnabled() || field->isReadOnly()
             || field->echoMode() != QQuickTextInput::Normal
             || field->isInputMethodComposing() || field->selectionStart() >= field->selectionEnd() || field->selectedText().isEmpty()) return;
     const auto scope = m_scopeEpoch;
     const auto edit = m_editEpoch;
     copy();
-    if (self && field && m_target == field && m_scopeEpoch == scope && m_editEpoch == edit
+    if (self && field && m_target == field && effectivelyVisible(field) && m_scopeEpoch == scope && m_editEpoch == edit
             && !m_blocked && !m_busy && field->isEnabled() && !field->isReadOnly()
             && !field->isInputMethodComposing() && field->echoMode() == QQuickTextInput::Normal)
         QQuickTextInputPrivate::get(field)->del();
@@ -188,7 +221,15 @@ void FilenamePastePolicy::setTarget(QQuickTextInput* target) {
     m_target = desiredTarget;
     if (m_target) {
         m_target->installEventFilter(this);
-        auto edited = [this] { ++m_editEpoch; if (m_busy) invalidateScope(); };
+        auto edited = [this] {
+            QPointer<FilenamePastePolicy> self(this);
+            ++m_editEpoch;
+            if (m_busy) { invalidateScope(); return; }
+            // Editing or moving the caret dismisses the last paste result.
+            setReadError({});
+            if (!self) return;
+            setPasteRejected(false);
+        };
         auto scopeChanged = [this] { invalidateScope(); };
         connect(m_target, &QQuickTextInput::textChanged, this, edited);
         connect(m_target, &QQuickTextInput::cursorPositionChanged, this, edited);
@@ -196,21 +237,30 @@ void FilenamePastePolicy::setTarget(QQuickTextInput* target) {
         connect(m_target, &QQuickTextInput::readOnlyChanged, this, scopeChanged);
         connect(m_target, &QQuickTextInput::inputMethodComposingChanged, this, scopeChanged);
         connect(m_target, &QQuickItem::enabledChanged, this, scopeChanged);
+        // A pending read belongs to the visible editor. Closing a dialog hides
+        // its fields without necessarily changing focus or selection, so cancel
+        // there instead of letting a late callback mutate hidden content.
+        connect(m_target, &QQuickItem::visibleChanged, this, [this] {
+            if (m_target && (!m_target->isVisible() || !m_target->window() || !m_target->window()->isVisible()))
+                invalidateScope();
+        });
+        connect(m_target, &QQuickItem::windowChanged, this, scopeChanged);
         connect(m_target, &QObject::destroyed, this, scopeChanged);
     }
     emit targetChanged();
 }
 bool FilenamePastePolicy::eventFilter(QObject* watched, QEvent* event) {
     if (watched != m_target) return false;
-    // Generic plain-text fields keep their ordinary keyboard clipboard path;
-    // this policy only replaces their untracked PRIMARY publication/paste.
-    if (!m_plainText && event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->matches(QKeySequence::Copy)) {
+    // Both filename and plain-text fields route clipboard copy/cut/paste
+    // through the policy. Plain-text mode changes only the insertion grammar;
+    // it must not fall back to Qt's synchronous foreign QMimeData read.
+    if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->matches(QKeySequence::Copy)) {
         copy();return true;
     }
-    if (!m_plainText && event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->matches(QKeySequence::Cut)) {
+    if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->matches(QKeySequence::Cut)) {
         cut();return true;
     }
-    if (!m_plainText && event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->matches(QKeySequence::Paste)) {
+    if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->matches(QKeySequence::Paste)) {
         paste();
         return true;
     }
@@ -236,7 +286,8 @@ bool FilenamePastePolicy::eventFilter(QObject* watched, QEvent* event) {
         QPointer<QQuickTextInput> field = m_target;
         const auto scope = m_scopeEpoch;
         QCoreApplication::sendEvent(field, &cleanup);
-        if (self && field && m_target == field && m_scopeEpoch == scope && field->echoMode() == QQuickTextInput::Normal
+        if (self && field && m_target == field && m_scopeEpoch == scope && effectivelyVisible(field)
+                && field->echoMode() == QQuickTextInput::Normal
                 && field->selectionStart() < field->selectionEnd() && !field->selectedText().isEmpty())
             FilenameClipboardReader::publishText(field->selectedText(), true);
         return true;
@@ -274,7 +325,7 @@ void FilenamePastePolicy::paste(bool primary) {
     invalidateScope(); // A newer reentrant paste supersedes this request.
     if (!self || m_scopeEpoch != requestEpoch) return;
     QPointer<QQuickTextInput> field = m_target;
-    if (!field || m_blocked || !field->isEnabled() || field->isReadOnly()
+    if (!field || !effectivelyVisible(field) || m_blocked || !field->isEnabled() || field->isReadOnly()
             || field->isInputMethodComposing()) return;
     // Clipboard providers may lazily compute text, dispatch events, delete the
     // editor or reuse it for another file. Snapshot before entering that code.
@@ -288,7 +339,7 @@ void FilenamePastePolicy::paste(bool primary) {
     const int savedStart = field->selectionStart();
     const int savedEnd = field->selectionEnd();
     auto valid = [=](quint64 expectedEditEpoch, bool deselected = false) {
-        if (!self || !field) return false;
+        if (!self || !field || !effectivelyVisible(field)) return false;
         return self->m_target == field && self->m_scopeEpoch == scopeEpoch
             && self->m_editEpoch == expectedEditEpoch && self->m_inputRevision == inputRevision
             && self->m_escaped == escaped && self->m_plainText == plainText && !self->m_blocked
@@ -304,10 +355,18 @@ void FilenamePastePolicy::paste(bool primary) {
     if (!self || !valid(editEpoch)) return;
     m_reader->read(primary, [=](const QString& original, bool sourceTruncated, const QString& error) {
         if (!self || self->m_scopeEpoch != scopeEpoch) return;
+        // A hide between admission and completion (including a parent dialog
+        // hide that leaves the local visible property true) cancels the result.
+        if (!effectivelyVisible(field)) { self->invalidateScope(); return; }
         self->m_busy = false;
         emit self->busyChanged();
         if (!valid(editEpoch)) return;
-        if (!error.isEmpty()) { emit self->readFailed(error);return; }
+        if (!error.isEmpty()) {
+            self->setReadError(error);
+            if (!self) return;
+            emit self->readFailed(error);
+            return;
+        }
         if (original.isEmpty()) return;
         const int start = !primary && field->selectionStart() < field->selectionEnd() ? field->selectionStart() : field->cursorPosition();
         const int end = !primary && field->selectionStart() < field->selectionEnd() ? field->selectionEnd() : start;
@@ -323,7 +382,7 @@ void FilenamePastePolicy::paste(bool primary) {
             }
             const quint64 insertionEditEpoch = m_editEpoch;
             auto scopeCurrent = [&](quint64 expectedEditEpoch) {
-                return self && field && self->m_target == field && self->m_scopeEpoch == scopeEpoch
+                return self && field && effectivelyVisible(field) && self->m_target == field && self->m_scopeEpoch == scopeEpoch
                     && self->m_editEpoch == expectedEditEpoch && self->m_inputRevision == inputRevision
                     && self->m_escaped == escaped && self->m_plainText == plainText && !self->m_blocked;
             };
@@ -338,6 +397,9 @@ void FilenamePastePolicy::paste(bool primary) {
             const quint64 completedEditEpoch = m_editEpoch;
             if (!undoBoundary(field, [&] { return scopeCurrent(completedEditEpoch); })) return;
             if (truncated) field->select(start, start + value.size());
+            if (self) self->setReadError({});
+            if (!self) return;
+            self->setPasteRejected(false);
             if (self && (truncated || normalized)) emit adjusted(truncated);
         };
         if (plainText) {
@@ -345,7 +407,7 @@ void FilenamePastePolicy::paste(bool primary) {
             // no filename byte budget, escape grammar or line folding applies.
             // A truncated prefix is refused instead of silently pasting a
             // different address/filter/search string.
-            if (sourceTruncated) { emit rejected(); return; }
+            if (sourceTruncated) { self->rejectPaste(); return; }
             apply(original, false, false);
             return;
         }
@@ -362,10 +424,10 @@ void FilenamePastePolicy::paste(bool primary) {
             }
         }
         const auto whole = decode(current, escaped);
-        if (!whole || !whole->sourceAtByte.contains(start) || !whole->sourceAtByte.contains(end)) { emit rejected(); return; }
+        if (!whole || !whole->sourceAtByte.contains(start) || !whole->sourceAtByte.contains(end)) { self->rejectPaste(); return; }
         const auto before = decode(current.left(start), escaped);
         const auto after = decode(current.mid(end), escaped);
-        if (!before || !after) { emit rejected(); return; }
+        if (!before || !after) { self->rejectPaste(); return; }
         const int available = nameByteLimit - before->bytes.size() - after->bytes.size();
         if (available < 0) { emit adjusted(true); return; }
         // The transport supplies only a bounded prefix. A source escape consumes
@@ -377,7 +439,7 @@ void FilenamePastePolicy::paste(bool primary) {
         const QString prefix = original.left(lookahead * 10 + 2);
         const QString inserted = oneLine(prefix);
         const auto payload = decode(inserted, escaped, lookahead);
-        if (!payload) { emit rejected(); return; }
+        if (!payload) { self->rejectPaste(); return; }
         int sourceEnd = payload->sourceAtByte.last();
         const bool truncated = payload->bytes.size() > available || prefix.size() < original.size() || sourceTruncated;
         if (truncated) {
@@ -400,7 +462,7 @@ void FilenamePastePolicy::paste(bool primary) {
                     sourceEnd = payload->sourceAtByte.at(payloadBoundary);
             }
             utext_close(&text);
-            if (U_FAILURE(error)) { emit rejected(); return; }
+            if (U_FAILURE(error)) { self->rejectPaste(); return; }
         }
         if (sourceEnd == 0) { emit adjusted(truncated); return; }
         // Oversize insertion can only be clipped at complete original tokens.

@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 
 Dialog {
     id: dialog
@@ -11,6 +12,13 @@ Dialog {
     property Item returnFocusItem
     property string bookmarkId: ""
     property bool submitted: false
+    // REQ-UX-023: bookmark name and location fields use the product-owned
+    // bounded async clipboard policy.
+    FilenamePastePolicy { id: bookmarkNamePaste; target: name; plainText: true }
+    FilenamePastePolicy { id: bookmarkPathPaste; target: path; plainText: true }
+    readonly property bool pasteBusy: (bookmarkNamePaste ? bookmarkNamePaste.busy : false) || (bookmarkPathPaste ? bookmarkPathPaste.busy : false)
+    readonly property bool pasteFailed: (bookmarkNamePaste ? bookmarkNamePaste.readError.length > 0 || bookmarkNamePaste.pasteRejected : false)
+        || (bookmarkPathPaste ? bookmarkPathPaste.readError.length > 0 || bookmarkPathPaste.pasteRejected : false)
     readonly property string accessibleName: title
     title: bookmarkId.length ? qsTr("Rename bookmark") : qsTr("Add bookmark")
     parent: Overlay.overlay
@@ -34,7 +42,8 @@ Dialog {
         else places.addBookmark(path.text, name.text)
     }
     onOpened: { name.forceActiveFocus(); name.selectAll() }
-    onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
+    onAboutToHide: { bookmarkNamePaste.invalidateScope(); bookmarkPathPaste.invalidateScope() }
+    onClosed: { bookmarkNamePaste.invalidateScope(); bookmarkPathPaste.invalidateScope(); if (returnFocusItem) returnFocusItem.forceActiveFocus() }
     Connections {
         target: dialog.places
         function onBusyChanged() {
@@ -52,6 +61,7 @@ Dialog {
         TextField {
             id: name
             objectName: "bookmarkName"
+            ContextMenu.menu: TextPasteMenu { editor: name; policy: bookmarkNamePaste }
             Layout.fillWidth: true
             maximumLength: 256
             enabled: !dialog.places.busy
@@ -73,6 +83,7 @@ Dialog {
         TextField {
             id: path
             objectName: "bookmarkLocation"
+            ContextMenu.menu: TextPasteMenu { editor: path; policy: bookmarkPathPaste }
             Layout.fillWidth: true
             maximumLength: 16384
             readOnly: dialog.bookmarkId.length > 0
@@ -91,6 +102,11 @@ Dialog {
             LayoutMirroring.enabled: false
             background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: path.activeFocus ? 2 : 1; border.color: path.activeFocus ? Theme.primary : Theme.outlineVariant }
             onAccepted: if (!inputMethodComposing) dialog.submit()
+        }
+        TextPasteStatus {
+            objectName: "bookmarkPasteStatus"
+            busy: dialog.pasteBusy
+            failed: dialog.pasteFailed
         }
         Label {
             Layout.fillWidth: true

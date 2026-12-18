@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 Dialog {
     id: dialog
     objectName: "copyReportDialog"
@@ -13,6 +14,13 @@ Dialog {
     property bool showResults: false
     property bool exportFailed: false
     property int pageIndex: 0
+    // REQ-UX-023: the report search field only. Read-only report/preview
+    // TextAreas (detail, URI) deliberately have no insertion policy.
+    FilenamePastePolicy {
+        id: reportSearchPaste
+        target: reportSearch
+        plainText: true
+    }
     readonly property var pageData: showResults && visible && copyJob.reportPage.length ? JSON.parse(copyJob.reportPage) : ({page: 0, pages: 1, count: 0, query: "", rows: []})
     readonly property bool searchPending: showResults && visible && (searchDelay.running || reportSearch.inputMethodComposing || copyJob.reportLoading || (!copyJob.reportPageError.length && pageData.query !== reportSearch.text))
     function loadPage(index) { if (reportSearch.inputMethodComposing) return; searchDelay.stop(); pageIndex = index; copyJob.searchReportPage(index, problems.checked, reportSearch.text) }
@@ -69,7 +77,7 @@ Dialog {
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     onOpened: { exportFailed = false; showResults = false; closeReport.forceActiveFocus() }
-    onAboutToHide: { searchDelay.stop(); copyJob.cancelReportPage() }
+    onAboutToHide: { searchDelay.stop(); copyJob.cancelReportPage(); reportSearchPaste.invalidateScope() }
     onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.blobLargeRadius; border.color: Theme.outlineVariant; border.width: 1 }
     header: Label { text: qsTr("Copy report"); font.family: Theme.fontFamily; font.pixelSize: Theme.fontLarge; padding: Theme.space2XL; bottomPadding: Theme.spaceM; color: Theme.mOnSurface }
@@ -123,10 +131,12 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             visible: dialog.showResults
+            onVisibleChanged: if (!visible && reportSearchPaste) reportSearchPaste.invalidateScope()
             ToolbarButton { id: problems; objectName: "copyReportProblems"; text: qsTr("Problems"); checkable: true; onToggled: if (dialog.showResults) dialog.loadPage(0); Accessible.description: qsTr("Errors, warnings, cancelled and unprocessed objects") }
             TextField {
                 id: reportSearch
                 objectName: "copyReportSearch"
+                ContextMenu.menu: TextPasteMenu { editor: reportSearch; policy: reportSearchPaste }
                 Layout.fillWidth: true
                 maximumLength: 16384
                 placeholderText: qsTr("Name, reason or URI")
@@ -144,6 +154,10 @@ Dialog {
             }
             ToolbarButton { objectName: "copyReportClearSearch"; text: qsTr("Clear"); visible: reportSearch.text.length > 0; enabled: !reportSearch.inputMethodComposing; onClicked: { reportSearch.clear(); dialog.loadPage(0); reportSearch.forceActiveFocus() } }
 
+        }
+        TextPasteStatus {
+            objectName: "copyReportPasteStatus"
+            policy: reportSearchPaste
         }
         Label { Layout.fillWidth: true; visible: dialog.showResults && dialog.copyJob.reportPageError.length > 0; text: dialog.copyJob.reportPageError; textFormat: Text.PlainText; color: Theme.error; wrapMode: Text.Wrap }
         ListView {
