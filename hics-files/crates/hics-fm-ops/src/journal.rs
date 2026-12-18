@@ -16,6 +16,8 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+mod validation;
+
 /// Globally unique operation identity, using canonical ULID serialization.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
@@ -291,10 +293,18 @@ pub struct Event {
     /// Last extent transfer method from a completed file copy. Absent in older journals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copy_method: Option<hics_fm_vfs::CopyMethod>,
-    /// Exact archive container/member evidence for an archive→local Begin. Absent in older
-    /// records and non-archive operations.
+    /// Exact archive container/member evidence for an archive→local Begin. Legacy field kept
+    /// so older journals still read; new records use `archive_declared`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub archive_source: Option<hics_fm_vfs::ArchiveSourceIdentity>,
+    /// Declared archive member metadata persisted at Begin before payload access. TAR declares
+    /// no member CRC (`member_crc32 == None`); this field never implies verified EOF.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archive_declared: Option<hics_fm_vfs::ArchiveSourceIdentity>,
+    /// Verified EOF archive evidence persisted only on a successful Commit. ZIP confirms its
+    /// declared CRC; TAR records size+container-stamp verification and no content CRC.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archive_verified: Option<hics_fm_vfs::VerifiedSourceIdentity>,
     /// Explicit retirement intent, valid only on a version-two rename Begin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retirement: Option<RetirementIntent>,
@@ -349,6 +359,8 @@ impl Event {
             move_parents: None,
             copy_method: None,
             archive_source: None,
+            archive_declared: None,
+            archive_verified: None,
             retained_anchor: None,
             restore_of: None,
             restore_claim: None,
@@ -951,15 +963,7 @@ impl Journal {
         Ok(())
     }
     fn validate(&self, event: &Event) -> Result<(), JournalError> {
-        if event.copy_method.is_some()
-            && (!matches!(event.kind, EventKind::Commit { items: 1, .. })
-                || !self.events.iter().rev().any(|e| {
-                    e.op == event.op
-                        && matches!(e.kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
-                }))
-        {
-            return Err(JournalError::Invalid("transfer method outside file copy commit"));
-        }
+        validation::copy_and_archive_event_valid(&self.events, event)?;
         if event.permission_modes.is_some_and(|bits| bits.iter().any(|b| *b > 0o7777)) {
             return Err(JournalError::Invalid("invalid permission bits"));
         }
@@ -1082,13 +1086,6 @@ impl Journal {
                     return Err(JournalError::Invalid("incomplete batch commit"));
                 }
             }
-        }
-        if !crate::journal_retirement::retirement_event_valid(&self.events, event)
-            || event.op.0.is_nil()
-        {
-            return Err(JournalError::Invalid(
-                "unknown version, invalid retirement intent or nil ID",
-            ));
         }
         if !crate::journal_retirement::retirement_event_valid(&self.events, event)
             || event.op.0.is_nil()

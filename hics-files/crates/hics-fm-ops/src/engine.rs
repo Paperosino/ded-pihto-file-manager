@@ -524,6 +524,7 @@ impl OperationEngine {
         let move_parents = self.prepare_move(&mode, source.as_ref(), &target, &mut context).await?;
         let mut archive_stream: Option<StreamSource> = None;
         let mut archive_identity: Option<hics_fm_vfs::ArchiveSourceIdentity> = None;
+        let mut archive_evidence: Option<hics_fm_vfs::StreamEvidence> = None;
         if let Some(source_uri) = &archive_copy {
             if let Mutation::CopyFile { options, .. } = &mutation {
                 if options.expected_source.is_some() {
@@ -565,6 +566,7 @@ impl OperationEngine {
                     .into());
                 },
             };
+            archive_evidence = Some(opened.evidence.clone());
             archive_identity = Some(identity);
             archive_stream = Some(opened);
         }
@@ -713,6 +715,9 @@ impl OperationEngine {
         };
         let begin_source = source.as_ref().map(ToString::to_string);
         let begin_target = target.to_string();
+        let archive_declared = archive_identity.clone();
+        let archive_commit_extra =
+            archive_identity.as_ref().map_or(0, |identity| identity.member_uri.len() + 1024);
         let admission_context = context.clone();
         let op = self
             .journal(move |journal| {
@@ -741,7 +746,7 @@ impl OperationEngine {
                         target: begin_target.clone(),
                     },
                 )?;
-                begin.archive_source = archive_identity;
+                begin.archive_declared = archive_declared;
                 begin.permission_modes = permission_modes;
                 begin.move_parents = move_parents.map(Box::new);
                 let step = Event::new(
@@ -769,7 +774,8 @@ impl OperationEngine {
                         .len()
                     + 2
                     + 512
-                    + 4096; // identity (fixed numeric fields) + bounded terminal record.
+                    + 4096
+                    + archive_commit_extra; // identity + terminal record (incl. member URI).
                 // The freedesktop backend chooses a collision-free name only after Begin.
                 let extra = if kind == MutationKind::Trash { 32 * 1024 } else { 0 };
                 journal.reserve(op, 3, size + extra)?;
@@ -1025,6 +1031,31 @@ impl OperationEngine {
             return Err(error.into());
         }
         let copied = result?;
+        // The destination must have finished the same forward stream before publication.
+        // Never append a Commit for missing or mismatched verified EOF evidence.
+        let verified_source = match (&archive_evidence, &archive_identity) {
+            (Some(evidence), Some(declared)) => {
+                let Some(verified) = evidence.verified() else {
+                    return Err(self.uncertain(
+                        op,
+                        "archive stream ended without verified EOF evidence".into(),
+                    ));
+                };
+                if !verified.confirms(declared) {
+                    return Err(self.uncertain(
+                        op,
+                        "archive stream evidence does not confirm its declaration".into(),
+                    ));
+                }
+                Some(verified)
+            },
+            (None, None) => None,
+            _ => {
+                return Err(
+                    self.uncertain(op, "archive stream evidence handle is incomplete".into())
+                );
+            },
+        };
         // Namespace commit happened: cancellation must not mask the result or skip journal completion.
         let mut observation = OpContext::new(context.generation);
         observation.deadline = Some(Instant::now() + Duration::from_secs(5));
@@ -1237,6 +1268,7 @@ impl OperationEngine {
                         },
                     )?;
                     commit.copy_method = copied.map(|copy| copy.method);
+                    commit.archive_verified = verified_source;
                     journal.append(commit)?;
                 }
                 Ok(())

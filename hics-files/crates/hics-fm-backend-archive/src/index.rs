@@ -1,5 +1,9 @@
 //! Bounded central-directory parsing, including sentinel-selected ZIP64 fields.
-use super::{Error, Result, address::sanitize, invalid};
+use super::{
+    Error, MAX_ARCHIVE_CONFIGURED_ENTRIES, MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_INDEX_BYTES, Result,
+    address::sanitize, invalid,
+};
+use hics_fm_vfs::OpContext;
 use std::io::{Read, Seek, SeekFrom};
 
 pub(super) trait Input: Read + Seek + Send {}
@@ -32,7 +36,10 @@ struct Directory {
     size: u64,
     end: u64,
 }
-fn locate(source: &mut dyn Input) -> Result<Directory> {
+fn locate(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<Directory> {
+    if let Some(ctx) = ctx {
+        ctx.check()?;
+    }
     let len = source.seek(SeekFrom::End(0))?;
     if len < 22 {
         return invalid("missing ZIP directory");
@@ -45,6 +52,9 @@ fn locate(source: &mut dyn Input) -> Result<Directory> {
     let tail = read_at(source, start, usize::try_from(len - start)?)?;
     let mut excessive = None;
     for pos in (0..=tail.len() - 22).rev() {
+        if let Some(ctx) = ctx {
+            ctx.check()?;
+        }
         let record = &tail[pos..];
         if !record.starts_with(b"PK\x05\x06") || 22 + usize::from(word(record, 20)?) != record.len()
         {
@@ -92,11 +102,11 @@ fn locate(source: &mut dyn Input) -> Result<Directory> {
         if directory.offset.checked_add(directory.size) == Some(directory.end)
             && directory.count <= directory.size / 46
         {
-            if directory.count > 1_000_000 {
+            if directory.count > MAX_ARCHIVE_ENTRIES {
                 excessive = Some("ZIP index exceeds hard limit of 1000000 entries");
-            } else if directory.count > 100_000 {
+            } else if directory.count > MAX_ARCHIVE_CONFIGURED_ENTRIES {
                 excessive = Some("ZIP index exceeds configured limit of 100000 entries");
-            } else if directory.size <= 32 << 20 {
+            } else if directory.size <= MAX_ARCHIVE_INDEX_BYTES {
                 return Ok(directory);
             }
         }
@@ -104,6 +114,7 @@ fn locate(source: &mut dyn Input) -> Result<Directory> {
     invalid(excessive.unwrap_or("missing, oversized or inconsistent ZIP directory"))
 }
 
+#[derive(Clone)]
 pub(super) struct Record {
     pub path: Vec<u8>,
     pub raw: Vec<u8>,
@@ -215,22 +226,28 @@ fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
         next,
     ))
 }
-pub(super) fn load(source: &mut dyn Input) -> Result<(Vec<Record>, u64)> {
+pub(super) fn load(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<(Vec<Record>, u64)> {
+    if let Some(ctx) = ctx {
+        ctx.check()?;
+    }
     let len = source.seek(SeekFrom::End(0))?;
     if len >= 512 {
         let header = read_at(source, 0, 512)?;
         if !matches!(&header[..4], b"PK\x03\x04" | b"PK\x05\x06" | b"PK\x06\x06")
             && (&header[257..262] == b"ustar" || header.iter().all(|b| *b == 0))
         {
-            let records = super::tar_index::load(source, len)?;
-            return validated(records, len);
+            let records = super::tar_index::load(source, len, ctx)?;
+            return validated(records, len, ctx);
         }
     }
-    let directory = locate(source)?;
+    let directory = locate(source, ctx)?;
     let data = read_at(source, directory.offset, usize::try_from(directory.size)?)?;
     let mut remaining = data.as_slice();
     let mut records = Vec::new();
     for i in 0..directory.count {
+        if let Some(ctx) = ctx {
+            ctx.check()?;
+        }
         let index = usize::try_from(i + 1)?;
         let (entry, n) =
             parse(remaining).map_err(|source| Error::Member { index, source: Box::new(source) })?;
@@ -243,13 +260,20 @@ pub(super) fn load(source: &mut dyn Input) -> Result<(Vec<Record>, u64)> {
     if !remaining.is_empty() {
         return invalid("directory entry count mismatch");
     }
-    validated(records, directory.offset)
+    validated(records, directory.offset, ctx)
 }
 
-fn validated(records: Vec<Record>, boundary: u64) -> Result<(Vec<Record>, u64)> {
+fn validated(
+    records: Vec<Record>,
+    boundary: u64,
+    ctx: Option<&OpContext>,
+) -> Result<(Vec<Record>, u64)> {
     // Aliases such as DOS and POSIX spellings must never select different payloads.
     let mut paths = std::collections::BTreeMap::new();
     for record in &records {
+        if let Some(ctx) = ctx {
+            ctx.check()?;
+        }
         if paths
             .insert(record.path.as_slice(), record.raw.as_slice())
             .is_some_and(|prior| prior != record.raw.as_slice())
@@ -258,6 +282,9 @@ fn validated(records: Vec<Record>, boundary: u64) -> Result<(Vec<Record>, u64)> 
         }
     }
     for record in &records {
+        if let Some(ctx) = ctx {
+            ctx.check()?;
+        }
         if !record.dir {
             let mut prefix = record.path.clone();
             prefix.push(b'/');

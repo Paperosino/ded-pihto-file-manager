@@ -1,5 +1,5 @@
 //! Explicit initial single-regular-file copy policy, separate from user-facing defaults.
-use crate::{FileHandle, OpContext, VfsError};
+use crate::{OpContext, VfsError};
 use hics_fm_core::Uri;
 use std::{future::Future, pin::Pin};
 /// Requested capabilities. No Default: callers must choose preservation/durability explicitly.
@@ -96,12 +96,13 @@ impl CopyWarnings {
             && !self.special_bits_cleared
     }
 }
-/// Exact container stamp and member evidence for a non-local stream source.
+/// Exact container stamp and declared member metadata for a non-local stream source.
 ///
 /// The stamp describes the outer container file that was opened. `member_uri` is the exact
-/// typed archive URI (container path plus selector/chain) and `member_crc32` is computed over
-/// the verified snapshot bytes. The container stamp catches replacement or modification of the
-/// outer file; the URI and CRC distinguish the selected member and its bytes.
+/// typed archive URI (container path plus selector/chain). `member_size` and `member_crc32`
+/// are declared by the index, not verified: ZIP declares both, while TAR declares size and
+/// no content CRC (`member_crc32 == None`). Verified EOF evidence is reported separately
+/// through [`StreamEvidence`] and must not be inferred from this value.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ArchiveSourceIdentity {
     /// Container device major number.
@@ -122,10 +123,11 @@ pub struct ArchiveSourceIdentity {
     pub container_ctime_nsec: i64,
     /// Exact typed archive URI of the selected member.
     pub member_uri: String,
-    /// Decoded member length in bytes.
+    /// Decoded member length declared by the index, in bytes.
     pub member_size: u64,
-    /// CRC32 of the verified decoded member bytes.
-    pub member_crc32: u32,
+    /// CRC-32 declared by the index, not verified; `None` when the format declares none (TAR).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub member_crc32: Option<u32>,
 }
 /// Typed identity of a read-only VFS stream source.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -134,15 +136,173 @@ pub enum SourceIdentity {
     /// Archive container and member evidence.
     Archive(ArchiveSourceIdentity),
 }
-/// Verified read-only VFS source ready for a cross-backend stream copy.
-#[derive(Clone)]
+/// Which verification policy a streamed member used at verified EOF.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StreamCrcPolicy {
+    /// ZIP: the declared CRC-32 was checked against the verified decoded bytes.
+    Declared,
+    /// TAR: no content CRC is declared; verification is declared size plus container stamp.
+    NotDeclared,
+}
+/// Evidence a streaming source may publish only after its declared member reached EOF.
+///
+/// For ZIP the declared CRC and size are checked against the decoded bytes. TAR declares no
+/// content CRC, so its policy is [`StreamCrcPolicy::NotDeclared`] and `verified_crc32` is
+/// `None`: the verified identity is the declared size plus the revalidated container stamp.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct VerifiedSourceIdentity {
+    /// Exact typed archive URI of the streamed member.
+    pub member_uri: String,
+    /// Decoded bytes verified by the source reader.
+    pub verified_size: u64,
+    /// CRC-32 declared by the container, if the format declares one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub declared_crc32: Option<u32>,
+    /// CRC-32 computed over verified decoded bytes only when a CRC policy was declared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified_crc32: Option<u32>,
+    /// Verification policy that produced this evidence.
+    pub crc_policy: StreamCrcPolicy,
+    /// Container device major number revalidated at EOF.
+    pub container_device_major: u32,
+    /// Container device minor number revalidated at EOF.
+    pub container_device_minor: u32,
+    /// Container inode number revalidated at EOF.
+    pub container_inode: u64,
+    /// Container file length revalidated at EOF.
+    pub container_size: u64,
+    /// Container modification time, whole seconds, revalidated at EOF.
+    pub container_mtime_sec: i64,
+    /// Container modification time, nanoseconds, revalidated at EOF.
+    pub container_mtime_nsec: i64,
+    /// Container status-change time, whole seconds, revalidated at EOF.
+    pub container_ctime_sec: i64,
+    /// Container status-change time, nanoseconds, revalidated at EOF.
+    pub container_ctime_nsec: i64,
+    /// True only when the pinned descriptor and current path were revalidated at EOF.
+    pub container_revalidated: bool,
+}
+impl VerifiedSourceIdentity {
+    /// Whether verified EOF evidence confirms the declaration opened by the source.
+    #[must_use]
+    pub fn confirms(&self, declared: &ArchiveSourceIdentity) -> bool {
+        self.member_uri == declared.member_uri
+            && self.verified_size == declared.member_size
+            && self.declared_crc32 == declared.member_crc32
+            && self.container_device_major == declared.container_device_major
+            && self.container_device_minor == declared.container_device_minor
+            && self.container_inode == declared.container_inode
+            && self.container_size == declared.container_size
+            && self.container_mtime_sec == declared.container_mtime_sec
+            && self.container_mtime_nsec == declared.container_mtime_nsec
+            && self.container_ctime_sec == declared.container_ctime_sec
+            && self.container_ctime_nsec == declared.container_ctime_nsec
+            && self.container_revalidated
+            && match self.crc_policy {
+                StreamCrcPolicy::Declared => {
+                    self.declared_crc32.is_some() && self.verified_crc32 == self.declared_crc32
+                },
+                StreamCrcPolicy::NotDeclared => {
+                    self.declared_crc32.is_none() && self.verified_crc32.is_none()
+                },
+            }
+    }
+}
+/// Shared handle that stays empty until a stream's `finish` succeeds and verifies its member.
+#[derive(Clone, Debug, Default)]
+pub struct StreamEvidence {
+    verified: std::sync::Arc<std::sync::Mutex<Option<VerifiedSourceIdentity>>>,
+}
+impl StreamEvidence {
+    /// Construct an empty evidence handle.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Publish verified EOF evidence. Returns false when evidence was already published.
+    ///
+    /// Only the source reader may call this from a successful `finish`, after size, CRC policy
+    /// and container revalidation passed. It is not a success receipt for a source that merely
+    /// returned all bytes without verification.
+    pub fn publish(&self, evidence: VerifiedSourceIdentity) -> bool {
+        let mut slot = self.verified.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if slot.is_some() {
+            return false;
+        }
+        *slot = Some(evidence);
+        true
+    }
+    /// Verified EOF evidence, or `None` while the member has not been verified.
+    #[must_use]
+    pub fn verified(&self) -> Option<VerifiedSourceIdentity> {
+        self.verified.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+    }
+}
+/// One-shot backend reader for a forward-only decoded stream.
+///
+/// There is deliberately no offset and no random access here. Each call consumes the next
+/// bounded chunk of the one member opened for this stream. The handle is not cloneable so two
+/// consumers cannot race the same cursor or a shared file cursor. Futures borrow the reader so
+/// tests can wrap and gate a real backend reader.
+pub trait StreamRead: Send {
+    /// Consume the next chunk of at most `max_length` bytes. Empty means EOF only.
+    fn read_next<'a>(
+        &'a mut self,
+        max_length: u32,
+        cx: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + 'a>>;
+    /// Finish verification against the pinned container. Must precede publication.
+    fn finish<'a>(
+        &'a mut self,
+        cx: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<VerifiedSourceIdentity, VfsError>> + Send + 'a>>;
+}
+/// Non-clone owner of one forward-only decoded stream cursor.
+pub struct StreamCursor(Box<dyn StreamRead>);
+impl StreamCursor {
+    /// Take ownership of a backend stream reader.
+    #[must_use]
+    pub fn new(reader: impl StreamRead + 'static) -> Self {
+        Self(Box::new(reader))
+    }
+    /// Consume the next bounded chunk. Empty means EOF; only `finish` publishes evidence.
+    pub async fn read_next(&mut self, max_length: u32, cx: OpContext) -> Result<Vec<u8>, VfsError> {
+        cx.check()?;
+        if max_length == 0 || max_length > 1024 * 1024 {
+            return Err(VfsError::InvalidInput("invalid stream read length".into()));
+        }
+        let data = self.0.read_next(max_length, cx.child()).await?;
+        cx.check()?;
+        if data.len() > usize::try_from(max_length).unwrap_or(usize::MAX) {
+            return Err(VfsError::InvalidInput("oversized stream chunk".into()));
+        }
+        Ok(data)
+    }
+    /// Revalidate the container and return verified EOF evidence.
+    ///
+    /// Cancellation is deliberately not checked before or after calling the delegate: the
+    /// delegate must observe cancellation itself, poison its one-shot state on any failure,
+    /// and publish evidence only after its own last cancellation check. A cursor-level check
+    /// could otherwise return `Cancelled` without poisoning a stream that would later finish.
+    pub async fn finish(&mut self, cx: OpContext) -> Result<VerifiedSourceIdentity, VfsError> {
+        self.0.finish(cx.child()).await
+    }
+}
+/// Read-only VFS source ready for a cross-backend stream copy.
+///
+/// `reader` is forward-only and one-shot. `evidence` is shared with the opened source and
+/// stays empty until `finish` succeeds after verifying declared size/CRC policy and the
+/// revalidated container. Reaching the declared byte count in `read_next` never publishes it.
 pub struct StreamSource {
-    /// Opaque bounded positional reader over the verified snapshot.
-    pub handle: FileHandle,
-    /// Identity of the exact snapshot carried by `handle`.
+    /// One-shot forward-only decoded stream; not cloneable and without random access.
+    pub reader: StreamCursor,
+    /// Declared identity of the exact member carried by `reader`.
     pub identity: SourceIdentity,
-    /// Logical byte length of the snapshot.
+    /// Declared logical byte length of the member.
     pub logical_bytes: u64,
+    /// Shared EOF verification handle; empty until a successful `finish`.
+    pub evidence: StreamEvidence,
 }
 /// Result of opening a read-only non-local stream source.
 pub type StreamSourceRequest = Pin<Box<dyn Future<Output = Result<StreamSource, VfsError>> + Send>>;
@@ -341,6 +501,112 @@ impl CopyProgress {
         }
     }
 }
+#[cfg(test)]
+mod stream_evidence_tests {
+    use super::*;
+
+    fn declaration(crc: Option<u32>) -> ArchiveSourceIdentity {
+        ArchiveSourceIdentity {
+            container_device_major: 8,
+            container_device_minor: 1,
+            container_inode: 42,
+            container_size: 4096,
+            container_mtime_sec: 10,
+            container_mtime_nsec: 11,
+            container_ctime_sec: 12,
+            container_ctime_nsec: 13,
+            member_uri: "archive:///a.zip!/member".into(),
+            member_size: 99,
+            member_crc32: crc,
+        }
+    }
+
+    fn evidence(policy: StreamCrcPolicy, verified_crc: Option<u32>) -> VerifiedSourceIdentity {
+        VerifiedSourceIdentity {
+            member_uri: "archive:///a.zip!/member".into(),
+            verified_size: 99,
+            declared_crc32: matches!(policy, StreamCrcPolicy::Declared).then_some(7),
+            verified_crc32: verified_crc,
+            crc_policy: policy,
+            container_device_major: 8,
+            container_device_minor: 1,
+            container_inode: 42,
+            container_size: 4096,
+            container_mtime_sec: 10,
+            container_mtime_nsec: 11,
+            container_ctime_sec: 12,
+            container_ctime_nsec: 13,
+            container_revalidated: true,
+        }
+    }
+
+    #[test]
+    fn zip_evidence_confirms_declared_crc_while_tar_claims_no_content_crc() {
+        let zip_declared = declaration(Some(7));
+        let zip = evidence(StreamCrcPolicy::Declared, Some(7));
+        assert!(zip.confirms(&zip_declared), "matching ZIP evidence must confirm: {zip:?}");
+        assert!(
+            !evidence(StreamCrcPolicy::Declared, Some(8)).confirms(&zip_declared),
+            "a wrong verified CRC must not confirm"
+        );
+        assert!(
+            !evidence(StreamCrcPolicy::NotDeclared, None).confirms(&zip_declared),
+            "a no-CRC policy must not confirm a ZIP declaration"
+        );
+        let tar_declared = declaration(None);
+        let tar = evidence(StreamCrcPolicy::NotDeclared, None);
+        assert!(tar.confirms(&tar_declared), "matching TAR evidence must confirm: {tar:?}");
+        assert!(
+            !evidence(StreamCrcPolicy::NotDeclared, Some(0)).confirms(&tar_declared),
+            "TAR evidence must not claim a verified content CRC"
+        );
+        assert!(
+            !evidence(StreamCrcPolicy::Declared, Some(7)).confirms(&tar_declared),
+            "a CRC policy must not confirm a TAR declaration"
+        );
+    }
+
+    #[test]
+    fn evidence_requires_exact_uri_size_stamp_and_eof_revalidation() {
+        let declared = declaration(Some(7));
+        let base = evidence(StreamCrcPolicy::Declared, Some(7));
+        assert!(base.confirms(&declared), "base evidence must confirm: {base:?}");
+        let mut wrong_uri = base.clone();
+        wrong_uri.member_uri.push('x');
+        assert!(!wrong_uri.confirms(&declared), "changed member URI must not confirm");
+        let mut wrong_size = base.clone();
+        wrong_size.verified_size += 1;
+        assert!(!wrong_size.confirms(&declared), "changed verified size must not confirm");
+        let mut wrong_inode = base.clone();
+        wrong_inode.container_inode += 1;
+        assert!(!wrong_inode.confirms(&declared), "changed container inode must not confirm");
+        let mut wrong_stamp = base.clone();
+        wrong_stamp.container_mtime_nsec += 1;
+        assert!(!wrong_stamp.confirms(&declared), "changed container stamp must not confirm");
+        let mut unrevalidated = base;
+        unrevalidated.container_revalidated = false;
+        assert!(
+            !unrevalidated.confirms(&declared),
+            "evidence without EOF container revalidation must not confirm"
+        );
+    }
+
+    #[test]
+    fn evidence_handle_stays_empty_then_publishes_once() {
+        let handle = StreamEvidence::new();
+        assert!(handle.verified().is_none(), "new evidence handle must be empty");
+        let first = evidence(StreamCrcPolicy::Declared, Some(7));
+        assert!(handle.publish(first.clone()), "first publication must succeed");
+        assert_eq!(handle.verified().as_ref(), Some(&first), "published evidence must be readable");
+        assert!(!handle.publish(first.clone()), "second publication must be refused");
+        assert_eq!(
+            handle.verified().as_ref(),
+            Some(&first),
+            "refused publication must not replace evidence"
+        );
+    }
+}
+
 #[cfg(test)]
 mod progress_tests {
     use super::*;
