@@ -1176,6 +1176,10 @@
             <translation>Open in new window</translation>
         </message>
         <message>
+            <source>Open in new tab</source>
+            <translation>Open in new tab</translation>
+        </message>
+        <message>
             <source>Show in terminal</source>
             <translation>Show in terminal</translation>
         </message>

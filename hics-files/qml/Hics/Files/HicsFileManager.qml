@@ -17,6 +17,31 @@ ApplicationWindow {
     }
     function vimFilter() { filterBar.open() }
     property bool splitOpen: false
+    property var tabLocations: []
+    property int activeTab: 0
+    function openNewTab(uri) {
+        if (!uri || !uri.length || folder.busy) return
+        tabLocations = tabLocations.concat([uri])
+        activeTab = tabLocations.length - 1
+        primaryFolder.openDirectory(uri)
+        activeFileView.forceActiveFocus()
+    }
+    function switchTab(index) {
+        if (index < 0 || index >= tabLocations.length || index === activeTab) return
+        activeTab = index
+        primaryFolder.openDirectory(tabLocations[index])
+        activeFileView.forceActiveFocus()
+    }
+    function openSelectedInNewTab() {
+        if (window.anyModalOpen || folder.busy || folder.creatingDirectory) return
+        const source = activeFileView
+        const model = source.activeDirectoryModel
+        if (!model || model.busy || model.refreshing) return
+        const row = source.currentIndex
+        const uri = source.treeActive ? source.treeCurrentUri
+            : (row >= 0 && model.isDirectoryRow(row) ? model.rowUri(row) : source.activeLocation)
+        if (uri.length) openNewTab(uri)
+    }
     property string initialLocation: typeof hicsInitialLocation === "string" ? hicsInitialLocation : ""
     property bool placesVisible: true
     readonly property var placesKeys: ["F9", "F10", "Ctrl+Alt+P"]
@@ -690,6 +715,7 @@ ApplicationWindow {
             splitOpen = true
         }
         syncWatchActivity()
+        tabLocations = [primaryFolder.location]
         if (initialLocation.length) Qt.callLater(() => { if (initialLocation.length) activeFileView.navigateTo(initialLocation) })
     }
     function operationCounts(total, processed, failed) {
@@ -922,6 +948,18 @@ ApplicationWindow {
         anchors.margins: Theme.spaceL
         sourceComponent: BlobMembraneFixture {
             shaderPath: typeof hicsBlobShaders !== "undefined" ? hicsBlobShaders : true
+        }
+    }
+    Connections {
+        target: primaryFolder
+        function onLocationChanged() {
+            if (window.tabLocations.length === 0) window.tabLocations = [primaryFolder.location]
+            else if (window.activeTab >= 0 && window.activeTab < window.tabLocations.length
+                && window.tabLocations[window.activeTab] !== primaryFolder.location) {
+                const next = window.tabLocations.slice()
+                next[window.activeTab] = primaryFolder.location
+                window.tabLocations = next
+            }
         }
     }
     FolderModel {
@@ -1616,6 +1654,21 @@ ApplicationWindow {
             directoryModel: window.activeFolder
             returnFocusItem: window.activeFileView
         }
+        TabBar {
+            id: tabBar
+            objectName: "locationTabBar"
+            visible: window.tabLocations.length > 1
+            Layout.fillWidth: true
+            currentIndex: window.activeTab
+            onCurrentIndexChanged: if (currentIndex !== window.activeTab) window.switchTab(currentIndex)
+            Repeater {
+                model: window.tabLocations
+                TabButton {
+                    text: String(modelData).replace(/^file:\/\//, "").split("/").filter(Boolean).slice(-1)[0] || qsTr("Home")
+                    onClicked: window.switchTab(index)
+                }
+            }
+        }
         RowLayout {
             id: panelRow
             Layout.fillWidth: true
@@ -2302,6 +2355,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Shift+V"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && activeFileView.pasteEnabled && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: activeFileView.pasteIntoSelectedFolder() }
     Shortcut { sequence: "Ctrl+Shift+Enter"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: window.splitOpen ? window.openInOtherPane() : registry.dispatch("openNewWindow") }
     Shortcut { sequence: "Shift+F4"; autoRepeat: false; enabled: activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("showTerminal") }
+    Shortcut { sequence: "Ctrl+Enter"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("openNewTab") }
     Shortcut { sequence: "F2"; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount > 0 && !activeFileView.typeAheadComposing; onActivated: registry.dispatch("rename") }
     // Shared by menu/toolbar, keyboard routes and the palette. Keep callbacks late-bound
     // to the current pane, and re-check availability when a command is dispatched.
@@ -2353,6 +2407,7 @@ ApplicationWindow {
             action("openWith", qsTr("Open with…"), "open_in_new", ["Ctrl+Shift+O"], needsSelection, () => activeFileView.contextOpenRequested(activeFileView.currentIndex, true)),
             action("openOtherPane", qsTr("Open in other pane"), "view_column", ["Ctrl+Shift+Enter"], needsSelection, () => window.openInOtherPane()),
             action("openNewWindow", qsTr("Open in new window"), "open_in_new", ["Ctrl+Shift+Enter"], needsSelection, () => window.openInNewWindow()),
+            action("openNewTab", qsTr("Open in new tab"), "add", ["Ctrl+Enter"], needsSelection, () => window.openSelectedInNewTab()),
             action("showTerminal", qsTr("Show in terminal"), "terminal", ["Shift+F4"], "", () => shellBridge.showInTerminal(activeFileView.activeLocation)),
             action("trash", qsTr("Move to Trash"), "delete", ["Delete"], needsSelection, () => activeFileView.requestTrash()),
             action("deletePermanent", qsTr("Delete permanently"), "delete_forever", ["Shift+Delete"], needsSelection, () => activeFileView.permanentDeleteRequested()),
