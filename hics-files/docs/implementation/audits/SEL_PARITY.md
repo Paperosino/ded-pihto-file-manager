@@ -14,7 +14,7 @@ This draft maps routes, not claims. A row is PASS only after real pointer and ke
 | 7 | Select by pattern | menu | Ctrl+Shift+S | registry `pattern` | — |
 | 8 | Clear | background click | Ctrl+Shift+Space | registry `clear` | — |
 | 9 | Open | double click | Enter | registry `open` via FileView activationRequested | — |
-| 10 | Open in new tab | tab bar, middle/Ctrl+click | Ctrl+Enter | location tab bar; FileDelegate gestures; registry `openNewTab`; Ctrl+Enter | — |
+| 10 | Open in new tab | tab bar, middle click | Ctrl+Enter | location tab bar; FileDelegate middle-click gesture; registry `openNewTab`; Ctrl+Enter; Ctrl+click remains add-to-selection | — |
 | 11 | Open in new window | menu | Ctrl+Shift+Enter | registry `openNewWindow`; ShellBridge process + startup URI; split decides pane vs window | — |
 | 12 | Open in other pane | menu/DnD | Ctrl+Shift+Enter | registry `openOtherPane`, split open + secondary navigateTo | — |
 | 13 | Quick view | Space | Space | registry `quickView` via FileView | — |

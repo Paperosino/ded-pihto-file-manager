@@ -1663,7 +1663,9 @@ ApplicationWindow {
             onCurrentIndexChanged: if (currentIndex !== window.activeTab) window.switchTab(currentIndex)
             Repeater {
                 model: window.tabLocations
-                TabButton {
+                delegate: TabButton {
+                    required property var modelData
+                    required property int index
                     text: String(modelData).replace(/^file:\/\//, "").split("/").filter(Boolean).slice(-1)[0] || qsTr("Home")
                     onClicked: window.switchTab(index)
                 }
