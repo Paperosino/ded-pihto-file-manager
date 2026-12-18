@@ -1,0 +1,64 @@
+{
+  "id": "REQ-OPS-021",
+  "schema": 2,
+  "sources": "2bed369cf0c7fa7a794b8eca36159e1906fa086710cd2e63c391ec19806f5d46",
+  "requirement": "0bb9389ec89d46cf2f472d8376911ed66958ecd3f7efdf110a93da25c951f288",
+  "matrix": "c2b433cf1b864e3db4d68ecd2565ef44fb5606baa7cb6df8aba490ecd25a8190",
+  "spec": "54b03ccfc05871dbd3b4f7ce3f7627900ca8aed25b11772dcbd7869b98f23dc6",
+  "status": "PASS",
+  "mode": "development",
+  "base": "b31e3fc59346a81139b77a14aa9c055196c31662",
+  "binary": "6bdbe943a20f01988dcab0cf8fe70ee820d0c12870c0759efde4ffdec2aef070",
+  "cli": "8e06b2f3b41c8ed0c0317bd7001a2e2ad41321d91077c7b48b64778b9c193ae7",
+  "environment": "02352666d2b9ff55086f6d76d95f9d9c1c060acd93d35f1106ada01e99606d1e",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7853a93c0fb975ea042ff29ae8c21a304aed97c05e96b487980faa7dd90740cd"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "6e4ba0a33158f271c29741505a87da3065f61a6f8be41c9eac522ca8b0777a48",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7e216b0fc9e6124553ddf6cea5959fb8f29be00c313912000ad7eb9b0b1347b9",
+      "cacheKey": "ffdfc682b033500e126b490dac99ef90b2cf7c9438636502b02f3e92a87efba7",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1a4c079e50c7b3cd864d484833e1c059fe8d33c76610d33dde2c1cbf194e11b2",
+      "cacheKey": "2dd1db416d98ea133814e56172915685339d87487a7cd7609a2a3b1d1f2cedee",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1be96e47bc6b105f9f33c3ccc4ea158bcfc05d9b6cb4be220589355fd181478f",
+      "cacheKey": "dbc075381a695780105fd4f3084235a030241b93740d144d8a4defb065de49fe",
+      "reused": false
+    },
+    "rust:hics-fm-ops:engine::copy_batch_undo::tests::copy_batch_undo_deletes_only_observed_targets": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "21418632d603f3646280d931d2530595389d462b27f4245fc50d53ed6b19f937",
+      "cacheKey": "d61a2110dbe9d4ff8e3ad8ea6102e5643c9d8d3912ce674a6e2c5ffd5ab73cb6",
+      "reused": true
+    },
+    "rust:hics-fm-qt:copy_job::batch::window::transfer_groups_respect_size_limits_and_reset_after_failure": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4c8d2996f8a349cda6bbac8f06cd23d60dfe9305aa946d6353e0b799d055c5b9",
+      "cacheKey": "e4470ea6daa50ec4ca2e73edd5e6e3598a3e594362bece50cb92c0c3ea66380a",
+      "reused": false
+    }
+  },
+  "frames": {}
+}

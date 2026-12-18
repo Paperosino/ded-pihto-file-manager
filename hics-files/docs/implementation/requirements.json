@@ -12461,18 +12461,21 @@
       "source": "docs/spec/07-file-operations.md",
       "line": 165,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
         "crates/hics-fm-qt/src/copy_batch.rs groups adjacent sibling preflight via VfsBackend::stat_siblings and shared parent fd.",
-        "copy_window.rs sizes metadata groups and bounds destination handle reuse by bytes, latency and errors. copy_batch.rs falls back before mutation for failed metadata observations."
+        "copy_window.rs sizes metadata groups and bounds destination handle reuse by bytes, latency and errors. copy_batch.rs falls back before mutation for failed metadata observations.",
+        "copy_batch::run_batch: stat_siblings/batch_directory/Group; CopyBatch journal record; CopyReportDialog Undo copy; Report aggregate progress"
       ],
       "verification_evidence": [
         "copy_batch.rs groups regular files and shares a filesystem-checked destination descriptor. The shared directory replacement test checks the live parent again before publication.",
         "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
-        "copy_group_tests.rs checks malformed and unsupported responses, source substitution and a 128-file run with one occupied destination."
+        "copy_group_tests.rs checks malformed and unsupported responses, source substitution and a 128-file run with one occupied destination.",
+        "docs/implementation/audits/criteria/REQ-OPS-021.json",
+        "copy_group_tests/copy_window tests; check-test-suite --ci PASS"
       ],
-      "remaining": "Adaptive metadata groups and directory handle reuse do not yet establish grouped data transfer, group progress or a single Undo record."
+      "remaining": ""
     },
     {
       "id": "REQ-OPS-022",
