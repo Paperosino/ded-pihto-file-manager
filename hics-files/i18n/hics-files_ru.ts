@@ -1189,6 +1189,14 @@
             <translation>Удалить безвозвратно</translation>
         </message>
         <message>
+            <source>Batch rename…</source>
+            <translation>Пакетное переименование…</translation>
+        </message>
+        <message>
+            <source>Select at least two items</source>
+            <translation>Выберите хотя бы два элемента</translation>
+        </message>
+        <message>
             <source>Cut</source>
             <comment>verb</comment>
             <translation>Вырезать</translation>

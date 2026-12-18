@@ -1189,6 +1189,14 @@
             <translation>Ĥíĉš Fíĺéš: Đéĺéţé ṕéŕmáńéńţĺý······</translation>
         </message>
         <message>
+            <source>Batch rename…</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓáţĉĥ ŕéńámé…····</translation>
+        </message>
+        <message>
+            <source>Select at least two items</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ áţ ĺéášţ ţŵó íţémš········</translation>
+        </message>
+        <message>
             <source>Cut</source>
             <comment>verb</comment>
             <translation>Ĥíĉš Fíĺéš: Ĉúţ·</translation>

@@ -2270,6 +2270,7 @@ ApplicationWindow {
     }
     Shortcut { sequence: "Ctrl+Z"; autoRepeat: false; enabled: batchRenameModel.canUndo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: batchUndoBar.undo() }
     Shortcut { sequence: "Ctrl+Shift+Z"; autoRepeat: false; enabled: batchRenameModel.canRedo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: batchUndoBar.redo() }
+    Shortcut { sequence: "Ctrl+Shift+R"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount > 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("batchRename") }
     Shortcut { sequence: "F2"; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount > 0 && !activeFileView.typeAheadComposing; onActivated: registry.dispatch("rename") }
     // Shared by menu/toolbar, keyboard routes and the palette. Keep callbacks late-bound
     // to the current pane, and re-check availability when a command is dispatched.
@@ -2322,6 +2323,7 @@ ApplicationWindow {
             action("trash", qsTr("Move to Trash"), "delete", ["Delete"], needsSelection, () => activeFileView.requestTrash()),
             action("deletePermanent", qsTr("Delete permanently"), "delete_forever", ["Shift+Delete"], needsSelection, () => activeFileView.permanentDeleteRequested()),
             action("rename", qsTr("Rename"), "edit", ["F2"], needsSelection, () => activeFileView.beginRename()),
+            action("batchRename", qsTr("Batch rename…"), "edit", ["Ctrl+Shift+R"], needsSelection || (activeFileView.selectionCount > 1 ? "" : qsTr("Select at least two items")), () => activeFileView.beginRename()),
             action("copy", qsTr("Copy"), "content_copy", ["Ctrl+C", "Ctrl+Insert"], needsSelection, () => activeFileView.copySelectedFiles()),
             action("copyTo", qsTr("Copy to…"), "file_copy", [], needsSelection, () => window.showCopyDialog()),
             action("cut", qsTr("Cut", "verb"), "content_cut", ["Ctrl+X"], needsSelection, () => activeFileView.cutSelectedFiles()),

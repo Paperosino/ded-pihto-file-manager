@@ -19,7 +19,7 @@ This draft maps routes, not claims. A row is PASS only after real pointer and ke
 | 12 | Open in other pane | menu/DnD | Ctrl+Shift+Enter (split) | split exists; route unverified | gap |
 | 13 | Quick view | Space | Space | registry `quickView` via FileView | — |
 | 14 | Rename | slow click/F2 | F2 | registry `rename` | — |
-| 15 | Batch rename | menu | Ctrl+Shift+R | FileView beginRename multi | shortcut/registry not located |
+| 15 | Batch rename | menu | Ctrl+Shift+R | registry `batchRename`; Shortcut Ctrl+Shift+R | — |
 | 16 | Trash | menu Delete | Delete | registry `trash` via requestTrash | — |
 | 17 | Delete permanently | menu Shift+Delete | Shift+Delete | registry `deletePermanent` | — |
 | 18 | Copy | menu/Ctrl+C | Ctrl+C | registry `copy` | — |
@@ -40,7 +40,7 @@ This draft maps routes, not claims. A row is PASS only after real pointer and ke
 | 33 | Zoom | Ctrl+wheel | Ctrl+=/Ctrl+-/Ctrl+0 | registry zoom* | — |
 | 34 | Change view | menu/toolbar | Ctrl+1..4 | registry icons/list/columns/tree/gallery | — |
 | 35 | Toggle panel | button | F9/F10 | not located in ActionRegistry | gap/needs shortcut verification |
-| 36 | Switch panel | click | F6 | not located in ActionRegistry | gap/needs shortcut verification |
+| 36 | Switch panel | click | F6 | Shortcut F6 cycleFocus (outside ActionRegistry) | — |
 | 37 | Filter | field | Ctrl+F | registry `filter` | — |
 | 38 | Global search | icon | Ctrl+Shift+F | registry `search` | — |
 | 39 | Command palette | — | Ctrl+Shift+P, Ctrl+K | CommandPalette | — |

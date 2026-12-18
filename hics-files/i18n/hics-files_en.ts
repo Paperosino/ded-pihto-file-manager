@@ -1176,6 +1176,14 @@
             <translation>Delete permanently</translation>
         </message>
         <message>
+            <source>Batch rename…</source>
+            <translation>Batch rename…</translation>
+        </message>
+        <message>
+            <source>Select at least two items</source>
+            <translation>Select at least two items</translation>
+        </message>
+        <message>
             <source>Cut</source>
             <comment>verb</comment>
             <translation>Cut</translation>
