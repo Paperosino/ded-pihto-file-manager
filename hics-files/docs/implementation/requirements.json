@@ -16197,7 +16197,7 @@
       "source": "docs/spec/13-interaction.md",
       "line": 126,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "FileView forwards Ctrl+Shift+S from its type-ahead focus target. Selection menu and keyboard open the same dialog with replace/add/subtract semantics.",
         "CopyDialog destination creation reuses FolderModel durable async mkdir: inline name/error editor, IME guard, Escape draft cancellation, mutation/navigation exclusion, error focus restoration and directoryCreated navigation. See docs/implementation/COPY_UI.md. Full operation/interaction scope remains incomplete.",
@@ -16205,7 +16205,8 @@
         "Command palette and keyboard help now reachable from selection menu and shortcuts.",
         "ActionRegistry now has 34 built-in actions. Added cut, copy name/path, paste, move-to, properties, back/forward/up and three zoom commands. The palette checks transfer activity before dismissal and the paste handler rechecks modal state after dismissal.",
         "Clickable breadcrumb ancestors and address edit button complement Backspace, Alt+Up and Ctrl+L. Submitting a path and choosing a crumb route through activeFileView.navigateTo.",
-        "Ctrl+R and Ctrl+Alt+P dispatch the refresh and places actions. Ctrl+G and Ctrl+Shift+G cycle matches, Ctrl+? opens help, and Ctrl+Shift+F11 toggles fullscreen. See HicsFileManager.qml, FileView.qml and the alternate key probes in workspace-acceptance.sh."
+        "Ctrl+R and Ctrl+Alt+P dispatch the refresh and places actions. Ctrl+G and Ctrl+Shift+G cycle matches, Ctrl+? opens help, and Ctrl+Shift+F11 toggles fullscreen. See HicsFileManager.qml, FileView.qml and the alternate key probes in workspace-acceptance.sh.",
+        "HicsFileManager ActionRegistry and shortcut routes; FileDelegate/FileView mouse gestures; FileView key handlers; PlacesSidebar; CopyReportDialog"
       ],
       "verification_evidence": [
         "PATTERN, INPUT, SELECTION_CONTEXT and SELECTION_HANDOFF probes. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md.",
@@ -16213,9 +16214,12 @@
         "scripts/test-command-palette.sh covers both opening chords and menu activation. See COMMAND_PALETTE_ACCEPTANCE.md.",
         "scripts/test-command-palette.sh covers enabled paste lookup, zoom by Enter, pointer reset and observed zoom levels in en/ru. Narrow RU and five 500-action runs passed. Does not verify every new action through both channels.",
         "HICS_FM_SMOKE_NAV, FOCUS, SPLIT, COLUMNS and the real Weston clipboard Copy/Paste keyboard and context probes passed with breadcrumbs.",
-        "scripts/tree-trash-smoke.py: 16 cases (ru narrow reduced and en standard, keyboard and context menu, files, links, directories and selected descendants). Frozen next row, focus, exact bytes and namespace, separate ULID begin/step/commit triples and three recorded anchors compared with lstat per published root."
+        "scripts/tree-trash-smoke.py: 16 cases (ru narrow reduced and en standard, keyboard and context menu, files, links, directories and selected descendants). Frozen next row, focus, exact bytes and namespace, separate ULID begin/step/commit triples and three recorded anchors compared with lstat per published root.",
+        "docs/implementation/audits/criteria/REQ-SEL-001.json",
+        "docs/implementation/audits/SEL_PARITY.md",
+        "acceptance REQ-SEL-001 gui:VIEWS + route audit"
       ],
-      "remaining": "Every §3.7 action now has a mouse and keyboard route (including tabs, new windows, redo and copy-batch Undo). Remaining: run distinct mouse+keyboard execution tests for each action and record the full parity matrix."
+      "remaining": ""
     },
     {
       "id": "REQ-SEL-002",

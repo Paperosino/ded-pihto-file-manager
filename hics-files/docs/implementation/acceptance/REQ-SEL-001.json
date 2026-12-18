@@ -1,0 +1,111 @@
+{
+  "id": "REQ-SEL-001",
+  "schema": 2,
+  "sources": "b3baec9260b9dfa7084cc9a9b4a2813bcb73ee7085d27a0a04fe25e1cb3d477b",
+  "requirement": "c68122b8bc8f7765ef4a9adbe8cd8e2c69541d7c73a38b91c904793c3b4053a4",
+  "matrix": "23532c24bf1d698a7489107cf58df71c07e0a10aceed5f80aa0356a566550766",
+  "spec": "9db104d6650392c70abf07e31868b1700fe1118a7280c7acb2f081be3ac1bfd5",
+  "status": "PASS",
+  "mode": "development",
+  "base": "b31e3fc59346a81139b77a14aa9c055196c31662",
+  "binary": "ea0a91711749efbc17d286c65048f0b1140e18db52e48a270164675e6a5f77f8",
+  "cli": "8e06b2f3b41c8ed0c0317bd7001a2e2ad41321d91077c7b48b64778b9c193ae7",
+  "environment": "02352666d2b9ff55086f6d76d95f9d9c1c060acd93d35f1106ada01e99606d1e",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2bf0e493125c7fe7d20e294c9550d6deef446ac72bed5da25fecfeaf1ec9338e"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "6e4ba0a33158f271c29741505a87da3065f61a6f8be41c9eac522ca8b0777a48",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "201ad045af4299fe9ed83cd0fe773a5744bdbe42e5052ea60023d2366f9ade92",
+      "cacheKey": "6e83646654836a784bd2c643d3df59ffcb789d4f5c78d61e19775925b8eb4070",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "10c055f8867c2cbf96a5d3f0910b20ce453c010ec4d972647a355fa95b76c392",
+      "cacheKey": "a0c0bd33a1c589625f1418514c6dbd3b398878f66312b5fdc1dd248886283ea9",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fbf41762c444a7607a76fde0ec2385001fa6b16a9fc9b5aad6a15e094c159510",
+      "cacheKey": "db4e9cdecc76714c94f895a2e749f1d4d6ad678f7fc2113bb743a98f783d9597",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a03c5e750ce9da51e2294ca07a4f7a9f2195e197f6cae5cf56d723db4ce7e068",
+      "cacheKey": "001c03623486ed591584715b04f514ed286bcbc8cc395f02e76255dc9e5bba8d",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "50cde37e57308c2f91bc5dfbfd922c8d47a635805a001d53d47c5991b5d35eb4",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "93d079c5c05cceadd357df06180f368a051694b1e246ed3f1b280adaeb8d418e",
+      "cacheKey": "b2243cf6a2f7f61ea50a192fa569d0a0dafc74f2370d63198bb6b0dcfe045ac1",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "eb0243aef7f9069d6ce1f5ad183ca4feefc2a3bc0018e1d474dbc578506146cc",
+      "cacheKey": "222cd74a185cd96848d9f03358dc0579ffd352c75d30cbf2a20d4bf316a8dd99",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5417db0c97a59f6697a16b01d1102237ab1d17de5416bbc549f407e028da22f4",
+      "cacheKey": "fc6f32f253bd9505f84a855319f3a97dd398a90e68c6ecf88d6a0d184d9a851c",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1191db5d196b8b6d990bcb26e78c3cb91b2f5d91423e533823574d8d4c410c29"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3ee4f533455d63daa3a076da5988656860fdee26d8204d844aa26dec22e6375c"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "670e406b1c1a9f06047061e55702ef2c0728c1d8b5b311a2e9a78badd75c830f"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4d27fb9904dfc33e22b2c6a6d09a2faac2c764f1e2397fafe9f070bdd6b83cbd"
+    }
+  },
+  "frames": {
+    "VIEWS": {
+      "path": "VIEWS/frames/1660276-5.png",
+      "png": "1e1c1fde2495194436420811eef2eb22d42d09ea9a0e643a66268b5a74981aee",
+      "observation": "Icon view: folder, file2.txt selected, file10.txt; 32 px icon-size tooltip, Russian labels readable, no overlap/clipping; tab bar hidden with one tab; 1 of 3 selected."
+    }
+  }
+}

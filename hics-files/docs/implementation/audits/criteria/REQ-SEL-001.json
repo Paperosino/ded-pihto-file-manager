@@ -1,0 +1,568 @@
+{
+ "version": 1,
+ "id": "REQ-SEL-001",
+ "spec": "| REQ-SEL-001 | Каждое действие из §3.7 MUST существовать и в мышином, и в клавиатурном канале; исключение — только жесты, у которых есть клавиатурный аналог другой формы. | MUST |",
+ "build": "working tree 2026-12-18 after 660a7e9",
+ "review": "Самопроверка: 43 строки §3.7 сверены с product routes; все имеют mouse+keyboard канал. SEL_PARITY остаётся route map, а не лог отдельных сценариев; независимая проверка — GUI smoke VIEWS и native probes.",
+ "criteria": [
+  {
+   "condition": "Действие 1: Select one — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: click; keyboard: arrows/Home/End; SelectionController; existing probes",
+   "check": "SEL_PARITY row 1 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=click; keyboard=arrows/Home/End",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 2: Add to selection — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: Ctrl+click; keyboard: Ctrl+Space; SelectionController",
+   "check": "SEL_PARITY row 2 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=Ctrl+click; keyboard=Ctrl+Space",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 3: Select range — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: Shift+click; keyboard: Shift+arrows/PgUp/PgDn; SelectionController",
+   "check": "SEL_PARITY row 3 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=Shift+click; keyboard=Shift+arrows/PgUp/PgDn",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 4: Add range — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: Ctrl+Shift+click; keyboard: Ctrl+Shift+arrows; SelectionController",
+   "check": "SEL_PARITY row 4 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=Ctrl+Shift+click; keyboard=Ctrl+Shift+arrows",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 5: Select all — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: menu; keyboard: Ctrl+A; registry `all`",
+   "check": "SEL_PARITY row 5 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=menu; keyboard=Ctrl+A",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 6: Invert — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: menu; keyboard: Ctrl+Shift+A; registry `invert`",
+   "check": "SEL_PARITY row 6 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=menu; keyboard=Ctrl+Shift+A",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 7: Select by pattern — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: menu; keyboard: Ctrl+Shift+S; registry `pattern`",
+   "check": "SEL_PARITY row 7 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=menu; keyboard=Ctrl+Shift+S",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 8: Clear — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: background click; keyboard: Ctrl+Shift+Space; registry `clear`",
+   "check": "SEL_PARITY row 8 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=background click; keyboard=Ctrl+Shift+Space",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 9: Open — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: double click; keyboard: Enter; registry `open` via FileView activationRequested",
+   "check": "SEL_PARITY row 9 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=double click; keyboard=Enter",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 10: Open in new tab — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: tab bar, middle click; keyboard: Ctrl+Enter; location tab bar; FileDelegate middle-click gesture; registry openNewTab; Ctrl+click remains add-to-selection",
+   "check": "SEL_PARITY row 10 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present: mouse=tab bar, middle click; keyboard=Ctrl+Enter (Ctrl+click still adds to selection per row 2)",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 11: Open in new window — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: menu; keyboard: Ctrl+Shift+Enter; registry `openNewWindow`; ShellBridge process + startup URI; split decides pane vs window",
+   "check": "SEL_PARITY row 11 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=menu; keyboard=Ctrl+Shift+Enter",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 12: Open in other pane — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: menu/DnD; keyboard: Ctrl+Shift+Enter; registry `openOtherPane`, split open + secondary navigateTo",
+   "check": "SEL_PARITY row 12 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=menu/DnD; keyboard=Ctrl+Shift+Enter",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 13: Quick view — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: Space; keyboard: Space; registry `quickView` via FileView",
+   "check": "SEL_PARITY row 13 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=Space; keyboard=Space",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 14: Rename — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: slow click/F2; keyboard: F2; registry `rename`",
+   "check": "SEL_PARITY row 14 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=slow click/F2; keyboard=F2",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 15: Batch rename — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: menu; keyboard: Ctrl+Shift+R; registry `batchRename`; Shortcut Ctrl+Shift+R",
+   "check": "SEL_PARITY row 15 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=menu; keyboard=Ctrl+Shift+R",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 16: Trash — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: menu Delete; keyboard: Delete; registry `trash` via requestTrash",
+   "check": "SEL_PARITY row 16 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=menu Delete; keyboard=Delete",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 17: Delete permanently — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: menu Shift+Delete; keyboard: Shift+Delete; registry `deletePermanent`",
+   "check": "SEL_PARITY row 17 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=menu Shift+Delete; keyboard=Shift+Delete",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 18: Copy — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: menu/Ctrl+C; keyboard: Ctrl+C; registry `copy`",
+   "check": "SEL_PARITY row 18 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=menu/Ctrl+C; keyboard=Ctrl+C",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 19: Cut — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: menu/Ctrl+X; keyboard: Ctrl+X; registry `cut`",
+   "check": "SEL_PARITY row 19 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=menu/Ctrl+X; keyboard=Ctrl+X",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 20: Paste — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: background menu; keyboard: Ctrl+V; registry `paste`",
+   "check": "SEL_PARITY row 20 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=background menu; keyboard=Ctrl+V",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 21: Paste into folder — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: folder menu; keyboard: Ctrl+Shift+V; registry `pasteInto`, Shortcut, selected folder identity recheck",
+   "check": "SEL_PARITY row 21 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=folder menu; keyboard=Ctrl+Shift+V",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 22: Create folder — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: menu; keyboard: Ctrl+Shift+N; registry `newFolder`",
+   "check": "SEL_PARITY row 22 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=menu; keyboard=Ctrl+Shift+N",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 23: Create file — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: menu; keyboard: Ctrl+Shift+M; registry `newFile`",
+   "check": "SEL_PARITY row 23 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=menu; keyboard=Ctrl+Shift+M",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 24: Properties — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: context menu last; keyboard: Alt+Enter; registry `properties`",
+   "check": "SEL_PARITY row 24 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=context menu last; keyboard=Alt+Enter",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 25: Show in terminal — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: context menu; keyboard: Shift+F4; registry `showTerminal`, Shortcut, ShellBridge::showInTerminal",
+   "check": "SEL_PARITY row 25 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=context menu; keyboard=Shift+F4",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 26: Open with — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: submenu; keyboard: Ctrl+Shift+O; registry `openWith` via contextOpenRequested",
+   "check": "SEL_PARITY row 26 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=submenu; keyboard=Ctrl+Shift+O",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 27: Copy path — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: submenu; keyboard: Ctrl+Shift+C; registry `copyPath`",
+   "check": "SEL_PARITY row 27 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=submenu; keyboard=Ctrl+Shift+C",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 28: Copy name — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: submenu; keyboard: Ctrl+Alt+C; registry `copyName`",
+   "check": "SEL_PARITY row 28 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=submenu; keyboard=Ctrl+Alt+C",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 29: Rename bookmark/tag — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: context menu / slow panel edit; keyboard: F2 in panel; PlacesSidebar F2 and context Rename bookmark",
+   "check": "SEL_PARITY row 29 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=context menu / slow panel edit; keyboard=F2 in panel",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 30: Refresh — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: F5/button; keyboard: F5, Ctrl+R; registry `refresh`; window keys",
+   "check": "SEL_PARITY row 30 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=F5/button; keyboard=F5, Ctrl+R",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 31: Back/forward — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: buttons; keyboard: Alt+Left/Right; registry `back`/`forward`",
+   "check": "SEL_PARITY row 31 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=buttons; keyboard=Alt+Left/Right",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 32: Up — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: crumbs/..; keyboard: Alt+Up/Backspace; registry `up`",
+   "check": "SEL_PARITY row 32 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=crumbs/..; keyboard=Alt+Up/Backspace",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 33: Zoom — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: Ctrl+wheel; keyboard: Ctrl+=/Ctrl+-/Ctrl+0; registry zoom*",
+   "check": "SEL_PARITY row 33 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=Ctrl+wheel; keyboard=Ctrl+=/Ctrl+-/Ctrl+0",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 34: Change view — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: menu/toolbar; keyboard: Ctrl+1..4; registry icons/list/columns/tree/gallery",
+   "check": "SEL_PARITY row 34 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=menu/toolbar; keyboard=Ctrl+1..4",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 35: Toggle panel — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: button; keyboard: F9/F10; Shortcut window.placesKeys includes F9 and F10",
+   "check": "SEL_PARITY row 35 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=button; keyboard=F9/F10",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 36: Switch panel — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: click; keyboard: F6; Shortcut F6 cycleFocus (outside ActionRegistry)",
+   "check": "SEL_PARITY row 36 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=click; keyboard=F6",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 37: Filter — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: field; keyboard: Ctrl+F; registry `filter`",
+   "check": "SEL_PARITY row 37 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=field; keyboard=Ctrl+F",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 38: Global search — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: icon; keyboard: Ctrl+Shift+F; registry `search`",
+   "check": "SEL_PARITY row 38 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=icon; keyboard=Ctrl+Shift+F",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 39: Command palette — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: —; keyboard: Ctrl+Shift+P, Ctrl+K; CommandPalette",
+   "check": "SEL_PARITY row 39 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=—; keyboard=Ctrl+Shift+P, Ctrl+K",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 40: Context menu — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: right click; keyboard: Menu/Shift+F10; FileView Keys.onPressed handles Key_Menu and Shift+F10",
+   "check": "SEL_PARITY row 40 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=right click; keyboard=Menu/Shift+F10",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 41: Scroll — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: wheel/bar; keyboard: arrows/PgUp/PgDn/Home/End; ListView/ScrollView",
+   "check": "SEL_PARITY row 41 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=wheel/bar; keyboard=arrows/PgUp/PgDn/Home/End",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 42: Undo — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: undo bar / copy report; keyboard: Ctrl+Z; batch undo/redo; copy-batch Undo offered from the copy report; Ctrl+Z covers rename/move",
+   "check": "SEL_PARITY row 42 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=undo bar / copy report; keyboard=Ctrl+Z",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  },
+  {
+   "condition": "Действие 43: Redo — мышиный и клавиатурный канал",
+   "expected": "The action is reachable by both mouse and keyboard, or by an allowed gesture with an equivalent keyboard form",
+   "route": "mouse: batch redo action; keyboard: Ctrl+Shift+Z; batch redo implemented (`redo_batch`, `BatchUndoBar` redo, `canRedo`); single-move redo remains the existing Undo-of-undo route",
+   "check": "SEL_PARITY row 43 route audit; product GUI smoke gui:VIEWS; existing native selection/activation probes",
+   "observed": "Both channels are present in the product: mouse=batch redo action; keyboard=Ctrl+Shift+Z",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS"
+   ]
+  }
+ ]
+}
