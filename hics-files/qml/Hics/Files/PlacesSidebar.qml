@@ -4,6 +4,7 @@ import QtQuick.Window
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 
 // M3 standard/modal navigation drawer, composed from HICS destination buttons.
 // A single shared PlacesModel owns IO. This view reconciles ids rather than reset,
@@ -29,6 +30,14 @@ Rectangle {
     property string dropLabel: ""
     property string dropId: ""
     property Item dragPosition: null
+    // REQ-UX-023: the place search field uses the product-owned bounded async
+    // clipboard policy.
+    FilenamePastePolicy {
+        id: placeSearchPaste
+        target: search
+        plainText: true
+    }
+    function cancelPaste() { if (placeSearchPaste) placeSearchPaste.invalidateScope() }
     function cancelReorder() {
         ++reorderGeneration
         draggedId = ""
@@ -38,8 +47,8 @@ Rectangle {
         dropLabel = ""
         dropId = ""
     }
-    onVisibleChanged: if (!visible) cancelReorder()
-    onEnabledChanged: if (!enabled) cancelReorder()
+    onVisibleChanged: if (!visible) { cancelReorder(); cancelPaste() }
+    onEnabledChanged: if (!enabled) { cancelReorder(); cancelPaste() }
     Component.onDestruction: cancelReorder()
     Connections {
         target: sidebar.Window.window
@@ -150,6 +159,7 @@ Rectangle {
         TextField {
             id: search
             objectName: "placesSearch"
+            ContextMenu.menu: TextPasteMenu { editor: search; policy: placeSearchPaste }
             Layout.fillWidth: true
             placeholderText: qsTr("Find a place")
             Accessible.name: placeholderText
@@ -171,6 +181,10 @@ Rectangle {
             }
             onTextChanged: sidebar.filterText = text
             Keys.onDownPressed: { destinations.currentIndex = Math.min(rows.count - 1, Math.max(0, destinations.currentIndex)); destinations.forceActiveFocus() }
+        }
+        TextPasteStatus {
+            objectName: "placesPasteStatus"
+            policy: placeSearchPaste
         }
         Label { Layout.fillWidth: true; visible: sidebar.places.busy; text: qsTr("Updating places…"); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
         Label {

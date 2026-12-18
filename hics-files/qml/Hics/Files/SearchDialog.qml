@@ -75,9 +75,10 @@ Dialog {
         reveal(view, hit)
     }
     onOpened: { input.forceActiveFocus(); input.selectAll(); if (recentMode) search.recent(); else restart() }
-    onAboutToHide: { debounce.stop(); search.cancel() }
+    onAboutToHide: { debounce.stop(); search.cancel(); searchPaste.invalidateScope() }
     Component.onCompleted: search.idle()
     onClosed: {
+        searchPaste.invalidateScope()
         if (owner && owner.visible) owner.forceActiveFocus()
         search.idle()
     }
@@ -119,6 +120,7 @@ Dialog {
         TextField {
             id: input
             objectName: "searchQuery"
+            ContextMenu.menu: TextPasteMenu { editor: input; policy: searchPaste }
             Layout.fillWidth: true
             implicitHeight: Theme.rowHeights[4]
             leftPadding: Theme.padXL
@@ -141,6 +143,10 @@ Dialog {
             onInputMethodComposingChanged: dialog.restart()
             onAccepted: dialog.recentMode ? dialog.pick(results.model[0]) : dialog.submit()
             Keys.onDownPressed: if (results.count) { results.currentIndex = 0; results.forceActiveFocus() }
+        }
+        TextPasteStatus {
+            objectName: "searchPasteStatus"
+            policy: searchPaste
         }
         Flow {
             visible: !dialog.recentMode

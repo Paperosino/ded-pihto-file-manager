@@ -81,10 +81,12 @@ Item {
         // Escape clears only this owner's filter, without touching its selection.
         const focusItem = returnFocusItem
         visibleBar = false
+        filterPaste.invalidateScope()
         clear()
         needle.deselect()
         if (focusItem) focusItem.forceActiveFocus()
     }
+    onVisibleChanged: if (!visible && filterPaste) filterPaste.invalidateScope()
     function applyNow() {
         debounce.stop()
         if (!editedOwner || loadingState) return
@@ -156,6 +158,7 @@ Item {
             TextInput {
                 id: needle
                 objectName: "filterNeedle"
+                ContextMenu.menu: TextPasteMenu { editor: needle; policy: filterPaste }
                 anchors.fill: parent
                 anchors.leftMargin: Theme.spaceS
                 anchors.rightMargin: Theme.spaceS
@@ -310,6 +313,13 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: needle.focusError()
             }
+        }
+        TextPasteStatus {
+            objectName: "filterPasteStatus"
+            policy: filterPaste
+            Layout.maximumWidth: bar.width / 3
+            Layout.fillWidth: false
+            font.pixelSize: Theme.fontSmall
         }
     }
     Timer {

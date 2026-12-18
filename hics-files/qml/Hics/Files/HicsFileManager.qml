@@ -85,6 +85,7 @@ ApplicationWindow {
         closePolicy: narrowPlacesSidebar.reorderActive ? Popup.NoAutoClose
             : Popup.CloseOnEscape | Popup.CloseOnPressOutside
         onOpened: narrowPlacesSidebar.focusSidebar()
+        onAboutToHide: narrowPlacesSidebar.cancelPaste()
         background: Rectangle { color: Theme.surfaceContainerLow; radius: Theme.radiusLarge }
         enter: Transition { NumberAnimation { property: "position"; from: 0; to: 1; duration: Motion.inspectorDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.inspectorCurve } }
         exit: Transition { NumberAnimation { property: "position"; to: 0; duration: Motion.inspectorDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.inspectorCurve } }
@@ -814,6 +815,7 @@ ApplicationWindow {
         address.selectAll()
     }
     function cancelAddressEdit() {
+        addressPaste.invalidateScope()
         address.text = Qt.binding(() => folder.location)
         activeFileView.forceActiveFocus(Qt.ShortcutFocusReason)
     }
@@ -1025,6 +1027,7 @@ ApplicationWindow {
                     TextField {
                         id: address
                         objectName: "addressField"
+                        ContextMenu.menu: TextPasteMenu { editor: address; policy: addressPaste }
                         // REQ-I18N-026: a path keeps its left-to-right segment order even in
                         // a mirrored layout, and its text is isolated so a right-to-left
                         // segment cannot reorder the whole string.
@@ -1038,6 +1041,7 @@ ApplicationWindow {
                         // the crumb state; left clicks stay on the overlay MouseArea.
                         activeFocusOnPress: true
                         text: folder.location
+                        onActiveFocusChanged: if (!activeFocus && addressPaste) addressPaste.invalidateScope()
                         color: Theme.mOnSurface
                         selectionColor: Theme.primaryContainer
                         selectedTextColor: Theme.mOnPrimaryContainer
@@ -1643,6 +1647,10 @@ ApplicationWindow {
             Accessible.role: Accessible.AlertMessage
             Accessible.name: text
         }
+        TextPasteStatus {
+            objectName: "addressPasteStatus"
+            policy: addressPaste
+        }
         Label {
             objectName: "restoredFolderNotice"
             Layout.fillWidth: true
@@ -2184,8 +2192,17 @@ ApplicationWindow {
         property int action: 0
         property int failure: 0
         property bool pending: false
+        // REQ-UX-023: the "Select by pattern" field uses the product-owned
+        // bounded async clipboard policy.
+        FilenamePastePolicy {
+            id: patternPaste
+            target: patternText
+            plainText: true
+            blocked: patternDialog.pending
+        }
         function begin() {
             if (visible || window.anyModalOpen) return
+            patternPaste.invalidateScope()
             source = window.activeFileView.activeDirectoryModel
             tree = window.activeFileView.treeActive
             failure = 0
@@ -2204,7 +2221,9 @@ ApplicationWindow {
             source.selectPattern(patternText.text, action, tree)
         }
         onOpened: { patternText.forceActiveFocus(); patternText.selectAll() }
+        onAboutToHide: patternPaste.invalidateScope()
         onClosed: {
+            patternPaste.invalidateScope()
             if (source) source.cancelPattern()
             source = null
             pending = false
@@ -2237,6 +2256,7 @@ ApplicationWindow {
             TextField {
                 id: patternText
                 objectName: "selectionPattern"
+                ContextMenu.menu: TextPasteMenu { editor: patternText; policy: patternPaste }
                 Layout.fillWidth: true
                 Accessible.name: qsTr("File name pattern")
                 Accessible.description: patternNote.text
@@ -2256,6 +2276,10 @@ ApplicationWindow {
                 }
                 onTextEdited: patternDialog.failure = 0
                 onAccepted: patternDialog.submit()
+            }
+            TextPasteStatus {
+                objectName: "patternPasteStatus"
+                policy: patternPaste
             }
             Label {
                 id: patternNote

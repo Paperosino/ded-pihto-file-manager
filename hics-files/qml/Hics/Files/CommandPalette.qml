@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 
 Dialog {
     id: popup
@@ -13,6 +14,13 @@ Dialog {
     property var recent: []
     property string pending: ""
     property bool helpMode: false
+    // REQ-UX-023: command query uses the product-owned bounded async clipboard
+    // policy; plain-text mode preserves literal pasted text.
+    FilenamePastePolicy {
+        id: queryPaste
+        target: query
+        plainText: true
+    }
     signal running(string code, string text)
     parent: Overlay.overlay
     anchors.centerIn: parent
@@ -87,7 +95,9 @@ Dialog {
         list.currentIndex = matches.length ? 0 : -1
         query.forceActiveFocus()
     }
+    onAboutToHide: queryPaste.invalidateScope()
     onClosed: {
+        queryPaste.invalidateScope()
         const code = pending
         pending = ""
         if (!code && previous && previous.visible) previous.forceActiveFocus()
@@ -106,6 +116,7 @@ Dialog {
             TextField {
                 id: query
                 objectName: "commandQuery"
+                ContextMenu.menu: TextPasteMenu { editor: query; policy: queryPaste }
                 Layout.fillWidth: true
                 Layout.preferredHeight: 48
                 leftPadding: Theme.spaceL
@@ -138,6 +149,10 @@ Dialog {
                 }
             }
             ToolbarButton { text: qsTr("Close"); symbol: "close"; compact: true; onClicked: popup.close() }
+        }
+        TextPasteStatus {
+            objectName: "commandPasteStatus"
+            policy: queryPaste
         }
         Label {
             visible: !popup.matches.length

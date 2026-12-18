@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 Dialog {
     id: dialog
     objectName: "batchRenameDialog"
@@ -13,6 +14,8 @@ Dialog {
     readonly property var presets: JSON.parse(hicsPreferences.renamePresetsJson)
     property var sourceOwner: null
     readonly property bool composing: pattern.inputMethodComposing || find.inputMethodComposing || replacement.inputMethodComposing
+    readonly property bool pasteBusy: (presetName ? presetName.pasteBusy : false) || (pattern ? pattern.pasteBusy : false) || (find ? find.pasteBusy : false) || (replacement ? replacement.pasteBusy : false)
+    readonly property bool pasteFailed: (presetName ? presetName.pasteFailed : false) || (pattern ? pattern.pasteFailed : false) || (find ? find.pasteFailed : false) || (replacement ? replacement.pasteFailed : false)
     readonly property var report: renameModel.previewJson.length ? JSON.parse(renameModel.previewJson) : ({})
     readonly property var rows: report.rows || []
     readonly property bool canSubmit: !initializing && !composing && !renameModel.busy && renameModel.canApply
@@ -49,11 +52,22 @@ Dialog {
     }
     component Field: TextField {
         id: field
+        readonly property bool pasteBusy: fieldPaste ? fieldPaste.busy : false
+        readonly property bool pasteFailed: fieldPaste ? fieldPaste.readError.length > 0 || fieldPaste.pasteRejected : false
+        function cancelPaste() { if (fieldPaste) fieldPaste.invalidateScope() }
         leftPadding: Theme.padM
         rightPadding: Theme.padM
         color: Theme.onSurface
         placeholderTextColor: Theme.onSurfaceVariant
         background: FieldSurface { owner: field }
+        // REQ-UX-023: every batch-rename text field (preset name, pattern,
+        // find and replacement) uses the bounded async clipboard policy.
+        FilenamePastePolicy {
+            id: fieldPaste
+            target: field
+            plainText: true
+        }
+        ContextMenu.menu: TextPasteMenu { editor: field; policy: fieldPaste }
     }
     component Choice: ComboBox {
         id: choice
@@ -266,7 +280,11 @@ Dialog {
         updatePreview()
     }
     onOpened: pattern.forceActiveFocus()
-    onClosed: { if (!renameModel.busy) renameModel.reset(); sourceOwner = null }
+    onAboutToHide: { presetName.cancelPaste(); pattern.cancelPaste(); find.cancelPaste(); replacement.cancelPaste() }
+    onClosed: {
+        presetName.cancelPaste(); pattern.cancelPaste(); find.cancelPaste(); replacement.cancelPaste()
+        if (!renameModel.busy) renameModel.reset(); sourceOwner = null
+    }
     onComposingChanged: updatePreview()
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outlineVariant }
     header: Label { text: dialog.title; font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.mOnSurface; padding: Theme.padXL; wrapMode: Text.Wrap }
@@ -302,10 +320,11 @@ Dialog {
                     Choice { id: scope; objectName: "batchRenameScope"; Layout.fillWidth: true; model: [qsTr("Name"), qsTr("Extension"), qsTr("Name and extension")]; onActivated: dialog.updatePreview() }
                 }
                 Label { visible: mode.currentIndex === 0; text: qsTr("Pattern"); color: Theme.mOnSurfaceVariant }
-                Field { id: pattern; objectName: "batchRenamePattern"; Layout.fillWidth: true; visible: mode.currentIndex === 0; text: "{name}-#"; selectByMouse: true; Accessible.name: qsTr("Pattern"); onTextChanged: dialog.updatePreview() }
+                Field { id: pattern; objectName: "batchRenamePattern"; Layout.fillWidth: true; visible: mode.currentIndex === 0; text: "{name}-#"; selectByMouse: true; Accessible.name: qsTr("Pattern"); onVisibleChanged: if (!visible) cancelPaste(); onTextChanged: dialog.updatePreview() }
                 Label { visible: mode.currentIndex === 0; Layout.fillWidth: true; text: qsTr("Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {n:03} for 001 and {name:1-3} or {ext:1-3} for the first three characters. Use {{ and }} for braces."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
                 GridLayout {
                     visible: mode.currentIndex === 1
+                    onVisibleChanged: if (!visible) { if (find) find.cancelPaste(); if (replacement) replacement.cancelPaste() }
                     Layout.fillWidth: true
                     columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
                     Label { text: qsTr("Find"); color: Theme.mOnSurfaceVariant }
@@ -341,6 +360,11 @@ Dialog {
                     Choice { id: conflicts; objectName: "batchRenameConflicts"; Layout.fillWidth: true; model: [qsTr("Block application"), qsTr("Add a suffix"), qsTr("Exclude conflicting items")]; onActivated: dialog.updatePreview() }
                 }
             }
+        }
+        TextPasteStatus {
+            objectName: "batchRenamePasteStatus"
+            busy: dialog.pasteBusy
+            failed: dialog.pasteFailed
         }
         Label { Layout.fillWidth: true; text:
             //: %Ln counts all rename candidates, %1 unchanged names and %2 conflicts.

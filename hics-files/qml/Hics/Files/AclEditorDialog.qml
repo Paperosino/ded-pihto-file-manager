@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 
 /// Structured POSIX ACL editor. It sends entries to PropertiesModel, never xattr bytes.
 Dialog {
@@ -27,6 +28,14 @@ Dialog {
     readonly property bool hasNamed: entries.some(entry => entry.tag === 2 || entry.tag === 8)
     readonly property bool canApply: valid(entries) && !applying && !metadata.aclSaving
     readonly property bool showingDefault: isDefault
+    // REQ-UX-023: the numeric user/group ID field uses the product-owned bounded
+    // async clipboard policy.
+    FilenamePastePolicy {
+        id: newIdPaste
+        target: newIdField
+        plainText: true
+        blocked: editor.applying || metadata.aclSaving
+    }
 
     objectName: "aclEditorDialog"
     parent: Overlay.overlay
@@ -64,7 +73,9 @@ Dialog {
         }
         closeButton.forceActiveFocus()
     }
+    onAboutToHide: newIdPaste.invalidateScope()
     onClosed: {
+        newIdPaste.invalidateScope()
         applying = false
         confirmRemove = false
         if (hostDialog) {
@@ -531,6 +542,7 @@ Dialog {
             }
             TextField {
                 id: newIdField
+                ContextMenu.menu: TextPasteMenu { editor: newIdField; policy: newIdPaste }
                 Layout.preferredWidth: 120
                 implicitHeight: Theme.rowHeights[3]
                 objectName: "aclNewId"
@@ -555,6 +567,10 @@ Dialog {
                     radius: Theme.radiusSmall
                 }
             }
+        }
+        TextPasteStatus {
+            objectName: "aclPasteStatus"
+            policy: newIdPaste
         }
         Flow {
             Layout.fillWidth: true

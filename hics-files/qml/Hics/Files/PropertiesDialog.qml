@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+import Hics.Native
 
 Dialog {
     id: dialog
@@ -38,11 +39,20 @@ Dialog {
     property bool showRegions: false
     property bool showNameBytes: false
     property bool usageRevealPending: false
+    // REQ-UX-023: the single-line octal mode field uses the product-owned
+    // bounded async clipboard policy.
+    FilenamePastePolicy {
+        id: octalPaste
+        target: octalField
+        plainText: true
+        blocked: metadata.saving
+    }
 
     function showFor(uri, name) {
         showRegions = false;
         showNameBytes = false;
         usageRevealPending = false;
+        octalPaste.invalidateScope();
         octalField.clear();
         timeSection.expanded = true;
         securitySection.expanded = true;
@@ -402,6 +412,7 @@ Dialog {
                         id: permissionsEditor
 
                         Layout.fillWidth: true
+                        onVisibleChanged: if (!visible && octalPaste) octalPaste.invalidateScope()
                         objectName: "permissionsEditor"
                         spacing: Theme.small
                         visible: metadata.modeEditable
@@ -558,8 +569,9 @@ Dialog {
                             Layout.fillWidth: true
                             spacing: Theme.small
 
-                            TextArea {
+                            TextField {
                                 id: octalField
+                                ContextMenu.menu: TextPasteMenu { editor: octalField; policy: octalPaste }
 
                                 Accessible.name: qsTr("Octal mode")
                                 Layout.fillWidth: true
@@ -574,7 +586,7 @@ Dialog {
                                 selectByMouse: true
                                 selectedTextColor: Theme.onSurface
                                 selectionColor: Theme.primaryContainer
-                                textFormat: TextEdit.PlainText
+                                verticalAlignment: TextInput.AlignVCenter
 
                                 background: Rectangle {
                                     border.color: Theme.primary
@@ -618,6 +630,10 @@ Dialog {
                             textFormat: Text.PlainText
                             visible: metadata.modeError.length > 0
                             wrapMode: Text.Wrap
+                        }
+                        TextPasteStatus {
+                            objectName: "octalPasteStatus"
+                            policy: octalPaste
                         }
                     }
                     // REQ-META-047: a symbolic link has no permissions of its own. On Linux `chmod`
@@ -1012,7 +1028,9 @@ Dialog {
         text: qsTr("Properties")
     }
 
+    onAboutToHide: octalPaste.invalidateScope()
     onClosed: {
+        octalPaste.invalidateScope();
         aclEditor.close();
         metadata.cancel();
         if (returnFocusItem)
