@@ -2,6 +2,17 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026
+
+Последний проверенный срез — `236aa0f8a2ac88bb457a8e5aa01c92a3735f22d8` (волна `stream-wayland-04`). Реестр: 1878 записей, 1163 `met`, 0 `partial`, 715 `unassessed` (61.9%). Блок из 9 partial закрыт; журнал — [sessions/20261218T114245Z.md](sessions/20261218T114245Z.md).
+
+- `REQ-OPS-020` `met`: верхнеуровневый архивный поток ≤1 MiB без snapshot-decode, declared/verified evidence, staged-only публикация, Begin `archive_declared`/Commit `archive_verified`, legacy journal, typed `Unsupported` для вложенных/не-local направлений; 30 rust probes, протокол `docs/implementation/acceptance/REQ-OPS-020.json`. Остаточная граница: только top-level archive→local; ESTALE→`Uncertain`.
+- `REQ-UX-023` `met`: все редактируемые поля на bounded async policy, plain-text без синхронного foreign read, `TextPasteMenu`/`TextPasteStatus`, octal `TextField`; `script:wayland` (X11/no-session refusal, labwc, Weston actual app, nested Hyprland Clipboard+PRIMARY, filename route), протокол `docs/implementation/acceptance/REQ-UX-023.json`. Остаточная граница: private Qt v2 runtime, stock Qt 6.9 явно unsupported, упаковка открыта; проверены labwc/Weston/Hyprland.
+- Tooling: worktree/state на `/home/paperos/Prog`, verify TMPDIR `/var/tmp/dpfm/tmp`, evidence под `/var/tmp/dpfm`; hook linked worktree fix; `copy.batch` учитывается отдельно; search view-state reset; pointer harness stubs; `script:wayland` в acceptance_contract/probes. Уроки — `ENGINEERING_LESSONS.md`.
+- Проверки: strict Clippy, workspace 1173 passed/4 baseline skips, team verify `/var/tmp/dpfm/evidence-6n1rvcl8`, acceptance `/var/tmp/dpfm/accept-ops020-ux023-2` (PASS, 11 кадров просмотрены), audit `audit-stream-wayland-04` pass на `236aa0f`.
+
+Следующее безопасное действие — выбрать крупный связный блок `unassessed` (25–35 требований) по `NEXT_WORK.md`, начать новый журнал через `scripts/agent_work.py start` и вести через HICS Team с acceptance для каждого `met`. Не смешивать с уже закрытым блоком.
+
 ## Активный проход, 18 декабря 2026
 
 Идёт следующий блок из 9 partial; журнал — [sessions/20261218T114245Z.md](sessions/20261218T114245Z.md). Предыдущие 20 требований `b4a811b` закрыты (15 свежих протоколов, 5 старых через решение пользователя). Закрыто `REQ-OPS-041`: backend/engine/UI purge, реальный GUI review→purge для файла, пустого каталога и каталога с hardlink-группой на btrfs → ext4/fuse2fs; попутно исправлены ENODATA/trivial ACL при копировании каталогов. Реестр: 1878 записей, 1156 `met`, 7 `partial`, 715 `unassessed` (61.6%). Закрыт `REQ-OPS-004`: реальный timing-стенд отмены (9 checkpoints, blocking pause, pre/post publication, source-change error), оба теста <1 c; acceptance-протокол создан. После изменения copy.rs прежние протоколы снова stale — нужен финальный batch-перепрогон.

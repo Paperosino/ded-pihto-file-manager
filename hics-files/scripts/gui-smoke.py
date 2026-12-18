@@ -1352,7 +1352,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             expected = 500 * 3
         assert len(records) == expected, (len(records), expected)
         if environment.get("HICS_FM_SMOKE_COPY_JOB") == "1":
-            expected_batches = 1 + int(environment.get("HICS_FM_SMOKE_COPY_RENAME") == "1")
+            # Long background copy probes exercise pause/cancel/progress without a
+            # single batch Undo record; their exact 500 per-file commits are checked above.
+            expected_batches = 0 if long_copy else 1 + int(environment.get("HICS_FM_SMOKE_COPY_RENAME") == "1")
             fixture_check(len(batch_records), '==', expected_batches, invariant="copy.batch count")
         else:
             fixture_check(not batch_records, invariant="copy batch without a copy job")

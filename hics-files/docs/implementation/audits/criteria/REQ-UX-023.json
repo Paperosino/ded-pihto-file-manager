@@ -1,0 +1,80 @@
+{
+ "version": 1,
+ "id": "REQ-UX-023",
+ "spec": "| REQ-UX-023 | Приложение MUST работать на Wayland (Hyprland и любой совместимый композитор) без функциональных потерь; X11 MUST NOT поддерживаться (см. [18](18-system-integration.md)). | MUST |",
+ "build": "236aa0f8a2ac88bb457a8e5aa01c92a3735f22d8 (stream-wayland-04; independent audit report /var/tmp/dpfm/lead-waves/stream-wayland-01/audit-report-236aa0f.md; team verify /var/tmp/dpfm/evidence-6n1rvcl8; product delta base 4f4df2a..22e9a12)",
+ "review": "Independent audit audit-stream-wayland-04 re-read collected candidate 236aa0f and returned VERDICT pass for REQ-UX-023; QA ran native labwc, Weston and nested Hyprland checks with a real stock-Qt peer and the validated private Qt Wayland runtime, the actual app foreign paste/filename routes, and all 11 visual cases. Residual deployment scope is recorded in remaining: the product requires the private Qt v2 Wayland runtime for foreign clipboard receive (stock Qt 6.9 rejects with an explicit unsupported error), and only labwc, Weston and Hyprland are verified; universal compositor compatibility is not claimed.",
+ "criteria": [
+  {
+   "condition": "Только Wayland; X11 и сессия без Wayland отклоняются",
+   "expected": "Приложение отказывается запускаться с xcb QPA или X11-only сессией и работает в Wayland-сессии.",
+   "route": "crates/hics-fm-app/src/main.rs:127-137; crates/hics-fm-qt/cpp/application.cpp:373-387; scripts/test-wayland.py x11/no-session refusal.",
+   "check": "Run scripts/test-wayland.py (X11/no-session refusal steps) and script:wayland acceptance.",
+   "observed": "PASS: X11 QPA exits nonzero with 'X11 platform is not supported'/'requires Wayland'; a session with only DISPLAY exits nonzero with 'Wayland session required'; actual app runs under Weston and Hyprland in later steps.",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": [
+    "script:wayland"
+   ]
+  },
+  {
+   "condition": "Редактируемые поля используют асинхронный буферный маршрут без синхронного чтения чужих данных в GUI-потоке",
+   "expected": "Все редактируемые QML-поля имеют FilenamePastePolicy(plainText: true), TextPasteMenu и TextPasteStatus; plainText copy/cut/paste не падает на штатный Qt clipboard-путь; загрузка чужого payload идёт через bounded worker/pipe, а не в GUI-потоке; readOnly/disabled/composing/visibility/focus/lifetime проверяются; busy/error строки переведены.",
+   "route": "crates/hics-fm-qt/cpp/filename_paste_policy.{cpp,h} (plainText branch 252-266, guards 123-130/240-248/322-403, readError/pasteRejected clearing 165-189/224-232/400-402); filename_clipboard_reader.cpp 85-185; shared TextPasteMenu.qml/TextPasteStatus.qml; all listed dialog QML fields incl. PropertiesDialog octalField TextField.",
+   "check": "scripts/test-wayland.py native labwc/Weston/Hyprland Clipboard+PRIMARY gates and actual app foreign paste/filename routes; static check-test-suite contracts, fields/hierarchy/motion/contrast/translations stages; visual review of updated dialogs.",
+   "observed": "PASS: labwc and nested Hyprland policy gates paste exact text for Clipboard and PRIMARY with a stock-Qt peer; Weston actual app foreign Copy keyboard and Cut context paste raw URI with committed journal; app filename paste route passes precommit/journal checks; static fields/hierarchy/motion/contrast/translations and 11 visual frames pass.",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": [
+    "script:wayland",
+    "gui:PROPERTIES",
+    "gui:SEARCH",
+    "gui:STORAGE",
+    "gui:ACL",
+    "gui:BATCH",
+    "motion",
+    "contrast"
+   ]
+  },
+  {
+   "condition": "Работа на Wayland без функциональных потерь на проверенных совместимых композиторах",
+   "expected": "Собственный Wayland-транспорт и внешняя вставка/перенос файлов работают на labwc, Weston и Hyprland через валидированный приватный Qt runtime и независимый stock-Qt peer; X11 API не используется.",
+   "route": "tooling/filename-paste-policy native probe; scripts/native-filename-clipboard-smoke.py; scripts/gui-foreign-paste-smoke.py; scripts/test-wayland.py; tooling/qt-wayland-runtime validated manifest api=hics_wayland_clipboard_receive_v2.",
+   "check": "scripts/test-wayland.py --binary <app> --output <fresh> (X11 refusal, labwc Clipboard+PRIMARY policy, Weston actual app copy/cut foreign paste, offscreen filename paste, nested Hyprland Clipboard+PRIMARY).",
+   "observed": "PASS: real logs/result.json show labwc policy clipboard and primary completed exact; Weston keyboard Copy and context Cut committed target bytes/identity with stock peer; filename paste route passes three scenarios; nested Hyprland (outer headless labwc gles2, inner Hyprland) completed both Clipboard and PRIMARY exact with real pointer/focus; result.json records tools/runtime sha256 and all markers.",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": [
+    "script:wayland",
+    "gui:PROPERTIES",
+    "gui:SEARCH"
+   ]
+  },
+  {
+   "condition": "Визуальная целостность и адаптивность Material 3 Expressive после изменения полей",
+   "expected": "Обновлённые поля/меню/статусы не обрезаются, не перекрываются и остаются читаемыми в обычной и узкой раскладке; диалоги и панели сохраняют стиль и переводы.",
+   "route": "qml/Hics/Files/* updated dialogs; scripts/visual/run.py cases VIEWS PROPERTIES SEARCH MOVE PLACES STORAGE REPORT ACL DEFAULT BATCH NARROW; visual audit/product policies.",
+   "check": "scripts/visual/run.py all 11 cases, visual/audit.py and visual/product.py in development mode; manual review of selected PNGs.",
+   "observed": "PASS: all 11 cases exit 0 and pass visual audit/product; selected frames show Material-style dialogs with permissions octal TextField, search/places/storage/report/ACL/batch fields, move toast and narrow 640x480 empty state without clipping or overflow; translations and motion checks pass.",
+   "reason": "",
+   "verdict": "PASS",
+   "basis": "",
+   "probes": [
+    "gui:VIEWS",
+    "gui:PROPERTIES",
+    "gui:SEARCH",
+    "gui:MOVE",
+    "gui:PLACES",
+    "gui:STORAGE",
+    "gui:REPORT",
+    "gui:ACL",
+    "gui:DEFAULT",
+    "gui:BATCH",
+    "gui:NARROW"
+   ]
+  }
+ ]
+}

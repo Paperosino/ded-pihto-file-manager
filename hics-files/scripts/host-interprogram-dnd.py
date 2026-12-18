@@ -32,7 +32,10 @@ def eval_lua(text):
                    stderr=subprocess.DEVNULL, check=False)
 
 def active_workspace():
-    return json.loads(hypr('activeworkspace', '-j'))['id']
+    workspace = json.loads(hypr('activeworkspace', '-j'))
+    # Special/fullscreen placeholder workspaces may report id null; Hyprland's
+    # focus selector accepts the unique workspace name as a fallback.
+    return workspace.get('id', workspace.get('name'))
 
 old_ws = active_workspace()
 env = dict(PATH='/usr/bin:/bin', LANG='C.UTF-8', HOME=str(home),

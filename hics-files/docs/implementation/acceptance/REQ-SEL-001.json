@@ -1,111 +1,111 @@
 {
   "id": "REQ-SEL-001",
   "schema": 2,
-  "sources": "b3baec9260b9dfa7084cc9a9b4a2813bcb73ee7085d27a0a04fe25e1cb3d477b",
+  "sources": "75d5c83864354d3fcb8102de51ef55a2276f31abad239c108678226628eebb7f",
   "requirement": "c68122b8bc8f7765ef4a9adbe8cd8e2c69541d7c73a38b91c904793c3b4053a4",
   "matrix": "23532c24bf1d698a7489107cf58df71c07e0a10aceed5f80aa0356a566550766",
   "spec": "9db104d6650392c70abf07e31868b1700fe1118a7280c7acb2f081be3ac1bfd5",
   "status": "PASS",
   "mode": "development",
   "base": "b31e3fc59346a81139b77a14aa9c055196c31662",
-  "binary": "ea0a91711749efbc17d286c65048f0b1140e18db52e48a270164675e6a5f77f8",
-  "cli": "8e06b2f3b41c8ed0c0317bd7001a2e2ad41321d91077c7b48b64778b9c193ae7",
-  "environment": "02352666d2b9ff55086f6d76d95f9d9c1c060acd93d35f1106ada01e99606d1e",
+  "binary": "96de20cea14f9c572b01f4dd9cc76a1fe76f25e221007ae827f0f672321a4ac0",
+  "cli": "c6b9ef0250ba9f56f3e52844daad01fc25626e70b181de2266bcd6e6dcea213c",
+  "environment": "98d46472f832290d8ebbef9309e5676c3e13ccc8b779583805c087b06145cbba",
   "steps": {
     "requirements": {
       "exit": 0,
       "status": "PASS",
-      "log": "2bf0e493125c7fe7d20e294c9550d6deef446ac72bed5da25fecfeaf1ec9338e"
+      "log": "afd4e197c0776bccd5be0fe0051fe43ecc2cf7c83ad81acccf68541881501f9c"
     },
     "format": {
       "exit": 0,
       "status": "PASS",
       "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "cacheKey": "6e4ba0a33158f271c29741505a87da3065f61a6f8be41c9eac522ca8b0777a48",
+      "cacheKey": "47d39db793f07ac407981304ab7fa2ed881f100983db4cd5ac74e6bf1ce58445",
       "reused": true
     },
     "clippy": {
       "exit": 0,
       "status": "PASS",
-      "log": "201ad045af4299fe9ed83cd0fe773a5744bdbe42e5052ea60023d2366f9ade92",
-      "cacheKey": "6e83646654836a784bd2c643d3df59ffcb789d4f5c78d61e19775925b8eb4070",
+      "log": "da29653893913cdfce49214135bf446c10663687da35827c93c5a3c15631afe4",
+      "cacheKey": "ff938e07aa6e91e08dd5209c866b7bdbd4924e9aeaa5c4824aa98e48b04ee514",
       "reused": false
     },
     "workspace": {
       "exit": 0,
       "status": "PASS",
-      "log": "10c055f8867c2cbf96a5d3f0910b20ce453c010ec4d972647a355fa95b76c392",
-      "cacheKey": "a0c0bd33a1c589625f1418514c6dbd3b398878f66312b5fdc1dd248886283ea9",
+      "log": "95cecd68a16e22ce01e3a50f730f965ba173181d466d82ba10462aac78b2d5ca",
+      "cacheKey": "e2199818aae3b4ece562f0e26e6217477f58f3c6eba6e29b410fe2817f21057e",
       "reused": false
     },
     "build": {
       "exit": 0,
       "status": "PASS",
-      "log": "fbf41762c444a7607a76fde0ec2385001fa6b16a9fc9b5aad6a15e094c159510",
-      "cacheKey": "db4e9cdecc76714c94f895a2e749f1d4d6ad678f7fc2113bb743a98f783d9597",
+      "log": "198a0aa5c08dac7253889a9f96aa697a1db61af9a5c5ca641aec7323406858d6",
+      "cacheKey": "be06d7e2a8060c7df95a340d54029c29460b7f27f21f5045e5b4e67a7fca2e00",
       "reused": false
     },
     "fields": {
       "exit": 0,
       "status": "PASS",
-      "log": "a03c5e750ce9da51e2294ca07a4f7a9f2195e197f6cae5cf56d723db4ce7e068",
-      "cacheKey": "001c03623486ed591584715b04f514ed286bcbc8cc395f02e76255dc9e5bba8d",
+      "log": "97b10c971874932f1c89319e6e00977b4d5133103eb1cc39d953e3ecd737ea15",
+      "cacheKey": "acf71f10e5edb6ba32b0e4c61a7eff7a69cace4d3b31b92dfebc50c17359dba9",
       "reused": false
     },
     "hierarchy": {
       "exit": 0,
       "status": "PASS",
       "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
-      "cacheKey": "50cde37e57308c2f91bc5dfbfd922c8d47a635805a001d53d47c5991b5d35eb4",
+      "cacheKey": "c10caa16566c25e30fa9fbe3a7e224b005ec5fa8999fe6e25fd3560d504f3e1d",
       "reused": false
     },
     "contrast": {
       "exit": 0,
       "status": "PASS",
       "log": "93d079c5c05cceadd357df06180f368a051694b1e246ed3f1b280adaeb8d418e",
-      "cacheKey": "b2243cf6a2f7f61ea50a192fa569d0a0dafc74f2370d63198bb6b0dcfe045ac1",
+      "cacheKey": "67daa2350e2a75622f1378c7eaf472553bd1b91094ed327e3a04b8c319e3675f",
       "reused": false
     },
     "motion": {
       "exit": 0,
       "status": "PASS",
-      "log": "eb0243aef7f9069d6ce1f5ad183ca4feefc2a3bc0018e1d474dbc578506146cc",
-      "cacheKey": "222cd74a185cd96848d9f03358dc0579ffd352c75d30cbf2a20d4bf316a8dd99",
+      "log": "1397a6e14e0a63d08b5841aa59da44dfc341cd5d6b8b1f375a3f7bb0315a7c26",
+      "cacheKey": "fc6f416e86cd921e2a9bd560d2c2cd38565ffb6606f034821253d2d2a53ce42e",
       "reused": false
     },
     "translations": {
       "exit": 0,
       "status": "PASS",
       "log": "5417db0c97a59f6697a16b01d1102237ab1d17de5416bbc549f407e028da22f4",
-      "cacheKey": "fc6f32f253bd9505f84a855319f3a97dd398a90e68c6ecf88d6a0d184d9a851c",
+      "cacheKey": "2ea654bfadefd5c9d53ded8d3c7efb48ba272abc76847d03e4481a9fa1df5fa4",
       "reused": false
     },
     "capture": {
       "exit": 0,
       "status": "PASS",
-      "log": "1191db5d196b8b6d990bcb26e78c3cb91b2f5d91423e533823574d8d4c410c29"
+      "log": "9e44e0fb4db1863c8335b47fe9dab2af31b82bc838e1dd4d75772fe142a53c43"
     },
     "audit": {
       "exit": 0,
       "status": "PASS",
-      "log": "3ee4f533455d63daa3a076da5988656860fdee26d8204d844aa26dec22e6375c"
+      "log": "e1e74d49d7c82bbfefe1312867ef94fb96e407ef1a243e0a1bc9e31dc2d5ee77"
     },
     "product": {
       "exit": 0,
       "status": "PASS",
-      "log": "670e406b1c1a9f06047061e55702ef2c0728c1d8b5b311a2e9a78badd75c830f"
+      "log": "7f7ad41ef52174d01b6df4c2fbcb4876edef8aa836d623263cc9a24b20acab7c"
     },
     "frames": {
       "exit": 0,
       "status": "PASS",
-      "log": "4d27fb9904dfc33e22b2c6a6d09a2faac2c764f1e2397fafe9f070bdd6b83cbd"
+      "log": "1864292abfa672f0cfa857793b1d31b0400de0ea386148a8e3f262463fd5a09d"
     }
   },
   "frames": {
     "VIEWS": {
-      "path": "VIEWS/frames/1660276-5.png",
-      "png": "1e1c1fde2495194436420811eef2eb22d42d09ea9a0e643a66268b5a74981aee",
-      "observation": "Icon view: folder, file2.txt selected, file10.txt; 32 px icon-size tooltip, Russian labels readable, no overlap/clipping; tab bar hidden with one tab; 1 of 3 selected."
+      "path": "VIEWS/frames/2292662-5.png",
+      "png": "d8456a4aae91ea8f0e07436af6502aadc1741a60894af3a35b9347a51446f497",
+      "observation": "Icon grid shows folder, selected file2.txt and file10.txt with path bar, sidebar and selection counter; M3 tokens and labels intact without clipping."
     }
   }
 }

@@ -30,7 +30,7 @@ class Oracles(unittest.TestCase):
         self.assertEqual(net.hits(trace),["sendmmsg","sendto","write"])
 
     def test_zero_exit_cannot_replace_observations(self):
-        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","unknown"):
+        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","unknown"):
             with self.subTest(stage=stage),self.assertRaises(ValueError):
                 cli.audit_script("script:"+stage,"PASS")
         lines=["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX"]+[
@@ -39,6 +39,17 @@ class Oracles(unittest.TestCase):
         for line in lines:
             with self.assertRaises(ValueError):
                 cli.audit_script("script:ux009-network","\n".join(x for x in lines if x!=line))
+        wayland=["PASS wayland x11-refused","PASS wayland no-session-refused",
+                 "PASS wayland labwc policy clipboard+primary",
+                 "PASS wayland weston app foreign paste keyboard copy",
+                 "PASS wayland weston app foreign paste context cut",
+                 "PASS wayland app filename paste route",
+                 "PASS wayland hyprland policy clipboard+primary",
+                 "PASS wayland acceptance complete"]
+        cli.audit_script("script:wayland","\n".join(wayland))
+        for line in wayland:
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:wayland","\n".join(x for x in wayland if x!=line))
 
     def test_timing_boundary(self):
         def measure(count,gap):
@@ -51,7 +62,8 @@ class Oracles(unittest.TestCase):
     def test_mandatory_probe_cannot_be_substituted(self):
         matrix={"criteria":[dict(probes=["contrast"],verdict="PASS")]}
         for key,probe in (("REQ-UX-009","ux009-network"),("REQ-OPS-133","progress"),
-                          ("REQ-OPS-134","long-cancel"),("REQ-OPS-147","interprogram")):
+                          ("REQ-OPS-134","long-cancel"),("REQ-OPS-147","interprogram"),
+                          ("REQ-UX-023","wayland")):
             self.assertIn("script:"+probe,rules.plan(key,matrix,[])["stages"])
 
     def test_auto_checkpoints_are_per_id(self):

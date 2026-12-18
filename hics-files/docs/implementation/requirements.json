@@ -12440,21 +12440,19 @@
       "source": "docs/spec/07-file-operations.md",
       "line": 164,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "crates/hics-fm-backend-local/src/copy.rs + hics-fm-vfs/src/copy.rs: explicit single regular-file copy, O_TMPFILE/linkat no-clobber publication, reflink/CFR/sendfile/buffer chain, sparse extents, selected mode/times, strict durability result boundary. See docs/implementation/COPY.md.",
-        "OperationEngine Mutation::CopyFile now records durable begin(kind copy, source/target/observation, explicit CopyPolicy), step and commit(logical bytes). Pinned source expected-identity check and actual published FD identity receipt guard against namespace substitution; post-publication errors remain Uncertain, no false Abort. No user copy/paste UI yet; see COPY.md.",
-        "docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
-        "backend-archive extract.rs streams outer Store members with sendfile and decodes Deflate into unpublished files. Local batch strategy remains separate."
+        "crates/hics-fm-vfs/src/copy.rs: borrowed-future StreamRead/StreamCursor/StreamEvidence, declared ArchiveSourceIdentity (Option member_crc32), VerifiedSourceIdentity::confirms, StreamCrcPolicy; top-level archive stream identity.",
+        "crates/hics-fm-backend-archive/src/{backend.rs,stream.rs,lib.rs,address.rs,index.rs,tar_index.rs}: open_stream_source builds a forward-only indexed reader without snapshot decode; bounded 1 MiB reads, 256 KiB compressed input, 16 GiB member/1000:1/1 MiB limits; pinned fd+pathname revalidation; finish-only evidence; corrupt/CRC/size/deflate-end checks; nested chains typed Unsupported.",
+        "crates/hics-fm-backend-local/src/copy_stream.rs: staged-only StreamDestination consuming <=1 MiB chunks, Direct mode refused before target creation, finish+confirms before set_len/metadata/publication, CopyMethod::ArchiveStream receipt.",
+        "crates/hics-fm-ops/src/engine.rs, engine/providers.rs, journal.rs, journal/validation.rs: Begin archive_declared, Commit archive_verified+copy_method only after matching verified evidence, legacy archive_source compatibility, typed Unsupported for non-local/archive destinations; independent tests archive_stream.rs/archive_stream_journal.rs/journal tests.",
+        "docs/implementation/audits/criteria/REQ-OPS-020.json; docs/implementation/acceptance/REQ-OPS-020.json."
       ],
       "verification_evidence": [
-        "Copy commits persist the last transfer method. Btrfs and guest ext4 journal checks, NFS sendfile in both directions and bounded sparse streaming are covered in COPY_MODE_ACCEPTANCE.md.",
-        "87 workspace tests PASS; real-file copy integrations and deterministic cancellation/source-target-parent substitution tests; explicit sendfile/buffer tests. No hardware cancellation/performance/power-loss acceptance.",
-        "95 workspace tests PASS; copy engine tests cover policy/bytes, source/target substitution, hardlink refusal, Published EINVAL uncertainty, Drop terminal, cancel/preconditions/capacity, journal validation. GUI copy-review fixture plus 12 normal/narrow probes PASS; pending/corrupt bytes preserved. No copy/paste UI or native SLA acceptance.",
-        "copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
-        "scripts/test-archive-sshfs.sh strace and scripts/test-archive-sequential.py byte checks."
+        "Independent audit audit-stream-wayland-04 VERDICT pass for candidate 236aa0f (report /var/tmp/dpfm/lead-waves/stream-wayland-01/audit-report-236aa0f.md); team verify /var/tmp/dpfm/evidence-6n1rvcl8 passed strict Clippy, 1173-test suite (4 baseline skips), build, acceptance verify and 11 visual cases.",
+        "Unified acceptance protocol docs/implementation/acceptance/REQ-OPS-020.json and matrix docs/implementation/audits/criteria/REQ-OPS-020.json: 30 exact rust probes cover local strategy fallback, bounded stream limits, >64 MiB stored TAR/deflated ZIP copies, declared/verified journal records, legacy journal opening, finish-only evidence, corrupt/truncated/CRC/path-replacement/cancellation negatives, typed Unsupported directions, and engine routing."
       ],
-      "remaining": "Archive VFS streaming: read-only archive location through a cross-backend VFS->VFS 1 MiB stream; §5.4 is local-only and not required for archive."
+      "remaining": ""
     },
     {
       "id": "REQ-OPS-021",
@@ -22815,15 +22813,17 @@
       "source": "docs/spec/00-vision.md",
       "line": 201,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "docs/implementation/NATIVE_CLIPBOARD.md: Wayland backend implemented, universal compositor compatibility NOT achieved; second read-only data_device fails to receive on stock Weston 15.0.1."
+        "crates/hics-fm-qt/cpp/filename_paste_policy.{cpp,h}, filename_clipboard_reader.{cpp,h}, filename_clipboard_stream.cpp: plainText policy for all editable QML fields, bounded async worker/pipe clipboard receive, no synchronous foreign payload read on GUI thread, effective visibility/focus/lifetime/readOnly/composing guards, readError/pasteRejected feedback, FilenamePastePolicy routing for both filename and plain text.",
+        "qml/Hics/Files/TextPasteMenu.qml, TextPasteStatus.qml and all updated dialogs/views (AclEditorDialog, BatchRenameDialog, BookmarkEditor, CommandPalette, CopyDialog, CopyReportDialog, FilterBar, HicsFileManager, MoveDialog, PlacesSidebar, PropertiesDialog, SearchDialog, StorageDialog): policy+menu+status wiring, existing translations, PropertiesDialog octalField as single-line TextField.",
+        "crates/hics-fm-app/src/main.rs:127-137 and crates/hics-fm-qt/cpp/application.cpp:373-387: Wayland-only startup and X11 refusal; docs/implementation/NATIVE_CLIPBOARD.md; docs/implementation/audits/criteria/REQ-UX-023.json; docs/implementation/acceptance/REQ-UX-023.json."
       ],
       "verification_evidence": [
-        "Private Weston on Qt 6.12.1 now passes native peer ownership and four foreign file paste runs with matching runtime v2. Earlier EOF results are historical. See COPY_MODE_ACCEPTANCE.md.",
-        "scripts/native-clipboard-smoke.py: real Qt Wayland pending Copy/read gate FAIL on isolated Weston 15.0.1 (EOF streams); offscreen GUI acceptance is insufficient for this requirement."
+        "Independent audit audit-stream-wayland-04 VERDICT pass for candidate 236aa0f (report /var/tmp/dpfm/lead-waves/stream-wayland-01/audit-report-236aa0f.md); team verify 11 visual cases, static fields/hierarchy/motion/translations/contrast passed.",
+        "scripts/test-wayland.py through acceptance probe script:wayland: X11 and no-session refusal; labwc policy Clipboard+PRIMARY; Weston actual app foreign Copy keyboard and Cut context paste; offscreen actual app filename paste; nested Hyprland policy Clipboard+PRIMARY with stock-Qt peer and validated runtime api=hics_wayland_clipboard_receive_v2. See docs/implementation/acceptance/REQ-UX-023.json and docs/implementation/audits/criteria/REQ-UX-023.json."
       ],
-      "remaining": "Stock Qt still refuses foreign receive without the private extension. General Wayland, primary selection and Hyprland parity remain unverified on this version."
+      "remaining": ""
     },
     {
       "id": "REQ-UX-024",

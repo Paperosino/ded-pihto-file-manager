@@ -125,6 +125,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-OPS-134": ("script:long-pause","script:long-cancel"),
         "REQ-OPS-147": ("script:interprogram",),
         "REQ-META-101": ("script:interprogram",),
+        "REQ-UX-023": ("script:wayland",),
     }.get(key,()))
     if key in OWNER:
         cases.add("OWNER")

@@ -133,6 +133,68 @@ def main():
         if not QResource.registerResource(binary):
             raise RuntimeError("cannot register resources")
         engine = QQmlApplicationEngine()
+        # The product registers Hics.Native and Hics.Blobs from C++ in the real
+        # application. This isolated PySide6 dialog-geometry probe has no Rust/Qt
+        # plugin, so provide minimal QML stand-ins for the native types pulled in by
+        # the shared paste components; the real components are exercised by the
+        # full product visual cases and the native script:wayland acceptance.
+        stub = Path(tmp) / "qml"
+        (stub / "Hics/Native").mkdir(parents=True)
+        (stub / "Hics/Blobs").mkdir(parents=True)
+        (stub / "Hics/Native/qmldir").write_text(
+            "module Hics.Native\n"
+            "MenuControl 1.0 MenuControl.qml\n"
+            "FilenamePastePolicy 1.0 FilenamePastePolicy.qml\n")
+        (stub / "Hics/Native/MenuControl.qml").write_text(
+            "import QtQuick\n"
+            "import QtQuick.Controls\n"
+            "Menu {\n"
+            "    readonly property string searchText: \"\"\n"
+            "    property Item exitFocusTarget: null\n"
+            "}\n")
+        (stub / "Hics/Native/FilenamePastePolicy.qml").write_text(
+            "import QtQuick\n"
+            "QtObject {\n"
+            "    property var target: null\n"
+            "    property bool plainText: false\n"
+            "    property bool blocked: false\n"
+            "    property bool busy: false\n"
+            "    property string readError: \"\"\n"
+            "    property bool pasteRejected: false\n"
+            "    function invalidateScope() {}\n"
+            "    function copy() {}\n"
+            "    function cut() {}\n"
+            "    function paste() {}\n"
+            "}\n")
+        (stub / "Hics/Blobs/qmldir").write_text(
+            "module Hics.Blobs\n"
+            "BlobGroup 1.0 BlobGroup.qml\n"
+            "BlobShape 1.0 BlobShape.qml\n"
+            "BlobInvertedRect 1.0 BlobInvertedRect.qml\n")
+        (stub / "Hics/Blobs/BlobGroup.qml").write_text(
+            "import QtQuick\n"
+            "Item {\n"
+            "    property real smoothing: 0\n"
+            "    property color color: \"transparent\"\n"
+            "    property bool cornerFill: false\n"
+            "    property color shadowColor: \"transparent\"\n"
+            "    property real shadowSize: 0\n"
+            "    property real shadowOffset: 0\n"
+            "    readonly property int activeShapeCount: 0\n"
+            "}\n")
+        (stub / "Hics/Blobs/BlobShape.qml").write_text(
+            "import QtQuick\n"
+            "Item {\n"
+            "    property var group: null\n"
+            "    property real radius: 0\n"
+            "}\n")
+        (stub / "Hics/Blobs/BlobInvertedRect.qml").write_text(
+            "import QtQuick\n"
+            "Item {\n"
+            "    property var group: null\n"
+            "    property real radius: 0\n"
+            "}\n")
+        engine.addImportPath(str(stub))
         engine.addImportPath(str(ROOT / "qml"))
         fixture = [dict(tag=t, id=65534 if t == 2 else None,
                         name="nobody" if t == 2 else "", permissions=4)

@@ -65,6 +65,15 @@ def audit_script(stage,text):
         require(all(re.search("^PASS: long copy "+phase+" .+$",text,re.M) for phase in ("paused at","resumed after","finished")), "missing pause or resume proof")
     elif stage=="script:long-cancel":
         exact_lines(text,["PASS: long real copy paused at half, held 2000 ms, resumed, cancelled twice; partial target"])
+    elif stage=="script:wayland":
+        exact_lines(text,["PASS wayland x11-refused",
+                          "PASS wayland no-session-refused",
+                          "PASS wayland labwc policy clipboard+primary",
+                          "PASS wayland weston app foreign paste keyboard copy",
+                          "PASS wayland weston app foreign paste context cut",
+                          "PASS wayland app filename paste route",
+                          "PASS wayland hyprland policy clipboard+primary",
+                          "PASS wayland acceptance complete"])
     else:
         raise ValueError(f"no evidence contract for {stage}")
 
@@ -131,6 +140,7 @@ def commands(out,binary,cases,selected,base):
         "script:long-pause":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-pause.png","--mode","pause"],
         "script:long-cancel":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-cancel.png","--mode","cancel"],
         "script:progress":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"progress.png","--mode","progress"],
+        "script:wayland":PY+["scripts/test-wayland.py","--binary",binary,"--output",out/"wayland"],
         "fields":PY+["scripts/visual/fields.py"],
         "hierarchy":PY+["scripts/visual/hierarchy.py"],
         "motion":PY+["scripts/check-motion.py"],
