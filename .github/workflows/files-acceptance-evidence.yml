@@ -15,11 +15,13 @@ on:
   pull_request:
     paths:
       - 'hics-files/**'
+      - 'scripts/*team.py'
       - '.github/workflows/files-acceptance-evidence.yml'
   push:
     branches: [main]
     paths:
       - 'hics-files/**'
+      - 'scripts/*team.py'
       - '.github/workflows/files-acceptance-evidence.yml'
 permissions:
   contents: read
@@ -50,6 +52,11 @@ jobs:
           git config --local core.hooksPath hics-files/.githooks
           echo "ci: verify clean checkout" > "$RUNNER_TEMP/commit-title"
           git hook run commit-msg -- "$RUNNER_TEMP/commit-title"
+      - name: Validate four-role DSH contract and isolated Git integration
+        run: |
+          set -euo pipefail
+          python3 -B ../scripts/agent_team.py plan docs/implementation/team.example.json
+          python3 -B ../scripts/test-agent-team.py
       - run: python3 -B scripts/test-agent-work.py
       - run: python3 -B scripts/test-work-guard.py
       - run: python3 -B scripts/test-oracles.py
