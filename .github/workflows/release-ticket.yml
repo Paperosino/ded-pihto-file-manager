@@ -10,7 +10,26 @@ permissions:
   contents: read
   issues: read
 jobs:
+  trusted-ref:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require trusted default branch before release acceptance
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: test "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH"
+  visual-components:
+    needs: trusted-ref
+    uses: ./.github/workflows/files-acceptance-evidence.yml
+    with:
+      visual_mode: release
+  visual-product:
+    needs: [trusted-ref, visual-components]
+    uses: ./.github/workflows/workspace-acceptance.yml
+    with:
+      visual_only: true
+      visual_mode: release
   verify:
+    needs: [visual-components, visual-product]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

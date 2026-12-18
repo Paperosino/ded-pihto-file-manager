@@ -1,5 +1,17 @@
 name: HICS Files acceptance evidence
 on:
+  workflow_call:
+    inputs:
+      visual_mode:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      visual_mode:
+        description: Режим визуальной приёмки
+        type: choice
+        default: development
+        options: [development, review, release]
   pull_request:
     paths:
       - 'hics-files/**'
@@ -11,8 +23,13 @@ on:
       - '.github/workflows/files-acceptance-evidence.yml'
 permissions:
   contents: read
+env:
+  HICS_VISUAL_MODE: ${{ inputs.visual_mode || 'development' }}
+  HICS_VISUAL_LOCK: ${{ inputs.visual_mode || 'development' }}
+  HICS_VISUAL_STABLE: ${{ vars.HICS_VISUAL_STABLE }}
 jobs:
   evidence:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     defaults:
@@ -25,6 +42,15 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - run: python3 -B scripts/test-agent-work.py
+      - run: python3 -B scripts/test-work-guard.py
+      - run: python3 -B scripts/test-oracles.py
+      - name: Exercise local TCP, UDP and UNIX controls
+        run: |
+          if ! command -v strace >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y strace
+          fi
+          python3 -B scripts/network_oracle.py
       - run: python3 -B scripts/check-requirements.py
       - name: Validate new claims against the actual change range
         env:
@@ -36,4 +62,107 @@ jobs:
             exit 1
           fi
           base=$(git merge-base "$BEFORE" HEAD)
-          python3 -B scripts/agent_work.py check --base "$base"
+          python3 -B scripts/agent_work.py audit-history --base "$base"
+          python3 -B scripts/acceptance.py --plan --fresh --base "$base"
+          python3 -B scripts/acceptance.py --verify --base "$base"
+  dialog-visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {locale: ru, width: 1100, height: 760}
+          - {locale: ru, width: 640, height: 480}
+          - {locale: en, width: 1100, height: 760}
+          - {locale: qps-ploc, width: 1100, height: 760}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=':all:' PySide6-Essentials==6.10.1
+      - name: Check real QML geometry, theme roles and mouse input
+        working-directory: hics-files
+        run: >-
+          python -B scripts/test-dialog-visual.py "$RUNNER_TEMP/frames"
+          --locale ${{ matrix.locale }} --width ${{ matrix.width }} --height ${{ matrix.height }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acl-${{ matrix.locale }}-${{ matrix.width }}x${{ matrix.height }}
+          path: ${{ runner.temp }}/frames/*.png
+          if-no-files-found: error
+          retention-days: 7
+  visual-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: hics-files
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B scripts/visual/fields.py
+      - run: python3 -B scripts/check-contrast.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=':all:' numpy==2.2.6 Pillow==11.3.0
+      - run: python -B scripts/visual/test_visual.py
+      - run: python -B scripts/test-acceptance.py
+  visual-regression:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: hics-files
+    env:
+      HICS_VISUAL_SIGNERS: ${{ vars.HICS_VISUAL_SIGNERS }}
+      BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=':all:' PySide6-Essentials==6.10.1 numpy==2.2.6 Pillow==11.3.0
+      - run: python -B scripts/visual/test_extended.py
+      - run: python -B scripts/visual/test_policy.py
+      - run: python -B scripts/visual/hierarchy.py
+      - name: Check signatures and compare head with merge base
+        run: |
+          set -euo pipefail
+          if [[ -z "$BEFORE" || "$BEFORE" =~ ^0+$ ]]; then
+            BEFORE=$(git rev-parse --verify HEAD^ 2>/dev/null || git rev-parse HEAD)
+          fi
+          base=$(git merge-base "$BEFORE" HEAD)
+          python -B scripts/visual/review.py --base "$base"
+          python -B scripts/visual/revisions.py --base "$base" --output "$RUNNER_TEMP/qa/revisions"
+      - name: Explore real reversible controls
+        if: always()
+        run: python -B scripts/test-dialog-visual.py "$RUNNER_TEMP/qa/pointer" --explore
+      - name: Record M02 press and release
+        if: always()
+        run: python -B scripts/visual/motion.py "$RUNNER_TEMP/qa/normal"
+      - name: Verify reduced motion
+        if: always()
+        run: python -B scripts/visual/motion.py "$RUNNER_TEMP/qa/reduced" --reduced
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-regression
+          path: ${{ runner.temp }}/qa
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,165 @@
+"""Regression cases for automatic acceptance, without touching a product registry."""
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import acceptance as cli
+import acceptance_contract as rules
+
+
+class Acceptance(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory(dir=os.getenv("TMPDIR","/var/tmp"))
+        self.addCleanup(tmp.cleanup)
+        self.root=Path(tmp.name)
+        self.matrix={"criteria":[dict(condition="GUI report",route="GUI",check="report",
+                                      probes=["gui:OWNER"],verdict="PASS")]}
+        self.plan=rules.plan("REQ-META-077",self.matrix,[])
+
+    def test_substring_is_not_independent_evidence(self):
+        short="PASS: root-owned SUID copy report warning"
+        long=cli.OWNER_LINES[-1]
+        with self.assertRaisesRegex(ValueError,"exact marker"):
+            cli.exact_lines(long,[short,long])
+        with self.assertRaises(ValueError):
+            cli.exact_lines("not "+cli.OWNER_LINES[0]+"\n"+long,cli.OWNER_LINES)
+        cli.exact_lines("\n".join(cli.OWNER_LINES),cli.OWNER_LINES)
+
+    def test_formatter_or_hidden_detail_is_not_visibility(self):
+        (self.root/"probe.log").write_text("\n".join(cli.OWNER_LINES))
+        scene=self.root/"frames/1.json"
+        scene.parent.mkdir()
+        visible=dict(visibleWarnings=cli.WARNINGS,opacity=1,visible=[20,10,150,20])
+        for bad in [{}, {"opacity":0}, {"visible":[0,0,0,0]}, {"visibleWarnings":["ownerDenied"]}]:
+            scene.write_text(json.dumps([visible|bad] if bad else [{"fullText":cli.WARNINGS}]))
+            with self.assertRaises(ValueError):
+                cli.owner_frame(self.root)
+        scene.write_text(json.dumps([visible,dict(popup=True,visible=[10,10,40,40],opacity=1)]))
+        with self.assertRaises(ValueError):
+            cli.owner_frame(self.root)
+        scene.write_text(json.dumps([visible]))
+        self.assertEqual(cli.owner_frame(self.root),scene.with_suffix(".png"))
+
+    def test_no_capture_only_receipt(self):
+        receipt=dict(status="PASS",mode="development",base="a"*40,binary="b"*64,
+                     steps={stage:dict(status="PASS",exit=0,log="c"*64) for stage in self.plan["stages"]},
+                     frames={"OWNER":dict(path="OWNER/frames/2.png",png="e"*64,
+                                          observation="Both messages visible and not clipped",visible=cli.WARNINGS)})
+        rules.validate(receipt,{},self.plan)
+        for stage in ("workspace","audit","product","copy-order","frames"):
+            changed=dict(receipt["steps"])
+            changed[stage]=changed[stage]|dict(exit=1)
+            with self.subTest(stage=stage),self.assertRaises(ValueError):
+                rules.validate(receipt|dict(steps=changed),{},self.plan)
+        with self.assertRaisesRegex(ValueError,"stale"):
+            rules.validate(receipt,{"sources":"e"*64},self.plan)
+
+    def test_planner(self):
+        plan=rules.plan("REQ-META-019",self.matrix,["qml/Hics/Files/ToolbarButton.qml"])
+        self.assertTrue({"DEFAULT","ACL","VIEWS"}<=set(plan["cases"]))
+        self.assertTrue({"normal","reduced","revisions","pointer","audit","product"}<=set(plan["stages"]))
+        self.assertEqual(cli.stages_for({"a":plan,"b":plan}).count("capture"),1)
+        for probes in ([],["rust:hics-fm-core:test"],["gui:OWNER;touch bad"],["bash:x"]):
+            self.matrix["criteria"][0]["probes"]=probes
+            with self.assertRaises(ValueError):
+                rules.plan("REQ-META-077",self.matrix,[])
+
+    def test_failed_probe_keeps_diagnostics_and_blocks(self):
+        def fake(cmd,log,env):
+            log.write_text("test result")
+            if log.name=="workspace.log":
+                log.write_text("INFO workspace passed=7 skipped=0 failed=0\nPASS test suite audit\n")
+            return int(log.name=="capture.log")
+        (self.root/"debug").mkdir()
+        (self.root/"debug/hics-fm-app").write_bytes(b"fixture")
+        (self.root/"debug/hics-fm-cli").write_bytes(b"fixture")
+        with patch.dict(os.environ,CARGO_TARGET_DIR=str(self.root)),patch.object(cli,"run_stage",fake):
+            with self.assertRaisesRegex(ValueError,"acceptance failed"):
+                cli.execute(self.root,{"x":self.plan},"development","a"*40)
+        steps=cli.read(self.root/"steps.json")
+        for stage in ("capture","audit","product","frames"):
+            self.assertEqual(steps[stage]["status"],"FAIL")
+        self.assertFalse((self.root/"result.json").exists())
+
+
+    def test_sibling_screen_is_not_a_probe(self):
+        paths=["qml/Hics/Files/PropertiesDialog.qml","qml/Hics/Files/AclEditorDialog.qml"]
+        backend={"criteria":[dict(probes=["copy-order"],verdict="PASS")]}
+        self.assertEqual(rules.plan("REQ-META-075",backend,paths)["cases"],[])
+        self.assertEqual(rules.plan("REQ-META-077",self.matrix,paths)["cases"],["OWNER","VIEWS"])
+
+    def test_keys_and_integrity(self):
+        a=cli.cachelib.Cache(self.root,{"crates/core/x.rs":1},"env","local")
+        b=cli.cachelib.Cache(self.root,{"crates/core/x.rs":2},"env","local")
+        self.assertNotEqual(a.key("workspace"),b.key("workspace"))
+        self.assertEqual(a.key("copy-order","cli"),b.key("copy-order","cli"))
+        self.assertNotEqual(a.key("copy-order","cli"),b.key("copy-order","new"))
+        key=a.key("workspace")
+        log=self.root/"stage.log"
+        log.write_text("test")
+        a.pending.append((key,log))
+        self.assertIsNone(a.fetch(key))
+        a.commit()
+        self.assertIsNone(cli.cachelib.Cache(self.root,a.sources,"env","ci").fetch(key))
+        self.assertNotEqual(key,cli.cachelib.Cache(self.root,a.sources,"env2","local").key("workspace"))
+        with patch.object(cli.cachelib.time,"time",return_value=0):
+            self.assertIsNone(a.fetch(key))
+        (a.fetch(key)/"log").write_text("edited")
+        self.assertIsNone(a.fetch(key))
+
+    def test_capture_only_missing_cases(self):
+        pair=["app","cli"]
+        def capture(n,cases,locale="ru"):
+            out=self.root/str(n)
+            out.mkdir()
+            cache=cli.cachelib.Cache(self.root,{},"env","local")
+            ran=[]
+            def run(cmd,log,env):
+                ran.extend(cmd[1:])
+                for case in ran:
+                    folder=out/"visual"/case
+                    (folder/"frames").mkdir(parents=True)
+                    (folder/"frames/1.png").write_bytes(b"fixture")
+                    (folder/"probe.log").write_text(case)
+                    (folder/"final.png").write_bytes(b"final")
+                cli.save(out/"visual/run.json",dict(binary="app",locale=locale,cases=dict.fromkeys(ran,0)))
+                return 0
+            cache.capture(out,cases,pair,locale,["--cases",*cases],out/"log",{},run)
+            cache.commit()
+            self.assertEqual(cli.read(out/"visual/run.json")["cases"],dict.fromkeys(cases,0))
+            self.assertEqual((out/"visual/ACL/final.png").read_bytes(),b"final")
+            return ran
+        self.assertEqual(capture(1,["ACL"]),["ACL"])
+        self.assertEqual(capture(2,["ACL","REPORT"]),["REPORT"])
+        self.assertEqual(capture(3,["ACL"]),[])
+        self.assertEqual(capture(4,["ACL"],"en"),["ACL"])
+
+    def test_stage_replay_and_binary_replacement(self):
+        (self.root/"debug").mkdir()
+        for name in ("hics-fm-app","hics-fm-cli"):
+            (self.root/"debug"/name).write_text(name)
+        stages=[]
+        def fake(cmd,log,env):
+            stages.append(log.stem)
+            log.write_text("INFO workspace passed=7 skipped=0 failed=0\nPASS test suite audit\n")
+            return 0
+        def once(i):
+            stages.clear()
+            out=self.root/str(i)
+            out.mkdir()
+            cache=cli.cachelib.Cache(self.root,{},None,"local")
+            with patch.dict(os.environ,CARGO_TARGET_DIR=str(self.root)),patch.object(cli,"run_stage",fake),patch.object(cli.cachelib,"environment",return_value="env"):
+                cli.execute(out,{"a":{"cases":[],"stages":[*rules.COMMON,"copy-order"]}},"development","a"*40,cache)
+            cache.commit()
+            return stages[:]
+        self.assertEqual(once(1),[*rules.COMMON,"copy-order"])
+        self.assertEqual(once(2),["requirements"])
+        (self.root/"debug/hics-fm-cli").write_text("new")
+        self.assertEqual(once(3),["requirements","workspace","build","copy-order"])
+
+
+if __name__=="__main__":
+    unittest.main()

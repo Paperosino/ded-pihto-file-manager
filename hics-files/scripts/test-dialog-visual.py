@@ -1,0 +1,248 @@
+"""Offscreen component regression. Real QML, fonts and input, synthetic ACL data."""
+import argparse
+import sys
+import time
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+
+os.environ.update(QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
+                  QT_QUICK_CONTROLS_STYLE="Basic")
+from PySide6.QtCore import QLibraryInfo, QResource, QTranslator, Qt, QUrl, QRectF, QPointF
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQuick import QQuickItem
+from PySide6.QtTest import QTest
+
+ROOT = Path(os.environ.get("HICS_VISUAL_SOURCE", Path(__file__).resolve().parents[1]))
+HARNESS = b"""
+import QtQuick
+import QtQuick.Controls
+import Hics.Files 1.0
+ApplicationWindow {
+    visible: true
+    width: testWidth
+    height: testHeight
+    color: Theme.surfaceContainer
+    property string fieldToken: String(Theme.surfaceContainer)
+    property string textToken: String(Theme.mOnSurface)
+    property string hintToken: String(Theme.mOnSurfaceVariant)
+    property bool designOk: dialog.background.radius === Theme.radiusDialog
+        && dialog.background.color === Theme.surfaceContainerHigh
+        && dialog.padding === Theme.spaceL
+        && dialog.header.font.pixelSize === Theme.fontHeadline
+        && dialog.header.font.pixelSize > Theme.fontNormal
+        && dialog.header.color === Theme.mOnSurface
+        && dialog.header.padding === Theme.spaceL
+    property string tab: dialog.kind
+    property string draft: JSON.stringify(dialog.entries)
+    property bool opened: dialog.opened
+    AclEditorDialog {
+        id: dialog
+        metadata: QtObject {
+            property int kind: 1
+            property bool aclAvailable: true
+            property bool aclSaving: false
+            property string aclError: ""
+            property int mode: 493
+            property string aclAccess: fixture
+            property string aclDefault: fixture
+        }
+    }
+    Component.onCompleted: dialog.open()
+}
+"""
+
+
+def children(item: QQuickItem):
+    if item.isVisible() and item.opacity() > 0:
+        yield item
+        for child in item.childItems():
+            yield from children(child)
+
+
+def bounds(item):
+    return item.mapRectToScene(QRectF(0, 0, item.width(), item.height()))
+
+
+def inspect_dialog(surface, window):
+    errors = set()
+    limit = bounds(surface).adjusted(-1, -1, 1, 1)
+    if not QRectF(-1, -1, window.width()+2, window.height()+2).contains(limit):
+        errors.add(f"surface outside window {limit}")
+    for obj in children(surface):
+        box = bounds(obj)
+        if box.isEmpty():
+            continue
+        name = obj.objectName() or obj.metaObject().className()
+        parent = obj.parentItem()
+        while parent and parent != surface:
+            if parent.clip():
+                box = box.intersected(bounds(parent))
+            parent = parent.parentItem()
+        if box.isEmpty():
+            continue
+        if not limit.contains(box):
+            errors.add(f"{name} outside dialog {box}")
+        if obj.property("truncated") and obj.property("text"):
+            errors.add(f"{name} truncated {str(obj.property('text'))[:60]}")
+        if obj.property("contentHeight") and obj.property("text") and not obj.property("readOnly"):
+            if obj.property("contentHeight") > obj.height()+1:
+                errors.add(f"{name} vertical text overflow")
+    return errors
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--locale", choices=["ru", "qps-ploc", "en"], default="ru")
+    parser.add_argument("--width", type=int, default=1100)
+    parser.add_argument("--height", type=int, default=760)
+    parser.add_argument("--theme", choices=["dark", "light"], default="dark")
+    parser.add_argument("--explore", action="store_true")
+    args = parser.parse_args()
+    palette = {} if args.theme == "dark" else {
+        "surface": "#fff8f8", "surfaceContainer": "#f8eaef",
+        "surfaceContainerHigh": "#f2e4e9", "surfaceContainerHighest": "#eddee3",
+        "onSurface": "#23191d", "onSurfaceVariant": "#514349", "outline": "#77656c",
+        "outlineVariant": "#cdbbc2", "primary": "#873756", "onPrimary": "#ffffff",
+        "primaryContainer": "#ffd9e3", "onPrimaryContainer": "#390d20",
+        "error": "#ba1a1a", "inverseSurface": "#352f31", "inverseOnSurface": "#faeff3"}
+    args.output.mkdir(parents=True, exist_ok=True)
+    app = QGuiApplication([])
+    translator = QTranslator()
+    if not translator.load(str(ROOT / f"i18n/hics-files_{args.locale}.qm")):
+        raise RuntimeError("translation unavailable")
+    app.installTranslator(translator)
+    with tempfile.TemporaryDirectory(dir=args.output) as tmp:
+        binary = str(Path(tmp) / "ui.rcc")
+        # Only fonts need qrc URLs. Avoid a dependency on generated shaders.
+        manifest = Path(tmp) / "fonts.qrc"
+        resources = ET.Element("RCC")
+        fonts = ET.SubElement(resources, "qresource", prefix="/hics/files")
+        for name in ("GoogleSansFlex.ttf", "MaterialSymbolsRounded.ttf"):
+            ET.SubElement(fonts, "file", alias="fonts/" + name).text = str(ROOT / "data/fonts" / name)
+        ET.ElementTree(resources).write(manifest)
+        rcc = Path(QLibraryInfo.path(QLibraryInfo.LibraryExecutablesPath)) / "rcc"
+        subprocess.run([str(rcc) if rcc.exists() else shutil.which("rcc") or "rcc",
+                        "--binary", "--no-compress", str(manifest), "-o", binary], check=True)
+        if not QResource.registerResource(binary):
+            raise RuntimeError("cannot register resources")
+        engine = QQmlApplicationEngine()
+        engine.addImportPath(str(ROOT / "qml"))
+        fixture = [dict(tag=t, id=65534 if t == 2 else None,
+                        name="nobody" if t == 2 else "", permissions=4)
+                   for t in (1, 2, 4, 16, 32)]
+        for key, value in dict(hicsReducedMotion=True, hicsPalette={"colours": palette},
+                               testWidth=args.width, testHeight=args.height,
+                               fixture=json.dumps(fixture)).items():
+            engine.rootContext().setContextProperty(key, value)
+        engine.loadData(HARNESS, QUrl("file:///component-test.qml"))
+        window, = engine.rootObjects()
+        root = window.contentItem()
+        errors = set()
+
+        def find(name):
+            return next(i for i in children(root) if i.objectName() == name)
+
+        def until(predicate):
+            deadline = time.monotonic() + 3
+            while not predicate():
+                if time.monotonic() >= deadline:
+                    return False
+                QTest.qWait(10)
+            return True
+
+        def wait(predicate, label):
+            if not until(predicate):
+                raise RuntimeError(label)
+            window.requestUpdate()
+            if not until(lambda: not window.grabWindow().isNull()):
+                raise RuntimeError("no frame")
+
+        def click(name):
+            pos = bounds(find(name)).center().toPoint()
+            QTest.mouseMove(window, pos)
+            QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, pos)
+
+        wait(lambda: window.isExposed() and window.property("opened"), "dialog not opened")
+        for tab in ("access", "default"):
+            if tab == "default":
+                click("aclDefaultTab")
+                wait(lambda: window.property("tab") == tab, "tab click failed")
+            if window.property("designOk") is not True:
+                errors.add(f"{tab}: M3 dialog header, surface or spacing violates Theme")
+            field = find("aclNewId")
+            surface = field
+            while not surface.inherits("QQuickPopupItem"):
+                surface = surface.parentItem()
+                if not surface:
+                    raise RuntimeError("popup surface not found")
+            QTest.mouseMove(window, QRectF(1,1,2,2).center().toPoint())
+            app.processEvents()
+            image = window.grabWindow()
+            dest = args.output / f"{args.locale}-{args.width}x{args.height}-{tab}.png"
+            if not image.save(str(dest)):
+                raise RuntimeError("frame save failed")
+            errors.update(f"{tab}: {error}" for error in inspect_dialog(surface, window))
+            if not any(i.objectName() == "aclBit0-4" for i in children(surface)):
+                errors.add(f"{tab}: ACL table missing")
+            for prop, token in [("color", "textToken"), ("placeholderTextColor", "hintToken")]:
+                if field.property(prop).name() != window.property(token):
+                    errors.add(f"UID/GID {prop} differs from Theme")
+            bg = field.property("background")
+            if (not bg or not bg.property("color")
+                    or bg.property("color").name() != window.property("fieldToken")):
+                errors.add("UID/GID background differs from Theme")
+            if args.explore:
+                import re
+                # Only toggle reversible permission bits in this synthetic model.
+                names = sorted({i.objectName() for i in children(surface)
+                                if re.fullmatch(r"aclBit[0-9]+-[124]", i.objectName())})
+                if len(names) != 3 * len(fixture):
+                    raise RuntimeError(f"incomplete bit inventory: {names}")
+                exercised = []
+                for name in names:
+                    row, bit = map(int, name[6:].split("-"))
+                    for fx,fy in ((.5,.5),(.17,.5),(.83,.5),(.5,.17),(.5,.83)):
+                        obj = find(name)
+                        box = bounds(obj)
+                        point = box.topLeft() + QPointF(box.width()*fx, box.height()*fy)
+                        parent = obj.parentItem()
+                        while parent:
+                            if parent.clip() and not bounds(parent).contains(point):
+                                break
+                            parent = parent.parentItem()
+                        if parent or not bounds(surface).contains(point):
+                            errors.add(f"{tab} {name} inaccessible at {point}")
+                            continue
+                        for _ in range(2):
+                            expected = json.loads(window.property("draft"))
+                            expected[row]["permissions"] ^= bit
+                            QTest.mouseMove(window, point.toPoint())
+                            QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, point.toPoint())
+                            app.processEvents()
+                            window.grabWindow()
+                            if json.loads(window.property("draft")) != expected:
+                                raise RuntimeError(f"{tab}: wrong hit {name} {point} new={bounds(find(name))} old={box} state={window.property('draft')}")
+                        exercised.append([name, point.x(), point.y()])
+                (args.output / f"{tab}-mouse.json").write_text(json.dumps(exercised))
+        if errors:
+            print("\n".join(sorted(errors)), file=sys.stderr)
+        before = json.loads(window.property("draft"))
+        before[0]["permissions"] ^= 4
+        click("aclBit0-4")
+        wait(lambda: json.loads(window.property("draft")) == before, "permission click failed")
+        click("aclCancelButton")
+        wait(lambda: not window.property("opened"), "cancel click failed")
+        if errors:
+            raise SystemExit("\n".join(sorted(errors)))
+        print("PASS", args.locale, args.width, args.height)
+
+
+if __name__ == "__main__":
+    main()

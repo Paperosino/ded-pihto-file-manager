@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import work_guard as guard
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = "docs/implementation"
@@ -65,14 +66,14 @@ class Snapshot:
     def load(self, path):
         return json.loads(self.read(path), object_pairs_hook=unique)
 
-    def matrices(self):
+    def matrices(self, folder=MATRIX):
         if self.ref is None:
-            return {p.name for p in (ROOT / MATRIX).glob("*.json")}
+            return {p.name for p in (ROOT / folder).glob("*.md" if folder == SESSIONS else "*.json")}
         if self.ref == "":
-            paths = git("ls-files", "-z", "--", MATRIX)
+            paths = git("ls-files", "-z", "--", folder)
         else:
-            paths = git("ls-tree", "-r", "-z", "--name-only", self.ref, "--", MATRIX)
-        return {Path(p).name for p in paths.split("\0") if p.endswith(".json")}
+            paths = git("ls-tree", "-r", "-z", "--name-only", self.ref, "--", folder)
+        return {Path(p).name for p in paths.split("\0") if p.endswith(".md" if folder == SESSIONS else ".json")}
 
     def anchor(self, key):
         row = self.rows[key]
@@ -131,8 +132,19 @@ def validate(key, row, matrix, anchor):
                     raise ValueError(f"criterion {number}: missing {field}")
         elif verdict != "NOT RUN" and not filled(item.get("reason")):
             raise ValueError(f"criterion {number}: missing reason")
-        if verdict == "N/A" and not filled(item.get("basis")):
-            raise ValueError(f"criterion {number}: missing N/A basis")
+        if verdict == "N/A":
+            basis = item.get("basis")
+            if not filled(basis) or not ID.search(basis):
+                raise ValueError(f"criterion {number}: cite the excluding REQ-ID in N/A basis")
+            context = " ".join(str(item.get(k, "")) for k in
+                               ("reason", "basis", "observed", "check")).casefold()
+            if re.search(r"стенд|не удалось|не проверен|нет доступа|не доставля|"
+                         r"harness|cannot inject|not tested|not run|unavailable|blocked", context):
+                raise ValueError(f"criterion {number}: test limitation requires BLOCKED or NOT RUN")
+            route = f"{label} {item.get('route', '')}".casefold()
+            if re.search(r"мыш(ь|ью|и|к)|указател|pointer|mouse|клавиатур|keyboard|"
+                         r"геометри|обрезк|переполнени[ея] текст|clipping|text overflow", route):
+                raise ValueError(f"criterion {number}: input and visual checks cannot be waived")
     if accepted and not passed:
         raise ValueError("N/A alone cannot establish met")
     if row["status"] == "partial" and not filled(row.get("remaining")):
@@ -145,6 +157,22 @@ def claim(row):
 
 
 def check(current, base, reviewed=()):
+    guard.check_sessions(current, base)
+    if current.ref in ("",None):
+        head=revision("HEAD")
+        prior=Snapshot(head)
+        guard.boundary(prior,current,head)
+        for name in guard.session_names(current):
+            path=f"{SESSIONS}/{name}"
+            body=current.read(path)
+            if guard.active(body) or (name in guard.session_names(prior) and prior.read(path)==body):
+                continue
+            start=re.search(r"^База Git — ([0-9a-f]{40,64})$",body,re.M)
+            if not start:
+                raise ValueError("missing session base")
+            git("merge-base","--is-ancestor",start[1],head)
+            if base.ref!=start[1]:
+                check(current,Snapshot(start[1]))
     errors = []
     files = current.matrices()
     old_files = base.matrices()
@@ -187,6 +215,8 @@ def check(current, base, reviewed=()):
             errors.append(f"{name}: {error}")
     if errors:
         raise ValueError("\n".join(errors))
+    from acceptance_contract import gate
+    gate(current,base,ROOT)
     print(f"PASS acceptance structure: {len(files)} matrices; historical entries without matrices are not certified")
 
 
@@ -205,6 +235,80 @@ def delta(start, end):
             for key, row in end.rows.items() if start.rows.get(key, {}).get("status") != row["status"]]
 
 
+def verify_closed(name, tip):
+    path=f"{SESSIONS}/{name}"
+    commit=git("log","-1","--format=%H",tip,"--",path).strip()
+    if not commit:
+        raise ValueError(f"{name}: commit the session first")
+    snapshot=Snapshot(commit)
+    body=snapshot.read(path)
+    if guard.active(body):
+        raise ValueError("unfinished session in Git")
+    start=re.search(r"^База Git — ([0-9a-f]{40,64})$",body,re.M)
+    if not start or start[1]==commit:
+        raise ValueError("missing or circular session base")
+    git("merge-base","--is-ancestor",start[1],commit)
+    check(snapshot,Snapshot(start[1]))
+    print("SEALED",name,commit)
+
+
+def audit_history(base):
+    git("merge-base","--is-ancestor",base,"HEAD")
+    for sha in git("rev-list","--reverse","--first-parent",f"{base}..HEAD","--",SESSIONS).splitlines():
+        parent=revision(sha+"^")
+        old,now=Snapshot(parent),Snapshot(sha)
+        guard.check_sessions(now,old)
+        guard.boundary(old,now,parent)
+        for name in guard.session_names(now):
+            path=f"{SESSIONS}/{name}"
+            if name in guard.session_names(old) and now.read(path)==old.read(path):
+                continue
+            if not guard.active(now.read(path)):
+                verify_closed(name,sha)
+    print("PASS session history")
+
+
+def repair_session(current,args):
+    import os
+    import tempfile
+    if args.session not in guard.session_names(current):
+        raise ValueError("unknown session")
+    name=args.session
+    path=ROOT/SESSIONS/name
+    old=current.read(f"{SESSIONS}/{name}")
+    head=revision("HEAD")
+    new=guard.normalize(old,current.rows,head,args.small_reason)
+    if old==new:
+        print("Already normalized",name)
+        return
+    if not args.apply:
+        print(new)
+        return
+    prior=Snapshot(head)
+    if name in guard.session_names(prior) or not guard.active(old):
+        raise ValueError("repair only an active uncommitted journal")
+    others=[n for n in guard.session_names(current) if n!=name]
+    if others!=guard.session_names(prior):
+        raise ValueError("commit the previous closed journal first")
+    if others:
+        verify_closed(others[-1],head)
+    if not guard.active(new) or f"База Git — {head}\n" not in new:
+        raise ValueError("review session base before repair")
+    backup=Path(git("rev-parse","--absolute-git-dir").strip())/("before-repair-"+name)
+    with backup.open("x",encoding="utf-8") as file:
+        file.write(old)
+    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False,mode="w",encoding="utf-8") as temp:
+        temp.write(new)
+    try:
+        if path.is_symlink() or path.read_text()!=old or revision("HEAD")!=head:
+            raise ValueError("concurrent edit during repair")
+        os.chmod(temp.name,path.stat().st_mode)
+        os.replace(temp.name,path)
+    finally:
+        Path(temp.name).unlink(missing_ok=True)
+    print("Repaired",path,"backup",backup)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
@@ -219,9 +323,38 @@ def main():
     summary = sub.add_parser("summary")
     summary.add_argument("session")
     sub.add_parser("matrix").add_argument("id")
-    sub.add_parser("start").add_argument("ids", nargs="+")
+    start = sub.add_parser("start")
+    start.add_argument("ids", nargs="+")
+    start.add_argument("--small-reason")
+    pulse = sub.add_parser("checkpoint")
+    pulse.add_argument("session")
+    pulse.add_argument("focus")
+    pulse.add_argument("artifact", type=Path)
+    pulse.add_argument("finding")
+    repair = sub.add_parser("repair")
+    repair.add_argument("session")
+    repair.add_argument("--small-reason")
+    repair.add_argument("--apply",action="store_true")
+    sub.add_parser("next")
+    audit = sub.add_parser("audit-history")
+    audit.add_argument("--base",required=True)
     args = parser.parse_args()
     current = Snapshot("" if getattr(args, "staged", False) else None)
+    if args.action == "audit-history":
+        audit_history(revision(args.base))
+        return
+    if args.action == "repair":
+        repair_session(current,args)
+        return
+    if args.action == "next":
+        if git("status","--porcelain","--","."):
+            raise ValueError("commit previous work first; do not create a manual session")
+        args.ids = [k for k,r in current.rows.items() if r["status"]=="partial"][:25]
+        if not args.ids:
+            args.ids = [k for k,r in current.rows.items() if r["status"]=="unassessed"][:25]
+            if not args.ids:
+                raise ValueError("no pending partial or unassessed claims")
+        args.small_reason = "Включён весь остаток очереди выбранного статуса" if len(args.ids)<20 else None
     if args.action in {"status", "check"}:
         base = Snapshot(revision(args.base))
         if args.action == "check":
@@ -245,15 +378,33 @@ def main():
         for path in sessions:
             if "Статус — в работе" in path.read_text(encoding="utf-8"):
                 print("Resume or coordinate:", path.relative_to(ROOT))
+                try:
+                    ids = guard.cohort(path.read_text(encoding="utf-8"), current.rows)
+                except ValueError:
+                    print("Preview automatic repair: python3 -B scripts/agent_work.py repair",path.name)
+                    continue
+                print("BLOCK", len(ids), "planned; open:", *[k for k in ids if current.rows[k]["status"] != "met"])
+                print("Checkpoint after each round: agent_work.py checkpoint", path.name, "ID ARTIFACT FINDING")
+        history = guard.History(git("rev-parse","--absolute-git-dir").strip())
+        if history.path.exists():
+            for event in history.events()[-3:]:
+                print("Recent work:", event["kind"], event.get("focus", ""), event.get("out", ""),
+                      "pending", len(event.get("pending", [])))
         for file in ("CURRENT_STATE", "NEXT_WORK", "KNOWN_ISSUES", "ENGINEERING_LESSONS"):
             if (ROOT / DOC / f"{file}.md").is_file():
                 print(f"{DOC}/{file}.md")
         print(git("status", "--short"), end="")
         return
-    if args.action == "summary":
+    if args.action in ("summary", "checkpoint"):
         if not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z.md", args.session):
             raise ValueError("use the generated session filename without directory")
         body = current.read(f"{SESSIONS}/{args.session}")
+        if args.action == "checkpoint":
+            ids = guard.cohort(body, current.rows)
+            remaining = {k for k in ids if current.rows[k]["status"] != "met"}
+            history = guard.History(git("rev-parse","--absolute-git-dir").strip())
+            history.checkpoint(args.session, ids, args.focus, args.artifact, args.finding, remaining)
+            return
         match = re.search(r"^База Git — ([0-9a-f]{40,64})$", body, re.M)
         if not match:
             raise ValueError("session base missing")
@@ -272,7 +423,7 @@ def main():
     if args.action == "matrix":
         key = args.id
         matrix = dict(version=1, id=key, spec=current.anchor(key), build="", review="",
-                      criteria=[dict.fromkeys(FIELDS, "") | {"verdict": "NOT RUN", "basis": ""}])
+                      criteria=[dict.fromkeys(FIELDS, "") | {"verdict": "NOT RUN", "basis": "", "probes": []}])
         create(f"{MATRIX}/{key}.json", json.dumps(matrix, indent=2, ensure_ascii=False) + "\n")
         return
     for key in args.ids:
@@ -281,12 +432,20 @@ def main():
     for path in (ROOT / SESSIONS).glob("[0-9]*.md"):
         if "Статус — в работе" in path.read_text(encoding="utf-8"):
             raise ValueError(f"unfinished session {path.name}: resume it before starting another")
-    if git("status", "--porcelain", "--", REG):
-        raise ValueError("registry is being edited; resume the active session or use a manual checkpoint")
+    if git("status","--porcelain","--","."):
+        raise ValueError("commit previous work first; do not create a manual session")
+    names=guard.session_names(current)
+    if names:
+        verify_closed(names[-1],revision("HEAD"))
     now = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    if (ROOT / SESSIONS / (now+".md")).exists():
+        raise ValueError("timestamp already used; retry next second")
     heading = [f"# Проход {now}", "", f"База Git — {revision('HEAD')}",
                f"Реестр на старте — {dict(Counter(r['status'] for r in current.rows.values()))}",
                "План — " + ", ".join(dict.fromkeys(args.ids))]
+    if args.small_reason:
+        heading.append("Причина малого блока — " + " ".join(args.small_reason.split()))
+    guard.cohort("\n".join(heading), current.rows)
     template = (ROOT / SESSIONS / "TEMPLATE.md").read_text(encoding="utf-8")
     create(f"{SESSIONS}/{now}.md", "\n".join(heading) + "\n\n" + template)
 

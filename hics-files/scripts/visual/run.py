@@ -1,0 +1,104 @@
+"""Instrument existing isolated product probes without touching the application build."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+HERE = Path(__file__).resolve().parent
+SCRIPTS = HERE.parent
+CASES = {s: [s] for s in """VIEWS TREE COLUMNS GALLERY VIEW_MENU SPLIT HEADER FILTER
+SELECTION_CONTEXT QUICKVIEW PROPERTIES PERMISSIONS MKDIR RENAME MOVE TRASH MIME
+PATTERN PALETTE FOCUS MODALFOCUS ACTIVATE RESTORE""".split()}
+CASES.update(OWNER=["COPY_JOB","COPY_REPORT","COPY_OWNER"], NARROW=["NAV", "NARROW"], COPY=["COPY_JOB"], REPORT=["COPY_JOB", "COPY_RENAME",
+             "COPY_REPORT", "REPORT_PAGES"], RECOVERY=["RECOVERY_NAV"], ACL=["PROPERTIES", "ACL", "ACL_EDIT"],
+             DEFAULT=["PROPERTIES", "ACL", "ACL_DEFAULT"], BATCH=[], SEARCH=[], STORAGE=[], PREFERENCES=[], PLACES=[], CREATE=[], TREE_DIALOGS=[], FOLDERS=[], EMPTY=[])
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--binary", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--weston-prefix", type=Path)
+    parser.add_argument("--locale", choices=["ru", "en"], default="ru")
+    parser.add_argument("--cases", nargs="+", choices=list(CASES), default=[k for k in CASES if k not in ("EMPTY","OWNER")])
+    args = parser.parse_args()
+    out = args.output.resolve()
+    out.mkdir(mode=0o700, parents=True, exist_ok=False)
+    fs = subprocess.check_output(["findmnt", "-n", "-T", out, "-o", "FSTYPE"], text=True).strip()
+    if fs in ("tmpfs", "ramfs"):
+        parser.error("disk-backed output required")
+    source = args.binary.resolve(strict=True)
+    if shutil.disk_usage(out).free < source.stat().st_size + 2 * 1024**3:
+        raise SystemExit("insufficient free disk space")
+    app = out / "hics-fm-app"
+    subprocess.run(["cp", "--reflink=auto", "--", source, app], check=True)
+    with app.open("rb") as f:
+        digest = hashlib.file_digest(f, "sha256").hexdigest()
+    plugins = out / "plugin"
+    plugins.mkdir()
+    subprocess.run(["bash", HERE / "build.sh", plugins], check=True)
+    cli = app.with_name("hics-fm-cli")
+    if source.with_name(cli.name).exists():
+        subprocess.run(["cp", "--reflink=auto", "--", source.with_name(cli.name), cli], check=True)
+        (plugins / cli.name).symlink_to(cli)
+    status = {}
+    manifest = dict(binary=digest, locale=args.locale, cases=status)
+    for name in args.cases:
+        if shutil.disk_usage(out).free < 2 * 1024**3:
+            raise SystemExit("insufficient free disk space")
+        case = out / name
+        frames = case / "frames"
+        frames.mkdir(parents=True)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("HICS_FM_")}
+        env.update(TMPDIR=str(out), HICS_VISUAL_DIR=str(frames), HICS_VISUAL_APP=str(app),
+                   HICS_FM_UI_LANGUAGE=args.locale)
+        env.update({"HICS_FM_SMOKE_"+flag: "1" for flag in CASES[name]})
+        probe = "gui-smoke.py"
+        extra = ["--output", case / "final.png", "--cli-binary", cli]
+        if name in ("COPY", "REPORT"):
+            extra.extend(["--copy-reflink", "false"])
+        if name == "RECOVERY":
+            extra.extend(["--journal-fixture", "pending"])
+        if name == "TREE_DIALOGS":
+            probe = "tree-destructive-smoke.py"
+            extra = ["--output", case / "tree", "--language", args.locale, "--reduced"]
+        elif name == "PLACES":
+            probe = "places-bookmarks-smoke.py"
+            extra = ["--output", case / "places", "--language", args.locale, "--reduced"]
+        elif name == "CREATE":
+            probe = "create-file-smoke.py"
+            extra = ["--output", case / "create", "--locale", args.locale, "--case", "keyboard"]
+        elif name == "PREFERENCES":
+            probe = "preferences-smoke.py"
+            extra = ["--output", case / "prefs", "--language", args.locale]
+        elif not CASES[name]:
+            probe = "batch-rename-smoke.py"
+            extra = ["--output", case / "batch", "--locale", args.locale]
+            if name != "BATCH":
+                extra.extend(["--flow", name.lower()])
+        if name == "EMPTY" and args.weston_prefix:
+            extra.extend(["--weston-prefix", args.weston_prefix])
+        with (case / "probe.log").open("w") as log:
+            try:
+                code = subprocess.run([sys.executable, "-B", SCRIPTS / probe, "--binary",
+                                       plugins / "app", *extra], stdout=log,
+                                      stderr=subprocess.STDOUT, env=env, timeout=300 if name=="PREFERENCES" else 110).returncode
+            except subprocess.TimeoutExpired:
+                code = 124
+        status[name] = code or (0 if any(frames.glob("*.json")) else 125)
+        print(name, status[name], flush=True)
+        (out / "run.json").write_text(json.dumps(manifest, indent=2))
+    with app.open("rb") as f:
+        if hashlib.file_digest(f, "sha256").hexdigest() != digest:
+            raise SystemExit("binary changed during capture")
+    app.unlink()
+    cli.unlink(missing_ok=True)
+    return int(any(status.values()))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

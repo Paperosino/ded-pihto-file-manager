@@ -1,0 +1,508 @@
+#!/usr/bin/env python3
+"""One acceptance entry point. Plans are data. Only reviewed commands run."""
+import argparse
+import acceptance_cache as cachelib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+
+import agent_work as work
+import work_guard as guard
+import acceptance_contract as contract
+sys.path.insert(0,str(work.ROOT/"scripts/visual"))
+
+
+ROOT = work.ROOT
+PY = [sys.executable, "-B"]
+OWNER_LINES = ("PASS: second application process loads saved report via journal button and renders full results without journal/file mutation",
+               "PASS: actual saved complete report accessible after copy dialog close/reset, private mode and schema",
+               "PASS: root-owned SUID copy owner warning visible in expanded report detail",
+               "PASS: root-owned SUID copy report warning and target state")
+WARNINGS = ["ownerDenied","specialBitsCleared"]
+
+
+def require(value, message):
+    if not value:
+        raise ValueError(message)
+
+
+sha=cachelib.sha
+
+
+def read(path):
+    return json.loads(path.read_text(),object_pairs_hook=work.unique)
+
+
+def save(path, data):
+    path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n")
+
+
+def exact_lines(log, markers):
+    lines=set(log.splitlines())
+    missing=set(markers)-lines
+    require(not missing, f"missing exact marker(s): {sorted(missing)}")
+
+
+def audit_script(stage,text):
+    if stage=="script:ux009-network":
+        from network_oracle import CASES
+        exact_lines(text,["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX",
+                          *("PASS network session: "+case for case in CASES)])
+    elif stage=="script:progress":
+        measurements=re.findall(r"^MEASURE progress cadence: updates=(\d+) max_gap=(\d+) ms$",text,re.M)
+        require(len(measurements)==1 and int(measurements[0][0])>=3 and
+                0<int(measurements[0][1])<=100,"missing or invalid progress measurement")
+    elif stage=="script:interprogram":
+        require(re.search(r"^PASS: external DnD both directions and independent clipboard peer .+$",text,re.M),
+                "missing interprogram result")
+    elif stage=="script:long-pause":
+        require(all(re.search("^PASS: long copy "+phase+" .+$",text,re.M) for phase in ("paused at","resumed after","finished")), "missing pause or resume proof")
+    elif stage=="script:long-cancel":
+        exact_lines(text,["PASS: long real copy paused at half, held 2000 ms, resumed, cancelled twice; partial target"])
+    else:
+        raise ValueError(f"no evidence contract for {stage}")
+
+
+def owner_frame(folder):
+    exact_lines((folder/"probe.log").read_text(errors="replace"), OWNER_LINES)
+    for path in sorted((folder/"frames").glob("*.json")):
+        rows=read(path)
+        for index,item in enumerate(rows):
+            if (item.get("visibleWarnings")!=WARNINGS or item.get("opacity",0)<.99
+                    or min(item["visible"][2:])<=0):
+                continue
+            x,y,w,h=item["visible"]
+            covered=False
+            for other in rows[index+1:]:
+                if not other.get("popup") or other.get("opacity",0)<=.01:
+                    continue
+                a,b,c,d=other["visible"]
+                if x < a+c and a < x+w and y < b+d and b < y+h:
+                    covered=True
+                    break
+            if not covered:
+                return path.with_suffix(".png")
+    raise ValueError("OWNER: no captured expanded /usr/bin/passwd row showing both warnings; fullText alone is insufficient")
+
+
+PARTS={"PROPERTIES":"PropertiesDialog.qml", "ACL":"AclEditorDialog.qml",
+       "DEFAULT":"AclEditorDialog.qml","GALLERY":"GalleryView.qml","REPORT":"CopyReportDialog.qml",
+       "SEARCH":"SearchDialog.qml","PLACES":"BookmarkEditor.qml","TREE_DIALOGS":"MoveDialog.qml"}
+
+
+def reviewed_frames(folder,cases):
+    frames={}
+    for case in cases:
+        scene=folder/case
+        files=list((scene/"frames").glob("*.json"))
+        require(files, f"{case}: no scene data")
+        for path in files:
+            require(path.with_suffix(".png").is_file(),f"missing pair: {path}")
+        if case in PARTS:
+            files=[p for p in files if any(r["part"]==PARTS[case] and r["opacity"]>=.98
+                   and min(r["visible"][2:])>0 for r in read(p))]
+            require(files, f"{case}: no visible {PARTS[case]} in sampled frames")
+        png=owner_frame(scene) if case=="OWNER" else max(files,key=lambda p:p.stat().st_mtime_ns).with_suffix(".png")
+        frames[case]={"path":str(png.relative_to(folder)),"png":sha(png),"observation":""}
+        if case=="OWNER":
+            frames[case]["visible"]=WARNINGS
+    return frames
+
+
+def commands(out,binary,cases,selected,base):
+    cargo=["--workspace","--locked","--offline"]
+    visual=out/"visual"
+    return {
+        "requirements":PY+["scripts/check-requirements.py"],
+        "format":["cargo","fmt","--all","--","--check"],
+        "clippy":["cargo","clippy",*cargo,"--all-targets","--","-D","warnings"],
+        "build":["cargo","build","--locked","--offline","-p","hics-fm-app","-p","hics-fm-cli"],
+        "workspace":PY+["scripts/check-test-suite.py","--ci"],
+        "copy-order":PY+["scripts/test-copy-metadata-order.py",binary.with_name("hics-fm-cli")],
+        "mime-lazy":PY+["scripts/test-mime-lazy.py","--binary",binary],
+        "script:ux009-network":PY+["scripts/test-ux009-network.py","--binary",binary],
+        "script:interprogram":PY+["scripts/test-interprogram.py","--binary",binary,"--output",out/"interprogram"],
+        "script:long-pause":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-pause.png","--mode","pause"],
+        "script:long-cancel":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-cancel.png","--mode","cancel"],
+        "script:progress":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"progress.png","--mode","progress"],
+        "fields":PY+["scripts/visual/fields.py"],
+        "hierarchy":PY+["scripts/visual/hierarchy.py"],
+        "motion":PY+["scripts/check-motion.py"],
+        "contrast":PY+["scripts/check-contrast.py"],
+        "translations":PY+["scripts/check-translations.py"],
+        "capture":PY+["scripts/visual/run.py","--binary",binary,"--output",visual,
+                      "--locale","en" if "OWNER" in cases else "ru","--cases",*cases],
+        "audit":PY+["scripts/visual/audit.py",visual],
+        "product":PY+["scripts/visual/product.py",visual,"--mode",selected],
+        "pointer":PY+["scripts/test-dialog-visual.py",out/"pointer","--explore"],
+        "revisions":PY+["scripts/visual/revisions.py","--output",out/"revisions","--base",base,"--mode",selected],
+        "normal":PY+["scripts/visual/motion.py",out/"normal"],
+        "reduced":PY+["scripts/visual/motion.py",out/"reduced","--reduced"],
+    }
+
+
+def run_stage(argv,log,env):
+    with log.open("wb") as stream:
+        proc=subprocess.Popen(argv,cwd=ROOT,env=env,stdout=stream,stderr=subprocess.STDOUT,start_new_session=True)
+        try:
+            return proc.wait(timeout=2400)
+        except BaseException:
+            try:
+                os.killpg(proc.pid,signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait()
+            raise
+
+
+def stages_for(plans):
+    stages=set(s for p in plans.values() for s in p["stages"])
+    return list(contract.COMMON)+sorted(stages-set(contract.COMMON+contract.SCENES))+[
+        s for s in contract.SCENES if s in stages]
+
+
+def run_environment(out,selected):
+    env=dict(os.environ,TMPDIR=str(out),HICS_VISUAL_MODE=selected)
+    env.setdefault("CARGO_BUILD_JOBS","4")
+    env.setdefault("HICS_FM_TEST_SECOND_FS",work.git("rev-parse","--show-toplevel").strip())
+    return env
+
+
+def binaries(binary):
+    cli=binary.with_name("hics-fm-cli")
+    return [sha(p) if p.is_file() else None for p in (binary,cli)]
+
+
+def execute(out,plans,selected,base,cache=None):
+    cases=sorted(set(c for p in plans.values() for c in p["cases"]))
+    env=run_environment(out,selected)
+    binary=Path(env.get("CARGO_TARGET_DIR","target")).resolve()/"debug/hics-fm-app"
+    table=commands(out,binary,cases,selected,base)
+    results,frames={},{}
+    build=pair=None
+    context=cachelib.environment(env,out)
+    if cache:
+        cache.context=context
+    for stage in stages_for(plans):
+        log=out/(stage.replace(":","_")+".log")
+        hit=key=None
+        try:
+            if stage=="frames":
+                print("RUN",stage,flush=True)
+                frames=reviewed_frames(out/"visual",cases)
+                save(log,frames)
+                code=0
+            else:
+                cmd=table.get(stage)
+                if stage.startswith("rust:"):
+                    _,package,test=stage.split(":",2)
+                    cmd=["cargo","test","--locked","--offline","-p",package,test,"--","--exact"]
+                require(cmd, f"unknown stage: {stage}")
+                # Cheap live registry check, policy, comparisons and physical pointer
+                # probes are deliberately never inferred from cached logs.
+                if cache and (stage in ("format","clippy","build","workspace","copy-order",
+                                        "mime-lazy",*contract.STATIC) or stage.startswith("rust:")):
+                    dependency=None
+                    if stage in ("build","workspace"):
+                        dependency=binaries(binary)
+                    elif stage=="copy-order":
+                        dependency=pair[1]
+                    elif stage not in ("format","clippy",*contract.STATIC):
+                        dependency=pair
+                    key=cache.key(stage,dependency)
+                    hit=cache.fetch(key)
+                print("REUSE" if hit else "RUN",stage,flush=True)
+                if hit:
+                    shutil.copyfile(hit/"log",log)
+                    code=0
+                elif cache and stage=="capture":
+                    code=cache.capture(out,cases,pair,"en" if "OWNER" in cases else "ru",
+                                       cmd,log,env,run_stage)
+                else:
+                    code=run_stage(cmd,log,env)
+                require(code==0,f"{stage}: exit {code}, see {log}")
+                if stage=="build":
+                    pair=binaries(binary)
+                    build=pair[0]
+                    require(all(pair),"missing application or CLI")
+                    if cache:
+                        key=cache.key(stage,pair)
+                if stage.startswith("script:"):
+                    audit_script(stage,log.read_text(errors="replace"))
+                if stage=="workspace":
+                    text=log.read_text(errors="replace")
+                    exact_lines(text,["PASS test suite audit"])
+                    require(re.search(r"^INFO workspace passed=[1-9]\d* skipped=\d+ failed=0$",text,re.M),
+                            "workspace: missing nonempty test count")
+                if stage.startswith("rust:"):
+                    exact_lines(log.read_text(errors="replace"),["test "+test+" ... ok"])
+                if stage=="capture":
+                    run=read(out/"visual/run.json")
+                    require(run["binary"]==build and run["cases"]==dict.fromkeys(cases,0),"wrong build or scenario coverage")
+                if stage=="audit":
+                    audit=read(out/"visual/audit.json")
+                    require(audit["frames"] and not audit["failures"],"incomplete visual audit")
+                if stage=="product":
+                    policy=read(out/"visual/policy.json")
+                    require(policy["status"]=="PASS" and policy["mode"]==selected,"visual policy mismatch")
+            results[stage]=dict(exit=0,status="PASS",log=sha(log))
+            if key:
+                results[stage].update(cacheKey=key,reused=bool(hit))
+                if not hit:
+                    cache.pending.append((key,log))
+        except (ValueError,OSError,subprocess.TimeoutExpired,KeyError) as error:
+            print("FAIL",error,file=sys.stderr)
+            results[stage]=dict(status="FAIL",error=str(error))
+            save(out/"steps.json",results)
+            if stage not in contract.SCENES:
+                break
+        save(out/"steps.json",results)
+    require(all(v["status"]=="PASS" for v in results.values()),f"acceptance failed: {out}")
+    require(build and binaries(binary)==pair,"binary changed during acceptance")
+    return dict(binary=build,cli=pair[1],steps=results,frames=frames,
+                environment=context)
+
+
+def describe(ids,base,strict):
+    current=work.Snapshot()
+    paths=contract.changes(current,base,ROOT)
+    plans={}
+    identities={}
+    for key in ids:
+        require(work.ID.fullmatch(key) and key in current.rows,f"unknown requirement {key}")
+        row=current.rows[key]
+        path=f"{work.MATRIX}/{key}.json"
+        data=current.load(path) if (ROOT/path).exists() else {"criteria":[]}
+        if strict:
+            require(row["status"]=="met",f"{key}: prepare a proposed met in the working tree or use --plan")
+            work.validate(key,row,data,current.anchor(key))
+        plans[key]=contract.plan(key,data,paths,strict)
+        if strict:
+            identities[key]=contract.identity(current,key,ROOT)
+    return dict(plans=plans,identities=identities,base=base.ref)
+
+
+def publish(out,record):
+    before=describe(record["plans"],work.Snapshot(record["base"]),True)
+    require(all(before[k]==record[k] for k in before),"source, plan or registry changed during acceptance")
+    require(set(record["steps"])==set(stages_for(before["plans"])),"incorrect run stage set")
+    for stage,step in record["steps"].items():
+        require(sha(out/(stage.replace(":","_")+".log"))==step["log"],f"changed log: {stage}")
+    if record["frames"]:
+        require(record["frames"]==read(out/"frames.log"),"frame selection changed after capture")
+        notes=read(out/"review.json")
+        observations=set()
+        for case,f in record["frames"].items():
+            note=notes[case]
+            path=Path(note["path"])
+            require(not path.is_absolute() and ".." not in path.parts and path.parts[:2]==(case,"frames")
+                    and path.suffix==".png","review only PNGs from this scenario")
+            if case=="OWNER":
+                require(note["path"]==f["path"],"must review actual warnings")
+            png=out/"visual"/path
+            require(png.resolve()==png.absolute() and png.with_suffix(".json").is_file()
+                    and sha(png)==note["png"],f"missing or changed frame {case}")
+            require(work.filled(note["observation"]) and len(note["observation"].strip())>=20,
+                    f"inspect {case} and document what was visible")
+            if case in PARTS:
+                require(any(r["part"]==PARTS[case] and r["opacity"]>=.98
+                            and min(r["visible"][2:])>0 for r in read(png.with_suffix(".json"))),
+                        f"wrong visible component for {case}")
+            label=" ".join(note["observation"].casefold().split())
+            require(label not in observations,f"duplicated observation for {case}")
+            observations.add(label)
+            f.update(path=str(path),png=note["png"],observation=note["observation"])
+    payloads={}
+    for key,plan in record["plans"].items():
+        receipt=dict(record["identities"][key],status="PASS",mode=record["mode"],base=record["base"],
+                     binary=record["binary"],cli=record["cli"],environment=record["environment"],
+                     steps={s:record["steps"][s] for s in plan["stages"]},
+                     frames={c:record["frames"][c] for c in plan["cases"]})
+        contract.validate(receipt,record["identities"][key],plan)
+        payloads[key]=receipt
+    folder=ROOT/contract.RECEIPTS
+    folder.mkdir(parents=True,exist_ok=True)
+    require(folder.resolve()==folder,"symlinked receipt directory")
+    for key,value in payloads.items():
+        dest=folder/(key+".json")
+        with tempfile.NamedTemporaryFile(dir=folder,delete=False) as tmp:
+            tmp.write((json.dumps(value,ensure_ascii=False,indent=2)+"\n").encode())
+        Path(tmp.name).replace(dest)
+        print("PASS",dest.relative_to(ROOT))
+
+
+def save_cache(cache):
+    try:
+        cache.commit()
+    except (OSError,ValueError) as error:
+        print("Cache not saved:",error,file=sys.stderr)
+
+
+def partition(current,base,ids,selected):
+    pending=[]
+    paths=contract.changes(current,base,ROOT)
+    binary=Path(os.environ.get("CARGO_TARGET_DIR","target")).resolve()/"debug/hics-fm-app"
+    actual=binaries(binary)
+    tmp=Path(os.getenv("TMPDIR","/var/tmp")).resolve()
+    context=cachelib.environment(run_environment(tmp,selected),tmp)
+    for key in ids:
+        require(work.ID.fullmatch(key) and key in current.rows,f"unknown requirement {key}")
+        try:
+            matrix=current.load(f"{work.MATRIX}/{key}.json")
+            work.validate(key,current.rows[key],matrix,current.anchor(key))
+            plan=contract.plan(key,matrix,paths)
+            proof=contract.check_receipt(current,key,ROOT,plan)
+            require(proof["mode"]==selected and [proof["binary"],proof.get("cli")]==actual,"mode or binary changed")
+            require(proof.get("environment")==context,"execution environment changed")
+            if "revisions" in plan["stages"]:
+                require(proof["base"]==base.ref,"revision comparison changed")
+            print("REUSE receipt",key, " ".join(plan["stages"]))
+        except (ValueError,TypeError,KeyError,OSError,AttributeError) as error:
+            print("PENDING",key,error)
+            pending.append(key)
+    return pending
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fresh",action="store_true",help="bypass receipts and stage cache")
+    parser.add_argument("--cache-dir",type=Path,help="private disk cache outside sources")
+    parser.add_argument("--base",default="HEAD")
+    parser.add_argument("--requirements",nargs="+")
+    parser.add_argument("--plan",action="store_true")
+    parser.add_argument("--ci",action="store_true")
+    parser.add_argument("--finish",type=Path)
+    parser.add_argument("--output",type=Path)
+    parser.add_argument("--verify",action="store_true",help="verify registered claims, do not build")
+    parser.add_argument("--staged",action="store_true",help="with --verify, use only the index")
+    parser.add_argument("--mode",choices=("development","review","release"),type=str.lower)
+    args=parser.parse_args()
+    if args.verify:
+        require(not (args.finish or args.ci or args.plan or args.requirements or args.output),
+                "--verify accepts only --base and --staged")
+        work.check(work.Snapshot("" if args.staged else None),work.Snapshot(work.revision(args.base)))
+        return
+    require(not args.staged,"use --verify --staged")
+    from policy import mode
+    selected=mode(args.mode)
+    if args.finish:
+        require(not (args.ci or args.plan or args.requirements),"--finish takes only a run directory")
+        record=read(args.finish/"result.json")
+        require(record["mode"]==selected,"finish with the original mode")
+        publish(args.finish,record)
+        history=guard.History(work.git("rev-parse","--absolute-git-dir").strip())
+        previous=next((r for r in reversed(history.events()) if r.get("kind")=="review"
+                       and r.get("out")==str(args.finish.resolve())),None)
+        if previous:
+            history.events(dict(kind="finished",key=previous["key"],out=previous["out"]))
+            guard.automatic(history,previous["key"],"finished",record["plans"],record["steps"],args.finish)
+        return
+    base=work.Snapshot(work.revision(args.base))
+    current=work.Snapshot()
+    ids=args.requirements or contract.required_ids(current,base)
+    if args.ci:
+        require(not args.requirements and not args.plan,"CI requires all claims")
+        work.check(current,base)
+    if not ids:
+        print("No new or revised met claims")
+        return
+    requested=sorted(set(ids))
+    ids=requested
+    diagnostic=any(current.rows.get(k,{}).get("status")!="met" for k in ids)
+    incremental=not diagnostic and not args.fresh and selected=="development"
+    track=selected=="development" and not args.ci and not args.fresh
+    if track:
+        candidates=[k for k in ids if current.rows.get(k,{}).get("status")=="met"]
+        if candidates:
+            ids=sorted((set(ids)-set(candidates)) | set(partition(current,base,candidates,selected)))
+        if not ids:
+            print("All requested receipts verified",len(requested))
+            if not args.plan:
+                guard.History(work.git("rev-parse","--absolute-git-dir").strip()).events(
+                    dict(kind="reuse",requested=requested,pending=[]))
+            return
+    strict=not args.plan and not diagnostic
+    info=describe(ids,base,strict)
+    if diagnostic:
+        print("DIAGNOSTIC only: partial/unassessed in group; no receipts or registry edits")
+    print(json.dumps(info["plans"],indent=2),flush=True)
+    if args.plan:
+        return
+    history=guard.History(work.git("rev-parse","--absolute-git-dir").strip())
+    def attempt_key():
+        binary=Path(os.environ.get("CARGO_TARGET_DIR","target")).resolve()/"debug/hics-fm-app"
+        rows=[current.rows[k] for k in ids]
+        matrices=[current.load(f"{work.MATRIX}/{k}.json") if (ROOT/work.MATRIX/(k+".json")).is_file() else None for k in ids]
+        return guard.digest([info,rows,matrices,selected,binaries(binary),contract.inputs(current,ROOT),
+                            cachelib.environment(run_environment(tmp,selected),tmp)])
+    tmp=Path(os.getenv("TMPDIR","/var/tmp")).resolve()
+    if track and not args.plan:
+        history.before(attempt_key())
+    if args.requirements and not args.ci:
+        others=set(contract.required_ids(current,base))-set(requested)
+        if others:
+            print("TARGETED only; include remaining claims in final batch:",*sorted(others))
+    out=args.output.resolve() if args.output else Path(tempfile.mkdtemp(dir=tmp,prefix="acceptance-"))
+    if args.output:
+        require(not out.is_relative_to(ROOT),"keep artifacts outside the source tree")
+        out.mkdir(parents=True,exist_ok=False)
+    require(not out.is_relative_to(ROOT),"keep artifacts outside the source tree")
+    fs=subprocess.check_output(["findmnt","-no","FSTYPE","-T",out],text=True).strip()
+    require(fs not in ("tmpfs","ramfs") and shutil.disk_usage(out).free>=4*1024**3,"disk-backed storage and 4 GiB headroom required")
+    print("Artifacts:",out,flush=True)
+    save(out/"plan.json",info)
+    contract.inputs(current,ROOT)
+    cache=None
+    if incremental and (not args.ci or args.cache_dir):
+        default=Path(work.git("rev-parse","--absolute-git-dir").strip())/"acceptance-cache"
+        folder=(args.cache_dir or default).resolve()
+        require(not folder.is_relative_to(ROOT),"cache must be outside source tree")
+        folder.mkdir(parents=True,exist_ok=True,mode=0o700)
+        require(subprocess.check_output(["findmnt","-no","FSTYPE","-T",folder],text=True).strip()
+                not in ("tmpfs","ramfs"),"cache requires disk storage")
+        cache=cachelib.Cache(folder,contract.inputs(current,ROOT),None,"ci" if args.ci else "local")
+    try:
+        result=execute(out,info["plans"],selected,base.ref,cache)
+    except (ValueError,OSError,subprocess.SubprocessError):
+        # Keep independent successes on a later failure. Never cache a failed
+        # visual batch: a new capture must be possible on the next attempt.
+        if cache and contract.inputs(current,ROOT)==contract.inputs(work.Snapshot(),ROOT):
+            cache.pending=[(k,p) for k,p in cache.pending if p.is_file()]
+            save_cache(cache)
+        if track and (out/"steps.json").exists():
+            history.report(attempt_key(),out,"fail",requested,ids)
+        raise
+    require(describe(ids,base,strict)==info and contract.inputs(current,ROOT)==contract.inputs(work.Snapshot(),ROOT),"input changed during acceptance")
+    if cache:
+        save_cache(cache)
+    record=dict(info,**result,mode=selected)
+    if diagnostic:
+        history.report(attempt_key() if track else None,out,"diagnostic",requested,ids)
+        save(out/"diagnostic.json",record)
+        print("DIAGNOSTIC complete; no receipt issued")
+        return
+    save(out/"result.json",record)
+    if args.ci:
+        history.report(None,out,"ci",requested,ids)
+        print("PASS independent CI replay")
+    elif result["frames"]:
+        save(out/"review.json",result["frames"])
+        history.report(attempt_key(),out,"review",requested,ids)
+        print(f"REVIEW REQUIRED: inspect {out}/visual/index.html and fill review.json; then --finish {out}")
+        return 2
+    else:
+        publish(out,record)
+        history.report(attempt_key(),out,"pass",requested,ids)
+
+
+if __name__=="__main__":
+    try:
+        sys.exit(main())
+    except (ValueError,TypeError,OSError,KeyError,subprocess.SubprocessError) as exc:
+        sys.exit(f"acceptance: {exc}")

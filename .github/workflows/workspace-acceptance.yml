@@ -1,8 +1,22 @@
 name: Workspace acceptance
 on:
+  workflow_call:
+    inputs:
+      visual_only:
+        type: boolean
+        default: false
+      visual_mode:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      visual_mode:
+        description: Режим визуальной приёмки
+        type: choice
+        default: development
+        options: [development, review, release]
   schedule:
     - cron: '30 1 * * *'
-  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -10,9 +24,13 @@ on:
       - '.github/workflows/workspace-acceptance.yml'
 permissions:
   contents: read
+env:
+  HICS_VISUAL_MODE: ${{ inputs.visual_mode || 'development' }}
+  HICS_VISUAL_LOCK: ${{ inputs.visual_mode || 'development' }}
+  HICS_VISUAL_STABLE: ${{ vars.HICS_VISUAL_STABLE }}
 jobs:
   workspace:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !inputs.visual_only
     runs-on: [self-hosted, linux, x64, hics-network]
     timeout-minutes: 45
     defaults:
@@ -26,10 +44,50 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Replay new or revised acceptances on trusted runner
+        env:
+          BEFORE: ${{ github.event.before }}
+          HICS_VISUAL_SIGNERS: ${{ vars.HICS_VISUAL_SIGNERS }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$TMPDIR"
+          exec 9>/var/tmp/dpfm/qa.lock
+          flock -w 900 9
+          if [[ -z "$BEFORE" || "$BEFORE" =~ ^0+$ ]]; then
+            BEFORE=$(git rev-parse --verify HEAD^ 2>/dev/null || git rev-parse HEAD)
+          fi
+          base=$(git merge-base "$BEFORE" HEAD)
+          root=$(mktemp -d "$TMPDIR/accept-ci.XXXXXXXX")
+          echo "ACCEPT_ROOT=$root" >> "$GITHUB_ENV"
+          # Never import PR/local receipts as evidence of a trusted replay.
+          cache=(--fresh)
+          if [[ "$GITHUB_EVENT_NAME" == push && "$HICS_VISUAL_MODE" == development ]]; then
+            cache=(--cache-dir "$HOME/.cache/hics-acceptance/$GITHUB_REPOSITORY/$RUNNER_NAME")
+          fi
+          python3 -B scripts/acceptance.py --ci --base "$base" --output "$root/run" "${cache[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always() && env.ACCEPT_ROOT != ''
+        with:
+          name: acceptance-replay
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            ${{ env.ACCEPT_ROOT }}/run/*.json
+            ${{ env.ACCEPT_ROOT }}/run/visual/*.json
+            ${{ env.ACCEPT_ROOT }}/run/visual/index.html
+            ${{ env.ACCEPT_ROOT }}/run/visual/*/frames/*.png
+      - name: Remove isolated replay data
+        if: always() && env.ACCEPT_ROOT != ''
+        run: |
+          if [[ "$ACCEPT_ROOT" =~ ^/var/tmp/dpfm/tmp/accept-ci\.[a-zA-Z0-9]{8}$ ]]; then
+            rm -rf -- "$ACCEPT_ROOT"
+          fi
       - name: Check workspace, skip baseline and isolated T0
+        if: success() || failure()
         run: bash scripts/workspace-acceptance.sh
   disk-matrix:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event_name != 'push'
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !inputs.visual_only && github.event_name != 'push'
     runs-on: [self-hosted, linux, x64, hics-network]
     timeout-minutes: 22
     permissions:
@@ -41,3 +99,82 @@ jobs:
       - name: Run T4 loop fixtures inside a disposable KVM guest
         working-directory: hics-files
         run: bash scripts/test-loop-guest.sh
+  visual-scenes:
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        language: [ru, en]
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: [self-hosted, linux, x64, hics-network]
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      HICS_VISUAL_SIGNERS: ${{ vars.HICS_VISUAL_SIGNERS }}
+      LANG_CASE: ${{ matrix.language }}
+      TMPDIR: /var/tmp/dpfm/tmp
+      CARGO_TARGET_DIR: /var/tmp/dpfm/target-base
+      CARGO_BUILD_JOBS: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: .visual-history/${{ matrix.language }}
+          key: visual-scenes-v1-${{ matrix.language }}-${{ github.event.before || github.sha }}
+          restore-keys: |
+            visual-scenes-v1-${{ matrix.language }}-
+      - name: Capture and inspect real application scenes
+        working-directory: hics-files
+        run: |
+          set -euo pipefail
+          mkdir -p "$TMPDIR"
+          exec 9>/var/tmp/dpfm/qa.lock
+          flock -w 900 9
+          python3 -c 'import numpy, PIL'
+          bash scripts/visual/test-observer.sh
+          cargo build --offline --locked -p hics-fm-app -p hics-fm-cli
+          root=$(mktemp -d "$TMPDIR/visual-ci.XXXXXXXX")
+          echo "VISUAL_RUN=$root/run" >> "$GITHUB_ENV"
+          code=0
+          python3 -B scripts/visual/run.py --locale "$LANG_CASE" --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$root/run" || code=$?
+          python3 -B scripts/visual/audit.py "$root/run" || code=$?
+          python3 -B scripts/visual/product.py "$root/run" --previous "../.visual-history/$LANG_CASE" \
+            --dest "$root/history" --revision "$GITHUB_SHA" || code=$?
+          if [[ "$code" == 0 ]]; then
+            mkdir -p ../.visual-history
+            mv "../.visual-history/$LANG_CASE" "$root/previous" 2>/dev/null || test ! -e "../.visual-history/$LANG_CASE"
+            cp -R "$root/history" "../.visual-history/$LANG_CASE"
+          fi
+          exit "$code"
+      - uses: actions/cache/save@v4
+        if: success() && github.event_name == 'push'
+        with:
+          path: .visual-history/${{ matrix.language }}
+          key: visual-scenes-v1-${{ matrix.language }}-${{ github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: always() && env.VISUAL_RUN != ''
+        with:
+          name: qt-visual-scenes-${{ matrix.language }}
+          path: |
+            ${{ env.VISUAL_RUN }}/policy.json
+            ${{ env.VISUAL_RUN }}/review-request.json
+            ${{ env.VISUAL_RUN }}/against-approved/**
+            ${{ env.VISUAL_RUN }}/history.json
+            ${{ env.VISUAL_RUN }}/history-diff/**
+            ${{ env.VISUAL_RUN }}/candidate/**
+            ${{ env.VISUAL_RUN }}/catalog.json
+            ${{ env.VISUAL_RUN }}/index.html
+            ${{ env.VISUAL_RUN }}/audit.json
+            ${{ env.VISUAL_RUN }}/run.json
+            ${{ env.VISUAL_RUN }}/*/frames/*.png
+          retention-days: 7
+          if-no-files-found: error
+      - name: Remove private fixtures
+        if: always() && env.VISUAL_RUN != ''
+        run: |
+          if [[ "$VISUAL_RUN" =~ ^/var/tmp/dpfm/tmp/visual-ci\.[a-zA-Z0-9]{8}/run$ ]]; then
+            rm -rf -- "${VISUAL_RUN%/run}"
+          fi
