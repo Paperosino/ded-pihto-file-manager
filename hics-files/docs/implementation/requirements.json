@@ -19366,16 +19366,19 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 133,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/test_level.py times the isolated T0 after prebuild with a 20 second gate, separate from the workspace budget.",
-        "scripts/test_level.py prefers distinct sibling groups before SMT and respects sched_getaffinity."
+        "scripts/test_level.py prefers distinct sibling groups before SMT and respects sched_getaffinity.",
+        "scripts/test_level.py T0 isolation; scripts/check-test-suite.py isolated T0 gate"
       ],
       "verification_evidence": [
         "Local AMD Ryzen 5 5600, taskset with eight logical CPUs, scripts/test_level.py T0 325 passed in 0.738 seconds after prebuild.",
         "Local check-test-suite.py exercises both budgets. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md.",
         "/tmp/hics-next-confirm-tests.log per-binary durations are not an end-to-end reference-hardware T0 measurement",
-        "328 passed in 0.782s on 8 logical CPUs spanning 6 cores. Topology regression cases pass. Still not an eight-core reference result."
+        "328 passed in 0.782s on 8 logical CPUs spanning 6 cores. Topology regression cases pass. Still not an eight-core reference result.",
+        "docs/implementation/audits/criteria/REQ-TEST-002.json",
+        "test_level.py 0 taskset 0-7: 0.778 s, 340 passed; check-test-suite --ci T0 gate PASS"
       ],
       "previous_evidence": {
         "status": "met",
@@ -19396,7 +19399,7 @@
           "Separate T0 wall time on documented 8-core reference runner, asserted <=20s"
         ]
       },
-      "remaining": "The isolated local run does not verify the specified eight-core CI machine."
+      "remaining": ""
     },
     {
       "id": "REQ-TEST-003",

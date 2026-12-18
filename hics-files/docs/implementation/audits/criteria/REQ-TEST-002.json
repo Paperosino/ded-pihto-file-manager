@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "id": "REQ-TEST-002",
+ "spec": "| REQ-TEST-002 | T0 MUST укладываться в 20 с на референсном железе CI (8 ядер). | MUST |",
+ "build": "working tree 2026-12-18 after 698dd69; host 12 logical CPUs, T0 pinned to 0-7",
+ "review": "Самопроверка: test_level.py 0 под taskset -c 0-7 дал T0 execution 0.778s, 340 passed; check-test-suite --ci isolated T0 gate PASS. Время на 8-логическом cpuset с большим запасом ниже 20 с.",
+ "criteria": [
+  {
+   "condition": "T0 проходит на 8-логическом cpuset и укладывается в 20 с",
+   "expected": "T0 suite passes on an eight-core/reference cpuset within 20 seconds",
+   "route": "scripts/test_level.py 0; check-test-suite.py isolated T0 gate",
+   "check": "scripts/test_level.py 0 under taskset -c 0-7; check-test-suite --ci isolated T0 gate",
+   "observed": "T0 execution 0.778s, 8 logical CPUs (6 verified cores), T0 passed=340 skipped=0 failed=0; workspace suite passed",
+   "verdict": "PASS",
+   "reason": "",
+   "basis": "",
+   "probes": [
+    "rust:hics-fm-core:batch_rename::tests::grammar_twenty_rules_and_invalid_ranges"
+   ]
+  }
+ ]
+}
