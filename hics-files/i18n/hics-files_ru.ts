@@ -1202,6 +1202,14 @@
             <translation>Вырезать</translation>
         </message>
         <message>
+            <source>Paste into folder</source>
+            <translation>Вставить в папку</translation>
+        </message>
+        <message>
+            <source>Select one folder</source>
+            <translation>Выберите одну папку</translation>
+        </message>
+        <message>
             <source>Maximum icon size</source>
             <translation>Достигнут максимальный размер значков</translation>
         </message>

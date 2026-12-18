@@ -25,7 +25,7 @@ This draft maps routes, not claims. A row is PASS only after real pointer and ke
 | 18 | Copy | menu/Ctrl+C | Ctrl+C | registry `copy` | — |
 | 19 | Cut | menu/Ctrl+X | Ctrl+X | registry `cut` | — |
 | 20 | Paste | background menu | Ctrl+V | registry `paste` | — |
-| 21 | Paste into folder | folder menu | Ctrl+Shift+V | FileView pasteIntoRequested | registry/shortcut not located |
+| 21 | Paste into folder | folder menu | Ctrl+Shift+V | registry `pasteInto`, Shortcut, selected folder identity recheck | — |
 | 22 | Create folder | menu | Ctrl+Shift+N | registry `newFolder` | — |
 | 23 | Create file | menu | Ctrl+Shift+M | registry `newFile` | — |
 | 24 | Properties | context menu last | Alt+Enter | registry `properties` | — |

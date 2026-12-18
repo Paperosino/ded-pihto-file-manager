@@ -281,6 +281,17 @@ FocusScope {
     }
     signal pasteRequested()
     signal pasteIntoRequested(string destination, int row, string identity)
+    function pasteIntoSelectedFolder() {
+        const model = activeDirectoryModel
+        const row = currentIndex
+        if (!model || model.selectedCount !== 1 || row < 0 || row >= model.count
+            || !model.isDirectoryRow(row) || !pasteEnabled || model.refreshing || model.busy
+            || model.trashing || model.creatingDirectory) return
+        const identity = model.rowIdentity(row)
+        const resolved = model.rowForIdentity(identity)
+        if (resolved < 0 || !model.isDirectoryRow(resolved)) return
+        pasteIntoRequested(model.rowUri(resolved), resolved, identity)
+    }
     function closeContextMenus() {
         contextMenu.close()
         treeContext.close()

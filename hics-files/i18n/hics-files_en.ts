@@ -1189,6 +1189,14 @@
             <translation>Cut</translation>
         </message>
         <message>
+            <source>Paste into folder</source>
+            <translation>Paste into folder</translation>
+        </message>
+        <message>
+            <source>Select one folder</source>
+            <translation>Select one folder</translation>
+        </message>
+        <message>
             <source>Maximum icon size</source>
             <translation>Maximum icon size</translation>
         </message>

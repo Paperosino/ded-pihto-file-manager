@@ -1202,6 +1202,14 @@
             <translation>Ĥíĉš Fíĺéš: Ĉúţ·</translation>
         </message>
         <message>
+            <source>Paste into folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕášţé íńţó ƒóĺđéŕ·····</translation>
+        </message>
+        <message>
+            <source>Select one folder</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ óńé ƒóĺđéŕ·····</translation>
+        </message>
+        <message>
             <source>Maximum icon size</source>
             <translation>Ĥíĉš Fíĺéš: Máẋímúm íĉóń šížé·····</translation>
         </message>
