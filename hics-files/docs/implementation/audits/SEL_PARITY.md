@@ -39,7 +39,7 @@ This draft maps routes, not claims. A row is PASS only after real pointer and ke
 | 32 | Up | crumbs/.. | Alt+Up/Backspace | registry `up` | — |
 | 33 | Zoom | Ctrl+wheel | Ctrl+=/Ctrl+-/Ctrl+0 | registry zoom* | — |
 | 34 | Change view | menu/toolbar | Ctrl+1..4 | registry icons/list/columns/tree/gallery | — |
-| 35 | Toggle panel | button | F9/F10 | not located in ActionRegistry | gap/needs shortcut verification |
+| 35 | Toggle panel | button | F9/F10 | Shortcut window.placesKeys includes F9 and F10 | — |
 | 36 | Switch panel | click | F6 | Shortcut F6 cycleFocus (outside ActionRegistry) | — |
 | 37 | Filter | field | Ctrl+F | registry `filter` | — |
 | 38 | Global search | icon | Ctrl+Shift+F | registry `search` | — |

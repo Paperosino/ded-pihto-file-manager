@@ -18,7 +18,7 @@ ApplicationWindow {
     function vimFilter() { filterBar.open() }
     property bool splitOpen: false
     property bool placesVisible: true
-    readonly property var placesKeys: ["F9", "Ctrl+Alt+P"]
+    readonly property var placesKeys: ["F9", "F10", "Ctrl+Alt+P"]
     readonly property var refreshKeys: ["F5", "Ctrl+R"]
     readonly property var fullscreenKeys: ["F11", "Ctrl+Shift+F11"]
     readonly property bool narrowPlaces: width < 700
