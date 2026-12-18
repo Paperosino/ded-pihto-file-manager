@@ -19,6 +19,13 @@ PLAN={"wave":"sample","cases":["VIEWS"],"tasks":[dict(
 
 
 class Team(unittest.TestCase):
+    def test_lead_todo_requires_parallel_setting(self):
+        for standard in (False, True):
+            leader=dsh_team.overlay(standard)[-1]["insert"][1]
+            todos=[p["config"] for p in leader["config"]["plugins"] if p["id"]=="tool-todo"]
+            self.assertEqual(len(todos),1)
+            self.assertIs(todos[0].get("allowParallelInProgress"),True)
+
     def test_preset_boundaries(self):
         overlay=dsh_team.overlay()
         self.assertEqual(overlay[0]["config"]["maxActiveSubagents"],4)

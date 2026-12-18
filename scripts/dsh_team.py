@@ -36,8 +36,9 @@ def preset(role):
                                             edit=not audit,applyPatch=False),
                plugin("tool-fs-search",sampleOverCapGlobResults=False)]
     if lead:
-        plugins.extend([plugin(n) for n in ("tool-bash","tool-jobs","tool-ask-user","tool-todo",
+        plugins.extend([plugin(n) for n in ("tool-bash","tool-jobs","tool-ask-user",
                                             "command-goal","tool-goal")])
+        plugins.append(plugin("tool-todo",allowParallelInProgress=True))
         plugins.append(plugin("tool-subagent-control",interrupt=False))
         for name in ROLES:
             tool=plugin("tool-subagent",provider="spawn",toolName="team_"+name,modelSelection=False,
