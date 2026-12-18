@@ -1160,6 +1160,22 @@
             <translation>Minimum icon size</translation>
         </message>
         <message>
+            <source>Open</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>Quick view</source>
+            <translation>Quick view</translation>
+        </message>
+        <message>
+            <source>Move to Trash</source>
+            <translation>Move to Trash</translation>
+        </message>
+        <message>
+            <source>Delete permanently</source>
+            <translation>Delete permanently</translation>
+        </message>
+        <message>
             <source>Cut</source>
             <comment>verb</comment>
             <translation>Cut</translation>

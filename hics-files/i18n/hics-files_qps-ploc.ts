@@ -1173,6 +1173,22 @@
             <translation>Ĥíĉš Fíĺéš: Míńímúm íĉóń šížé·····</translation>
         </message>
         <message>
+            <source>Open</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń·</translation>
+        </message>
+        <message>
+            <source>Quick view</source>
+            <translation>Ĥíĉš Fíĺéš: Qúíĉķ ṽíéŵ···</translation>
+        </message>
+        <message>
+            <source>Move to Trash</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé ţó Ţŕášĥ····</translation>
+        </message>
+        <message>
+            <source>Delete permanently</source>
+            <translation>Ĥíĉš Fíĺéš: Đéĺéţé ṕéŕmáńéńţĺý······</translation>
+        </message>
+        <message>
             <source>Cut</source>
             <comment>verb</comment>
             <translation>Ĥíĉš Fíĺéš: Ĉúţ·</translation>

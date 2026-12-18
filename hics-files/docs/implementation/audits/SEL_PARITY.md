@@ -13,15 +13,15 @@ This draft maps routes, not claims. A row is PASS only after real pointer and ke
 | 6 | Invert | menu | Ctrl+Shift+A | registry `invert` | — |
 | 7 | Select by pattern | menu | Ctrl+Shift+S | registry `pattern` | — |
 | 8 | Clear | background click | Ctrl+Shift+Space | registry `clear` | — |
-| 9 | Open | double click | Enter | FileView activationRequested | registry has no `open` |
+| 9 | Open | double click | Enter | registry `open` via FileView activationRequested | — |
 | 10 | Open in new tab | middle/Ctrl+click menu | Ctrl+Enter | not located | gap |
 | 11 | Open in new window | Ctrl+middle | Ctrl+Shift+Enter | not located | gap |
 | 12 | Open in other pane | menu/DnD | Ctrl+Shift+Enter (split) | split exists; route unverified | gap |
-| 13 | Quick view | Space | Space | FileView quickViewRequested | registry has no `quickView` |
+| 13 | Quick view | Space | Space | registry `quickView` via FileView | — |
 | 14 | Rename | slow click/F2 | F2 | registry `rename` | — |
 | 15 | Batch rename | menu | Ctrl+Shift+R | FileView beginRename multi | shortcut/registry not located |
-| 16 | Trash | menu Delete | Delete | FileView requestTrash | registry has no `trash` |
-| 17 | Delete permanently | menu Shift+Delete | Shift+Delete | FileView permanentDeleteRequested | registry has no `deletePermanent` |
+| 16 | Trash | menu Delete | Delete | registry `trash` via requestTrash | — |
+| 17 | Delete permanently | menu Shift+Delete | Shift+Delete | registry `deletePermanent` | — |
 | 18 | Copy | menu/Ctrl+C | Ctrl+C | registry `copy` | — |
 | 19 | Cut | menu/Ctrl+X | Ctrl+X | registry `cut` | — |
 | 20 | Paste | background menu | Ctrl+V | registry `paste` | — |
@@ -30,7 +30,7 @@ This draft maps routes, not claims. A row is PASS only after real pointer and ke
 | 23 | Create file | menu | Ctrl+Shift+M | registry `newFile` | — |
 | 24 | Properties | context menu last | Alt+Enter | registry `properties` | — |
 | 25 | Show in terminal | context menu | Shift+F4 | not located | gap |
-| 26 | Open with | submenu | Ctrl+Shift+O | activateUri(..., ask) used only context | shortcut not located |
+| 26 | Open with | submenu | Ctrl+Shift+O | registry `openWith` via contextOpenRequested | — |
 | 27 | Copy path | submenu | Ctrl+Shift+C | registry `copyPath` | — |
 | 28 | Copy name | submenu | Ctrl+Alt+C | registry `copyName` | — |
 | 29 | Rename bookmark/tag | slow click in panel | F2 in panel | panel edit route unverified | gap/needs probe |

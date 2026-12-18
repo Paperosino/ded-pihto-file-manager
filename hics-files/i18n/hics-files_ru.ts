@@ -1173,6 +1173,22 @@
             <translation>Достигнут минимальный размер значков</translation>
         </message>
         <message>
+            <source>Open</source>
+            <translation>Открыть</translation>
+        </message>
+        <message>
+            <source>Quick view</source>
+            <translation>Быстрый просмотр</translation>
+        </message>
+        <message>
+            <source>Move to Trash</source>
+            <translation>Переместить в корзину</translation>
+        </message>
+        <message>
+            <source>Delete permanently</source>
+            <translation>Удалить безвозвратно</translation>
+        </message>
+        <message>
             <source>Cut</source>
             <comment>verb</comment>
             <translation>Вырезать</translation>
