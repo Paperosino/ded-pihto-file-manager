@@ -33,7 +33,7 @@ This draft maps routes, not claims. A row is PASS only after real pointer and ke
 | 26 | Open with | submenu | Ctrl+Shift+O | registry `openWith` via contextOpenRequested | — |
 | 27 | Copy path | submenu | Ctrl+Shift+C | registry `copyPath` | — |
 | 28 | Copy name | submenu | Ctrl+Alt+C | registry `copyName` | — |
-| 29 | Rename bookmark/tag | slow click in panel | F2 in panel | panel edit route unverified | gap/needs probe |
+| 29 | Rename bookmark/tag | context menu / slow panel edit | F2 in panel | PlacesSidebar F2 and context Rename bookmark | — |
 | 30 | Refresh | F5/button | F5, Ctrl+R | registry `refresh`; window keys | — |
 | 31 | Back/forward | buttons | Alt+Left/Right | registry `back`/`forward` | — |
 | 32 | Up | crumbs/.. | Alt+Up/Backspace | registry `up` | — |
