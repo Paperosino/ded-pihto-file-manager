@@ -2,6 +2,8 @@
 """Project-local DSH Web overlay. Never edits the running profile or credentials."""
 import argparse
 import json
+import os
+import time
 from pathlib import Path
 import subprocess
 import tempfile
@@ -52,13 +54,15 @@ def preset(role):
     return row
 
 
-def overlay():
-    return [plugin("subagent",maxActiveSubagents=4),plugin("agent-preset-registry",default="hics-team"),
-            {"insert":[preset(role) for role in ("lead",*ROLES)]}]
+def overlay(standard=False):
+    return [plugin("subagent",maxActiveSubagents=4),plugin("agent-preset-registry",default="standard" if standard else "hics-team"),
+            {"insert":[{"id":"hics-team-guard","name":str(ROOT.parent/"scripts/team_guard.mjs")},
+                       *(preset(role) for role in ("lead",*ROLES))]}]
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--standard",action="store_true",help="standard preset with the same mandatory team guard")
     parser.add_argument("--check",action="store_true")
     parser.add_argument("--port",type=int,default=0)
     args=parser.parse_args()
@@ -68,19 +72,39 @@ def main():
         parser.error("DSH overlay requires disk-backed /var/tmp")
     with tempfile.TemporaryDirectory(dir="/var/tmp",prefix="dpfm-dsh-") as directory:
         config=Path(directory)/"team.yml"
-        config.write_text(json.dumps(overlay(),ensure_ascii=False,indent=2))
+        config.write_text(json.dumps(overlay(args.standard),ensure_ascii=False,indent=2))
         command=["dsh","web","--patch",str(config)]
         # Never log the merged host configuration (may contain provider secrets).
         result=subprocess.run([*command,"--dump-config"],cwd=ROOT,text=True,capture_output=True,timeout=30)
         if result.returncode or not all(token in result.stdout for token in
-                ["default: hics-team","maxActiveSubagents: 4",*("toolName: team_"+k for k in ROLES)]):
+                ["default: standard" if args.standard else "default: hics-team","hics-team-guard","maxActiveSubagents: 4",*("toolName: team_"+k for k in ROLES)]):
             raise SystemExit("DSH did not compose the required project overlay")
+        subprocess.run(["node","--check",str(ROOT.parent/"scripts/team_guard.mjs")],check=True)
         if args.check:
-            print("PASS DSH web: hics-team, four spawn tools, depth 1")
+            print("PASS DSH Web overlay:","standard" if args.standard else "hics-team","with dispatch guard")
             return
         print("HICS Team: open a NEW conversation in this project. Do not reuse the active agent checkout.",flush=True)
-        raise SystemExit(subprocess.call([*command,"--host","127.0.0.1","--port",str(args.port)],cwd=ROOT))
+        marker=Path(directory)/"ready"
+        with subprocess.Popen([*command,"--host","127.0.0.1","--port",str(args.port)],cwd=ROOT,
+                              env=dict(os.environ,HICS_TEAM_READY=str(marker))) as server:
+            try:
+                deadline=time.monotonic()+45
+                while not marker.is_file():
+                    if server.poll() is not None or time.monotonic()>=deadline:
+                        raise SystemExit("HICS Team guard not loaded; refusing unguarded operation")
+                    time.sleep(.1)
+                raise SystemExit(server.wait())
+            finally:
+                if server.poll() is None:
+                    server.terminate()
+                    try:
+                        server.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        server.kill()
 
 
 if __name__=="__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        raise SystemExit(130)

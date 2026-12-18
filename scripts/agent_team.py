@@ -17,6 +17,7 @@ import stat
 import time
 
 from dsh_team import ROOT, ROLES
+import team_monitor as monitor
 sys.path.insert(0,str(ROOT/'scripts'))
 from visual.run import CASES
 
@@ -249,7 +250,7 @@ def pulse(state):
             print("CHECK PROGRESS",role,idle,"minutes without observed file change")
 
 
-def dispatch(state):
+def dispatch(state,standard=False):
     for task in state["plan"]["tasks"]:
         role=task["role"]
         if role!="audit" and role in state["submitted"] and not git(lane(state,role),"status","--porcelain"):
@@ -259,9 +260,9 @@ def dispatch(state):
             task=task | dict(candidate=state["tip"],base=state["base"],
                              report="Review scope and risks first. Inspect collected files again after collect. "
                                     "Give VERDICT pass or VERDICT fail, full candidate SHA, every ID and findings.")
-        print(json.dumps(dict(tool="team_"+role,cwd=str(path),name=role+"-"+state["plan"]["wave"],
+        print(json.dumps(dict(tool="subagent" if standard else "team_"+role,cwd=str(path),name=role+"-"+state["plan"]["wave"],
                               description="HICS Files "+role+" task",
-                              prompt="Only this task in your cwd. No Git, shell, tmpfs, delegation or registry edits. "
+                              prompt="Only this task in your cwd. No fallback to main. Stop if cwd differs. No Git, shell, tmpfs, delegation or registry edits. "
                                      "Report concrete evidence and gaps. "+json.dumps(task,ensure_ascii=False)),
                          ensure_ascii=False))
 
@@ -271,6 +272,7 @@ def submit(state,role):
     path=check_lane(state,role)
     changes=check_changes(state,role)
     require(changes and git(path,"status","--porcelain"),"no edits")
+    monitor.receipt(state,role)
     git(path,"add","--",*changes)
     git(path,"diff","--cached","--check")
     check_changes(state,role)
@@ -283,6 +285,7 @@ def submit(state,role):
     if role in state["merged"]:
         state["merged"].remove(role)
     state["submitted"][role]=head(path)
+    monitor.record(state,"submitted",role,sha=head(path),files=len(changes))
     check_changes(state,role)
 
 
@@ -302,6 +305,7 @@ def collect(state,save_state):
         git(candidate,"merge","--no-ff","--no-edit","-m",f"ci: integrate {role} slice",sha)
         state["tip"]=head(candidate)
         state["merged"].append(role)
+        monitor.record(state,"collected",role,sha=state["tip"])
         save_state()
     return candidate
 
@@ -390,11 +394,16 @@ def integrate(state,args):
     git(REPO,"merge","--ff-only",sha)
     state["integrated"]=sha
     state["review"]=args.findings
+    state["finished"]=time.time()
+    monitor.record(state,"integrated",sha=sha)
 
 
 def cleanup(state,save_state):
     require(state.get("integrated")==state["tip"],"never clean an unintegrated wave")
     git(REPO,"merge-base","--is-ancestor",state["tip"],"HEAD")
+    leftovers=monitor.alerts(monitor.inventory(REPO,[state]))
+    require(not [item for item in leftovers if item["kind"]!="unregistered-team"],
+            "leftovers detected; inspect inventory before cleanup")
     for role in list(state["lanes"]):
         path=check_lane(state,role)
         clean(path)
@@ -410,6 +419,7 @@ def cleanup(state,save_state):
             require(path.resolve()==path and not path.is_mount(),"unexpected target location")
             shutil.rmtree(path)
     state["closed"]=True
+    monitor.record(state,"cleaned")
 
 
 def main():
@@ -419,6 +429,11 @@ def main():
         sub.add_parser(action).add_argument("file",type=Path)
     for action in ("resources","status","conflicts","dispatch","collect","verify","cleanup"):
         sub.add_parser(action)
+    sub.add_parser("inventory").add_argument("--strict",action="store_true")
+    sub.add_parser("stats")
+    for action in ("prepare","dispatch"):
+        sub.choices[action].add_argument("--standard",action="store_true",help="emit guarded Standard subagent arguments")
+    sub.choices["prepare"].add_argument("--ack-unmanaged")
     sub.add_parser("submit").add_argument("role",choices=("engine","ui","tests"))
     audit=sub.add_parser("audit")
     audit.add_argument("sha")
@@ -451,6 +466,25 @@ def main():
     require(control.resolve()==control and control.stat().st_uid==os.getuid(),"unsafe team store")
     require(REPO==Path(git(common.parent,"rev-parse","--show-toplevel")),"lead checkout only")
     active=control/"active.json"
+    def states():
+        return [read(p) for p in [*sorted(control.glob("*.archive.json")),active] if p.exists()]
+    def census():
+        rows=monitor.inventory(REPO,states())
+        alerts=monitor.alerts(rows)
+        checksum=hashlib.sha256(json.dumps(alerts,sort_keys=True).encode()).hexdigest() if alerts else None
+        return dict(worktrees=rows,alerts=len(alerts),fingerprint=checksum)
+    if action in ("stats","inventory"):
+        if action=="inventory":
+            data=census()
+        else:
+            data=[]
+            for item in states():
+                archived=control/(item["plan"]["wave"]+".metrics.json")
+                data.append(read(archived) if item.get("closed") and archived.is_file() else monitor.stats(REPO,item))
+        print(json.dumps(data,ensure_ascii=True,indent=2))
+        if action=="inventory" and args.strict and data["alerts"]:
+            raise ValueError("unregistered, missing or dirty integrated worktrees")
+        return
     if action=="status" and active.exists():
         try:
             with lock(control/"state.lock"):
@@ -463,11 +497,15 @@ def main():
         state=read(active) if active.exists() else {}
         def persist():
             save(active,state)
+            if state.get("integrated") or state.get("parked"):
+                save(control/(state["plan"]["wave"]+".metrics.json"),monitor.stats(REPO,state))
         if action=="status":
             if state and not state.get("closed") and not state.get("integrated"):
                 pulse(state)
                 persist()
-            print(json.dumps(state or {"status":"idle"},ensure_ascii=False,indent=2))
+            info=census()
+            print(json.dumps(dict(state=state or {"status":"idle"},alerts=info["alerts"],
+                                  fingerprint=info["fingerprint"]),ensure_ascii=False,indent=2))
             return
         if action=="prepare":
             clean(REPO)
@@ -475,12 +513,16 @@ def main():
             require(git(REPO,"config","--get","core.hooksPath")=="hics-files/.githooks","enable project hooks first")
             require(git(REPO,"branch","--show-current"),"detached lead")
             if not state or state.get("closed"):
+                info=census()
+                require(not info["alerts"] or args.ack_unmanaged==info["fingerprint"],
+                        "inspect inventory; unresolved worktrees require --ack-unmanaged with current fingerprint")
                 budget(Path("/var/tmp"))
                 if state:
                     save(control/(state["plan"]["wave"]+".archive.json"),state)
                 require(not (control/(plan["wave"]+".archive.json")).exists(),"use a unique new wave")
                 folder=tempfile.mkdtemp(prefix="hics-team-",dir="/var/tmp")
                 state=dict(dir=folder,plan=plan,common=str(common),base=head(REPO),tip=head(REPO),
+                           started=time.time(),ack=info["fingerprint"],
                            branch=git(REPO,"branch","--show-current"),submitted={},merged=[],
                            lanes=[t["role"] for t in plan["tasks"] if t["role"]!="audit"]+["candidate"])
                 persist()
@@ -488,22 +530,28 @@ def main():
             provision(state,persist)
             pulse(state)
             persist()
-            dispatch(state)
+            dispatch(state,args.standard)
             return
         require(state and not state.get("closed"),"no active wave")
         if action=="park":
             require(len(args.reason.strip())>=24,"document reason for parking")
-            state.update(parked=args.reason,closed=True)
+            state.update(parked=args.reason,closed=True,finished=time.time())
+            monitor.record(state,"parked")
             print("Preserved worktrees and evidence:",state["dir"])
         elif action=="dispatch":
-            dispatch(state)
+            dispatch(state,args.standard)
         elif action=="conflicts":
+            info=census()
+            require(info["fingerprint"]==state.get("ack"),"unexpected worktree drift; inspect inventory")
             require(head(REPO)==state["base"],"lead drift")
             clean(REPO)
             for role in state["lanes"]:
                 if role!="candidate":
                     print(role,check_changes(state,role))
         elif action=="submit":
+            require(census()["fingerprint"]==state.get("ack"),"unexpected worktree drift; inspect inventory")
+            require(head(REPO)==state["base"],"lead drift")
+            clean(REPO)
             with lock(LOCK,900):
                 budget(Path(state["dir"]))
                 submit(state,args.role)
@@ -517,7 +565,12 @@ def main():
             with lock(LOCK,900):
                 run=Path(tempfile.mkdtemp(prefix="evidence-",dir=state["dir"]))
                 print("Evidence:",run,flush=True)
-                verify(state,run)
+                started=time.monotonic()
+                try:
+                    verify(state,run)
+                finally:
+                    monitor.record(state,"verify",seconds=round(time.monotonic()-started,2),
+                                   passed=state.get("verified")==state["tip"])
                 print("VERIFIED",state["verified"])
         elif action=="audit":
             require(len(state["merged"])==len(state["lanes"])-1 and
@@ -528,9 +581,18 @@ def main():
                     "report must cover the exact SHA and all IDs")
             require(f"VERDICT {args.verdict}" in text.splitlines() and
                     len([l for l in text.splitlines() if l.startswith("VERDICT ")])==1,"conflicting audit verdict")
+            monitor.receipt(state,"audit")
+            monitor.record(state,"audit-"+args.verdict,"audit",sha=args.sha)
             state["audit"]=dict(sha=args.sha,verdict=args.verdict,report=text)
         elif action=="integrate":
+            require(census()["fingerprint"]==state.get("ack"),"inventory changed; inspect before integration")
+            monitor.receipt(state,"audit")
             integrate(state,args)
+            if args.apply:
+                persist()
+                leftovers=monitor.alerts(monitor.inventory(REPO,states()))
+                save(control/(state["plan"]["wave"]+".post.json"),leftovers)
+                print("POST-INTEGRATION INVENTORY",json.dumps(leftovers))
             if args.cleanup:
                 persist()
                 cleanup(state,persist)

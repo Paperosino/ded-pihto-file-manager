@@ -3,6 +3,7 @@ import argparse
 import copy
 from pathlib import Path
 import tempfile
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -21,7 +22,9 @@ class Team(unittest.TestCase):
     def test_preset_boundaries(self):
         overlay=dsh_team.overlay()
         self.assertEqual(overlay[0]["config"]["maxActiveSubagents"],4)
-        leader,*workers=overlay[-1]["insert"]
+        guard,leader,*workers=overlay[-1]["insert"]
+        self.assertEqual(guard["id"],"hics-team-guard")
+        self.assertEqual(dsh_team.overlay(True)[-1]["insert"][0],guard)
         tools=[p["config"] for p in leader["config"]["plugins"] if p["id"].startswith("hics-delegate-")]
         self.assertEqual({t["toolName"] for t in tools},{"team_"+r for r in team.ROLES})
         for tool in tools:
@@ -79,12 +82,38 @@ class Team(unittest.TestCase):
             for key,val in (("user.name","fixture"),("user.email","fixture@example.invalid"),
                             ("commit.gpgsign","false"),("core.hooksPath","hics-files/.githooks")):
                 team.git(repo,"config",key,val)
-            team.git(repo,"commit","-qm","fixture","--allow-empty")
+            (repo/"hics-files").mkdir()
+            (repo/"hics-files/base").write_text("fixture")
+            hooks=repo/"hics-files/.githooks"
+            hooks.mkdir()
+            (hooks/"pre-commit").write_text("#!/bin/sh\nexec python3 -B "+str(Path(team.monitor.__file__).resolve())+"\n")
+            (hooks/"pre-commit").chmod(0o755)
+            team.git(repo,"add",".")
+            team.git(repo,"commit","-qm","fixture")
             state=dict(plan=PLAN,base=team.head(repo),branch="main",tip=team.head(repo),
                        dir=tmp,common=str(repo/".git"),lanes=["engine","ui","tests","candidate"],
                        submitted={},merged=[])
             with patch.object(team,"REPO",repo), patch.object(team,"budget",return_value={"jobs":1}):
+                store=repo/".git/hics-team"
+                store.mkdir()
+                def simulate(role):
+                    team.save(store/"active.json",state)
+                    tool="subagent" if role in ("ui","tests") else "team_"+role
+                    subprocess.run(["node",Path(__file__).with_name("test-team-guard.mjs"),repo,role,tool],check=True)
                 team.provision(state,lambda:None)
+                self.assertEqual(len(team.monitor.alerts(team.monitor.inventory(repo,[]))),4)
+                candidate=team.lane(state,"candidate")
+                (candidate/"hics-files/temp").write_text("first")
+                before=team.monitor.inventory(repo,[])
+                (candidate/"hics-files/temp").write_text("other")
+                self.assertNotEqual(before,team.monitor.inventory(repo,[]))
+                (candidate/"hics-files/temp").unlink()
+                with self.assertRaisesRegex(ValueError,"unregistered"):
+                    team.monitor.commit_check(team.lane(state,"engine"))
+                team.save(store/"active.json",state)
+                with self.assertRaisesRegex(ValueError,"open team"):
+                    team.monitor.commit_check(repo)
+                self.assertFalse(team.monitor.alerts(team.monitor.inventory(repo,[state])))
                 for task in PLAN["tasks"][:-1]:
                     role=task["role"]
                     path=team.lane(state,role)/"hics-files"/task["files"][0]
@@ -95,6 +124,13 @@ class Team(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError,"out-of-scope"):
                         team.check_changes(state,role)
                     forbidden.unlink()
+                    with self.assertRaisesRegex(ValueError,"guarded DSH"):
+                        team.submit(state,role)
+                    simulate(role)
+                    path.write_text("changed after review")
+                    with self.assertRaisesRegex(ValueError,"bytes changed"):
+                        team.submit(state,role)
+                    path.write_text("test\n")
                     team.submit(state,role)
                 candidate=team.collect(state,lambda:None)
                 team.pulse(state)
@@ -105,6 +141,7 @@ class Team(unittest.TestCase):
                 state["verified"]=state["tip"]
                 path=team.lane(state,"engine")/"hics-files/crates/core/src/a.rs"
                 path.write_text("revised\n")
+                simulate("engine")
                 team.submit(state,"engine")
                 self.assertNotIn("verified",state)
                 team.collect(state,lambda:None)
@@ -116,6 +153,8 @@ class Team(unittest.TestCase):
                     team.cleanup(state,lambda:None)
                 with self.assertRaisesRegex(ValueError,"auditor verdict"):
                     team.integrate(state,args)
+                simulate("audit")
+                team.monitor.receipt(state,"audit")
                 state["audit"]=dict(sha=state["tip"],verdict="pass")
                 run=Path(tmp)/"evidence"
                 frame=run/"visual/VIEWS/frames/test.png"
@@ -132,6 +171,24 @@ class Team(unittest.TestCase):
                 (repo/"unrelated").unlink()
                 team.integrate(state,args)
                 self.assertEqual(team.head(repo),team.head(candidate))
+                dirty=team.lane(state,"ui")/"hics-files/late"
+                dirty.write_text("not merged")
+                self.assertEqual(team.monitor.alerts(team.monitor.inventory(repo,[state]))[0]["different"],["hics-files/late"])
+                leftover=team.lane(state,"engine")/"hics-files/crates/core/src/a.rs"
+                leftover.write_text("unsubmitted")
+                team.git(team.lane(state,"engine"),"add",".")
+                leftover.write_text("revised\n")
+                row=next(r for r in team.monitor.inventory(repo,[state]) if r["branch"].endswith("-engine"))
+                self.assertEqual(row["same_as_head"],["hics-files/crates/core/src/a.rs"])
+                team.git(team.lane(state,"engine"),"add",".")
+                with self.assertRaisesRegex(ValueError,"leftovers"):
+                    team.cleanup(state,lambda:None)
+                self.assertTrue(dirty.exists())
+                dirty.unlink()
+                report=team.monitor.stats(repo,state)
+                self.assertEqual(report["files"],3)
+                self.assertEqual(report["counts"]["submitted"],4)
+                self.assertEqual(report["counts"]["ended"],5)
                 team.cleanup(state,lambda:None)
                 self.assertTrue(state["closed"])
                 self.assertEqual(team.git(repo,"worktree","list","--porcelain").count("worktree "),1)

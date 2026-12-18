@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+python3 -B ../scripts/team_monitor.py
 cargo fmt --all -- --check
 bash scripts/check-deps-graph.sh --staged
 python3 -B scripts/check-requirements.py
