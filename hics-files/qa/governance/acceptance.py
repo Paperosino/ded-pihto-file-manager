@@ -1,23 +1,31 @@
 #!/usr/bin/env python3
-"""Independent acceptance for the governance block (REQ-ENG-034).
+"""Independent acceptance for the governance packaging rule (REQ-ENG-012).
 
-Checks the real Rust, C++ and clippy configuration without building anything:
-  * production Rust outside the CLI never resolves a path from the process CWD:
-    no ``env::current_dir`` / ``set_current_dir``, no relative
-    ``Path::new`` / ``PathBuf::from`` literal and no relative literal passed to
-    the fs/File path APIs;
-  * ``CacheDir::open`` rejects a relative cache root before traversing it;
-  * MIME, trash, search, storage and Qt/App environment roots are filtered with
-    ``is_absolute()`` and GLib user directories are guarded (directly, through a
-    guarded helper, or by every caller);
-  * ``palette.cpp`` uses an absolute ``XDG_STATE_HOME`` or an absolute home
-    fallback, never an unguarded relative ``homePath`` value;
-  * ``remember_key`` rejects a non-absolute known-hosts path before writing;
-  * ``clippy.toml`` disallows ``std::env::current_dir`` and the workspace
-    enables ``clippy::disallowed_methods`` for every member.
+REQ-ENG-012: ``packaging/`` MUST NOT contain scripts that modify files outside
+``$DESTDIR`` while a package is built.  The oracle reads the checkout only; it
+builds nothing, executes nothing and writes no files.
 
-Nothing is built or executed and no files are written.  ``--root`` may point at
-another checkout.
+* When ``packaging/`` is absent there are no packaging scripts, so the
+  requirement holds; the script reports that fact as an explicit PASS.
+* When ``packaging/`` exists, every script under it (recognised by extension,
+  shebang or well-known packaging file name) is tokenised statically, without
+  executing it.  Comments and backslash continuations are handled.
+* Any creation, removal, move, copy/install destination, ownership or mode
+  change, ``sed -i``, ``dd of=``, ``tar -C``, ``unzip -d``, redirection or
+  ``cd``/``pushd`` into an absolute system path (``/usr``, ``/etc``, ``/opt``
+  and the other system roots) that is not prefixed by
+  ``$DESTDIR``/``${DESTDIR}``/``$(DESTDIR)`` is a FAIL.
+* A script that performs any filesystem mutation must reference ``$DESTDIR``
+  on a mutation target (the variable must appear outside comments); otherwise
+  the ``packaging-destdir-required`` check fails.
+
+Known limits of the static scan: paths assembled dynamically into variables
+before ``rm``/``mv`` (e.g. ``for f in /etc/*; do rm "$f"; done``), mutation
+verbs executed through an unrecognised interpreter (``python -c``, ``perl -e``)
+and ``find -delete`` are not resolved.  The scan is conservative and reports
+every explicit absolute write it can see.
+
+``--root`` may point at another checkout.
 
 Usage:  python3 -B qa/governance/acceptance.py [--root DIR] [--skip-self-test]
 Exit:   0 every check passed, 1 at least one FAIL/GAP, 2 bad arguments.
@@ -29,46 +37,31 @@ import re
 import sys
 from pathlib import Path
 
-IDS = ("REQ-ENG-034",)
+IDS = ("REQ-ENG-012",)
 
-GUARD_PATTERN = re.compile(
-    r'is_absolute\s*\(|path_uri\s*\(|starts_with\s*\(\s*"/'
+# Absolute prefixes outside $DESTDIR that a packaging script must never mutate.
+SYSTEM_ROOTS = (
+    "/usr", "/etc", "/opt", "/bin", "/sbin", "/lib", "/lib64",
+    "/var", "/boot", "/srv", "/root", "/home", "/dev", "/proc", "/sys", "/run",
 )
 
-PATH_ENV_NAMES = (
-    "HOME",
-    "XDG_DATA_HOME",
-    "XDG_CONFIG_HOME",
-    "XDG_CACHE_HOME",
-    "XDG_STATE_HOME",
-    "XDG_RUNTIME_DIR",
-    "XDG_DATA_DIRS",
-    "HICS_FM_PREVIEW_HELPER",
-    "HICS_FM_SMOKE_OUTPUT",
-)
-PATH_ENV_SITE = re.compile(
-    r'\b(?:std::)?env::var(?:_os)?\s*\(\s*"('
-    + "|".join(sorted(PATH_ENV_NAMES, key=len, reverse=True))
-    + r')"\s*\)'
-)
-GLIB_SITE = re.compile(
-    r"\b(?:gio::)?glib::user_(?:config|cache|data|runtime|special)_dir\s*\("
-)
+DESTDIR_RE = re.compile(r"\$(?:DESTDIR\b|\{DESTDIR\}|\(DESTDIR\))")
 
-CWD_CALL = re.compile(r"\b(?:std::)?env::(?:current_dir|set_current_dir)\s*\(")
-SET_CWD_CALL = re.compile(r"\bset_current_dir\s*\(")
-PATH_CTOR = re.compile(r"\b(?:std::path::)?(?:Path::new|PathBuf::from)\s*\(")
-FS_CALL = re.compile(r"\b(?:(?:std|tokio)::)?fs::([A-Za-z_]\w*)\s*\(")
-FILE_CALL = re.compile(r"\b(?:(?:std|tokio)::fs::)?File::(?:open|create)\s*\(")
-
-FS_FUNCS = {
-    "read", "read_to_string", "write", "create_dir", "create_dir_all",
-    "remove_file", "remove_dir", "remove_dir_all", "rename", "copy",
-    "metadata", "symlink_metadata", "read_dir", "read_link", "hard_link",
-    "set_permissions", "canonicalize", "try_exists", "exists", "open",
-    "symlink",
+MUTATE_ALL = {
+    "rm", "rmdir", "mkdir", "touch", "chmod", "chown", "chgrp", "truncate",
+    "tee", "unlink",
 }
-TWO_PATH_FUNCS = {"rename", "copy", "hard_link", "symlink"}
+MUTATE_DEST = {"cp", "install", "ln", "rsync"}
+WRAPPERS = {"sudo", "doas", "env", "command", "exec", "nohup", "time", "nice"}
+SAFE_REDIRECT_TARGETS = {"/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"}
+
+SCRIPT_SUFFIXES = {
+    ".sh", ".bash", ".dash", ".ksh", ".zsh", ".py", ".pl", ".rb", ".awk", ".sed",
+}
+SCRIPT_NAMES = {
+    "PKGBUILD", "APKBUILD", "Makefile", "makefile", "GNUmakefile",
+    "preinst", "postinst", "prerm", "postrm", "config", "rules",
+}
 
 
 class Report:
@@ -104,954 +97,466 @@ class Report:
         return 1 if self.failures else 0
 
 
-def read_text(path: Path) -> str:
-    try:
-        return path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return ""
-
-
-def compact(text: str) -> str:
-    return re.sub(r"\s+", " ", text)
-
-
-def line_of(text: str, position: int) -> int:
-    return text.count("\n", 0, position) + 1
-
-
 # ---------------------------------------------------------------------------
-# Rust source stripping (comments and tests keep their byte positions)
+# Shell tokenisation (static, never executes anything)
 # ---------------------------------------------------------------------------
 
-def _skip_quoted(text: str, start: int, quote: str) -> int:
-    i, n = start + 1, len(text)
+def logical_lines(text: str):
+    """Yield (first_line_number, line) with backslash continuations joined."""
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines):
+        start = i + 1
+        buf = lines[i]
+        while buf.endswith("\\") and i + 1 < len(lines):
+            buf = buf[:-1] + " " + lines[i + 1].lstrip()
+            i += 1
+        yield start, buf
+        i += 1
+
+
+def tokenize_shell(line: str) -> list[tuple[str, str]]:
+    """Split one logical shell line into ('word'|'op', value) tokens.
+
+    Comments start at an unquoted '#' that begins a word, so a shebang and
+    trailing comments are dropped.  Redirection operators are separate ops.
+    """
+    tokens: list[tuple[str, str]] = []
+    word: list[str] = []
+    in_word = False
+    quote: str | None = None
+    i, n = 0, len(line)
     while i < n:
-        if text[i] == "\\":
+        ch = line[i]
+        if quote:
+            if ch == "\\" and quote == '"' and i + 1 < n:
+                word.append(line[i:i + 2])
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+            word.append(ch)
+            i += 1
+            continue
+        if ch in "'\"":
+            quote = ch
+            word.append(ch)
+            in_word = True
+            i += 1
+            continue
+        if ch == "\\" and i + 1 < n:
+            word.append(line[i:i + 2])
+            in_word = True
             i += 2
             continue
-        if text[i] == quote:
-            return i + 1
-        i += 1
-    return n
-
-
-def rust_char_literal_end(text: str, start: int) -> int | None:
-    i, n = start, len(text)
-    if i + 1 >= n:
-        return None
-    if text[i + 1] == "\\":
-        j = i + 2
-        if j < n and text[j] == "u" and j + 1 < n and text[j + 1] == "{":
-            end = text.find("}", j + 2)
-            if end >= 0 and end + 1 < n and text[end + 1] == "'":
-                return end + 2
-            return None
-        if j + 1 < n and text[j + 1] == "'":
-            return j + 2
-        return None
-    if i + 2 < n and text[i + 2] == "'":
-        return i + 3
-    return None
-
-
-def rust_raw_string_at(text: str, i: int) -> tuple[int, int, int] | None:
-    """Return (content_start, content_end, next_index) for a Rust raw string."""
-    n = len(text)
-    if i > 0 and (text[i - 1].isalnum() or text[i - 1] == "_"):
-        return None
-    j = i
-    if text.startswith("br", i):
-        j = i + 2
-    elif text[i] == "r":
-        j = i + 1
-    else:
-        return None
-    hashes = 0
-    while j < n and text[j] == "#":
-        hashes += 1
-        j += 1
-    if j >= n or text[j] != '"':
-        return None
-    start = j + 1
-    delimiter = '"' + "#" * hashes
-    end = text.find(delimiter, start)
-    if end < 0:
-        return start, n, n
-    return start, end, end + len(delimiter)
-
-
-def cpp_raw_string_at(text: str, i: int) -> tuple[int, int, int] | None:
-    n = len(text)
-    if not text.startswith('R"', i):
-        return None
-    if i > 0 and (text[i - 1].isalnum() or text[i - 1] == "_"):
-        return None
-    j = i + 2
-    delimiter = []
-    while j < n and text[j] not in '("\n\r':
-        delimiter.append(text[j])
-        j += 1
-    if j >= n or text[j] != "(":
-        return None
-    start = j + 1
-    close = ")" + "".join(delimiter) + '"'
-    end = text.find(close, start)
-    if end < 0:
-        return start, n, n
-    return start, end, end + len(close)
-
-
-def strip_rust_comments(text: str) -> str:
-    """Blank // and nested /* */ comments while preserving positions and strings."""
-    chars = list(text)
-    i, n = 0, len(text)
-    while i < n:
-        if text.startswith("//", i):
-            j = text.find("\n", i)
-            if j < 0:
-                j = n
-            for k in range(i, j):
-                if chars[k] not in "\n\r":
-                    chars[k] = " "
-            i = j
-            continue
-        if text.startswith("/*", i):
-            depth, j = 1, i + 2
-            while j < n and depth:
-                if text.startswith("/*", j):
+        if ch == "$" and i + 1 < n and line[i + 1] == "(":
+            # Keep $(...) substitutions (e.g. Make's $(DESTDIR)) inside the word
+            # instead of splitting the parentheses into separate operator tokens.
+            depth, j = 0, i
+            while j < n:
+                if line[j] == "(":
                     depth += 1
-                    j += 2
-                elif text.startswith("*/", j):
+                elif line[j] == ")":
                     depth -= 1
-                    j += 2
+                    if depth == 0:
+                        j += 1
+                        break
+                j += 1
+            word.append(line[i:j])
+            in_word = True
+            i = j
+            continue
+        if ch == "#" and not in_word:
+            break
+        if ch.isspace():
+            if in_word:
+                tokens.append(("word", "".join(word)))
+                word = []
+                in_word = False
+            i += 1
+            continue
+        if ch in ";&|<>()":
+            if in_word:
+                if "".join(word).isdigit() and ch in "<>":
+                    word = []
+                    in_word = False
                 else:
-                    j += 1
-            for k in range(i, j):
-                if chars[k] not in "\n\r":
-                    chars[k] = " "
-            i = j
+                    tokens.append(("word", "".join(word)))
+                    word = []
+                    in_word = False
+            two = line[i:i + 2]
+            if two in ("&&", "||", ">>", "<<", ">&", "<&", ">|", "&>", ";;"):
+                tokens.append(("op", two))
+                i += 2
+                continue
+            tokens.append(("op", ch))
+            i += 1
             continue
-        raw = rust_raw_string_at(text, i)
-        if raw:
-            i = raw[2]
-            continue
-        if text[i] == '"':
-            i = _skip_quoted(text, i, '"')
-            continue
-        if text[i] == "'":
-            end = rust_char_literal_end(text, i)
-            i = end if end else i + 1
-            continue
+        word.append(ch)
+        in_word = True
         i += 1
-    return "".join(chars)
+    if in_word:
+        tokens.append(("word", "".join(word)))
+    return tokens
 
 
-def strip_c_like_comments(text: str) -> str:
-    chars = list(text)
-    i, n = 0, len(text)
+def parse_segments(tokens: list[tuple[str, str]]):
+    """Split tokens into (command words, redirection targets) segments."""
+    segments: list[tuple[list[str], list[str]]] = []
+    words: list[str] = []
+    redirects: list[str] = []
+    i, n = 0, len(tokens)
     while i < n:
-        if text.startswith("//", i):
-            j = text.find("\n", i)
-            if j < 0:
-                j = n
-            for k in range(i, j):
-                if chars[k] not in "\n\r":
-                    chars[k] = " "
-            i = j
+        kind, value = tokens[i]
+        if kind == "word":
+            words.append(value)
+            i += 1
             continue
-        if text.startswith("/*", i):
-            j = text.find("*/", i + 2)
-            j = n if j < 0 else j + 2
-            for k in range(i, j):
-                if chars[k] not in "\n\r":
-                    chars[k] = " "
-            i = j
+        if value in (">", ">>", ">|", "&>", ">&"):
+            if i + 1 < n and tokens[i + 1][0] == "word":
+                redirects.append(tokens[i + 1][1])
+                i += 2
+            else:
+                i += 1
             continue
-        raw = cpp_raw_string_at(text, i)
-        if raw:
-            i = raw[2]
+        if value in ("<", "<<", "<&"):
+            i += 2 if i + 1 < n and tokens[i + 1][0] == "word" else 1
             continue
-        if text[i] in ('"', "`"):
-            i = _skip_quoted(text, i, text[i])
-            continue
-        if text[i] == "'":
-            if i > 0 and (text[i - 1].isalnum() or text[i - 1] == "_"):
+        segments.append((words, redirects))
+        words, redirects = [], []
+        i += 1
+    segments.append((words, redirects))
+    return segments
+
+
+def unquote(word: str) -> str:
+    out: list[str] = []
+    quote: str | None = None
+    i, n = 0, len(word)
+    while i < n:
+        ch = word[i]
+        if quote:
+            if ch == "\\" and quote == '"' and i + 1 < n:
+                out.append(word[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
                 i += 1
                 continue
-            i = _skip_quoted(text, i, "'")
+            out.append(ch)
+            i += 1
             continue
+        if ch in "'\"":
+            quote = ch
+            i += 1
+            continue
+        if ch == "\\" and i + 1 < n:
+            out.append(word[i + 1])
+            i += 2
+            continue
+        out.append(ch)
         i += 1
-    return "".join(chars)
-
-
-def find_matching_delimiter(text: str, open_index: int,
-                            single_string: bool = False) -> int:
-    pairs = {"(": ")", "[": "]", "{": "}"}
-    if open_index < 0 or open_index >= len(text):
-        return -1
-    open_ch = text[open_index]
-    close_ch = pairs.get(open_ch)
-    if close_ch is None:
-        return -1
-    depth, i, n = 0, open_index, len(text)
-    while i < n:
-        if text.startswith("//", i):
-            j = text.find("\n", i)
-            i = n if j < 0 else j + 1
-            continue
-        if text.startswith("/*", i):
-            j = text.find("*/", i + 2)
-            i = n if j < 0 else j + 2
-            continue
-        raw = rust_raw_string_at(text, i)
-        if raw:
-            i = raw[2]
-            continue
-        c = text[i]
-        if c == '"':
-            i = _skip_quoted(text, i, '"')
-            continue
-        if c == "`":
-            i = _skip_quoted(text, i, "`")
-            continue
-        if c == "'":
-            if single_string:
-                i = _skip_quoted(text, i, "'")
-            else:
-                end = rust_char_literal_end(text, i)
-                i = end if end else i + 1
-            continue
-        if c == open_ch:
-            depth += 1
-        elif c == close_ch:
-            depth -= 1
-            if depth == 0:
-                return i
-        i += 1
-    return -1
-
-
-def strip_test_modules(text: str) -> str:
-    pattern = re.compile(
-        r"#\[cfg\(test\)\]\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{"
-    )
-    while True:
-        match = pattern.search(text)
-        if not match:
-            break
-        open_index = text.find("{", match.start())
-        close = find_matching_delimiter(text, open_index)
-        if close < 0:
-            break
-        block = text[match.start():close + 1]
-        blank = "".join("\n" if ch == "\n" else " " for ch in block)
-        text = text[:match.start()] + blank + text[close + 1:]
-    return text
-
-
-TEST_ATTRIBUTE = re.compile(
-    r"#\[\s*(?:[A-Za-z_]\w*::)*test(?:\s*\([^]]*\))?\s*\]"
-)
-
-
-def strip_test_functions(text: str) -> str:
-    """Blank #[test]/#[tokio::test] function bodies outside cfg(test) modules."""
-    out: list[str] = []
-    last, i, n = 0, 0, len(text)
-    while i < n:
-        if text.startswith("//", i):
-            j = text.find("\n", i)
-            i = n if j < 0 else j + 1
-            continue
-        if text.startswith("/*", i):
-            j = text.find("*/", i + 2)
-            i = n if j < 0 else j + 2
-            continue
-        raw = rust_raw_string_at(text, i)
-        if raw:
-            i = raw[2]
-            continue
-        if text[i] == '"':
-            i = _skip_quoted(text, i, '"')
-            continue
-        if text[i] == "'":
-            end = rust_char_literal_end(text, i)
-            i = end if end else i + 1
-            continue
-        if text.startswith("#[", i):
-            close = find_matching_delimiter(text, i + 1)
-            if close > i:
-                attribute = text[i:close + 1]
-                if TEST_ATTRIBUTE.fullmatch(attribute):
-                    fn_match = re.search(
-                        r"\b(?:async\s+)?fn\s+[A-Za-z_]\w*", text[close + 1:]
-                    )
-                    if fn_match:
-                        signature_end = close + 1 + fn_match.end()
-                        brace = text.find("{", signature_end)
-                        if brace >= 0:
-                            end = find_matching_delimiter(text, brace)
-                            if end > brace:
-                                block = text[i:end + 1]
-                                out.append(text[last:i])
-                                out.append("".join(
-                                    "\n" if ch == "\n" else " " for ch in block
-                                ))
-                                last = end + 1
-                                i = end + 1
-                                continue
-                i = close + 1
-                continue
-        i += 1
-    out.append(text[last:])
     return "".join(out)
 
 
-def production_rust(text: str) -> str:
-    return strip_test_modules(strip_test_functions(strip_rust_comments(text)))
+def parse_options(args: list[str], short_values: set[str],
+                  long_values: set[str] = frozenset()
+                  ) -> tuple[list[str], dict[str, list[str]], set[str]]:
+    """Return (positionals, option-values, flags) for a simple option list."""
+    pos: list[str] = []
+    values: dict[str, list[str]] = {}
+    flags: set[str] = set()
+    i, n = 0, len(args)
+    end_options = False
+    while i < n:
+        raw = args[i]
+        a = unquote(raw)
+        if end_options:
+            pos.append(raw)
+            i += 1
+            continue
+        if a == "--":
+            end_options = True
+            i += 1
+            continue
+        if a.startswith("--"):
+            name, eq, value = a.partition("=")
+            flags.add(name)
+            if eq:
+                values.setdefault(name, []).append(value)
+                i += 1
+                continue
+            if name in long_values:
+                if i + 1 < n:
+                    values.setdefault(name, []).append(unquote(args[i + 1]))
+                    i += 2
+                else:
+                    i += 1
+                continue
+            i += 1
+            continue
+        if a.startswith("-") and len(a) > 1:
+            j = 1
+            while j < len(a):
+                flag = "-" + a[j]
+                flags.add(flag)
+                if flag in short_values:
+                    rest = a[j + 1:]
+                    if rest:
+                        values.setdefault(flag, []).append(rest)
+                    elif i + 1 < n:
+                        values.setdefault(flag, []).append(unquote(args[i + 1]))
+                        i += 1
+                    break
+                j += 1
+            i += 1
+            continue
+        pos.append(raw)
+        i += 1
+    return pos, values, flags
+
+
+def is_system_path(value: str) -> bool:
+    if value == "/":
+        return True
+    return any(value == root or value.startswith(root + "/")
+               for root in SYSTEM_ROOTS)
+
+
+def check_target(command: str, target: str, findings: list[tuple[int, str]],
+                 state: dict) -> None:
+    """Record a mutation target; fail absolute system paths outside $DESTDIR."""
+    if not target:
+        return
+    state["mutates"] = True
+    if DESTDIR_RE.match(target):
+        state["uses_destdir"] = True
+        return
+    if is_system_path(target):
+        findings.append(
+            (state["line"], f"{command} writes outside $DESTDIR: {target}")
+        )
+
+
+def analyze_segment(words: list[str], redirects: list[str],
+                    findings: list[tuple[int, str]], state: dict) -> None:
+    for raw in redirects:
+        target = unquote(raw)
+        if not target or target.startswith("&"):
+            continue
+        if re.fullmatch(r"\d+|-", target):
+            continue  # file-descriptor duplication, not a file write
+        if target in SAFE_REDIRECT_TARGETS:
+            continue
+        check_target("redirection", target, findings, state)
+
+    words = list(words)
+    while words and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", unquote(words[0])):
+        words.pop(0)
+    while words and unquote(words[0]).rsplit("/", 1)[-1] in WRAPPERS:
+        words.pop(0)
+        while words and (unquote(words[0]).startswith("-")
+                         or re.match(r"^[A-Za-z_]\w*=", unquote(words[0]))):
+            words.pop(0)
+    if not words:
+        return
+    command = unquote(words[0]).rsplit("/", 1)[-1]
+    args = words[1:]
+
+    if command in MUTATE_ALL:
+        short_values = {
+            "touch": {"-d", "-r", "-t"},
+            "mkdir": {"-m"},
+            "truncate": {"-s", "-r"},
+        }.get(command, set())
+        pos, _values, _flags = parse_options(args, short_values)
+        for raw in pos:
+            check_target(command, unquote(raw), findings, state)
+        return
+
+    if command == "mv":
+        pos, values, _flags = parse_options(
+            args, {"-t", "-S"}, {"--target-directory", "--suffix"}
+        )
+        for raw in pos:
+            check_target(command, unquote(raw), findings, state)
+        for value in values.get("-t", []) + values.get("--target-directory", []):
+            check_target(command, value, findings, state)
+        return
+
+    if command in MUTATE_DEST:
+        pos, values, flags = parse_options(
+            args,
+            {"-t", "-m", "-o", "-g", "-S"},
+            {"--target-directory", "--mode", "--owner", "--group", "--suffix"},
+        )
+        targets = list(values.get("-t", [])) + list(
+            values.get("--target-directory", [])
+        )
+        if command == "install" and ("-d" in flags or "--directory" in flags):
+            targets.extend(unquote(raw) for raw in pos)
+        elif not targets and len(pos) >= 2:
+            targets.append(unquote(pos[-1]))
+        for target in targets:
+            check_target(command, target, findings, state)
+        return
+
+    if command == "sed":
+        pos, values, flags = parse_options(
+            args, {"-e", "-f", "-l"},
+            {"--expression", "--file", "--line-length"},
+        )
+        in_place = "-i" in flags or "--in-place" in flags
+        if not in_place:
+            return
+        has_script_option = any(
+            key in values for key in ("-e", "-f", "--expression", "--file")
+        )
+        files = pos if has_script_option else pos[1:]
+        for raw in files:
+            check_target("sed -i", unquote(raw), findings, state)
+        return
+
+    if command == "tar":
+        _pos, values, flags = parse_options(
+            args, {"-C", "-f", "-T", "-X"},
+            {"--directory", "--file", "--exclude-from", "--files-from"},
+        )
+        targets = values.get("-C", []) + values.get("--directory", [])
+        extracts = any(
+            flag in {"-x", "--extract", "--get"} for flag in flags
+        )
+        for target in targets:
+            check_target("tar", target, findings, state)
+        if extracts and not targets:
+            state["mutates"] = True
+        return
+
+    if command == "unzip":
+        _pos, values, _flags = parse_options(
+            args, {"-d"}, {"--destination"}
+        )
+        for target in values.get("-d", []) + values.get("--destination", []):
+            check_target("unzip", target, findings, state)
+        return
+
+    if command == "dd":
+        for raw in args:
+            value = unquote(raw)
+            if value.startswith("of="):
+                check_target("dd", value[3:], findings, state)
+        return
+
+    if command in ("cd", "pushd"):
+        pos, _values, _flags = parse_options(args, set())
+        for raw in pos[:1]:
+            check_target(command, unquote(raw), findings, state)
+        return
+
+
+def analyze_script(text: str) -> tuple[list[tuple[int, str]], bool, bool]:
+    """Return (findings, mutates, uses_destdir) for one script's text."""
+    findings: list[tuple[int, str]] = []
+    state = {"line": 0, "mutates": False, "uses_destdir": False}
+    for line_no, line in logical_lines(text):
+        state["line"] = line_no
+        tokens = tokenize_shell(line)
+        if not tokens:
+            continue
+        for words, redirects in parse_segments(tokens):
+            analyze_segment(words, redirects, findings, state)
+    return findings, state["mutates"], state["uses_destdir"]
 
 
 # ---------------------------------------------------------------------------
-# Rust function/argument helpers
+# packaging/ inventory and checks
 # ---------------------------------------------------------------------------
 
-def function_ranges(text: str) -> list[tuple[str, int, int, str]]:
-    """Return (name, start, end, body) for every function definition."""
-    out: list[tuple[str, int, int, str]] = []
-    for match in re.finditer(r"\bfn\s+([A-Za-z_]\w*)", text):
-        paren = text.find("(", match.end())
-        if paren < 0:
+def is_script(path: Path) -> bool:
+    if path.suffix.lower() in SCRIPT_SUFFIXES or path.name in SCRIPT_NAMES:
+        return True
+    try:
+        with path.open("rb") as handle:
+            return handle.read(2) == b"#!"
+    except OSError:
+        return False
+
+
+def script_files(base: Path) -> list[Path]:
+    out: list[Path] = []
+    for path in sorted(base.rglob("*")):
+        try:
+            if not path.is_file():
+                continue
+        except OSError:
             continue
-        gap = text[match.end():paren]
-        if len(gap) > 300 or "{" in gap or ";" in gap:
-            continue
-        pclose = find_matching_delimiter(text, paren)
-        if pclose < 0:
-            continue
-        brace = text.find("{", pclose + 1)
-        if brace < 0:
-            continue
-        if ";" in text[pclose + 1:brace]:
-            continue
-        close = find_matching_delimiter(text, brace)
-        if close < 0:
-            continue
-        out.append((match.group(1), match.start(), close, text[brace:close + 1]))
+        if is_script(path):
+            out.append(path)
     return out
 
 
-def fn_body(text: str, name: str) -> str:
-    for fn_name, _start, _end, body in function_ranges(text):
-        if fn_name == name:
-            return body
-    return ""
-
-
-def enclosing_function(ranges: list[tuple[str, int, int, str]],
-                       position: int) -> tuple[str, int, int, str] | None:
-    best = None
-    for item in ranges:
-        name, start, end, body = item
-        if start <= position <= end:
-            if best is None or (end - start) < (best[2] - best[1]):
-                best = (name, start, end, body)
-    return best
-
-
-def split_arguments(text: str, open_index: int) -> list[str]:
-    args: list[str] = []
-    if open_index < 0 or open_index >= len(text) or text[open_index] != "(":
-        return args
-    start, depth = open_index + 1, 0
-    i, n = start, len(text)
-    while i < n:
-        if text.startswith("//", i):
-            j = text.find("\n", i)
-            i = n if j < 0 else j + 1
-            continue
-        if text.startswith("/*", i):
-            j = text.find("*/", i + 2)
-            i = n if j < 0 else j + 2
-            continue
-        raw = rust_raw_string_at(text, i)
-        if raw:
-            i = raw[2]
-            continue
-        c = text[i]
-        if c == '"':
-            i = _skip_quoted(text, i, '"')
-            continue
-        if c == "'":
-            end = rust_char_literal_end(text, i)
-            i = end if end else i + 1
-            continue
-        if c in "([{":
-            depth += 1
-        elif c in ")]}":
-            if c == ")" and depth == 0:
-                args.append(text[start:i])
-                return args
-            depth -= 1
-        elif c == "," and depth == 0:
-            args.append(text[start:i])
-            start = i + 1
-        i += 1
-    return args
-
-
-def literal_value(expr: str) -> str | None:
-    """Return the decoded text when ``expr`` is a string/Path literal."""
-    s = expr.strip()
-    while s.startswith("&"):
-        s = s[1:].strip()
-    wrapper = re.fullmatch(
-        r"(?:std::path::)?(?:Path::new|PathBuf::from|"
-        r"(?:std::ffi::)?OsStr::new|OsString::from)\s*\(\s*(.*?)\s*\)",
-        s, re.S,
-    )
-    if wrapper:
-        s = wrapper.group(1).strip()
-        while s.startswith("&"):
-            s = s[1:].strip()
-    raw = re.fullmatch(r'(?:b)?r(?P<h>#*)"(?P<raw>.*)"(?P=h)', s, re.S)
-    if raw:
-        return raw.group("raw")
-    plain = re.fullmatch(r'b?"(?P<esc>(?:[^"\\]|\\.)*)"', s, re.S)
-    if plain:
-        return plain.group("esc")
-    return None
-
-
-# ---------------------------------------------------------------------------
-# Production file inventory
-# ---------------------------------------------------------------------------
-
-def production_files(root: Path) -> list[tuple[str, str]]:
-    """Production Rust in every workspace crate except the CLI (CWD contract)."""
-    files: list[tuple[str, str]] = []
-    base = root / "crates"
+def scan_packaging(root: Path) -> dict:
+    base = root / "packaging"
+    data: dict = {
+        "exists": False, "is_dir": False, "error": None,
+        "scripts": [], "findings": [], "no_destdir": [],
+    }
+    if not base.exists() and not base.is_symlink():
+        return data
+    data["exists"] = True
     if not base.is_dir():
-        return files
-    for path in sorted(base.rglob("*.rs")):
-        rel = path.relative_to(root)
-        if len(rel.parts) < 4 or rel.parts[0] != "crates" or rel.parts[2] != "src":
-            continue
-        crate = rel.parts[1]
-        if crate == "hics-fm-cli":
-            continue
-        if any(part in ("tests", "examples") for part in rel.parts):
-            continue
-        name = path.name
-        if name.endswith("_tests.rs") or name.endswith("_test.rs") or name == "tests.rs":
-            continue
-        text = production_rust(read_text(path))
-        if text.strip():
-            files.append((str(rel), text))
-    return files
-
-
-# ---------------------------------------------------------------------------
-# CWD-relative path oracle
-# ---------------------------------------------------------------------------
-
-def scan_cwd_relative(text: str) -> list[tuple[int, str, str]]:
-    """Find CWD-relative path resolution in already stripped production Rust."""
-    findings: list[tuple[int, str, str]] = []
-    cwd_spans: list[tuple[int, int]] = []
-    for match in CWD_CALL.finditer(text):
-        cwd_spans.append((match.start(), match.end()))
-        findings.append((line_of(text, match.start()), "env current_dir",
-                         match.group(0)[:80]))
-    for match in SET_CWD_CALL.finditer(text):
-        if any(start <= match.start() < end for start, end in cwd_spans):
-            continue
-        findings.append((line_of(text, match.start()), "set_current_dir",
-                         match.group(0)[:80]))
-    for match in PATH_CTOR.finditer(text):
-        args = split_arguments(text, match.end() - 1)
-        if not args:
-            continue
-        value = literal_value(args[0])
-        if value is not None and not value.startswith("/"):
-            findings.append((line_of(text, match.start()),
-                             "relative Path literal", args[0].strip()[:80]))
-    for match in FS_CALL.finditer(text):
-        name = match.group(1)
-        if name not in FS_FUNCS:
-            continue
-        args = split_arguments(text, match.end() - 1)
-        positions = [0]
-        if name in TWO_PATH_FUNCS:
-            positions.append(1)
-        for position in positions:
-            if position >= len(args):
-                continue
-            value = literal_value(args[position])
-            if value is not None and not value.startswith("/"):
-                findings.append((line_of(text, match.start()),
-                                 f"relative fs::{name} path",
-                                 args[position].strip()[:80]))
-    for match in FILE_CALL.finditer(text):
-        args = split_arguments(text, match.end() - 1)
-        if not args:
-            continue
-        value = literal_value(args[0])
-        if value is not None and not value.startswith("/"):
-            findings.append((line_of(text, match.start()),
-                             "relative File path", args[0].strip()[:80]))
-    return findings
-
-
-def has_abs_filter(body: str, variable: str) -> bool:
-    """True when ``variable`` is filtered by a ``filter(...is_absolute())``."""
-    text = compact(body)
-    pattern = (
-        r'"' + re.escape(variable) + r'"[^;]{0,400}?'
-        r"filter\(\s*\|[^|]+\|\s*[^)]*is_absolute\(\)\s*\)"
-    )
-    return re.search(pattern, text) is not None
-
-
-# ---------------------------------------------------------------------------
-# Guarded-site oracle (direct, transitive helper, or every caller)
-# ---------------------------------------------------------------------------
-
-CallInstance = tuple[str, str, int, str, bool]
-
-
-def guard_sites(files: list[tuple[str, str]], site_pattern: re.Pattern[str],
-                guard_pattern: re.Pattern[str]) -> tuple[int, list[str]]:
-    parsed: dict[str, tuple[str, list[tuple[str, int, int, str]], set[str]]] = {}
-    instances: list[CallInstance] = []
-    for rel, text in files:
-        ranges = function_ranges(text)
-        guarded: set[str] = set()
-        for name, _start, _end, body in ranges:
-            if guard_pattern.search(body):
-                guarded.add(name)
-        changed = True
-        while changed:
-            changed = False
-            for name, _start, _end, body in ranges:
-                if name in guarded:
-                    continue
-                for helper in list(guarded):
-                    call = r"(?:\b[A-Za-z_]\w*::)*\b" + re.escape(helper) + r"\s*\("
-                    if re.search(call, body):
-                        guarded.add(name)
-                        changed = True
-                        break
-        parsed[rel] = (text, ranges, guarded)
-        for name, start, _end, body in ranges:
-            instances.append((rel, name, start, body, name in guarded))
-
-    findings: list[str] = []
-    site_count = 0
-    for rel, (text, ranges, guarded) in parsed.items():
-        for match in site_pattern.finditer(text):
-            site_count += 1
-            enclosing = enclosing_function(ranges, match.start())
-            if enclosing is None:
-                window = text[max(0, match.start() - 600):match.end() + 800]
-                if guard_pattern.search(window):
-                    continue
-                findings.append(
-                    f"{rel}:{line_of(text, match.start())}: "
-                    "site has no nearby absolute-path guard"
-                )
-                continue
-            name, start, _end, _body = enclosing
-            if name in guarded:
-                continue
-            callers: list[tuple[str, str, bool]] = []
-            call = r"(?:\b[A-Za-z_]\w*::)*\b" + re.escape(name) + r"\s*\("
-            for rel2, name2, start2, body2, guarded2 in instances:
-                if rel2 == rel and name2 == name and start2 == start:
-                    continue
-                if re.search(call, body2):
-                    callers.append((rel2, name2, guarded2))
-            if callers and all(caller[2] for caller in callers):
-                continue
-            findings.append(
-                f"{rel}:{line_of(text, match.start())}: {name} lacks an "
-                f"absolute-path guard (callers={[f'{r}:{n}' for r, n, _ in callers][:5]})"
-            )
-    return site_count, findings
-
-
-# ---------------------------------------------------------------------------
-# Individual checks
-# ---------------------------------------------------------------------------
-
-def check_clippy_config(root: Path, report: Report) -> None:
-    clippy_text = read_text(root / "clippy.toml")
-    cargo_text = read_text(root / "Cargo.toml")
-    detail_fail = "clippy configuration incomplete"
-    try:
-        import tomllib
-        clippy = tomllib.loads(clippy_text)
-        cargo = tomllib.loads(cargo_text)
-    except Exception as exc:  # noqa: BLE001 - report the parser failure
-        report.fail("REQ-ENG-034", "clippy-current-dir-disallowed",
-                    f"{detail_fail}: {exc}")
-        return
-    methods = clippy.get("disallowed-methods", [])
-    current = [
-        entry for entry in methods
-        if isinstance(entry, dict)
-        and entry.get("path") == "std::env::current_dir"
-        and isinstance(entry.get("reason"), str)
-        and entry["reason"].strip()
-    ]
-    module = cargo.get("workspace", {}).get("lints", {}).get("clippy", {})
-    deny = module.get("disallowed_methods") if isinstance(module, dict) else None
-    members = cargo.get("workspace", {}).get("members", [])
-    bad_members: list[str] = []
-    overrides: list[str] = []
-    for member in members:
-        manifest = root / member / "Cargo.toml"
+        data["error"] = "packaging exists but is not a directory"
+        return data
+    data["is_dir"] = True
+    scripts = script_files(base)
+    data["scripts"] = [str(path.relative_to(root)) for path in scripts]
+    for path in scripts:
+        rel = str(path.relative_to(root))
         try:
-            data = tomllib.loads(read_text(manifest))
-        except Exception:  # noqa: BLE001
-            bad_members.append(f"{member}: unreadable")
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            data["findings"].append((rel, 0, f"unreadable packaging script: {exc}"))
             continue
-        lints = data.get("lints", {})
-        if not isinstance(lints, dict) or lints.get("workspace") is not True:
-            bad_members.append(f"{member}: lints.workspace missing")
-            continue
-        clippy_lints = lints.get("clippy", {})
-        if isinstance(clippy_lints, dict):
-            level = clippy_lints.get("disallowed_methods")
-            if level not in (None, "deny"):
-                overrides.append(f"{member}: {level}")
-    current_reason = current[0].get("reason") if current else None
-    ok = (
-        len(current) >= 1
-        and deny == "deny"
-        and len(members) >= 10
-        and not bad_members
-        and not overrides
-    )
-    report.check(
-        "REQ-ENG-034", "clippy-current-dir-disallowed", ok,
-        f"clippy.toml lists std::env::current_dir once with a REQ-ENG-034 "
-        f"reason ({current_reason!r}); workspace.lints.clippy."
-        f"disallowed_methods={deny!r}; all {len(members)} member manifests "
-        f"inherit workspace lints with no allow/warn override",
-        f"clippy gate incomplete: current_dir_entries={len(current)} deny={deny!r} "
-        f"members={len(members)} bad_members={bad_members[:5]} "
-        f"overrides={overrides[:5]}",
-    )
+        findings, mutates, uses_destdir = analyze_script(text)
+        for line, message in findings:
+            data["findings"].append((rel, line, message))
+        if mutates and not uses_destdir:
+            data["no_destdir"].append(rel)
+    return data
 
 
-def check_core_cwd_paths(root: Path, report: Report) -> None:
-    files = production_files(root)
-    findings: list[str] = []
-    for rel, text in files:
-        for line, kind, detail in scan_cwd_relative(text):
-            findings.append(f"{rel}:{line}: {kind}: {detail}")
-    ok = not findings and len(files) >= 40
-    report.check(
-        "REQ-ENG-034", "no-cwd-relative-paths-in-core", ok,
-        f"scanned {len(files)} production Rust files in non-CLI crates after "
-        f"removing comments and tests: no env::current_dir/set_current_dir, no "
-        f"relative Path::new/PathBuf::from literal and no relative literal "
-        f"passed to fs/File path APIs",
-        f"non-CLI production Rust resolves CWD-relative paths: files={len(files)} "
-        f"findings={findings[:12]}",
-    )
-
-
-def check_cache_dir(root: Path, report: Report) -> None:
-    rel = "crates/hics-fm-core/src/thumbnail_io.rs"
-    text = production_rust(read_text(root / rel))
-    body = compact(fn_body(text, "open"))
-    guard = body.find("if !base.is_absolute()")
-    error = body.find("cache.relative_root", guard) if guard >= 0 else -1
-    traversal = body.find('fs::open("/"')
-    ok = (
-        guard >= 0
-        and error > guard
-        and traversal > guard
-        and "invalid(\"cache.relative_root\")" in body
-    )
-    report.check(
-        "REQ-ENG-034", "cache-dir-rejects-relative-base", ok,
-        f"{rel}: CacheDir::open rejects !base.is_absolute() with "
-        f"invalid(\"cache.relative_root\") before opening the root descriptor "
-        f"and traversing components",
-        f"{rel}: CacheDir::open relative-root guard missing or after traversal: "
-        f"guard={guard} error={error} root_open={traversal}",
-    )
-
-
-def check_mime_paths(root: Path, report: Report) -> None:
-    rel = "crates/hics-fm-core/src/mime.rs"
-    body = fn_body(production_rust(read_text(root / rel)), "search_paths")
-    text = compact(body)
-    ok = (
-        has_abs_filter(body, "XDG_DATA_HOME")
-        and has_abs_filter(body, "HOME")
-        and "XDG_DATA_DIRS" in body
-        and "Path::new(dir).is_absolute()" in text
-    )
-    report.check(
-        "REQ-ENG-034", "mime-search-paths-absolute", ok,
-        f"{rel}: search_paths accepts XDG_DATA_HOME and HOME only through "
-        f"filter(|...| is_absolute()), falls back to HOME/.local/share, and "
-        f"keeps only absolute XDG_DATA_DIRS entries via Path::new(dir).is_absolute()",
-        f"{rel}: search_paths absolute filter missing: " f"body_len={len(body)} "
-        f"xdg_data_home={has_abs_filter(body, 'XDG_DATA_HOME')} "
-        f"home={has_abs_filter(body, 'HOME')} "
-        f"data_dirs={'Path::new(dir).is_absolute()' in text}",
-    )
-
-
-def check_trash_paths(root: Path, report: Report) -> None:
-    rel = "crates/hics-fm-backend-local/src/trash/location.rs"
-    body = fn_body(production_rust(read_text(root / rel)), "data_home")
-    ok = has_abs_filter(body, "XDG_DATA_HOME") and has_abs_filter(body, "HOME")
-    report.check(
-        "REQ-ENG-034", "trash-data-home-absolute", ok,
-        f"{rel}: data_home uses XDG_DATA_HOME only when non-empty and absolute, "
-        f"and falls back to HOME only when HOME is non-empty and absolute",
-        f"{rel}: data_home absolute filter missing: body_len={len(body)} "
-        f"xdg_data_home={has_abs_filter(body, 'XDG_DATA_HOME')} "
-        f"home={has_abs_filter(body, 'HOME')}",
-    )
-
-
-def check_search_paths(root: Path, report: Report) -> None:
-    lib = production_rust(read_text(root / "crates/hics-fm-search/src/lib.rs"))
-    saved = production_rust(read_text(root / "crates/hics-fm-search/src/saved.rs"))
-    recent = production_rust(read_text(root / "crates/hics-fm-search/src/recent.rs"))
-    settings = fn_body(lib, "settings")
-    private = fn_body(lib, "private_cache")
-    exclusions = fn_body(lib, "exclusions")
-    directory = fn_body(saved, "directory")
-    recent_body = fn_body(recent, "recent")
-    conditions = {
-        "lib::settings": (
-            "HOME" in settings
-            and has_abs_filter(settings, "XDG_CONFIG_HOME")
-            and "home.is_absolute()" in compact(settings)
-        ),
-        "lib::private_cache": (
-            has_abs_filter(private, "XDG_CACHE_HOME")
-            and "if !base.is_absolute()" in compact(private)
-        ),
-        "lib::exclusions": all(
-            has_abs_filter(exclusions, name)
-            for name in ("XDG_CACHE_HOME", "XDG_RUNTIME_DIR", "HOME", "XDG_DATA_HOME")
-        ),
-        "saved::directory": (
-            has_abs_filter(directory, "XDG_CONFIG_HOME")
-            and has_abs_filter(directory, "HOME")
-        ),
-        "recent::recent": (
-            has_abs_filter(recent_body, "XDG_DATA_HOME")
-            and has_abs_filter(recent_body, "HOME")
-        ),
-    }
-    failed = [name for name, ok in conditions.items() if not ok]
-    report.check(
-        "REQ-ENG-034", "search-env-roots-absolute", not failed,
-        "hics-fm-search checks is_absolute() for HOME, XDG_CONFIG_HOME, "
-        "XDG_CACHE_HOME, XDG_DATA_HOME and XDG_RUNTIME_DIR in settings, "
-        "private_cache, exclusions, saved::directory and recent::recent",
-        f"hics-fm-search absolute environment guards missing: failed={failed}",
-    )
-
-
-def check_storage_env(root: Path, report: Report) -> None:
-    bridge = production_rust(
-        read_text(root / "crates/hics-fm-storage/src/native/bridge.rs")
-    )
-    auth = production_rust(
-        read_text(root / "crates/hics-fm-storage/src/native/auth.rs")
-    )
-    root_fn = compact(fn_body(bridge, "root"))
-    agent = compact(fn_body(auth, "agent"))
-    known = compact(fn_body(auth, "known_keys"))
-    bridge_ok = (
-        "XDG_RUNTIME_DIR" in root_fn
-        and "if !base.is_absolute()" in root_fn
-    )
-    agent_ok = (
-        "SSH_AUTH_SOCK" in agent
-        and "is_absolute()" in agent
-        and agent.find("is_absolute()") < agent.find("AgentClient::connect_env")
-    )
-    known_ok = (
-        "app_hosts()" in known
-        and "HOME" in known
-        and "if !local.is_absolute()" in known
-        and "if !home.is_absolute()" in known
-    )
-    conditions = {
-        "bridge::root": bridge_ok,
-        "auth::agent": agent_ok,
-        "auth::known_keys": known_ok,
-    }
-    failed = [name for name, ok in conditions.items() if not ok]
-    report.check(
-        "REQ-ENG-034", "storage-env-and-ssh-paths-absolute", not failed,
-        "storage XDG_RUNTIME_DIR bridge root, SSH_AUTH_SOCK agent socket and "
-        "known_hosts HOME/local paths are rejected when not absolute before use",
-        f"storage environment/path guards missing: failed={failed} "
-        f"bridge={bridge_ok} agent={agent_ok} known_keys={known_ok}",
-    )
-
-
-def check_glib_user_dirs(root: Path, report: Report) -> None:
-    files = production_files(root)
-    count, findings = guard_sites(files, GLIB_SITE, GUARD_PATTERN)
-    ok = not findings and count >= 8
-    report.check(
-        "REQ-ENG-034", "glib-user-dirs-absolute", ok,
-        f"all {count} GLib user directory call sites in production storage are "
-        f"guarded by an is_absolute() check through the enclosing function, a "
-        f"guarded helper, or every caller (routes, places, transfer, tls, "
-        f"jump, auth, cloud mount)",
-        f"GLib user directory guard audit failed: sites={count} "
-        f"findings={findings[:10]}",
-    )
-
-
-def check_env_guards(root: Path, report: Report) -> None:
-    files = production_files(root)
-    count, findings = guard_sites(files, PATH_ENV_SITE, GUARD_PATTERN)
-    ok = not findings and count >= 20
-    report.check(
-        "REQ-ENG-034", "path-environment-roots-absolute", ok,
-        f"all {count} production env::var/var_os path roots (HOME, XDG_*, "
-        f"preview helper, smoke output) are absolute-filtered directly, via a "
-        f"guarded helper, or by every caller; the CLI crate is excluded because "
-        f"CWD is part of its contract",
-        f"path environment guard audit failed: sites={count} "
-        f"findings={findings[:10]}",
-    )
-
-
-def check_qt_env_paths(root: Path, report: Report) -> None:
-    qt = root / "crates" / "hics-fm-qt" / "src"
-    view_store = production_rust(read_text(qt / "view_store.rs"))
-    thumbnail = production_rust(read_text(qt / "thumbnail_runtime.rs"))
-    properties = production_rust(read_text(qt / "properties.rs"))
-    operations = production_rust(read_text(qt / "operations.rs"))
-    bookmark = production_rust(read_text(qt / "bookmark_import.rs"))
-    gvfs = production_rust(read_text(qt / "gvfs.rs"))
-    navigation = production_rust(read_text(qt / "model" / "navigation.rs"))
-    preview = production_rust(read_text(qt / "preview.rs"))
-    app = production_rust(read_text(root / "crates" / "hics-fm-app" / "src" / "main.rs"))
-    conditions = {
-        "view_store::views_path": (
-            has_abs_filter(fn_body(view_store, "views_path"), "XDG_CONFIG_HOME")
-            and has_abs_filter(fn_body(view_store, "views_path"), "HOME")
-        ),
-        "thumbnail_runtime::ROOTS": (
-            has_abs_filter(thumbnail, "XDG_CACHE_HOME")
-            and has_abs_filter(thumbnail, "HOME")
-        ),
-        "properties::read_user_fields": (
-            has_abs_filter(fn_body(properties, "read_user_fields"), "XDG_CACHE_HOME")
-            and has_abs_filter(fn_body(properties, "read_user_fields"), "HOME")
-        ),
-        "operations::journal_path": (
-            has_abs_filter(fn_body(operations, "journal_path"), "XDG_STATE_HOME")
-            and has_abs_filter(fn_body(operations, "journal_path"), "HOME")
-        ),
-        "bookmark_import::read": (
-            has_abs_filter(fn_body(bookmark, "read"), "XDG_DATA_HOME")
-            and has_abs_filter(fn_body(bookmark, "read"), "HOME")
-        ),
-        "gvfs::open": (
-            "XDG_RUNTIME_DIR" in fn_body(gvfs, "open")
-            and "if !root.is_absolute()" in compact(fn_body(gvfs, "open"))
-        ),
-        "model::home_location": (
-            "HOME" in fn_body(navigation, "home_location")
-            and "is_absolute()" in compact(fn_body(navigation, "home_location"))
-        ),
-        "model::go_home": (
-            "HOME" in fn_body(navigation, "go_home")
-            and "is_absolute()" in compact(fn_body(navigation, "go_home"))
-        ),
-        "preview::helper_path": (
-            "HICS_FM_PREVIEW_HELPER" in fn_body(preview, "helper_path")
-            and "path.is_absolute()" in compact(fn_body(preview, "helper_path"))
-        ),
-        "app::run_gui": (
-            "HICS_FM_SMOKE_OUTPUT" in fn_body(app, "run_gui")
-            and "is_absolute()" in compact(fn_body(app, "run_gui"))
-        ),
-    }
-    failed = [name for name, ok in conditions.items() if not ok]
-    report.check(
-        "REQ-ENG-034", "qt-app-env-roots-absolute", not failed,
-        "Qt view store, thumbnail roots, property cache, undo journal, bookmark "
-        "import, GVFS bridge root, navigation HOME, preview helper and app smoke "
-        "output all require absolute environment-derived paths",
-        f"Qt/app environment absolute checks missing: failed={failed}",
-    )
-
-
-def check_palette_fallback(root: Path, report: Report) -> None:
-    rel = "crates/hics-fm-qt/cpp/palette.cpp"
-    raw = read_text(root / rel)
-    text = strip_c_like_comments(raw)
-    match = re.search(
-        r"HicsPalette::HicsPalette\s*\([^)]*\)\s*:\s*QObject\s*\([^)]*\)\s*\{",
-        text,
-    )
-    if not match:
-        report.fail("REQ-ENG-034", "palette-state-path-absolute",
-                    f"{rel}: HicsPalette constructor not found")
+def check_packaging(root: Path, report: Report) -> None:
+    data = scan_packaging(root)
+    if not data["exists"]:
+        report.pass_(
+            "REQ-ENG-012", "packaging-absent",
+            "packaging/ is absent from the checkout; there are no packaging "
+            "scripts, so none can modify files outside $DESTDIR",
+        )
         return
-    open_index = text.find("{", match.start())
-    close = find_matching_delimiter(text, open_index)
-    body = compact(text[open_index:close + 1]) if close > open_index else ""
-    direct_home_assignment = re.search(
-        r"(?:state|m_path)\s*=\s*[^;]*QDir::homePath\s*\(\s*\)", body
-    )
-    ok = (
-        'qEnvironmentVariable("XDG_STATE_HOME")' in body
-        and "!QDir::isAbsolutePath(state)" in body
-        and "QDir::isAbsolutePath(home)" in body
-        and direct_home_assignment is None
-        and "m_path = state" in body
-    )
-    report.check(
-        "REQ-ENG-034", "palette-state-path-absolute", ok,
-        f"{rel}: HicsPalette takes XDG_STATE_HOME only when absolute; the "
-        f"home fallback is used only when QDir::isAbsolutePath(home) is true, "
-        f"and state/m_path is never assigned a bare QDir::homePath() value",
-        f"{rel}: palette state fallback check failed: body_len={len(body)} "
-        f"direct_home_assignment={bool(direct_home_assignment)}",
-    )
+    if data["error"]:
+        report.fail("REQ-ENG-012", "packaging-scripts", data["error"])
+        return
 
-
-def check_remember_key(root: Path, report: Report) -> None:
-    rel = "crates/hics-fm-storage/src/native/auth.rs"
-    auth = production_rust(read_text(root / rel))
-    body = fn_body(auth, "remember_key")
-    text = compact(body)
-    guard = text.find("if !path.is_absolute()")
-    write = text.find("create_dir_all")
-    persist = text.find("persist")
-    ok = (
-        "app_hosts()" in body
-        and guard >= 0
-        and write > guard
-        and persist > guard
-    )
+    scripts = data["scripts"]
+    findings = data["findings"]
     report.check(
-        "REQ-ENG-034", "remember-key-absolute-guard", ok,
-        f"{rel}: remember_key derives the known_hosts path from app_hosts() "
-        f"(GLib user_data_dir), rejects !path.is_absolute() with hostKey before "
-        f"create_dir_all and persist, and known_keys applies the same guard",
-        f"{rel}: remember_key absolute guard missing or too late: "
-        f"guard={guard} create_dir_all={write} persist={persist}",
+        "REQ-ENG-012", "packaging-no-outside-destdir-writes", not findings,
+        f"scanned {len(scripts)} packaging script(s) [{', '.join(scripts) or 'none'}]: "
+        f"no creation/removal/move/install/sed -i/dd/tar/unzip/redirection/cd "
+        f"writes an absolute /usr, /etc, /opt or other system path outside $DESTDIR",
+        f"packaging scripts modify absolute paths outside $DESTDIR: "
+        f"scripts={scripts} findings={findings[:12]}",
+    )
+    no_destdir = data["no_destdir"]
+    report.check(
+        "REQ-ENG-012", "packaging-destdir-required", not no_destdir,
+        f"every mutating packaging script references $DESTDIR on its mutation "
+        f"targets ({len(scripts)} script(s) scanned; "
+        f"{'none mutate' if not scripts else 'all mutating scripts use $DESTDIR'})",
+        f"packaging scripts mutate files without ever using $DESTDIR: "
+        f"{no_destdir[:12]}",
     )
 
 
@@ -1061,77 +566,79 @@ def check_remember_key(root: Path, report: Report) -> None:
 
 def self_tests(report: Report) -> None:
     good = (
-        'fn ok() { let _ = std::fs::read("/abs"); '
-        'let _ = std::fs::write("/abs", b"relative data"); }\n'
-        '#[test]\nfn t() { let _ = std::fs::read("relative"); '
-        'let _ = std::env::current_dir(); }\n'
-        '#[cfg(test)] mod tests { fn t() { let _ = Path::new("relative"); } }\n'
+        "#!/bin/sh\n"
+        "# cp foo /etc/passwd\n"
+        'install -Dm644 app.desktop "$DESTDIR/usr/share/applications/app.desktop"\n'
+        'rm -rf "${DESTDIR}/opt/old"\n'
+        'mkdir -p "$DESTDIR/etc/app"\n'
     )
-    bad = (
-        'fn a() { let _ = std::env::current_dir(); }\n'
-        'fn b() { let _ = std::fs::read("relative"); }\n'
-        'fn c() { let _ = Path::new("relative"); }\n'
-        'fn d() { let _ = std::fs::rename("/abs", "relative"); }\n'
+    good_findings, good_mutates, good_destdir = analyze_script(good)
+
+    bads = {
+        "install /usr": ('#!/bin/sh\ninstall -m644 app /usr/bin/app\n', 1),
+        "rm /etc": ("#!/bin/sh\nrm -rf /etc/app\n", 1),
+        "redirect /etc": ('#!/bin/sh\necho "x" > /etc/app.conf\n', 1),
+        "mv out of destdir": ('#!/bin/sh\nmv "$DESTDIR/etc/a" /etc/b\n', 1),
+        "cd /opt": ("#!/bin/sh\ncd /opt/app\n", 1),
+        "tar -C /usr": ("#!/bin/sh\ntar -xf pkg.tar -C /usr/local\n", 1),
+        "sed -i /etc": ("#!/bin/sh\nsed -i 's/a/b/' /etc/app.conf\n", 1),
+    }
+    bad_ok = True
+    detail_bad: dict[str, tuple[int, int]] = {}
+    for name, (text, expected) in bads.items():
+        found, _mut, _dd = analyze_script(text)
+        detail_bad[name] = (len(found), expected)
+        if len(found) != expected:
+            bad_ok = False
+
+    reads_ok_text = (
+        "#!/bin/sh\n"
+        'cp /usr/share/app "$DESTDIR/usr/share/app"\n'
+        'cp -t "$DESTDIR/opt/bin" app\n'
     )
-    good_findings = scan_cwd_relative(production_rust(good))
-    bad_findings = scan_cwd_relative(production_rust(bad))
-    report.check(
-        "SELF-TEST", "cwd-relative-path-oracle",
-        not good_findings and len(bad_findings) == 4,
-        "absolute fs calls, a byte payload and tests/current_dir are ignored; "
-        "env::current_dir, fs::read(\"relative\"), Path::new(\"relative\") and "
-        "the destination of fs::rename(..., \"relative\") are rejected",
-        f"good={good_findings} bad={bad_findings}",
+    reads_findings, reads_mutates, reads_destdir = analyze_script(reads_ok_text)
+    reads_ok = (
+        not reads_findings and reads_mutates and reads_destdir
     )
 
-    good_files = [(
-        "good.rs",
-        "fn guard(p: &str) -> bool { std::path::Path::new(p).is_absolute() }\n"
-        "fn helper(p: &str) -> bool { guard(p) }\n"
-        "fn uses() { let _ = std::env::var_os(\"HOME\"); helper(\"x\"); }\n",
-    )]
-    bad_files = [(
-        "bad.rs",
-        "fn uses() { let _ = std::env::var_os(\"HOME\"); }\n",
-    )]
-    good_count, good_guard = guard_sites(good_files, PATH_ENV_SITE, GUARD_PATTERN)
-    bad_count, bad_guard = guard_sites(bad_files, PATH_ENV_SITE, GUARD_PATTERN)
+    no_destdir_findings, no_destdir_mutates, no_destdir_uses = analyze_script(
+        "#!/bin/sh\nmkdir -p build/stage\ntouch build/stage/x\n"
+    )
+    no_destdir_ok = (
+        not no_destdir_findings and no_destdir_mutates and not no_destdir_uses
+    )
+
     report.check(
-        "SELF-TEST", "absolute-guard-oracle",
-        good_count == 1 and not good_guard
-        and bad_count == 1 and len(bad_guard) == 1,
-        "an env root guarded through a transitive helper passes; the same root "
-        "without a guard or a guarded caller is rejected",
-        f"good_count={good_count} good_findings={good_guard} "
-        f"bad_count={bad_count} bad_findings={bad_guard}",
+        "SELF-TEST", "packaging-destdir-oracle",
+        not good_findings and good_mutates and good_destdir
+        and bad_ok and reads_ok and no_destdir_ok,
+        "a DESTDIR-prefixed install/rm/mkdir script with a commented-out /etc "
+        "write passes; unprefixed install/rm/redirect/mv/cd/tar/sed absolute "
+        "writes are each rejected; /usr reads into a DESTDIR destination pass; "
+        "a mutating script with no $DESTDIR use is flagged",
+        f"good_findings={good_findings} good_mutates={good_mutates} "
+        f"good_destdir={good_destdir} bad={detail_bad} "
+        f"reads={reads_findings} no_destdir="
+        f"{(no_destdir_findings, no_destdir_mutates, no_destdir_uses)}",
     )
 
 
 def run(root: Path, report: Report, run_self_test: bool) -> None:
-    check_clippy_config(root, report)
-    check_core_cwd_paths(root, report)
-    check_cache_dir(root, report)
-    check_mime_paths(root, report)
-    check_trash_paths(root, report)
-    check_search_paths(root, report)
-    check_storage_env(root, report)
-    check_glib_user_dirs(root, report)
-    check_env_guards(root, report)
-    check_qt_env_paths(root, report)
-    check_palette_fallback(root, report)
-    check_remember_key(root, report)
+    check_packaging(root, report)
     if run_self_test:
         self_tests(report)
 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path,
-                        default=Path(__file__).resolve().parents[2])
+    parser.add_argument(
+        "--root", type=Path,
+        default=Path(__file__).resolve().parents[2],
+    )
     parser.add_argument("--skip-self-test", action="store_true")
     args = parser.parse_args(argv)
     root = args.root.resolve()
-    if not (root / "crates").is_dir():
+    if not (root / "crates").is_dir() or not (root / "docs").is_dir():
         print(f"not a hics-files checkout: {root}", file=sys.stderr)
         return 2
     report = Report()
