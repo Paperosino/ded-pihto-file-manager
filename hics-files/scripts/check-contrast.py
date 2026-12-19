@@ -50,11 +50,12 @@ UI_PAIRS = [
     ("outlineVariant","surface",3.0),("outlineVariant","surfaceContainer",3.0),
     ("outlineVariant","surfaceContainerHigh",3.0),("outlineVariant","surfaceContainerHighest",3.0),
 ]
-PAIRS = TEXT_PAIRS + UI_PAIRS
+TERMINAL_PAIRS = [(f"term{i}", "term0", 3.0) for i in range(1, 16)]
+PAIRS = TEXT_PAIRS + UI_PAIRS + TERMINAL_PAIRS
 ALIASES = {"danger": "error", "accent": "primary", "textDim": "onSurfaceVariant", "text": "onSurface", "bg": "background"}
 UNPAIRED = {"primary_paletteKeyColor","secondary_paletteKeyColor","tertiary_paletteKeyColor",
             "neutral_paletteKeyColor","neutral_variant_paletteKeyColor","shadow","scrim",
-            "surfaceTint",*[f"term{i}" for i in range(16)],*ALIASES}
+            "surfaceTint",*ALIASES}
 ROLE = re.compile(r'readonly property color m(\w+): role\("[^"]*",\s*"(#[0-9a-fA-F]{6})"\)')
 ALIAS = re.compile(r'readonly property color (\w+):\s*(m\w+)')
 LIGHT_BLOCK = re.compile(r'"([A-Za-z0-9_]+)":\s*"(#[0-9a-fA-F]{6})"')
