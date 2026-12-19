@@ -95,8 +95,17 @@ Rectangle {
         destinations.contentY = Math.max(destinations.originY, Math.min(y, destinations.originY + Math.max(0, destinations.contentHeight - destinations.height)))
     }
     function updateRows() {
+        const focusedId = destinations.currentIndex >= 0 && destinations.currentIndex < rows.count
+            ? rows.get(destinations.currentIndex).id : ""
         sourceRows = places.entries.length ? JSON.parse(places.entries) : []
         reconcile()
+        let focusedStillPresent = false
+        if (focusedId.length > 0) {
+            for (let i = 0; i < rows.count; ++i)
+                if (rows.get(i).id === focusedId) { focusedStillPresent = true; break }
+        }
+        const rowRemovedUnderFocus = focusedId.length > 0 && !focusedStillPresent
+        if (!rowRemovedUnderFocus) return
         // REQ-A11Y-017: a removed bookmark row must not leave keyboard focus lost.
         Qt.callLater(() => {
             if (!sidebar.visible || !sidebar.enabled) return
