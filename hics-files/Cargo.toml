@@ -45,6 +45,7 @@ todo = "deny"
 unimplemented = "deny"
 cast_possible_truncation = "deny"
 cast_sign_loss = "deny"
+disallowed_methods = "deny"
 
 [profile.release]
 lto = "thin"

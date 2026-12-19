@@ -116,6 +116,9 @@ pub(super) fn known_keys(host: &str, port: u16) -> Result<Vec<keys::PublicKey>> 
 pub(super) fn remember_key(host: &str, port: u16, key: &keys::PublicKey) -> Result<()> {
     use std::io::Write;
     let path = app_hosts();
+    if !path.is_absolute() {
+        return Err("hostKey");
+    }
     let directory = path.parent().ok_or("hostKey")?;
     std::fs::create_dir_all(directory).map_err(|_| "hostKey")?;
     let dir = std::fs::File::open(directory).map_err(|_| "hostKey")?;

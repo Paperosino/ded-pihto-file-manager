@@ -52,8 +52,11 @@ QVariantMap readPalette(const QString& path) {
 }
 HicsPalette::HicsPalette(QObject* parent) : QObject(parent) {
     auto state = qEnvironmentVariable("XDG_STATE_HOME");
-    if (!QDir::isAbsolutePath(state)) state = QDir::homePath() + "/.local/state";
-    m_path = state + "/hics/scheme.json";
+    if (!QDir::isAbsolutePath(state)) {
+        const auto home = QDir::homePath();
+        state = QDir::isAbsolutePath(home) ? home + "/.local/state" : QString();
+    }
+    if (!state.isEmpty()) m_path = state + "/hics/scheme.json";
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(150);
     m_debounce.setTimerType(Qt::PreciseTimer);
@@ -68,9 +71,10 @@ HicsPalette::HicsPalette(QObject* parent) : QObject(parent) {
         const auto next = m_read.result();
         if (!next.isEmpty() && next != m_colours) { m_colours = next; emit coloursChanged(); }
     });
-    reload();
+    if (!m_path.isEmpty()) reload();
 }
 void HicsPalette::reload() {
+    if (m_path.isEmpty()) return;
     if (m_reading) { m_dirty = true; return; }
     m_reading = true;
     auto directory = QFileInfo(m_path).absolutePath();
