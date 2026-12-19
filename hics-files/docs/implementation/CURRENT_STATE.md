@@ -2,6 +2,14 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (sec-003)
+
+Последний проверенный срез — `fd383807db344b453755efa3dbe427412804205b` (интеграция `sec-003-01`). Реестр: 1878 записей, 1207 `met`, 0 `partial`, 671 `unassessed` (64.2%). Журнал — [sessions/20261219T175950Z.md](sessions/20261219T175950Z.md).
+
+- Принят `REQ-SEC-003`: seccomp default EPERM, allowlist без exec/fork/clone/network/mount/ptrace, TSYNC, fail-closed; `qa/sec-003` 18 PASS; аудит pass (`audit-sec-003-01`, `fd38380`); verify `/var/tmp/dpfm/evidence-26db6_fl`; acceptance `/var/tmp/dpfm/accept-sec003`.
+
+Следующее безопасное действие — следующий связный блок или адресная работа; новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (sec-008)
 
 Последний проверенный срез — `dc4c82243244a638dd2dca9fcfea71135b294366` (интеграция `sec-008-01`). Реестр: 1878 записей, 1206 `met`, 0 `partial`, 672 `unassessed` (64.2%). Журнал — [sessions/20261219T173459Z.md](sessions/20261219T173459Z.md).

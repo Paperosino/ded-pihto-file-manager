@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-003",
+  "spec": "| REQ-SEC-003 | В изолированном процессе MUST применяться `seccomp`-фильтр, запрещающий `execve`, `fork`, `clone` (кроме потоков), `socket`, `connect`, `mount`, `ptrace`. | MUST |",
+  "build": "fd383807db344b453755efa3dbe427412804205b (integrated sec-003-01; independent audit pass /var/tmp/dpfm/sec003-audit-fd38380.txt; team verify /var/tmp/dpfm/evidence-26db6_fl)",
+  "review": "Independent audit audit-sec-003-01 pass for REQ-SEC-003; default EPERM seccomp allowlist denies execve/fork/clone/network/mount/ptrace, TSYNC, fail-closed, qa 18 PASS. Residual: static oracle, live self-test probes only open/socket/fork, connect negative control missing, all clone denied (stricter), preview helper scope.",
+  "criteria": [
+    {
+      "condition": "Seccomp-фильтр изолированного decoder запрещает execve/fork/clone (кроме потоков), сеть и опасные syscall",
+      "expected": "default EPERM, allowlist без execve/fork/clone/network/mount/ptrace, TSYNC, seccomp_load check, fail-closed до входа, self-test и negative controls",
+      "route": "crates/hics-fm-qt/cpp/preview_decode.cpp; crates/hics-fm-qt/src/preview.rs; qa/sec-003/acceptance.py",
+      "check": "python3 -B qa/sec-003/acceptance.py; TEAM verify fd38380",
+      "observed": "PASS: sec-003 18 PASS 0 FAIL/GAP; default-deny allowlist, TSYNC, fail-closed, self-test probes, negative controls",
+      "verdict": "PASS",
+      "probes": [
+        "script:sec-003"
+      ]
+    }
+  ]
+}

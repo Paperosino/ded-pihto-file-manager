@@ -15843,9 +15843,15 @@
       "source": "docs/spec/20-security.md",
       "line": 99,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-003.json",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp; crates/hics-fm-qt/src/preview.rs; qa/sec-003/acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-003.json",
+        "docs/implementation/acceptance/REQ-SEC-003.json"
+      ]
     },
     {
       "id": "REQ-SEC-004",
