@@ -56,6 +56,9 @@ pub(crate) fn canonical_uri(text: &str) -> io::Result<String> {
     {
         return Err(invalid("invalid URI scheme"));
     }
+    if tail.contains('@') || tail.contains('?') || tail.contains('#') {
+        return Err(invalid("bookmark URI must not contain credentials, query or fragment"));
+    }
     Ok(text.to_owned())
 }
 fn field(table: &Table, name: &str) -> io::Result<String> {
