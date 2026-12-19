@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-THM-042",
+  "spec": "| REQ-THM-042 | При отсутствии встроенной миниатюры офисного документа MUST использоваться иконка типа, а не «белый лист». | MUST | Визуальный тест. |",
+  "build": "e52cf7dd336d599c42d2808cf77f831a25ef899a (integrated invariants-04; independent audit pass /var/tmp/dpfm/invariants-audit-e52cf7d.txt; team verify /var/tmp/dpfm/evidence-xx10dcg3)",
+  "review": "Independent audit audit-invariants-04 re-read collected e52cf7d and returned VERDICT pass for 11 IDs; source invariants and real GALLERY smoke; qa/invariants 20 PASS 0 FAIL; qa/keyboard 99 PASS. Residual: UI-050 100us not profiled, THM-042 office visual fixture, THM-045 AppImage fixture, TEST-004 randomized order, TEST-081 sampled; live UDisks2/AT-SPI not run.",
+  "criteria": [
+    {
+      "condition": "Без встроенной миниатюры офисный документ показывает иконку типа, а не белый лист",
+      "expected": "Office MIME symbols description/table_chart/slideshow; rows render iconSymbol; gallery overlays thumbnail only when Image.Ready; decoder rejects non-raster",
+      "route": "crates/hics-fm-core/src/mime_icon.rs; qml/Hics/Files/FileDelegate.qml; qml/Hics/Files/GalleryView.qml; crates/hics-fm-qt/cpp/preview_decode.cpp; qa/invariants/acceptance.py",
+      "check": "python3 -B qa/invariants/acceptance.py (REQ-THM-042); TEAM verify GALLERY",
+      "observed": "PASS: office MIME type icons and fallback path; non-raster returns unsupported; residual no fresh office visual fixture",
+      "verdict": "PASS",
+      "probes": [
+        "script:invariants",
+        "gui:GALLERY"
+      ]
+    }
+  ]
+}

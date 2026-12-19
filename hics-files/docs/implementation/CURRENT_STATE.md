@@ -2,6 +2,16 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (invariants)
+
+Последний проверенный срез — `e52cf7dd336d599c42d2808cf77f831a25ef899a` (интеграция `invariants-04`). Реестр: 1878 записей, 1193 `met`, 0 `partial`, 685 `unassessed` (63.5%). Журнал — [sessions/20261219T033817Z.md](sessions/20261219T033817Z.md).
+
+- Приняты 11 ID: `REQ-UI-050`, `REQ-VIEW-201`, `REQ-THM-042`, `REQ-THM-045`, `REQ-SRC-020`, `REQ-TEST-004`, `REQ-TEST-005`, `REQ-TEST-076`, `REQ-TEST-081`, `REQ-TEST-130`, `REQ-A11Y-001`; матрицы/протоколы созданы; qa/invariants 20 PASS, qa/keyboard 99 PASS; независимый аудит pass; team verify `/var/tmp/dpfm/evidence-xx10dcg3`; acceptance `/var/tmp/dpfm/accept-inv-block2` (2 кадра просмотрены).
+- Реализовано keyboard panning zoom-галереи с clamp/Escape и реальной smoke-пробой; motion-проверка переведена на числовые свойства без скриншотов анимации.
+- Перенесены `unassessed`: `REQ-OPS-132`, `REQ-UX-003`, `REQ-UX-022`, `REQ-UX-026`, `REQ-UI-032`, `REQ-VIEW-113`, `REQ-NAV-108`, `REQ-TEST-083`, `REQ-TEST-132` (причины в `NEXT_WORK.md`). Внешние остатки: UI-050 100us, THM-042 visual, THM-045 AppImage, TEST-004/081 structural, live UDisks2/AT-SPI.
+
+Следующее безопасное действие — добить перенесённые 9 узкими блоками или выбрать следующий крупный связный блок `unassessed`; начать новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (kbd-a11y)
 
 Последний проверенный срез — `7d498da50b5438552631611531471f6c6c200dd5` (интеграция `kbd-a11y-05`; волны 01–05). Реестр: 1878 записей, 1183 `met`, 0 `partial`, 695 `unassessed` (63.0%). Журнал — [sessions/20261218T225052Z.md](sessions/20261218T225052Z.md).

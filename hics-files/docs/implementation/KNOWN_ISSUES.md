@@ -28,3 +28,12 @@
 - **Hyprland portability** — qa исполняет `Hyprland --version` (0.57.2 ≥ 0.56.2), Wayland harness проходит; другие композиторы/версии не перебирались; условие снятия — матрица версий.
 - **F10 semantic** — F10 привязан к Places, а не app menu §6; не блокирует REQ-KBD-040 (есть non-F alternative), но семантика расходится; условие снятия — пересмотр mappings.
 - **Core PasteAs table** — неиспользуемая публичная таблица `keymap.rs` всё ещё содержит `Ctrl+Shift+V` для PasteAs, тогда как GUI использует pasteInto; не на dispatch-пути; условие снятия — синхронизация таблицы.
+
+
+## invariants residual limits (19 декабря 2026)
+
+- **UI-050 100 µs** — delegate I/O and synchronous object creation structurally excluded, but 100 µs not profiled; условие снятия — qmlprofiler/timing probe.
+- **THM-042 visual office fixture** — MIME/type icon mapping and fallback verified by source and GALLERY probe; отдельного office-document кадра нет.
+- **THM-045 AppImage fixture** — raster-only/seccomp boundary excludes execution; отдельного AppImage-теста нет.
+- **TEST-004/081** — parallel harness/order and observable-state assertions verified structurally/sampled; randomized-order и полный per-scenario инвентарь не запускались.
+- **Live UDisks2/AT-SPI/IME** — не перепроверялись в этой сессии; условие снятия — реальные сервисы/устройства и AT-SPI-демон.

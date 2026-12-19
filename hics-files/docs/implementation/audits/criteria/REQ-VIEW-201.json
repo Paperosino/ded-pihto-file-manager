@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-VIEW-201",
+  "spec": "| REQ-VIEW-201 | Модель — `QAbstractItemModel`; дорогие роли разрешаются асинхронно и приходят батчами | MUST | B8 | профиль до первого кадра |",
+  "build": "e52cf7dd336d599c42d2808cf77f831a25ef899a (integrated invariants-04; independent audit pass /var/tmp/dpfm/invariants-audit-e52cf7d.txt; team verify /var/tmp/dpfm/evidence-xx10dcg3)",
+  "review": "Independent audit audit-invariants-04 re-read collected e52cf7d and returned VERDICT pass for 11 IDs; source invariants and real GALLERY smoke; qa/invariants 20 PASS 0 FAIL; qa/keyboard 99 PASS. Residual: UI-050 100us not profiled, THM-042 office visual fixture, THM-045 AppImage fixture, TEST-004 randomized order, TEST-081 sampled; live UDisks2/AT-SPI not run.",
+  "criteria": [
+    {
+      "condition": "Модель — QAbstractItemModel, дорогие роли асинхронны и приходят батчами",
+      "expected": "FolderModelShim derives QAbstractListModel; data() cached; MIME/type worker; 1024-row batches with beginInsertRows and coalesced dataChanged",
+      "route": "crates/hics-fm-qt/cpp/folder_model_shim.h; crates/hics-fm-qt/cpp/folder_model_shim.cpp; crates/hics-fm-qt/src/model/collection.rs; crates/hics-fm-qt/src/model/listing.rs; qa/invariants/acceptance.py",
+      "check": "python3 -B qa/invariants/acceptance.py (REQ-VIEW-201); TEAM verify GALLERY/VIEWS",
+      "observed": "PASS: QAbstractListModel, cached data, async MIME, 1024-row batches, coalesced dataChanged; 20 PASS",
+      "verdict": "PASS",
+      "probes": [
+        "script:invariants"
+      ]
+    }
+  ]
+}

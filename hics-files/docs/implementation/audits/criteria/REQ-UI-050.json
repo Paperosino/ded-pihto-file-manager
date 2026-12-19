@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-UI-050",
+  "spec": "| REQ-UI-050 | Делегат MUST NOT выполнять I/O и MUST NOT создавать объекты дороже 100 мкс в `Component.onCompleted`. | MUST |",
+  "build": "e52cf7dd336d599c42d2808cf77f831a25ef899a (integrated invariants-04; independent audit pass /var/tmp/dpfm/invariants-audit-e52cf7d.txt; team verify /var/tmp/dpfm/evidence-xx10dcg3)",
+  "review": "Independent audit audit-invariants-04 re-read collected e52cf7d and returned VERDICT pass for 11 IDs; source invariants and real GALLERY smoke; qa/invariants 20 PASS 0 FAIL; qa/keyboard 99 PASS. Residual: UI-050 100us not profiled, THM-042 office visual fixture, THM-045 AppImage fixture, TEST-004 randomized order, TEST-081 sampled; live UDisks2/AT-SPI not run.",
+  "criteria": [
+    {
+      "condition": "Делегат не выполняет I/O и не создаёт синхронные объекты в Component.onCompleted",
+      "expected": "FileDelegate/Gallery/Columns/Tree delegates use async inspectThumbnail or Qt.callLater; no file/network I/O or createObject/createComponent; detail_columns and preview spawn workers",
+      "route": "qml/Hics/Files/FileDelegate.qml; qml/Hics/Files/GalleryView.qml; crates/hics-fm-qt/src/detail_columns.rs; crates/hics-fm-qt/src/preview.rs; qa/invariants/acceptance.py",
+      "check": "python3 -B qa/invariants/acceptance.py (REQ-UI-050); TEAM verify GALLERY/VIEWS",
+      "observed": "PASS: delegate I/O/oracle rejects sync creation; async detail/preview workers; 100us bound structurally enforced, not profiled",
+      "verdict": "PASS",
+      "probes": [
+        "script:invariants",
+        "gui:GALLERY"
+      ]
+    }
+  ]
+}

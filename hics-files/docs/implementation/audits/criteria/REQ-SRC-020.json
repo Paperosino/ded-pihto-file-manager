@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SRC-020",
+  "spec": "| REQ-SRC-020 | Тома MUST обнаруживаться через `org.freedesktop.UDisks2` (D-Bus), а не парсингом `/proc/mounts` для съёмных. | MUST |",
+  "build": "e52cf7dd336d599c42d2808cf77f831a25ef899a (integrated invariants-04; independent audit pass /var/tmp/dpfm/invariants-audit-e52cf7d.txt; team verify /var/tmp/dpfm/evidence-xx10dcg3)",
+  "review": "Independent audit audit-invariants-04 re-read collected e52cf7d and returned VERDICT pass for 11 IDs; source invariants and real GALLERY smoke; qa/invariants 20 PASS 0 FAIL; qa/keyboard 99 PASS. Residual: UI-050 100us not profiled, THM-042 office visual fixture, THM-045 AppImage fixture, TEST-004 randomized order, TEST-081 sampled; live UDisks2/AT-SPI not run.",
+  "criteria": [
+    {
+      "condition": "Тома обнаруживаются через org.freedesktop.UDisks2, mount/unmount/eject через UDisks2",
+      "expected": "devices() calls UDisks2 GetManagedObjects and decodes Block/Filesystem/Drive; mountinfo only network shares; private D-Bus fixture",
+      "route": "crates/hics-fm-storage/src/lib.rs; scripts/storage_fixture.py; qa/invariants/acceptance.py",
+      "check": "python3 -B qa/invariants/acceptance.py (REQ-SRC-020); TEAM verify",
+      "observed": "PASS: UDisks2 volume discovery and actions; no /proc removable discovery; unit fixture",
+      "verdict": "PASS",
+      "probes": [
+        "script:invariants"
+      ]
+    }
+  ]
+}

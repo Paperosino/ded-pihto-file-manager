@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-130",
+  "spec": "| REQ-TEST-130 | PR-пайплайн MUST быть параллельным по stages; последовательный прогон всех job'ов запрещён. | MUST |",
+  "build": "e52cf7dd336d599c42d2808cf77f831a25ef899a (integrated invariants-04; independent audit pass /var/tmp/dpfm/invariants-audit-e52cf7d.txt; team verify /var/tmp/dpfm/evidence-xx10dcg3)",
+  "review": "Independent audit audit-invariants-04 re-read collected e52cf7d and returned VERDICT pass for 11 IDs; source invariants and real GALLERY smoke; qa/invariants 20 PASS 0 FAIL; qa/keyboard 99 PASS. Residual: UI-050 100us not profiled, THM-042 office visual fixture, THM-045 AppImage fixture, TEST-004 randomized order, TEST-081 sampled; live UDisks2/AT-SPI not run.",
+  "criteria": [
+    {
+      "condition": "PR-пайплайн параллелен по stages и не сериализует все job",
+      "expected": "PR workflows define independent jobs without needs chain; no max-parallel:1 on PR; sequential needs confined to non-PR performance",
+      "route": "../.github/workflows/files-acceptance-evidence.yml; ../.github/workflows/files-review.yml; ../.github/workflows/domain-properties.yml; ../.github/workflows/pseudolocale.yml; qa/invariants/acceptance.py",
+      "check": "python3 -B qa/invariants/acceptance.py (REQ-TEST-130); TEAM verify",
+      "observed": "PASS: 8 independent PR jobs; no sequential PR chain",
+      "verdict": "PASS",
+      "probes": [
+        "script:invariants"
+      ]
+    }
+  ]
+}

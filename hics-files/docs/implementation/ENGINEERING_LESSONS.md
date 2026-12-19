@@ -68,3 +68,12 @@
 - **Target-size probe vs product:** 44 px touch minimum должен быть у outer-контролов и read-only selectable TextArea; inner text-item ребёнок не измеряется отдельно. Не ослаблять проверку под product gap: увеличивать target. Проверка: `gui:MODALFOCUS`, `gui:FOCUS`, аудит.
 - **Arrow keys in text fields:** удаление перехвата стрелок по REQ-KBD-009 требует адаптировать GUI-пробы к Tab-навигации по результатам, а не возвращать перехват. Проверка: `qa/keyboard/acceptance.py` + `gui:PALETTE`, `SEARCH`.
 - **Acceptance venv/paths:** `script:wayland` запускает дочерний filename-paste smoke, требующий binary/output под `/var/tmp/dpfm`; запускать acceptance с `CARGO_TARGET_DIR=/var/tmp/dpfm/target-base`, иначе `filename paste smoke exit 2`. Проверка: `script:wayland` log.
+
+
+## invariants (19 декабря 2026)
+
+- **Animated tests:** motion M02 проверяет числовые QML-свойства и тайминги; PNG-кадры в анимации запрещены (REQ-TEST-076). Проверка: `qa/invariants` motion-oracle.
+- **Acceptance wiring:** `script:invariants` должен иметь summary и точный список ID, совпадающий с plan; при сужении волны синхронизировать `scripts/acceptance.py`, `test-oracles.py` и qa-скрипт.
+- **Pre-audit vs final:** аудит до collect читает base без carried-файлов; решения принимать по финальному аудиту точного collected SHA.
+- **Keyboard smoke focus:** после Escape в галерее нужно заново `forceActiveFocus` на keyboard target и посылать `Key_Equal`/`Key_Plus`; иначе проверка keyboard zoom не воспроизводится.
+- **Session base:** новый журнал должен быть закоммичен сразу после своего base; иначе `work_guard` отклонит коммит и потребует выровнять base.

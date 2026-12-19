@@ -1,0 +1,121 @@
+{
+  "id": "REQ-THM-042",
+  "schema": 2,
+  "sources": "411e3ce5e0dd0dfada0a5c9385f04bbeb14f98c09d0541dbe3cc80e0e259a4a1",
+  "requirement": "bc9718feeb21a3b56bb2fb4bcfdd6be22a87ff1f305a60eae29e20a58ab7eeca",
+  "matrix": "98846ba3e7482d664ff2de9fc1c007ffd9228df92311c2ff5d090d331f29cdaa",
+  "spec": "cacfbe94e0d938050110c2bb9dce496be724d469c99198a4cfb38c2a0cc5a55b",
+  "status": "PASS",
+  "mode": "development",
+  "base": "1bf98b24966d4e5282b150fa34f184e86d81536f",
+  "binary": "d9ff297c55013a25cd3cbcf0bb2b65a065a40a1c8707b06978a85d1a050824ad",
+  "cli": "c6b9ef0250ba9f56f3e52844daad01fc25626e70b181de2266bcd6e6dcea213c",
+  "environment": "e0f1dbbfe0afdd9a3dc4f8aab77f45d445e55e44f8ed7feb2c82a6b42d28b0ec",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f1d2a1b5224fdab2a00767888f0b196e0289f14f142ea529031cbdf80d0a11c0"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "ee7f1faf08c711771ff8b178d6f95c5e3fffba365203a5d78cec2698512fe463",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5567572e3651329721543a04bb808c6770674897220f1b4492120aca1d474695",
+      "cacheKey": "964271e24958dc76ff3ff2a43cec0258b395a9d91f77edc000fa34983fa277c9",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a2b6ce693fcf9c97b5071b00e77e7480f12fbcca0ae13a7e0d047218d950a4c",
+      "cacheKey": "c73838a66c66ff4681793f73f5d20a10e8fe39c1ca10451b2fad98959099c71a",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e4997f28421636df42585ff855090d2d8548b8e5aef9e92b479503d7c6029ec2",
+      "cacheKey": "493b2279379e8306372be66ff58817def863fe07772976286d6e789563983a30",
+      "reused": false
+    },
+    "script:invariants": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "222f4f717c9763e7475072bbf9c01eceafd0c2684660740b546316af14b9a949"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "97b10c971874932f1c89319e6e00977b4d5133103eb1cc39d953e3ecd737ea15",
+      "cacheKey": "35932a59cc598e4a8ea020213ed2593c1d4b71e80e1adf8ef8e760139a8c0609",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "39ded4ef18f4f2c2185c3bf43a20c95ee01c5fb51c277aa824de910fd3c8b139",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c06710d0b8c7d0a85977618b4891bae4f37ff81a1f1646c838e86d930797df8",
+      "cacheKey": "a40269ac5bbb937574d93c881991e9a8660de4f718f29678f2eb050c9131ba69",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1397a6e14e0a63d08b5841aa59da44dfc341cd5d6b8b1f375a3f7bb0315a7c26",
+      "cacheKey": "6e948b74f71ff5928ac3a1312b906b496b870fca4b8a202ea513c28dd02715a8",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4b751acea47afcad17a19a657f2a66bbd4ffd92f0067bbbda3c85a70777a14a2",
+      "cacheKey": "be6949249d2d53da0116b273bc3a110aadbcb0ece30b1bd3a8529dea4c5b7c75",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1b14dcbf5489250c4008b61fe2fee90ddc1418c982c668de005118b748669ce9"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3f90bb884ed960b14d9ac50e66ad27860e69f1ddc822a61a3cd0af0985a3dba1"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4cce2e448a241863bbb6500e20e42e134e98ad0b7515a439da0129aad42a752"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5bc5c11825fcb91b6b3f023e3b8630e0364b5ba3dbd9322b00b37ceb13f73a09"
+    }
+  },
+  "frames": {
+    "GALLERY": {
+      "path": "GALLERY/frames/3018623-39.png",
+      "png": "a4721b33d79d7d4b49964ba21d9c11683bfc62a62d7d8cf3e2ca12d44fa74ead",
+      "observation": "Zoomed gallery preview shows the green image with metadata pane, toolbar zoom controls and file ribbon; status bar reports 1 of 5 and free space."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3018868-5.png",
+      "png": "7f214ef18a2c5747d76dcae73d4bb7c5a4ac5276b46a3d7a5e43fb87bca26ddf",
+      "observation": "Icons view lists Folder, File2.txt and File10.txt with File2 selected; Places sidebar, toolbar and status bar with 1 of 3 and 11 B are visible."
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-005",
+  "spec": "| REQ-TEST-005 | Тесты, требующие root, GPU, сети или > 1 ГиБ диска, MUST быть отдельными job'ами и MUST NOT входить в T0–T3. | MUST |",
+  "build": "e52cf7dd336d599c42d2808cf77f831a25ef899a (integrated invariants-04; independent audit pass /var/tmp/dpfm/invariants-audit-e52cf7d.txt; team verify /var/tmp/dpfm/evidence-xx10dcg3)",
+  "review": "Independent audit audit-invariants-04 re-read collected e52cf7d and returned VERDICT pass for 11 IDs; source invariants and real GALLERY smoke; qa/invariants 20 PASS 0 FAIL; qa/keyboard 99 PASS. Residual: UI-050 100us not profiled, THM-042 office visual fixture, THM-045 AppImage fixture, TEST-004 randomized order, TEST-081 sampled; live UDisks2/AT-SPI not run.",
+  "criteria": [
+    {
+      "condition": "Тесты root/GPU/сеть/>1GiB вынесены из T0–T3 в отдельные job",
+      "expected": "T0 rejects root and is network-isolated; full-disk/MTP/network/performance in T4 and separate workflows; no GUI/GPU in T0-T3",
+      "route": "scripts/test_level.py; ../.github/workflows/workspace-acceptance.yml; ../.github/workflows/network-acceptance.yml; qa/invariants/acceptance.py",
+      "check": "python3 -B qa/invariants/acceptance.py (REQ-TEST-005); TEAM verify",
+      "observed": "PASS: heavy tests separated; residual physical root/GPU/device not executed",
+      "verdict": "PASS",
+      "probes": [
+        "script:invariants"
+      ]
+    }
+  ]
+}

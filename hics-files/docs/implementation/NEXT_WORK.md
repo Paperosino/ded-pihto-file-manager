@@ -23,6 +23,18 @@
 `REQ-A11Y-034` — чтение портала `org.freedesktop.appearance` (`enable-animations`) с fallback `a11y.reduce_motion`.
 Условие возврата: закрыть каждый ID отдельным узким блоком с матрицей, probes, acceptance и аудитом; не смешивать с уже принятым 20-ID блоком.
 
+## 2б. Перенесённые из invariants (unassessed)
+
+`REQ-OPS-132` — настоящий батчевый copy-контракт (`BatchRequest`/`BatchItem`), а не per-file цикл с fd reuse; нужен замер ≤120 ms.
+`REQ-UX-003` — отмена/прогресс для чтения, сортировки и обновления каталога (сейчас только текст статуса).
+`REQ-UX-022` — воспроизводимые артефакты: remap/trim paths, SOURCE_DATE_EPOCH или two-build сравнение.
+`REQ-UX-026` — полный license inventory зависимостей; у vendored suppaftp отсутствует LICENSE-APACHE.
+`REQ-UI-032` — после copy/move вставки выделять вставленные цели (anchor/lead/selection).
+`REQ-VIEW-113` — первый кадр не должен ждать полный statx/MIME (сейчас `stat_all=true` и collect before publish).
+`REQ-NAV-108` — CLI `--open` и `archive://` в address dispatch.
+`REQ-TEST-083` — убрать фиксированные host-координаты в `host-interprogram-dnd.py`.
+`REQ-TEST-132` — cold/warm visual-history verdict должен совпадать (policy.py targets all files only when previous=None).
+
 ## 3. Следующий крупный блок unassessed
 
 Выбрать 25–35 связных `unassessed` по владельцам API и риску (кандидаты: оставшиеся OPS/UX/ARC, затем ARCV/VFS/SEARCH/ENG), начать журнал через `agent_work.py start`, вести через HICS Team (engine/ui/tests/audit), для каждого `met` — матрица, probes, единая приёмка и протокол. Не ослаблять проверки ради счётчика и не выдавать локальный стенд за внешний CI.

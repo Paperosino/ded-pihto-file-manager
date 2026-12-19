@@ -1,0 +1,55 @@
+{
+  "id": "REQ-SRC-020",
+  "schema": 2,
+  "sources": "411e3ce5e0dd0dfada0a5c9385f04bbeb14f98c09d0541dbe3cc80e0e259a4a1",
+  "requirement": "37e47ac910cdbdb37a40295d784888d67f28471d5f79c1797809b791b4267feb",
+  "matrix": "42e3fa6d2f150ff559cdb87f77d5562f8b6d6f3afb8e60cb28de4268bad2d2cd",
+  "spec": "5ef4ca4c09456d5d22a67f85bb1a018c6ddd4cc818fd371eb654fdf92d8a7277",
+  "status": "PASS",
+  "mode": "development",
+  "base": "1bf98b24966d4e5282b150fa34f184e86d81536f",
+  "binary": "d9ff297c55013a25cd3cbcf0bb2b65a065a40a1c8707b06978a85d1a050824ad",
+  "cli": "c6b9ef0250ba9f56f3e52844daad01fc25626e70b181de2266bcd6e6dcea213c",
+  "environment": "e0f1dbbfe0afdd9a3dc4f8aab77f45d445e55e44f8ed7feb2c82a6b42d28b0ec",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f1d2a1b5224fdab2a00767888f0b196e0289f14f142ea529031cbdf80d0a11c0"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "ee7f1faf08c711771ff8b178d6f95c5e3fffba365203a5d78cec2698512fe463",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5567572e3651329721543a04bb808c6770674897220f1b4492120aca1d474695",
+      "cacheKey": "964271e24958dc76ff3ff2a43cec0258b395a9d91f77edc000fa34983fa277c9",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a2b6ce693fcf9c97b5071b00e77e7480f12fbcca0ae13a7e0d047218d950a4c",
+      "cacheKey": "c73838a66c66ff4681793f73f5d20a10e8fe39c1ca10451b2fad98959099c71a",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e4997f28421636df42585ff855090d2d8548b8e5aef9e92b479503d7c6029ec2",
+      "cacheKey": "493b2279379e8306372be66ff58817def863fe07772976286d6e789563983a30",
+      "reused": false
+    },
+    "script:invariants": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "222f4f717c9763e7475072bbf9c01eceafd0c2684660740b546316af14b9a949"
+    }
+  },
+  "frames": {}
+}

@@ -9,9 +9,16 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 36,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-001.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/model/listing.rs; qml/Hics/Files/GalleryView.qml; qa/invariants/acceptance.py",
+        "docs/spec verification: docs/spec/21-accessibility-i18n.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-001.json",
+        "docs/implementation/acceptance/REQ-A11Y-001.json"
+      ]
     },
     {
       "id": "REQ-A11Y-002",
@@ -19030,9 +19037,16 @@
       "source": "docs/spec/15-places-bookmarks-tags.md",
       "line": 115,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-SRC-020.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/model/listing.rs; qml/Hics/Files/GalleryView.qml; qa/invariants/acceptance.py",
+        "docs/spec verification: docs/spec/15-places-bookmarks-tags.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SRC-020.json",
+        "docs/implementation/acceptance/REQ-SRC-020.json"
+      ]
     },
     {
       "id": "REQ-SRC-021",
@@ -19556,18 +19570,32 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 135,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-004.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/model/listing.rs; qml/Hics/Files/GalleryView.qml; qa/invariants/acceptance.py",
+        "docs/spec verification: docs/spec/22-testing-qa.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-004.json",
+        "docs/implementation/acceptance/REQ-TEST-004.json"
+      ]
     },
     {
       "id": "REQ-TEST-005",
       "source": "docs/spec/22-testing-qa.md",
       "line": 136,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-005.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/model/listing.rs; qml/Hics/Files/GalleryView.qml; qa/invariants/acceptance.py",
+        "docs/spec verification: docs/spec/22-testing-qa.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-005.json",
+        "docs/implementation/acceptance/REQ-TEST-005.json"
+      ]
     },
     {
       "id": "REQ-TEST-006",
@@ -20214,9 +20242,16 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 892,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-076.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/model/listing.rs; qml/Hics/Files/GalleryView.qml; qa/invariants/acceptance.py",
+        "docs/spec verification: docs/spec/22-testing-qa.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-076.json",
+        "docs/implementation/acceptance/REQ-TEST-076.json"
+      ]
     },
     {
       "id": "REQ-TEST-077",
@@ -20241,9 +20276,16 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1000,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-081.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/model/listing.rs; qml/Hics/Files/GalleryView.qml; qa/invariants/acceptance.py",
+        "docs/spec verification: docs/spec/22-testing-qa.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-081.json",
+        "docs/implementation/acceptance/REQ-TEST-081.json"
+      ]
     },
     {
       "id": "REQ-TEST-082",
@@ -20593,9 +20635,16 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1469,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-130.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/model/listing.rs; qml/Hics/Files/GalleryView.qml; qa/invariants/acceptance.py",
+        "docs/spec verification: docs/spec/22-testing-qa.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-130.json",
+        "docs/implementation/acceptance/REQ-TEST-130.json"
+      ]
     },
     {
       "id": "REQ-TEST-131",
@@ -21602,9 +21651,16 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 876,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-042.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/model/listing.rs; qml/Hics/Files/GalleryView.qml; qa/invariants/acceptance.py",
+        "docs/spec verification: docs/spec/10-thumbnails-and-preview.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-042.json",
+        "docs/implementation/acceptance/REQ-THM-042.json"
+      ]
     },
     {
       "id": "REQ-THM-043",
@@ -21635,10 +21691,13 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "Only raster formats enter image decode. No SVG resource resolution, office app, archive extraction or desktop command dispatch. Unsupported input falls back to an icon."
+        "docs/implementation/audits/criteria/REQ-THM-045.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/model/listing.rs; qml/Hics/Files/GalleryView.qml; qa/invariants/acceptance.py",
+        "docs/spec verification: docs/spec/10-thumbnails-and-preview.md"
       ],
       "verification_evidence": [
-        "Real helper negative fixtures and strace on SVG, DOCM signature, desktop entry, sparse ZIP signature and huge BMP. No external executables and 311296 bytes read from the 1 GiB sparse archive. See docs/implementation/THUMBNAIL_SPACE_ACCEPTANCE.md."
+        "docs/implementation/audits/criteria/REQ-THM-045.json",
+        "docs/implementation/acceptance/REQ-THM-045.json"
       ]
     },
     {
@@ -22553,9 +22612,16 @@
       "source": "docs/spec/11-ui-architecture.md",
       "line": 301,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-UI-050.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/model/listing.rs; qml/Hics/Files/GalleryView.qml; qa/invariants/acceptance.py",
+        "docs/spec verification: docs/spec/11-ui-architecture.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UI-050.json",
+        "docs/implementation/acceptance/REQ-UI-050.json"
+      ]
     },
     {
       "id": "REQ-UI-051",
@@ -25344,9 +25410,16 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 995,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-201.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/model/listing.rs; qml/Hics/Files/GalleryView.qml; qa/invariants/acceptance.py",
+        "docs/spec verification: docs/spec/02-history-of-technologies.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-201.json",
+        "docs/implementation/acceptance/REQ-VIEW-201.json"
+      ]
     },
     {
       "id": "REQ-VIEW-202",
