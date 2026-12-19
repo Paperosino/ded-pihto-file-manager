@@ -12,9 +12,9 @@ patterns = [
     re.compile(r"^\s*#\s*(?:def\s+\w+\(|class\s+\w+[:(]|import\s+[\w.]+|from\s+\w+\s+import|return\s+\w+|if\s+.*:|for\s+.*:|while\s+.*:|with\s+.*:|try\s*:|except\s|print\s*\(|assert\s+.*[=:(])"),
 ]
 found = []
-for ext in ("*.rs", "*.cpp", "*.h", "*.qml", "*.py", "*.js"):
+for ext in ("*.rs", "*.cpp", "*.h", "*.c", "*.cc", "*.qml", "*.py", "*.js", "*.sh"):
     for path in sorted(root.rglob(ext)):
-        if any(part in {".git", "target", "build", "vendor", "node_modules"} for part in path.parts):
+        if any(part in {".git", "target", "build", "node_modules"} for part in path.parts):
             continue
         try:
             text = path.read_text(encoding="utf-8")
@@ -31,9 +31,73 @@ for ext in ("*.rs", "*.cpp", "*.h", "*.qml", "*.py", "*.js"):
             except tokenize.TokenError:
                 continue
             continue
+        if path.suffix == ".sh":
+            for lineno, line in enumerate(text.splitlines(), 1):
+                stripped = line.strip()
+                if stripped.startswith("#") and not stripped.startswith("#!"):
+                    candidate = "// " + stripped[1:].strip()
+                    if any(pattern.search(candidate) for pattern in patterns):
+                        found.append(f"{path.relative_to(root)}:{lineno}: {stripped}")
+            continue
+        # Extract // and /* */ comments outside string literals; also catch
+        # trailing comments after live code.
+        in_block = False
+        block_line = 0
+        block_parts: list[str] = []
+        in_string = None
+        escape = False
         for lineno, line in enumerate(text.splitlines(), 1):
-            if any(pattern.search(line) for pattern in patterns):
-                found.append(f"{path.relative_to(root)}:{lineno}: {line.strip()}")
+            i = 0
+            comment_start = None
+            while i < len(line):
+                ch = line[i]
+                if in_block:
+                    end = line.find("*/", i)
+                    if end < 0:
+                        block_parts.append(line[i:])
+                        i = len(line)
+                        break
+                    block_parts.append(line[i:end])
+                    comment = "// " + " ".join(block_parts)
+                    if any(pattern.search(comment) for pattern in patterns):
+                        found.append(f"{path.relative_to(root)}:{block_line}: {comment.strip()}")
+                    in_block = False
+                    block_parts = []
+                    i = end + 2
+                    continue
+                if in_string:
+                    if escape:
+                        escape = False
+                    elif ch == "\\":
+                        escape = True
+                    elif ch == in_string:
+                        in_string = None
+                    i += 1
+                    continue
+                if ch in ("\"", "'"):
+                    in_string = ch
+                    i += 1
+                    continue
+                if line.startswith("//", i):
+                    comment = "// " + line[i + 2:]
+                    if any(pattern.search(comment) for pattern in patterns):
+                        found.append(f"{path.relative_to(root)}:{lineno}: {line.strip()}")
+                    break
+                if line.startswith("/*", i):
+                    end = line.find("*/", i + 2)
+                    if end < 0:
+                        in_block = True
+                        block_line = lineno
+                        block_parts = [line[i + 2:]]
+                        break
+                    comment = "// " + line[i + 2:end]
+                    if any(pattern.search(comment) for pattern in patterns):
+                        found.append(f"{path.relative_to(root)}:{lineno}: {line.strip()}")
+                    i = end + 2
+                    continue
+                i += 1
+            if in_block and block_line == 0:
+                block_line = lineno
 for item in found:
     print(item)
 if found:

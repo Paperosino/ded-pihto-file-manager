@@ -1312,7 +1312,6 @@ mod test {
         // Finalize
         assert!(stream.finalize_put_stream(transfer_stream).is_ok());
         // Get size
-        //assert_eq!(stream.size("test.bin").unwrap(), 11);
         // Remove file
         assert!(stream.rm("test.bin").is_ok());
 
