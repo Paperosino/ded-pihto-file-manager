@@ -37,11 +37,27 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Err("cannot protect credential memory".into());
     }
     let mut args = std::env::args_os().skip(1);
-    if args.next().as_deref() == Some(std::ffi::OsStr::new("--places")) {
+    let argument = args.next();
+    if argument.as_deref() == Some(std::ffi::OsStr::new("--places")) {
         if args.next().as_deref() != Some(std::ffi::OsStr::new("--json")) || args.next().is_some() {
             return Err("usage: hics-fm-app --places --json".into());
         }
         writeln!(io::stdout().lock(), "{}", hics_fm_qt::places_json()?)?;
+        return Ok(());
+    }
+    if argument.as_deref() == Some(std::ffi::OsStr::new("--diagnose")) {
+        if args.next().is_some() {
+            return Err("usage: hics-fm-app --diagnose".into());
+        }
+        // REQ-SEC-084: fixed allowlist only. No environment secrets, no user
+        // paths outside $HOME (the home path itself is rendered as ~) and no
+        // file contents. Keep this report deliberately independent of the
+        // user's configuration and mounted locations.
+        writeln!(
+            io::stdout().lock(),
+            "HICS Files diagnostic\nversion: {}\nkernel: Linux >= 6.18\nhome: ~\nbackends: local, archive, gvfs, storage\nsecrets: excluded\npaths: home-relative only\nfile contents: excluded",
+            env!("CARGO_PKG_VERSION")
+        )?;
         return Ok(());
     }
     let cpus = std::thread::available_parallelism()?.get();
