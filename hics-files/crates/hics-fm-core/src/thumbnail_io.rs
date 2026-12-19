@@ -12,7 +12,7 @@ use std::{
     path::{Component, Path},
 };
 
-pub(super) const MAX_PNG_BYTES: usize = 8 * 1024 * 1024;
+pub(super) const MAX_PNG_BYTES: usize = 4 * 1024 * 1024;
 pub(super) const MAX_FAIL_BYTES: usize = 64 * 1024;
 pub(super) const MAX_FAIL_APPS: usize = 1024;
 const DIR_FLAGS: OFlags =

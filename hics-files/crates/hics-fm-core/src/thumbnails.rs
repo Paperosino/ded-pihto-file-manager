@@ -215,7 +215,8 @@ impl ThumbnailCache {
         // here means a thumbnail that would read back as stale is never written at all —
         // far better than writing it and regenerating it forever.
         match parse_metadata(png) {
-            Some(stored) if stored.matches(meta) && fits_class(png, class) => {},
+            Some(stored)
+                if stored.size.is_some() && stored.matches(meta) && fits_class(png, class) => {},
             _ => {
                 return Err(CacheError::Io(io::Error::new(
                     io::ErrorKind::InvalidData,
@@ -788,8 +789,19 @@ impl ThumbnailCache {
         }
         // A newer failure replaces our own stale fail record; the write below still
         // publishes atomically with RENAME_NOREPLACE.
-        directory.remove(OsStr::new(&thumbnail_name(uri)))?;
-        directory.write(OsStr::new(&thumbnail_name(uri)), &png)?;
+        let own_name = thumbnail_name(uri);
+        directory.remove(OsStr::new(&own_name))?;
+        directory.write(OsStr::new(&own_name), &png)?;
+        // Keep our fail namespace bounded: drop the oldest records above 1000.
+        let mut records = directory.entries()?;
+        if records.len() > 1000 {
+            records.sort_by_key(|(_, _, seconds, nanos)| (*seconds, *nanos));
+            for (name, _, _, _) in records.drain(..records.len() - 1000) {
+                if name != OsStr::new(&own_name) {
+                    directory.remove(&name)?;
+                }
+            }
+        }
         Ok(path)
     }
 
@@ -923,6 +935,28 @@ mod fail_tests {
         cache.clear_failure(uri)?;
         hics_fm_test_fs::assert_absent!(cache.own_fail_path(uri), "our fail file is removed");
         assert!(foreign_path.exists(), "another program's fail file is not ours to delete");
+        Ok(())
+    }
+
+    /// The own fail namespace drops oldest records above 1000 entries.
+    #[test]
+    fn own_fail_namespace_is_bounded() -> Result<(), CacheError> {
+        let root = tempfile::tempdir().map_err(CacheError::Io)?;
+        let cache = cache(root.path());
+        for index in 0..1005 {
+            let uri = format!("file:///fail-{index}.png");
+            cache.record_failure(&uri, &meta(&uri, 100), &|| index)?;
+        }
+        let count = std::fs::read_dir(cache.fail_root().join("hics-fm"))?.count();
+        assert!(count <= 1000, "fail namespace exceeded 1000 records: {count}");
+        assert!(
+            !cache.own_fail_path("file:///fail-0.png").exists(),
+            "oldest fail record must be pruned"
+        );
+        assert!(
+            cache.own_fail_path("file:///fail-1004.png").exists(),
+            "newest fail record must remain"
+        );
         Ok(())
     }
 

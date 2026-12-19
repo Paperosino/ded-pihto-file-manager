@@ -174,7 +174,8 @@ impl ThumbnailCache {
             return Ok(None);
         }
         if !fits_class(png, class)
-            || !parse_metadata(png).is_some_and(|stored| stored.matches(meta))
+            || !parse_metadata(png)
+                .is_some_and(|stored| stored.size.is_some() && stored.matches(meta))
         {
             return Err(io::Error::other("cache.invalid_thumbnail").into());
         }
@@ -359,7 +360,8 @@ impl PrivateThumbnailSession {
     ) -> Result<(), CacheError> {
         if class != SizeClass::Large
             || !fits_class(png, class)
-            || !parse_metadata(png).is_some_and(|stored| stored.matches(meta))
+            || !parse_metadata(png)
+                .is_some_and(|stored| stored.size.is_some() && stored.matches(meta))
         {
             return Err(io::Error::other("cache.private_invalid").into());
         }
