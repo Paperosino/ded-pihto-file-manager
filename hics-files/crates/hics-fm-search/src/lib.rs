@@ -106,7 +106,10 @@ fn display(path: &Path) -> Result<String> {
         .into_owned())
 }
 fn settings() -> Result<(bool, bool)> {
-    let home = PathBuf::from(env::var_os("HOME").ok_or("HOME unavailable")?);
+    let home = PathBuf::from(env::var_os("HOME").ok_or("HOME unavailable")?)
+        .is_absolute()
+        .then(|| PathBuf::from(env::var_os("HOME").unwrap_or_default()))
+        .ok_or("HOME unavailable")?;
     let cfg = env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())

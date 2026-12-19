@@ -3,12 +3,18 @@ use crate::linux::mount_id_of;
 /// `$XDG_DATA_HOME` (or `~/.local/share`), as trash-spec 1.0 defines it.
 #[must_use]
 pub fn data_home() -> Option<PathBuf> {
-    if let Some(dir) = std::env::var_os("XDG_DATA_HOME").filter(|value| !value.is_empty()) {
-        return Some(PathBuf::from(dir));
+    if let Some(dir) = std::env::var_os("XDG_DATA_HOME")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+    {
+        return Some(dir);
     }
     std::env::var_os("HOME")
         .filter(|value| !value.is_empty())
-        .map(|home| PathBuf::from(home).join(".local/share"))
+        .map(PathBuf::from)
+        .filter(|home| home.is_absolute())
+        .map(|home| home.join(".local/share"))
 }
 
 /// The home trash directory (`.../Trash`).

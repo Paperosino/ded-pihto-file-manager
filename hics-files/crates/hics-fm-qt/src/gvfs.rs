@@ -85,7 +85,10 @@ pub(super) async fn open(input: &str) -> Result<Value, &'static str> {
         return browse(&mount, &row, &cx).await;
     }
     let bytes = mount.fuse_path().ok_or("noBridge")?;
-    let root = std::env::var_os("XDG_RUNTIME_DIR").ok_or("noBridge")?;
+    let root = std::path::PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").ok_or("noBridge")?)
+        .is_absolute()
+        .then(|| std::path::PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").unwrap_or_default()))
+        .ok_or("noBridge")?;
     let path = Path::new(OsStr::from_bytes(bytes));
     if path.parent() != Some(Path::new(&root).join("gvfs").as_path()) || path.file_name().is_none()
     {

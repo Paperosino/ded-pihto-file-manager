@@ -294,6 +294,7 @@ impl qobject::FolderModel {
     pub fn home_location(&self) -> QString {
         QString::from(
             &std::env::var_os("HOME")
+                .filter(|home| std::path::Path::new(home).is_absolute())
                 .and_then(|home| Uri::from_absolute_bytes(home.as_bytes()).ok())
                 .map(|uri| uri.to_string())
                 .unwrap_or_default(),
@@ -301,6 +302,7 @@ impl qobject::FolderModel {
     }
     pub fn go_home(mut self: Pin<&mut Self>) {
         match std::env::var_os("HOME")
+            .filter(|home| std::path::Path::new(home).is_absolute())
             .and_then(|home| Uri::from_absolute_bytes(home.as_bytes()).ok())
         {
             Some(uri) => self.start_listing(uri),

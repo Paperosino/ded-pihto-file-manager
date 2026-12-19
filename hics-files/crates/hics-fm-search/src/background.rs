@@ -42,7 +42,11 @@ fn wait_for(cancel: &impl Fn() -> bool, interval: Duration) {
 pub fn maintain(cancel: impl Fn() -> bool, mut committed: impl FnMut()) -> Result<()> {
     lower_priority();
     let cache = private_cache()?;
-    let home = PathBuf::from(env::var_os("HOME").ok_or("missing home")?).canonicalize()?;
+    let home = PathBuf::from(env::var_os("HOME").ok_or("missing home")?)
+        .is_absolute()
+        .then(|| PathBuf::from(env::var_os("HOME").unwrap_or_default()))
+        .ok_or("missing home")?
+        .canonicalize()?;
     let mut disabled = false;
     while !cancel() {
         let Ok((enabled, respect)) = settings() else {
