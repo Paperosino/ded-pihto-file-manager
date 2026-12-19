@@ -275,7 +275,7 @@ fn prepare_at(
                     if let Ok(output) = result {
                         let (isolation, payload) = isolation_header(&output)?;
                         if let Some(png) = payload.strip_prefix(b"P\n") {
-                            if expected.map_or(true, |dims| fits_source(png, dims)) {
+                            if expected.is_none_or(|dims| fits_source(png, dims)) {
                                 check_current(file, uri, before, cancel, deadline)?;
                                 stats.cache_hits.fetch_add(1, Ordering::Relaxed);
                                 return Ok(PreparedReply {

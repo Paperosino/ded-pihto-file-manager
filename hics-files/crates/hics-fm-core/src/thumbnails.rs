@@ -88,7 +88,7 @@ impl ThumbnailMeta {
     pub fn matches(&self, now: &Self) -> bool {
         self.uri == now.uri
             && self.mtime == now.mtime
-            && self.size.map_or(true, |size| now.size == Some(size))
+            && self.size.is_none_or(|size| now.size == Some(size))
     }
 
     /// Whether the `Software` field names this application (REQ-THM-009).
