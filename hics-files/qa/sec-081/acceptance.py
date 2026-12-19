@@ -917,7 +917,7 @@ def self_tests(root: Path, report: Report) -> None:
         f"mutation={bad != smb_raw}; problems={found[:4]}",
     )
 
-    old = 'let mut parts = url.path_segments().ok_or("invalid")?;'
+    old = 'let share = parts.next().ok_or("missingFolder")??;'
     bad = smb_raw.replace(
         old,
         'eprintln!("{password}");\n    ' + old,
