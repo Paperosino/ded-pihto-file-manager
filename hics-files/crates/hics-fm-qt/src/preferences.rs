@@ -1063,7 +1063,7 @@ mod tests {
     }
 
     #[test]
-    fn saved_policy_reloads_and_preserves_unowned_settings_and_comments() -> TestResult {
+    fn unknown_keys_survive_roundtrip() -> TestResult {
         let root = tempfile::tempdir()?;
         let path = root.path().join("config.toml");
         fs::write(
