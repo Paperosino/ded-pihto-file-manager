@@ -86,6 +86,11 @@ def audit_script(stage,text):
         require(len(re.findall(r"^PASS command palette routes$",text,re.M))>=2,"command palette routes missing")
         require(len(re.findall(r"^PASS F11 and command palette fullscreen$",text,re.M))>=2,
                 "command palette fullscreen route missing")
+    elif stage=="script:vfs-004":
+        match=re.search(r"^SUMMARY vfs-004: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
+        require(match and int(match.group(1))>=2,"vfs-004 summary incomplete")
+        require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"vfs-004 reported failure")
+        require(re.search(r"^PASS REQ-VFS-004\b",text,re.M),"vfs-004 missing REQ-VFS-004 PASS")
     elif stage=="script:sec-084":
         match=re.search(r"^SUMMARY sec-084: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
         require(match and int(match.group(1))>=2,"sec-084 summary incomplete")
@@ -488,6 +493,7 @@ def commands(out,binary,cases,selected,base):
         "script:deprecation":PY+["qa/deprecation/acceptance.py"],
         "script:sec-082":PY+["qa/sec-082/acceptance.py"],
         "script:sec-084":PY+["qa/sec-084/acceptance.py"],
+        "script:vfs-004":PY+["qa/vfs-004/acceptance.py"],
         "fields":PY+["scripts/visual/fields.py"],
         "hierarchy":PY+["scripts/visual/hierarchy.py"],
         "motion":PY+["scripts/check-motion.py"],
