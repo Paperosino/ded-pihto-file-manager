@@ -65,7 +65,16 @@ try:
     if not saddr: raise SystemExit('source window did not map')
     eval_lua(f'hl.dispatch(hl.dsp.window.float({{window="address:{saddr}", action="on"}}))')
     eval_lua(f'hl.dispatch(hl.dsp.window.resize({{window="address:{saddr}", x=320, y=160, relative=false}}))')
-    eval_lua(f'hl.dispatch(hl.dsp.window.move({{window="address:{saddr}", x=1500, y=200, relative=false}}))')
+    # Position the source relative to the focused monitor and product window so
+    # the test never depends on a fixed host resolution or window position.
+    monitors = json.loads(hypr('monitors', '-j'))
+    mon = next((m for m in monitors if m.get('focused')), monitors[0])
+    pbox = next(c for c in clients() if c['address'] == paddr)
+    sx = pbox['at'][0] + pbox['size'][0] + 40
+    if sx + 320 > mon['x'] + mon['width']:
+        sx = max(mon['x'] + 40, pbox['at'][0] - 360)
+    sy = max(mon['y'] + 40, min(pbox['at'][1] + 40, mon['y'] + mon['height'] - 200))
+    eval_lua(f'hl.dispatch(hl.dsp.window.move({{window="address:{saddr}", x={sx}, y={sy}, relative=false}}))')
     time.sleep(.25)
     cs = {c['address']: c for c in clients()}
     p, s = cs[paddr], cs[saddr]
