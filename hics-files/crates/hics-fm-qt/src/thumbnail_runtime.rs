@@ -204,7 +204,11 @@ fn prepare_at(
     let private = roots.map(|(_, private)| ThumbnailCache::new(private));
     if before.len() == 0 {
         if let Some(cache) = roots.map(|(shared, _)| ThumbnailCache::new(shared)) {
-            cache_result("shared/fail", cache.record_failure(&meta.uri, &meta, &unix_seconds));
+            let policy = crate::preferences::thumbnail_policy(config);
+            let now = unix_seconds();
+            if !matches!(cache.failed_before(&meta.uri, meta.mtime, policy, now), Ok(Some(_))) {
+                cache_result("shared/fail", cache.record_failure(&meta.uri, &meta, &|| now));
+            }
         }
         return Err("unsupported");
     }
@@ -238,66 +242,87 @@ fn prepare_at(
         let session = cache_result("private", cache.private_session(1024, budget))??;
         Some((guard, session))
     };
-    if let Some((guard, session)) = admit() {
-        let shared = roots.map(|(shared, _)| ThumbnailCache::new(shared));
-        let local = session.read(SizeClass::Large, uri.as_str(), &meta).ok().flatten();
-        if local.is_some() {
+    let shared = roots.map(|(shared, _)| ThumbnailCache::new(shared));
+    let decode_cached = |bytes: Vec<u8>| -> Result<Option<PreparedReply>, &'static str> {
+        // A valid standards-compliant thumbnail from another application has no
+        // Hics::* chunks. TMS metadata was already checked by ThumbnailCache::read;
+        // accept it regardless of Software. Our own entries still require the bound
+        // source identity and dimension guard.
+        let own = runtime_metadata(&bytes);
+        let expected = own.as_ref().and_then(|(stored_identity, width, height)| {
+            (stored_identity.as_str() == identity.as_str()).then_some((*width, *height))
+        });
+        if own.is_some() && expected.is_none() {
+            return Ok(None);
+        }
+        let Ok(input) = sealed_input(&bytes) else { return Ok(None) };
+        stats.cache_decodes.fetch_add(1, Ordering::Relaxed);
+        let result = run_helper_observed(
+            &input,
+            helper,
+            cancel,
+            deadline,
+            sandbox,
+            &["--thumbnail"],
+            |_| {
+                stats.helper_launches.fetch_add(1, Ordering::Relaxed);
+            },
+        );
+        if let Ok(output) = result {
+            let (isolation, payload) = isolation_header(&output)?;
+            if let Some(png) = payload.strip_prefix(b"P\n") {
+                if expected.is_none_or(|dims| fits_source(png, dims)) {
+                    check_current(file, uri, before, cancel, deadline)?;
+                    stats.cache_hits.fetch_add(1, Ordering::Relaxed);
+                    return Ok(Some(PreparedReply {
+                        prepared: parse_reply(payload.to_vec()),
+                        isolation: isolation.to_owned(),
+                    }));
+                }
+            }
+        }
+        // Corrupt cache data never falls through to QML's decoder.
+        check_current(file, uri, before, cancel, deadline)?;
+        Ok(None)
+    };
+    let local = if let Some((guard, session)) = admit() {
+        let bytes = session.read(SizeClass::Large, uri.as_str(), &meta).ok().flatten();
+        if bytes.is_some() {
             touch();
         }
-        let cached = local.or_else(|| {
-            shared.as_ref()?.read(SizeClass::Large, uri.as_str(), &meta).ok().flatten()
-        });
         drop(session);
         drop(guard); // Never hold either lock during sandbox decode.
-        if let Some(bytes) = cached {
-            // A valid standards-compliant thumbnail from another application has no
-            // Hics::* chunks. The TMS metadata was already checked by ThumbnailCache::read;
-            // accept it regardless of Software. Our own entries still require the bound
-            // source identity and dimension guard.
-            let own = runtime_metadata(&bytes);
-            let expected = own.as_ref().and_then(|(stored_identity, width, height)| {
-                (stored_identity.as_str() == identity.as_str()).then_some((*width, *height))
-            });
-            if own.is_none() || expected.is_some() {
-                if let Ok(input) = sealed_input(&bytes) {
-                    stats.cache_decodes.fetch_add(1, Ordering::Relaxed);
-                    let result = run_helper_observed(
-                        &input,
-                        helper,
-                        cancel,
-                        deadline,
-                        sandbox,
-                        &["--thumbnail"],
-                        |_| {
-                            stats.helper_launches.fetch_add(1, Ordering::Relaxed);
-                        },
-                    );
-                    if let Ok(output) = result {
-                        let (isolation, payload) = isolation_header(&output)?;
-                        if let Some(png) = payload.strip_prefix(b"P\n") {
-                            if expected.is_none_or(|dims| fits_source(png, dims)) {
-                                check_current(file, uri, before, cancel, deadline)?;
-                                stats.cache_hits.fetch_add(1, Ordering::Relaxed);
-                                return Ok(PreparedReply {
-                                    prepared: parse_reply(payload.to_vec()),
-                                    isolation: isolation.to_owned(),
-                                });
-                            }
-                        }
-                    }
-                    // Corrupt cache data never falls through to QML's decoder.
-                    check_current(file, uri, before, cancel, deadline)?;
-                }
+        bytes
+    } else {
+        None
+    };
+    let local_some = local.is_some();
+    if let Some(bytes) = local {
+        if let Some(reply) = decode_cached(bytes)? {
+            return Ok(reply);
+        }
+    }
+    // A shared TMS entry is independent of private admission: accept it even on
+    // coarse filesystems or when the admission lock/session is unavailable. A
+    // corrupt private entry is not silently replaced by a stale shared copy.
+    if !local_some {
+        if let Some(bytes) = shared
+            .as_ref()
+            .and_then(|cache| cache.read(SizeClass::Large, uri.as_str(), &meta).ok().flatten())
+        {
+            if let Some(reply) = decode_cached(bytes)? {
+                return Ok(reply);
             }
         }
     }
     let policy = crate::preferences::thumbnail_policy(config);
     let now = unix_seconds();
-    let shared = roots.map(|(path, _)| ThumbnailCache::new(path));
     // Foreign failure records also apply on coarse filesystems and when the
     // private admission lock is occupied. Neither case permits a private write.
+    // Core scanning skips unreadable namespaces while still consulting later
+    // valid records; an inaccessible cache root simply yields no failure record.
     let blocked = shared.as_ref().is_some_and(|cache| {
-        cache.failed_before(uri.as_str(), meta.mtime, policy, now).ok().flatten().is_some()
+        matches!(cache.failed_before(uri.as_str(), meta.mtime, policy, now), Ok(Some(_)))
     });
     let recent = admit().is_some_and(|(_guard, entry)| {
         entry.failed_recently(&meta, &identity, now, policy.ttl_seconds()).unwrap_or(false)
@@ -362,10 +387,24 @@ fn prepare_at(
     if let Some(cache) = &shared {
         let _ = cache.clear_failure(uri.as_str());
     }
-    if let Some((_guard, session)) = admit() {
-        let _ = session.clear_failure(uri.as_str());
-        if let Some(annotated) = annotate_thumbnail(png, &meta, &identity, source.0, source.1) {
-            check_current(file, uri, before, cancel, deadline)?;
+    if let Some(annotated) = annotate_thumbnail(png, &meta, &identity, source.0, source.1) {
+        check_current(file, uri, before, cancel, deadline)?;
+        // Publish the shared TMS classes independently of private admission.
+        if let Some(cache) = &shared {
+            publish_shared(cache, SizeClass::Large, &annotated, &meta);
+            let small = normal.unwrap_or(png);
+            if (policy.write_all_classes || source.0.max(source.1) < 256)
+                && fits_source(small, source)
+                && dimensions(small).is_some_and(|(w, h)| w.max(h) <= 128)
+            {
+                if let Some(bytes) = annotate_thumbnail(small, &meta, &identity, source.0, source.1)
+                {
+                    publish_shared(cache, SizeClass::Normal, &bytes, &meta);
+                }
+            }
+        }
+        if let Some((_guard, session)) = admit() {
+            let _ = session.clear_failure(uri.as_str());
             let usage = roots
                 .and_then(|(_, root)| hics_fm_meta::thumbs::recency(root).ok())
                 .unwrap_or_default();
@@ -374,20 +413,6 @@ fn prepare_at(
                 .is_some()
             {
                 touch();
-                if let Some(cache) = &shared {
-                    publish_shared(cache, SizeClass::Large, &annotated, &meta);
-                    let small = normal.unwrap_or(png);
-                    if (policy.write_all_classes || source.0.max(source.1) < 256)
-                        && fits_source(small, source)
-                        && dimensions(small).is_some_and(|(w, h)| w.max(h) <= 128)
-                    {
-                        if let Some(bytes) =
-                            annotate_thumbnail(small, &meta, &identity, source.0, source.1)
-                        {
-                            publish_shared(cache, SizeClass::Normal, &bytes, &meta);
-                        }
-                    }
-                }
             }
         }
     }

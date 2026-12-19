@@ -706,29 +706,32 @@ impl ThumbnailCache {
         policy: FailPolicy,
         now: i64,
     ) -> Result<Option<Skip>, CacheError> {
-        let Some(root) = CacheDir::open(&self.base, &[OsStr::new("fail")], false)? else {
-            return Ok(None);
+        let root = match CacheDir::open(&self.base, &[OsStr::new("fail")], false) {
+            Ok(Some(root)) => root,
+            Ok(None) => return Ok(None),
+            // An inaccessible/malformed cache root contains no usable records; the
+            // caller may still generate a direct memory thumbnail.
+            Err(_) => return Ok(None),
         };
         let name = thumbnail_name(uri);
         let mut total = 0usize;
-        for app in root.names()? {
+        let apps = match root.names() {
+            Ok(apps) => apps,
+            Err(_) => return Ok(None),
+        };
+        for app in apps {
             let directory = match root.child(&app) {
+                // One malformed/unreadable namespace must not hide a later valid record.
                 Ok(directory) => directory,
-                Err(error) if matches!(error.raw_os_error(), Some(20 | 40)) => continue,
-                Err(error) => return Err(error.into()),
+                Err(_) => continue,
             };
             let bytes = match directory
                 .read(OsStr::new(&name), MAX_FAIL_BYTES.min(MAX_PNG_BYTES - total))
             {
                 Ok(Some(bytes)) => bytes,
                 Ok(None) => continue,
-                // An unrelated symlink in one namespace must not hide a later valid record.
-                Err(error)
-                    if error.raw_os_error() == Some(rustix::io::Errno::LOOP.raw_os_error()) =>
-                {
-                    continue;
-                },
-                Err(error) => return Err(error.into()),
+                // An unrelated unreadable entry must not hide a later valid record.
+                Err(_) => continue,
             };
             total = total
                 .checked_add(bytes.len())
