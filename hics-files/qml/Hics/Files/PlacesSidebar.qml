@@ -95,17 +95,19 @@ Rectangle {
         destinations.contentY = Math.max(destinations.originY, Math.min(y, destinations.originY + Math.max(0, destinations.contentHeight - destinations.height)))
     }
     function updateRows() {
-        const hadFocus = sidebar.activeFocus
         sourceRows = places.entries.length ? JSON.parse(places.entries) : []
         reconcile()
         // REQ-A11Y-017: a removed bookmark row must not leave keyboard focus lost.
         Qt.callLater(() => {
             if (!sidebar.visible || !sidebar.enabled) return
-            const active = sidebar.Window.window ? sidebar.Window.window.activeFocusItem : null
+            const window = sidebar.Window.window
+            const active = window ? window.activeFocusItem : null
             let inside = false
-            for (let item = active; item; item = item.parent)
-                if (item === sidebar) { inside = true; break }
-            if (!inside && (hadFocus || !active || active === sidebar.Window.window))
+            if (active && active !== sidebar) {
+                for (let item = active; item; item = item.parent)
+                    if (item === sidebar) { inside = true; break }
+            }
+            if ((!active || active === window || active === sidebar) && !inside)
                 destinations.forceActiveFocus()
         })
     }
