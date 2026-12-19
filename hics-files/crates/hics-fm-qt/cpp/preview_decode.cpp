@@ -26,11 +26,11 @@
 #include <algorithm>
 
 namespace {
-constexpr qint64 maxText = 256 * 1024;
+constexpr qint64 maxText = 64 * 1024;
 constexpr qint64 maxImageInput = 256 * 1024 * 1024;
 constexpr qint64 maxOutput = 32 * 1024 * 1024;
 constexpr qint64 maxPixels = 128 * 1000 * 1000;
-constexpr int maxLines = 5000;
+constexpr int maxLines = 40;
 void limit(decltype(RLIMIT_AS) resource, rlim_t amount) {
     const rlimit value{amount, amount};
     if (::setrlimit(resource, &value) != 0) ::_exit(120);
