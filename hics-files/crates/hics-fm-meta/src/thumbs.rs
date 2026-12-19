@@ -13,7 +13,7 @@ use std::{
 
 /// Convert a configured MiB budget. Reject out-of-range values before multiplication.
 pub fn budget(mib: Option<i64>) -> u64 {
-    mib.filter(|n| (64..=8192).contains(n)).and_then(|n| u64::try_from(n).ok()).unwrap_or(192)
+    mib.filter(|n| (64..=8192).contains(n)).and_then(|n| u64::try_from(n).ok()).unwrap_or(512)
         * 1024
         * 1024
 }
@@ -149,7 +149,7 @@ mod tests {
     #[test]
     fn budget_rejects_outliers_and_preserves_endpoints() {
         for (input, expected) in
-            [(None, 192), (Some(32), 192), (Some(9000), 192), (Some(64), 64), (Some(8192), 8192)]
+            [(None, 512), (Some(32), 512), (Some(9000), 512), (Some(64), 64), (Some(8192), 8192)]
         {
             assert_eq!(budget(input), expected << 20, "MiB input {input:?}");
         }
