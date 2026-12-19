@@ -567,7 +567,7 @@ impl qobject::FolderModel {
                 .collect();
             self.as_mut().update_selection(&changes);
             self.as_mut().publish_selected_count();
-            let tree_size = self.tree_selected_size_bytes();
+            let tree_size = self.compute_tree_selected_size_bytes();
             let tree_size = QString::from(&tree_size.to_string());
             if self.rust().tree_selected_size_bytes != tree_size {
                 self.as_mut().set_tree_selected_size_bytes(tree_size);
