@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-THM-152",
+  "spec": "| REQ-THM-152 | Генераторы миниатюр изолированы (отдельный процесс), с таймаутом и лимитом памяти; падение генератора не роняет приложение | MUST | §3.4 урок | подсунуть битый файл, проверить fail-файл |",
+  "build": "134fe19496b496cf5f9813934d72fa51dff7f6a5 (integrated thumbnail-isolation-02; independent audit pass /var/tmp/dpfm/thm152-audit-134fe19.txt; team verify /var/tmp/dpfm/evidence-mvbw_a_b)",
+  "review": "Independent audit audit-thumbnail-isolation-02 pass for REQ-THM-152; isolated helper, timeout/SIGKILL, rlimits, crash fail-record and qa 11 PASS. Residual: static oracle, crash test exit-7 not signal, timeout unsandboxed synthetic, memory proof via getrlimit readback, QML decodes sanitized PNG.",
+  "criteria": [
+    {
+      "condition": "Генераторы миниатюр изолированы отдельным процессом, с таймаутом и лимитом памяти; падение генератора не роняет приложение",
+      "expected": "standalone hics-fm-preview via bwrap, 2s deadline+SIGKILL/reap, RLIMIT_AS/CPU/FSIZE/CORE/NOFILE, helper crash/timeout -> fail record and app continues, qa negative controls",
+      "route": "crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/thumbnail_runtime.rs; crates/hics-fm-qt/cpp/preview_decode.cpp; crates/hics-fm-qt/build.rs; qa/thumbnail-isolation/acceptance.py",
+      "check": "python3 -B qa/thumbnail-isolation/acceptance.py; TEAM verify 134fe19",
+      "observed": "PASS: thumbnail-isolation 11 PASS 0 FAIL/GAP; helper process, timeout kill/reap, rlimits readback, helper crash fail record test, qa negative controls",
+      "verdict": "PASS",
+      "probes": [
+        "script:thumbnail-isolation"
+      ]
+    }
+  ]
+}

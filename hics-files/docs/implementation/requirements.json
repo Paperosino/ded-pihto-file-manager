@@ -22279,9 +22279,15 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1116,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-152.json",
+        "crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/thumbnail_runtime.rs; crates/hics-fm-qt/cpp/preview_decode.cpp; crates/hics-fm-qt/build.rs; qa/thumbnail-isolation/acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-152.json",
+        "docs/implementation/acceptance/REQ-THM-152.json"
+      ]
     },
     {
       "id": "REQ-THM-153",

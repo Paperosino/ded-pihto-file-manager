@@ -2,6 +2,14 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (thumbnail-isolation)
+
+Последний проверенный срез — `134fe19496b496cf5f9813934d72fa51dff7f6a5` (интеграция `thumbnail-isolation-02`). Реестр: 1878 записей, 1201 `met`, 0 `partial`, 677 `unassessed` (63.9%). Журнал — [sessions/20261219T122611Z.md](sessions/20261219T122611Z.md).
+
+- Принят `REQ-THM-152`: helper в отдельном процессе, timeout/SIGKILL, RLIMIT, crash/timeout -> fail record; `qa/thumbnail-isolation` 11 PASS; аудит pass (`audit-thumbnail-isolation-02`, `134fe19`); verify `/var/tmp/dpfm/evidence-mvbw_a_b`; acceptance `/var/tmp/dpfm/accept-thm152-2`.
+
+Следующее безопасное действие — следующий связный блок или адресная работа; новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (thumbnail-cache)
 
 Последний проверенный срез — `0245352c96593921066fd0f0f3b69bc3509f3c9a` (интеграция `thumbnail-final-02`). Реестр: 1878 записей, 1200 `met`, 0 `partial`, 678 `unassessed` (63.9%). Журнал — [sessions/20261219T115244Z.md](sessions/20261219T115244Z.md).
