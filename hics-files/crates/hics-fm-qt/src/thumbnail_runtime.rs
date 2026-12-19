@@ -206,8 +206,12 @@ fn prepare_at(
         if let Some(cache) = roots.map(|(shared, _)| ThumbnailCache::new(shared)) {
             let policy = crate::preferences::thumbnail_policy(config);
             let now = unix_seconds();
-            if !matches!(cache.failed_before(&meta.uri, meta.mtime, policy, now), Ok(Some(_))) {
-                cache_result("shared/fail", cache.record_failure(&meta.uri, &meta, &|| now));
+            match cache.failed_before(&meta.uri, meta.mtime, policy, now) {
+                Ok(Some(_)) => {},
+                Ok(None) => {
+                    cache_result("shared/fail", cache.record_failure(&meta.uri, &meta, &|| now));
+                },
+                Err(_) => return Err("cache_storage"),
             }
         }
         return Err("unsupported");
@@ -321,9 +325,14 @@ fn prepare_at(
     // private admission lock is occupied. Neither case permits a private write.
     // Core scanning skips unreadable namespaces while still consulting later
     // valid records; an inaccessible cache root simply yields no failure record.
-    let blocked = shared.as_ref().is_some_and(|cache| {
-        matches!(cache.failed_before(uri.as_str(), meta.mtime, policy, now), Ok(Some(_)))
-    });
+    let blocked = match shared.as_ref() {
+        Some(cache) => match cache.failed_before(uri.as_str(), meta.mtime, policy, now) {
+            Ok(Some(_)) => true,
+            Ok(None) => false,
+            Err(_) => return Err("cache_storage"),
+        },
+        None => false,
+    };
     let recent = admit().is_some_and(|(_guard, entry)| {
         entry.failed_recently(&meta, &identity, now, policy.ttl_seconds()).unwrap_or(false)
     });

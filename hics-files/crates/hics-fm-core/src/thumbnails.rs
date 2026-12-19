@@ -715,16 +715,16 @@ impl ThumbnailCache {
         };
         let name = thumbnail_name(uri);
         let mut total = 0usize;
-        let apps = match root.names() {
-            Ok(apps) => apps,
-            Err(_) => return Ok(None),
-        };
+        let apps = root.names()?;
         for app in apps {
             let directory = match root.child(&app) {
                 // One malformed/unreadable namespace must not hide a later valid record.
                 Ok(directory) => directory,
                 Err(_) => continue,
             };
+            if total >= MAX_PNG_BYTES {
+                return Err(io::Error::other("cache.fail_scan_limit").into());
+            }
             let bytes = match directory
                 .read(OsStr::new(&name), MAX_FAIL_BYTES.min(MAX_PNG_BYTES - total))
             {
