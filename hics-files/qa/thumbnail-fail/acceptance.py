@@ -240,6 +240,17 @@ def missing(text: str, tokens: tuple[str, ...]) -> list[str]:
     return [token for token in tokens if token not in text]
 
 
+def shared_fail_write(text: str, clock: str) -> bool:
+    """Match a shared fail write after normalizing layout and closure syntax."""
+    pattern = (
+        r'cache_result\s*\(\s*"shared/fail"\s*,\s*'
+        r"cache\.record_failure\s*\(\s*&meta\.uri\s*,\s*&meta\s*,\s*"
+        r"&\s*(?:\|\|\s*)?" + re.escape(clock) + r"\s*(?:\(\s*\))?"
+        r"\s*\)\s*,?\s*\)"
+    )
+    return re.search(pattern, squash(text)) is not None
+
+
 def test_body(raw: str, name: str, tokens: tuple[str, ...],
               problems: list[str]) -> None:
     body = squash(fn_body(strip_comments(raw), name))
@@ -366,11 +377,12 @@ def failure_write_problems(qt: str, qt_raw: str, preview: str,
                 "cache.failed_before(&meta.uri, meta.mtime, policy, now)",
                 "Ok(Some(_)) => {},",
                 "Ok(None) => {",
-                "cache_result(\"shared/fail\", cache.record_failure(&meta.uri, &meta, &|| now));",
                 "Err(_) => return Err(\"cache_storage\"),",
                 'return Err("unsupported")',
             ),
         ))
+        if not shared_fail_write(zero, "now"):
+            problems.append("zero-byte branch does not write the shared fail record")
         if "run_helper_observed" in z:
             problems.append("zero-byte branch launches the helper")
 
@@ -385,10 +397,11 @@ def failure_write_problems(qt: str, qt_raw: str, preview: str,
                 "let prepared = parse_reply(payload.to_vec());",
                 'if matches!(prepared, Err("unsupported" | "decode_failed")) {',
                 "session.record_runtime_failure(&meta, &identity, unix_seconds()),",
-                'cache_result("shared/fail", cache.record_failure(&meta.uri, &meta, &|| unix_seconds));',
                 "return Ok(PreparedReply { prepared, isolation: isolation.to_owned() });",
             ),
         ))
+        if not shared_fail_write(error_block, "unix_seconds"):
+            problems.append("helper E: error branch does not write the shared fail record")
         if "run_helper_observed" in e:
             problems.append("helper E: error branch relaunches the helper")
 
@@ -401,9 +414,10 @@ def failure_write_problems(qt: str, qt_raw: str, preview: str,
             c,
             (
                 "session.record_runtime_failure(&meta, &identity, unix_seconds()),",
-                "cache.record_failure(&meta.uri, &meta, &|| unix_seconds()),",
             ),
         ))
+        if not shared_fail_write(crash, "unix_seconds"):
+            problems.append("helper crash/timeout branch does not write the shared fail record")
 
     if qt.count('cache.record_failure(') != 3:
         problems.append(
@@ -606,7 +620,7 @@ def foreign_problems(thumb: str, thumb_raw: str, qt: str,
         "foreign failure record should prevent generation",
         "stats.source_generations.load(Ordering::Relaxed), 0",
     ), problems)
-    if 'cache.record_failure(&meta.uri, &meta, &|| now)' not in qt:
+    if not shared_fail_write(qt, "now"):
         problems.append("zero-byte fail record does not use the shared TMS cache")
     return problems
 
