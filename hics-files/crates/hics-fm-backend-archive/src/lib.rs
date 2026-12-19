@@ -183,6 +183,11 @@ fn inflate(
 }
 
 /// Descriptor-pinned archive view. Consumers must call it outside the GUI thread.
+///
+/// REQ-API-013 exception: this archive handle is `Send` but deliberately not
+/// `Sync`. It owns a single forward-only `Input`/decoder state; sharing it would
+/// allow two consumers to race the same container cursor. The single-owner
+/// lifetime is the public contract, so the `Sync` exception is explicit here.
 pub struct Archive {
     file: File,
     initial: Metadata,

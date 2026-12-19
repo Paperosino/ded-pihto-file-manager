@@ -55,6 +55,9 @@ impl Step {
 }
 
 /// A single-use extraction with an immutable plan.
+///
+/// REQ-API-013 exception: not `Sync` because it owns the single-owner
+/// `Archive` decoder handle; it is `Send` and consumed once by one owner.
 pub struct Extraction {
     archive: Archive,
     steps: Vec<Step>,
