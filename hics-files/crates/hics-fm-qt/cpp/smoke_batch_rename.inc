@@ -735,6 +735,9 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             if (devices.size()!=1 || devices.at(0).toObject()["label"].toString()!="Test volume") {
                 qWarning() << error << devices; fail("volume list"); return;
             }
+            if (!address->isVisible() || !address->isEnabled()) return;
+            address->forceActiveFocus();
+            if (!address->hasActiveFocus()) { fail("storage address focus"); return; }
             QInputMethodEvent input;
             input.setCommitString("file:///invalid");
             QCoreApplication::sendEvent(window, &input);
