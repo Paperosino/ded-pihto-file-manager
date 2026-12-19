@@ -30,7 +30,7 @@ class Oracles(unittest.TestCase):
         self.assertEqual(net.hits(trace),["sendmmsg","sendto","write"])
 
     def test_zero_exit_cannot_replace_observations(self):
-        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","unknown"):
+        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","unknown"):
             with self.subTest(stage=stage),self.assertRaises(ValueError):
                 cli.audit_script("script:"+stage,"PASS")
         lines=["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX"]+[
@@ -125,6 +125,12 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:governance","\n".join(gov[:-1]))
         with self.assertRaises(ValueError):
             cli.audit_script("script:governance","\n".join(gov+["FAIL REQ-API-010 x: bad"]))
+        anchor_lines=["PASS REQ-UI-032 x: ok","SUMMARY selection-anchor: 2 PASS, 0 FAIL/GAP; 1 ids covered"]
+        cli.audit_script("script:selection-anchor","\n".join(anchor_lines))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:selection-anchor","\n".join(anchor_lines[:-1]))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:selection-anchor","\n".join(anchor_lines+["FAIL REQ-UI-032 x: bad"]))
 
     def test_timing_boundary(self):
         def measure(count,gap):
