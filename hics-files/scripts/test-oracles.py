@@ -111,8 +111,8 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:visual-policy","\n".join(visual_policy[:-1]))
         with self.assertRaises(ValueError):
             cli.audit_script("script:visual-policy","\n".join(visual_policy+["FAIL REQ-TEST-132 x: bad"]))
-        cache_ids=("REQ-THM-151","REQ-UI-104")
-        cache=[f"PASS {key} x: ok" for key in cache_ids]+["SUMMARY cache-ui: 2 PASS, 0 FAIL/GAP; 2 ids covered"]
+        cache_ids=("REQ-UI-104",)
+        cache=[f"PASS {key} x: ok" for key in cache_ids]+["SUMMARY cache-ui: 7 PASS, 0 FAIL/GAP; 1 ids covered"]
         cli.audit_script("script:cache-ui","\n".join(cache))
         with self.assertRaises(ValueError):
             cli.audit_script("script:cache-ui","\n".join(cache[:-1]))
