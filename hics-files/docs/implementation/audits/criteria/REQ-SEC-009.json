@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-009",
+  "spec": "| REQ-SEC-009 | Падение изолированного процесса MUST NOT влиять на приложение; генерируется fail-миниатюра. | MUST |",
+  "build": "5c5dd298eabaa66149f1c9ae93babd068c928190 (integrated sec-009-01; independent audit pass /var/tmp/dpfm/sec009-audit-5c5dd29.txt; team verify /var/tmp/dpfm/evidence-w_xf0qsl)",
+  "review": "Independent audit audit-sec-009-01 pass for REQ-SEC-009; isolated crash/timeout contained, fail TMS record written, qa 9 PASS. Residual: exit-7 not signal/bwrap, no live GUI fault injection, timeout fail-file test absent, fail-write errors swallowed, cached decode fallback.",
+  "criteria": [
+    {
+      "condition": "Падение изолированного процесса не влияет на приложение; генерируется fail-миниатюра",
+      "expected": "отдельный процесс/группа, helper_failed/timeout как ошибка, SIGKILL+reap, приложение продолжает работу, TMS fail-файл с Thumb-полями, crash-тест",
+      "route": "crates/hics-fm-qt/src/{preview,thumbnail_runtime}.rs; crates/hics-fm-core/src/thumbnails.rs; qa/sec-009/acceptance.py",
+      "check": "python3 -B qa/sec-009/acceptance.py; TEAM verify 5c5dd29",
+      "observed": "PASS: sec-009 9 PASS 0 FAIL/GAP; crash/timeout contained, fail file, negative controls",
+      "verdict": "PASS",
+      "probes": [
+        "script:sec-009"
+      ]
+    }
+  ]
+}

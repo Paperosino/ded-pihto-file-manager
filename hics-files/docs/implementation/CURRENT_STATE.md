@@ -2,6 +2,14 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (sec-009)
+
+Последний проверенный срез — `5c5dd298eabaa66149f1c9ae93babd068c928190` (интеграция `sec-009-01`). Реестр: 1878 записей, 1205 `met`, 0 `partial`, 673 `unassessed` (64.2%). Журнал — [sessions/20261219T171231Z.md](sessions/20261219T171231Z.md).
+
+- Принят `REQ-SEC-009`: падение/таймаут isolated helper не роняет приложение и даёт TMS fail-миниатюру; `qa/sec-009` 9 PASS; аудит pass (`audit-sec-009-01`, `5c5dd29`); verify `/var/tmp/dpfm/evidence-w_xf0qsl`; acceptance `/var/tmp/dpfm/accept-sec009`.
+
+Следующее безопасное действие — следующий связный блок или адресная работа; новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (config-preserve)
 
 Последний проверенный срез — `bd79ded8c6afcf7740e6b234a3b79f2d228669b9` (интеграция `config-preserve-09`). Реестр: 1878 записей, 1204 `met`, 0 `partial`, 674 `unassessed` (64.1%). Журнал — [sessions/20261219T154412Z.md](sessions/20261219T154412Z.md).
