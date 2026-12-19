@@ -20666,9 +20666,15 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1471,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-132.json",
+        "scripts/visual/policy.py; scripts/visual/history.py; scripts/visual/product.py; scripts/visual/test_policy.py; qa/visual-policy/acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-132.json",
+        "docs/implementation/acceptance/REQ-TEST-132.json"
+      ]
     },
     {
       "id": "REQ-TEST-133",

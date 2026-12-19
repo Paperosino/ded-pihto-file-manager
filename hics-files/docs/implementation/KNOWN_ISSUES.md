@@ -37,3 +37,8 @@
 - **THM-045 AppImage fixture** — raster-only/seccomp boundary excludes execution; отдельного AppImage-теста нет.
 - **TEST-004/081** — parallel harness/order and observable-state assertions verified structurally/sampled; randomized-order и полный per-scenario инвентарь не запускались.
 - **Live UDisks2/AT-SPI/IME** — не перепроверялись в этой сессии; условие снятия — реальные сервисы/устройства и AT-SPI-демон.
+
+
+## visual-policy residual limits (19 декабря 2026)
+
+- **REQ-TEST-132** — visual-history cache исключён из policy-вердикта/targets/fingerprint; qa/visual-policy проверяет unsigned/signed cold-warm через policy.decide, но не полный history.py/product.py путь и не ошибки повреждённой previous history до policy; внешние CI build caches не сертифицированы.

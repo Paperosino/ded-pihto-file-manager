@@ -33,7 +33,7 @@
 `REQ-VIEW-113` — первый кадр не должен ждать полный statx/MIME (сейчас `stat_all=true` и collect before publish).
 `REQ-NAV-108` — CLI `--open` и `archive://` в address dispatch.
 `REQ-TEST-083` — убрать фиксированные host-координаты в `host-interprogram-dnd.py`.
-`REQ-TEST-132` — cold/warm visual-history verdict должен совпадать (policy.py targets all files only when previous=None).
+
 
 ## 2в. Перенесённые из security/VFS
 

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-132",
+  "spec": "| REQ-TEST-132 | Кэш MUST NOT влиять на корректность: прогон с холодным кэшем MUST давать тот же результат. | MUST |",
+  "build": "4d782aa506f1b02b9443391a9f2b6eed1031a054 (integrated visual-policy-02; independent audit pass /var/tmp/dpfm/visual-policy-audit-4d782aa.txt; team verify /var/tmp/dpfm/evidence-umgwp0iz)",
+  "review": "Independent audit audit-visual-policy-02 pass for REQ-TEST-132; policy ignores cached history; unsigned/signed cold-warm tested with real PNGs and real signed baseline; qa/visual-policy 8 PASS; test_policy 8 tests OK. Residual: direct policy.decide QA path, malformed previous-cache pre-policy errors, external CI build caches not certified.",
+  "criteria": [
+    {
+      "condition": "Кэш не влияет на корректность; cold и warm прогон дают одинаковый результат",
+      "expected": "Кэшированная visual history не входит в changes/targets/fingerprint/status/blockers; unsigned review проверяет все кадры, signed — только mismatches; реальные изменения кадров остаются FAIL/DIFF; тесты покрывают signed/unsigned cold/warm",
+      "route": "scripts/visual/policy.py; scripts/visual/test_policy.py; qa/visual-policy/acceptance.py; scripts/acceptance.py",
+      "check": "TMPDIR=/var/tmp/dpfm/tmp python3 -B qa/visual-policy/acceptance.py; TMPDIR=/var/tmp/dpfm/tmp python3 -B scripts/visual/test_policy.py; TEAM verify 4d782aa",
+      "observed": "PASS: qa/visual-policy 8 PASS 0 FAIL/GAP; test_policy 8 tests OK; unsigned/signed cold-warm identical snapshots/fingerprints; real frame changes fail",
+      "verdict": "PASS",
+      "probes": [
+        "script:visual-policy"
+      ]
+    }
+  ]
+}
