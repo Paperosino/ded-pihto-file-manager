@@ -50,7 +50,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio_util::sync::CancellationToken;
-const MAX_TEXT: usize = 64 * 1024;
+const MAX_TEXT: usize = 256 * 1024;
 const MAX_OUTPUT: usize = 32 * 1024 * 1024;
 const MAX_THUMB_OUTPUT: usize = 512 * 1024;
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
