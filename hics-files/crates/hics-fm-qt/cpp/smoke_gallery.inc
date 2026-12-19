@@ -228,6 +228,85 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_GALLERY") == 1 && !m_galleryDone
         if (gallery->property("publicationEpoch").toInt() <= beforeRefresh
             || gallery->property("publishing").toBool() || !mainReady(Qt::green)) { tick(); return; }
         qInfo() << "PASS: gallery zoom survives refresh of the same identity";
+        auto* canvas=gallery->findChild<QQuickItem*>("galleryCanvas");
+        if (!canvas) { fail("zoom canvas missing"); return; }
+        const qreal maxX=qMax<qreal>(0.0,canvas->property("contentWidth").toReal()-canvas->property("width").toReal());
+        const qreal maxY=qMax<qreal>(0.0,canvas->property("contentHeight").toReal()-canvas->property("height").toReal());
+        if (maxX<=0 || maxY<=0) { fail("zoom canvas has no pan range"); return; }
+        auto* focusLeaf=gallery->findChild<QQuickItem*>("galleryKeyboardTarget");
+        if (!focusLeaf) { fail("gallery keyboard target missing"); return; }
+        focusLeaf->forceActiveFocus();
+        key(Qt::Key_Right); stage=90; tick(); return;
+    }
+    if (stage==90) {
+        auto* canvas=gallery->findChild<QQuickItem*>("galleryCanvas");
+        if (!canvas) { fail("zoom canvas missing"); return; }
+        const qreal maxX=qMax<qreal>(0.0,canvas->property("contentWidth").toReal()-canvas->property("width").toReal());
+        const qreal x=canvas->property("contentX").toReal();
+        const qreal y=canvas->property("contentY").toReal();
+        if (!gallery->property("panMode").toBool() || gallery->property("zoom").toDouble()<=1
+                || x<=0 || x>maxX+0.5 || qAbs(y)>0.5) {
+            qWarning()<<"gallery keyboard pan Right"<<x<<y<<maxX<<gallery->property("panMode")<<gallery->property("zoom");
+            fail("keyboard pan Right"); return;
+        }
+        key(Qt::Key_Down); stage=91; tick(); return;
+    }
+    if (stage==91) {
+        auto* canvas=gallery->findChild<QQuickItem*>("galleryCanvas");
+        if (!canvas) { fail("zoom canvas missing"); return; }
+        const qreal maxY=qMax<qreal>(0.0,canvas->property("contentHeight").toReal()-canvas->property("height").toReal());
+        const qreal y=canvas->property("contentY").toReal();
+        if (y<=0 || y>maxY+0.5) {
+            qWarning()<<"gallery keyboard pan Down"<<y<<maxY;
+            fail("keyboard pan Down"); return;
+        }
+        for (int i=0; i<200; ++i) key(Qt::Key_Right);
+        for (int i=0; i<200; ++i) key(Qt::Key_Down);
+        stage=92; tick(); return;
+    }
+    if (stage==92) {
+        auto* canvas=gallery->findChild<QQuickItem*>("galleryCanvas");
+        if (!canvas) { fail("zoom canvas missing"); return; }
+        const qreal maxX=qMax<qreal>(0.0,canvas->property("contentWidth").toReal()-canvas->property("width").toReal());
+        const qreal maxY=qMax<qreal>(0.0,canvas->property("contentHeight").toReal()-canvas->property("height").toReal());
+        const qreal x=canvas->property("contentX").toReal();
+        const qreal y=canvas->property("contentY").toReal();
+        if (qAbs(x-maxX)>1.0 || qAbs(y-maxY)>1.0) {
+            qWarning()<<"gallery keyboard pan clamp"<<x<<maxX<<y<<maxY;
+            fail("keyboard pan not clamped to Flickable bounds"); return;
+        }
+        key(Qt::Key_Left); key(Qt::Key_Up); stage=93; tick(); return;
+    }
+    if (stage==93) {
+        auto* canvas=gallery->findChild<QQuickItem*>("galleryCanvas");
+        if (!canvas) { fail("zoom canvas missing"); return; }
+        const qreal maxX=qMax<qreal>(0.0,canvas->property("contentWidth").toReal()-canvas->property("width").toReal());
+        const qreal maxY=qMax<qreal>(0.0,canvas->property("contentHeight").toReal()-canvas->property("height").toReal());
+        const qreal x=canvas->property("contentX").toReal();
+        const qreal y=canvas->property("contentY").toReal();
+        if (!(x<maxX-0.5 && x>=0 && y<maxY-0.5 && y>=0)) {
+            qWarning()<<"gallery keyboard pan Left/Up"<<x<<maxX<<y<<maxY;
+            fail("keyboard pan Left/Up"); return;
+        }
+        key(Qt::Key_Escape); stage=94; tick(); return;
+    }
+    if (stage==94) {
+        auto* canvas=gallery->findChild<QQuickItem*>("galleryCanvas");
+        if (!canvas) { fail("zoom canvas missing"); return; }
+        if (gallery->property("zoom").toDouble()!=1 || gallery->property("panMode").toBool()
+                || qAbs(canvas->property("contentX").toReal())>0.01
+                || qAbs(canvas->property("contentY").toReal())>0.01) {
+            qWarning()<<"gallery Escape reset"<<gallery->property("zoom")<<gallery->property("panMode")
+                <<canvas->property("contentX")<<canvas->property("contentY");
+            fail("Escape resets zoom/pan"); return;
+        }
+        qInfo()<<"PASS gallery keyboard pan clamp and Escape reset";
+        key(Qt::Key_Plus); stage=95; tick(); return;
+    }
+    if (stage==95) {
+        if (gallery->property("zoom").toDouble()<=1 || !gallery->property("panMode").toBool()) {
+            fail("keyboard zoom before fit reset"); return;
+        }
         key(Qt::Key_0); stage=10; tick(); return;
     }
     if(stage==10) {
