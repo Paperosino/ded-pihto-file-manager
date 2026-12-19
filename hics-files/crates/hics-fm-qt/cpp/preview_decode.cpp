@@ -51,7 +51,7 @@ bool writeAll(const QByteArray& bytes) {
 }
 bool landlock() {
     const long abi = ::syscall(SYS_landlock_create_ruleset, nullptr, 0, LANDLOCK_CREATE_RULESET_VERSION);
-    if (abi < 1) return false;
+    if (abi < 6) return false;
     landlock_ruleset_attr attr{};
     attr.handled_access_fs = LANDLOCK_ACCESS_FS_EXECUTE | LANDLOCK_ACCESS_FS_WRITE_FILE
         | LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_READ_DIR | LANDLOCK_ACCESS_FS_REMOVE_DIR
@@ -266,7 +266,7 @@ int main(int argc, char** argv) {
     if (isolation.isEmpty()) isolation = "none";
     if (!writeAll(QByteArray("S:") + isolation + '\n')) return 121;
     if (testing) return isolationTest(landlocked, filtered, landlockFileDenied);
-    if (!filtered) return error("sandbox_failed");
+    if (!filtered || !landlocked) return error("sandbox_failed");
     QFile input;
     if (!input.open(STDIN_FILENO, QIODevice::ReadOnly, QFileDevice::DontCloseHandle)) return error("read_failed");
     struct stat before{};
