@@ -15888,9 +15888,15 @@
       "source": "docs/spec/20-security.md",
       "line": 104,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-008.json",
+        "crates/hics-fm-qt/src/preview.rs; crates/hics-fm-backend-local/src/sys/linux.rs; qa/sec-008/acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-008.json",
+        "docs/implementation/acceptance/REQ-SEC-008.json"
+      ]
     },
     {
       "id": "REQ-SEC-009",

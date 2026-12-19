@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-008",
+  "spec": "| REQ-SEC-008 | По истечении таймаута процесс MUST быть убит `SIGKILL` (не `SIGTERM` — декодер может игнорировать). | MUST |",
+  "build": "dc4c82243244a638dd2dca9fcfea71135b294366 (integrated sec-008-01; independent audit pass /var/tmp/dpfm/sec008-audit-dc4c822.txt; team verify /var/tmp/dpfm/evidence-zh86dcmy)",
+  "review": "Independent audit audit-sec-008-01 pass for REQ-SEC-008; SIGKILL process-group kill on timeout, blocked helper test, qa 10 PASS. Residual: no SIGTERM-ignoring live decoder, bwrap timeout not direct, blocking wait after SIGKILL, static oracle.",
+  "criteria": [
+    {
+      "condition": "По истечении таймаута изолированный процесс убивается SIGKILL, не SIGTERM",
+      "expected": "2s deadline, process_group(0), ChildGuard drop stop_child_group SIGKILL + child.kill + wait, no SIGTERM, blocked helper test, negative controls",
+      "route": "crates/hics-fm-qt/src/preview.rs; crates/hics-fm-backend-local/src/sys/linux.rs; qa/sec-008/acceptance.py",
+      "check": "python3 -B qa/sec-008/acceptance.py; TEAM verify dc4c822",
+      "observed": "PASS: sec-008 10 PASS 0 FAIL/GAP; SIGKILL group kill, timeout/reap, negative controls",
+      "verdict": "PASS",
+      "probes": [
+        "script:sec-008"
+      ]
+    }
+  ]
+}

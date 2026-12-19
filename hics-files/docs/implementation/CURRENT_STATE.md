@@ -2,6 +2,14 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (sec-008)
+
+Последний проверенный срез — `dc4c82243244a638dd2dca9fcfea71135b294366` (интеграция `sec-008-01`). Реестр: 1878 записей, 1206 `met`, 0 `partial`, 672 `unassessed` (64.2%). Журнал — [sessions/20261219T173459Z.md](sessions/20261219T173459Z.md).
+
+- Принят `REQ-SEC-008`: по таймауту helper убивается SIGKILL, не SIGTERM; `qa/sec-008` 10 PASS; аудит pass (`audit-sec-008-01`, `dc4c822`); verify `/var/tmp/dpfm/evidence-zh86dcmy`; acceptance `/var/tmp/dpfm/accept-sec008`.
+
+Следующее безопасное действие — следующий связный блок или адресная работа; новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (sec-009)
 
 Последний проверенный срез — `5c5dd298eabaa66149f1c9ae93babd068c928190` (интеграция `sec-009-01`). Реестр: 1878 записей, 1205 `met`, 0 `partial`, 673 `unassessed` (64.2%). Журнал — [sessions/20261219T171231Z.md](sessions/20261219T171231Z.md).
