@@ -86,6 +86,11 @@ def audit_script(stage,text):
         require(len(re.findall(r"^PASS command palette routes$",text,re.M))>=2,"command palette routes missing")
         require(len(re.findall(r"^PASS F11 and command palette fullscreen$",text,re.M))>=2,
                 "command palette fullscreen route missing")
+    elif stage=="script:thumbnail-isolation":
+        match=re.search(r"^SUMMARY thumbnail-isolation: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
+        require(match and int(match.group(1))>=2,"thumbnail-isolation summary incomplete")
+        require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"thumbnail-isolation reported failure")
+        require(re.search(r"^PASS REQ-THM-152\b",text,re.M),"thumbnail-isolation missing REQ-THM-152 PASS")
     elif stage=="script:space-preflight":
         match=re.search(r"^SUMMARY space-preflight: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
         require(match and int(match.group(1))>=2,"space-preflight summary incomplete")
@@ -236,6 +241,7 @@ def commands(out,binary,cases,selected,base):
         "script:naming":PY+["qa/naming/acceptance.py"],
         "script:test-independence":PY+["qa/test-independence/acceptance.py"],
         "script:space-preflight":PY+["qa/space-preflight/acceptance.py"],
+        "script:thumbnail-isolation":PY+["qa/thumbnail-isolation/acceptance.py"],
         "fields":PY+["scripts/visual/fields.py"],
         "hierarchy":PY+["scripts/visual/hierarchy.py"],
         "motion":PY+["scripts/check-motion.py"],

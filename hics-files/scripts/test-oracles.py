@@ -30,7 +30,7 @@ class Oracles(unittest.TestCase):
         self.assertEqual(net.hits(trace),["sendmmsg","sendto","write"])
 
     def test_zero_exit_cannot_replace_observations(self):
-        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","naming","test-independence","space-preflight","unknown"):
+        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","naming","test-independence","space-preflight","thumbnail-isolation","unknown"):
             with self.subTest(stage=stage),self.assertRaises(ValueError):
                 cli.audit_script("script:"+stage,"PASS")
         lines=["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX"]+[
@@ -149,6 +149,12 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:space-preflight","\n".join(space[:-1]))
         with self.assertRaises(ValueError):
             cli.audit_script("script:space-preflight","\n".join(space+["FAIL REQ-OPS-130 x: bad"]))
+        iso=["PASS REQ-THM-152 x: ok","SUMMARY thumbnail-isolation: 2 PASS, 0 FAIL/GAP; 1 ids covered"]
+        cli.audit_script("script:thumbnail-isolation","\n".join(iso))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:thumbnail-isolation","\n".join(iso[:-1]))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:thumbnail-isolation","\n".join(iso+["FAIL REQ-THM-152 x: bad"]))
 
     def test_timing_boundary(self):
         def measure(count,gap):
