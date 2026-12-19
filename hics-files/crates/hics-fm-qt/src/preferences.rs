@@ -796,9 +796,34 @@ fn save_setting(path: &Path, change: Change) -> Result<Policies, Failure> {
         Some(bytes) => match decode(&bytes) {
             Ok(document) => document,
             Err(_) => {
-                // Only an explicit user change repairs a bad config. Preserve its exact bytes first.
+                // Only an explicit user change repairs a bad config. Preserve its exact bytes first,
+                // and keep unknown top-level keys/tables for forward compatibility while known
+                // settings are recreated from the user's explicit change.
                 backup(path, &bytes).map_err(|error| Failure::new("write", error))?;
-                DocumentMut::new()
+                let mut repaired = DocumentMut::new();
+                if let Ok(text) = std::str::from_utf8(&bytes) {
+                    if let Ok(old) = text.parse::<DocumentMut>() {
+                        for (key, item) in old.iter() {
+                            if !matches!(
+                                key,
+                                "version"
+                                    | "ops"
+                                    | "search"
+                                    | "view"
+                                    | "interaction"
+                                    | "a11y"
+                                    | "kbd"
+                                    | "thumbs"
+                                    | "org.hics.files.thumbs.cache_limit_mib"
+                                    | "org.hics.files.thumbs.fail_ttl_days"
+                                    | "org.hics.files.thumbs.write_all_classes"
+                            ) {
+                                repaired.insert(key, item.clone());
+                            }
+                        }
+                    }
+                }
+                repaired
             },
         },
     };
@@ -990,6 +1015,28 @@ mod tests {
         assert!(remember_zoom(&mut store, &b, 16), "second folder zoom 16 not recorded");
         assert_eq!(store.len(), 2);
         assert_eq!(store.resolve(&child).zoom, 32);
+    }
+
+    #[test]
+    fn invalid_config_repair_preserves_unknown_keys() -> TestResult {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("config.toml");
+        let original = "version=1\n[future]\noption='untouched'\n[view]\nsize_units='invalid'\n";
+        std::fs::write(&path, original)?;
+        save(&path, true).map_err(|error| format!("{error:?}"))?;
+        let text = std::fs::read_to_string(&path)?;
+        let document = text.parse::<DocumentMut>()?;
+        assert_eq!(
+            document["future"]["option"].as_str(),
+            Some("untouched"),
+            "repair must preserve unknown top-level keys: {text}"
+        );
+        assert_eq!(
+            document["view"]["single_click_open"].as_bool(),
+            Some(true),
+            "explicit change must be applied: {text}"
+        );
+        Ok(())
     }
 
     #[test]
