@@ -9,7 +9,7 @@ use std::{
         fd::AsRawFd,
         unix::{
             ffi::OsStrExt,
-            fs::{MetadataExt, OpenOptionsExt},
+            fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
         },
     },
     path::{Path, PathBuf},
@@ -512,8 +512,15 @@ impl Journal {
         // SAFETY: geteuid is a side-effect-free process identity query.
         let owner = rustix::process::geteuid().as_raw();
         let directory_meta = directory.metadata()?;
-        if directory_meta.uid() != owner || directory_meta.mode() & 0o022 != 0 {
+        if directory_meta.uid() != owner {
             return Err(JournalError::UnsafeFile);
+        }
+        if directory_meta.mode() & 0o077 != 0 {
+            directory.set_permissions(std::fs::Permissions::from_mode(0o700))?;
+            let repaired = directory.metadata()?;
+            if repaired.uid() != owner || repaired.mode() & 0o077 != 0 {
+                return Err(JournalError::UnsafeFile);
+            }
         }
         use rustix::fs::{FlockOperation, Mode, OFlags, flock, openat};
         let open = |exclusive| -> std::io::Result<File> {
