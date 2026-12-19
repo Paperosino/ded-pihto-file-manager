@@ -35,6 +35,10 @@
 `REQ-TEST-083` — убрать фиксированные host-координаты в `host-interprogram-dnd.py`.
 `REQ-TEST-132` — cold/warm visual-history verdict должен совпадать (policy.py targets all files only when previous=None).
 
+## 2в. Перенесённые из security/VFS
+
+`REQ-SEC-020` (fd-relative все операции), `REQ-SEC-022` (canonicalize вне display), `REQ-SEC-023` (trash check-then-create), `REQ-SEC-026` (move ancestry dev/ino), `REQ-SEC-100` (posix_spawn), `REQ-SEC-103` (Terminal=true argv), `REQ-SEC-140` (runtime explicit-only remote network proof), `REQ-SEC-142` (journal dir 0700), `REQ-VFS-004` (capabilities contract), `REQ-VFS-101` (canonical Uri/path APIs), `REQ-VFS-103` (VfsError i18n). Условие возврата — конкретный source/runtime фикс и аудит.
+
 ## 3. Следующий крупный блок unassessed
 
 Выбрать 25–35 связных `unassessed` по владельцам API и риску (кандидаты: оставшиеся OPS/UX/ARC, затем ARCV/VFS/SEARCH/ENG), начать журнал через `agent_work.py start`, вести через HICS Team (engine/ui/tests/audit), для каждого `met` — матрица, probes, единая приёмка и протокол. Не ослаблять проверки ради счётчика и не выдавать локальный стенд за внешний CI.

@@ -15941,9 +15941,15 @@
       "source": "docs/spec/20-security.md",
       "line": 137,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-027.json",
+        "crates/hics-fm-backend-local/src/symlink_copy.rs; crates/hics-fm-backend-local/src/copy.rs; crates/hics-fm-backend-local/src/rename.rs; crates/hics-fm-backend-local/src/trash.rs; qa/security/acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-027.json",
+        "docs/implementation/acceptance/REQ-SEC-027.json"
+      ]
     },
     {
       "id": "REQ-SEC-040",

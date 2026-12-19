@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-027",
+  "spec": "| REQ-SEC-027 | Симлинки MUST NOT разыменовываться при операциях, изменяющих данные, без явного флага. | MUST |",
+  "build": "59baf25112c993424ca490e1fe5e6939301ad5f8 (integrated security-03; independent audit pass /var/tmp/dpfm/security-audit-59baf25.txt; team verify /var/tmp/dpfm/evidence-vmjlwv9r)",
+  "review": "Independent audit audit-security-03 pass on 59baf25 for REQ-SEC-027; qa/security 4 PASS 0 FAIL/GAP 1 ids covered; symlink no-follow source and real regression tests. Residual: static source oracle, Unix-local scope, controlled races not exhaustive; remote/GVfs/non-Linux not demonstrated.",
+  "criteria": [
+    {
+      "condition": "Симлинки не разыменовываются при изменяющих данные операциях без явного флага",
+      "expected": "Копирование сохраняет ссылку; создание/копирование не пишут через существующую ссылку (O_EXCL|O_NOFOLLOW); rename/mkdir/hardlink/trash/права/xattr работают с inode ссылки; follow только для наблюдения",
+      "route": "crates/hics-fm-backend-local/src/{symlink_copy,copy,create_file,rename,mkdir,hardlink,trash,permission_edit}.rs; crates/hics-fm-backend-local/src/sys/xattr_fd.rs; crates/hics-fm-ops/src/tree_execute.rs; qa/security/acceptance.py",
+      "check": "python3 -B qa/security/acceptance.py (REQ-SEC-027); TEAM verify 59baf25",
+      "observed": "PASS: 25 mutation guard sites and 23 real symlink regression tests; O_PATH|O_NOFOLLOW, O_EXCL|O_NOFOLLOW, descriptor fchmod, link-only xattrs; 4 PASS 0 FAIL",
+      "verdict": "PASS",
+      "probes": [
+        "script:security"
+      ]
+    }
+  ]
+}
