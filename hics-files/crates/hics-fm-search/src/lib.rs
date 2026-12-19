@@ -157,17 +157,11 @@ fn private_cache() -> Result<PathBuf> {
         fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
         let meta = fs::symlink_metadata(&dir)?;
         // SAFETY: geteuid reads only the effective id of this process.
-        if !meta.is_dir() || meta.uid() != hics_fm_backend_local::linux::effective_uid() {
+        if !meta.is_dir()
+            || meta.uid() != hics_fm_backend_local::linux::effective_uid()
+            || meta.mode() & 0o022 != 0
+        {
             return Err("unsafe cache directory".into());
-        }
-        if meta.mode() & 0o077 != 0 {
-            fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))?;
-            let repaired = fs::symlink_metadata(&dir)?;
-            if repaired.uid() != hics_fm_backend_local::linux::effective_uid()
-                || repaired.mode() & 0o077 != 0
-            {
-                return Err("unsafe cache directory".into());
-            }
         }
     }
     fs::set_permissions(&path, fs::Permissions::from_mode(0o700))?;
