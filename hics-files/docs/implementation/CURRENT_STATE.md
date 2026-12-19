@@ -2,6 +2,14 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (qml-registry)
+
+Последний проверенный срез — `e5569b41584a4d92736a860f1ee646cdc6e7cd35` (интеграция `qml-registry-03`). Реестр: 1878 записей, 1203 `met`, 0 `partial`, 675 `unassessed` (64.1%). Журнал — [sessions/20261219T143931Z.md](sessions/20261219T143931Z.md).
+
+- Принят `REQ-ENG-069`: 47 компонентов Hics.Files зарегистрированы в qmldir, все импортируют `Hics.Files 1.0`; `qa/qml-registry` 8 PASS; аудит pass (`audit-qml-registry-03`, `e5569b4`); verify `/var/tmp/dpfm/evidence-mqdkl2be`; acceptance `/var/tmp/dpfm/accept-eng069`.
+
+Следующее безопасное действие — следующий связный блок или адресная работа; новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (thumbnail-fail)
 
 Последний проверенный срез — `78a936c0cbf48d70196cecd35776d693801d6999` (интеграция `thumbnail-fail-01`). Реестр: 1878 записей, 1202 `met`, 0 `partial`, 676 `unassessed` (64.0%). Журнал — [sessions/20261219T125641Z.md](sessions/20261219T125641Z.md).

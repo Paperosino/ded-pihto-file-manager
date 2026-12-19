@@ -3348,9 +3348,15 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 702,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-069.json",
+        "qml/Hics/Files/qmldir; qml/Hics/Files/*.qml; scripts/qml_contracts.py; qa/qml-registry/acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-069.json",
+        "docs/implementation/acceptance/REQ-ENG-069.json"
+      ]
     },
     {
       "id": "REQ-ENG-070",
