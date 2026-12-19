@@ -869,7 +869,7 @@ mod tests {
         Ok(())
     }
     #[test]
-    fn warm_name_index_5000() -> Result<()> {
+    fn warm_name_index_batches_five_thousand_entries() -> Result<()> {
         let root = tempfile::tempdir()?;
         let cache = tempfile::tempdir()?;
         for i in 0..5000 {
