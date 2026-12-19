@@ -636,6 +636,17 @@ def runtime_evidence_problems(preview_raw: str, trace_raw: str) -> list[str]:
         'payload.starts_with(b"P\\n")',
         'std::fs::write(&path, b"ordinary text must not become a thumbnail")?;',
     ), problems)
+    thumbnail_test = squash(fn_body(
+        strip_comments(preview_raw),
+        "real_thumbnail_scales_raster_and_does_not_read_text_payload",
+    ))
+    fixed_thumbnail_args = thumbnail_test.count('&["--thumbnail"]')
+    if thumbnail_test and fixed_thumbnail_args != 2:
+        problems.append(
+            "real_thumbnail_scales_raster_and_does_not_read_text_payload must pass "
+            "the fixed --thumbnail argument to both helper invocations; found "
+            f"{fixed_thumbnail_args} occurrence(s)"
+        )
     test_body(preview_raw, "large_text_preview_is_bounded_and_fast", (
         "let input = File::open(&path)?;",
         "run_helper_observed(",
@@ -821,7 +832,8 @@ def self_tests(root: Path, report: Report) -> None:
     report.check(
         "REQ-SEC-006", "negative-control-weakened-helper-test-arguments",
         bad != preview_raw and bool(found),
-        "removing the fixed --thumbnail argument from the real-helper test is rejected",
+        "removing one fixed --thumbnail argument from the real-helper test is "
+        "rejected; both helper invocations must keep the fixed flag",
         f"mutation={bad != preview_raw}; problems={found[:4]}",
     )
 
