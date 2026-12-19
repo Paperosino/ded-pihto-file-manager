@@ -61,8 +61,8 @@ impl SizeClass {
     }
 }
 
-/// The `Software` value this build writes (REQ-THM-003).
-pub const SOFTWARE: &str = "HICS Files";
+/// The `Software` value this build writes (REQ-THM-003): `HICS Files <version>`.
+pub const SOFTWARE: &str = concat!("HICS Files ", env!("CARGO_PKG_VERSION"));
 
 /// Metadata a thumbnail must carry (REQ-THM-003).
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -94,7 +94,8 @@ impl ThumbnailMeta {
     /// that program, and removing it would make the two fight over the cache.
     #[must_use]
     pub fn software_is_ours(software: &str) -> bool {
-        software.starts_with(SOFTWARE)
+        software == SOFTWARE
+            || software.strip_prefix("HICS Files ").is_some_and(|version| !version.is_empty())
     }
 }
 

@@ -1052,7 +1052,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             expect_equal(tags[b"Thumb::Size"], str(expected.st_size).encode(), case=args.output.name)
             expect_equal(tags[b"Hics::SourceIdentity"], ":".join(map(str, (expected.st_dev, expected.st_ino, expected.st_size, *divmod(expected.st_mtime_ns, 10**9), *divmod(expected.st_ctime_ns, 10**9)))).encode(), case=args.output.name)
             expect_equal(tags[b"Thumb::Mimetype"], b"image/bmp", case=args.output.name)
-            expect_equal(tags[b"Software"], b"HICS Files", case=args.output.name)
+            fixture_check(tags[b"Software"].startswith(b"HICS Files ")
+                          and any(ch in b"0123456789" for ch in tags[b"Software"][11:]),
+                          invariant=f"versioned Software tag {tags[b'Software']!r}")
             expect_equal(struct.unpack(">II", png[16:24]), (edge, edge * 3 // 4), case=args.output.name)
             expect_equal((cached.stat().st_mode & 0o777), 0o600, case=args.output.name)
         print("PASS gallery foreign failure suppresses source generation, both URI-MD5 classes published")
