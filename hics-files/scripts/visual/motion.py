@@ -51,7 +51,7 @@ def violations(frames, start, end, reduced):
     radii = [r["radius"] for r in frames]
     if abs(radii[-1]-end) > .05:
         errors.add("wrong final shape")
-    if any(abs(r.get("peerX",182)-182) > .5 or r.get("peerHeight",40) != 40 for r in frames):
+    if any(abs(r.get("peerX",182)-182) > .5 or r.get("peerHeight",44) != 44 for r in frames):
         errors.add("neighbour displaced")
     if reduced:
         if any(abs(x-end) > .05 for x in radii):
