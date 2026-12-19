@@ -784,6 +784,48 @@ fn save(path: &Path, enabled: bool) -> Result<(), Failure> {
 
 // One read-modify-write queue for all config producers, including rename presets.
 static CONFIG_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+fn preserve_unknown(old: &DocumentMut, repaired: &mut DocumentMut) {
+    const KNOWN_TOP: &[&str] = &[
+        "version",
+        "ops",
+        "search",
+        "view",
+        "interaction",
+        "a11y",
+        "kbd",
+        "thumbs",
+        "org.hics.files.thumbs.cache_limit_mib",
+        "org.hics.files.thumbs.fail_ttl_days",
+        "org.hics.files.thumbs.write_all_classes",
+    ];
+    const KNOWN_KEYS: &[(&str, &[&str])] = &[
+        ("ops", &["copy", "rename_presets"]),
+        ("search", &["respect_gitignore", "index"]),
+        ("view", &["size_units", "single_click_open"]),
+        ("interaction", &["autoscroll_max_px_s", "rename_select_basename_only"]),
+        ("a11y", &["ui_scale", "reduce_motion", "high_contrast"]),
+        ("thumbs", &["cache_limit_mib"]),
+        ("kbd", &["disabled", "bindings"]),
+    ];
+    for (key, item) in old.iter() {
+        if KNOWN_TOP.contains(&key) {
+            continue;
+        }
+        repaired.insert(key, item.clone());
+    }
+    for (section, known) in KNOWN_KEYS {
+        let Some(table) = old.get(section).and_then(toml_edit::Item::as_table_like) else {
+            continue;
+        };
+        for (key, item) in table.iter() {
+            if known.contains(&key) {
+                continue;
+            }
+            repaired[section][key] = item.clone();
+        }
+    }
+}
+
 fn save_setting(path: &Path, change: Change) -> Result<Policies, Failure> {
     let _guard = CONFIG_WRITES
         .lock()
@@ -803,24 +845,7 @@ fn save_setting(path: &Path, change: Change) -> Result<Policies, Failure> {
                 let mut repaired = DocumentMut::new();
                 if let Ok(text) = std::str::from_utf8(&bytes) {
                     if let Ok(old) = text.parse::<DocumentMut>() {
-                        for (key, item) in old.iter() {
-                            if !matches!(
-                                key,
-                                "version"
-                                    | "ops"
-                                    | "search"
-                                    | "view"
-                                    | "interaction"
-                                    | "a11y"
-                                    | "kbd"
-                                    | "thumbs"
-                                    | "org.hics.files.thumbs.cache_limit_mib"
-                                    | "org.hics.files.thumbs.fail_ttl_days"
-                                    | "org.hics.files.thumbs.write_all_classes"
-                            ) {
-                                repaired.insert(key, item.clone());
-                            }
-                        }
+                        preserve_unknown(&old, &mut repaired);
                     }
                 }
                 repaired
@@ -1021,7 +1046,7 @@ mod tests {
     fn invalid_config_repair_preserves_unknown_keys() -> TestResult {
         let temp = tempfile::tempdir()?;
         let path = temp.path().join("config.toml");
-        let original = "version=1\n[future]\noption='untouched'\n[view]\nsize_units='invalid'\n";
+        let original = "version=1\n[future]\noption='untouched'\n[view]\nsize_units='invalid'\nfuture_nested=7\n";
         std::fs::write(&path, original)?;
         save(&path, true).map_err(|error| format!("{error:?}"))?;
         let text = std::fs::read_to_string(&path)?;
@@ -1030,6 +1055,11 @@ mod tests {
             document["future"]["option"].as_str(),
             Some("untouched"),
             "repair must preserve unknown top-level keys: {text}"
+        );
+        assert_eq!(
+            document["view"]["future_nested"].as_integer(),
+            Some(7),
+            "repair must preserve unknown keys inside known tables: {text}"
         );
         assert_eq!(
             document["view"]["single_click_open"].as_bool(),
