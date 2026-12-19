@@ -1448,9 +1448,11 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     )
 
     # --- REQ-KBD-009: global shortcuts must not steal text editing -----------
-    # The requirement protects a focused text field from window-level grabs.
-    # Field-local key handlers (e.g. search result Down/Up navigation) are not
-    # windows steals; the check below covers real Shortcut/global bindings.
+    # The requirement protects focused text fields from both window-level grabs
+    # and field-local arrow interception. Result-list navigation may use Tab or
+    # Shift+Tab, but a focused query field must leave Up/Down/Left/Right to the
+    # text cursor. The Shortcut scan below covers window-level bindings; the
+    # field scan after it covers the three query fields.
     editing_chords = {
         "Ctrl+A", "Ctrl+C", "Ctrl+V", "Ctrl+X", "Ctrl+Z", "Ctrl+Shift+Z",
         "Backspace", "Delete", "Up", "Down", "Left", "Right",
@@ -1483,6 +1485,56 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
         "no window-level Shortcut grabs Ctrl+A/C/V/X/Z, Ctrl+Shift+Z, Backspace, Delete or arrows; "
         "Ctrl+Z/Ctrl+Shift+Z are gated by activeFileView.activeFocus or undo-bar action focus",
         "; ".join(unguarded_edit_shortcuts),
+    )
+
+    # Focused query fields must not intercept arrow keys; Tab/Shift+Tab result
+    # navigation is allowed and is not flagged here.
+    query_fields = (
+        ("SearchDialog.qml", "searchQuery"),
+        ("PlacesSidebar.qml", "placesSearch"),
+        ("CommandPalette.qml", "commandQuery"),
+    )
+    field_arrow_findings: list[str] = []
+    for name, query_name in query_fields:
+        text = sources.get(name, "")
+        matching = [
+            (oi, block)
+            for _tm, oi, _ci, block in iter_typed_blocks(text, FIELD_TYPES)
+            if re.search(r'objectName\s*:\s*"' + re.escape(query_name) + r'"', block)
+        ]
+        if not matching:
+            field_arrow_findings.append(
+                f"{name}: query field objectName {query_name!r} not found"
+            )
+            continue
+        for oi, block in matching:
+            for match in re.finditer(r"Keys\.on(?:Up|Down|Left|Right)Pressed\b", block):
+                field_arrow_findings.append(
+                    f"{name}:{line_of(text, oi + match.start())} {query_name} "
+                    f"{match.group(0)}"
+                )
+            for match in re.finditer(r"Keys\.on(?:Pressed|Released)\s*:\s*", block):
+                after = block[match.end():]
+                brace = after.find("{")
+                if brace >= 0 and after[:brace].count("\n") == 0:
+                    close = find_matching_brace(block, match.end() + brace)
+                    body = block[match.end() + brace:close + 1] if close > 0 else after[:400]
+                else:
+                    body = after[:400]
+                keys = sorted(set(re.findall(
+                    r"\bQt\.Key_(?:Up|Down|Left|Right)\b", body
+                )))
+                if keys:
+                    field_arrow_findings.append(
+                        f"{name}:{line_of(text, oi + match.start())} {query_name} "
+                        f"{match.group(0).strip()} consumes {', '.join(keys)}"
+                    )
+    report.check(
+        "REQ-KBD-009", "text-field-arrow-keys",
+        not field_arrow_findings,
+        "SearchDialog query, PlacesSidebar search field and CommandPalette query do not define "
+        "Up/Down/Left/Right key handlers while focused; result navigation may use Tab/Shift+Tab",
+        "focused text-field arrow interception: " + "; ".join(field_arrow_findings),
     )
 
     # --- REQ-KBD-010: Escape in fields returns state, never closes window ----
@@ -2361,6 +2413,63 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
         f"Theme.touchTargetSize={touch_target:g}px at Theme.qml:{touch_line}; file rows={file_row_min}px, "
         f"ToolbarButton={toolbar_h}px, ACL checkbox controls meet it",
         "touch target minimum not met: " + "; ".join(touch_issues),
+    )
+
+    # FilterBar error-range clickable overlay must own an explicit touch-sized
+    # hit area; a mouse-target token alone is not sufficient for touch.
+    filter_bar_text = sources.get("FilterBar.qml", "")
+    filter_error_area = None
+    for tm, oi, _ci, block in iter_typed_blocks(filter_bar_text, ("MouseArea",)):
+        if re.search(r'objectName\s*:\s*"filterErrorRangeClick"', block):
+            filter_error_area = (line_of(filter_bar_text, tm.start()), oi, block)
+            break
+    filter_error_issues: list[str] = []
+    filter_error_detail = ""
+    if filter_error_area is None:
+        filter_error_issues.append(
+            "FilterBar.qml has no MouseArea objectName filterErrorRangeClick"
+        )
+    else:
+        area_line, area_open, area_block = filter_error_area
+        area_props = {
+            prop: expr
+            for prop, expr, _line in top_level_property_lines(
+                area_block, line_of(filter_bar_text, area_open)
+            )
+        }
+        axis_details = []
+        for axis, prop_names in (
+            ("width", ("width", "implicitWidth")),
+            ("height", ("height", "implicitHeight")),
+        ):
+            prop_name = next((name for name in prop_names if name in area_props), None)
+            if prop_name is None:
+                filter_error_issues.append(
+                    f"FilterBar.qml:{area_line} filterErrorRangeClick has no explicit {axis}"
+                )
+                continue
+            expr = area_props[prop_name]
+            value = expr_min_px(expr, row_heights, touch_target)
+            axis_details.append(f"{prop_name}={expr.strip()} ({value}px)")
+            if value is None or value < touch_target:
+                filter_error_issues.append(
+                    f"FilterBar.qml:{area_line} filterErrorRangeClick {prop_name} lower bound "
+                    f"{value if value is not None else 'unresolved'}px from {expr.strip()!r} "
+                    f"< Theme.touchTargetSize {touch_target:g}px"
+                )
+        if "mouseTargetSize" in area_block and "touchTargetSize" not in area_block:
+            filter_error_issues.append(
+                f"FilterBar.qml:{area_line} filterErrorRangeClick uses Theme.mouseTargetSize "
+                "without Theme.touchTargetSize (mouse minimum is insufficient for touch)"
+            )
+        filter_error_detail = f"FilterBar.qml:{area_line} filterErrorRangeClick " + ", ".join(axis_details)
+    report.check(
+        "REQ-A11Y-035", "filter-error-range-touch",
+        touch_token_present and not filter_error_issues,
+        f"{filter_error_detail}; width and height >= Theme.touchTargetSize {touch_target:g}px",
+        ("FilterBar error-range clickable overlay does not meet touch target: "
+         + ("; ".join(filter_error_issues) if filter_error_issues
+            else f"Theme.touchTargetSize is missing at Theme.qml:{touch_line}")),
     )
 
     # Extended source gaps requested by the audit: FolderTree row height and
