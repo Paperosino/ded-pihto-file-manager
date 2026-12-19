@@ -2,9 +2,18 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (governance)
+
+Последний проверенный срез — `09c471e71ffc8385753fc70aeb97a1a72ee2c18d` (интеграция `governance-08`). Реестр: 1878 записей, 1196 `met`, 0 `partial`, 682 `unassessed` (63.7%). Журнал — [sessions/20261219T071154Z.md](sessions/20261219T071154Z.md).
+
+- Принят `REQ-ENG-038`: production-ошибки English/ASCII, локализация по коду на границе представления; `qa/governance` 7 PASS с negative controls; аудит pass (`audit-governance-08`, `09c471e`); verify `/var/tmp/dpfm/evidence-4jhviz4j`; acceptance `/var/tmp/dpfm/accept-eng038`.
+- Остались unassessed: `REQ-API-010` (static OnceLock<Handle> runtime), `REQ-API-014` (string errors/Box<dyn Error> в public API), `REQ-ENG-034` (relative HOME/XDG в search/trash/storage).
+
+Следующее безопасное действие — следующий связный блок или адресные фиксы перенесённых; новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (visual-policy)
 
-Последний проверенный срез — `4d782aa506f1b02b9443391a9f2b6eed1031a054` (интеграция `visual-policy-02`). Реестр: 1878 записей, 1195 `met`, 0 `partial`, 683 `unassessed` (63.6%). Журнал — [sessions/20261219T054245Z.md](sessions/20261219T054245Z.md).
+Последний проверенный срез — `4d782aa506f1b02b9443391a9f2b6eed1031a054` (интеграция `visual-policy-02`). Реестр: 1878 записей, 1195 `met`, 0 `partial`, 683 `unassessed` (63.7%). Журнал — [sessions/20261219T054245Z.md](sessions/20261219T054245Z.md).
 
 - Принят `REQ-TEST-132`: `scripts/visual/policy.py` не использует cached history в `changes/targets/fingerprint/status/blockers`; unsigned review проверяет все кадры, signed — только реальные mismatches; `qa/visual-policy/acceptance.py` 8 PASS; аудит pass (`audit-visual-policy-02`, `4d782aa`); verify `/var/tmp/dpfm/evidence-umgwp0iz`; acceptance `/var/tmp/dpfm/accept-test-132`.
 - Блок selection/menu/hover отвергнут на pre-audit (отсутствуют hover-кнопки, tree/columns band, places/trash drop, cut flag, ActionId/disabled explanation, hover preview, case-only rename) — 20 ID остались unassessed.
@@ -13,7 +22,7 @@
 
 ## Текущее состояние, 19 декабря 2026 (security-027)
 
-Последний проверенный срез — `59baf25112c993424ca490e1fe5e6939301ad5f8` (интеграция `security-03`). Реестр: 1878 записей, 1194 `met`, 0 `partial`, 684 `unassessed` (63.6%). Журнал — [sessions/20261219T045449Z.md](sessions/20261219T045449Z.md).
+Последний проверенный срез — `59baf25112c993424ca490e1fe5e6939301ad5f8` (интеграция `security-03`). Реестр: 1878 записей, 1194 `met`, 0 `partial`, 684 `unassessed` (63.7%). Журнал — [sessions/20261219T045449Z.md](sessions/20261219T045449Z.md).
 
 - Принят `REQ-SEC-027`: symlinks не разыменовываются при изменяющих операциях без явного флага; 25 mutation guards, 23 symlink-регрессии, `qa/security/acceptance.py` 4 PASS; аудит pass (`audit-security-03`, `59baf25`); verify `/var/tmp/dpfm/evidence-vmjlwv9r`; acceptance `/var/tmp/dpfm/accept-sec-027`.
 - Остальные 11 ID security/VFS блока остались `unassessed` с конкретными причинами (абсолютные пути/canonicalize/trash race/move ancestry/posix_spawn/Terminal=true/сеть без runtime-доказательства/0700 журнала/нет caps-типа/пути в API/нет i18n VfsError).

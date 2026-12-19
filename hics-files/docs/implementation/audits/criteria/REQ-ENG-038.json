@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-038",
+  "spec": "| REQ-ENG-038 | Сообщения об ошибках в коде MUST быть на английском; локализация — только в UI по коду ошибки. | MUST | один текст — один смысл; перевод не должен ломать grep | ревью: кириллица в `#[error(\"…\")]` = дефект |",
+  "build": "09c471e71ffc8385753fc70aeb97a1a72ee2c18d (integrated governance-08; independent audit pass /var/tmp/dpfm/eng038-audit-09c471e.txt; team verify /var/tmp/dpfm/evidence-4jhviz4j)",
+  "review": "Independent audit audit-governance-08 pass for REQ-ENG-038; English production errors and code-keyed UI localization confirmed; qa/governance 7 PASS with negative controls. Residual: Cyrillic-only detector, syntactic error-site extraction, C++ smoke/format exemptions, raw OS diagnostics as parameters, runtime translation switch not probed.",
+  "criteria": [
+    {
+      "condition": "Сообщения об ошибках в коде на английском; локализация выполняется только на слое представления по коду ошибки",
+      "expected": "production error literals English/ASCII codes; no Cyrillic; presentation selects translations by stable code; catalogs en/ru; grep-ability preserved",
+      "route": "crates/**/src errors; crates/hics-fm-qt/src/model.rs; crates/hics-fm-qt/cpp/messages.cpp; i18n; crates/hics-fm-backend-local/src/move_entry.rs; crates/hics-fm-qt/cpp/clipboard_reader.cpp; qa/governance/acceptance.py",
+      "check": "python3 -B qa/governance/acceptance.py; TEAM verify 09c471e",
+      "observed": "PASS: 62 #[error] sites English/ASCII; move_entry 8 templates English; clipboard_reader translated; model 58 codes routed via hics_message to translate + en/ru catalogs; qa 7 PASS 0 FAIL/GAP with Rust/QML/C++ negative controls",
+      "verdict": "PASS",
+      "probes": [
+        "script:governance"
+      ]
+    }
+  ]
+}

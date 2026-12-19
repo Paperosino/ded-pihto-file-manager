@@ -3023,9 +3023,15 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 481,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-038.json",
+        "crates/hics-fm-qt/src/model.rs; crates/hics-fm-qt/cpp/messages.cpp; crates/hics-fm-backend-local/src/move_entry.rs; crates/hics-fm-qt/cpp/clipboard_reader.cpp; qa/governance/acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-038.json",
+        "docs/implementation/acceptance/REQ-ENG-038.json"
+      ]
     },
     {
       "id": "REQ-ENG-039",

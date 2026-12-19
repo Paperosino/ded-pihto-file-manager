@@ -46,3 +46,8 @@
 ## 3. После этого
 
 Пересчитай остаток. Группируй по владельцам API и общим критериям. При равном риске выбирай блок, который разблокирует больше пользовательских сценариев и допускает независимую проверку. Не выбирай пункт только из-за простоты перевода в met.
+
+
+## 4. Governance leftovers (19 декабря 2026)
+
+`REQ-API-010` — static OnceLock<Handle> runtime в qt; `REQ-API-014` — string errors и Box<dyn Error> в public API storage/search/test_support; `REQ-ENG-034` — relative HOME/XDG в search/trash/storage (CacheDir/mime/trash уже исправлены).
