@@ -649,6 +649,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     thumbnail_gate = gallery_probe and os.environ.get("HICS_FM_TEST_THUMBNAILS") == "1"
     if thumbnail_gate:
         import hashlib
+        # The gate checks both shared classes; enable the documented opt-in explicitly
+        # because the product default is large-only (REQ-THM-151).
+        config = private / "config/hics-fm/config.toml"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text('"org.hics.files.thumbs.write_all_classes" = true\n')
         rejected = home / "file10.txt"
         environment["HICS_FM_TEST_THUMB_URI"] = rejected.as_uri()
         def cache_name(path):
