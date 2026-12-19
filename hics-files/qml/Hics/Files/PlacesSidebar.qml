@@ -187,7 +187,6 @@ Rectangle {
                 if (event.accepted) clear()
             }
             onTextChanged: sidebar.filterText = text
-            Keys.onDownPressed: { destinations.currentIndex = Math.min(rows.count - 1, Math.max(0, destinations.currentIndex)); destinations.forceActiveFocus() }
         }
         TextPasteStatus {
             objectName: "placesPasteStatus"

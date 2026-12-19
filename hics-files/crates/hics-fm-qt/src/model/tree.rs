@@ -170,7 +170,7 @@ impl qobject::FolderModel {
     pub fn tree_is_selected(&self, path: &QString) -> bool {
         self.tree_selected_receipts().iter().any(|(uri, _)| uri == &path.to_string())
     }
-    pub(super) fn tree_selected_size_bytes(&self) -> u128 {
+    pub(super) fn compute_tree_selected_size_bytes(&self) -> u128 {
         let selected = self.tree_selected_receipts();
         let sources =
             self.rust().tree_sources.lock().unwrap_or_else(std::sync::PoisonError::into_inner);

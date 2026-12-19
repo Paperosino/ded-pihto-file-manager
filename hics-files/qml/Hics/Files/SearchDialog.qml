@@ -142,7 +142,6 @@ Dialog {
             onTextChanged: dialog.restart()
             onInputMethodComposingChanged: dialog.restart()
             onAccepted: dialog.recentMode ? dialog.pick(results.model[0]) : dialog.submit()
-            Keys.onDownPressed: if (results.count) { results.currentIndex = 0; results.forceActiveFocus() }
         }
         TextPasteStatus {
             objectName: "searchPasteStatus"

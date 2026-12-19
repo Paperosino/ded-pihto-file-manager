@@ -206,14 +206,14 @@ Item {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontLarger
             }
-            // The marked range is also a mouse target: clicking it puts the caret there
-            // and selects the text the message is about. The hit area is expanded and
-            // clamped inside the field to at least 24×24 (REQ-A11Y-035), while the
+            // The marked range is also a mouse and touch target: clicking it puts the caret
+            // there and selects the text the message is about. The hit area is expanded and
+            // clamped inside the field to at least 44×44 (REQ-A11Y-035), while the
             // visible error wash keeps its exact text range geometry.
             MouseArea {
                 objectName: "filterErrorRangeClick"
-                readonly property real hitWidth: Math.max(Theme.mouseTargetSize, errorWash.width)
-                readonly property real hitHeight: Math.max(Theme.mouseTargetSize, errorWash.height)
+                readonly property real hitWidth: Math.max(Theme.touchTargetSize, errorWash.width)
+                readonly property real hitHeight: Math.max(Theme.touchTargetSize, errorWash.height)
                 x: Math.max(0, Math.min(Math.max(0, parent.width - hitWidth),
                     errorWash.x - (hitWidth - errorWash.width) / 2))
                 y: Math.max(0, Math.min(Math.max(0, parent.height - hitHeight),

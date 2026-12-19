@@ -141,9 +141,7 @@ Dialog {
                 onTextChanged: list.currentIndex = popup.matches.length ? 0 : -1
                 Keys.onPressed: event => {
                     if (inputMethodComposing) return
-                    if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
-                        if (list.count) list.currentIndex = (list.currentIndex + list.count + (event.key === Qt.Key_Up ? -1 : 1)) % list.count
-                    } else if (event.key === popup.tabKeyCode && !(event.modifiers & Qt.ShiftModifier) && popup.selectedCode
+                    if (event.key === popup.tabKeyCode && !(event.modifiers & Qt.ShiftModifier) && popup.selectedCode
                                && query.text.trim().length > 0
                                && query.text !== popup.displayed[list.currentIndex].item.title) {
                         // First Tab completes the command name; a second Tab leaves the
