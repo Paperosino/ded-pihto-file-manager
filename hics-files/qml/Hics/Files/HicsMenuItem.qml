@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Hics.Files 1.0
 
 // Native menu activation, dismissal and keyboard traversal with the HICS choice
 // surface (shell/components/controls/Menu.qml). A choice remains one menu entry,

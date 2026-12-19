@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Hics.Blobs
+import Hics.Files 1.0
 
 // HICS "blob": one continuous SDF membrane merging several rounded surfaces.
 //

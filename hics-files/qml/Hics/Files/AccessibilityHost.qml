@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Hics.Files 1.0
 
 /// The accessible container of a file view (REQ-A11Y-003/011).
 ///

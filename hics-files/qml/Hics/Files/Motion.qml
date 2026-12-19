@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import Hics.Files 1.0
 
 // Motion passports M01–M12 from ../docs/DESIGN_REQUIREMENTS.md §19.1 (repository root).
 //

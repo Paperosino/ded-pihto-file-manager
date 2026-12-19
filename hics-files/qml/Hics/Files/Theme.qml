@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import Hics.Files 1.0
 QtObject {
     id: themeRoot
     readonly property FontLoader bodyFont: FontLoader { source: "qrc:/hics/files/fonts/GoogleSansFlex.ttf" }

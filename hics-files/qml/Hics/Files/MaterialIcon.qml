@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Hics.Files 1.0
 Text {
     required property string symbol
     text: symbol

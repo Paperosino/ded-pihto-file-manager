@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Hics.Blobs
+import Hics.Files 1.0
 
 // Visual proof surface for the HICS SDF membrane (only used by HICS_FM_SMOKE_BLOB).
 //

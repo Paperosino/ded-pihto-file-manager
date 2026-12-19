@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Hics.Files 1.0
 
 /// Announces a change to assistive technology without moving the keyboard focus
 /// (spec 21 §3.6, REQ-A11Y-025/026/028).
