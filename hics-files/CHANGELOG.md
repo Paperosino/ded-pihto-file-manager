@@ -1,0 +1,18 @@
+# Changelog
+
+## Deprecation policy (REQ-API-126)
+
+A user-visible feature, CLI option, QML property, D-Bus method or public API
+item is not removed without a deprecation period of at least **two releases**.
+Each deprecated item carries a visible warning (UI notice and/or `#[deprecated]`
+/ command-line warning) in those releases and is listed in this changelog under
+each release in which the warning is active. Removal is listed under the
+release that removes it, with the replacement and migration note.
+
+The release checklist in `docs/RELEASE_CHECKLIST.md` verifies this policy before
+every release. Features that were never released may be changed or removed
+without a deprecation cycle.
+
+## Unreleased
+
+- Added the release deprecation checklist and policy documentation.
