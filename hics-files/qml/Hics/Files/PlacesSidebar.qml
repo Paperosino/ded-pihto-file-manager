@@ -101,7 +101,10 @@ Rectangle {
         Qt.callLater(() => {
             if (!sidebar.visible || !sidebar.enabled) return
             const active = sidebar.Window.window ? sidebar.Window.window.activeFocusItem : null
-            if (!active || active === sidebar || !sidebar.isAncestorOf(active)) destinations.forceActiveFocus()
+            let inside = false
+            for (let item = active; item; item = item.parent)
+                if (item === sidebar) { inside = true; break }
+            if (!active || active === sidebar || !inside) destinations.forceActiveFocus()
         })
     }
     function addCurrent() { editor.returnFocusItem = addBookmarkButton; editor.showFor(currentLocation, qsTr("Bookmark"), "") }

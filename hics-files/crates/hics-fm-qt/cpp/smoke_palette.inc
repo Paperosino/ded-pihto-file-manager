@@ -38,6 +38,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PALETTE")) {
     const auto selected=palette->property("selectedCode").toString();
     const auto query=[&](const QString& text){ key(Qt::Key_A, Qt::ControlModifier);key(Qt::Key_unknown,Qt::NoModifier,text); };
     static int initialZoom = -1;
+    static int focusTabs = 0, arrowPhase = 0;
     switch(step) {
     case 0: {
         QString folded;
@@ -141,10 +142,26 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PALETTE")) {
         return;
     case 11:
         if(!input->hasActiveFocus())return;
-        ++step;key(Qt::Key_Down);return;
-    case 12:
-        if(list->property("currentIndex").toInt()!=1){fail("arrow");return;}
+        focusTabs = 0;
+        arrowPhase = 0;
+        ++step;key(Qt::Key_Tab);return;
+    case 12: {
+        auto* focusItem = qobject_cast<QQuickItem*>(window->activeFocusItem());
+        const bool onList = list->hasActiveFocus() || (focusItem && list->isAncestorOf(focusItem));
+        if (arrowPhase == 0) {
+            if (!onList) {
+                if (++focusTabs > 8) { fail("Tab did not reach results"); return; }
+                key(Qt::Key_Tab); return;
+            }
+            focusTabs = 0;
+            if (list->property("currentIndex").toInt()!=0) { fail("initial result"); return; }
+            arrowPhase = 1;
+            key(Qt::Key_Down); return;
+        }
+        if (!onList || list->property("currentIndex").toInt()!=1) { fail("arrow"); return; }
+        arrowPhase = 2;
         ++step;key(Qt::Key_Up);return;
+    }
     case 13:
         if(selected!="tree"){fail("order");return;}
         if (qEnvironmentVariableIsSet("HICS_FM_PALETTE_ROUTES")) {

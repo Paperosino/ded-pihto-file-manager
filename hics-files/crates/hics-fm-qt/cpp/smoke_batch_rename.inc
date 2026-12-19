@@ -1229,10 +1229,26 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         case 5:
             if (!popup->property("opened").toBool() || !query->hasActiveFocus()) return;
             input("кварт"); key(Qt::Key_Return); ++p.stage; return;
-        case 6:
+        case 6: {
             if (result["rows"].toArray().size()!=1) return;
             if (!result["reused"].toBool() || result["refreshed"].toInt()!=0) {fail("missed background commit");return;}
-            key(Qt::Key_Down); key(Qt::Key_Return); ++p.stage; return;
+            auto* results = root->findChild<QQuickItem*>("searchResults");
+            if (!results) { fail("missing search results"); return; }
+            auto* focus = qobject_cast<QQuickItem*>(window->activeFocusItem());
+            const bool onResults = results->hasActiveFocus() || (focus && results->isAncestorOf(focus));
+            static int focusTabs = 0, homeTries = 0;
+            if (!onResults) {
+                if (++focusTabs > 12) { fail("Tab did not reach search results"); return; }
+                key(Qt::Key_Tab); return;
+            }
+            focusTabs = 0;
+            if (results->property("currentIndex").toInt()!=0) {
+                if (++homeTries > 4) { fail("search result focus"); return; }
+                key(Qt::Key_Home); return;
+            }
+            homeTries = 0;
+            key(Qt::Key_Return); ++p.stage; return;
+        }
         case 7:
             if (popup->property("visible").toBool() || model->property("selectedCount").toInt()!=1) return;
             if (model->property("location").toString()!=home+"/Docs" || model->property("selectionLeadUri").toString()!=target) { fail("wrong search selection"); return; }

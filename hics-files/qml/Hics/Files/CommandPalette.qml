@@ -188,6 +188,7 @@ Dialog {
             clip: true
             spacing: Theme.spaceXS
             activeFocusOnTab: true
+            keyNavigationEnabled: true
             enabled: visible
             model: popup.displayed
             boundsBehavior: Flickable.StopAtBounds

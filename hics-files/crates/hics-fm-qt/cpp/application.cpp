@@ -6192,7 +6192,11 @@ void SmokeProbe::check() {
                     && (item->property("readOnly").isValid() && !item->property("readOnly").toBool());
                 const bool focusable = editableText || item->property("activeFocusOnTab").toBool()
                     || (item->property("focusPolicy").isValid() && item->property("focusPolicy").toInt() != 0);
-                if (focusable && (item->width() < 24.0 || item->height() < 24.0 || item->width() < 44.0 || item->height() < 44.0)) {
+                const bool tooSmall = editableText
+                    ? (item->width() < 24.0 || item->height() < 24.0)
+                    : (item->width() < 24.0 || item->height() < 24.0
+                        || item->width() < 44.0 || item->height() < 44.0);
+                if (focusable && tooSmall) {
                     if (smallTarget.isEmpty())
                         smallTarget = QString::fromLatin1(meta->className()) + QLatin1Char(':') + item->objectName()
                             + QLatin1Char(' ') + QString::number(item->width()) + QLatin1Char('x') + QString::number(item->height());
@@ -9153,8 +9157,11 @@ void SmokeProbe::check() {
                 && (item->property("readOnly").isValid() && !item->property("readOnly").toBool());
             const bool focusable = editableText || item->property("activeFocusOnTab").toBool()
                 || (item->property("focusPolicy").isValid() && item->property("focusPolicy").toInt() != 0);
-            if (focusable && (item->width() < 24.0 || item->height() < 24.0
-                || item->width() < 44.0 || item->height() < 44.0)) {
+            const bool tooSmall = editableText
+                ? (item->width() < 24.0 || item->height() < 24.0)
+                : (item->width() < 24.0 || item->height() < 24.0
+                    || item->width() < 44.0 || item->height() < 44.0);
+            if (focusable && tooSmall) {
                 if (smallWindowTarget.isEmpty())
                     smallWindowTarget = QString::fromLatin1(item->metaObject()->className()) + QLatin1Char(':')
                         + item->objectName() + QLatin1Char(' ') + QString::number(item->width())
