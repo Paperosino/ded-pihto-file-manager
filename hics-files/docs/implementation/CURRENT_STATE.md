@@ -2,6 +2,14 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (config-preserve)
+
+Последний проверенный срез — `bd79ded8c6afcf7740e6b234a3b79f2d228669b9` (интеграция `config-preserve-09`). Реестр: 1878 записей, 1204 `met`, 0 `partial`, 674 `unassessed` (64.1%). Журнал — [sessions/20261219T154412Z.md](sessions/20261219T154412Z.md).
+
+- Принят `REQ-ENG-163`: обычные rewrite и repair-путь сохраняют unknown keys, включая вложенные и rename presets; `qa/config-preserve` 24 PASS; аудит pass (`audit-config-preserve-09`, `bd79ded`); verify `/var/tmp/dpfm/evidence-5c0e0tos`; acceptance `/var/tmp/dpfm/accept-eng163`.
+
+Следующее безопасное действие — следующий связный блок или адресная работа; новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (qml-registry)
 
 Последний проверенный срез — `e5569b41584a4d92736a860f1ee646cdc6e7cd35` (интеграция `qml-registry-03`). Реестр: 1878 записей, 1203 `met`, 0 `partial`, 675 `unassessed` (64.1%). Журнал — [sessions/20261219T143931Z.md](sessions/20261219T143931Z.md).

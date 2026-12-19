@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-163",
+  "spec": "| REQ-ENG-163 | Неизвестные ключи конфига MUST сохраняться при перезаписи (forward compatibility, [04](04-architecture.md) REQ-CFG-005). | MUST | смешанный парк версий | тест `unknown_keys_survive_roundtrip` |",
+  "build": "bd79ded8c6afcf7740e6b234a3b79f2d228669b9 (integrated config-preserve-09; independent audit pass /var/tmp/dpfm/eng163-audit-bd79ded.txt; team verify /var/tmp/dpfm/evidence-5c0e0tos)",
+  "review": "Independent audit audit-config-preserve-09 pass for REQ-ENG-163; config/views rewrite, repair preserve_unknown, rename preset unknown fields, test unknown_keys_survive_roundtrip and qa 24 PASS. Residual: static oracle, repair test future_meta substring, connections.toml excluded, repair keeps invalid known ops values.",
+  "criteria": [
+    {
+      "condition": "Неизвестные ключи конфига сохраняются при перезаписи",
+      "expected": "config.toml и views.json сохраняют неизвестные ключи/комментарии в обычном rewrite, repair-пути и обновлении rename-пресетов; проверка unknown_keys_survive_roundtrip и qa negative controls",
+      "route": "crates/hics-fm-qt/src/{preferences,view_store}.rs; config preservation acceptance probe",
+      "check": "python3 -B config preservation acceptance probe; TEAM verify bd79ded",
+      "observed": "PASS: config-preserve 24 PASS 0 FAIL/GAP; optional/repair/rename/views preservation, required test, 15 negative controls",
+      "verdict": "PASS",
+      "probes": [
+        "script:config-preserve"
+      ]
+    }
+  ]
+}
