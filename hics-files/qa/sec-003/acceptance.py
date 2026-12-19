@@ -739,11 +739,11 @@ def self_tests(root: Path, report: Report) -> None:
     flag_anchor = "    for (const int flag : {F_GETFL, F_GETFD, F_SETFD}) {"
     injected = (
         "    if (seccomp_rule_add(ctx, SCMP_ACT_ALLOW, SCMP_SYS(clone), 1,\n"
-        "            SCMP_A0_64(SCMP_CMP_MASKED_EQ, CLONE_THREAD, {value})) != 0) "
+        "            SCMP_A0_64(SCMP_CMP_MASKED_EQ, CLONE_THREAD, @VALUE@)) != 0) "
         "{ seccomp_release(ctx); return false; }\n"
     )
     bad = decode_raw.replace(
-        flag_anchor, injected.format(value="0") + flag_anchor, 1
+        flag_anchor, injected.replace("@VALUE@", "0") + flag_anchor, 1
     )
     found = seccomp_filter_problems(production_cpp(bad))
     report.check(
@@ -754,7 +754,7 @@ def self_tests(root: Path, report: Report) -> None:
     )
 
     good = decode_raw.replace(
-        flag_anchor, injected.format(value="CLONE_THREAD") + flag_anchor, 1
+        flag_anchor, injected.replace("@VALUE@", "CLONE_THREAD") + flag_anchor, 1
     )
     found = seccomp_filter_problems(production_cpp(good))
     report.check(
