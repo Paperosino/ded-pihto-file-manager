@@ -212,14 +212,12 @@ Item {
             // visible error wash keeps its exact text range geometry.
             MouseArea {
                 objectName: "filterErrorRangeClick"
-                readonly property real hitWidth: Math.max(Theme.touchTargetSize, errorWash.width)
-                readonly property real hitHeight: Math.max(Theme.touchTargetSize, errorWash.height)
-                x: Math.max(0, Math.min(Math.max(0, parent.width - hitWidth),
-                    errorWash.x - (hitWidth - errorWash.width) / 2))
-                y: Math.max(0, Math.min(Math.max(0, parent.height - hitHeight),
-                    errorWash.y - (hitHeight - errorWash.height) / 2))
-                width: hitWidth
-                height: hitHeight
+                width: Math.max(Theme.touchTargetSize, errorWash.width)
+                height: Math.max(Theme.touchTargetSize, errorWash.height)
+                x: Math.max(0, Math.min(Math.max(0, parent.width - width),
+                    errorWash.x - (width - errorWash.width) / 2))
+                y: Math.max(0, Math.min(Math.max(0, parent.height - height),
+                    errorWash.y - (height - errorWash.height) / 2))
                 enabled: bar.errorHasRange
                 visible: enabled
                 cursorShape: Qt.IBeamCursor
