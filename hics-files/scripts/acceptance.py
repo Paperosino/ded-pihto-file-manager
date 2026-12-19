@@ -90,7 +90,7 @@ def audit_script(stage,text):
         match=re.search(r"^SUMMARY governance: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
         require(match and int(match.group(1))>=1,"governance summary incomplete")
         require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"governance reported failure")
-        for key in ("REQ-ENG-012",):
+        for key in ("REQ-ENG-044",):
             require(re.search(rf"^PASS {key}\b",text,re.M),f"governance missing PASS for {key}")
     elif stage=="script:cache-ui":
         match=re.search(r"^SUMMARY cache-ui: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)

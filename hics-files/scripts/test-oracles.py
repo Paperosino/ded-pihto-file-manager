@@ -118,7 +118,7 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:cache-ui","\n".join(cache[:-1]))
         with self.assertRaises(ValueError):
             cli.audit_script("script:cache-ui","\n".join(cache+["FAIL REQ-THM-151 x: bad"]))
-        gov_ids=("REQ-ENG-012",)
+        gov_ids=("REQ-ENG-044",)
         gov=[f"PASS {key} x: ok" for key in gov_ids]+["SUMMARY governance: 1 PASS, 0 FAIL/GAP; 1 ids covered"]
         cli.audit_script("script:governance","\n".join(gov))
         with self.assertRaises(ValueError):
