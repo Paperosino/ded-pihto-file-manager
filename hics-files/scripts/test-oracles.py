@@ -30,7 +30,7 @@ class Oracles(unittest.TestCase):
         self.assertEqual(net.hits(trace),["sendmmsg","sendto","write"])
 
     def test_zero_exit_cannot_replace_observations(self):
-        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","naming","test-independence","space-preflight","thumbnail-isolation","thumbnail-fail","thumbnail-concurrency","thumbnail-budget","text-preview","block-on","qml-registry","qml-single","symlink-fail","config-preserve","contrast","test-sleep","plural-other","comment-code","sec-009","sec-008","unknown"):
+        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","naming","test-independence","space-preflight","thumbnail-isolation","thumbnail-fail","thumbnail-concurrency","thumbnail-budget","text-preview","block-on","qml-registry","qml-single","symlink-fail","config-preserve","contrast","test-sleep","plural-other","comment-code","sec-009","sec-008","sec-005","unknown"):
             with self.subTest(stage=stage),self.assertRaises(ValueError):
                 cli.audit_script("script:"+stage,"PASS")
         lines=["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX"]+[
@@ -245,6 +245,12 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:sec-008","\n".join(s8[:-1]))
         with self.assertRaises(ValueError):
             cli.audit_script("script:sec-008","\n".join(s8+["FAIL REQ-SEC-008 x: bad"]))
+        s5=["PASS REQ-SEC-005 x: ok","SUMMARY sec-005: 2 PASS, 0 FAIL/GAP; 1 ids covered"]
+        cli.audit_script("script:sec-005","\n".join(s5))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:sec-005","\n".join(s5[:-1]))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:sec-005","\n".join(s5+["FAIL REQ-SEC-005 x: bad"]))
 
     def test_timing_boundary(self):
         def measure(count,gap):
