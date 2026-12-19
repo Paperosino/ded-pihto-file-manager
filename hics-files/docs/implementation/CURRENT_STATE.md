@@ -2,6 +2,14 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (sec-006)
+
+Последний проверенный срез — `9b63e04bcd8f15aa2451a1e7d036ac1f49d2eaa6` (интеграция `sec-006-01`). Реестр: 1878 записей, 1209 `met`, 0 `partial`, 669 `unassessed` (64.4%). Журнал — [sessions/20261219T185144Z.md](sessions/20261219T185144Z.md).
+
+- Принят `REQ-SEC-006`: файл передаётся как открытый fd через stdin, без path-аргументов и монтирований; `qa/sec-006` 16 PASS; аудит pass (`audit-sec-006-01`, `9b63e04`); verify `/var/tmp/dpfm/evidence-b836d0yo`; acceptance `/var/tmp/dpfm/accept-sec006`.
+
+Следующее безопасное действие — следующий связный блок или адресная работа; новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (sec-004)
 
 Последний проверенный срез — `274376267673b0fcb61405ced5374ca8b4f90359` (интеграция `sec-004-02`). Реестр: 1878 записей, 1208 `met`, 0 `partial`, 670 `unassessed` (64.3%). Журнал — [sessions/20261219T182217Z.md](sessions/20261219T182217Z.md).

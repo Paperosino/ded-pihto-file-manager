@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-006",
+  "spec": "| REQ-SEC-006 | Файл MUST передаваться в изолированный процесс как **открытый fd** (`SCM_RIGHTS` или `/proc/self/fd/N`), а не как путь — устранение TOCTOU. | MUST |",
+  "build": "9b63e04bcd8f15aa2451a1e7d036ac1f49d2eaa6 (integrated sec-006-01; independent audit pass /var/tmp/dpfm/sec006-audit-9b63e04.txt; team verify /var/tmp/dpfm/evidence-b836d0yo)",
+  "review": "Independent audit audit-sec-006-01 pass for REQ-SEC-006; open fd via stdin, no path args/mounts, helper reads fd0 only, close_range, revalidation, qa 16 PASS. Residual: stdin inheritance differs from SCM_RIGHTS design, parent open pathname ancestor TOCTOU, static oracle.",
+  "criteria": [
+    {
+      "condition": "Файл передаётся в изолированный процесс как открытый fd, а не путь",
+      "expected": "исходник открыт один раз с O_NOFOLLOW, try_clone -> stdin, env_clear, без path-аргументов/монтирований, helper читает STDIN_FILENO, без setFileName/open, close_range >=3, повторная проверка fd",
+      "route": "crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/thumbnail_runtime.rs; crates/hics-fm-qt/cpp/preview_decode.cpp; qa/sec-006/acceptance.py",
+      "check": "python3 -B qa/sec-006/acceptance.py; TEAM verify 9b63e04",
+      "observed": "PASS: sec-006 16 PASS 0 FAIL/GAP; fd handoff, no path, helper fd-only, negative controls",
+      "verdict": "PASS",
+      "probes": [
+        "script:sec-006"
+      ]
+    }
+  ]
+}

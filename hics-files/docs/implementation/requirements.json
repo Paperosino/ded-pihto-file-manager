@@ -15882,9 +15882,15 @@
       "source": "docs/spec/20-security.md",
       "line": 102,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-006.json",
+        "crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/thumbnail_runtime.rs; crates/hics-fm-qt/cpp/preview_decode.cpp; qa/sec-006/acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-006.json",
+        "docs/implementation/acceptance/REQ-SEC-006.json"
+      ]
     },
     {
       "id": "REQ-SEC-007",
