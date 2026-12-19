@@ -417,14 +417,20 @@ impl MimeCache {
 pub fn search_paths() -> Vec<PathBuf> {
     let mut paths = Vec::new();
     let mut push = |base: PathBuf| paths.push(base.join("mime/mime.cache"));
-    if let Some(home) = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from) {
+    if let Some(home) =
+        std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute())
+    {
         push(home);
-    } else if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
+    } else if let Some(home) =
+        std::env::var_os("HOME").map(PathBuf::from).filter(|p| p.is_absolute())
+    {
         push(home.join(".local/share"));
     }
     let dirs =
         std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".into());
-    for dir in dirs.split(':').filter(|dir| !dir.is_empty()) {
+    for dir in
+        dirs.split(':').filter(|dir| !dir.is_empty()).filter(|dir| Path::new(dir).is_absolute())
+    {
         push(Path::new(dir).to_path_buf());
     }
     paths

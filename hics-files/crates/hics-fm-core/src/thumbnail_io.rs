@@ -62,8 +62,10 @@ impl CacheDir {
         if !components.iter().any(|part| matches!(part, Component::Normal(_))) {
             return Err(invalid("cache.empty_root"));
         }
-        let mut fd =
-            fs::open(if base.is_absolute() { "/" } else { "." }, DIR_FLAGS, Mode::empty())?;
+        if !base.is_absolute() {
+            return Err(invalid("cache.relative_root"));
+        }
+        let mut fd = fs::open("/", DIR_FLAGS, Mode::empty())?;
         for component in components {
             match component {
                 Component::RootDir | Component::CurDir => {},

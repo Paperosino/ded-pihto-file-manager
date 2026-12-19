@@ -39,7 +39,7 @@ ClipboardReadResult decodeParts(const std::array<QByteArray,4>& parts, uint8_t p
             for (size_t i=0;i<parts.size();++i)
                 qWarning() << "private native clipboard format bytes" << i << parts[i].size();
         }
-        result.error = QStringLiteral("Не удалось прочитать файловый буфер: ") + QString::fromUtf8(error.what());
+        result.error = QStringLiteral("Failed to read file clipboard: ") + QString::fromUtf8(error.what());
     }
     return result;
 }
@@ -57,39 +57,39 @@ ClipboardReadResult receive(ReadJob& job, const std::atomic_bool& cancel, std::c
         if (fd < 0) continue;
         const int flags = ::fcntl(fd, F_GETFL);
         if (flags < 0 || ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0)
-            return fail("Не удалось открыть канал буфера обмена.");
+            return fail("Failed to open clipboard channel.");
         ++remaining;
     }
     size_t total = 0;
     while (remaining) {
-        if (cancel.load()) return fail("Чтение буфера обмена отменено.");
+        if (cancel.load()) return fail("Clipboard read cancelled.");
         const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now()).count();
         if (left <= 0) return fail("The clipboard source timed out.");
         const int ready = ::poll(polling.data(), polling.size(), static_cast<int>(std::min<qint64>(left, 50)));
         if (ready < 0) {
             if (errno == EINTR) continue;
-            return fail("Ошибка чтения канала буфера обмена.");
+            return fail("Clipboard channel read error.");
         }
         for (size_t i = 0; i < polling.size(); ++i) {
             auto& item = polling[i];
             if (item.fd < 0 || !item.revents) continue;
-            if (item.revents & (POLLNVAL | POLLERR)) return fail("Канал буфера обмена закрыт с ошибкой.");
+            if (item.revents & (POLLNVAL | POLLERR)) return fail("Clipboard channel closed with error.");
             // One bounded chunk per ready FD; no busy loop on an untrusted producer.
             std::array<uint8_t, 16384> bytes;
             const auto count = ::read(item.fd, bytes.data(), bytes.size());
             if (count < 0) {
                 if (errno == EAGAIN || errno == EINTR) continue;
-                return fail("Ошибка чтения данных буфера обмена.");
+                return fail("Clipboard data read error.");
             }
             if (!count) {
                 ::close(job.fds[i]);job.fds[i] = -1;item.fd = -1;--remaining;continue;
             }
-            if (static_cast<size_t>(count) > byteLimit - total) return fail("Данные буфера обмена превышают лимит 4 МиБ.");
+            if (static_cast<size_t>(count) > byteLimit - total) return fail("Clipboard data exceeds the 4 MiB limit.");
             total += static_cast<size_t>(count);
             parts[i].append(reinterpret_cast<const char*>(bytes.data()),static_cast<qsizetype>(count));
         }
     }
-    if (cancel.load()) return fail("Чтение буфера обмена отменено.");
+    if (cancel.load()) return fail("Clipboard read cancelled.");
     return decodeParts(parts, present);
 }
 }
