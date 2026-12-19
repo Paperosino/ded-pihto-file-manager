@@ -301,7 +301,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_GALLERY") == 1 && !m_galleryDone
             fail("Escape resets zoom/pan"); return;
         }
         qInfo()<<"PASS gallery keyboard pan clamp and Escape reset";
-        key(Qt::Key_Plus); stage=95; tick(); return;
+        auto* focusLeaf=gallery->findChild<QQuickItem*>("galleryKeyboardTarget");
+        if (!focusLeaf) { fail("gallery keyboard target missing before zoom"); return; }
+        // Restore the dedicated focus leaf before exercising keyboard zoom after
+        // Escape; Equal is the unshifted '+' key on the same QML route.
+        focusLeaf->forceActiveFocus();
+        key(Qt::Key_Equal); stage=95; tick(); return;
     }
     if (stage==95) {
         if (gallery->property("zoom").toDouble()<=1 || !gallery->property("panMode").toBool()) {
