@@ -193,18 +193,21 @@ fn prepare_at(
 ) -> Result<PreparedReply, &'static str> {
     let CacheContext { roots, stats, config } = context;
     let (helper, sandbox) = decoder;
-    if before.len() == 0 {
-        return Err("unsupported");
-    }
     check_current(file, uri, before, cancel, deadline)?;
     let meta = ThumbnailMeta {
         uri: uri.as_str().to_owned(),
         mtime: before.mtime(),
-        size: before.len(),
+        size: Some(before.len()),
         mimetype: source_mime(file).to_owned(),
     };
     let identity = stamp(before);
     let private = roots.map(|(_, private)| ThumbnailCache::new(private));
+    if before.len() == 0 {
+        if let Some(cache) = roots.map(|(shared, _)| ThumbnailCache::new(shared)) {
+            cache_result("shared/fail", cache.record_failure(&meta.uri, &meta, &unix_seconds));
+        }
+        return Err("unsupported");
+    }
     // Busy or inaccessible disk cache is a direct-decode fallback, never a UI-thread wait.
     // Zero nanoseconds can indicate a coarse timestamp filesystem. Do not persist/reuse there.
     let precise = before.mtime_nsec() != 0 && before.ctime_nsec() != 0;
@@ -482,8 +485,17 @@ mod tests {
             ),
             Err("source_changed")
         );
-        hics_fm_test_fs::assert_absent!(roots.0, "no failure cache on empty input");
-        hics_fm_test_fs::assert_absent!(roots.1, "no failure cache on empty input");
+        let fail = ThumbnailCache::new(&roots.0).own_fail_path(uri.as_str());
+        let bytes = std::fs::read(&fail)?;
+        assert_eq!(
+            hics_fm_core::parse_metadata(&bytes).and_then(|meta| meta.size),
+            Some(0),
+            "zero-byte source must record a fail file with Thumb::Size=0"
+        );
+        hics_fm_test_fs::assert_absent!(
+            &roots.1,
+            "zero-byte source writes no private failure cache"
+        );
         Ok(())
     }
     #[test]
@@ -735,7 +747,7 @@ mod tests {
         let facts = ThumbnailMeta {
             uri: uri.as_str().to_owned(),
             mtime: info.mtime(),
-            size: info.len(),
+            size: Some(info.len()),
             mimetype: "image/bmp".into(),
         };
         let own = cache.record_failure(uri.as_str(), &facts, &unix_seconds)?;

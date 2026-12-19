@@ -71,8 +71,9 @@ pub struct ThumbnailMeta {
     pub uri: String,
     /// Modification time of the source, in seconds.
     pub mtime: i64,
-    /// Size of the source, in bytes.
-    pub size: u64,
+    /// Size of the source in bytes, or `None` when a foreign TMS thumbnail
+    /// omitted the optional `Thumb::Size` field.
+    pub size: Option<u64>,
     /// MIME type of the source.
     pub mimetype: String,
 }
@@ -85,7 +86,9 @@ impl ThumbnailMeta {
     /// changing size, and touched without being edited.
     #[must_use]
     pub fn matches(&self, now: &Self) -> bool {
-        self.uri == now.uri && self.mtime == now.mtime && self.size == now.size
+        self.uri == now.uri
+            && self.mtime == now.mtime
+            && self.size.map_or(true, |size| now.size == Some(size))
     }
 
     /// Whether the `Software` field names this application (REQ-THM-009).
@@ -372,7 +375,7 @@ fn png_fields(bytes: &[u8]) -> Option<Vec<(&str, &str)>> {
 /// Whether a PNG file's metadata is stale, given the source's current facts.
 #[must_use]
 pub fn is_stale(meta: &ThumbnailMeta, uri: &str, mtime: i64, size: u64) -> bool {
-    meta.uri != uri || meta.mtime != mtime || meta.size != size
+    meta.uri != uri || meta.mtime != mtime || meta.size.is_some_and(|stored| stored != size)
 }
 
 /// Extract thumbnail metadata from a PNG's `tEXt` chunks.
@@ -390,14 +393,14 @@ pub fn parse_metadata(bytes: &[u8]) -> Option<ThumbnailMeta> {
             && (value == "0" || !value.starts_with('0'))
     };
     let mtime = field("Thumb::MTime")?;
-    let size = field("Thumb::Size")?;
-    if !number(mtime) || !number(size) {
+    let size = field("Thumb::Size");
+    if !number(mtime) || size.is_some_and(|value| !number(value)) {
         return None;
     }
     Some(ThumbnailMeta {
         uri: field("Thumb::URI")?.to_owned(),
         mtime: mtime.parse().ok()?,
-        size: size.parse().ok()?,
+        size: size.map(str::parse).transpose().ok()?,
         mimetype: field("Thumb::Mimetype").unwrap_or_default().to_owned(),
     })
 }
@@ -407,7 +410,12 @@ mod tests {
     use super::*;
 
     fn meta(uri: &str, mtime: i64, size: u64) -> ThumbnailMeta {
-        ThumbnailMeta { uri: uri.to_owned(), mtime, size, mimetype: "image/png".to_owned() }
+        ThumbnailMeta {
+            uri: uri.to_owned(),
+            mtime,
+            size: Some(size),
+            mimetype: "image/png".to_owned(),
+        }
     }
 
     #[test]
@@ -553,7 +561,7 @@ mod tests {
             .ok_or_else(|| CacheError::Io(io::Error::other("the metadata is written")))?;
         assert_eq!(parsed.uri, "file:///a b.png");
         assert_eq!(parsed.mtime, 1700);
-        assert_eq!(parsed.size, 4096);
+        assert_eq!(parsed.size, Some(4096));
         assert_eq!(parsed.mimetype, "image/png");
         Ok(())
     }
@@ -568,6 +576,21 @@ mod software_tests {
     use super::*;
 
     /// REQ-THM-009: only our own thumbnails may be evicted.
+    #[test]
+    fn foreign_thumbnail_without_size_is_accepted() {
+        let meta = ThumbnailMeta {
+            uri: "file:///foreign.png".to_owned(),
+            mtime: 10,
+            size: None,
+            mimetype: "image/png".to_owned(),
+        };
+        let png = encode_fail_png(&meta, &|| 0);
+        let parsed = parse_metadata(&png).expect("foreign TMS metadata must parse");
+        assert_eq!(parsed.size, None, "omitted Thumb::Size stays unknown");
+        let now = ThumbnailMeta { size: Some(123), ..meta };
+        assert!(parsed.matches(&now), "omitted optional Size must not make a thumbnail stale");
+    }
+
     #[test]
     fn only_our_software_counts_as_ours() {
         assert!(ThumbnailMeta::software_is_ours("HICS Files 1.0"), "an older own version is ours");
@@ -586,7 +609,12 @@ mod write_guard_tests {
     use super::*;
 
     fn meta(uri: &str) -> ThumbnailMeta {
-        ThumbnailMeta { uri: uri.to_owned(), mtime: 10, size: 20, mimetype: "image/png".to_owned() }
+        ThumbnailMeta {
+            uri: uri.to_owned(),
+            mtime: 10,
+            size: Some(20),
+            mimetype: "image/png".to_owned(),
+        }
     }
 
     /// A thumbnail without the required metadata is refused instead of being written and
@@ -797,7 +825,9 @@ fn encode_fail_png(meta: &ThumbnailMeta, clock: &dyn Fn() -> i64) -> Vec<u8> {
     chunk(b"IHDR", &[0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0], &mut out);
     chunk(b"tEXt", format!("Thumb::URI\0{}", meta.uri).as_bytes(), &mut out);
     chunk(b"tEXt", format!("Thumb::MTime\0{}", meta.mtime).as_bytes(), &mut out);
-    chunk(b"tEXt", format!("Thumb::Size\0{}", meta.size).as_bytes(), &mut out);
+    if let Some(size) = meta.size {
+        chunk(b"tEXt", format!("Thumb::Size\0{size}").as_bytes(), &mut out);
+    }
     chunk(b"tEXt", format!("Software\0{}", SOFTWARE).as_bytes(), &mut out);
     chunk(b"tEXt", format!("Thumb::Failed\0{}", clock()).as_bytes(), &mut out);
     chunk(b"tEXt", format!("Thumb::Mimetype\0{}", meta.mimetype).as_bytes(), &mut out);
@@ -812,7 +842,12 @@ mod fail_tests {
     use super::*;
 
     fn meta(uri: &str, mtime: i64) -> ThumbnailMeta {
-        ThumbnailMeta { uri: uri.to_owned(), mtime, size: 99, mimetype: "image/png".to_owned() }
+        ThumbnailMeta {
+            uri: uri.to_owned(),
+            mtime,
+            size: Some(99),
+            mimetype: "image/png".to_owned(),
+        }
     }
 
     fn cache(root: &Path) -> ThumbnailCache {
@@ -1010,7 +1045,12 @@ mod space_tests {
     use super::*;
 
     fn meta(uri: &str) -> ThumbnailMeta {
-        ThumbnailMeta { uri: uri.to_owned(), mtime: 5, size: 6, mimetype: "image/png".to_owned() }
+        ThumbnailMeta {
+            uri: uri.to_owned(),
+            mtime: 5,
+            size: Some(6),
+            mimetype: "image/png".to_owned(),
+        }
     }
 
     /// A synthetic `ENOSPC` is recognised as "no space" rather than as a generic failure.
@@ -1086,7 +1126,7 @@ mod hostile_cache_tests {
         ThumbnailMeta {
             uri: "file:///image.png".into(),
             mtime: 100,
-            size: 200,
+            size: Some(200),
             mimetype: "image/png".into(),
         }
     }

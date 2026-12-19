@@ -42,13 +42,15 @@ fn annotate(
     let mut fields = vec![
         ("Thumb::URI", meta.uri.clone()),
         ("Thumb::MTime", meta.mtime.to_string()),
-        ("Thumb::Size", meta.size.to_string()),
         ("Thumb::Mimetype", meta.mimetype.clone()),
         ("Software", SOFTWARE.to_owned()),
         ("Hics::SourceIdentity", identity.to_owned()),
         ("Hics::SourceWidth", width.to_string()),
         ("Hics::SourceHeight", height.to_string()),
     ];
+    if let Some(size) = meta.size {
+        fields.push(("Thumb::Size", size.to_string()));
+    }
     if let Some(failed) = failed {
         fields.push(("Thumb::Failed", failed.to_string()));
     }
@@ -412,7 +414,12 @@ impl PrivateThumbnailSession {
 mod tests {
     use super::*;
     fn facts(uri: &str) -> ThumbnailMeta {
-        ThumbnailMeta { uri: uri.to_owned(), mtime: 200, size: 17, mimetype: "image/png".into() }
+        ThumbnailMeta {
+            uri: uri.to_owned(),
+            mtime: 200,
+            size: Some(17),
+            mimetype: "image/png".into(),
+        }
     }
     fn image(meta: &ThumbnailMeta, stamp: &str) -> Result<Vec<u8>, CacheError> {
         annotate_thumbnail(&encode_fail_png(meta, &|| 100), meta, stamp, 1, 1)
