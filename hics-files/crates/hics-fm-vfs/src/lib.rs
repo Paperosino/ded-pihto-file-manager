@@ -553,6 +553,11 @@ pub enum RenameFlags {
 ///     let _ = backend.list(std::path::Path::new("/"), options, cx);
 /// }
 /// ```
+///
+/// REQ-API-013 exception: the public methods of this trait return one-shot
+/// `Pin<Box<dyn Future<...> + Send>>` request futures. Those request types are
+/// `Send` but deliberately not `Sync`; each is awaited once by its single
+/// owner. The exception applies to every such future return in this trait.
 pub trait VfsBackend: Send + Sync + 'static {
     /// Change permissions only for the inspected object and previous mode.
     fn set_mode_checked(

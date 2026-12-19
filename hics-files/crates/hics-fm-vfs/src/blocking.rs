@@ -26,6 +26,9 @@ impl<T> Drop for Request<T> {
 ///
 /// Cancellation and the absolute deadline are honored before the closure starts and after it
 /// returns. The closure receives its own child context so it may check progress internally.
+///
+/// REQ-API-013 exception: the returned one-shot request future is `Send` but
+/// deliberately not `Sync`; the single owner awaits it once and drops it.
 pub fn run<T, F>(
     context: OpContext,
     operation: F,

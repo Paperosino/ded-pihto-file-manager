@@ -40,6 +40,9 @@ impl FileHandle {
     }
 
     /// Read at most one MiB per request. A short read can indicate EOF.
+    ///
+    /// REQ-API-013 exception: the returned one-shot future is `Send` but
+    /// deliberately not `Sync`; the single owner awaits it once and drops it.
     pub async fn read_at(
         &self,
         offset: u64,

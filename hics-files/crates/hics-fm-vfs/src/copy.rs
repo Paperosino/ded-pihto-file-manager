@@ -246,7 +246,8 @@ impl StreamEvidence {
 /// consumers cannot race the same cursor or a shared file cursor. Futures borrow the reader so
 /// tests can wrap and gate a real backend reader.
 ///
-/// REQ-API-013 exception: this trait is `Send` but deliberately not `Sync`.
+/// REQ-API-013 exception: this trait and its returned one-shot request futures
+/// are `Send` but deliberately not `Sync`.
 /// A forward-only stream reader is a single-owner capability; sharing it would
 /// allow two consumers to race the same file cursor. The one-shot ownership is
 /// part of the public contract, so the `Sync` exception is explicit here.
@@ -326,6 +327,10 @@ pub type StreamSourceRequest = Pin<Box<dyn Future<Output = Result<StreamSource, 
 /// This is a separate typed boundary from `VfsBackend::copy_file`: the source is not a local
 /// path and must not be projected onto one. A destination implementation owns the local
 /// staging, publication, metadata and durability pipeline.
+///
+/// REQ-API-013 exception: `copy_file_from_stream` returns a one-shot
+/// `Pin<Box<dyn Future<...> + Send>>` request future. It is `Send` but
+/// deliberately not `Sync`; the single owner awaits it once and drops it.
 pub trait StreamDestination: Send + Sync + 'static {
     /// Copy one verified read-only VFS stream into a local-file destination.
     fn copy_file_from_stream(

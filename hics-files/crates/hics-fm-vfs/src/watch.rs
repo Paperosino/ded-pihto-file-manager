@@ -59,7 +59,8 @@ pub enum WatchMechanism {
 /// REQ-API-013 exception: this trait is `Send` but deliberately not `Sync`.
 /// A subscription has one owner that polls and mutates its delivery state; the
 /// single-owner lifetime is the public contract, so the `Sync` exception is
-/// explicit here.
+/// explicit here. Its returned one-shot request futures are likewise
+/// `Send` but not `Sync`.
 pub trait WatchSubscription: Send {
     /// Process-wide diagnostic identity for registered observers.
     fn watch_id(&self) -> Option<u64> {
