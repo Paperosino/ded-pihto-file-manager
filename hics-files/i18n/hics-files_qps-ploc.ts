@@ -673,6 +673,10 @@
             <translation>Ĥíĉš Fíĺéš: Úńđó ĉóṕý···</translation>
         </message>
         <message>
+            <source>Confirm undo copy</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńƒíŕm úńđó ĉóṕý·····</translation>
+        </message>
+        <message>
             <source>Summary</source>
             <translation>Ĥíĉš Fíĺéš: Šúmmáŕý··</translation>
         </message>

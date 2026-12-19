@@ -673,6 +673,10 @@
             <translation>Отменить копирование</translation>
         </message>
         <message>
+            <source>Confirm undo copy</source>
+            <translation>Подтвердить отмену копирования</translation>
+        </message>
+        <message>
             <source>Summary</source>
             <translation>Сводка</translation>
         </message>

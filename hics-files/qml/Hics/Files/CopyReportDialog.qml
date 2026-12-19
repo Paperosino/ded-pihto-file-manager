@@ -13,6 +13,7 @@ Dialog {
     signal showDirectory(string directory)
     property bool showResults: false
     property bool exportFailed: false
+    property bool undoArmed: false
     property int pageIndex: 0
     // REQ-UX-023: the report search field only. Read-only report/preview
     // TextAreas (detail, URI) deliberately have no insertion policy.
@@ -77,7 +78,8 @@ Dialog {
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     onOpened: { exportFailed = false; showResults = false; closeReport.forceActiveFocus() }
-    onAboutToHide: { searchDelay.stop(); copyJob.cancelReportPage(); reportSearchPaste.invalidateScope() }
+    onAboutToShow: undoArmed = false
+    onAboutToHide: { searchDelay.stop(); copyJob.cancelReportPage(); reportSearchPaste.invalidateScope(); undoArmed = false }
     onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.blobLargeRadius; border.color: Theme.outline; border.width: 1 }
     header: Label { text: qsTr("Copy report"); font.family: Theme.fontFamily; font.pixelSize: Theme.fontLarge; padding: Theme.space2XL; bottomPadding: Theme.spaceM; color: Theme.mOnSurface }
@@ -231,7 +233,7 @@ Dialog {
             ToolbarButton { objectName: "copyReportNext"; text: qsTr("Next"); enabled: !dialog.searchPending && dialog.pageIndex + 1 < dialog.pageData.pages; onClicked: dialog.loadPage(dialog.pageIndex + 1) }
         }
         ToolbarButton { objectName: "saveCopyReport"; visible: !dialog.showResults; text: dialog.copyJob.savingReport ? qsTr("Saving…") : qsTr("Save the full report"); enabled: dialog.copyJob.hasReport && !dialog.copyJob.savingReport; onClicked: dialog.copyJob.saveReport() }
-        ToolbarButton { objectName: "undoCopyButton"; visible: !dialog.showResults && dialog.copyJob.canUndo; text: dialog.copyJob.busy ? qsTr("Undoing…") : qsTr("Undo copy"); symbol: "undo"; enabled: dialog.copyJob.canUndo && !dialog.copyJob.busy; onClicked: dialog.copyJob.undoCopy() }
+        ToolbarButton { objectName: "undoCopyButton"; visible: !dialog.showResults && dialog.copyJob.canUndo; text: dialog.copyJob.busy ? qsTr("Undoing…") : dialog.undoArmed ? qsTr("Confirm undo copy") : qsTr("Undo copy"); symbol: "undo"; enabled: dialog.copyJob.canUndo && !dialog.copyJob.busy; onClicked: { if (dialog.undoArmed) { dialog.undoArmed = false; dialog.copyJob.undoCopy() } else { dialog.undoArmed = true } } }
         ScrollView {
             id: statusScroll
             Layout.fillWidth: true

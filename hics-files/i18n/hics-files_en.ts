@@ -663,6 +663,10 @@
             <translation>Undo copy</translation>
         </message>
         <message>
+            <source>Confirm undo copy</source>
+            <translation>Confirm undo copy</translation>
+        </message>
+        <message>
             <source>Summary</source>
             <translation>Summary</translation>
         </message>
