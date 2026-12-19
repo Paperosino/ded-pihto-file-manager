@@ -149,3 +149,130 @@ fn partial_failure_keeps_failed_receipt_and_preserves_surviving_lead() {
     let context = selection(&intent.owner);
     assert_eq!(context.lead(), Some(order[0].0.as_str()));
 }
+
+#[test]
+fn removing_another_selected_row_keeps_focus_on_the_surviving_lead() {
+    let (mut intent, order) = fixture();
+    {
+        let mut context = selection(&intent.owner);
+        context.select_all(&order[..2]);
+        context.move_lead(order[0].0.clone());
+        intent.lead = Some(order[0].0.clone());
+        intent.revision = context.revision();
+    }
+    intent.apply(&intent.owner, 7, &order[1..2], Some(order[2].clone()), false);
+    let context = selection(&intent.owner);
+    assert_eq!(context.len(), 1, "only the surviving selected row may remain");
+    assert!(
+        context.contains(&order[0].0, &order[0].1),
+        "surviving focused row lost selection after removing another row"
+    );
+    assert!(
+        !context.contains(&order[1].0, &order[1].1),
+        "confirmed removed row retained selection"
+    );
+    assert_eq!(
+        context.lead(),
+        Some(order[0].0.as_str()),
+        "focus left the surviving lead when a different row was removed"
+    );
+}
+
+#[test]
+fn removing_the_lead_with_other_selected_rows_focuses_a_surviving_row() {
+    let (mut intent, order) = fixture();
+    {
+        let mut context = selection(&intent.owner);
+        context.select(&order[0], 1, &order);
+        context.move_lead(order[1].0.clone());
+        intent.lead = Some(order[1].0.clone());
+        intent.revision = context.revision();
+    }
+    intent.apply(&intent.owner, 7, &order[1..2], None, false);
+    let context = selection(&intent.owner);
+    assert_eq!(context.len(), 1, "only the surviving selected row may remain");
+    assert!(
+        context.contains(&order[0].0, &order[0].1),
+        "surviving selected row lost after removing the focused lead"
+    );
+    assert!(
+        !context.contains(&order[1].0, &order[1].1),
+        "confirmed removed lead retained selection"
+    );
+    assert_eq!(
+        context.lead(),
+        Some(order[0].0.as_str()),
+        "focus did not move to a surviving selected row after the lead was removed"
+    );
+}
+
+#[test]
+fn removing_the_lead_prefers_next_surviving_selected_row_over_earlier_selected_rows() {
+    let (mut intent, order) = fixture();
+    {
+        let mut context = selection(&intent.owner);
+        context.select_all(&order);
+        context.move_lead(order[1].0.clone());
+        intent.lead = Some(order[1].0.clone());
+        intent.revision = context.revision();
+    }
+    let targets = BTreeSet::from([order[1].0.clone()]);
+    assert_eq!(
+        intent.candidates(&targets),
+        vec![order[2].clone(), order[0].clone()],
+        "delete candidates must be next survivors before previous survivors"
+    );
+    intent.apply(&intent.owner, 7, &order[1..2], None, false);
+    let context = selection(&intent.owner);
+    assert_eq!(context.len(), 2, "both selected survivors must remain selected");
+    assert!(
+        context.contains(&order[0].0, &order[0].1),
+        "earlier selected survivor lost selection after the lead was removed"
+    );
+    assert!(
+        context.contains(&order[2].0, &order[2].1),
+        "later selected survivor lost selection after the lead was removed"
+    );
+    assert!(
+        !context.contains(&order[1].0, &order[1].1),
+        "confirmed removed lead retained selection"
+    );
+    assert_eq!(
+        context.lead(),
+        Some(order[2].0.as_str()),
+        "focus must move to the next surviving selected row after the removed lead, \
+         not to the first absolute selected row ({})",
+        order[0].0
+    );
+}
+
+#[test]
+fn stale_next_identity_is_skipped_and_previous_survivor_becomes_focus() {
+    let (intent, order) = fixture();
+    let candidates = intent.candidates(&BTreeSet::from([order[1].0.clone()]));
+    let replacement = receipt("next", 99);
+    let successor = candidates.into_iter().find_map(|candidate| {
+        let observed = if candidate.0 == replacement.0 { replacement.1 } else { candidate.1 };
+        validated_tree_successor(candidate, Some(observed))
+    });
+    assert_eq!(
+        successor,
+        Some(order[0].clone()),
+        "a stale next-row identity must be skipped and the previous survivor used"
+    );
+    intent.apply(&intent.owner, 7, &order[1..2], successor, false);
+    let context = selection(&intent.owner);
+    assert!(
+        context.contains(&order[0].0, &order[0].1),
+        "validated previous survivor was not focused after the lead was removed"
+    );
+    assert!(
+        !context.contains(&order[2].0, &order[2].1),
+        "stale next row must never receive focus or selection"
+    );
+    assert_eq!(
+        context.lead(),
+        Some(order[0].0.as_str()),
+        "focus did not move to the previous surviving row"
+    );
+}
