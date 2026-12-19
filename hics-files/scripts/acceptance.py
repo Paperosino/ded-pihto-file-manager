@@ -86,6 +86,11 @@ def audit_script(stage,text):
         require(len(re.findall(r"^PASS command palette routes$",text,re.M))>=2,"command palette routes missing")
         require(len(re.findall(r"^PASS F11 and command palette fullscreen$",text,re.M))>=2,
                 "command palette fullscreen route missing")
+    elif stage=="script:naming":
+        match=re.search(r"^SUMMARY naming: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
+        require(match and int(match.group(1))>=2,"naming summary incomplete")
+        require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"naming reported failure")
+        require(re.search(r"^PASS REQ-ENG-044\b",text,re.M),"naming missing REQ-ENG-044 PASS")
     elif stage=="script:selection-anchor":
         match=re.search(r"^SUMMARY selection-anchor: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
         require(match and int(match.group(1))>=2,"selection-anchor summary incomplete")
@@ -218,6 +223,7 @@ def commands(out,binary,cases,selected,base):
         "script:cache-ui":PY+["qa/cache-ui/acceptance.py"],
         "script:governance":PY+["qa/governance/acceptance.py"],
         "script:selection-anchor":PY+["qa/selection-anchor/acceptance.py"],
+        "script:naming":PY+["qa/naming/acceptance.py"],
         "fields":PY+["scripts/visual/fields.py"],
         "hierarchy":PY+["scripts/visual/hierarchy.py"],
         "motion":PY+["scripts/check-motion.py"],
