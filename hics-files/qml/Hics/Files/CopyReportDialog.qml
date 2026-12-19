@@ -200,6 +200,7 @@ Dialog {
                             width: detailScroll.availableWidth
                             readOnly: true
                             selectByMouse: true
+                            implicitHeight: Math.max(Theme.touchTargetSize, contentHeight + topPadding + bottomPadding)
                             wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
                             textFormat: TextEdit.PlainText
                             text: dialog.fullText(resultRow.modelData)
@@ -247,7 +248,7 @@ Dialog {
             visible: !dialog.showResults && dialog.copyJob.reportUri.length > 0
             contentWidth: availableWidth
             clip: true
-            TextArea { objectName: "copyReportLocation"; width: locationScroll.availableWidth; text: dialog.copyJob.reportUri; readOnly: true; padding: Theme.spaceXS; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere; textFormat: TextEdit.PlainText; color: Theme.mOnSurface; selectionColor: Theme.primaryContainer; selectedTextColor: Theme.mOnSurface; font.family: Theme.fontFamily; background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0; border.color: Theme.focusRingColor } }
+            TextArea { objectName: "copyReportLocation"; width: locationScroll.availableWidth; text: dialog.copyJob.reportUri; readOnly: true; padding: Theme.spaceXS; selectByMouse: true; implicitHeight: Math.max(Theme.touchTargetSize, contentHeight + topPadding + bottomPadding); wrapMode: TextEdit.WrapAnywhere; textFormat: TextEdit.PlainText; color: Theme.mOnSurface; selectionColor: Theme.primaryContainer; selectedTextColor: Theme.mOnSurface; font.family: Theme.fontFamily; background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0; border.color: Theme.focusRingColor } }
         }
     }
     footer: Item {

@@ -136,6 +136,7 @@ Dialog {
                     readOnly: true
                     selectByMouse: true
                     persistentSelection: true
+                    implicitHeight: Math.max(Theme.touchTargetSize, contentHeight + topPadding + bottomPadding)
                     wrapMode: TextEdit.Wrap
                     textFormat: TextEdit.PlainText
                     color: Theme.mOnSurface

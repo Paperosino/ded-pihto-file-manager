@@ -6187,18 +6187,19 @@ void SmokeProbe::check() {
             QString smallTarget;
             std::function<void(QQuickItem*)> scanTargets = [&](QQuickItem* item) {
                 if (!item || !item->isVisible() || !item->isEnabled() || item->opacity() < 0.01) return;
-                const auto* meta = item->metaObject();
                 const bool textControl = item->property("cursorPosition").isValid();
-                const bool focusable = textControl || item->property("activeFocusOnTab").toBool()
-                    || (item->property("focusPolicy").isValid() && item->property("focusPolicy").toInt() != 0);
-                const bool tooSmall = textControl
-                    ? (item->width() < 24.0 || item->height() < 24.0)
-                    : (item->width() < 24.0 || item->height() < 24.0
-                        || item->width() < 44.0 || item->height() < 44.0);
-                if (focusable && tooSmall) {
-                    if (smallTarget.isEmpty())
-                        smallTarget = QString::fromLatin1(meta->className()) + QLatin1Char(':') + item->objectName()
-                            + QLatin1Char(' ') + QString::number(item->width()) + QLatin1Char('x') + QString::number(item->height());
+                const bool innerText = textControl && item->parentItem()
+                    && item->parentItem()->property("cursorPosition").isValid();
+                if (!innerText) {
+                    const auto* meta = item->metaObject();
+                    const bool focusable = textControl || item->property("activeFocusOnTab").toBool()
+                        || (item->property("focusPolicy").isValid() && item->property("focusPolicy").toInt() != 0);
+                    if (focusable && (item->width() < 24.0 || item->height() < 24.0
+                        || item->width() < 44.0 || item->height() < 44.0)) {
+                        if (smallTarget.isEmpty())
+                            smallTarget = QString::fromLatin1(meta->className()) + QLatin1Char(':') + item->objectName()
+                                + QLatin1Char(' ') + QString::number(item->width()) + QLatin1Char('x') + QString::number(item->height());
+                    }
                 }
                 for (auto* child : item->childItems()) scanTargets(child);
             };
@@ -9153,17 +9154,18 @@ void SmokeProbe::check() {
         std::function<void(QQuickItem*)> scanWindowTargets = [&](QQuickItem* item) {
             if (!item || !item->isVisible() || !item->isEnabled() || item->opacity() < 0.01) return;
             const bool textControl = item->property("cursorPosition").isValid();
-            const bool focusable = textControl || item->property("activeFocusOnTab").toBool()
-                || (item->property("focusPolicy").isValid() && item->property("focusPolicy").toInt() != 0);
-            const bool tooSmall = textControl
-                ? (item->width() < 24.0 || item->height() < 24.0)
-                : (item->width() < 24.0 || item->height() < 24.0
-                    || item->width() < 44.0 || item->height() < 44.0);
-            if (focusable && tooSmall) {
-                if (smallWindowTarget.isEmpty())
-                    smallWindowTarget = QString::fromLatin1(item->metaObject()->className()) + QLatin1Char(':')
-                        + item->objectName() + QLatin1Char(' ') + QString::number(item->width())
-                        + QLatin1Char('x') + QString::number(item->height());
+            const bool innerText = textControl && item->parentItem()
+                && item->parentItem()->property("cursorPosition").isValid();
+            if (!innerText) {
+                const bool focusable = textControl || item->property("activeFocusOnTab").toBool()
+                    || (item->property("focusPolicy").isValid() && item->property("focusPolicy").toInt() != 0);
+                if (focusable && (item->width() < 24.0 || item->height() < 24.0
+                    || item->width() < 44.0 || item->height() < 44.0)) {
+                    if (smallWindowTarget.isEmpty())
+                        smallWindowTarget = QString::fromLatin1(item->metaObject()->className()) + QLatin1Char(':')
+                            + item->objectName() + QLatin1Char(' ') + QString::number(item->width())
+                            + QLatin1Char('x') + QString::number(item->height());
+                }
             }
             for (auto* child : item->childItems()) scanWindowTargets(child);
         };
