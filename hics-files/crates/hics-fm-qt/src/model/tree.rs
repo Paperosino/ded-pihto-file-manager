@@ -251,7 +251,6 @@ impl qobject::FolderModel {
                 let _ = state.tree.set(std::sync::Mutex::new(fresh));
             },
         }
-        drop(state);
         self.as_mut().sync_selection_context();
     }
 
