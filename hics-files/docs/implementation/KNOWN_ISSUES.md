@@ -43,6 +43,3 @@
 
 - **REQ-TEST-132** — visual-history cache исключён из policy-вердикта/targets/fingerprint; qa/visual-policy проверяет unsigned/signed cold-warm через policy.decide, но не полный history.py/product.py путь и не ошибки повреждённой previous history до policy; внешние CI build caches не сертифицированы.
 
-## Text preview helper crash (19 декабря 2026)
-
-- `hics-fm-preview` на простом текстовом файле с длинной строкой (наблюдалось: 100 символов `x` + `\n`, а также 1000 символов) завершается `std::bad_alloc`/SIGSEGV после вывода строки изоляции; короткий текст (`abc\n`, 10 символов) обрабатывается. Воспроизведено вручную на helper из `/var/tmp/dpfm/target-base`; это блокирует `REQ-THM-044` и требует отдельного исправления в `preview_decode.cpp` до повторной попытки закрыть требование.
