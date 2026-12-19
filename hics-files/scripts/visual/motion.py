@@ -100,18 +100,10 @@ def main():
         origin = time.monotonic()
         while True:
             app.processEvents()
-            shot = window.grabWindow().convertToFormat(QImage.Format_RGB888)
             elapsed = (time.monotonic()-origin)*1000
-            pixels = np.frombuffer(shot.constBits(), dtype=np.uint8).reshape(shot.height(),-1)
-            rgb = pixels[:,:shot.width()*3].reshape(shot.height(),shot.width(),3)
-            scale = shot.devicePixelRatio()
-            roi = rgb[int(34*scale):int(66*scale),int(22*scale):int(158*scale)]
             row = dict(peerX=window.property("peerX"), peerHeight=window.property("peerHeight"),
                        ms=round(elapsed,2),radius=window.property("radius"),
-                       layer=window.property("layer"),x=window.property("currentX"),
-                       light=float(roi.mean()))
-            if not shot.save(str(args.output/f"{name}-{len(frames):03}.png")):
-                raise RuntimeError("cannot store frame")
+                       layer=window.property("layer"),x=window.property("currentX"))
             frames.append(row)
             if elapsed >= duration+60:
                 break
