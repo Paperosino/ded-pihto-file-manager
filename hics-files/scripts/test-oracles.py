@@ -30,7 +30,7 @@ class Oracles(unittest.TestCase):
         self.assertEqual(net.hits(trace),["sendmmsg","sendto","write"])
 
     def test_zero_exit_cannot_replace_observations(self):
-        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","naming","test-independence","space-preflight","thumbnail-isolation","thumbnail-fail","thumbnail-concurrency","thumbnail-budget","text-preview","block-on","qml-registry","qml-single","symlink-fail","config-preserve","unknown"):
+        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","naming","test-independence","space-preflight","thumbnail-isolation","thumbnail-fail","thumbnail-concurrency","thumbnail-budget","text-preview","block-on","qml-registry","qml-single","symlink-fail","config-preserve","contrast","unknown"):
             with self.subTest(stage=stage),self.assertRaises(ValueError):
                 cli.audit_script("script:"+stage,"PASS")
         lines=["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX"]+[
@@ -209,6 +209,12 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:config-preserve","\n".join(cp[:-1]))
         with self.assertRaises(ValueError):
             cli.audit_script("script:config-preserve","\n".join(cp+["FAIL REQ-ENG-163 x: bad"]))
+        ct=["PASS REQ-A11Y-029 x: ok","SUMMARY contrast: 2 PASS, 0 FAIL/GAP; 1 ids covered"]
+        cli.audit_script("script:contrast","\n".join(ct))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:contrast","\n".join(ct[:-1]))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:contrast","\n".join(ct+["FAIL REQ-A11Y-029 x: bad"]))
 
     def test_timing_boundary(self):
         def measure(count,gap):
