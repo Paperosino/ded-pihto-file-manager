@@ -163,9 +163,16 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 190,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-015.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/21-accessibility-i18n.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-015.json",
+        "docs/implementation/acceptance/REQ-A11Y-015.json"
+      ]
     },
     {
       "id": "REQ-A11Y-016",
@@ -186,9 +193,16 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 192,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-017.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/21-accessibility-i18n.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-017.json",
+        "docs/implementation/acceptance/REQ-A11Y-017.json"
+      ]
     },
     {
       "id": "REQ-A11Y-018",
@@ -339,9 +353,16 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 305,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-030.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/21-accessibility-i18n.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-030.json",
+        "docs/implementation/acceptance/REQ-A11Y-030.json"
+      ]
     },
     {
       "id": "REQ-A11Y-031",
@@ -361,9 +382,16 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 307,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-032.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/21-accessibility-i18n.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-032.json",
+        "docs/implementation/acceptance/REQ-A11Y-032.json"
+      ]
     },
     {
       "id": "REQ-A11Y-033",
@@ -388,36 +416,64 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 332,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-035.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/21-accessibility-i18n.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-035.json",
+        "docs/implementation/acceptance/REQ-A11Y-035.json"
+      ]
     },
     {
       "id": "REQ-A11Y-036",
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 333,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-036.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/21-accessibility-i18n.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-036.json",
+        "docs/implementation/acceptance/REQ-A11Y-036.json"
+      ]
     },
     {
       "id": "REQ-A11Y-037",
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 334,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-037.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/21-accessibility-i18n.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-037.json",
+        "docs/implementation/acceptance/REQ-A11Y-037.json"
+      ]
     },
     {
       "id": "REQ-A11Y-038",
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 335,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-038.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/21-accessibility-i18n.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-038.json",
+        "docs/implementation/acceptance/REQ-A11Y-038.json"
+      ]
     },
     {
       "id": "REQ-A11Y-039",
@@ -6617,9 +6673,16 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 81,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-005.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/14-keyboard.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-005.json",
+        "docs/implementation/acceptance/REQ-KBD-005.json"
+      ]
     },
     {
       "id": "REQ-KBD-006",
@@ -6678,18 +6741,32 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 117,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-009.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/14-keyboard.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-009.json",
+        "docs/implementation/acceptance/REQ-KBD-009.json"
+      ]
     },
     {
       "id": "REQ-KBD-010",
       "source": "docs/spec/14-keyboard.md",
       "line": 118,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-010.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/14-keyboard.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-010.json",
+        "docs/implementation/acceptance/REQ-KBD-010.json"
+      ]
     },
     {
       "id": "REQ-KBD-011",
@@ -6831,9 +6908,16 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 159,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-017.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/14-keyboard.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-017.json",
+        "docs/implementation/acceptance/REQ-KBD-017.json"
+      ]
     },
     {
       "id": "REQ-KBD-018",
@@ -7223,9 +7307,16 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 372,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-040.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/14-keyboard.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-040.json",
+        "docs/implementation/acceptance/REQ-KBD-040.json"
+      ]
     },
     {
       "id": "REQ-KBD-041",
@@ -7293,9 +7384,16 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 443,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-046.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/14-keyboard.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-046.json",
+        "docs/implementation/acceptance/REQ-KBD-046.json"
+      ]
     },
     {
       "id": "REQ-KBD-047",
@@ -7622,27 +7720,48 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 620,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-068.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/14-keyboard.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-068.json",
+        "docs/implementation/acceptance/REQ-KBD-068.json"
+      ]
     },
     {
       "id": "REQ-KBD-069",
       "source": "docs/spec/14-keyboard.md",
       "line": 621,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-069.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/14-keyboard.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-069.json",
+        "docs/implementation/acceptance/REQ-KBD-069.json"
+      ]
     },
     {
       "id": "REQ-KBD-070",
       "source": "docs/spec/14-keyboard.md",
       "line": 622,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-070.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/14-keyboard.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-070.json",
+        "docs/implementation/acceptance/REQ-KBD-070.json"
+      ]
     },
     {
       "id": "REQ-KBD-071",
@@ -22754,9 +22873,16 @@
       "source": "docs/spec/00-vision.md",
       "line": 191,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-UX-008.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/00-vision.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UX-008.json",
+        "docs/implementation/acceptance/REQ-UX-008.json"
+      ]
     },
     {
       "id": "REQ-UX-009",
@@ -22843,9 +22969,16 @@
       "source": "docs/spec/00-vision.md",
       "line": 203,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-UX-025.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/00-vision.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UX-025.json",
+        "docs/implementation/acceptance/REQ-UX-025.json"
+      ]
     },
     {
       "id": "REQ-UX-026",
@@ -25195,9 +25328,16 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1043,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-114.json",
+        "crates/hics-fm-qt/cpp/application.cpp; crates/hics-fm-qt/src/model.rs; qml/Hics/Files/Theme.qml; qml/Hics/Files/HicsFileManager.qml; qa/keyboard/acceptance.py",
+        "docs/spec verification: docs/spec/01-competitive-analysis.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-114.json",
+        "docs/implementation/acceptance/REQ-VIEW-114.json"
+      ]
     },
     {
       "id": "REQ-VIEW-201",

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-KBD-040",
+  "spec": "| REQ-KBD-040 | Для каждой `F`-клавиши MUST существовать альтернатива без `F`-клавиши. | MUST |",
+  "build": "7d498da50b5438552631611531471f6c6c200dd5 (integrated kbd-a11y-05; independent audit pass at /var/tmp/dpfm/kbd-a11y-audit-7d498da.txt; team verify /var/tmp/dpfm/evidence-7jkw69b8)",
+  "review": "Independent audit audit-kbd-a11y-05 re-read collected 7d498da and returned VERDICT pass for all 20 narrowed IDs; qa/keyboard/acceptance.py 97 PASS 0 FAIL/GAP; team verify 7d498da passed strict Clippy/workspace, build, 15 GUI cases reviewed, contrast/hierarchy/translations/motion and product audit. External residuals: physical keyboard/IME/DE layouts, AT-SPI/Orca daemon, high-contrast rendering, Hyprland portability, F10 semantic and unused core PasteAs table.",
+  "criteria": [
+    {
+      "condition": "Для каждой F-клавиши есть не-F альтернатива и действия доступны из палитры",
+      "expected": "F2/Ctrl+Alt+R, F4/Ctrl+Alt+T, F5/Ctrl+R, F6/Ctrl+Alt+PgDown, F7/Ctrl+Shift+N, F8/Delete, F9/F10/Ctrl+Alt+P, F11/Ctrl+Shift+U, F3/Ctrl+G",
+      "route": "qml/Hics/Files/HicsFileManager.qml; qml/Hics/Files/FileView.qml; qa/keyboard/acceptance.py",
+      "check": "python3 -B qa/keyboard/acceptance.py (REQ-KBD-040); TEAM verify FOCUS",
+      "observed": "PASS: все связанные F-клавиши имеют не-F вариант; реестр/палитра согласованы; 97 PASS",
+      "verdict": "PASS",
+      "probes": [
+        "script:keyboard",
+        "gui:FOCUS"
+      ]
+    }
+  ]
+}

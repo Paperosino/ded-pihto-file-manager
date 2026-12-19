@@ -58,3 +58,13 @@
 ## Аудит после collect должен начинаться новым ходом
 
 Симптом: аудитор читал базовое дерево и получал FAIL, а после collect его инструменты получали `lane changed`. Причина: collect во время живого аудита меняет tip; guard закрывает инструменты, а `ended` не записывается. Защита: дождаться завершения pre-collect аудита, затем collect, затем отправить точный SHA отдельным сообщением; не регистрировать отчёт до чистого нового прохождения. Проверено: audit-stream-wayland-04 дал VERDICT pass на 236aa0f. Предел: ручной шаг синхронизации остаётся в регламенте.
+
+
+## kbd-a11y (19 декабря 2026)
+
+- **Scaled Theme tokens:** `Theme.scaled(...)` меняет вид токенов для `scripts/visual/hierarchy.py`; обновлять lead-owned проверку до prepare волны, иначе verify падает до аудита. Проверка: `python3 -B scripts/visual/hierarchy.py` на кандидате.
+- **Compiled catalogs:** `.qm` — байтовый артефакт; если ui-исполнитель правит `.ts` с новыми строками, `.qm` должны входить в его file scope и генерироваться `lrelease` до submit. Проверка: `scripts/check-translations.py`.
+- **Focus restore callback:** восстановление фокуса в PlacesSidebar должно срабатывать только когда исчезла реально сфокусированная строка; широкий `Qt.callLater`/`hadFocus` на startup крадёт фокус у FileView и ломает BATCH/STORAGE/VIEWS. Проверка: `gui:BATCH`, `gui:STORAGE`, `gui:VIEWS`.
+- **Target-size probe vs product:** 44 px touch minimum должен быть у outer-контролов и read-only selectable TextArea; inner text-item ребёнок не измеряется отдельно. Не ослаблять проверку под product gap: увеличивать target. Проверка: `gui:MODALFOCUS`, `gui:FOCUS`, аудит.
+- **Arrow keys in text fields:** удаление перехвата стрелок по REQ-KBD-009 требует адаптировать GUI-пробы к Tab-навигации по результатам, а не возвращать перехват. Проверка: `qa/keyboard/acceptance.py` + `gui:PALETTE`, `SEARCH`.
+- **Acceptance venv/paths:** `script:wayland` запускает дочерний filename-paste smoke, требующий binary/output под `/var/tmp/dpfm`; запускать acceptance с `CARGO_TARGET_DIR=/var/tmp/dpfm/target-base`, иначе `filename paste smoke exit 2`. Проверка: `script:wayland` log.

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-A11Y-035",
+  "spec": "| REQ-A11Y-035 | Цели мыши MUST быть ≥ 24×24 px, касания — ≥ 44×44 px. | MUST |",
+  "build": "7d498da50b5438552631611531471f6c6c200dd5 (integrated kbd-a11y-05; independent audit pass at /var/tmp/dpfm/kbd-a11y-audit-7d498da.txt; team verify /var/tmp/dpfm/evidence-7jkw69b8)",
+  "review": "Independent audit audit-kbd-a11y-05 re-read collected 7d498da and returned VERDICT pass for all 20 narrowed IDs; qa/keyboard/acceptance.py 97 PASS 0 FAIL/GAP; team verify 7d498da passed strict Clippy/workspace, build, 15 GUI cases reviewed, contrast/hierarchy/translations/motion and product audit. External residuals: physical keyboard/IME/DE layouts, AT-SPI/Orca daemon, high-contrast rendering, Hyprland portability, F10 semantic and unused core PasteAs table.",
+  "criteria": [
+    {
+      "condition": "Цели мыши ≥24×24, касания ≥44×44; read-only TextArea тоже имеют touch-минимум",
+      "expected": "Theme mouseTargetSize/touchTargetSize; rows/toolbar/tree/ACL/toggles/filter targets и read-only TextArea ≥44; GUI-пробы проверяют outer focusable 44x44 и только inner text-item skip",
+      "route": "qml/Hics/Files/Theme.qml; qml/Hics/Files/ToolbarButton.qml; qml/Hics/Files/FolderTree.qml; qml/Hics/Files/PropertyField.qml; crates/hics-fm-qt/cpp/application.cpp; qa/keyboard/acceptance.py",
+      "check": "python3 -B qa/keyboard/acceptance.py (REQ-A11Y-035); TEAM verify FOCUS/MODALFOCUS",
+      "observed": "PASS: targets meet 24/44 minima; read-only TextArea 44; GUI scans enforce outer 44x44; 97 PASS",
+      "verdict": "PASS",
+      "probes": [
+        "script:keyboard",
+        "gui:FOCUS",
+        "gui:MODALFOCUS"
+      ]
+    }
+  ]
+}

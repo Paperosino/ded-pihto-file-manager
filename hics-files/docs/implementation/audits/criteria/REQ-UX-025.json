@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-UX-025",
+  "spec": "| REQ-UX-025 | Приложение MUST работать на **Wayland** (Hyprland 0.56.2+) и MUST NOT требовать X11; поддержка XWayland-клиентов — через композитор, не через наш код. | MUST |",
+  "build": "7d498da50b5438552631611531471f6c6c200dd5 (integrated kbd-a11y-05; independent audit pass at /var/tmp/dpfm/kbd-a11y-audit-7d498da.txt; team verify /var/tmp/dpfm/evidence-7jkw69b8)",
+  "review": "Independent audit audit-kbd-a11y-05 re-read collected 7d498da and returned VERDICT pass for all 20 narrowed IDs; qa/keyboard/acceptance.py 97 PASS 0 FAIL/GAP; team verify 7d498da passed strict Clippy/workspace, build, 15 GUI cases reviewed, contrast/hierarchy/translations/motion and product audit. External residuals: physical keyboard/IME/DE layouts, AT-SPI/Orca daemon, high-contrast rendering, Hyprland portability, F10 semantic and unused core PasteAs table.",
+  "criteria": [
+    {
+      "condition": "Приложение работает на Wayland (Hyprland 0.56.2+) и отклоняет X11",
+      "expected": "startup/application guard rejects xcb/X11 and no-Wayland; qa исполняет Hyprland --version >=0.56.2; wayland harness passed",
+      "route": "crates/hics-fm-app/src/main.rs; crates/hics-fm-qt/cpp/application.cpp; scripts/test-wayland.py; qa/keyboard/acceptance.py",
+      "check": "python3 -B qa/keyboard/acceptance.py (REQ-UX-025 hyprland-version); script:wayland",
+      "observed": "PASS: X11/no-session refused; Hyprland 0.57.2 >=0.56.2; wayland acceptance complete",
+      "verdict": "PASS",
+      "probes": [
+        "script:keyboard",
+        "script:wayland",
+        "gui:FOCUS"
+      ]
+    }
+  ]
+}

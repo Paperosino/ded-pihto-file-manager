@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-KBD-070",
+  "spec": "| REQ-KBD-070 | Все поля ввода в диалоге MUST быть достижимы с клавиатуры без мыши. | MUST |",
+  "build": "7d498da50b5438552631611531471f6c6c200dd5 (integrated kbd-a11y-05; independent audit pass at /var/tmp/dpfm/kbd-a11y-audit-7d498da.txt; team verify /var/tmp/dpfm/evidence-7jkw69b8)",
+  "review": "Independent audit audit-kbd-a11y-05 re-read collected 7d498da and returned VERDICT pass for all 20 narrowed IDs; qa/keyboard/acceptance.py 97 PASS 0 FAIL/GAP; team verify 7d498da passed strict Clippy/workspace, build, 15 GUI cases reviewed, contrast/hierarchy/translations/motion and product audit. External residuals: physical keyboard/IME/DE layouts, AT-SPI/Orca daemon, high-contrast rendering, Hyprland portability, F10 semantic and unused core PasteAs table.",
+  "criteria": [
+    {
+      "condition": "Все доступные поля ввода в диалогах достижимы клавиатурой",
+      "expected": "Поля используют TextField/TextInput/стандартные фокусируемые контролы; открытие диалога передаёт фокус видимому enabled-полю/Close",
+      "route": "qml/Hics/Files/*.qml; qa/keyboard/acceptance.py; crates/hics-fm-qt/cpp/application.cpp",
+      "check": "python3 -B qa/keyboard/acceptance.py (REQ-KBD-070); TEAM verify MODALFOCUS",
+      "observed": "PASS: editable fields reachable, no NoFocus fields, open focus chooses visible enabled field/Close; 97 PASS",
+      "verdict": "PASS",
+      "probes": [
+        "script:keyboard",
+        "gui:MODALFOCUS"
+      ]
+    }
+  ]
+}

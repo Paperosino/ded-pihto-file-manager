@@ -2,6 +2,16 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (kbd-a11y)
+
+Последний проверенный срез — `7d498da50b5438552631611531471f6c6c200dd5` (интеграция `kbd-a11y-05`; волны 01–05). Реестр: 1878 записей, 1183 `met`, 0 `partial`, 695 `unassessed` (63.0%). Журнал — [sessions/20261218T225052Z.md](sessions/20261218T225052Z.md).
+
+- Закрыт блок клавиатуры/доступности/строки состояния: `REQ-KBD-005/009/010/017/040/046/068/069/070`, `REQ-A11Y-015/017/030/032/035/036/037/038`, `REQ-UX-008/025`, `REQ-VIEW-114` — 20 `met`. Матрицы и протоколы в `audits/criteria/` и `acceptance/`; qa `qa/keyboard/acceptance.py` 97 PASS/0 FAIL; независимый аудит `audit-kbd-a11y-05` pass на `7d498da`; team verify `/var/tmp/dpfm/evidence-7jkw69b8`; acceptance `/var/tmp/dpfm/accept-kbd-block4` (4 кадра просмотрены).
+- Lead-тулинг: `scripts/visual/hierarchy.py` понимает `Theme.scaled(...)`; `scripts/check-contrast.py` + `test-dialog-visual.py` проверяют 74 роли/75 пар (dark/light, terminal, aliases); `scripts/acceptance.py` подключил `script:keyboard/accessible-rows/command-palette`.
+- Остаточные ограничения: физическая клавиатура/IME/DE-раскладки, AT-SPI/Orca, high-contrast рендер, переносимость Hyprland; F10 семантика и неиспользуемая core-таблица PasteAs; перенесённые 6 `unassessed`: `REQ-KBD-093`, `REQ-KBD-094`, `REQ-A11Y-001`, `REQ-A11Y-029`, `REQ-A11Y-033`, `REQ-A11Y-034`.
+
+Следующее безопасное действие — выбрать следующий крупный связный блок `unassessed` по `NEXT_WORK.md` или добить перенесённые шесть как отдельный узкий блок; начать новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026
 
 Последний проверенный срез — `236aa0f8a2ac88bb457a8e5aa01c92a3735f22d8` (волна `stream-wayland-04`). Реестр: 1878 записей, 1163 `met`, 0 `partial`, 715 `unassessed` (61.9%). Блок из 9 partial закрыт; журнал — [sessions/20261218T114245Z.md](sessions/20261218T114245Z.md).

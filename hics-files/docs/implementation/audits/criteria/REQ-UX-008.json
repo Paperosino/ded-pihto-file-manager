@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-UX-008",
+  "spec": "| REQ-UX-008 | Все пользовательские строки MUST быть локализуемы; ни одна строка MUST NOT быть захардкожена в QML без `qsTr`. | MUST |",
+  "build": "7d498da50b5438552631611531471f6c6c200dd5 (integrated kbd-a11y-05; independent audit pass at /var/tmp/dpfm/kbd-a11y-audit-7d498da.txt; team verify /var/tmp/dpfm/evidence-7jkw69b8)",
+  "review": "Independent audit audit-kbd-a11y-05 re-read collected 7d498da and returned VERDICT pass for all 20 narrowed IDs; qa/keyboard/acceptance.py 97 PASS 0 FAIL/GAP; team verify 7d498da passed strict Clippy/workspace, build, 15 GUI cases reviewed, contrast/hierarchy/translations/motion and product audit. External residuals: physical keyboard/IME/DE layouts, AT-SPI/Orca daemon, high-contrast rendering, Hyprland portability, F10 semantic and unused core PasteAs table.",
+  "criteria": [
+    {
+      "condition": "Видимые строки QML локализуются через qsTr/qsTranslate и присутствуют в каталогах en/ru",
+      "expected": "check-translations PASS; qa сканирует hardcoded labels; новые Accessibility/status строки в en/ru/ploc каталогах и .qm",
+      "route": "qml/Hics/Files/*.qml; i18n/hics-files_en.ts; i18n/hics-files_ru.ts; i18n/hics-files_*.qm; qa/keyboard/acceptance.py",
+      "check": "python3 -B scripts/check-translations.py; python3 -B qa/keyboard/acceptance.py (REQ-UX-008); TEAM verify FOCUS",
+      "observed": "PASS: 2 catalogs 2756 messages, no hardcoded visible labels, new strings translated; .qm present",
+      "verdict": "PASS",
+      "probes": [
+        "script:keyboard",
+        "gui:FOCUS"
+      ]
+    }
+  ]
+}

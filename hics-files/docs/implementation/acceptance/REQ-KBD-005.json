@@ -1,0 +1,141 @@
+{
+  "id": "REQ-KBD-005",
+  "schema": 2,
+  "sources": "88ebe4b0e3a36ee58087e188d736eba3c632939cb419cd6297bed2de8fd5f701",
+  "requirement": "02eaae7df7b34887c5f7e834395f732fb2a62de2c27c592846087d2eb5df63c1",
+  "matrix": "3d5dc8c5236b55af546c7e7ef2237c660fb0e921e945c4629cb1b44fa7a54dd5",
+  "spec": "f233686df580ac9e2a1b37e7476aaee6e7da36c1e031760e2c94919121049368",
+  "status": "PASS",
+  "mode": "development",
+  "base": "6e2ceb63cf8e45d1c5b4338f8bb1d75190dca185",
+  "binary": "a54df433b33c3b0c9e6d97fba1566a73f5a14e9c08b99e2c6621419a3084739f",
+  "cli": "c6b9ef0250ba9f56f3e52844daad01fc25626e70b181de2266bcd6e6dcea213c",
+  "environment": "e0f1dbbfe0afdd9a3dc4f8aab77f45d445e55e44f8ed7feb2c82a6b42d28b0ec",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0557ba0f9e4e483e5234cf3de2ee5fe881652179ec0d034b0cc0999fd251515f"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "0228d0d14a791e932c04e69b9fb6728efadf8b6bd7fdcebc1c3376d144e0e39c",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1ed2039cb4333eadee82811b542332acd202d97fb68d905c0bbbdd01554d388e",
+      "cacheKey": "7301ac92e8c5df7202cc94b5e3c388a8e40d6f681ee18e9b887656f934b28d45",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6ccb683c716ee8af63b7d0c7c97166929e011f0f571f1f22c0acea3f969cdde3",
+      "cacheKey": "b02d36fca69bf889d2c0710dd195fa46b63684e3066fc14a84cf5c9905868fbc",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c81d126fbdc3ff59c206b9b67989e698d4ca458a65c3665ab7c4a9f4dcf6f662",
+      "cacheKey": "f7e81cd33fd23bec507e25704bcc381c9d861e112723a6d91650ef6499366a0c",
+      "reused": false
+    },
+    "script:keyboard": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "563fb57d83996027ff5d7d877d25209aa9254e989533d7a88bb0b2eabc5e2859"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "97b10c971874932f1c89319e6e00977b4d5133103eb1cc39d953e3ecd737ea15",
+      "cacheKey": "061c4791f6e72fc57af8f11899653f4b3dc524e7d6d2adbab7688f3569402344",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "746b3064f8a966215213a9136f33bcc6e78ec76f3bc0dccac4fb39eb5cdf0bfc",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c06710d0b8c7d0a85977618b4891bae4f37ff81a1f1646c838e86d930797df8",
+      "cacheKey": "1ce7fdadbdb430cf267100c5de2cf068a97e7e0a8a01345e6b43acf4c6b37f6e",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1397a6e14e0a63d08b5841aa59da44dfc341cd5d6b8b1f375a3f7bb0315a7c26",
+      "cacheKey": "5dd45fb4ffa28986028bd71e804add0a4da560acc3fafbb1c67a3d8b6836983f",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4b751acea47afcad17a19a657f2a66bbd4ffd92f0067bbbda3c85a70777a14a2",
+      "cacheKey": "cb5379a925bb22cdcd2ba31704eaef1344282e2b48fc7100a43fc2a511907d01",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "38efda30efce01e033ef8ffa00ae2b6107306eb89b2ab020aa54fec3f0f47086"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8f6dd49c69f32c42fb6f688a4f74b37a4b836ddd332e89982f4a026b393b895b"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ecc750aeab5e1622b4e852dbcfe2d1d3b5b19cca862d1e0ac70dc5b8b3804b47"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "56587d484ab0b0e0ccf4b4edb1a43aa60c2514d782a0cb65e81004d59378a95b"
+    },
+    "pointer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "788f52e926963393b044a90da58e380eeafef4746dfee28966934b25ea30a9cd"
+    },
+    "revisions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5086a02a2bf799dfce659642fd8d91da804ac67903e51e84d4fa159bdc09d34f"
+    },
+    "normal": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e962244d6ca6aa634ba3eab5d5cb6f98f935b6156fa58c609447e67546a5a4eb"
+    },
+    "reduced": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3280ec7fdb0458dfd1df3335e117c6748be2de0a37e6e4567bf4e14a5c70ee49"
+    }
+  },
+  "frames": {
+    "FOCUS": {
+      "path": "FOCUS/frames/2844187-10.png",
+      "png": "af51ceb9686e8667a6340fa62907dcb2f53849d0177f3c7f31bdce02a73035ba",
+      "observation": "Main window shows Folder, File2.txt and File10.txt with Places sidebar and toolbar; status bar reports 0 of 3 selected, 0 B data size and 60.33 GB free."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2845169-5.png",
+      "png": "4d15d7a5299ca96277f53362f1666e581a9e1f9b1d9a43b31852531e8bec7b17",
+      "observation": "Icons view shows Folder, File2.txt and File10.txt with File2 selected; Places sidebar and status bar report 1 of 3 and 11 B data size, no overlap."
+    }
+  }
+}

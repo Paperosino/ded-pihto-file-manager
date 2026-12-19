@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-A11Y-036",
+  "spec": "| REQ-A11Y-036 | Мигание MUST NOT превышать 3 вспышек в секунду. | MUST NOT |",
+  "build": "7d498da50b5438552631611531471f6c6c200dd5 (integrated kbd-a11y-05; independent audit pass at /var/tmp/dpfm/kbd-a11y-audit-7d498da.txt; team verify /var/tmp/dpfm/evidence-7jkw69b8)",
+  "review": "Independent audit audit-kbd-a11y-05 re-read collected 7d498da and returned VERDICT pass for all 20 narrowed IDs; qa/keyboard/acceptance.py 97 PASS 0 FAIL/GAP; team verify 7d498da passed strict Clippy/workspace, build, 15 GUI cases reviewed, contrast/hierarchy/translations/motion and product audit. External residuals: physical keyboard/IME/DE layouts, AT-SPI/Orca daemon, high-contrast rendering, Hyprland portability, F10 semantic and unused core PasteAs table.",
+  "criteria": [
+    {
+      "condition": "Нет мигания >3 Гц; бесконечная анимация останавливается при reduced motion",
+      "expected": "Единственная бесконечная анимация — вращение 1 Гц, отключается Motion.reduced; статический анализ отвергает быстрые opacity/visibility циклы",
+      "route": "qml/Hics/Files/FolderTree.qml; qml/Hics/Files/Motion.qml; qa/keyboard/acceptance.py; scripts/check-motion.py",
+      "check": "python3 -B qa/keyboard/acceptance.py (REQ-A11Y-036); python3 -B scripts/check-motion.py; TEAM verify FOCUS",
+      "observed": "PASS: 1Hz rotation only, reduced-motion stop, no flash/blink loops; motion check PASS",
+      "verdict": "PASS",
+      "probes": [
+        "motion",
+        "script:keyboard",
+        "gui:FOCUS"
+      ]
+    }
+  ]
+}

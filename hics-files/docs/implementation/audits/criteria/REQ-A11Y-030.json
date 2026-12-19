@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-A11Y-030",
+  "spec": "| REQ-A11Y-030 | Смысл MUST NOT передаваться только цветом: теги, статусы, ошибки обязаны иметь текст или форму. | MUST NOT |",
+  "build": "7d498da50b5438552631611531471f6c6c200dd5 (integrated kbd-a11y-05; independent audit pass at /var/tmp/dpfm/kbd-a11y-audit-7d498da.txt; team verify /var/tmp/dpfm/evidence-7jkw69b8)",
+  "review": "Independent audit audit-kbd-a11y-05 re-read collected 7d498da and returned VERDICT pass for all 20 narrowed IDs; qa/keyboard/acceptance.py 97 PASS 0 FAIL/GAP; team verify 7d498da passed strict Clippy/workspace, build, 15 GUI cases reviewed, contrast/hierarchy/translations/motion and product audit. External residuals: physical keyboard/IME/DE layouts, AT-SPI/Orca daemon, high-contrast rendering, Hyprland portability, F10 semantic and unused core PasteAs table.",
+  "criteria": [
+    {
+      "condition": "Выделение, обрезка (cut), статусы и ошибки различаются не только цветом",
+      "expected": "SelectionMark в четырёх режимах; cut badge с текстом; ошибки/статусы имеют текст и AlertMessage",
+      "route": "qml/Hics/Files/SelectionMark.qml; qml/Hics/Files/FileDelegate.qml; qml/Hics/Files/FolderTree.qml; qml/Hics/Files/BatchUndoBar.qml; qa/keyboard/acceptance.py",
+      "check": "python3 -B qa/keyboard/acceptance.py (REQ-A11Y-030); TEAM verify FOCUS",
+      "observed": "PASS: shape mark, text badges, text/alert status; 97 PASS",
+      "verdict": "PASS",
+      "probes": [
+        "script:keyboard",
+        "gui:FOCUS"
+      ]
+    }
+  ]
+}
