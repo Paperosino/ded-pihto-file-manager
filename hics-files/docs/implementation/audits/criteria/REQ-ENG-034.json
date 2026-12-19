@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-034",
+  "spec": "| REQ-ENG-034 | Относительные пути, разрешаемые от CWD, MUST NOT использоваться в ядре (кроме CLI, где CWD — часть контракта). | MUST NOT | [ARCH-SKELETON](ARCH-SKELETON.md) §I, гонки с `chdir` | `clippy::disallowed_methods` на `Path::new`/`fs::*` со строкой без `/` |",
+  "build": "483252d4f6c8dc155c9b74a24445fdd257239777 (integrated governance-13; independent audit pass /var/tmp/dpfm/eng034-audit-483252d.txt; team verify /var/tmp/dpfm/evidence-w9ebpapc)",
+  "review": "Independent audit audit-governance-13 pass for REQ-ENG-034; absolute path guards and qa negative controls confirmed. Residual: static oracle only, clippy.toml only checks current_dir (qa covers literals), HICS_SMB_PYTHON not in generic env inventory, some non-Rust/C++ code outside oracle.",
+  "criteria": [
+    {
+      "condition": "Относительные пути, разрешаемые от CWD, не используются в ядре (кроме CLI)",
+      "expected": "no env::current_dir/set_current_dir or relative Path/fs literals in non-CLI production; all HOME/XDG/GLib user dirs absolute-guarded; CacheDir/palette/remember_key reject relative; qa negative controls; CLI exception",
+      "route": "crates/hics-fm-search/src/lib.rs; crates/hics-fm-backend-local/src/trash/location.rs; crates/hics-fm-core/src/{thumbnail_io,mime}.rs; crates/hics-fm-storage/src/{places,routes,lib,native/auth,native/jump,native/tls/profile,native/transfer}.rs; crates/hics-fm-qt/src/{gvfs,preview,model/navigation}.rs; crates/hics-fm-qt/cpp/palette.cpp; clippy.toml; qa/governance/acceptance.py",
+      "check": "python3 -B qa/governance/acceptance.py; TEAM verify 483252d",
+      "observed": "PASS: qa/governance 14 PASS 0 FAIL/GAP; CacheDir rejects relative base; palette has no relative homePath fallback; remember_key guards absolute host path; search/storage/trash/qt/app env and GLib user dirs absolute; clippy disallowed_methods denies current_dir; negative controls included",
+      "verdict": "PASS",
+      "probes": [
+        "script:governance"
+      ]
+    }
+  ]
+}

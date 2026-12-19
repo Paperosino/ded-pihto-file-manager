@@ -50,4 +50,4 @@
 
 ## 4. Governance leftovers (19 декабря 2026)
 
-`REQ-API-010` — static OnceLock<Handle> runtime в qt; `REQ-API-014` — string errors и Box<dyn Error> в public API storage/search/test_support; `REQ-ENG-034` — relative HOME/XDG в search/trash/storage (CacheDir/mime/trash уже исправлены).
+`REQ-API-010` — static OnceLock<Handle> runtime в qt; `REQ-API-014` — string errors и Box<dyn Error> в public API storage/search/test_support;

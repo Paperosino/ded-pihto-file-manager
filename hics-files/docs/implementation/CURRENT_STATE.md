@@ -2,6 +2,15 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (governance-paths)
+
+Последний проверенный срез — `483252d4f6c8dc155c9b74a24445fdd257239777` (интеграция `governance-13`). Реестр: 1878 записей, 1197 `met`, 0 `partial`, 681 `unassessed` (63.7%). Журнал — [sessions/20261219T090023Z.md](sessions/20261219T090023Z.md).
+
+- Принят `REQ-ENG-034`: ядро не использует CWD-относительные пути; HOME/XDG/GLib-каталоги, CacheDir, trash, palette, SSH_AUTH_SOCK, smoke-output защищены; `qa/governance` 14 PASS; аудит pass (`audit-governance-13`, `483252d`); verify `/var/tmp/dpfm/evidence-w9ebpapc`; acceptance `/var/tmp/dpfm/accept-eng034`.
+- Остаются unassessed: API-010 (static OnceLock runtime), API-014 (public string/Box errors), THM-151 (shared TMS admission, zero-byte TTL, fail-scan errors), SEL block (20 ID), и др.
+
+Следующее безопасное действие — следующий связный блок или адресная работа; новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (governance)
 
 Последний проверенный срез — `09c471e71ffc8385753fc70aeb97a1a72ee2c18d` (интеграция `governance-08`). Реестр: 1878 записей, 1196 `met`, 0 `partial`, 682 `unassessed` (63.7%). Журнал — [sessions/20261219T071154Z.md](sessions/20261219T071154Z.md).
