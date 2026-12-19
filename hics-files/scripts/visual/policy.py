@@ -76,7 +76,9 @@ def decide(suite, candidate, out, *, selected=None, errors=(), differences=(),
     blockers = list(errors)
     if signed:
         mismatches = evaluate(library, candidate, out/"against-approved")
-    changes = sorted(set(differences) | set(mismatches))
+    # REQ-TEST-132: cached build history is informational only and must not
+    # change the correctness verdict or review targets between cold/warm runs.
+    changes = sorted(set(mismatches))
     if selected == "release" and scopes:
         if not signed:
             blockers.append(f"{suite}: signed references and external reviewer trust required")

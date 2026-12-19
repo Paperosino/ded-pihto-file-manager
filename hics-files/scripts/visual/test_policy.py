@@ -99,6 +99,14 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(first_note["fingerprint"], warm_note["fingerprint"])
         self.assertEqual(first_note["targets"], warm_note["targets"])
 
+    def test_signed_cold_warm_cache_independent(self):
+        self.sign()
+        cold = self.check_case("review", previous=None)
+        warm = self.check_case("review", previous="commit", differences=["ACL/one.png"])
+        self.assertEqual((cold["status"],cold["review"],cold["targets"],cold["changes"]),
+                         (warm["status"],warm["review"],warm["targets"],warm["changes"]))
+        self.assertEqual(cold["changes"], [])
+
     def test_release_scope(self):
         for invalid in ("","bad","components/../","product-en/"):
             os.environ["HICS_VISUAL_STABLE"]=invalid
