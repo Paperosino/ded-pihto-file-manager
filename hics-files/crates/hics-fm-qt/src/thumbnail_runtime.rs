@@ -339,7 +339,7 @@ fn prepare_at(
                 );
             }
             if let Some(cache) = &shared {
-                cache_result("shared/fail", cache.record_failure(uri, &meta, &unix_seconds));
+                cache_result("shared/fail", cache.record_failure(&meta.uri, &meta, &unix_seconds));
             }
         }
         return Ok(PreparedReply { prepared, isolation: isolation.to_owned() });
