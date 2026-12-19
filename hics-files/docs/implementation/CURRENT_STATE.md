@@ -2,6 +2,14 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (sec-004)
+
+Последний проверенный срез — `274376267673b0fcb61405ced5374ca8b4f90359` (интеграция `sec-004-02`). Реестр: 1878 записей, 1208 `met`, 0 `partial`, 670 `unassessed` (64.3%). Журнал — [sessions/20261219T182217Z.md](sessions/20261219T182217Z.md).
+
+- Принят `REQ-SEC-004`: Landlock ABI≥6 обязателен, no path grants, no_new_privs, restrict_self, fail-closed; `qa/sec-004` 21 PASS; аудит pass (`audit-sec-004-02`, `2743762`); verify `/var/tmp/dpfm/evidence-prafucvt`; acceptance `/var/tmp/dpfm/accept-sec004`.
+
+Следующее безопасное действие — следующий связный блок или адресная работа; новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (sec-003)
 
 Последний проверенный срез — `fd383807db344b453755efa3dbe427412804205b` (интеграция `sec-003-01`). Реестр: 1878 записей, 1207 `met`, 0 `partial`, 671 `unassessed` (64.2%). Журнал — [sessions/20261219T175950Z.md](sessions/20261219T175950Z.md).

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-004",
+  "spec": "| REQ-SEC-004 | MUST применяться `landlock` для ограничения доступа к ФС только переданным файлам. На минимальном ядре 6.18 доступен ABI ≥ 6, поэтому `landlock` — **обязательный**, а не опциональный уровень. | MUST |",
+  "build": "274376267673b0fcb61405ced5374ca8b4f90359 (integrated sec-004-02; independent audit pass /var/tmp/dpfm/sec004-audit-2743762.txt; team verify /var/tmp/dpfm/evidence-prafucvt)",
+  "review": "Independent audit audit-sec-004-02 pass for REQ-SEC-004; landlock ABI>=6 mandatory fail-closed, no path grants, fd-only input, qa 21 PASS. Residual: static oracle, conditional Rust assertion, single read probe, bwrap limitation, already-open descriptors.",
+  "criteria": [
+    {
+      "condition": "Landlock ограничивает доступ изолированного helper к ФС переданными файлами; ABI≥6 обязателен",
+      "expected": "ruleset all FS rights + ABI-gated, нет path grants, no_new_privs, restrict_self, ABI>=6, fail-closed при отказе, close_range ambient fds, self-test после landlock до seccomp, fd-only вход",
+      "route": "crates/hics-fm-qt/cpp/preview_decode.cpp; crates/hics-fm-qt/src/preview.rs; qa/sec-004/acceptance.py",
+      "check": "python3 -B qa/sec-004/acceptance.py; TEAM verify 2743762",
+      "observed": "PASS: sec-004 21 PASS 0 FAIL/GAP; ruleset/fail-closed/ABI/self-test/negative controls",
+      "verdict": "PASS",
+      "probes": [
+        "script:sec-004"
+      ]
+    }
+  ]
+}
