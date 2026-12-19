@@ -44,6 +44,9 @@ struct Store {
     _lock: fs::File,
 }
 fn private(path: &Path) -> Result<()> {
+    if !path.is_absolute() {
+        return Err("profile");
+    }
     fs::DirBuilder::new().recursive(true).mode(0o700).create(path).map_err(|_| "profile")?;
     let meta = fs::symlink_metadata(path).map_err(|_| "profile")?;
     if !meta.is_dir() || meta.uid() != rustix::process::geteuid().as_raw() {
@@ -277,16 +280,19 @@ impl Store {
     }
 }
 pub(super) fn action(action: &str, input: &str) -> Result<Value> {
-    if action == "places"
-        && !gio::glib::user_config_dir().join("hics-files/connections.toml").exists()
-    {
+    let config = gio::glib::user_config_dir();
+    if !config.is_absolute() {
+        return Ok(json!({"places":[]}));
+    }
+    if action == "places" && !config.join("hics-files/connections.toml").exists() {
         return Ok(json!({"places":[]}));
     }
     Store::user()?.action(action, input)
 }
 /// Store the most recent directory metadata of a previously saved account.
 pub(super) fn record(address: &str, user: &str, path: &str, listing: &Value) -> Result<()> {
-    if !gio::glib::user_config_dir().join("hics-files/connections.toml").exists() {
+    let config = gio::glib::user_config_dir();
+    if !config.is_absolute() || !config.join("hics-files/connections.toml").exists() {
         return Ok(());
     }
     let store = Store::user()?;

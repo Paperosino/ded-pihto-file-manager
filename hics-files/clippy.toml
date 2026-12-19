@@ -1,0 +1,4 @@
+# REQ-ENG-034: core libraries must not resolve paths from the process CWD.
+disallowed-methods = [
+  { path = "std::env::current_dir", reason = "REQ-ENG-034: only CLI may resolve relative paths from CWD" },
+]

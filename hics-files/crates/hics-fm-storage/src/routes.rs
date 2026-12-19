@@ -59,7 +59,11 @@ pub(super) async fn smb_available() -> bool {
     matches!(tokio::time::timeout(std::time::Duration::from_millis(750), probe).await, Ok(Ok(true)))
 }
 pub(super) fn load(smb: bool) -> Value {
-    let path = gio::glib::user_config_dir().join("hics-files/network.toml");
+    let base = gio::glib::user_config_dir();
+    if !base.is_absolute() {
+        return choose("[", smb, cfg!(feature = "native-sftp"));
+    }
+    let path = base.join("hics-files/network.toml");
     let bytes = crate::places::bytes(&path, 16384);
     let text = match &bytes {
         Ok(None) => "",
@@ -127,7 +131,11 @@ impl Windows {
 
 #[cfg(feature = "native-sftp")]
 pub(crate) fn windows() -> Windows {
-    let path = gio::glib::user_config_dir().join("hics-files/network.toml");
+    let base = gio::glib::user_config_dir();
+    if !base.is_absolute() {
+        return Windows::default();
+    }
+    let path = base.join("hics-files/network.toml");
     crate::places::bytes(&path, 16384)
         .ok()
         .flatten()

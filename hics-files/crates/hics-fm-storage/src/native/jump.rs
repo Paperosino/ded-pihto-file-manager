@@ -65,7 +65,11 @@ fn parse(text: &str, target: &Url, user: &str) -> Result<Vec<Hop>> {
     Ok(chosen.unwrap_or_default())
 }
 pub(super) fn load(url: &Url, user: &str) -> Result<Vec<Hop>> {
-    let path = gio::glib::user_config_dir().join("hics-files/sftp-jumps.toml");
+    let base = gio::glib::user_config_dir();
+    if !base.is_absolute() {
+        return Ok(Vec::new());
+    }
+    let path = base.join("hics-files/sftp-jumps.toml");
     let Some(bytes) = crate::places::bytes(&path, 16384)? else { return Ok(Vec::new()) };
     parse(std::str::from_utf8(&bytes).map_err(|_| "profile")?, url, user)
 }

@@ -85,6 +85,9 @@ pub(super) fn known_keys(host: &str, port: u16) -> Result<Vec<keys::PublicKey>> 
         return Err("invalid");
     }
     let local = app_hosts();
+    if !local.is_absolute() {
+        return Err("hostKey");
+    }
     let home = std::path::PathBuf::from(std::env::var_os("HOME").ok_or("hostKey")?);
     if !home.is_absolute() {
         return Err("hostKey");

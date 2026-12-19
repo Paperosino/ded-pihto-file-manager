@@ -64,7 +64,11 @@ fn private(path: &Path) -> Result<Zeroizing<Vec<u8>>> {
     Ok(bytes)
 }
 fn select(url: &super::super::Url) -> Result<Profile> {
-    let path = gio::glib::user_config_dir().join("hics-files/tls.toml");
+    let base = gio::glib::user_config_dir();
+    if !base.is_absolute() {
+        return Ok(Profile::default());
+    }
+    let path = base.join("hics-files/tls.toml");
     let Some(bytes) = crate::places::bytes(&path, 65536).map_err(|_| "tlsProfile")? else {
         return Ok(Profile::default());
     };

@@ -87,7 +87,11 @@ fn network_error(error: &glib::Error) -> &'static str {
 /// DAV(S) may be a GOA cloud account, so avoid enumerating those folders too.
 pub fn cloud_mount(path: &[u8]) -> bool {
     use std::os::unix::ffi::OsStrExt;
-    let root = glib::user_runtime_dir().join("gvfs");
+    let base = glib::user_runtime_dir();
+    if !base.is_absolute() {
+        return false;
+    }
+    let root = base.join("gvfs");
     cloud_under(std::path::Path::new(std::ffi::OsStr::from_bytes(path)), &root)
 }
 
