@@ -2,6 +2,14 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (naming)
+
+Последний проверенный срез — `fcbd96dca2fa5fea84881e431e179f42ec1f3708` (интеграция `naming-04`). Реестр: 1878 записей, 1199 `met`, 0 `partial`, 679 `unassessed` (63.8%). Журнал — [sessions/20261219T111003Z.md](sessions/20261219T111003Z.md).
+
+- Принят `REQ-ENG-044`: аббревиатуры в именах как слова; `mimetype`→`mime_type`; `qa/naming` 9 PASS с negative controls; аудит pass (`audit-naming-04`, `fcbd96d`); verify `/var/tmp/dpfm/evidence-plmmqovu`; acceptance `/var/tmp/dpfm/accept-eng044`.
+
+Следующее безопасное действие — следующий связный блок или адресная работа; новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (packaging-guard)
 
 Последний проверенный срез — `47724f0a6fa0c944ffead4900c992509a5700ba2` (интеграция `governance-14`). Реестр: 1878 записей, 1198 `met`, 0 `partial`, 680 `unassessed` (63.8%). Журнал — [sessions/20261219T093211Z.md](sessions/20261219T093211Z.md).

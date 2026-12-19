@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-044",
+  "spec": "| REQ-ENG-044 | Аббревиатуры в именах MUST писаться как слова: `uri`, `http`, `mime`, `dir_id`; `URI`/`MIME` в `UpperCamelCase` — `Uri`, `Mime`. | MUST | поиск по коду и совместимость с [ARCH-SKELETON](ARCH-SKELETON.md) | ревью |",
+  "build": "fcbd96dca2fa5fea84881e431e179f42ec1f3708 (integrated naming-04; independent audit pass /var/tmp/dpfm/eng044-audit-fcbd96d.txt; team verify /var/tmp/dpfm/evidence-plmmqovu)",
+  "review": "Independent audit audit-naming-04 pass for REQ-ENG-044; repo-wide naming checker with fused lowercase/id, constants/external exceptions and negative controls; mimetype renamed mime_type. Residual dictionary heuristic and static-only oracle.",
+  "criteria": [
+    {
+      "condition": "Аббревиатуры в именах пишутся как слова: uri/http/mime/dir_id; Uri/Mime в UpperCamelCase",
+      "expected": "repo identifiers use separated words; fused lowercase prefix/middle/plural and lowercase id rejected; uppercase acronyms titlecase; SCREAMING only constants/valid env/external; repo-wide scan",
+      "route": "qa/naming/acceptance.py; crates/hics-fm-core/src/thumbnails.rs; crates/hics-fm-qt/src/thumbnail_runtime.rs; scripts/acceptance.py",
+      "check": "python3 -B qa/naming/acceptance.py; TEAM verify fcbd96d",
+      "observed": "PASS: naming 9 PASS 0 FAIL/GAP; mimetype renamed mime_type; fused FILEID/ENTRYURI/DIRID/entryuri/filemime/geturl/mimetype/uripath/geturls/dirid/fileid rejected; negative controls",
+      "verdict": "PASS",
+      "probes": [
+        "script:naming"
+      ]
+    }
+  ]
+}
