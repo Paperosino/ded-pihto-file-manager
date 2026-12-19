@@ -46,6 +46,10 @@ pub(super) fn ssh_preferences() -> russh::Preferred {
 #[cfg(feature = "native-sftp")]
 pub(super) async fn agent(handle: &mut client::Handle<KnownHost>, user: &str) -> Result<()> {
     use keys::agent::{AgentIdentity, client::AgentClient};
+    let socket = std::env::var_os("SSH_AUTH_SOCK").ok_or("agent")?;
+    if !std::path::Path::new(&socket).is_absolute() {
+        return Err("agent");
+    }
     let mut agent = AgentClient::connect_env().await.map_err(|_| "agent")?;
     let identities = agent.request_identities().await.map_err(|_| "agent")?;
     for identity in identities {

@@ -145,6 +145,9 @@ fn run_gui(runtime: &tokio::runtime::Runtime) -> Result<i32, Box<dyn Error>> {
 
         status = if std::env::args().any(|arg| arg == "--smoke-test") {
             let output = std::env::var("HICS_FM_SMOKE_OUTPUT")?;
+            if !std::path::Path::new(&output).is_absolute() {
+                return Err("smoke output must be absolute".into());
+            }
             let expected = std::env::var("HICS_FM_EXPECTED_ROWS")?.parse::<i32>()?;
             hics_fm_qt::smoke(pinned, &QString::from(&output), expected)
         } else {
