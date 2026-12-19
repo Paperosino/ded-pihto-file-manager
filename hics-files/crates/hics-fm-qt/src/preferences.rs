@@ -824,6 +824,35 @@ fn preserve_unknown(old: &DocumentMut, repaired: &mut DocumentMut) {
             repaired[section][key] = item.clone();
         }
     }
+    for (section, key, known) in
+        [("ops", "copy", &["reflink"][..]), ("search", "index", &["enabled"][..])]
+    {
+        let Some(table) = old
+            .get(section)
+            .and_then(|item| item.get(key))
+            .and_then(toml_edit::Item::as_table_like)
+        else {
+            continue;
+        };
+        for (name, item) in table.iter() {
+            if known.contains(&name) {
+                continue;
+            }
+            repaired[section][key][name] = item.clone();
+        }
+    }
+    // kbd.disabled and kbd.bindings are maps keyed by action names; action keys
+    // evolve across releases, so retain every existing entry on repair.
+    if let Some(kbd) = old.get("kbd").and_then(toml_edit::Item::as_table_like) {
+        for map in ["disabled", "bindings"] {
+            let Some(table) = kbd.get(map).and_then(toml_edit::Item::as_table_like) else {
+                continue;
+            };
+            for (name, item) in table.iter() {
+                repaired["kbd"][map][name] = item.clone();
+            }
+        }
+    }
 }
 
 fn save_setting(path: &Path, change: Change) -> Result<Policies, Failure> {
@@ -1046,7 +1075,7 @@ mod tests {
     fn invalid_config_repair_preserves_unknown_keys() -> TestResult {
         let temp = tempfile::tempdir()?;
         let path = temp.path().join("config.toml");
-        let original = "version=1\n[future]\noption='untouched'\n[view]\nsize_units='invalid'\nfuture_nested=7\n";
+        let original = "version=1\n[future]\noption='untouched'\n[view]\nsize_units='invalid'\nfuture_nested=7\n[kbd.bindings]\n\"future.action\"=[\"Ctrl+Shift+F\"]\n[ops.copy]\nfuture_copy=1\n[search.index]\nfuture_index=2\n";
         std::fs::write(&path, original)?;
         save(&path, true).map_err(|error| format!("{error:?}"))?;
         let text = std::fs::read_to_string(&path)?;
@@ -1060,6 +1089,21 @@ mod tests {
             document["view"]["future_nested"].as_integer(),
             Some(7),
             "repair must preserve unknown keys inside known tables: {text}"
+        );
+        assert_eq!(
+            document["kbd"]["bindings"]["future.action"][0].as_str(),
+            Some("Ctrl+Shift+F"),
+            "repair must preserve unknown action bindings: {text}"
+        );
+        assert_eq!(
+            document["ops"]["copy"]["future_copy"].as_integer(),
+            Some(1),
+            "repair must preserve unknown keys under ops.copy: {text}"
+        );
+        assert_eq!(
+            document["search"]["index"]["future_index"].as_integer(),
+            Some(2),
+            "repair must preserve unknown keys under search.index: {text}"
         );
         assert_eq!(
             document["view"]["single_click_open"].as_bool(),
