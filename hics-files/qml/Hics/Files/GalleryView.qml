@@ -337,7 +337,9 @@ FocusScope {
                     anchors.fill: parent
                     visible: !preview.busy && preview.kind === "text"
                     clip: true
-                    TextArea { objectName: "galleryText"; text: preview.text; readOnly: true; selectByMouse: true; implicitHeight: Math.max(Theme.touchTargetSize, contentHeight + topPadding + bottomPadding); wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText; color: Theme.mOnSurface; font.family: Theme.fontFamily; selectionColor: Theme.primaryContainer; selectedTextColor: Theme.mOnPrimaryContainer; Accessible.name: qsTr("File text preview"); background: Rectangle { color: "transparent"; radius: Theme.radiusSmall; border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0; border.color: Theme.focusRingColor } }
+                    TextArea { objectName: "galleryText"; text: preview.text; readOnly: true; selectByMouse: true; implicitHeight: Math.min(
+                        Math.max(Theme.touchTargetSize, contentHeight + topPadding + bottomPadding),
+                        Math.max(Theme.touchTargetSize, 40 * font.pixelSize * 1.5 + topPadding + bottomPadding)); wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText; color: Theme.mOnSurface; font.family: Theme.fontFamily; selectionColor: Theme.primaryContainer; selectedTextColor: Theme.mOnPrimaryContainer; Accessible.name: qsTr("File text preview"); background: Rectangle { color: "transparent"; radius: Theme.radiusSmall; border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0; border.color: Theme.focusRingColor } }
                 }
                 ColumnLayout {
                     anchors.centerIn: parent

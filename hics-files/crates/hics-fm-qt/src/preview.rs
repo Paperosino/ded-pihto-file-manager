@@ -720,8 +720,9 @@ mod tests {
             let (_, payload) = isolation_header(&output)?;
             let text =
                 payload.strip_prefix(b"T1\n").ok_or("large text preview was not truncated")?;
-            let lines = text.iter().filter(|&&byte| byte == b'\n').count();
-            assert_eq!(lines, 40, "large text preview must render at most 40 lines");
+            assert!(!text.ends_with(b"\n"), "truncated preview must not end with an empty line");
+            let lines = text.iter().filter(|&&byte| byte == b'\n').count() + 1;
+            assert!(lines <= 40, "large text preview must render at most 40 lines, got {lines}");
         }
         assert!(
             best <= Duration::from_millis(200),

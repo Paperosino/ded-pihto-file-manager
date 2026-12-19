@@ -194,25 +194,25 @@ int text(QFile& input, qint64 size) {
     // Render at most 40 displayed lines and force-wrap very long lines at 200
     // characters, so one minified line cannot become hundreds of rows.
     QString rendered;
-    int rendered_lines = 0;
+    int rendered_lines = 1;
     int column = 0;
     bool cut = false;
     for (auto c : decoded) {
         if (c == '\n') {
+            if (rendered_lines >= maxLines) { cut = true; break; }
             rendered += '\n';
             ++rendered_lines;
             column = 0;
         } else {
             if (column >= 200) {
+                if (rendered_lines >= maxLines) { cut = true; break; }
                 rendered += '\n';
                 ++rendered_lines;
                 column = 0;
-                if (rendered_lines >= maxLines) { cut = true; break; }
             }
             rendered += c;
             ++column;
         }
-        if (rendered_lines >= maxLines) { cut = true; break; }
     }
     truncated = truncated || cut;
     return writeAll(QByteArray(truncated ? "T1\n" : "T0\n") + rendered.toUtf8()) ? 0 : 121;
