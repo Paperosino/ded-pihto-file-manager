@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-THM-151",
+  "spec": "| REQ-THM-151 | Кэш миниатюр — строго по thumbnail-spec 0.8.0: каталоги, PNG, `Thumb::URI`, `Thumb::MTime`, `Thumb::Size`, fail-файлы | MUST | F-04 | `find ~/.cache/thumbnails -name '*.png'` + проверка атрибутов |",
+  "build": "0245352c96593921066fd0f0f3b69bc3509f3c9a (integrated thumbnail-final-02; independent audit pass /var/tmp/dpfm/thm151-audit-0245352.txt; team verify /var/tmp/dpfm/evidence-su3vvf8r)",
+  "review": "Independent audit audit-thumbnail-final-02 pass for REQ-THM-151; TMS 0.8.0 cache, shared admission independence, fail TTL and scan error handling confirmed. Residual: static oracle, no-clobber stale shared, fail key URI+MTime, fail-root open errors tolerated, public record_failure size None edge.",
+  "criteria": [
+    {
+      "condition": "Кэш миниатюр строго по thumbnail-spec 0.8.0: каталоги, PNG, Thumb::URI/MTime/Size, fail-файлы",
+      "expected": "XDG/class dirs, 0700/0600, MD5 names, 8-bit sRGB PNG metadata, optional foreign Size, atomic no-follow, shared TMS independent of private admission, fail namespace/TTL/prune/zero-byte TTL, no shared lock",
+      "route": "crates/hics-fm-core/src/{thumbnails,thumbnail_runtime,thumbnail_io,md5}.rs; crates/hics-fm-qt/src/thumbnail_runtime.rs; cache acceptance probe",
+      "check": "python3 -B cache acceptance probe; TEAM verify 0245352",
+      "observed": "PASS: cache-ui 9 PASS 0 FAIL/GAP; TMS dirs/modes/metadata/fail/TTL/prune/shared independence/no lock/default false confirmed; core 45, qt 13 thumbnail tests passed",
+      "verdict": "PASS",
+      "probes": [
+        "script:cache-ui"
+      ]
+    }
+  ]
+}

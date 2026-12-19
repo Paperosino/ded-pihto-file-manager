@@ -2,6 +2,14 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (thumbnail-cache)
+
+Последний проверенный срез — `0245352c96593921066fd0f0f3b69bc3509f3c9a` (интеграция `thumbnail-final-02`). Реестр: 1878 записей, 1200 `met`, 0 `partial`, 678 `unassessed` (63.9%). Журнал — [sessions/20261219T115244Z.md](sessions/20261219T115244Z.md).
+
+- Принят `REQ-THM-151`: TMS-кэш 0.8.0 (каталоги/PNG/Thumb-поля/fail-файлы), shared TMS независим от private admission, fail TTL/prune/scan errors, optional Size, 4MiB cap; `qa/cache-ui` 9 PASS; аудит pass (`audit-thumbnail-final-02`, `0245352`); verify `/var/tmp/dpfm/evidence-su3vvf8r`; acceptance `/var/tmp/dpfm/accept-thm151`.
+
+Следующее безопасное действие — следующий связный блок или адресная работа; новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (naming)
 
 Последний проверенный срез — `fcbd96dca2fa5fea84881e431e179f42ec1f3708` (интеграция `naming-04`). Реестр: 1878 записей, 1199 `met`, 0 `partial`, 679 `unassessed` (63.8%). Журнал — [sessions/20261219T111003Z.md](sessions/20261219T111003Z.md).
