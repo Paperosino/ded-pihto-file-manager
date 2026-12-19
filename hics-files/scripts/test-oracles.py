@@ -30,7 +30,7 @@ class Oracles(unittest.TestCase):
         self.assertEqual(net.hits(trace),["sendmmsg","sendto","write"])
 
     def test_zero_exit_cannot_replace_observations(self):
-        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","naming","test-independence","space-preflight","thumbnail-isolation","thumbnail-fail","thumbnail-concurrency","thumbnail-budget","text-preview","block-on","qml-registry","qml-single","symlink-fail","unknown"):
+        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","naming","test-independence","space-preflight","thumbnail-isolation","thumbnail-fail","thumbnail-concurrency","thumbnail-budget","text-preview","block-on","qml-registry","qml-single","symlink-fail","config-preserve","unknown"):
             with self.subTest(stage=stage),self.assertRaises(ValueError):
                 cli.audit_script("script:"+stage,"PASS")
         lines=["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX"]+[
@@ -203,6 +203,12 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:symlink-fail","\n".join(sf[:-1]))
         with self.assertRaises(ValueError):
             cli.audit_script("script:symlink-fail","\n".join(sf+["FAIL REQ-THM-090 x: bad"]))
+        cp=["PASS REQ-ENG-163 x: ok","SUMMARY config-preserve: 2 PASS, 0 FAIL/GAP; 1 ids covered"]
+        cli.audit_script("script:config-preserve","\n".join(cp))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:config-preserve","\n".join(cp[:-1]))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:config-preserve","\n".join(cp+["FAIL REQ-ENG-163 x: bad"]))
 
     def test_timing_boundary(self):
         def measure(count,gap):

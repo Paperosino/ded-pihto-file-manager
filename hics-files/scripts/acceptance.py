@@ -86,6 +86,11 @@ def audit_script(stage,text):
         require(len(re.findall(r"^PASS command palette routes$",text,re.M))>=2,"command palette routes missing")
         require(len(re.findall(r"^PASS F11 and command palette fullscreen$",text,re.M))>=2,
                 "command palette fullscreen route missing")
+    elif stage=="script:config-preserve":
+        match=re.search(r"^SUMMARY config-preserve: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
+        require(match and int(match.group(1))>=2,"config-preserve summary incomplete")
+        require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"config-preserve reported failure")
+        require(re.search(r"^PASS REQ-ENG-163\b",text,re.M),"config-preserve missing REQ-ENG-163 PASS")
     elif stage=="script:symlink-fail":
         match=re.search(r"^SUMMARY symlink-fail: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
         require(match and int(match.group(1))>=2,"symlink-fail summary incomplete")
@@ -290,6 +295,7 @@ def commands(out,binary,cases,selected,base):
         "script:qml-registry":PY+["qa/qml-registry/acceptance.py"],
         "script:qml-single":PY+["qa/qml-single/acceptance.py"],
         "script:symlink-fail":PY+["qa/symlink-fail/acceptance.py"],
+        "script:config-preserve":PY+["qa/config-preserve/acceptance.py"],
         "fields":PY+["scripts/visual/fields.py"],
         "hierarchy":PY+["scripts/visual/hierarchy.py"],
         "motion":PY+["scripts/check-motion.py"],
