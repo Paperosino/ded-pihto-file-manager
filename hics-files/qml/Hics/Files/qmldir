@@ -47,3 +47,4 @@ BatchRenameDialog 1.0 BatchRenameDialog.qml
 SearchDialog 1.0 SearchDialog.qml
 CommandPalette 1.0 CommandPalette.qml
 StorageDialog 1.0 StorageDialog.qml
+HicsFileManager 1.0 HicsFileManager.qml

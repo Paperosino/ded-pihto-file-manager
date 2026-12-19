@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Hics.Files 1.0
 
 // Confirmation for irreversible deletion (REQ-OPS-062).
 //

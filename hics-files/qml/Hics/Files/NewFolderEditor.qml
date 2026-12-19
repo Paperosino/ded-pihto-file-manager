@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Native
+import Hics.Files 1.0
 Rectangle {
     id: editor
     required property var directoryModel

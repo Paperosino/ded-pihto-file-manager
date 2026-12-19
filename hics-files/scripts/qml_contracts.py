@@ -14,7 +14,7 @@ def module_surface():
                  if "alias" in node.attrib}
     names = []
     problems = []
-    files = {p.name for p in QML.glob("*.qml")} - {"HicsFileManager.qml"}
+    files = {p.name for p in QML.glob("*.qml")}
     for line in (QML / "qmldir").read_text().splitlines():
         if not line.strip() or line.startswith("#"):
             continue

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import Hics.Blobs
+import Hics.Files 1.0
 
 // Popup that shares one blob membrane with the control that opened it.
 //

@@ -4,6 +4,7 @@ import QtQuick.Controls
 import QtQml.Models
 import Hics.Blobs
 import Hics.Native
+import Hics.Files 1.0
 
 // HICS-styled menu for the file manager.
 //
