@@ -351,7 +351,7 @@ fn prepare_at(
     }
     super::thumbnail_jobs::admit(uri.as_str())?;
     stats.source_generations.fetch_add(1, Ordering::Relaxed);
-    let output = run_helper_observed(
+    let output = match run_helper_observed(
         file,
         helper,
         cancel,
@@ -365,7 +365,32 @@ fn prepare_at(
         |_| {
             stats.helper_launches.fetch_add(1, Ordering::Relaxed);
         },
-    )?;
+    ) {
+        Ok(output) => output,
+        Err(error) => {
+            // A crashed or timed-out helper is a generation failure: record a
+            // TMS fail file so the corrupt source is not decoded on every request.
+            if matches!(error, "helper_failed" | "timeout") {
+                if let Some((_guard, session)) = admit() {
+                    let usage = roots
+                        .and_then(|(_, root)| hics_fm_meta::thumbs::recency(root).ok())
+                        .unwrap_or_default();
+                    let session = session.with_usage(usage);
+                    cache_result(
+                        "private/fail",
+                        session.record_runtime_failure(&meta, &identity, unix_seconds()),
+                    );
+                }
+                if let Some(cache) = &shared {
+                    cache_result(
+                        "shared/fail",
+                        cache.record_failure(&meta.uri, &meta, &|| unix_seconds()),
+                    );
+                }
+            }
+            return Err(error);
+        },
+    };
     check_current(file, uri, before, cancel, deadline)?;
     let (isolation, payload) = isolation_header(&output)?;
     if payload.starts_with(b"E:") {
@@ -568,6 +593,33 @@ mod tests {
         );
         Ok(())
     }
+    #[test]
+    fn helper_crash_records_shared_fail_file() -> Result<(), Box<dyn std::error::Error>> {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = tempfile::tempdir()?;
+        let roots = (temp.path().join("shared"), temp.path().join("private"));
+        let path = temp.path().join("crash.bmp");
+        let data = bmp([0, 40, 80]);
+        std::fs::write(&path, &data)?;
+        let helper = temp.path().join("crash-helper");
+        std::fs::write(&helper, b"#!/bin/sh\nexit 7\n")?;
+        std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o755))?;
+        let stats = RuntimeStats::default();
+        assert!(
+            request(&path, &roots, &helper, &stats).is_err(),
+            "crashed helper must surface an error"
+        );
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        let fail = ThumbnailCache::new(&roots.0).own_fail_path(uri.as_str());
+        let bytes = std::fs::read(&fail)?;
+        assert_eq!(
+            hics_fm_core::parse_metadata(&bytes).and_then(|meta| meta.size),
+            Some(data.len() as u64),
+            "crashed helper must write a TMS fail file with the source size"
+        );
+        Ok(())
+    }
+
     #[test]
     fn inaccessible_cache_still_returns_memory_thumbnail() -> Result<(), Box<dyn std::error::Error>>
     {
