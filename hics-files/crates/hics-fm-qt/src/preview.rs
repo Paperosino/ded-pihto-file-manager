@@ -269,6 +269,11 @@ fn prepare(
     }
     let helper = helper_path()?;
     let sandbox = bwrap_available(cancellation, deadline)?;
+    // Untrusted content is decoded only inside the bwrap sandbox; if bwrap or
+    // user namespaces are unavailable, refuse instead of running a direct helper.
+    if !sandbox {
+        return Err("sandbox_unavailable");
+    }
     if thumbnail {
         return thumbnail_runtime::prepare(
             &file,
