@@ -317,6 +317,9 @@ pub struct StreamSource {
     pub evidence: StreamEvidence,
 }
 /// Result of opening a read-only non-local stream source.
+///
+/// REQ-API-013 exception: this one-shot request future is `Send` but not
+/// `Sync`; the single owner awaits it once and then drops it.
 pub type StreamSourceRequest = Pin<Box<dyn Future<Output = Result<StreamSource, VfsError>> + Send>>;
 /// Destination backend contract for a verified VFS stream.
 ///

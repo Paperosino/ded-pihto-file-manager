@@ -2,6 +2,9 @@
 #![forbid(unsafe_code)]
 
 /// Ordered results for a no-follow observation of sibling entries.
+///
+/// REQ-API-013 exception: this one-shot request future is `Send` but not
+/// `Sync`; the single owner awaits it once and then drops it.
 pub type StatGroup =
     Pin<Box<dyn Future<Output = Result<Vec<Result<StatxLike, VfsError>>, VfsError>> + Send>>;
 /// Kernel-unique mount identity for file observations, distinct from mountinfo row IDs.
@@ -10,6 +13,9 @@ mod handle;
 pub use handle::{FileHandle, ReadRequest, ReadSource};
 pub mod blocking;
 /// Opening an opaque reader using a backend-owned worker.
+///
+/// REQ-API-013 exception: this one-shot request future is `Send` but not
+/// `Sync`; the single owner awaits it once and then drops it.
 pub type OpenRequest = Pin<Box<dyn Future<Output = Result<FileHandle, VfsError>> + Send>>;
 mod registry;
 pub use registry::{BackendRegistry, transfer_uri};
@@ -985,8 +991,14 @@ pub struct TrashEntry {
 }
 
 /// Verified ACL after a descriptor-anchored ACL edit.
+///
+/// REQ-API-013 exception: this one-shot request future is `Send` but not
+/// `Sync`; the single owner awaits it once and then drops it.
 pub type AclRequest = Pin<Box<dyn Future<Output = Result<AclSnapshot, VfsError>> + Send>>;
 
 /// Verified mode and refreshed ACL on the same descriptor.
+///
+/// REQ-API-013 exception: this one-shot request future is `Send` but not
+/// `Sync`; the single owner awaits it once and then drops it.
 pub type PermissionRequest =
     Pin<Box<dyn Future<Output = Result<(PermissionChange, Option<AclSnapshot>), VfsError>> + Send>>;

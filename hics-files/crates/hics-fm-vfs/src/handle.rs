@@ -7,6 +7,9 @@ use std::{
 };
 
 /// Result of a bounded read on a backend worker.
+///
+/// REQ-API-013 exception: this one-shot request future is `Send` but not
+/// `Sync`; the single owner awaits it once and then drops it.
 pub type ReadRequest = Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send>>;
 
 /// Implemented by the backend on its private file type.
