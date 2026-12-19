@@ -143,10 +143,36 @@ FocusScope {
         panMode = true
         zoom = Math.max(1, Math.min(8, zoom * factor))
     }
+    function resetZoomAndPan() {
+        panMode = false
+        zoom = 1
+        canvas.contentX = 0
+        canvas.contentY = 0
+    }
+    function panBy(dx, dy) {
+        if (!panMode || zoom <= 1) return
+        const maxX = Math.max(0, canvas.contentWidth - canvas.width)
+        const maxY = Math.max(0, canvas.contentHeight - canvas.height)
+        canvas.contentX = Math.max(0, Math.min(maxX, canvas.contentX + dx))
+        canvas.contentY = Math.max(0, Math.min(maxY, canvas.contentY + dy))
+    }
     function handleKey(event) {
         if (!interactionEnabled) return false
         const row = currentIndex < 0 ? 0 : currentIndex
         const modifiers = (event.modifiers & Qt.ControlModifier ? 1 : 0) | (event.modifiers & Qt.ShiftModifier ? 2 : 0)
+        if (panMode && zoom > 1) {
+            // REQ-A11Y-001: a zoomed preview consumes plain arrow keys for panning;
+            // modified arrows still reach the existing selection navigation below.
+            const step = Math.max(1, Math.min(canvas.width, canvas.height) * 0.1)
+            if (!(event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                switch (event.key) {
+                case Qt.Key_Left: panBy(-step, 0); return true
+                case Qt.Key_Right: panBy(step, 0); return true
+                case Qt.Key_Up: panBy(0, -step); return true
+                case Qt.Key_Down: panBy(0, step); return true
+                }
+            }
+        }
         switch (event.key) {
         case Qt.Key_Left: moveCursor(row - 1, modifiers); return true
         case Qt.Key_Down:
@@ -163,7 +189,7 @@ FocusScope {
         case Qt.Key_Plus: case Qt.Key_Equal: changeZoom(1.25); return true
         case Qt.Key_Minus: changeZoom(0.8); return true
         case Qt.Key_0: zoom = 1; canvas.contentX = 0; canvas.contentY = 0; return true
-        case Qt.Key_Escape: if (pasteReadPending) return false; if (panMode) { panMode = false; zoom = 1; return true }; return false
+        case Qt.Key_Escape: if (pasteReadPending) return false; if (panMode) { resetZoomAndPan(); return true }; return false
         default: return false
         }
     }
@@ -281,6 +307,7 @@ FocusScope {
                 clip: true
                 Flickable {
                     id: canvas
+                    objectName: "galleryCanvas"
                     anchors.fill: parent
                     contentWidth: width * gallery.zoom
                     contentHeight: height * gallery.zoom
