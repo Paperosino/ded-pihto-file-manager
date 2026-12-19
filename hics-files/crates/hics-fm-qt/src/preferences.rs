@@ -940,12 +940,19 @@ fn rename_presets(change: Option<(String, Option<String>)>) -> Result<String, Fa
         if name.is_empty() || name.len() > 256 {
             return Err(Failure::new("invalid", "Preset name must contain 1 to 256 bytes"));
         }
+        let mut previous = None;
         presets.retain(|entry| {
-            entry
+            if entry
                 .as_inline_table()
                 .and_then(|table| table.get("name"))
                 .and_then(toml_edit::Value::as_str)
-                != Some(name)
+                == Some(name)
+            {
+                previous = entry.as_inline_table().cloned();
+                false
+            } else {
+                true
+            }
         });
         if let Some(spec) = spec {
             if spec.len() > 65536 || presets.len() >= 64 {
@@ -967,7 +974,7 @@ fn rename_presets(change: Option<(String, Option<String>)>) -> Result<String, Fa
                 };
                 settings.insert(&key, value);
             }
-            let mut entry = toml_edit::InlineTable::new();
+            let mut entry = previous.unwrap_or_default();
             entry.insert("name", name.into());
             entry.insert("spec", settings.into());
             presets.push(entry);
