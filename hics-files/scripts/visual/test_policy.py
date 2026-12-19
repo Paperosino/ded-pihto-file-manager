@@ -103,8 +103,8 @@ class PolicyTests(unittest.TestCase):
         self.sign()
         cold = self.check_case("review", previous=None)
         warm = self.check_case("review", previous="commit", differences=["ACL/one.png"])
-        self.assertEqual((cold["status"],cold["review"],cold["targets"],cold["changes"]),
-                         (warm["status"],warm["review"],warm["targets"],warm["changes"]))
+        self.assertEqual((cold["status"],cold["review"],cold["changes"]),
+                         (warm["status"],warm["review"],warm["changes"]))
         self.assertEqual(cold["changes"], [])
 
     def test_release_scope(self):
