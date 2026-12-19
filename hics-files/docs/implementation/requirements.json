@@ -22312,9 +22312,15 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 1001,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-251.json",
+        "crates/hics-fm-core/src/thumbnails.rs; crates/hics-fm-core/src/thumbnail_runtime.rs; crates/hics-fm-qt/src/thumbnail_runtime.rs; crates/hics-fm-qt/src/preview.rs; qa/thumbnail-fail/acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-251.json",
+        "docs/implementation/acceptance/REQ-THM-251.json"
+      ]
     },
     {
       "id": "REQ-THM-252",

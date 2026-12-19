@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-THM-251",
+  "spec": "| REQ-THM-251 | Кэш — thumbnail spec 0.8.0; fail-файлы создаются при неудаче и уважаются при повторной попытке | MUST | B11 | битый JPEG → fail-файл |",
+  "build": "78a936c0cbf48d70196cecd35776d693801d6999 (integrated thumbnail-fail-01; independent audit pass /var/tmp/dpfm/thm251-audit-78a936c.txt; team verify /var/tmp/dpfm/evidence-433mjnwf)",
+  "review": "Independent audit audit-thumbnail-fail-01 pass for REQ-THM-251; fail files created on decode/crash/timeout/zero-byte and honored on retry; TTL/prune/foreign preserved; qa 12 PASS. Residual static oracle, no dedicated broken-JPEG/timeout runtime test, no external PNG checker, source-changed retry edge.",
+  "criteria": [
+    {
+      "condition": "Кэш — thumbnail spec 0.8.0; fail-файлы создаются при неудаче и уважаются при повторной попытке",
+      "expected": "TMS layout/metadata; fail on decode/unsupported/crash/timeout/zero-byte; retry honors own/foreign fail without helper; TTL/prune/clear; fail PNG fields; negative controls",
+      "route": "crates/hics-fm-core/src/{thumbnails,thumbnail_runtime,thumbnail_io,md5}.rs; crates/hics-fm-qt/src/{thumbnail_runtime,preview}.rs; cache fail acceptance probe",
+      "check": "python3 -B cache fail acceptance probe; TEAM verify 78a936c",
+      "observed": "PASS: thumbnail-fail 12 PASS 0 FAIL/GAP; crash/timeout/decode/unsupported/zero-byte fail records, retry gate, TTL/prune, foreign preserve, negative controls",
+      "verdict": "PASS",
+      "probes": [
+        "script:thumbnail-fail"
+      ]
+    }
+  ]
+}
