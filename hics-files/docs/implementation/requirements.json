@@ -2727,9 +2727,15 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 297,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-012.json",
+        "qa/governance/acceptance.py; repository packaging/ (absent)"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-012.json",
+        "docs/implementation/acceptance/REQ-ENG-012.json"
+      ]
     },
     {
       "id": "REQ-ENG-013",

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-012",
+  "spec": "| REQ-ENG-012 | `packaging/` MUST NOT содержать скриптов, изменяющих файлы вне `$DESTDIR` при сборке пакета. | MUST NOT | воспроизводимость и безопасность поставки | `rpmlint`/`lintian` в гейте |",
+  "build": "47724f0a6fa0c944ffead4900c992509a5700ba2 (integrated governance-14; independent audit pass /var/tmp/dpfm/eng012-audit-47724f0.txt; team verify /var/tmp/dpfm/evidence-dip7lyh9)",
+  "review": "Independent audit audit-governance-14 pass for REQ-ENG-012; packaging directory absent, future-script DESTDIR guard and negative controls present. Residual: current pass vacuous, static scanner best-effort, no rpmlint/lintian payload.",
+  "criteria": [
+    {
+      "condition": "packaging/ не содержит скриптов, меняющих файлы вне $DESTDIR при сборке пакета",
+      "expected": "packaging/ absent or scripts use DESTDIR for all system-path mutations; static scanner rejects outside writes; negative controls",
+      "route": "qa/governance/acceptance.py; repository packaging/; scripts/test-standalone.sh (DESTDIR only unrelated)",
+      "check": "python3 -B qa/governance/acceptance.py; TEAM verify 47724f0",
+      "observed": "PASS: packaging/ absent; qa packaging-absent + self-test 2 PASS 0 FAIL/GAP; future script scanner rejects unprefixed rm/mv/install/redirect/cd/tar/sed writes and requires DESTDIR",
+      "verdict": "PASS",
+      "probes": [
+        "script:governance"
+      ]
+    }
+  ]
+}

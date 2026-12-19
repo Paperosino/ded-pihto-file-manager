@@ -2,6 +2,14 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (packaging-guard)
+
+Последний проверенный срез — `47724f0a6fa0c944ffead4900c992509a5700ba2` (интеграция `governance-14`). Реестр: 1878 записей, 1198 `met`, 0 `partial`, 680 `unassessed` (63.8%). Журнал — [sessions/20261219T093211Z.md](sessions/20261219T093211Z.md).
+
+- Принят `REQ-ENG-012`: `packaging/` отсутствует; `qa/governance` проверяет отсутствие и статически запрещает будущие скрипты с изменениями вне `$DESTDIR`; negative controls; аудит pass (`audit-governance-14`, `47724f0`); verify `/var/tmp/dpfm/evidence-dip7lyh9`; acceptance `/var/tmp/dpfm/accept-eng012`.
+
+Следующее безопасное действие — следующий связный блок или адресная работа; новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (governance-paths)
 
 Последний проверенный срез — `483252d4f6c8dc155c9b74a24445fdd257239777` (интеграция `governance-13`). Реестр: 1878 записей, 1197 `met`, 0 `partial`, 681 `unassessed` (63.7%). Журнал — [sessions/20261219T090023Z.md](sessions/20261219T090023Z.md).
