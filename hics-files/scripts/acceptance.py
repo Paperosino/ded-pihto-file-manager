@@ -86,6 +86,12 @@ def audit_script(stage,text):
         require(len(re.findall(r"^PASS command palette routes$",text,re.M))>=2,"command palette routes missing")
         require(len(re.findall(r"^PASS F11 and command palette fullscreen$",text,re.M))>=2,
                 "command palette fullscreen route missing")
+    elif stage=="script:cache-ui":
+        match=re.search(r"^SUMMARY cache-ui: (\d+) PASS, 0 FAIL/GAP; 5 ids covered$",text,re.M)
+        require(match and int(match.group(1))>=5,"cache-ui summary incomplete")
+        require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"cache-ui reported failure")
+        for key in ("REQ-THM-151","REQ-THM-251","REQ-UX-004","REQ-UI-014","REQ-UI-104"):
+            require(re.search(rf"^PASS {key}\b",text,re.M),f"cache-ui missing PASS for {key}")
     elif stage=="script:visual-policy":
         match=re.search(r"^SUMMARY visual-policy: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
         require(match and int(match.group(1))>=1,"visual-policy summary incomplete")
@@ -198,6 +204,7 @@ def commands(out,binary,cases,selected,base):
         "script:security":PY+["qa/security/acceptance.py"],
         "script:selection":PY+["qa/selection/acceptance.py"],
         "script:visual-policy":PY+["qa/visual-policy/acceptance.py"],
+        "script:cache-ui":PY+["qa/cache-ui/acceptance.py"],
         "fields":PY+["scripts/visual/fields.py"],
         "hierarchy":PY+["scripts/visual/hierarchy.py"],
         "motion":PY+["scripts/check-motion.py"],

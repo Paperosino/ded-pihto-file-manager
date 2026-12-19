@@ -30,7 +30,7 @@ class Oracles(unittest.TestCase):
         self.assertEqual(net.hits(trace),["sendmmsg","sendto","write"])
 
     def test_zero_exit_cannot_replace_observations(self):
-        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","unknown"):
+        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","unknown"):
             with self.subTest(stage=stage),self.assertRaises(ValueError):
                 cli.audit_script("script:"+stage,"PASS")
         lines=["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX"]+[
@@ -111,6 +111,13 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:visual-policy","\n".join(visual_policy[:-1]))
         with self.assertRaises(ValueError):
             cli.audit_script("script:visual-policy","\n".join(visual_policy+["FAIL REQ-TEST-132 x: bad"]))
+        cache_ids=("REQ-THM-151","REQ-THM-251","REQ-UX-004","REQ-UI-014","REQ-UI-104")
+        cache=[f"PASS {key} x: ok" for key in cache_ids]+["SUMMARY cache-ui: 5 PASS, 0 FAIL/GAP; 5 ids covered"]
+        cli.audit_script("script:cache-ui","\n".join(cache))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:cache-ui","\n".join(cache[:-1]))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:cache-ui","\n".join(cache+["FAIL REQ-THM-151 x: bad"]))
 
     def test_timing_boundary(self):
         def measure(count,gap):
