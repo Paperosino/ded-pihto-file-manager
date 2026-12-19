@@ -1972,12 +1972,19 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
         ".chain(self.order[..index].iter().rev())",
         "!targets.contains(uri)",
         "let lead_removed =",
-        "context.move_lead(uri.clone())",
         "if !cancelled {",
         "if let Some(successor) = successor {",
         "context.select(&successor, 0, &[])",
         "(observed == Some(candidate.1)).then_some(candidate)",
-    ))
+    )) and bool(
+        re.search(r"self\s*\.\s*candidates\(&targets\)\s*\.\s*into_iter\(\)\s*\.\s*find\(", model_rs)
+    ) and bool(
+        re.search(r"context\s*\.\s*contains\(\s*uri\s*,\s*&?\s*identity\s*\)", model_rs)
+    ) and bool(
+        re.search(r"context\s*\.\s*move_lead\(\s*uri\s*\)", model_rs)
+    ) and bool(
+        re.search(r"self\s*\.\s*order\s*\.\s*iter\(\)\s*\.\s*find\s*\(", model_rs)
+    )
     focus_sites = ("validated_tree_successor((uri, expected), metadata.local_identity)"
                    in mut_rs and "intent.apply(" in mut_rs)
     required_rust_tests = (
