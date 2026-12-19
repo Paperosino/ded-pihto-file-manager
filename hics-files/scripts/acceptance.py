@@ -86,6 +86,11 @@ def audit_script(stage,text):
         require(len(re.findall(r"^PASS command palette routes$",text,re.M))>=2,"command palette routes missing")
         require(len(re.findall(r"^PASS F11 and command palette fullscreen$",text,re.M))>=2,
                 "command palette fullscreen route missing")
+    elif stage=="script:text-preview":
+        match=re.search(r"^SUMMARY text-preview: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
+        require(match and int(match.group(1))>=2,"text-preview summary incomplete")
+        require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"text-preview reported failure")
+        require(re.search(r"^PASS REQ-THM-044\b",text,re.M),"text-preview missing REQ-THM-044 PASS")
     elif stage=="script:thumbnail-budget":
         match=re.search(r"^SUMMARY thumbnail-budget: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
         require(match and int(match.group(1))>=2,"thumbnail-budget summary incomplete")
@@ -260,6 +265,7 @@ def commands(out,binary,cases,selected,base):
         "script:thumbnail-fail":PY+["qa/thumbnail-fail/acceptance.py"],
         "script:thumbnail-concurrency":PY+["qa/thumbnail-concurrency/acceptance.py"],
         "script:thumbnail-budget":PY+["qa/thumbnail-budget/acceptance.py"],
+        "script:text-preview":PY+["qa/text-preview/acceptance.py"],
         "fields":PY+["scripts/visual/fields.py"],
         "hierarchy":PY+["scripts/visual/hierarchy.py"],
         "motion":PY+["scripts/check-motion.py"],
