@@ -758,6 +758,9 @@ impl ThumbnailCache {
         if png.len() > MAX_FAIL_BYTES || parse_metadata(&png).is_none() {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "cache.fail_metadata").into());
         }
+        // A newer failure replaces our own stale fail record; the write below still
+        // publishes atomically with RENAME_NOREPLACE.
+        directory.remove(OsStr::new(&thumbnail_name(uri)))?;
         directory.write(OsStr::new(&thumbnail_name(uri)), &png)?;
         Ok(path)
     }

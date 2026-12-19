@@ -338,6 +338,9 @@ fn prepare_at(
                     session.record_runtime_failure(&meta, &identity, unix_seconds()),
                 );
             }
+            if let Some(cache) = &shared {
+                cache_result("shared/fail", cache.record_failure(uri, &meta, &unix_seconds));
+            }
         }
         return Ok(PreparedReply { prepared, isolation: isolation.to_owned() });
     }
