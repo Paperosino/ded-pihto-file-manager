@@ -612,7 +612,7 @@ def foreign_problems(thumb: str, thumb_raw: str, qt: str,
 
 
 def ttl_prune_problems(thumb: str, thumb_raw: str, prefs: str,
-                       qt: str) -> list[str]:
+                       qt: str, qt_raw: str) -> list[str]:
     problems: list[str] = []
     t = squash(thumb)
     problems.extend("fail policy missing " + item for item in missing(
@@ -798,7 +798,7 @@ def self_tests(root: Path, report: Report) -> None:
     )
     found = ttl_prune_problems(
         production_rust(bad), bad, production_rust(prefs_raw),
-        production_rust(qt_raw),
+        production_rust(qt_raw), qt_raw,
     )
     report.check(
         "REQ-THM-251", "negative-control-fail-ttl",
@@ -814,7 +814,7 @@ def self_tests(root: Path, report: Report) -> None:
     )
     found = ttl_prune_problems(
         production_rust(bad), bad, production_rust(prefs_raw),
-        production_rust(qt_raw),
+        production_rust(qt_raw), qt_raw,
     )
     report.check(
         "REQ-THM-251", "negative-control-fail-prune",
@@ -896,7 +896,7 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
         "; ".join(problems[:10]),
     )
 
-    problems = ttl_prune_problems(thumb, thumb_raw, prefs, qt)
+    problems = ttl_prune_problems(thumb, thumb_raw, prefs, qt, qt_raw)
     report.check(
         "REQ-THM-251", "fail-ttl-and-prune",
         not problems,
