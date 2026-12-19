@@ -86,6 +86,11 @@ def audit_script(stage,text):
         require(len(re.findall(r"^PASS command palette routes$",text,re.M))>=2,"command palette routes missing")
         require(len(re.findall(r"^PASS F11 and command palette fullscreen$",text,re.M))>=2,
                 "command palette fullscreen route missing")
+    elif stage=="script:thumbnail-concurrency":
+        match=re.search(r"^SUMMARY thumbnail-concurrency: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
+        require(match and int(match.group(1))>=2,"thumbnail-concurrency summary incomplete")
+        require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"thumbnail-concurrency reported failure")
+        require(re.search(r"^PASS REQ-THM-058\b",text,re.M),"thumbnail-concurrency missing REQ-THM-058 PASS")
     elif stage=="script:thumbnail-fail":
         match=re.search(r"^SUMMARY thumbnail-fail: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
         require(match and int(match.group(1))>=2,"thumbnail-fail summary incomplete")
@@ -248,6 +253,7 @@ def commands(out,binary,cases,selected,base):
         "script:space-preflight":PY+["qa/space-preflight/acceptance.py"],
         "script:thumbnail-isolation":PY+["qa/thumbnail-isolation/acceptance.py"],
         "script:thumbnail-fail":PY+["qa/thumbnail-fail/acceptance.py"],
+        "script:thumbnail-concurrency":PY+["qa/thumbnail-concurrency/acceptance.py"],
         "fields":PY+["scripts/visual/fields.py"],
         "hierarchy":PY+["scripts/visual/hierarchy.py"],
         "motion":PY+["scripts/check-motion.py"],
