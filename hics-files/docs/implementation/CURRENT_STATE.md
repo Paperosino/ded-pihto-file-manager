@@ -2,6 +2,14 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (sec-081)
+
+Последний проверенный срез — `e46a8c5fe637aaac1649649c1755ad1cce9e9ef5` (интеграция `sec-081-01`). Реестр: 1878 записей, 1211 `met`, 0 `partial`, 667 `unassessed` (64.4%). Журнал — [sessions/20261219T201203Z.md](sessions/20261219T201203Z.md).
+
+- Принят `REQ-SEC-081`: пароли не передаются через argv/env и не логируются; `qa/sec-081` 16 PASS; аудит pass (`audit-sec-081-01`, `e46a8c5`); verify `/var/tmp/dpfm/evidence-tk3bmoro`; acceptance `/var/tmp/dpfm/accept-sec081`.
+
+Следующее безопасное действие — следующий связный блок или адресная работа; новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (sec-080)
 
 Последний проверенный срез — `415213c3a018d1a6853f9c426d41461423c5711e` (интеграция `sec-080-02`). Реестр: 1878 записей, 1210 `met`, 0 `partial`, 668 `unassessed` (64.4%). Журнал — [sessions/20261219T194316Z.md](sessions/20261219T194316Z.md).

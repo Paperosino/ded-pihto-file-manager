@@ -16186,9 +16186,15 @@
       "source": "docs/spec/20-security.md",
       "line": 167,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-081.json",
+        "crates/hics-fm-storage/src/native/smb.rs; crates/hics-fm-storage/src/native/smb_worker.py; crates/hics-fm-storage/src/native/auth.rs; crates/hics-fm-storage/src/native/native.rs; crates/hics-fm-cli/src/main.rs; qa/sec-081/acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-081.json",
+        "docs/implementation/acceptance/REQ-SEC-081.json"
+      ]
     },
     {
       "id": "REQ-SEC-082",
