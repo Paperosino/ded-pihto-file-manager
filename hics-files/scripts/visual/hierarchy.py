@@ -16,7 +16,7 @@ def problems(text, theme=False):
     clean = TOKEN.sub(lambda m: re.sub(r"[^\n]", " ", m.group()), text)
     if theme:
         for name, value in ROLES.items():
-            if not re.search(rf"\b{name}:\s*{value}\s*(?:$|;)", clean, re.M):
+            if not re.search(rf"\b{name}:\s*(?:scaled\()?{value}(?:\))?\s*(?:$|;)", clean, re.M):
                 yield f"unexpected Theme.{name} (expected {value})"
     for m in re.finditer(r"\b(font\.pixelSize|radius|spacing|padding)\s*:\s*(-?\d+(?:\.\d+)?)\s*(?=;|\}|$)", clean,re.M):
         if float(m[2]) not in LIMITS[m[1]]:

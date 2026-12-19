@@ -74,6 +74,28 @@ def audit_script(stage,text):
                           "PASS wayland app filename paste route",
                           "PASS wayland hyprland policy clipboard+primary",
                           "PASS wayland acceptance complete"])
+    elif stage=="script:accessible-rows":
+        exact_lines(text,["PASS en accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
+                          "PASS ru accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
+                          "PASS en coalesced cursor and folder speech",
+                          "PASS ru coalesced cursor and folder speech"])
+    elif stage=="script:command-palette":
+        require(len(re.findall(r"^PASS command palette$",text,re.M))>=3,"command palette missing base passes")
+        require(len(re.findall(r"^PASS command palette zoom via keyboard and reset via pointer$",text,re.M))>=2,
+                "command palette zoom route missing")
+        require(len(re.findall(r"^PASS command palette routes$",text,re.M))>=2,"command palette routes missing")
+        require(len(re.findall(r"^PASS F11 and command palette fullscreen$",text,re.M))>=2,
+                "command palette fullscreen route missing")
+    elif stage=="script:keyboard":
+        match=re.search(r"^SUMMARY keyboard/a11y: (\d+) PASS, 0 FAIL/GAP; 11 keyboard, 12 accessibility, 3 localization/ux/view ids covered$",text,re.M)
+        require(match and int(match.group(1))>=90,"keyboard/a11y summary incomplete")
+        require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"keyboard/a11y reported failure")
+        ids=("REQ-KBD-005","REQ-KBD-009","REQ-KBD-010","REQ-KBD-017","REQ-KBD-040","REQ-KBD-046",
+             "REQ-KBD-068","REQ-KBD-069","REQ-KBD-070","REQ-A11Y-015","REQ-A11Y-017","REQ-A11Y-030",
+             "REQ-A11Y-032","REQ-A11Y-035","REQ-A11Y-036","REQ-A11Y-037","REQ-A11Y-038",
+             "REQ-UX-008","REQ-UX-025","REQ-VIEW-114")
+        for key in ids:
+            require(re.search(rf"^PASS {key}\b",text,re.M),f"keyboard/a11y missing PASS for {key}")
     else:
         raise ValueError(f"no evidence contract for {stage}")
 
@@ -141,6 +163,9 @@ def commands(out,binary,cases,selected,base):
         "script:long-cancel":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-cancel.png","--mode","cancel"],
         "script:progress":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"progress.png","--mode","progress"],
         "script:wayland":PY+["scripts/test-wayland.py","--binary",binary,"--output",out/"wayland"],
+        "script:accessible-rows":["bash","scripts/test-accessible-rows.sh",str(binary),str(out/"accessible-rows")],
+        "script:command-palette":["bash","scripts/test-command-palette.sh",str(binary),str(out/"command-palette"),"functional"],
+        "script:keyboard":PY+["qa/keyboard/acceptance.py"],
         "fields":PY+["scripts/visual/fields.py"],
         "hierarchy":PY+["scripts/visual/hierarchy.py"],
         "motion":PY+["scripts/check-motion.py"],

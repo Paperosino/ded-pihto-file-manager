@@ -30,7 +30,7 @@ class Oracles(unittest.TestCase):
         self.assertEqual(net.hits(trace),["sendmmsg","sendto","write"])
 
     def test_zero_exit_cannot_replace_observations(self):
-        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","unknown"):
+        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","unknown"):
             with self.subTest(stage=stage),self.assertRaises(ValueError):
                 cli.audit_script("script:"+stage,"PASS")
         lines=["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX"]+[
@@ -50,6 +50,32 @@ class Oracles(unittest.TestCase):
         for line in wayland:
             with self.assertRaises(ValueError):
                 cli.audit_script("script:wayland","\n".join(x for x in wayland if x!=line))
+        accessible=["PASS en accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
+                    "PASS ru accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
+                    "PASS en coalesced cursor and folder speech","PASS ru coalesced cursor and folder speech"]
+        cli.audit_script("script:accessible-rows","\n".join(accessible))
+        for line in accessible:
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:accessible-rows","\n".join(x for x in accessible if x!=line))
+        palette=["PASS command palette"]*3+["PASS command palette zoom via keyboard and reset via pointer"]*2+[
+            "PASS command palette routes"]*2+["PASS F11 and command palette fullscreen"]*2
+        cli.audit_script("script:command-palette","\n".join(palette))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:command-palette","\n".join(palette[:-1]))
+        keyboard=["PASS REQ-KBD-005 x: ok","PASS REQ-KBD-009 x: ok","PASS REQ-KBD-010 x: ok",
+                  "PASS REQ-KBD-017 x: ok","PASS REQ-KBD-040 x: ok","PASS REQ-KBD-046 x: ok",
+                  "PASS REQ-KBD-068 x: ok","PASS REQ-KBD-069 x: ok","PASS REQ-KBD-070 x: ok",
+                  "PASS REQ-A11Y-015 x: ok","PASS REQ-A11Y-017 x: ok","PASS REQ-A11Y-030 x: ok",
+                  "PASS REQ-A11Y-032 x: ok","PASS REQ-A11Y-035 x: ok","PASS REQ-A11Y-036 x: ok",
+                  "PASS REQ-A11Y-037 x: ok","PASS REQ-A11Y-038 x: ok","PASS REQ-UX-008 x: ok",
+                  "PASS REQ-UX-025 x: ok","PASS REQ-VIEW-114 x: ok",
+                  "SUMMARY keyboard/a11y: 93 PASS, 0 FAIL/GAP; 11 keyboard, 12 accessibility, 3 localization/ux/view ids covered"]
+        cli.audit_script("script:keyboard","\n".join(keyboard))
+        for line in keyboard[:-1]:
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:keyboard","\n".join(x for x in keyboard if x!=line))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:keyboard","\n".join(keyboard+["FAIL REQ-KBD-005 x: bad"]))
 
     def test_timing_boundary(self):
         def measure(count,gap):
