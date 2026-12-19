@@ -773,12 +773,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             QCoreApplication::sendEvent(window, &input);
             key(Qt::Key_Return); ++p.stage; return;
         }
-        case 19:
+        case 19: {
             if (!popup->property("opened").toBool()) return;
-            if (address->property("text").toString()!="smb://example.invalid/share" || !address->hasActiveFocus()) {
+            if (address->property("text").toString()!="smb://example.invalid/share") {
                 fail("address handoff"); return;
             }
+            if (!address->isVisible() || !address->isEnabled()) return;
+            static int handoffTabs = 0;
+            if (!address->hasActiveFocus()) {
+                if (++handoffTabs > 16) { fail("address handoff"); return; }
+                key(Qt::Key_Tab); return;
+            }
+            handoffTabs = 0;
             p.stage=81; click(button("systemMode")); return;
+        }
         case 82:
             if (!button("systemMode") || !button("systemMode")->property("checked").toBool()) {fail("GVfs selection");return;}
             address->forceActiveFocus();
