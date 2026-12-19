@@ -30,7 +30,7 @@ class Oracles(unittest.TestCase):
         self.assertEqual(net.hits(trace),["sendmmsg","sendto","write"])
 
     def test_zero_exit_cannot_replace_observations(self):
-        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","unknown"):
+        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","unknown"):
             with self.subTest(stage=stage),self.assertRaises(ValueError):
                 cli.audit_script("script:"+stage,"PASS")
         lines=["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX"]+[
@@ -76,6 +76,17 @@ class Oracles(unittest.TestCase):
                 cli.audit_script("script:keyboard","\n".join(x for x in keyboard if x!=line))
         with self.assertRaises(ValueError):
             cli.audit_script("script:keyboard","\n".join(keyboard+["FAIL REQ-KBD-005 x: bad"]))
+        inv_ids=("REQ-OPS-132","REQ-UX-003","REQ-UX-022","REQ-UX-026","REQ-UI-032","REQ-UI-050",
+                 "REQ-VIEW-113","REQ-VIEW-201","REQ-NAV-108","REQ-THM-042","REQ-THM-045","REQ-SRC-020",
+                 "REQ-TEST-004","REQ-TEST-005","REQ-TEST-076","REQ-TEST-081","REQ-TEST-083","REQ-TEST-130",
+                 "REQ-TEST-132","REQ-A11Y-001")
+        invariants=[f"PASS {key} x: ok" for key in inv_ids]+["SUMMARY invariants: 20 PASS, 0 FAIL/GAP; 20 ids covered"]
+        cli.audit_script("script:invariants","\n".join(invariants))
+        for line in invariants[:-1]:
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:invariants","\n".join(x for x in invariants if x!=line))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:invariants","\n".join(invariants+["FAIL REQ-OPS-132 x: bad"]))
 
     def test_timing_boundary(self):
         def measure(count,gap):
