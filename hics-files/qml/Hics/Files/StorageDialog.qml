@@ -1131,6 +1131,7 @@ Dialog {
                 objectName: "remoteText"
                 readOnly: true
                 selectByMouse: true
+                implicitHeight: Math.max(Theme.touchTargetSize, contentHeight + topPadding + bottomPadding)
                 textFormat: TextEdit.PlainText
                 wrapMode: TextEdit.Wrap
                 color: Theme.onSurface
@@ -1172,6 +1173,7 @@ Dialog {
                     text: !dialog.showNfs ? "" : nfsOptions.checked ? dialog.nfsPlan.recommended : dialog.nfsPlan.plain
                     readOnly: true
                     selectByMouse: true
+                    implicitHeight: Math.max(Theme.touchTargetSize, contentHeight + topPadding + bottomPadding)
                     textFormat: TextEdit.PlainText
                     wrapMode: TextEdit.Wrap
                     color: Theme.onSurface

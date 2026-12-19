@@ -1698,6 +1698,7 @@ ApplicationWindow {
                     TextArea {
                         objectName: "viewStateNoticeDetailsPanel"
                         Layout.fillWidth: true
+                        Layout.minimumHeight: Theme.touchTargetSize
                         visible: viewStateNoticeDetails.checked
                         onActiveFocusChanged: if (activeFocus) viewStateNoticeScroll.reveal(this)
                         text: hicsPreferences.viewStateError

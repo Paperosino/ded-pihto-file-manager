@@ -22,6 +22,7 @@ ColumnLayout {
     }
     TextArea {
         Layout.fillWidth: true
+        Layout.minimumHeight: Theme.touchTargetSize
         text: field.value
         readOnly: true
         selectByMouse: true

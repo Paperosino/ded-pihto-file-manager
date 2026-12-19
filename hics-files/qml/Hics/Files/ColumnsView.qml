@@ -686,6 +686,7 @@ FocusScope {
                                 readOnly: true
                                 selectByMouse: true
                                 persistentSelection: true
+                                implicitHeight: Math.max(Theme.touchTargetSize, contentHeight + topPadding + bottomPadding)
                                 wrapMode: TextEdit.Wrap
                                 textFormat: TextEdit.PlainText
                                 font.family: Theme.fontFamily
