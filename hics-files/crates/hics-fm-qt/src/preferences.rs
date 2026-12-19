@@ -841,6 +841,11 @@ fn preserve_unknown(old: &DocumentMut, repaired: &mut DocumentMut) {
             repaired[section][key][name] = item.clone();
         }
     }
+    // Rename presets are an array of tables carrying user data; copy the ops
+    // table intact so unknown keys inside its entries survive repair.
+    if let Some(ops) = old.get("ops") {
+        repaired["ops"] = ops.clone();
+    }
     // kbd.disabled and kbd.bindings are maps keyed by action names; action keys
     // evolve across releases, so retain every existing entry on repair.
     if let Some(kbd) = old.get("kbd").and_then(toml_edit::Item::as_table_like) {
@@ -1075,7 +1080,7 @@ mod tests {
     fn invalid_config_repair_preserves_unknown_keys() -> TestResult {
         let temp = tempfile::tempdir()?;
         let path = temp.path().join("config.toml");
-        let original = "version=1\n[future]\noption='untouched'\n[view]\nsize_units='invalid'\nfuture_nested=7\n[kbd.bindings]\n\"future.action\"=[\"Ctrl+Shift+F\"]\n[ops.copy]\nfuture_copy=1\n[search.index]\nfuture_index=2\n";
+        let original = "version=1\n[future]\noption='untouched'\n[view]\nsize_units='invalid'\nfuture_nested=7\n[kbd.bindings]\n\"future.action\"=[\"Ctrl+Shift+F\"]\n[ops.copy]\nfuture_copy=1\n[search.index]\nfuture_index=2\n[[ops.rename_presets]]\nfuture_meta=1\n";
         std::fs::write(&path, original)?;
         save(&path, true).map_err(|error| format!("{error:?}"))?;
         let text = std::fs::read_to_string(&path)?;
@@ -1104,6 +1109,10 @@ mod tests {
             document["search"]["index"]["future_index"].as_integer(),
             Some(2),
             "repair must preserve unknown keys under search.index: {text}"
+        );
+        assert!(
+            text.contains("future_meta"),
+            "repair must preserve unknown keys inside rename presets: {text}"
         );
         assert_eq!(
             document["view"]["single_click_open"].as_bool(),
