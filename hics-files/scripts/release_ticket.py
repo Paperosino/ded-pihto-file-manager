@@ -11,6 +11,8 @@ SPEC = ROOT / "docs/spec/22-testing-qa.md"
 TEMPLATE = ROOT.parent / ".github/ISSUE_TEMPLATE/hics-files-release.md"
 MANDATORY = ("ext4", "btrfs", "xfs", "tmpfs")
 OPTIONAL = ("vfat", "exfat", "ntfs3", "f2fs")
+DEPRECATION = ("Deprecation policy (REQ-API-126): ни одна функция не удалена без "
+               "двух релизов предупреждения и записи в CHANGELOG")
 EXTRA = {
     1: "T0 на 8 физических ядрах за ≤ 20 с",
     6: " ".join(f"{fs}=PASS" for fs in MANDATORY),
@@ -52,6 +54,7 @@ title: '[HICS Files] Приёмка релиза '
         text += f"- [ ] {label} → URL\n"
         if n == 7:
             text += "Дополнительные ФС: " + " ".join(f"{fs}=TODO" for fs in OPTIONAL) + "\n"
+    text += f"- [ ] {DEPRECATION} → URL\n"
     return text
 
 
@@ -69,12 +72,16 @@ def errors(text, sha):
     if not re.fullmatch("[0-9a-f]{40}", sha) or [s for s in lines if s.startswith("Коммит:")] != [f"Коммит: {sha}"]:
         yield "Нужен точный SHA проверяемого коммита"
     entries = [s for s in lines if re.match(r"^- \[.\] ", s)]
-    if len(entries) != 30:
-        yield f"Ожидалось 30 пунктов, найдено {len(entries)}"
+    if len(entries) != 31:
+        yield f"Ожидалось 30 пунктов и deprecation-проверка, найдено {len(entries)}"
     for n, label in criteria():
         prefix = f"- [x] {label} → "
         if len(entries) < n or not entries[n-1].startswith(prefix) or not evidence(entries[n-1][len(prefix):]):
             yield f"Пункт {n} не подтверждён или изменён"
+    deprecation_prefix = f"- [x] {DEPRECATION} → "
+    if len(entries) >= 31 and (not entries[30].startswith(deprecation_prefix)
+                               or not evidence(entries[30][len(deprecation_prefix):])):
+        yield "Deprecation-политика не подтверждена: покажите два релиза предупреждения и запись в CHANGELOG"
     optional = [s for s in lines if s.startswith("Дополнительные ФС:")]
     rule = "Дополнительные ФС: " + " ".join(fr"{fs}=(?:PASS|SKIP\([^()]*[^()\s][^()]*\))" for fs in OPTIONAL)
     if len(optional) != 1 or not re.fullmatch(rule, optional[0]):
