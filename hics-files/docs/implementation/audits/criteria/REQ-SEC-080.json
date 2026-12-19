@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-080",
+  "spec": "| REQ-SEC-080 | Пароли и токены MUST храниться в Secret Service (`libsecret`/портал), а не в конфиге. | MUST |",
+  "build": "415213c3a018d1a6853f9c426d41461423c5711e (integrated sec-080-02; independent audit pass /var/tmp/dpfm/sec080-audit-415213c.txt; team verify /var/tmp/dpfm/evidence-hb4yf_b7)",
+  "review": "Independent audit audit-sec-080-02 pass for REQ-SEC-080; libsecret vault, no credentials in config, bookmark filter, qa 18 PASS. Residual: static oracle, no live keyring/SFTP/GVFS roundtrip, external GOA unverified, no legacy plaintext migration.",
+  "criteria": [
+    {
+      "condition": "Пароли и токены хранятся в Secret Service (libsecret), а не в конфиге",
+      "expected": "libsecret schema/lookup/store/clear, Zeroizing, remember-only save, vault warning, профиль без пароля, bookmark URI без userinfo/query/fragment, PasswordSave::Never, GOA delegation",
+      "route": "crates/hics-fm-storage/src/native/auth.rs; crates/hics-fm-storage/src/native.rs; crates/hics-fm-storage/src/places.rs; crates/hics-fm-qt/src/bookmarks.rs; qa/sec-080/acceptance.py",
+      "check": "python3 -B qa/sec-080/acceptance.py; TEAM verify 415213c",
+      "observed": "PASS: sec-080 18 PASS 0 FAIL/GAP; libsecret, no config secrets, bookmark filter, negative controls",
+      "verdict": "PASS",
+      "probes": [
+        "script:sec-080"
+      ]
+    }
+  ]
+}

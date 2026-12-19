@@ -2,6 +2,14 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 19 декабря 2026 (sec-080)
+
+Последний проверенный срез — `415213c3a018d1a6853f9c426d41461423c5711e` (интеграция `sec-080-02`). Реестр: 1878 записей, 1210 `met`, 0 `partial`, 668 `unassessed` (64.4%). Журнал — [sessions/20261219T194316Z.md](sessions/20261219T194316Z.md).
+
+- Принят `REQ-SEC-080`: пароли/токены через libsecret Secret Service, конфиги без credentials, bookmark URI без userinfo/query/fragment; `qa/sec-080` 18 PASS; аудит pass (`audit-sec-080-02`, `415213c`); verify `/var/tmp/dpfm/evidence-hb4yf_b7`; acceptance `/var/tmp/dpfm/accept-sec080`.
+
+Следующее безопасное действие — следующий связный блок или адресная работа; новый журнал через `agent_work.py start`.
+
 ## Текущее состояние, 19 декабря 2026 (sec-006)
 
 Последний проверенный срез — `9b63e04bcd8f15aa2451a1e7d036ac1f49d2eaa6` (интеграция `sec-006-01`). Реестр: 1878 записей, 1209 `met`, 0 `partial`, 669 `unassessed` (64.4%). Журнал — [sessions/20261219T185144Z.md](sessions/20261219T185144Z.md).
