@@ -79,8 +79,8 @@
             <translation>Preparing preview…</translation>
         </message>
         <message>
-            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
-            <translation>Only the first 256 KiB or 5,000 lines are shown.</translation>
+            <source>Only the first 64 KiB or 40 lines are shown.</source>
+            <translation>Only the first 64 KiB or 40 lines are shown.</translation>
         </message>
         <message>
             <source>Retry</source>
@@ -1099,8 +1099,8 @@
             <translation>Retry</translation>
         </message>
         <message>
-            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
-            <translation>Only the first 256 KiB or 5,000 lines are shown.</translation>
+            <source>Only the first 64 KiB or 40 lines are shown.</source>
+            <translation>Only the first 64 KiB or 40 lines are shown.</translation>
         </message>
         <message>
             <source>File</source>
@@ -2610,8 +2610,8 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>File text preview</translation>
         </message>
         <message>
-            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
-            <translation>Only the first 256 KiB or 5,000 lines are shown.</translation>
+            <source>Only the first 64 KiB or 40 lines are shown.</source>
+            <translation>Only the first 64 KiB or 40 lines are shown.</translation>
         </message>
         <message>
             <source>Retry</source>

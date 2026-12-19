@@ -47,7 +47,7 @@ input≤256 MiB and128 MP, fitted output≤1600×1200, sRGB conversion, output8-
 Parent checks PNG signature/IHDR dimensions before exposing a bounded data URI to asynchronous
 QML Image. Image output is always cleared before changing the selected name.
 
-Text is mmap-based, bounded to the first256 KiB/5000 lines (even when input is multi-gigabyte).
+Text is mmap-based, bounded to the first 64 KiB or 40 lines (even when input is multi-gigabyte).
 Only valid UTF-8 plain text is supported in this initial slice; binary and unsupported encodings
 are explicit unsupported states. Truncation is visibly reported; HTML/SVG source can be shown
 as text but is never rendered as active content. A concurrent mmap truncate may crash the helper,

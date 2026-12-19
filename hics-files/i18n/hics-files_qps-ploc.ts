@@ -79,8 +79,8 @@
             <translation>Ĥíĉš Fíĺéš: Ṕŕéṕáŕíńĝ ṕŕéṽíéŵ…······</translation>
         </message>
         <message>
-            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
-            <translation>Ĥíĉš Fíĺéš: Óńĺý ţĥé ƒíŕšţ 256 ĶíƁ óŕ 5,000 ĺíńéš áŕé šĥóŵń.················</translation>
+            <source>Only the first 64 KiB or 40 lines are shown.</source>
+            <translation>Ĥíĉš Fíĺéš: Óńĺý ţĥé ƒíŕšţ 64 ĶíƁ óŕ 40 ĺíńéš áŕé šĥóŵń.···············</translation>
         </message>
         <message>
             <source>Retry</source>
@@ -1111,8 +1111,8 @@
             <translation>Ĥíĉš Fíĺéš: Ŕéţŕý·</translation>
         </message>
         <message>
-            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
-            <translation>Ĥíĉš Fíĺéš: Óńĺý ţĥé ƒíŕšţ 256 ĶíƁ óŕ 5,000 ĺíńéš áŕé šĥóŵń.················</translation>
+            <source>Only the first 64 KiB or 40 lines are shown.</source>
+            <translation>Ĥíĉš Fíĺéš: Óńĺý ţĥé ƒíŕšţ 64 ĶíƁ óŕ 40 ĺíńéš áŕé šĥóŵń.···············</translation>
         </message>
         <message>
             <source>File</source>
@@ -1927,19 +1927,19 @@
         </message>
         <message>
             <source>Accessibility</source>
-            <translation>Ĥíĉš Fíĺéš: Áĉĉéššíƀíĺíţý······</translation>
+            <translation>Ĥíĉš Fíĺéš: Áĉĉéššíƀíĺíţý····</translation>
         </message>
         <message>
             <source>Reduce motion</source>
-            <translation>Ĥíĉš Fíĺéš: Ŕéđúĉé móţíóń······</translation>
+            <translation>Ĥíĉš Fíĺéš: Ŕéđúĉé móţíóń····</translation>
         </message>
         <message>
             <source>High contrast</source>
-            <translation>Ĥíĉš Fíĺéš: Ĥíĝĥ ĉóńţŕášţ·····</translation>
+            <translation>Ĥíĉš Fíĺéš: Ĥíĝĥ ĉóńţŕášţ····</translation>
         </message>
         <message>
             <source>UI scale</source>
-            <translation>Ĥíĉš Fíĺéš: ÚÍ śćáĺé·····</translation>
+            <translation>Ĥíĉš Fíĺéš: ÚÍ šĉáĺé··</translation>
         </message>
         <message>
             <source>Enable Vim mode</source>
@@ -2637,8 +2637,8 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Ĥíĉš Fíĺéš: Ƒíĺé ţéẋţ ṕŕéṽíéŵ·····</translation>
         </message>
         <message>
-            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
-            <translation>Ĥíĉš Fíĺéš: Óńĺý ţĥé ƒíŕšţ 256 ĶíƁ óŕ 5,000 ĺíńéš áŕé šĥóŵń.················</translation>
+            <source>Only the first 64 KiB or 40 lines are shown.</source>
+            <translation>Ĥíĉš Fíĺéš: Óńĺý ţĥé ƒíŕšţ 64 ĶíƁ óŕ 40 ĺíńéš áŕé šĥóŵń.···············</translation>
         </message>
         <message>
             <source>Retry</source>

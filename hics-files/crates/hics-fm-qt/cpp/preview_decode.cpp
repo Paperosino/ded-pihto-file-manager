@@ -26,11 +26,11 @@
 #include <algorithm>
 
 namespace {
-constexpr qint64 maxText = 256 * 1024;
+constexpr qint64 maxText = 64 * 1024;
 constexpr qint64 maxImageInput = 256 * 1024 * 1024;
 constexpr qint64 maxOutput = 32 * 1024 * 1024;
 constexpr qint64 maxPixels = 128 * 1000 * 1000;
-constexpr int maxLines = 5000;
+constexpr int maxLines = 40;
 void limit(decltype(RLIMIT_AS) resource, rlim_t amount) {
     const rlimit value{amount, amount};
     if (::setrlimit(resource, &value) != 0) ::_exit(120);
@@ -247,16 +247,27 @@ int main(int argc, char** argv) {
     if (!input.open(STDIN_FILENO, QIODevice::ReadOnly, QFileDevice::DontCloseHandle)) return error("read_failed");
     struct stat before{};
     if (::fstat(STDIN_FILENO, &before) != 0 || !S_ISREG(before.st_mode)) return error("not_regular");
-    QImageReader reader(&input);
-    reader.setDecideFormatFromContent(true);
-    reader.setAutoTransform(true);
-    const auto format = reader.format().toLower();
-    if (!raster(format)) {
+    // Sniff raster signatures ourselves: QImageReader's plugin probing on arbitrary
+    // text can hand attacker-controlled bytes to format plugins that allocate based
+    // on a fake header (observed kimg_tim crashing the helper). Only explicitly
+    // recognized rasters ever reach the image decoder; everything else is text.
+    const QByteArray head = input.peek(16);
+    if (!input.seek(0)) return error("read_failed");
+    QByteArray format;
+    if (head.startsWith("\x89PNG\r\n\x1a\n")) format = "png";
+    else if (head.startsWith("\xff\xd8\xff")) format = "jpeg";
+    else if (head.startsWith("GIF87a") || head.startsWith("GIF89a")) format = "gif";
+    else if (head.startsWith("BM")) format = "bmp";
+    else if (head.size() >= 12 && head.startsWith("RIFF") && head.mid(8, 4) == "WEBP") format = "webp";
+    if (format.isEmpty()) {
         if (thumbnail) return error("unsupported");
-        if (!input.seek(0)) return error("read_failed");
         // SVG/HTML/archives are never rendered or executed. Text is displayed as plain text.
         return text(input, before.st_size);
     }
+    QImageReader reader(&input);
+    reader.setFormat(format);
+    reader.setAutoTransform(true);
+    if (!raster(format)) return error("unsupported");
     if (before.st_size > maxImageInput) return error("image_input_too_large");
     const auto originalSize = reader.size();
     if (!originalSize.isValid() || qint64(originalSize.width()) * originalSize.height() > maxPixels)

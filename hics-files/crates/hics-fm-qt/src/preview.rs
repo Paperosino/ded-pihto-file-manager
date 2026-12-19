@@ -50,7 +50,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio_util::sync::CancellationToken;
-const MAX_TEXT: usize = 256 * 1024;
+const MAX_TEXT: usize = 64 * 1024;
 const MAX_OUTPUT: usize = 32 * 1024 * 1024;
 const MAX_THUMB_OUTPUT: usize = 512 * 1024;
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
@@ -688,6 +688,48 @@ mod tests {
         );
         Ok(())
     }
+    #[test]
+    fn large_text_preview_is_bounded_and_fast() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("large.txt");
+        let mut prefix = Vec::new();
+        for _ in 0..40 {
+            prefix.extend(std::iter::repeat_n(b'x', 1000));
+            prefix.push(b'\n');
+        }
+        prefix.resize(64 * 1024, b'a');
+        std::fs::write(&path, &prefix)?;
+        let file = File::options().write(true).open(&path)?;
+        file.set_len(500 * 1024 * 1024)?;
+        drop(file);
+        let input = File::open(&path)?;
+        let helper = helper_path().map_err(io::Error::other)?;
+        let mut best = Duration::from_secs(10);
+        for _ in 0..3 {
+            let started = Instant::now();
+            let output = run_helper_observed(
+                &input,
+                &helper,
+                &CancellationToken::new(),
+                Instant::now() + Duration::from_secs(2),
+                false,
+                &[],
+                |_| {},
+            )?;
+            best = best.min(started.elapsed());
+            let (_, payload) = isolation_header(&output)?;
+            let text =
+                payload.strip_prefix(b"T1\n").ok_or("large text preview was not truncated")?;
+            let lines = text.iter().filter(|&&byte| byte == b'\n').count();
+            assert_eq!(lines, 40, "large text preview must render at most 40 lines");
+        }
+        assert!(
+            best <= Duration::from_millis(200),
+            "500 MiB text preview best of three took {best:?}, expected <= 200 ms"
+        );
+        Ok(())
+    }
+
     #[test]
     fn blocked_helper_is_killed_and_reaped_at_deadline() -> Result<(), Box<dyn std::error::Error>> {
         let root = tempfile::tempdir()?;

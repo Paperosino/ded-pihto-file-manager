@@ -79,8 +79,8 @@
             <translation>Подготовка просмотра…</translation>
         </message>
         <message>
-            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
-            <translation>Показаны только первые 256 КиБ или 5000 строк.</translation>
+            <source>Only the first 64 KiB or 40 lines are shown.</source>
+            <translation>Показаны только первые 64 КиБ или 40 строк.</translation>
         </message>
         <message>
             <source>Retry</source>
@@ -1111,8 +1111,8 @@
             <translation>Повторить</translation>
         </message>
         <message>
-            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
-            <translation>Показаны только первые 256 КиБ или 5000 строк.</translation>
+            <source>Only the first 64 KiB or 40 lines are shown.</source>
+            <translation>Показаны только первые 64 КиБ или 40 строк.</translation>
         </message>
         <message>
             <source>File</source>
@@ -2637,8 +2637,8 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Текстовый предпросмотр файла</translation>
         </message>
         <message>
-            <source>Only the first 256 KiB or 5,000 lines are shown.</source>
-            <translation>Показаны только первые 256 КиБ или 5000 строк.</translation>
+            <source>Only the first 64 KiB or 40 lines are shown.</source>
+            <translation>Показаны только первые 64 КиБ или 40 строк.</translation>
         </message>
         <message>
             <source>Retry</source>

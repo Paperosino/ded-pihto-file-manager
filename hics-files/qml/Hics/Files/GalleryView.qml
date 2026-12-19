@@ -430,7 +430,7 @@ FocusScope {
                         Label {
                             Layout.fillWidth: true
                             visible: preview.kind === "text" && preview.truncated
-                            text: qsTr("Only the first 256 KiB or 5,000 lines are shown.")
+                            text: qsTr("Only the first 64 KiB or 40 lines are shown.")
                             wrapMode: Text.Wrap
                             color: Theme.mOnSurfaceVariant
                         }
