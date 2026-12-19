@@ -272,7 +272,7 @@ MenuControl {
             radius: Theme.blobLargeRadius
             color: "transparent"
             border.width: 1
-            border.color: Theme.outlineVariant
+            border.color: Theme.outline
         }
     }
 }

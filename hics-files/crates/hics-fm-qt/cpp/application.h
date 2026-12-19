@@ -199,6 +199,11 @@ private:
     bool m_sparseChecked = false;
     bool m_malformedChecked = false;
     bool m_escapeChecked = false;
+    /// REQ-VIEW-114 / REQ-A11Y-033/034/037/038 / REQ-KBD-009/010/046 focus-case audit.
+    bool m_uiAuditDone = false;
+    int m_uiAuditStage = 0;
+    int m_uiAuditRetries = 0;
+    QString m_uiAuditExpectedSize;
     bool m_modalFocusDone = false;
     bool m_viewKeepDone = false;
     bool m_galleryDone = false;

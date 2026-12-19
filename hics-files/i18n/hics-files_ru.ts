@@ -1926,6 +1926,22 @@
             <translation>%1 пикс/с</translation>
         </message>
         <message>
+            <source>Accessibility</source>
+            <translation>Доступность</translation>
+        </message>
+        <message>
+            <source>Reduce motion</source>
+            <translation>Уменьшить движение</translation>
+        </message>
+        <message>
+            <source>High contrast</source>
+            <translation>Высокая контрастность</translation>
+        </message>
+        <message>
+            <source>UI scale</source>
+            <translation>Масштаб интерфейса</translation>
+        </message>
+        <message>
             <source>Enable Vim mode</source>
             <translation>Включить режим Vim</translation>
         </message>

@@ -19,7 +19,8 @@ Item {
     property real contentWidth: width
     property real contentX: 0
     clip: true
-    implicitHeight: 28
+    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(44))
+    // Keep the keyboard resize handle reachable without changing visual height.
     /// Column widths, remembered per folder (REQ-VIEW-031). 0 means "the default".
     property var widths: [0, 0, 0, 0]
     /// Gap between columns; the rows use the same number (REQ-VIEW-031).
@@ -27,7 +28,8 @@ Item {
     /// Width of the resize handle between Size and Modified. It is part of the Size column,
     /// not an extra slot: the rows have no handle, so a handle with its own width would
     /// push every column after Size outwards (REQ-VIEW-031).
-    property int handleWidth: 8
+    // REQ-A11Y-035: keep the grab target at least the touch minimum, visual divider stays 1 px.
+    property int handleWidth: Math.max(Theme.touchTargetSize, Theme.scaled(8))
     /// The Name column's own width, from the same view source the rows read.
     property int nameWidth: 512
     /// Width of the separate empty icon slot, matching every row (REQ-VIEW-031).
@@ -217,12 +219,32 @@ Item {
                 Accessible.ignored: true
                 width: 1
                 height: parent.height - 8
-                color: handle.containsMouse ? Theme.primary : Theme.outlineVariant
+                color: handle.containsMouse ? Theme.primary : Theme.outline
+            }
+            Rectangle {
+                anchors.fill: parent
+                color: "transparent"
+                border.width: handle.activeFocus ? Theme.focusStrokeWidth : 0
+                border.color: Theme.focusRingColor
             }
             MouseArea {
                 id: handle
                 anchors.fill: parent
                 hoverEnabled: true
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Size")
+                Keys.onLeftPressed: event => {
+                    event.accepted = true
+                    header.setColumnWidth(1, header.sizeWidth + (row.rtl ? 8 : -8))
+                }
+                Keys.onRightPressed: event => {
+                    event.accepted = true
+                    header.setColumnWidth(1, header.sizeWidth + (row.rtl ? -8 : 8))
+                }
+                Keys.onReturnPressed: header.autoFit(1)
+                Keys.onEnterPressed: header.autoFit(1)
+                Keys.onSpacePressed: header.autoFit(1)
                 // A press in this narrow handle owns the resize until release; the
                 // view's background rubber-band DragHandler must not take that gesture.
                 preventStealing: true
@@ -249,7 +271,7 @@ Item {
     /// Store a width for one column, clamped to a readable minimum.
     function setColumnWidth(index, value) {
         const next = widths.slice()
-        next[index] = Math.max(48, Math.round(value))
+        next[index] = Math.max(Theme.scaled(48), Math.round(value))
         // FileView owns widths; assigning here would remove its input binding and
         // leave this header on the old folder's values after navigation.
         columnWidthsChanged(next)

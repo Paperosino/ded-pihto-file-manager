@@ -10,6 +10,7 @@
 #include <QSaveFile>
 #include <QScopedValueRollback>
 #include <cstdlib>
+#include <cmath>
 #include <functional>
 #include <limits>
 #include <ctime>
@@ -50,6 +51,7 @@
 #include "palette_roles.h"
 #include <QQmlExpression>
 #include <QColor>
+#include <QHash>
 #include <QDir>
 #include <QFileInfo>
 #include <QStandardPaths>
@@ -427,6 +429,7 @@ void load_ui(QQmlApplicationEngine& engine) {
     formatter->setDateLocale(dateLocale);
     engine.rootContext()->setContextProperty("Format", formatter);
     engine.rootContext()->setContextProperty("hicsReducedMotion", qEnvironmentVariableIntValue("HICS_FM_REDUCED_MOTION") == 1);
+    engine.rootContext()->setContextProperty("hicsHighContrast", qEnvironmentVariableIntValue("HICS_FM_HIGH_CONTRAST") == 1);
     // Spec 13 §3.2: the double-click interval is the DE's, never one of ours.
     engine.rootContext()->setContextProperty("hicsStyleHints", new StyleHints(&engine));
     // `view.single_click_open` (spec 13 §3.2, REQ-SEL-002/003). The application's settings
@@ -6165,19 +6168,59 @@ void SmokeProbe::check() {
             }
             // A popup's own focus scope is the object that owns its content item.
             auto* scope = page->parentItem();
+            auto insideDialog = [&](QQuickItem* item) {
+                for (auto* walk = item; walk; walk = walk->parentItem())
+                    if (walk == page || walk == scope) return true;
+                return false;
+            };
+            // REQ-A11Y-015/016: opening a modal must move focus to an enabled,
+            // visible control inside it.
+            auto* initialFocus = qobject_cast<QQuickItem*>(window->activeFocusItem());
+            if (!initialFocus || !initialFocus->isVisible() || !initialFocus->isEnabled()
+                || !insideDialog(initialFocus)) {
+                std::fprintf(stderr, "modalfocus: dialog %s opened without an enabled visible focus inside (focus=%s)\n",
+                    qPrintable(dialogName), initialFocus ? qPrintable(initialFocus->objectName()) : "<none>");
+                finishSmoke(710); return;
+            }
+            // REQ-A11Y-035: every visible enabled focus stop is at least a 24 px mouse
+            // target and a 44 px touch target.
+            QString smallTarget;
+            std::function<void(QQuickItem*)> scanTargets = [&](QQuickItem* item) {
+                if (!item || !item->isVisible() || !item->isEnabled() || item->opacity() < 0.01) return;
+                const auto* meta = item->metaObject();
+                const bool editableText = item->property("cursorPosition").isValid()
+                    && (item->property("readOnly").isValid() && !item->property("readOnly").toBool());
+                const bool focusable = editableText || item->property("activeFocusOnTab").toBool()
+                    || (item->property("focusPolicy").isValid() && item->property("focusPolicy").toInt() != 0);
+                if (focusable && (item->width() < 24.0 || item->height() < 24.0 || item->width() < 44.0 || item->height() < 44.0)) {
+                    if (smallTarget.isEmpty())
+                        smallTarget = QString::fromLatin1(meta->className()) + QLatin1Char(':') + item->objectName()
+                            + QLatin1Char(' ') + QString::number(item->width()) + QLatin1Char('x') + QString::number(item->height());
+                }
+                for (auto* child : item->childItems()) scanTargets(child);
+            };
+            scanTargets(scope ? scope : page);
+            if (!smallTarget.isEmpty()) {
+                std::fprintf(stderr, "modalfocus: control below 44 px touch / 24 px mouse target in %s: %s\n",
+                    qPrintable(dialogName), qPrintable(smallTarget));
+                finishSmoke(709); return;
+            }
             QSet<QQuickItem*> forward, backward;
-            for (int i = 0; i < 128; ++i) {
-                sendTab(i >= 64);
+            constexpr int tabHalf = 256;
+            for (int i = 0; i < tabHalf * 2; ++i) {
+                sendTab(i >= tabHalf);
                 auto* now = qobject_cast<QQuickItem*>(window->activeFocusItem());
                 if (!now) {
                     std::fprintf(stderr, "modalfocus: no focus item after Tab %d\n", i);
                     finishSmoke(702); return;
                 }
-                (i >= 64 ? backward : forward).insert(now);
-                auto* walk = now;
-                bool within = false;
-                while (walk) { if (walk == page || walk == scope) { within = true; break; } walk = walk->parentItem(); }
-                if (!within) {
+                if (!now->isEnabled() || !now->isVisible()) {
+                    std::fprintf(stderr, "modalfocus: focus entered a disabled/hidden item after Tab %d (class=%s name=%s)\n",
+                        i, now->metaObject()->className(), qPrintable(now->objectName()));
+                    finishSmoke(706); return;
+                }
+                (i >= tabHalf ? backward : forward).insert(now);
+                if (!insideDialog(now)) {
                     std::fprintf(stderr, "modalfocus: focus left the dialog after Tab %d (class=%s)\n",
                         i, now->metaObject()->className());
                     finishSmoke(703); return;
@@ -6186,6 +6229,27 @@ void SmokeProbe::check() {
             if (forward.isEmpty() || forward != backward) {
                 qWarning() << "Asymmetric modal focus cycle" << dialogName << forward.size() << backward.size();
                 finishSmoke(703); return;
+            }
+            // REQ-KBD-069/070: every visible editable text field inside the dialog must be
+            // part of the forward Tab cycle (REQ-A11Y-015: no disabled item is ever a stop).
+            QString fieldGapClass;
+            QString fieldGapName;
+            std::function<void(QQuickItem*)> scanFields = [&](QQuickItem* item) {
+                if (!item || !item->isVisible() || !item->isEnabled()) return;
+                const auto* meta = item->metaObject();
+                const bool editable = meta->indexOfProperty("cursorPosition") >= 0
+                    && (meta->indexOfProperty("readOnly") < 0 || !item->property("readOnly").toBool());
+                if (editable && !forward.contains(item)) {
+                    fieldGapClass = QString::fromLatin1(meta->className());
+                    fieldGapName = item->objectName();
+                }
+                for (auto* child : item->childItems()) scanFields(child);
+            };
+            scanFields(scope ? scope : page);
+            if (!fieldGapClass.isEmpty()) {
+                std::fprintf(stderr, "modalfocus: text field outside the Tab cycle in %s (class=%s name=%s)\n",
+                    qPrintable(dialogName), qPrintable(fieldGapClass), qPrintable(fieldGapName));
+                finishSmoke(707); return;
             }
             qInfo() << "Modal focus cycle" << dialogName << forward.size();
             m_modalFocusStage = 2;
@@ -6533,7 +6597,7 @@ void SmokeProbe::check() {
             if (!matches) std::fprintf(stderr,"hics-fm-smoke: zoom expected=%d/%d/%d actual=%d/%d/%d\n",expected,size,height,view->property("zoomLevel").toInt(),view->property("iconSize").toInt(),view->property("rowHeight").toInt());
             return matches;
         };
-        if (!level(2,32,32)) { finishSmoke(98); return; }
+        if (!level(2,32,48)) { finishSmoke(98); return; }
         const auto previousHeight = view->height();
         view->setHeight(64);
         auto* viewport=root->findChild<QQuickItem*>("gridViewport");
@@ -6561,42 +6625,42 @@ void SmokeProbe::check() {
         if (!address) { finishSmoke(109); return; }
         address->forceActiveFocus();
         key(Qt::Key_Equal);
-        if (!level(3,48,40) || !address->hasActiveFocus()) { finishSmoke(110); return; }
+        if (!level(3,48,52) || !address->hasActiveFocus()) { finishSmoke(110); return; }
         key(Qt::Key_0);
-        if (!level(2,32,32)) { finishSmoke(111); return; }
+        if (!level(2,32,48)) { finishSmoke(111); return; }
         view->forceActiveFocus();
         key(Qt::Key_Equal);
-        if (!level(3,48,40)) { finishSmoke(99); return; }
+        if (!level(3,48,52)) { finishSmoke(99); return; }
         key(Qt::Key_Minus); key(Qt::Key_Plus,Qt::ControlModifier|Qt::KeypadModifier);
-        if (!level(3,48,40)) { finishSmoke(100); return; }
+        if (!level(3,48,52)) { finishSmoke(100); return; }
         key(Qt::Key_Minus,Qt::ControlModifier|Qt::KeypadModifier);
-        if (!level(2,32,32)) { finishSmoke(109); return; }
+        if (!level(2,32,48)) { finishSmoke(109); return; }
         key(Qt::Key_0);
         const auto initialScroll = viewport->property("contentY").toDouble();
         wheel(60,Qt::ControlModifier);
-        if (!level(2,32,32) || view->property("wheelRemainder").toDouble()!=0.5) { finishSmoke(101); return; }
+        if (!level(2,32,48) || view->property("wheelRemainder").toDouble()!=0.5) { finishSmoke(101); return; }
         if (viewport->property("contentY").toDouble() != initialScroll) {
             qWarning() << "Ctrl-wheel also scrolled the viewport"; finishSmoke(101); return;
         }
         wheel(60,Qt::ControlModifier);
-        if (!level(3,48,40)) { finishSmoke(102); return; }
+        if (!level(3,48,52)) { finishSmoke(102); return; }
         wheel(120,Qt::NoModifier);
-        if (!level(3,48,40)) { finishSmoke(103); return; }
+        if (!level(3,48,52)) { finishSmoke(103); return; }
         wheel(-240,Qt::ControlModifier);
-        if (!level(1,24,26)) { finishSmoke(104); return; }
+        if (!level(1,24,44)) { finishSmoke(104); return; }
         auto* action=root->findChild<QObject*>("zoomInAction");
-        if (!action || !QMetaObject::invokeMethod(action,"triggered") || !level(2,32,32)) { finishSmoke(105); return; }
+        if (!action || !QMetaObject::invokeMethod(action,"triggered") || !level(2,32,48)) { finishSmoke(105); return; }
         for (int n=0;n<10;++n) key(Qt::Key_Minus);
-        if (!level(0,16,22)) { finishSmoke(106); return; }
+        if (!level(0,16,44)) { finishSmoke(106); return; }
         for (int n=0;n<10;++n) key(Qt::Key_Plus,Qt::ControlModifier|Qt::ShiftModifier);
-        if (!level(4,64,48)) { finishSmoke(107); return; }
+        if (!level(4,64,64)) { finishSmoke(107); return; }
         key(Qt::Key_0,Qt::ControlModifier|Qt::KeypadModifier);
         auto* notice = view->findChild<QQuickItem*>("zoomIndicator");
         if (!notice || !notice->isVisible() || !notice->property("text").toString().contains("32")) {
             finishSmoke(110); return;
         }
         view->setHeight(previousHeight);
-        if (!level(2,32,32) || !retained.isValid() || retained.data(identityRole)!=identity
+        if (!level(2,32,48) || !retained.isValid() || retained.data(identityRole)!=identity
             || !retained.data(selectedRole).toBool() || view->property("currentIndex").toInt()!=1) {
             finishSmoke(108); return;
         }
@@ -8827,6 +8891,378 @@ void SmokeProbe::check() {
     // REQ-META-005: the permissions probe keeps the panel it edited open for the frame, and
     // only when every step passed — a failed step exited above with its own code.
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PERMISSIONS") == 1 && !m_propertiesReady) return;
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FOCUS") == 1 && !m_uiAuditDone) {
+        auto* folder = root->findChild<QObject*>("folderModel");
+        auto* view = root->findChild<QQuickItem*>("folderView");
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        auto* statusBar = root->findChild<QQuickItem*>("statusBar");
+        auto* statusLabel = root->findChild<QQuickItem*>("statusLabel");
+        auto* statusSize = root->findChild<QQuickItem*>("statusSelectionSize");
+        auto* statusFree = root->findChild<QQuickItem*>("statusFreeSpace");
+        auto* registry = root->findChild<QObject*>("actionRegistry");
+        if (!folder || !view || !window || !statusBar || !statusLabel || !statusSize || !statusFree || !registry) {
+            std::fprintf(stderr, "ui-audit: missing status bar, view or action registry\n");
+            finishSmoke(940); return;
+        }
+        if (folder->property("busy").toBool() || folder->property("sorting").toBool()
+            || folder->property("refreshing").toBool()) {
+            QTimer::singleShot(40, this, &SmokeProbe::check);
+            return;
+        }
+        auto auditFail = [&](const char* why, int code) {
+            std::fprintf(stderr, "ui-audit: %s\n", why);
+            finishSmoke(code);
+        };
+        if (m_uiAuditStage == 0) {
+            // REQ-KBD-046: one chord owns one action in the window scope.
+            QHash<QString, QString> owner;
+            QSet<QString> codes;
+            for (const auto& value : registry->property("actions").toList()) {
+                const auto row = value.toMap();
+                const auto code = row.value("code").toString();
+                codes.insert(code);
+                const auto keys = row.value("keys").toStringList();
+                bool hasFKey = false, hasNonFKey = false;
+                for (const auto& chord : keys) {
+                    if (chord.isEmpty()) continue;
+                    if (chord == QLatin1String("Ctrl+?")) { hasNonFKey = true; continue; }
+                    const auto token = chord.section(QLatin1Char('+'), -1);
+                    if (QRegularExpression(QStringLiteral("^F[0-9]+$")).match(token).hasMatch()) hasFKey = true;
+                    else hasNonFKey = true;
+                    if (owner.contains(chord) && owner.value(chord) != code) {
+                        qWarning() << "duplicate action chord" << chord << owner.value(chord) << code;
+                        auditFail("duplicate action chord in one scope", 941); return;
+                    }
+                    owner.insert(chord, code);
+                }
+                if (hasFKey && !hasNonFKey) {
+                    qWarning() << "F-key action without a non-F alternative" << code << keys;
+                    auditFail("F-key action lacks a non-F alternative", 941); return;
+                }
+            }
+            for (const auto& required : {QStringLiteral("sortName"), QStringLiteral("sort"),
+                                         QStringLiteral("sortDirection"), QStringLiteral("foldersFirst"),
+                                         QStringLiteral("clearSorting"), QStringLiteral("sizeUnits"),
+                                         QStringLiteral("sizeUnitsSi"), QStringLiteral("ownerColumn"),
+                                         QStringLiteral("targetColumn"), QStringLiteral("viewDefault"),
+                                         QStringLiteral("rememberView"), QStringLiteral("scrollLimit1200"),
+                                         QStringLiteral("singleClickOpen"), QStringLiteral("renameSelectBasenameOnly"),
+                                         QStringLiteral("split"), QStringLiteral("openOtherPane"),
+                                         QStringLiteral("openNewWindow"), QStringLiteral("help"),
+                                         QStringLiteral("palette"), QStringLiteral("address"),
+                                         QStringLiteral("addBookmark"), QStringLiteral("undo"),
+                                         QStringLiteral("redo"), QStringLiteral("newTab"),
+                                         QStringLiteral("closeTab"), QStringLiteral("nextTab"),
+                                         QStringLiteral("previousTab"), QStringLiteral("contextMenu"),
+                                         QStringLiteral("focusNext")}) {
+                if (!codes.contains(required)) {
+                    qWarning() << "palette missing action" << required;
+                    auditFail("command palette is missing an action", 941); return;
+                }
+            }
+            int chosen[2] = {-1, -1};
+            quint64 expected = 0;
+            const int rows = folder->property("count").toInt();
+            for (int row = 0; row < rows && chosen[1] < 0; ++row) {
+                bool directory = false;
+                QString uri;
+                if (!QMetaObject::invokeMethod(folder, "isDirectoryRow", Q_RETURN_ARG(bool, directory), Q_ARG(int, row))
+                    || directory
+                    || !QMetaObject::invokeMethod(folder, "rowUri", Q_RETURN_ARG(QString, uri), Q_ARG(int, row)))
+                    continue;
+                const QUrl url(uri);
+                if (!url.isLocalFile()) continue;
+                const QFileInfo info(url.toLocalFile());
+                if (!info.isFile()) continue;
+                expected += static_cast<quint64>(info.size());
+                if (chosen[0] < 0) chosen[0] = row;
+                else chosen[1] = row;
+            }
+            if (chosen[1] < 0) { auditFail("fixture needs two local files", 942); return; }
+            m_uiAuditExpectedSize = QString::number(expected);
+            QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, chosen[0]), Q_ARG(int, 0));
+            QMetaObject::invokeMethod(folder, "selectRow", Q_ARG(int, chosen[1]), Q_ARG(int, 1));
+            m_uiAuditStage = 1;
+            QTimer::singleShot(30, this, &SmokeProbe::check);
+            return;
+        }
+        if (folder->property("selectedCount").toInt() != 2
+            || folder->property("selectedSizeBytes").toString() != m_uiAuditExpectedSize) {
+            qWarning() << "selection size" << folder->property("selectedCount").toInt()
+                       << folder->property("selectedSizeBytes").toString() << m_uiAuditExpectedSize;
+            auditFail("selected count/size does not match the files on disk", 943); return;
+        }
+        auto* formatter = m_engine.rootContext()->contextProperty("Format").value<QObject*>();
+        QString sizeText, freeText;
+        if (!formatter
+            || !QMetaObject::invokeMethod(formatter, "dataSizeText", Q_RETURN_ARG(QString, sizeText),
+                                          Q_ARG(QString, m_uiAuditExpectedSize))) {
+            auditFail("formatter unavailable for selected size", 944); return;
+        }
+        if (!statusSize->isVisible() || !statusSize->property("text").toString().contains(sizeText)
+            || !statusLabel->isVisible() || !statusLabel->property("text").toString().contains(QStringLiteral("2"))) {
+            qWarning() << "status labels" << statusLabel->property("text") << statusSize->property("text") << sizeText;
+            auditFail("status bar selected count/size missing or wrong", 945); return;
+        }
+        const QString freeBytes = folder->property("volumeFreeBytes").toString();
+        if (freeBytes.isEmpty()) {
+            if (m_uiAuditRetries++ < 100) {
+                QMetaObject::invokeMethod(folder, "refreshVolumeSpace");
+                QTimer::singleShot(40, this, &SmokeProbe::check);
+                return;
+            }
+            auditFail("volume free space was never reported for the local fixture", 946); return;
+        }
+        if (freeBytes == QLatin1String("0")
+            || !QMetaObject::invokeMethod(formatter, "dataSizeText", Q_RETURN_ARG(QString, freeText),
+                                          Q_ARG(QString, freeBytes))
+            || !statusFree->isVisible() || !statusFree->property("text").toString().contains(freeText)) {
+            qWarning() << "free space" << freeBytes << statusFree->property("text") << freeText;
+            auditFail("status bar free space missing or wrong", 946); return;
+        }
+        const QRectF bounds(0, 0, window->width(), window->height());
+        for (auto* item : {statusBar, statusLabel, statusSize, statusFree}) {
+            const QRectF rect = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+            if (!item->isVisible() || item->width() <= 0 || item->height() <= 0
+                || rect.left() < -1 || rect.right() > window->width() + 1
+                || rect.top() < -1 || rect.bottom() > window->height() + 1) {
+                qWarning() << "status geometry" << item->objectName() << rect << bounds;
+                auditFail("status bar item is clipped or outside the window", 947); return;
+            }
+        }
+        // REQ-A11Y-033/037/038: live Theme scale/high-contrast/reduce-motion tokens.
+        QQmlExpression reducedExpr(qmlContext(root), root, QStringLiteral("Theme.reducedMotion"));
+        QQmlExpression strokeExpr(qmlContext(root), root, QStringLiteral("Theme.focusStrokeWidth"));
+        QQmlExpression ringExpr(qmlContext(root), root, QStringLiteral("Theme.focusRingColor"));
+        QQmlExpression scaleExpr(qmlContext(root), root, QStringLiteral("Theme.uiScale"));
+        QQmlExpression dangerExpr(qmlContext(root), root, QStringLiteral("Theme.danger"));
+        QQmlExpression accentExpr(qmlContext(root), root, QStringLiteral("Theme.accent"));
+        QQmlExpression dimExpr(qmlContext(root), root, QStringLiteral("Theme.textDim"));
+        if (reducedExpr.hasError() || strokeExpr.hasError() || ringExpr.hasError()
+            || scaleExpr.hasError() || dangerExpr.hasError() || accentExpr.hasError() || dimExpr.hasError()
+            || !dangerExpr.evaluate().value<QColor>().isValid()
+            || !accentExpr.evaluate().value<QColor>().isValid()
+            || !dimExpr.evaluate().value<QColor>().isValid()) {
+            auditFail("theme accessibility tokens are missing", 948); return;
+        }
+        const int normalStroke = strokeExpr.evaluate().toInt();
+        m_engine.rootContext()->setContextProperty("hicsReducedMotion", true);
+        const bool reducedLive = reducedExpr.evaluate().toBool();
+        const int reducedMotionDuration = window->property("motionDuration").toInt();
+        QQmlExpression reducedEffectsExpr(qmlContext(root), root, QStringLiteral("Motion.effectsEnabled"));
+        const bool reducedEffects = reducedEffectsExpr.evaluate().toBool();
+        if (!reducedLive || reducedMotionDuration != 0 || reducedEffects) {
+            auditFail("reduced motion did not apply live through Theme/Motion", 949); return;
+        }
+        if (qEnvironmentVariableIntValue("HICS_FM_REDUCED_MOTION") == 1) {
+            // The env override keeps the window reduced; restore is checked by the
+            // dedicated reduced-motion probe instead of turning it off here.
+        } else {
+            m_engine.rootContext()->setContextProperty("hicsReducedMotion", false);
+        }
+        const bool envHighContrast = qEnvironmentVariableIntValue("HICS_FM_HIGH_CONTRAST") == 1;
+        m_engine.rootContext()->setContextProperty("hicsHighContrast", true);
+        const int highContrastStroke = strokeExpr.evaluate().toInt();
+        const QColor highContrastRing = ringExpr.evaluate().value<QColor>();
+        m_engine.rootContext()->setContextProperty("hicsHighContrast", envHighContrast);
+        if (normalStroke < 2 || highContrastStroke < normalStroke || !highContrastRing.isValid()
+            || scaleExpr.evaluate().toDouble() < 1.0) {
+            auditFail("focus ring or scale tokens invalid", 950); return;
+        }
+        // REQ-A11Y-035/038: target-size and live-scale tokens stay bound and in range.
+        QQmlExpression mouseTargetExpr(qmlContext(root), root, QStringLiteral("Theme.mouseTargetSize"));
+        QQmlExpression touchTargetExpr(qmlContext(root), root, QStringLiteral("Theme.touchTargetSize"));
+        QQmlExpression scalePercentExpr(qmlContext(root), root, QStringLiteral("Theme.uiScalePercent"));
+        QQmlExpression scaledExpr(qmlContext(root), root, QStringLiteral("Theme.scaled(10)"));
+        const double liveScale = scaleExpr.evaluate().toDouble();
+        if (mouseTargetExpr.evaluate().toInt() < 24 || touchTargetExpr.evaluate().toInt() < 44
+            || scalePercentExpr.evaluate().toInt() < 100 || scalePercentExpr.evaluate().toInt() > 200
+            || qAbs(liveScale - scalePercentExpr.evaluate().toInt() / 100.0) > 0.001
+            || qAbs(scaledExpr.evaluate().toDouble() - 10.0 * liveScale) > 1.0) {
+            auditFail("target-size or live-scale tokens invalid", 951); return;
+        }
+        // REQ-A11Y-032: contrast of the token pairs, including the semantic aliases.
+        auto evalColor = [&](const char* name, QColor& out) {
+            QQmlExpression expression(qmlContext(root), root, QStringLiteral("Theme.") + QString::fromLatin1(name));
+            const QVariant value = expression.evaluate();
+            if (expression.hasError() || !value.canConvert<QColor>()) return false;
+            out = value.value<QColor>();
+            return out.isValid();
+        };
+        auto luminance = [](const QColor& colour) {
+            auto channel = [](double value) {
+                return value <= 0.03928 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * channel(colour.redF()) + 0.7152 * channel(colour.greenF())
+                + 0.0722 * channel(colour.blueF());
+        };
+        auto contrast = [&](const QColor& one, const QColor& two) {
+            const double a = luminance(one), b = luminance(two);
+            return (std::max(a, b) + 0.05) / (std::min(a, b) + 0.05);
+        };
+        struct ContrastPair { const char* foreground; const char* background; double minimum; };
+        const ContrastPair contrastPairs[] = {
+            {"onSurface", "surface", 4.5}, {"onSurfaceVariant", "surface", 4.5},
+            {"onPrimary", "primary", 4.5}, {"onPrimaryContainer", "primaryContainer", 4.5},
+            {"onSecondaryContainer", "secondaryContainer", 4.5},
+            {"onErrorContainer", "errorContainer", 4.5},
+            {"onSurfaceVariant", "surfaceContainerHighest", 4.5},
+            {"onSurface", "primaryContainer", 4.5},
+            {"onTertiaryContainer", "tertiaryContainer", 4.5},
+            {"inverseOnSurface", "inverseSurface", 4.5},
+            {"danger", "surface", 4.5}, {"danger", "errorContainer", 4.5},
+            {"textDim", "surface", 4.5}, {"textDim", "surfaceContainerHighest", 4.5},
+            {"primary", "surface", 3.0}, {"outline", "surface", 3.0},
+            {"error", "surface", 3.0}, {"accent", "surface", 3.0},
+            {"primary", "surfaceContainerHigh", 3.0}, {"accent", "surfaceContainerHigh", 3.0},
+            {"primary", "errorContainer", 3.0}, {"primary", "primaryContainer", 3.0},
+        };
+        for (const auto& pair : contrastPairs) {
+            QColor foreground, background;
+            if (!evalColor(pair.foreground, foreground) || !evalColor(pair.background, background)) {
+                auditFail("Theme contrast token missing", 952); return;
+            }
+            const double ratio = contrast(foreground, background);
+            if (ratio + 0.001 < pair.minimum) {
+                std::fprintf(stderr, "ui-audit: contrast %s on %s is %.2f < %.1f\n",
+                    pair.foreground, pair.background, ratio, pair.minimum);
+                auditFail("Theme contrast ratio below requirement", 953); return;
+            }
+        }
+        // REQ-KBD-068: every Dialog in the window keeps Escape dismissal and is modal.
+        int dialogCount = 0;
+        for (auto* object : root->findChildren<QObject*>()) {
+            if (!object || !object->inherits("QQuickDialog")
+                || !object->property("closePolicy").isValid() || !object->property("modal").isValid())
+                continue;
+            ++dialogCount;
+            if (!object->property("modal").toBool()
+                || (object->property("closePolicy").toInt() & 0x10) == 0) {
+                std::fprintf(stderr, "ui-audit: dialog %s is not modal or lacks CloseOnEscape (modal=%d policy=%d)\n",
+                    qPrintable(object->objectName()), object->property("modal").toInt(),
+                    object->property("closePolicy").toInt());
+                auditFail("dialog does not close on Escape or is not modal", 954); return;
+            }
+        }
+        if (dialogCount < 15) { auditFail("dialog inventory incomplete", 954); return; }
+        // REQ-A11Y-035: visible focus stops in the window meet mouse and touch minima.
+        QString smallWindowTarget;
+        std::function<void(QQuickItem*)> scanWindowTargets = [&](QQuickItem* item) {
+            if (!item || !item->isVisible() || !item->isEnabled() || item->opacity() < 0.01) return;
+            const bool editableText = item->property("cursorPosition").isValid()
+                && (item->property("readOnly").isValid() && !item->property("readOnly").toBool());
+            const bool focusable = editableText || item->property("activeFocusOnTab").toBool()
+                || (item->property("focusPolicy").isValid() && item->property("focusPolicy").toInt() != 0);
+            if (focusable && (item->width() < 24.0 || item->height() < 24.0
+                || item->width() < 44.0 || item->height() < 44.0)) {
+                if (smallWindowTarget.isEmpty())
+                    smallWindowTarget = QString::fromLatin1(item->metaObject()->className()) + QLatin1Char(':')
+                        + item->objectName() + QLatin1Char(' ') + QString::number(item->width())
+                        + QLatin1Char('x') + QString::number(item->height());
+            }
+            for (auto* child : item->childItems()) scanWindowTargets(child);
+        };
+        scanWindowTargets(window->contentItem());
+        if (!smallWindowTarget.isEmpty()) {
+            std::fprintf(stderr, "ui-audit: focus stop below target minimum: %s\n", qPrintable(smallWindowTarget));
+            auditFail("window control below 44 px touch / 24 px mouse target", 955); return;
+        }
+        // REQ-KBD-009/010: editing keys stay in a focused text field; Escape restores.
+        auto* address = root->findChild<QQuickItem*>("addressField");
+        if (!address) { auditFail("address field missing", 951); return; }
+        const QString original = address->property("text").toString();
+        QMetaObject::invokeMethod(root, "focusAddress");
+        address->setProperty("text", QStringLiteral("abc"));
+        address->setProperty("cursorPosition", 3);
+        auto sendKey = [&](int code, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+            QKeyEvent press(QEvent::KeyPress, code, mods);
+            QCoreApplication::sendEvent(window, &press);
+            QKeyEvent release(QEvent::KeyRelease, code, mods);
+            QCoreApplication::sendEvent(window, &release);
+        };
+        sendKey(Qt::Key_Left);
+        if (address->property("cursorPosition").toInt() != 2) { auditFail("Left arrow intercepted in address field", 952); return; }
+        sendKey(Qt::Key_Backspace);
+        if (address->property("text").toString() != QStringLiteral("ac")) { auditFail("Backspace intercepted in address field", 953); return; }
+        sendKey(Qt::Key_Delete);
+        if (address->property("text").toString() != QStringLiteral("a")) { auditFail("Delete intercepted in address field", 954); return; }
+        sendKey(Qt::Key_A, Qt::ControlModifier);
+        if (address->property("selectedText").toString() != QStringLiteral("a")) { auditFail("Ctrl+A intercepted in address field", 955); return; }
+        sendKey(Qt::Key_Escape);
+        if (!view->hasActiveFocus() || address->property("text").toString() != original
+            || folder->property("location").toString() != original || !window->isVisible()) {
+            auditFail("Escape in address field did not restore focus/state without closing", 956); return;
+        }
+        QMetaObject::invokeMethod(folder, "clearSelection");
+        m_uiAuditDone = true;
+        qInfo() << "PASS status bar selected size/free space, live reduced-motion/high-contrast/scale tokens, text-field keys, Escape and unique action chords";
+    }
+    // REQ-VIEW-114 at the 640 px floor: the status bar keeps all four pieces
+    // inside the window without overlapping or disappearing.
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW") == 1) {
+        static bool narrowStatusDone = false;
+        static int narrowStatusRetries = 0;
+        if (!narrowStatusDone && window->width() <= 641) {
+            auto* narrowFolder = root->findChild<QObject*>("folderModel");
+            auto* narrowBar = root->findChild<QQuickItem*>("statusBar");
+            auto* narrowLabel = root->findChild<QQuickItem*>("statusLabel");
+            auto* narrowSize = root->findChild<QQuickItem*>("statusSelectionSize");
+            auto* narrowFree = root->findChild<QQuickItem*>("statusFreeSpace");
+            if (!narrowFolder || !narrowBar || !narrowLabel || !narrowSize || !narrowFree) {
+                std::fprintf(stderr, "narrow-status: missing status objects\n");
+                finishSmoke(963); return;
+            }
+            if (narrowFolder->property("busy").toBool() || narrowFolder->property("refreshing").toBool()
+                || narrowFolder->property("sorting").toBool()) {
+                QTimer::singleShot(30, this, &SmokeProbe::check);
+                return;
+            }
+            const QString freeBytes = narrowFolder->property("volumeFreeBytes").toString();
+            if (freeBytes.isEmpty() && narrowStatusRetries < 100) {
+                ++narrowStatusRetries;
+                QMetaObject::invokeMethod(narrowFolder, "refreshVolumeSpace");
+                QTimer::singleShot(40, this, &SmokeProbe::check);
+                return;
+            }
+            if (!narrowLabel->isVisible() || !narrowSize->isVisible() || !narrowBar->isVisible()
+                || !narrowLabel->property("text").toString().contains(FormatHelper().number(narrowFolder->property("count").toInt()))
+                || !narrowSize->property("text").toString().contains(FormatHelper().dataSizeText(
+                    narrowFolder->property("selectedSizeBytes").toString().isEmpty() ? QStringLiteral("0")
+                        : narrowFolder->property("selectedSizeBytes").toString()))) {
+                std::fprintf(stderr, "narrow-status: count/size labels missing or wrong (%s / %s)\n",
+                    qPrintable(narrowLabel->property("text").toString()),
+                    qPrintable(narrowSize->property("text").toString()));
+                finishSmoke(964); return;
+            }
+            if (!freeBytes.isEmpty() && (!narrowFree->isVisible()
+                || !narrowFree->property("text").toString().contains(FormatHelper().dataSizeText(freeBytes)))) {
+                std::fprintf(stderr, "narrow-status: free space missing or wrong (%s)\n",
+                    qPrintable(narrowFree->property("text").toString()));
+                finishSmoke(965); return;
+            }
+            const QRectF windowRect(0, 0, window->width(), window->height());
+            QRectF previous;
+            for (auto* item : {narrowBar, narrowLabel, narrowSize, narrowFree}) {
+                if (!item->isVisible()) continue;
+                const QRectF rect = item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+                if (item->width() <= 0 || item->height() <= 0 || rect.left() < -1 || rect.top() < -1
+                    || rect.right() > window->width() + 1 || rect.bottom() > window->height() + 1
+                    || !windowRect.contains(rect.center())) {
+                    std::fprintf(stderr, "narrow-status: %s clipped at 640 (%f,%f %fx%f)\n",
+                        qPrintable(item->objectName()), rect.x(), rect.y(), rect.width(), rect.height());
+                    finishSmoke(966); return;
+                }
+                if (item != narrowBar && !previous.isEmpty() && previous.intersects(rect.adjusted(1, 1, -1, -1))) {
+                    std::fprintf(stderr, "narrow-status: overlap between %s and %s\n",
+                        qPrintable(item->objectName()), "previous");
+                    finishSmoke(967); return;
+                }
+                if (item != narrowBar) previous = rect;
+            }
+            narrowStatusDone = true;
+            qInfo() << "PASS: narrow 640 status bar shows count, selection size and free space without clipping";
+        }
+    }
     if (m_grab) return;
     m_grab=window->contentItem()->grabToImage();
     if (!m_grab) { finishSmoke(4); return; }

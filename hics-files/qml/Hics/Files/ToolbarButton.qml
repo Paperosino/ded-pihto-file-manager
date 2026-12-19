@@ -48,19 +48,24 @@ Button {
             radius: Theme.radiusMedium
         }
     }
-    implicitHeight: wrapText ? Math.max(Theme.rowHeights[3], contentItem.implicitHeight + topPadding + bottomPadding) : 40
+    // REQ-A11Y-035: 44 px touch target (mouse minimum 24 px is smaller).
+    implicitHeight: wrapText
+        ? Math.max(Theme.scaled(Theme.touchTargetSize), contentItem.implicitHeight + topPadding + bottomPadding)
+        : Math.max(Theme.touchTargetSize, Theme.scaled(40))
+    // REQ-A11Y-035: even short labels such as "Go" or "Aa" keep a 44 px touch width.
+    implicitWidth: Math.max(Theme.touchTargetSize, contentItem.implicitWidth + leftPadding + rightPadding)
     horizontalPadding: Theme.medium
     focusPolicy: Qt.StrongFocus
     Accessible.name: text
     contentItem: RowLayout {
         spacing: Theme.small
-        MaterialIcon { visible: control.symbol.length > 0; symbol: control.symbol; color: control.contentColor; opacity: control.enabled ? 1 : 0.38 }
+        MaterialIcon { visible: control.symbol.length > 0; symbol: control.symbol; color: control.contentColor; opacity: control.enabled ? 1 : 0.72 }
         Text {
             visible: !control.compact || !control.symbol.length
             text: control.text
             font: control.font
             color: control.contentColor
-            opacity: control.enabled ? 1 : 0.38
+            opacity: control.enabled ? 1 : 0.72
             textFormat: Text.PlainText
             horizontalAlignment: control.textAlignment
             verticalAlignment: Text.AlignVCenter
@@ -72,14 +77,14 @@ Button {
             visible: control.trailingSymbol.length > 0
             symbol: control.trailingSymbol
             color: control.contentColor
-            opacity: control.enabled ? 1 : 0.38
+            opacity: control.enabled ? 1 : 0.72
         }
     }
     background: Rectangle {
         color: control.checked ? Theme.primaryContainer : "transparent"
         radius: control.down ? Theme.radiusSmall : control.checked ? Theme.radiusMedium : Theme.radiusLarge
-        border.width: control.activeFocus ? 2 : 0
-        border.color: Theme.primary
+        border.width: control.activeFocus ? Theme.focusStrokeWidth : 0
+        border.color: Theme.focusRingColor
         Rectangle {
             anchors.fill: parent
             radius: parent.radius

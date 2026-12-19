@@ -51,6 +51,31 @@ FocusScope {
     function navigateBack() { return navigateHistory(-1) }
     function navigateForward() { return navigateHistory(1) }
     property int watchActivity: 0
+    // Key codes live on the window so the palette registry and the view share one
+    // logical-key definition (REQ-KBD-005) without duplicating handler aliases.
+    function windowKey(name) {
+        const host = root.Window.window
+        if (!host) return -1
+        switch (name) {
+        case "contextMenuKey": return host.contextMenuKey
+        case "contextMenuKeyAlt": return host.contextMenuKeyAlt
+        case "typeAheadPreviousKey": return host.typeAheadPreviousKey
+        case "typeAheadNextKey": return host.typeAheadNextKey
+        default: return -1
+        }
+    }
+    function showKeyboardContext() {
+        const projected = columnsActive || galleryActive ? loader.item.currentIndex : cursorRow
+        let target = Math.max(0, projected)
+        if (activeDirectoryModel.selectedCount && !activeDirectoryModel.isRowSelected(target)) {
+            for (let i = 0; i < activeDirectoryModel.count; ++i) {
+                if (activeDirectoryModel.isRowSelected(i)) { target = i; break }
+            }
+        }
+        const item = renameViewport ? renameViewport.itemAt(target) : null
+        const position = item ? item.mapToItem(root, 0, item.height) : Qt.point(0, 0)
+        showContext(target, activeDirectoryModel.selectedCount > 0, position.x, position.y)
+    }
     function focusContent() {
         if (root.treeActive) { if (root.readyTreeItem) root.readyTreeItem.forceActiveFocus() }
         else if ((root.columnsActive || root.galleryActive) && loader.item) loader.item.forceActiveFocus()
@@ -864,7 +889,7 @@ FocusScope {
             ? hicsPreferences.folderZoom(zoomFolder) : 0)
     }
     readonly property int iconSize: Theme.iconSizes[zoomLevel]
-    readonly property int rowHeight: Theme.rowHeights[zoomLevel]
+    readonly property int rowHeight: Math.round(Theme.rowHeights[zoomLevel] * Theme.uiScale)
     /// Width of a row's type icon. The header leaves the same space empty in its Name
     /// column, so a name starts at the same x in the header and in every row
     /// (REQ-VIEW-031). It is measured on the row's own symbol font, not assumed.
@@ -924,7 +949,7 @@ FocusScope {
         //: %1 is a pixel measurement. Keep the unit separate.
         text: qsTr("Icon size: %1 px").arg(Format.number(root.iconSize))
         color: Theme.mOnSurface
-        background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.width: 1; border.color: Theme.outlineVariant }
+        background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.width: 1; border.color: Theme.outline }
         Accessible.role: Accessible.StaticText
     }
     function handleZoomWheel(event, scenePoint = null) {
@@ -1124,6 +1149,9 @@ FocusScope {
     readonly property string treeCurrentUri: readyTreeItem ? readyTreeItem.currentUri : ""
     function treeSelectedSourcesJson() { return readyTreeItem ? readyTreeItem.selectedSourcesJson() : "[]" }
     readonly property int selectionCount: treeActive ? treeSelectionCount : activeDirectoryModel.selectedCount
+    readonly property string selectionSizeBytes: (treeActive
+        ? activeDirectoryModel.treeSelectedSizeBytes
+        : activeDirectoryModel.selectedSizeBytes) || "0"
     readonly property int entryCount: treeActive ? (readyTreeItem ? readyTreeItem.count : 0) : activeDirectoryModel.count
     // The denominator follows the same projection as Select All, including tree expansion.
     readonly property int statusTotal: entryCount
@@ -2575,7 +2603,7 @@ FocusScope {
             return
         }
         if (typeInput.inputMethodComposing && event.key !== Qt.Key_Escape) { event.accepted = false; return }
-        if (event.key === Qt.Key_G && typeInput.text.length && !root.externalModalOpen
+        if (event.key === root.windowKey("typeAheadPreviousKey") && typeInput.text.length && !root.externalModalOpen
                 && (event.modifiers === Qt.ControlModifier || event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier))) {
             if (!event.isAutoRepeat) root.searchPrefix(false, true, !!(event.modifiers & Qt.ShiftModifier))
             event.accepted = true
@@ -2640,19 +2668,15 @@ FocusScope {
             return
         }
         if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
-        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
-            if (!event.isAutoRepeat) {
-                const projected = columnsActive || galleryActive ? loader.item.currentIndex : cursorRow
-                let target = Math.max(0, projected)
-                if (activeDirectoryModel.selectedCount && !activeDirectoryModel.isRowSelected(target)) {
-                    for (let i = 0; i < activeDirectoryModel.count; ++i) {
-                        if (activeDirectoryModel.isRowSelected(i)) { target = i; break }
-                    }
-                }
-                const item = renameViewport ? renameViewport.itemAtIndex(target) : null
-                const position = item ? item.mapToItem(root, 0, item.height) : Qt.point(0, 0)
-                showContext(target, activeDirectoryModel.selectedCount > 0, position.x, position.y)
-            }
+        if (event.key === root.windowKey("contextMenuKey")
+                || (event.key === root.windowKey("contextMenuKeyAlt") && event.modifiers === Qt.ShiftModifier)) {
+            if (!event.isAutoRepeat) root.showKeyboardContext()
+            event.accepted = true
+            return
+        }
+        if (event.key === root.windowKey("typeAheadNextKey")) {
+            if (!typeInput.text.length || typeInput.inputMethodComposing) return
+            root.searchPrefix(false, true, !!(event.modifiers & Qt.ShiftModifier))
             event.accepted = true
             return
         }
@@ -2721,6 +2745,14 @@ FocusScope {
                 activeDirectoryModel.selectRow(currentIndex, (event.modifiers & Qt.ControlModifier) ? 1 : 2)
             }
             break
+        case Qt.Key_F8:
+            // REQ-KBD-040: F8 is the alternative to Delete for moving to the trash.
+            if (event.modifiers !== Qt.NoModifier) return
+            if (event.isAutoRepeat) { event.accepted = true; return }
+            if (typeInput.text.length || root.selectionCount === 0) return
+            clearTypeAhead()
+            root.requestTrash()
+            break
         case Qt.Key_Delete:
             // Delete means "move to the trash" (REQ-OPS-060). Shift+Delete is
             // permanent and therefore goes through an explicit confirmation dialog
@@ -2759,10 +2791,6 @@ FocusScope {
             else return
             break
         }
-        case Qt.Key_F3:
-            if (!typeInput.text.length || typeInput.inputMethodComposing) return
-            root.searchPrefix(false, true, !!(event.modifiers & Qt.ShiftModifier))
-            break
         default: return
         }
         event.accepted = true

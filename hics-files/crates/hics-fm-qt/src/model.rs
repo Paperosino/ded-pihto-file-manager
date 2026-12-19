@@ -113,6 +113,15 @@ pub(crate) mod qobject {
         #[qproperty(bool, mix_directories, cxx_name = "mixDirectories")]
         #[qproperty(bool, show_hidden, cxx_name = "showHidden")]
         #[qproperty(i32, selected_count, cxx_name = "selectedCount")]
+        /// Sum of the logical sizes of the visible selected rows as a decimal u128 string
+        /// (REQ-VIEW-114); "0" when nothing selected.
+        #[qproperty(QString, selected_size_bytes, cxx_name = "selectedSizeBytes")]
+        /// Sum of the logical sizes of the selected tree rows as a decimal u128 string
+        /// (REQ-VIEW-114); "0" when nothing selected.
+        #[qproperty(QString, tree_selected_size_bytes, cxx_name = "treeSelectedSizeBytes")]
+        /// Available bytes on the current volume as a decimal u128 string; empty when the
+        /// backend cannot report it (REQ-VIEW-114: shown only when available).
+        #[qproperty(QString, volume_free_bytes, cxx_name = "volumeFreeBytes")]
         #[qproperty(
             i32,
             retained_selection_count,
@@ -199,6 +208,10 @@ pub(crate) mod qobject {
         fn clear_creation_error(self: Pin<&mut FolderModel>);
         #[qinvokable]
         fn refresh(self: Pin<&mut FolderModel>);
+        /// REQ-VIEW-114: query the current volume's free space off the GUI thread.
+        #[qinvokable]
+        #[cxx_name = "refreshVolumeSpace"]
+        fn refresh_volume_space(self: Pin<&mut FolderModel>);
         #[qinvokable]
         #[cxx_name = "stopWatching"]
         fn stop_watching(self: Pin<&mut FolderModel>);
@@ -362,7 +375,7 @@ pub(crate) mod qobject {
         /// or the folder changes).
         #[qinvokable]
         #[cxx_name = "treeReset"]
-        fn tree_reset(self: &FolderModel);
+        fn tree_reset(self: Pin<&mut FolderModel>);
         /// Expand a directory row in tree mode, returning whether its listing is needed
         /// (REQ-VIEW-040/042). The caller lists `path` and calls `treeSetChildren`.
         #[qinvokable]
@@ -769,10 +782,25 @@ impl TreeDeleteSelectionIntent {
                     context.select(&successor, 0, &[]);
                 }
             }
-        } else if let Some((uri, _)) =
-            self.order.iter().find(|(uri, identity)| context.contains(uri, identity))
-        {
-            context.move_lead(uri.clone());
+        } else {
+            // REQ-A11Y-017: the removed lead hands focus to the next surviving selected
+            // row after it (then previous), not to whichever selected row happens to be
+            // first in original order. Keep the original-order scan only as a fallback.
+            let targets: BTreeSet<String> = removed.iter().map(|(uri, _)| uri.clone()).collect();
+            let next_lead = self
+                .candidates(&targets)
+                .into_iter()
+                .find(|(uri, identity)| context.contains(uri, identity))
+                .map(|(uri, _)| uri)
+                .or_else(|| {
+                    self.order
+                        .iter()
+                        .find(|(uri, identity)| context.contains(uri, identity))
+                        .map(|(uri, _)| uri.clone())
+                });
+            if let Some(uri) = next_lead {
+                context.move_lead(uri);
+            }
         }
     }
 }
@@ -844,6 +872,9 @@ pub struct FolderModelRust {
     pending_navigation: Option<(Uri, bool)>,
     visible: Vec<usize>,
     selected_count: i32,
+    selected_size_bytes: QString,
+    tree_selected_size_bytes: QString,
+    volume_free_bytes: QString,
     total_count: i32,
     filter_candidate_count: i32,
     /// Derived local EntryId projection only; all commands mutate selection_context.
@@ -1415,4 +1446,36 @@ mod publication_receipt_tests;
 
 pub(crate) fn secondary_key(code: i32) -> Option<(hics_fm_core::SortField, bool)> {
     decode_sort_field(code.checked_abs()? - 1).map(|field| (field, code < 0))
+}
+
+impl qobject::FolderModel {
+    pub fn refresh_volume_space(mut self: Pin<&mut Self>) {
+        let Some(uri) = self.rust().uri.clone() else {
+            self.as_mut().set_volume_free_bytes(QString::default());
+            return;
+        };
+        let Some(runtime) = crate::RUNTIME.get() else {
+            self.as_mut().set_volume_free_bytes(QString::default());
+            return;
+        };
+        self.as_mut().set_volume_free_bytes(QString::default());
+        let generation = self.rust().generation;
+        let context = OpContext::new(DirGeneration(generation));
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let free = match LocalBackend.filesystem_space(&uri, context).await {
+                Ok(space) => space.available_bytes.to_string(),
+                Err(_) => String::new(),
+            };
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if model.rust().generation == generation {
+                    let value = QString::from(&free);
+                    if model.volume_free_bytes() != &value {
+                        model.as_mut().set_volume_free_bytes(value);
+                    }
+                }
+            });
+        });
+    }
 }

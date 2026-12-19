@@ -27,6 +27,7 @@ Dialog {
     // Opaque record key. Display names may collide across mounts and raw byte sequences.
     property string pendingKey: ""
     property string pendingOriginal: ""
+    property int removedIndex: -1
 
     parent: Overlay.overlay
     anchors.centerIn: parent
@@ -37,13 +38,55 @@ Dialog {
     closePolicy: Popup.CloseOnEscape
     onOpened: { trashModel.refresh(); closeButton.forceActiveFocus() }
     onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
-
+    function findVisualItem(item, name) {
+        if (!item) return null
+        if (item.objectName === name) return item
+        const children = item.children !== undefined ? item.children : item.childItems
+        if (!children) return null
+        for (let i = 0; i < children.length; ++i) {
+            const found = findVisualItem(children[i], name)
+            if (found) return found
+        }
+        return null
+    }
+    function focusRow(index) {
+        if (index < 0 || index >= entries.length) return false
+        const rowItem = entryList.itemAtIndex(index)
+        const restore = rowItem ? findVisualItem(rowItem, "trashRestore-" + index) : null
+        const purge = rowItem ? findVisualItem(rowItem, "trashPurge-" + index) : null
+        for (const target of [restore, purge]) {
+            if (target && target.visible && target.enabled) {
+                target.forceActiveFocus()
+                return true
+            }
+        }
+        return false
+    }
+    function focusNeighbourAfterRemoval(index) {
+        if (!opened) return
+        const count = entries.length
+        const neighbour = count > 0 ? Math.min(Math.max(0, index), count - 1) : -1
+        if (!focusRow(neighbour)) closeButton.forceActiveFocus()
+    }
+    function ensureFocusAfterModelChange() {
+        if (!opened) return
+        const active = Window.window ? Window.window.activeFocusItem : null
+        if (!active || active === panel) {
+            const index = removedIndex >= 0 ? removedIndex : 0
+            removedIndex = -1
+            focusNeighbourAfterRemoval(index)
+        }
+    }
+    Connections {
+        target: trashModel
+        function onEntriesChanged() { Qt.callLater(panel.ensureFocusAfterModelChange) }
+    }
     font.family: Theme.fontFamily
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.blobLargeRadius
         border.width: 1
-        border.color: Theme.outlineVariant
+        border.color: Theme.outline
     }
 
     header: Item {
@@ -55,7 +98,7 @@ Dialog {
             anchors.rightMargin: Theme.spaceXL
             anchors.topMargin: Theme.space2XL
             spacing: Theme.spaceM
-            MaterialIcon { symbol: "delete"; color: Theme.primary; font.pixelSize: 24 }
+            MaterialIcon { symbol: "delete"; color: Theme.primary; font.pixelSize: Theme.scaled(24) }
             Label {
                 text: qsTr("Trash")
                 font.pixelSize: Theme.fontLarge
@@ -102,7 +145,7 @@ Dialog {
 
         BusyIndicator {
             Layout.alignment: Qt.AlignHCenter
-            running: trashModel.busy
+            running: trashModel.busy && !Motion.reduced
             visible: trashModel.busy
         }
 
@@ -126,7 +169,7 @@ Dialog {
                     required property int index
                     required property var modelData
                     width: entryList.width
-                    height: 64
+                    height: Math.max(Theme.touchTargetSize, Theme.scaled(64))
                     radius: Theme.radiusMedium
                     color: rowHover.hovered ? Theme.surfaceContainer : "transparent"
 
@@ -180,10 +223,13 @@ Dialog {
                                 // Preserve the exact trash record across confirmation.
                                 panel.pendingKey = row.modelData.key
                                 panel.pendingOriginal = row.modelData.original
+                                panel.removedIndex = row.index
                                 if (row.modelData.conflict === true) {
                                     conflictDialog.open()
                                 } else {
                                     trashModel.restore(panel.pendingKey, "")
+                                    // REQ-A11Y-017: if this row disappears, move focus to its neighbour.
+                                    Qt.callLater(() => { if (panel.opened) panel.focusNeighbourAfterRemoval(row.index) })
                                 }
                             }
                         }
@@ -199,6 +245,7 @@ Dialog {
                             onClicked: {
                                 panel.pendingKey = row.modelData.key
                                 panel.pendingOriginal = row.modelData.original
+                                panel.removedIndex = row.index
                                 purgeDialog.open()
                             }
                         }
@@ -227,7 +274,7 @@ Dialog {
 
     // Destructive action separated from the safe ones and confirmed explicitly.
     footer: Item {
-        implicitHeight: 88
+        implicitHeight: Theme.scaled(88)
         RowLayout {
             anchors.fill: parent
             anchors.margins: Theme.space2XL
@@ -264,6 +311,8 @@ Dialog {
     Dialog {
         id: confirmEmpty
         onOpened: emptyCancel.forceActiveFocus()
+        onClosed: if (panel.opened) closeButton.forceActiveFocus()
+        closePolicy: Popup.CloseOnEscape
         objectName: "trashEmptyConfirm"
         parent: Overlay.overlay
         anchors.centerIn: parent
@@ -291,7 +340,7 @@ Dialog {
                     contentColor: Theme.error
                     symbol: "delete_forever"
                     text: qsTr("Clear")
-                    onClicked: { confirmEmpty.close(); trashModel.emptyAll() }
+                    onClicked: { confirmEmpty.close(); trashModel.emptyAll(); Qt.callLater(() => { if (panel.opened) closeButton.forceActiveFocus() }) }
                 }
             }
         }
@@ -303,6 +352,8 @@ Dialog {
     Dialog {
         id: purgeDialog
         onOpened: purgeCancel.forceActiveFocus()
+        onClosed: if (panel.opened) closeButton.forceActiveFocus()
+        closePolicy: Popup.CloseOnEscape
         objectName: "trashPurgeConfirm"
         parent: Overlay.overlay
         anchors.centerIn: parent
@@ -334,6 +385,7 @@ Dialog {
                     onClicked: {
                         purgeDialog.close()
                         trashModel.purge(panel.pendingKey)
+                        Qt.callLater(() => { if (panel.opened) panel.focusNeighbourAfterRemoval(panel.removedIndex) })
                     }
                 }
             }
@@ -346,6 +398,9 @@ Dialog {
     Dialog {
         id: conflictDialog
         objectName: "trashRestoreConflict"
+        onOpened: conflictCancel.forceActiveFocus()
+        onClosed: if (panel.opened) closeButton.forceActiveFocus()
+        closePolicy: Popup.CloseOnEscape
         parent: Overlay.overlay
         anchors.centerIn: parent
         modal: true
@@ -366,13 +421,14 @@ Dialog {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: Theme.spaceS
-                ToolbarButton { text: qsTr("Cancel"); onClicked: conflictDialog.close() }
+                ToolbarButton { id: conflictCancel; text: qsTr("Cancel"); onClicked: conflictDialog.close() }
                 ToolbarButton {
                     objectName: "trashRestoreAlternative"
                     text: qsTr("Under a new name")
                     onClicked: {
                         conflictDialog.close()
                         trashModel.restoreWithAlternative(panel.pendingKey)
+                        Qt.callLater(() => { if (panel.opened) closeButton.forceActiveFocus() })
                     }
                 }
             }

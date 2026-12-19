@@ -1926,6 +1926,22 @@
             <translation>Ĥíĉš Fíĺéš: %1 ṕẋ/š··</translation>
         </message>
         <message>
+            <source>Accessibility</source>
+            <translation>Ĥíĉš Fíĺéš: Áĉĉéššíƀíĺíţý······</translation>
+        </message>
+        <message>
+            <source>Reduce motion</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéđúĉé móţíóń······</translation>
+        </message>
+        <message>
+            <source>High contrast</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíĝĥ ĉóńţŕášţ·····</translation>
+        </message>
+        <message>
+            <source>UI scale</source>
+            <translation>Ĥíĉš Fíĺéš: ÚÍ śćáĺé·····</translation>
+        </message>
+        <message>
             <source>Enable Vim mode</source>
             <translation>Ĥíĉš Fíĺéš: Éńáƀĺé Ṽím móđé·····</translation>
         </message>

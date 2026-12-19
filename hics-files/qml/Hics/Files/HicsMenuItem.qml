@@ -14,7 +14,7 @@ MenuItem {
     property bool choice: false
     property bool firstChoice: false
     property bool lastChoice: false
-    readonly property color foreground: !enabled ? Qt.alpha(Theme.onSurface, 0.38)
+    readonly property color foreground: !enabled ? Qt.alpha(Theme.onSurface, 0.72)
         : checked ? Theme.onTertiaryContainer : Theme.onSurface
 
     autoExclusive: choice
@@ -114,7 +114,7 @@ MenuItem {
             color: "transparent"
             visible: control.enabled && control.activeFocus
             border.width: Theme.focusStrokeWidth
-            border.color: control.checked ? Theme.onTertiaryContainer : Theme.primary
+            border.color: control.checked ? Theme.onTertiaryContainer : Theme.focusRingColor
         }
         Behavior on topLeftRadius {
             enabled: Motion.effectsEnabled

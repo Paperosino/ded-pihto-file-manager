@@ -47,8 +47,36 @@ ApplicationWindow {
     property bool placesVisible: true
     readonly property var placesKeys: ["F9", "F10", "Ctrl+Alt+P"]
     readonly property var refreshKeys: ["F5", "Ctrl+R"]
-    readonly property var fullscreenKeys: ["F11", "Ctrl+Shift+F11"]
+    // REQ-KBD-040: a non-F-key alternative exists for every F-key action.
+    readonly property var fullscreenKeys: ["F11", "Ctrl+Shift+F11", "Ctrl+Shift+U"]
     readonly property bool narrowPlaces: width < 700
+    // Logical key codes shared with FileView (REQ-KBD-005); the view reads them from
+    // the window so the palette registry and direct handlers own the same action code.
+    readonly property int contextMenuKey: Qt.Key_Menu
+    readonly property int contextMenuKeyAlt: Qt.Key_F10
+    readonly property int typeAheadPreviousKey: Qt.Key_G
+    readonly property int typeAheadNextKey: Qt.Key_F3
+    function openSortMenu() { sortMenu.popup() }
+    function addBookmarkHere() {
+        if (window.narrowPlaces) { placesDrawer.open(); narrowPlacesSidebar.addCurrent() }
+        else { window.placesVisible = true; widePlaces.addCurrent() }
+    }
+    function closeTab() {
+        if (tabLocations.length <= 1) return
+        const next = tabLocations.slice()
+        next.splice(activeTab, 1)
+        const index = Math.max(0, Math.min(activeTab, next.length - 1))
+        tabLocations = next
+        activeTab = index
+        primaryFolder.openDirectory(tabLocations[index])
+        activeFileView.forceActiveFocus()
+    }
+    function nextTab() {
+        if (tabLocations.length > 1) switchTab((activeTab + 1) % tabLocations.length)
+    }
+    function previousTab() {
+        if (tabLocations.length > 1) switchTab((activeTab + tabLocations.length - 1) % tabLocations.length)
+    }
     function togglePlaces() {
         if (otherModalOpen || activeFileView.newFolderEditing) return
         if (narrowPlaces) { if (placesDrawer.opened) placesDrawer.close(); else placesDrawer.open() }
@@ -974,10 +1002,16 @@ ApplicationWindow {
             }
         }
     }
+    Connections {
+        target: window.selectionStatusModel
+        function onLocationChanged() { target.refreshVolumeSpace() }
+        function onBusyChanged() { if (!target.busy) target.refreshVolumeSpace() }
+    }
+    onSelectionStatusModelChanged: Qt.callLater(() => { if (window.selectionStatusModel) window.selectionStatusModel.refreshVolumeSpace() })
     FolderModel {
         id: primaryFolder
         objectName: "folderModel"
-        onBusyChanged: if (!busy && !error.length) rememberPrimary()
+        onBusyChanged: if (!busy && !error.length) { rememberPrimary(); refreshVolumeSpace() }
         // Keep home-based searches scoped. Only initial navigation falls back to root.
         Component.onCompleted: {
             const restored = primaryFolderUri()
@@ -988,7 +1022,7 @@ ApplicationWindow {
     }
     header: Rectangle {
         enabled: !activeFileView.newFolderEditing
-        height: Math.max(window.width < 1400 ? 120 : 72, headerGrid.implicitHeight + Theme.medium * 2)
+        height: Math.max(Theme.scaled(window.width < 1400 ? 120 : 72), headerGrid.implicitHeight + Theme.medium * 2)
         color: Theme.surfaceContainer
         GridLayout {
             id: headerGrid
@@ -1012,7 +1046,7 @@ ApplicationWindow {
                 ToolbarButton { objectName: "upButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; onClicked: activeFileView.navigateUp() }
                 Item {
                     id: pathBar
-                    Layout.minimumWidth: 140
+                    Layout.minimumWidth: Theme.scaled(140)
                     Layout.fillWidth: true
                     implicitHeight: Math.max(address.implicitHeight, editPath.implicitHeight)
                     LayoutMirroring.enabled: false
@@ -1059,7 +1093,7 @@ ApplicationWindow {
                             window.cancelAddressEdit()
                             event.accepted = true
                         }
-                        background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.medium; border.color: address.activeFocus ? Theme.primary : Theme.outlineVariant; border.width: address.activeFocus ? 2 : 1 }
+                        background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.medium; border.color: address.activeFocus ? Theme.focusRingColor : Theme.outline; border.width: address.activeFocus ? Theme.focusStrokeWidth : 1 }
                         Accessible.name: qsTr("Folder path")
                     }
                     Rectangle {
@@ -1097,7 +1131,7 @@ ApplicationWindow {
                                 ToolbarButton {
                                     objectName: "crumb-" + segment.index
                                     height: segment.height
-                                    width: Math.min(implicitWidth, Math.max(40, crumbs.width * 0.6))
+                                    width: Math.min(implicitWidth, Math.max(Theme.touchTargetSize, Theme.scaled(40), crumbs.width * 0.6))
                                     text: segment.modelData
                                     checked: segment.index === 0
                                     focusPolicy: Qt.NoFocus
@@ -1380,6 +1414,56 @@ ApplicationWindow {
                                     checked = Qt.binding(() => hicsPreferences.renameSelectBasenameOnly)
                                 }
                             }
+                            HicsMenu {
+                                objectName: "accessibilityMenu"
+                                title: qsTr("Accessibility")
+                                enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                HicsMenuItem {
+                                    objectName: "reduceMotionAction"
+                                    text: qsTr("Reduce motion")
+                                    symbol: "restart_alt"
+                                    checkable: true
+                                    checked: hicsPreferences.reduceMotion
+                                    enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                    onTriggered: {
+                                        hicsPreferences.requestReduceMotion(!hicsPreferences.reduceMotion)
+                                        checked = Qt.binding(() => hicsPreferences.reduceMotion)
+                                    }
+                                }
+                                HicsMenuItem {
+                                    objectName: "highContrastAction"
+                                    text: qsTr("High contrast")
+                                    symbol: "visibility"
+                                    checkable: true
+                                    checked: hicsPreferences.highContrast
+                                    enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                    onTriggered: {
+                                        hicsPreferences.requestHighContrast(!hicsPreferences.highContrast)
+                                        checked = Qt.binding(() => hicsPreferences.highContrast)
+                                    }
+                                }
+                                HicsMenu {
+                                    objectName: "uiScaleMenu"
+                                    title: qsTr("UI scale")
+                                    enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                    Repeater {
+                                        model: [100, 125, 150, 175, 200]
+                                        delegate: HicsMenuItem {
+                                            required property int modelData
+                                            objectName: "uiScale-" + modelData
+                                            //: %1 is a percentage without the percent sign.
+                                            text: qsTr("%1%").arg(modelData)
+                                            checkable: true
+                                            checked: hicsPreferences.uiScale === modelData
+                                            enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                            onTriggered: {
+                                                hicsPreferences.requestUiScale(modelData)
+                                                checked = Qt.binding(() => hicsPreferences.uiScale === modelData)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             HicsMenuItem {
                                 objectName: "vimModeAction"
                                 text: window.vimMode ? qsTr("Disable Vim mode") : qsTr("Enable Vim mode")
@@ -1390,8 +1474,8 @@ ApplicationWindow {
                     }
                 }
                 Item {
-                    implicitWidth: 48
-                    implicitHeight: 40
+                    implicitWidth: Math.max(Theme.touchTargetSize, Theme.scaled(48))
+                    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                     ToolbarButton {
                     anchors.fill: parent
                     visible: !folder.sorting && !folder.refreshing
@@ -1627,7 +1711,12 @@ ApplicationWindow {
                         font.family: Theme.fontFamily
                         font.pointSize: Theme.bodySmallPointSize
                         font.variableAxes: ({ "opsz": Theme.bodySmallPointSize })
-                        background: null
+                        background: Rectangle {
+                            color: "transparent"
+                            radius: Theme.radiusSmall
+                            border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0
+                            border.color: Theme.focusRingColor
+                        }
                         Accessible.name: qsTr("View settings error details")
                     }
                 }
@@ -1691,6 +1780,7 @@ ApplicationWindow {
                 delegate: TabButton {
                     required property var modelData
                     required property int index
+                    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                     text: String(modelData).replace(/^file:\/\//, "").split("/").filter(Boolean).slice(-1)[0] || qsTr("Home")
                     onClicked: window.switchTab(index)
                 }
@@ -1854,6 +1944,7 @@ ApplicationWindow {
                     id: secondaryFolder
                     objectName: "folderModelSecondary"
                     onBusyChanged: {
+                        if (!busy) refreshVolumeSpace()
                         if (!busy && window.restoringSplit) {
                             window.restoringSplit = false
                             if (!error.length && window.splitOpen) window.saveSplit()
@@ -1974,7 +2065,7 @@ ApplicationWindow {
             background: Rectangle {
                 radius: Theme.radiusLarge
                 color: Theme.primaryContainer
-                border.color: parent.activeFocus ? Theme.primary : "transparent"
+                border.color: parent.activeFocus ? Theme.focusRingColor : "transparent"
                 border.width: Theme.focusStrokeWidth
             }
             onClicked: {
@@ -2011,7 +2102,7 @@ ApplicationWindow {
             }
             ScrollView {
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(120, pasteRows.implicitHeight)
+                Layout.preferredHeight: Math.min(Theme.scaled(120), pasteRows.implicitHeight)
                 visible: (window.pasteReport.rows || []).length > 0
                 clip: true
                 contentWidth: availableWidth
@@ -2113,25 +2204,65 @@ ApplicationWindow {
             font.family: Theme.fontFamily
             font.bold: true
         }
-        Label {
-            objectName: "statusLabel"
-            // The status line may be elided; the pseudolocale probe asserts `truncated`
-            // is false at the default width (REQ-I18N-042).
-            readonly property bool truncated: contentWidth > width + 1
-            Layout.fillWidth: true; textFormat: Text.PlainText; elide: Text.ElideRight; text: window.selectionStatusView.typeAheadStatus || (window.selectionStatusModel.busy ? qsTr("Reading folder…") : window.selectionStatusModel.clipboardBusy ? qsTr("Preparing clipboard…") : window.selectionStatusModel.sorting ? qsTr("Sorting…") : window.selectionStatusModel.refreshing ? qsTr("Refreshing folder…") : (window.selectionStatusModel.watchMechanism === "polling"
-            //: %1 is the current count or position, %Ln the total number of entries.
-            ? qsTr("Selected: %1 of %Ln · auto-refresh by polling", "", Number(window.selectionStatusView.statusTotal) || 0).arg(Format.number(window.selectionStatusView.selectionCount))
-            //: %1 is the current count or position, %Ln the total number of entries.
-            : qsTr("Selected: %1 of %Ln", "", Number(window.selectionStatusView.statusTotal) || 0).arg(Format.number(window.selectionStatusView.selectionCount)))); color: Theme.mOnSurfaceVariant }
+        RowLayout {
+            id: statusBar
+            objectName: "statusBar"
+            Layout.fillWidth: true
+            spacing: Theme.small
+            Label {
+                objectName: "statusLabel"
+                // The status line may be elided; the pseudolocale probe asserts `truncated`
+                // is false at the default width (REQ-I18N-042).
+                readonly property bool truncated: contentWidth > width + 1
+                readonly property string transientText: window.selectionStatusView.typeAheadStatus
+                    || (window.selectionStatusModel.busy ? qsTr("Reading folder…")
+                    : window.selectionStatusModel.clipboardBusy ? qsTr("Preparing clipboard…")
+                    : window.selectionStatusModel.sorting ? qsTr("Sorting…")
+                    : window.selectionStatusModel.refreshing ? qsTr("Refreshing folder…") : "")
+                readonly property string selectionText: window.selectionStatusModel.watchMechanism === "polling"
+                    //: %1 is the current count or position, %Ln the total number of entries.
+                    ? qsTr("Selected: %1 of %Ln · auto-refresh by polling", "", Number(window.selectionStatusView.statusTotal) || 0).arg(Format.number(window.selectionStatusView.selectionCount))
+                    //: %1 is the current count or position, %Ln the total number of entries.
+                    : qsTr("Selected: %1 of %Ln", "", Number(window.selectionStatusView.statusTotal) || 0).arg(Format.number(window.selectionStatusView.selectionCount))
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                // REQ-VIEW-114: the selected count stays visible next to transient messages.
+                //: %1 is the leading label or value, %2 its accompanying detail. Localize the separator.
+                text: transientText.length ? Format.pair(qsTr("%1: %2"), transientText, selectionText) : selectionText
+                color: Theme.mOnSurfaceVariant
+            }
+            Label {
+                objectName: "statusSelectionSize"
+                visible: window.selectionStatusModel !== null
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                Layout.maximumWidth: Math.max(Theme.scaled(80), window.width * 0.28)
+                //: %1 is a localized storage amount including the unit.
+                text: qsTranslate("CopyReportDialog", "Data size: %1").arg(Format.dataSizeText(window.selectionStatusView.selectionSizeBytes || "0"))
+                color: Theme.mOnSurfaceVariant
+            }
+            Label {
+                objectName: "statusFreeSpace"
+                visible: text.length > 0 && (window.selectionStatusModel.volumeFreeBytes || "").length > 0
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                Layout.maximumWidth: Math.max(Theme.scaled(80), window.width * 0.28)
+                //: %1 is a localized storage amount including the unit.
+                text: qsTranslate("StorageDialog", "Available ≈ %1").arg(Format.dataSizeText(window.selectionStatusModel.volumeFreeBytes || ""))
+                color: Theme.mOnSurfaceVariant
+            }
+        }
     }
     TapHandler { enabled: !window.anyModalOpen; acceptedButtons: Qt.BackButton; onTapped: activeFileView.navigateBack() }
     TapHandler { enabled: !window.anyModalOpen; acceptedButtons: Qt.ForwardButton; onTapped: activeFileView.navigateForward() }
-    Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen; onActivated: activeFileView.changeZoom(1) }
-    Shortcut { sequence: "Ctrl+-"; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen; onActivated: activeFileView.changeZoom(-1) }
-    Shortcut { sequence: "Ctrl+0"; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen; onActivated: activeFileView.resetZoom() }
-    Shortcut { sequence: "Ctrl+Shift+E"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: registry.dispatch("split") }
+    Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("zoomIn") }
+    Shortcut { sequence: "Ctrl+-"; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("zoomOut") }
+    Shortcut { sequence: "Ctrl+0"; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("zoomReset") }
+    // REQ-KBD-046: Ctrl+Shift+E is reserved for archive extraction; split uses Ctrl+Alt+E.
+    Shortcut { sequence: "Ctrl+Alt+E"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: registry.dispatch("split") }
     Shortcut { sequence: "Ctrl+H"; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen && !folder.sorting && !folder.refreshing; onActivated: registry.dispatch("hidden") }
-    Shortcut { sequence: "Ctrl+Shift+L"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.sorting && !folder.refreshing; onActivated: sortMenu.popup() }
+    Shortcut { sequence: "Ctrl+Shift+L"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.sorting && !folder.refreshing; onActivated: registry.dispatch("sort") }
     Shortcut { sequence: "Ctrl+1"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("icons") }
     Shortcut { sequence: "Ctrl+3"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("columns") }
     Shortcut { sequence: "Ctrl+5"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("gallery") }
@@ -2141,9 +2272,11 @@ ApplicationWindow {
     Shortcut { sequence: "Alt+Left"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: activeFileView.navigateBack() }
     Shortcut { sequence: "Alt+Right"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: activeFileView.navigateForward() }
     Shortcut { sequence: "Alt+Up"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !widePlaces.navigationItem.activeFocus && !narrowPlacesSidebar.navigationItem.activeFocus; onActivated: activeFileView.navigateUp() }
-    Shortcut { sequence: "Ctrl+L"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: window.focusAddress() }
-    Shortcut { sequence: "F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(false) }
-    Shortcut { sequence: "Shift+F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: window.cycleFocus(true) }
+    Shortcut { sequence: "Ctrl+L"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: registry.dispatch("address") }
+    Shortcut { sequence: "F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: registry.dispatch("focusNext") }
+    Shortcut { sequence: "Ctrl+Alt+PgDown"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: registry.dispatch("focusNext") }
+    Shortcut { sequence: "Shift+F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: registry.dispatch("focusPrevious") }
+    Shortcut { sequence: "Ctrl+Alt+PgUp"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: registry.dispatch("focusPrevious") }
     Shortcut { sequence: "Ctrl+F"; enabled: !window.anyModalOpen && !activeFileView.newFolderEditing; onActivated: registry.dispatch("filter") }
     Shortcut { sequence: "Ctrl+Shift+F"; enabled: !window.anyModalOpen && !activeFileView.newFolderEditing; onActivated: registry.dispatch("search") }
     StorageDialog {
@@ -2241,7 +2374,7 @@ ApplicationWindow {
         background: Rectangle {
             color: Theme.surfaceContainerHigh
             radius: Theme.radiusLarge
-            border.color: Theme.outlineVariant
+            border.color: Theme.outline
         }
         contentItem: ColumnLayout {
             spacing: Theme.spaceM
@@ -2258,6 +2391,7 @@ ApplicationWindow {
                 objectName: "selectionPattern"
                 ContextMenu.menu: TextPasteMenu { editor: patternText; policy: patternPaste }
                 Layout.fillWidth: true
+                implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(48))
                 Accessible.name: qsTr("File name pattern")
                 Accessible.description: patternNote.text
                 readOnly: patternDialog.pending
@@ -2271,8 +2405,8 @@ ApplicationWindow {
                 background: Rectangle {
                     color: Theme.surfaceContainer
                     radius: Theme.radiusMedium
-                    border.width: patternText.activeFocus ? 2 : 1
-                    border.color: patternDialog.failure ? Theme.mError : patternText.activeFocus ? Theme.primary : Theme.outlineVariant
+                    border.width: patternText.activeFocus ? Theme.focusStrokeWidth : 1
+                    border.color: patternDialog.failure ? Theme.mError : patternText.activeFocus ? Theme.focusRingColor : Theme.outline
                 }
                 onTextEdited: patternDialog.failure = 0
                 onAccepted: patternDialog.submit()
@@ -2306,7 +2440,7 @@ ApplicationWindow {
                         enabled: !patternDialog.pending
                         wrapText: true
                         Layout.fillWidth: true
-                        Layout.preferredWidth: index === 0 ? 160 : 96
+                        Layout.preferredWidth: index === 0 ? Theme.scaled(160) : Theme.scaled(96)
                         onClicked: patternDialog.action = index
                     }
                 }
@@ -2327,6 +2461,7 @@ ApplicationWindow {
     Dialog {
         id: undoConflict
         objectName: "undoMoveConflict"
+        closePolicy: Popup.CloseOnEscape
         property string path: ""
         parent: Overlay.overlay
         anchors.centerIn: parent
@@ -2338,7 +2473,7 @@ ApplicationWindow {
         background: Rectangle {
             color: Theme.surfaceContainerHigh
             radius: Theme.radiusLarge
-            border.color: Theme.outlineVariant
+            border.color: Theme.outline
         }
         contentItem: ColumnLayout {
             spacing: Theme.spaceM
@@ -2403,14 +2538,23 @@ ApplicationWindow {
             if (uri && uri.length) window.openNewTab(uri)
         }
     }
-    Shortcut { sequence: "Ctrl+Z"; autoRepeat: false; enabled: batchRenameModel.canUndo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: batchUndoBar.undo() }
-    Shortcut { sequence: "Ctrl+Shift+Z"; autoRepeat: false; enabled: batchRenameModel.canRedo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: batchUndoBar.redo() }
+    Shortcut { sequence: "Ctrl+Z"; autoRepeat: false; enabled: batchRenameModel.canUndo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("undo") }
+    Shortcut { sequence: "Ctrl+Shift+Z"; autoRepeat: false; enabled: batchRenameModel.canRedo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("redo") }
+    Shortcut { sequence: "Ctrl+Y"; autoRepeat: false; enabled: batchRenameModel.canRedo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("redo") }
     Shortcut { sequence: "Ctrl+Shift+R"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount > 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("batchRename") }
     Shortcut { sequence: "Ctrl+Shift+V"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && activeFileView.pasteEnabled && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: activeFileView.pasteIntoSelectedFolder() }
-    Shortcut { sequence: "Ctrl+Shift+Enter"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: window.splitOpen ? window.openInOtherPane() : registry.dispatch("openNewWindow") }
-    Shortcut { sequence: "Shift+F4"; autoRepeat: false; enabled: activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("showTerminal") }
+    Shortcut { sequence: "Ctrl+Shift+Enter"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("openNewWindow") }
+    Shortcut { sequence: "Ctrl+Alt+Enter"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("openOtherPane") }
+    Shortcut { sequences: ["Shift+F4", "Ctrl+Alt+T"]; autoRepeat: false; enabled: activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("showTerminal") }
     Shortcut { sequence: "Ctrl+Enter"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("openNewTab") }
-    Shortcut { sequence: "F2"; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount > 0 && !activeFileView.typeAheadComposing; onActivated: registry.dispatch("rename") }
+    // REQ-KBD-046: the action registry advertises these chords; they own the same
+    // window scope as the other view commands and are disabled while a modal or editor owns input.
+    Shortcut { sequence: "Ctrl+T"; autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("newTab") }
+    Shortcut { sequence: "Ctrl+W"; autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("closeTab") }
+    Shortcut { sequence: "Ctrl+Tab"; autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("nextTab") }
+    Shortcut { sequence: "Ctrl+Shift+Tab"; autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("previousTab") }
+    Shortcut { sequence: "Ctrl+Shift+O"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount > 0 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("openWith") }
+    Shortcut { sequences: ["F2", "Ctrl+Alt+R"]; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount > 0 && !activeFileView.typeAheadComposing; onActivated: registry.dispatch("rename") }
     // Shared by menu/toolbar, keyboard routes and the palette. Keep callbacks late-bound
     // to the current pane, and re-check availability when a command is dispatched.
     property bool beforeFullScreenMaximized: false
@@ -2443,12 +2587,26 @@ ApplicationWindow {
         readonly property var actions: [
             action("fullscreen", window.visibility === Window.FullScreen ? qsTr("Exit full screen") : qsTr("Full screen"), "fullscreen", window.fullscreenKeys, "", () => window.toggleFullScreen()),
             action("vim", window.vimMode ? qsTr("Disable Vim mode") : qsTr("Enable Vim mode"), "edit", [], "", () => window.toggleVim()),
-            action("split", qsTr("Split view"), "view_column", ["Ctrl+Shift+E"], "", () => window.toggleSplit()),
+            action("help", qsTr("Keyboard shortcuts"), "info", ["F1", "Ctrl+?"], "", () => Qt.callLater(() => commandPalette.showFor(window.activeFileView, true))),
+            action("palette", qsTr("Command palette…"), "search", ["Ctrl+Shift+P", "Ctrl+K"], "", () => commandPalette.showFor(window.activeFocusItem)),
+            action("address", qsTr("Folder path"), "edit", ["Ctrl+L"], "", () => window.focusAddress()),
+            action("addBookmark", qsTranslate("PlacesSidebar", "Add bookmark"), "bookmark_add", ["Ctrl+D"], placesModel.ready && !placesModel.busy ? "" : qsTr("Wait for the folder to finish loading"), () => window.addBookmarkHere()),
+            action("undo", qsTranslate("NewFolderEditor", "Undo"), "undo", ["Ctrl+Z"], "", () => batchUndoBar.undo()),
+            action("redo", qsTranslate("NewFolderEditor", "Redo"), "redo", ["Ctrl+Shift+Z", "Ctrl+Y"], "", () => batchUndoBar.redo()),
+            action("split", qsTr("Split view"), "view_column", ["Ctrl+Alt+E"], "", () => window.toggleSplit()),
             action("filter", qsTr("Filter"), "filter_list", ["Ctrl+F"], "", () => filterBar.open()),
             action("search", qsTr("Find files"), "search", ["Ctrl+Shift+F"], "", () => searchDialog.showFor(activeFileView, "")),
             action("refresh", qsTr("Refresh"), "refresh", window.refreshKeys, "", () => folder.refresh()),
             action("places", qsTr("Places"), "folder", window.placesKeys, "", () => window.togglePlaces()),
             action("hidden", qsTr("Show hidden files"), "visibility", ["Ctrl+H"], folder.sorting || folder.refreshing ? unavailable : "", () => window.toggleHidden()),
+            action("sortName", qsTr("Name"), "arrow_upward", [], busy || (folder.sorting || folder.refreshing ? unavailable : ""), () => { activeFileView.forceActiveFocus(); folder.sortBy(0, folder.sortDescending) }),
+            action("sortSize", qsTr("Size"), "arrow_upward", [], busy || (folder.sorting || folder.refreshing ? unavailable : ""), () => { activeFileView.forceActiveFocus(); folder.sortBy(1, folder.sortDescending) }),
+            action("sortModified", qsTr("Modified"), "arrow_upward", [], busy || (folder.sorting || folder.refreshing ? unavailable : ""), () => { activeFileView.forceActiveFocus(); folder.sortBy(2, folder.sortDescending) }),
+            action("sortAllocated", qsTr("On disk"), "arrow_upward", [], busy || (folder.sorting || folder.refreshing ? unavailable : ""), () => { activeFileView.forceActiveFocus(); folder.sortBy(3, folder.sortDescending) }),
+            action("sort", qsTr("Sorting…"), "arrow_upward", ["Ctrl+Shift+L"], busy || (folder.sorting || folder.refreshing ? unavailable : ""), () => window.openSortMenu()),
+            action("sortDirection", folder.sortDescending ? qsTr("Descending") : qsTr("Ascending"), "arrow_upward", [], busy || (folder.sorting || folder.refreshing ? unavailable : ""), () => { activeFileView.forceActiveFocus(); folder.toggleSort() }),
+            action("foldersFirst", qsTr("Folders first"), "arrow_downward", [], busy || (folder.sorting || folder.refreshing ? unavailable : ""), () => { activeFileView.forceActiveFocus(); folder.setFoldersFirst(folder.mixDirectories) }),
+            action("clearSorting", qsTr("Clear sorting"), "restart_alt", [], busy || (folder.sorting || folder.refreshing ? unavailable : ""), () => { folder.cancelSort(); activeFileView.forceActiveFocus() }),
             action("icons", qsTr("Icons"), "grid_view", ["Ctrl+1"], "", () => activeFileView.setIcons(true)),
             action("list", qsTr("List"), "view_list", ["Ctrl+2"], "", () => activeFileView.setIcons(false)),
             action("columns", qsTr("Columns"), "view_column", ["Ctrl+3"], "", () => activeFileView.setMode("columns")),
@@ -2459,13 +2617,18 @@ ApplicationWindow {
             action("open", qsTr("Open"), "open_in_new", ["Enter"], needsSelection, () => activeFileView.activate(activeFileView.currentIndex)),
             action("quickView", qsTr("Quick view"), "visibility", ["Space"], needsSelection, () => activeFileView.quickViewRequested(activeFileView.currentIndex)),
             action("openWith", qsTr("Open with…"), "open_in_new", ["Ctrl+Shift+O"], needsSelection, () => activeFileView.contextOpenRequested(activeFileView.currentIndex, true)),
-            action("openOtherPane", qsTr("Open in other pane"), "view_column", ["Ctrl+Shift+Enter"], needsSelection, () => window.openInOtherPane()),
+            action("openOtherPane", qsTr("Open in other pane"), "view_column", ["Ctrl+Alt+Enter"], needsSelection, () => window.openInOtherPane()),
             action("openNewWindow", qsTr("Open in new window"), "open_in_new", ["Ctrl+Shift+Enter"], needsSelection, () => window.openInNewWindow()),
             action("openNewTab", qsTr("Open in new tab"), "add", ["Ctrl+Enter"], needsSelection, () => window.openSelectedInNewTab()),
-            action("showTerminal", qsTr("Show in terminal"), "terminal", ["Shift+F4"], "", () => shellBridge.showInTerminal(activeFileView.activeLocation)),
-            action("trash", qsTr("Move to Trash"), "delete", ["Delete"], needsSelection, () => activeFileView.requestTrash()),
+            action("newTab", qsTr("Open in new tab"), "add", ["Ctrl+T"], busy, () => window.openNewTab(activeFileView.activeLocation)),
+            action("closeTab", qsTr("Close"), "close", ["Ctrl+W"], busy, () => window.closeTab()),
+            action("nextTab", qsTranslate("GalleryView", "Next"), "chevron_right", ["Ctrl+Tab"], busy, () => window.nextTab()),
+            action("previousTab", qsTranslate("GalleryView", "Previous"), "chevron_left", ["Ctrl+Shift+Tab"], busy, () => window.previousTab()),
+            action("contextMenu", qsTr("Selection"), "folder_special", ["Shift+F10", "Menu"], "", () => activeFileView.showKeyboardContext()),
+            action("showTerminal", qsTr("Show in terminal"), "terminal", ["Shift+F4", "Ctrl+Alt+T"], "", () => shellBridge.showInTerminal(activeFileView.activeLocation)),
+            action("trash", qsTr("Move to Trash"), "delete", ["Delete", "F8"], needsSelection, () => activeFileView.requestTrash()),
             action("deletePermanent", qsTr("Delete permanently"), "delete_forever", ["Shift+Delete"], needsSelection, () => activeFileView.permanentDeleteRequested()),
-            action("rename", qsTr("Rename"), "edit", ["F2"], needsSelection, () => activeFileView.beginRename()),
+            action("rename", qsTr("Rename"), "edit", ["F2", "Ctrl+Alt+R"], needsSelection, () => activeFileView.beginRename()),
             action("batchRename", qsTr("Batch rename…"), "edit", ["Ctrl+Shift+R"], needsSelection || (activeFileView.selectionCount > 1 ? "" : qsTr("Select at least two items")), () => activeFileView.beginRename()),
             action("copy", qsTr("Copy"), "content_copy", ["Ctrl+C", "Ctrl+Insert"], needsSelection, () => activeFileView.copySelectedFiles()),
             action("copyTo", qsTr("Copy to…"), "file_copy", [], needsSelection, () => window.showCopyDialog()),
@@ -2485,7 +2648,29 @@ ApplicationWindow {
             action("pattern", qsTr("Select by pattern…"), "select_all", ["Ctrl+Shift+S"], busy || (activeFileView.entryCount ? "" : qsTr("Folder is empty")), () => patternDialog.begin()),
             action("all", qsTr("Select all"), "select_all", ["Ctrl+A"], busy, () => activeFileView.selectAllVisible()),
             action("invert", qsTr("Invert selection"), "select_all", ["Ctrl+Shift+A"], busy || (folder.count ? "" : qsTr("Folder is empty")), () => activeFileView.invertVisibleSelection()),
-            action("clear", qsTr("Deselect"), "deselect", ["Ctrl+Shift+Space"], activeFileView.retainedSelectionCount ? "" : selection, () => activeFileView.clearVisibleSelection())
+            action("clear", qsTr("Deselect"), "deselect", ["Ctrl+Shift+Space"], activeFileView.retainedSelectionCount ? "" : selection, () => activeFileView.clearVisibleSelection()),
+            action("focusNext", qsTranslate("GalleryView", "Next"), "arrow_downward", ["F6", "Ctrl+Alt+PgDown"], window.focusNavigationAllowed ? "" : busy, () => window.cycleFocus(false)),
+            action("focusPrevious", qsTranslate("GalleryView", "Previous"), "arrow_upward", ["Shift+F6", "Ctrl+Alt+PgUp"], window.focusNavigationAllowed ? "" : busy, () => window.cycleFocus(true)),
+            action("sizeUnitsSi", qsTr("Decimal (SI)"), "view_list", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestSizeUnits("si")),
+            action("sizeUnitsIec", qsTr("Binary (IEC)"), "view_list", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestSizeUnits("iec")),
+            action("sizeUnitsBytes", qsTr("Exact bytes"), "view_list", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestSizeUnits("bytes")),
+            action("ownerColumn", qsTr("Owner column"), "person", [], "", () => { activeFileView.showOwners = !activeFileView.showOwners }),
+            action("targetColumn", qsTr("Link target column"), "link", [], "", () => { activeFileView.showTargets = !activeFileView.showTargets }),
+            action("sizeUnits", qsTr("File size units"), "view_list", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestSizeUnits(Format.sizeUnitName() === "si" ? "iec" : Format.sizeUnitName() === "iec" ? "bytes" : "si")),
+            //: %1 is a pixel measurement. Keep the unit separate.
+            action("scrollLimit400", qsTr("%1 px/s").arg(400), "arrow_downward", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestScrollLimit(400)),
+            //: %1 is a pixel measurement. Keep the unit separate.
+            action("scrollLimit800", qsTr("%1 px/s").arg(800), "arrow_downward", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestScrollLimit(800)),
+            //: %1 is a pixel measurement. Keep the unit separate.
+            action("scrollLimit1200", qsTr("%1 px/s").arg(1200), "arrow_downward", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestScrollLimit(1200)),
+            //: %1 is a pixel measurement. Keep the unit separate.
+            action("scrollLimit1600", qsTr("%1 px/s").arg(1600), "arrow_downward", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestScrollLimit(1600)),
+            //: %1 is a pixel measurement. Keep the unit separate.
+            action("scrollLimit2000", qsTr("%1 px/s").arg(2000), "arrow_downward", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestScrollLimit(2000)),
+            action("singleClickOpen", qsTr("Open files and folders with one click"), "touch_app", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestSingleClickOpen(!hicsPreferences.singleClickOpen)),
+            action("renameSelectBasenameOnly", qsTr("Select only the name when renaming files"), "edit", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestRenameSelectBasenameOnly(!hicsPreferences.renameSelectBasenameOnly)),
+            action("viewDefault", qsTr("Use this view by default"), "view_list", [], "", () => activeFileView.activeDirectoryModel.rememberMode(activeFileView.mode, true)),
+            action("rememberView", qsTr("Remember view for this folder"), "folder", [], "", () => activeFileView.activeDirectoryModel.rememberMode(activeFileView.mode, false))
         ].concat(providerActions)
         function routed(text) {
             if (text.startsWith("@")) return action("local", qsTr("Filter"), "filter_list", [], "", () => {
@@ -2527,14 +2712,14 @@ ApplicationWindow {
         sequences: ["F1", "Ctrl+?"]
         autoRepeat: false
         enabled: !window.anyModalOpen && !activeFileView.contextMenuShowing && !activeFileView.typeAheadComposing
-        onActivated: commandPalette.showFor(window.activeFocusItem, true)
+        onActivated: registry.dispatch("help")
     }
     Shortcut {
         sequences: ["Ctrl+Shift+P", "Ctrl+K"]
         autoRepeat: false
         enabled: !window.anyModalOpen && !activeFileView.contextMenuShowing
             && !address.inputMethodComposing && !activeFileView.typeAheadComposing
-        onActivated: commandPalette.showFor(window.activeFocusItem)
+        onActivated: registry.dispatch("palette")
     }
     readonly property var configuredKeys: JSON.parse(hicsPreferences.bindingsJson)
     function keysFor(action, defaults) {
@@ -2544,6 +2729,6 @@ ApplicationWindow {
     Shortcut { sequences: window.keysFor("view.new_file", ["Ctrl+Shift+M"]); autoRepeat: false; enabled: activeFileView.paneActive && activeFileView.activeFocus && !activeFileView.newFolderEditing && !activeFileView.contextMenuShowing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("newFile") }
     Shortcut { sequences: window.keysFor("view.new_folder", ["Ctrl+Shift+N", "F7"]); autoRepeat: false; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("newFolder") }
     Shortcut { sequences: window.placesKeys; autoRepeat: false; enabled: window.focusNavigationAllowed; onActivated: registry.dispatch("places") }
-    Shortcut { sequence: "Ctrl+D"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && placesModel.ready && !placesModel.busy; onActivated: { if (window.narrowPlaces) { placesDrawer.open(); narrowPlacesSidebar.addCurrent() } else { window.placesVisible = true; widePlaces.addCurrent() } } }
+    Shortcut { sequence: "Ctrl+D"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && placesModel.ready && !placesModel.busy; onActivated: registry.dispatch("addBookmark") }
     Shortcut { sequences: window.refreshKeys; autoRepeat: false; enabled: window.focusNavigationAllowed; onActivated: registry.dispatch("refresh") }
 }

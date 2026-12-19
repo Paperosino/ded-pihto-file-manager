@@ -20,7 +20,7 @@ Dialog {
     property string localError: ""
     property bool applying: false
     readonly property bool shortForm: height < 540
-    readonly property int entryWidth: Math.min(280, Math.max(160, availableWidth - 380))
+    readonly property int entryWidth: Math.min(Theme.scaled(280), Math.max(Theme.scaled(160), availableWidth - Theme.scaled(380)))
     property bool confirmRemove: false
     readonly property bool isDefault: kind === "default"
     readonly property bool defaultSupported: metadata.kind === 1
@@ -44,7 +44,9 @@ Dialog {
     height: Math.min(650, parent ? parent.height - 32 : 650)
     padding: Theme.spaceL
     modal: true
-    closePolicy: applying ? Popup.NoAutoClose : Popup.CloseOnEscape
+    // REQ-KBD-068: Escape closes every ordinary dialog state; only a required
+    // confirmation may block dismissal, never a plain applying state.
+    closePolicy: Popup.CloseOnEscape
     font.family: Theme.fontFamily
 
     title: qsTr("Edit ACL")
@@ -60,7 +62,7 @@ Dialog {
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusDialog
         border.width: 1
-        border.color: Theme.outlineVariant
+        border.color: Theme.outline
     }
 
     onOpened: {
@@ -276,6 +278,17 @@ Dialog {
         localError = ""
         saveActive()
     }
+    function findVisualItem(item, name) {
+        if (!item) return null
+        if (item.objectName === name) return item
+        const children = item.children !== undefined ? item.children : item.childItems
+        if (!children) return null
+        for (let i = 0; i < children.length; ++i) {
+            const found = findVisualItem(children[i], name)
+            if (found) return found
+        }
+        return null
+    }
     function removeEntry(rowIndex) {
         const entry = entries[rowIndex]
         if (!entry || entry.tag === 1 || entry.tag === 4 || entry.tag === 32)
@@ -289,6 +302,20 @@ Dialog {
         entries = list
         localError = ""
         saveActive()
+        // REQ-A11Y-017: the removed row owned the keyboard focus; move it to the
+        // neighbouring row (the next one, or the previous at the end), then to
+        // the stable ID field when the list becomes empty.
+        Qt.callLater(() => {
+            if (!visible) return
+            const neighbour = entries.length ? Math.min(rowIndex, entries.length - 1) : -1
+            const target = neighbour >= 0
+                ? findVisualItem(editor.contentItem, "aclBit" + neighbour + "-4") : null
+            if (target && target.visible && target.enabled) target.forceActiveFocus()
+            else {
+                newIdField.forceActiveFocus()
+                if (!newIdField.activeFocus) closeButton.forceActiveFocus()
+            }
+        })
     }
     function createDefault() {
         if (!defaultSupported || defaultDraft.length)
@@ -304,6 +331,7 @@ Dialog {
             return
         entries = []
         localError = ""
+        Qt.callLater(() => { if (visible) closeButton.forceActiveFocus() })
         applying = true
         metadata.applyAcl("[]", true)
         if (!metadata.aclSaving) {
@@ -420,7 +448,7 @@ Dialog {
                     spacing: Theme.spaceS
                     Label { Layout.preferredWidth: editor.entryWidth; text: qsTr("Entry"); color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontNormal }
                     Label {
-                        Layout.preferredWidth: 44
+                        Layout.preferredWidth: Theme.scaled(44)
                         text: qsTr("R")
                         Accessible.name: qsTr("Read")
                         Accessible.role: Accessible.StaticText
@@ -431,7 +459,7 @@ Dialog {
                         wrapMode: Text.Wrap
                     }
                     Label {
-                        Layout.preferredWidth: 44
+                        Layout.preferredWidth: Theme.scaled(44)
                         text: qsTr("W")
                         Accessible.name: qsTr("Write")
                         Accessible.role: Accessible.StaticText
@@ -442,7 +470,7 @@ Dialog {
                         wrapMode: Text.Wrap
                     }
                     Label {
-                        Layout.preferredWidth: 44
+                        Layout.preferredWidth: Theme.scaled(44)
                         text: qsTr("X")
                         Accessible.name: qsTr("Execute")
                         Accessible.role: Accessible.StaticText
@@ -453,7 +481,7 @@ Dialog {
                         wrapMode: Text.Wrap
                     }
                     Label { Layout.fillWidth: true; Layout.minimumWidth: 0; wrapMode: Text.Wrap; text: qsTr("Effective"); color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontNormal }
-                    Item { Layout.preferredWidth: Theme.rowHeights[2] }
+                    Item { Layout.preferredWidth: Theme.scaled(Theme.rowHeights[2]) }
                 }
                 Repeater {
                     model: editor.entries
@@ -464,7 +492,7 @@ Dialog {
                         readonly property bool named: modelData.tag === 2 || modelData.tag === 8
                         readonly property bool removable: named || modelData.tag === 16
                         Layout.fillWidth: true
-                        implicitHeight: Math.max(Theme.rowHeights[3], entryLabel.implicitHeight)
+                        implicitHeight: Math.max(Theme.scaled(Theme.rowHeights[3]), entryLabel.implicitHeight)
                         color: modelData.tag === 16 ? Theme.surfaceContainer : "transparent"
                         radius: Theme.radiusSmall
                         RowLayout {
@@ -523,7 +551,7 @@ Dialog {
                                 Accessible.name: qsTr("Remove %1").arg(editor.rowLabel(modelData))
                                 onClicked: editor.removeEntry(row.index)
                             }
-                            Item { visible: !row.removable; Layout.preferredWidth: Theme.rowHeights[2] }
+                            Item { visible: !row.removable; Layout.preferredWidth: Theme.scaled(Theme.rowHeights[2]) }
                         }
                     }
                 }
@@ -543,8 +571,8 @@ Dialog {
             TextField {
                 id: newIdField
                 ContextMenu.menu: TextPasteMenu { editor: newIdField; policy: newIdPaste }
-                Layout.preferredWidth: 120
-                implicitHeight: Theme.rowHeights[3]
+                Layout.preferredWidth: Theme.scaled(120)
+                implicitHeight: Theme.scaled(Theme.rowHeights[3])
                 objectName: "aclNewId"
                 text: editor.newId
                 placeholderText: qsTr("ID")
@@ -563,7 +591,7 @@ Dialog {
                 background: Rectangle {
                     color: Theme.surfaceContainer
                     border.width: newIdField.activeFocus ? Theme.focusStrokeWidth : 1
-                    border.color: newIdField.activeFocus ? Theme.primary : Theme.outline
+                    border.color: newIdField.activeFocus ? Theme.focusRingColor : Theme.outline
                     radius: Theme.radiusSmall
                 }
             }
@@ -637,20 +665,20 @@ Dialog {
         text: ""
         padding: 0
         spacing: 0
-        implicitWidth: Theme.rowHeights[2] + 12
-        implicitHeight: Theme.rowHeights[2]
+        implicitWidth: Math.max(Theme.scaled(Theme.touchTargetSize + 12), Theme.scaled(Theme.rowHeights[2] + 12))
+        implicitHeight: Math.max(Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[2]))
         activeFocusOnTab: true
         Accessible.role: Accessible.CheckBox
         Accessible.name: rowLabel + ": " + bitName
         indicator: Rectangle {
             x: (bit.width - width) / 2
             y: (bit.height - height) / 2
-            implicitWidth: Theme.rowHeights[2]
-            implicitHeight: Theme.rowHeights[2]
+            implicitWidth: Math.max(Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[2]))
+            implicitHeight: Math.max(Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[2]))
             radius: Theme.radiusSmall
             color: bit.checked ? Theme.primaryContainer : Theme.surfaceContainer
             border.width: bit.activeFocus || bit.hovered ? Theme.focusStrokeWidth : 0
-            border.color: Theme.primary
+            border.color: bit.activeFocus ? Theme.focusRingColor : Theme.primary
             Label {
                 anchors.centerIn: parent
                 text: bit.checked ? "✓" : ""

@@ -79,7 +79,7 @@ Dialog {
     onOpened: { exportFailed = false; showResults = false; closeReport.forceActiveFocus() }
     onAboutToHide: { searchDelay.stop(); copyJob.cancelReportPage(); reportSearchPaste.invalidateScope() }
     onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
-    background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.blobLargeRadius; border.color: Theme.outlineVariant; border.width: 1 }
+    background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.blobLargeRadius; border.color: Theme.outline; border.width: 1 }
     header: Label { text: qsTr("Copy report"); font.family: Theme.fontFamily; font.pixelSize: Theme.fontLarge; padding: Theme.space2XL; bottomPadding: Theme.spaceM; color: Theme.mOnSurface }
     contentItem: ColumnLayout {
         spacing: Theme.spaceS
@@ -109,7 +109,7 @@ Dialog {
                     background: Rectangle {
                         color: parent.down || parent.hovered ? Theme.secondaryContainer : Theme.primaryContainer
                         radius: parent.down ? Theme.radiusMedium : height / 2
-                        border.color: parent.activeFocus ? Theme.primary : "transparent"
+                        border.color: parent.activeFocus ? Theme.focusRingColor : "transparent"
                         border.width: Theme.focusStrokeWidth
                         Behavior on radius { enabled: Motion.effectsEnabled; NumberAnimation { duration: Motion.pressDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.pressCurve } }
                     }
@@ -138,6 +138,7 @@ Dialog {
                 objectName: "copyReportSearch"
                 ContextMenu.menu: TextPasteMenu { editor: reportSearch; policy: reportSearchPaste }
                 Layout.fillWidth: true
+                implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                 maximumLength: 16384
                 placeholderText: qsTr("Name, reason or URI")
                 placeholderTextColor: Theme.mOnSurfaceVariant
@@ -149,7 +150,7 @@ Dialog {
                 onInputMethodComposingChanged: { if (inputMethodComposing) searchDelay.stop(); else if (dialog.showResults && dialog.visible) searchDelay.restart() }
                 onAccepted: if (!inputMethodComposing) dialog.loadPage(0)
                 Keys.onEscapePressed: event => { if (inputMethodComposing) { Qt.inputMethod.reset(); event.accepted = true } else if (text.length) { clear(); dialog.loadPage(0); event.accepted = true } else event.accepted = false }
-                background: Rectangle { color: Theme.surfaceContainerLow; radius: Theme.radiusSmall; border.width: reportSearch.activeFocus ? 2 : 1; border.color: reportSearch.activeFocus ? Theme.primary : Theme.outlineVariant }
+                background: Rectangle { color: Theme.surfaceContainerLow; radius: Theme.radiusSmall; border.width: reportSearch.activeFocus ? Theme.focusStrokeWidth : 1; border.color: reportSearch.activeFocus ? Theme.focusRingColor : Theme.outline }
                 Accessible.name: qsTr("Search the copy results")
             }
             ToolbarButton { objectName: "copyReportClearSearch"; text: qsTr("Clear"); visible: reportSearch.text.length > 0; enabled: !reportSearch.inputMethodComposing; onClicked: { reportSearch.clear(); dialog.loadPage(0); reportSearch.forceActiveFocus() } }
@@ -165,7 +166,7 @@ Dialog {
             objectName: "copyReportResults"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.minimumHeight: 40
+            Layout.minimumHeight: Theme.scaled(40)
             visible: dialog.showResults
             clip: true
             spacing: Theme.spaceS
@@ -178,7 +179,7 @@ Dialog {
                 property bool expanded: false
                 width: reportResults.width
                 padding: Theme.spaceS
-                background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusMedium; border.color: Theme.outlineVariant; border.width: 1 }
+                background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusMedium; border.color: Theme.outline; border.width: 1 }
                 contentItem: ColumnLayout {
                     spacing: Theme.spaceXS
                     Label { Layout.fillWidth: true; text: resultRow.modelData.name ? Format.displayName(resultRow.modelData.name) : Format.displayPath(resultRow.modelData.uri); textFormat: Text.PlainText; color: Theme.mOnSurface; elide: Text.ElideRight }
@@ -189,7 +190,7 @@ Dialog {
                         id: detailScroll
                         objectName: "copyReportDetailScroll"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.min(240, fullDetail.implicitHeight)
+                        Layout.preferredHeight: Math.min(Theme.scaled(240), fullDetail.implicitHeight)
                         visible: resultRow.expanded
                         contentWidth: availableWidth
                         clip: true
@@ -206,7 +207,12 @@ Dialog {
                             color: Theme.mOnSurface
                             selectionColor: Theme.primaryContainer
                             selectedTextColor: Theme.mOnSurface
-                            background: Rectangle { color: Theme.surfaceContainerLow; radius: Theme.radiusSmall }
+                            background: Rectangle {
+                                color: Theme.surfaceContainerLow
+                                radius: Theme.radiusSmall
+                                border.width: fullDetail.activeFocus ? Theme.focusStrokeWidth : 0
+                                border.color: Theme.focusRingColor
+                            }
                             //: %1 is diagnostic detail supplied by the operation or system service.
                             Accessible.name: qsTr("Result details: %1").arg(resultRow.modelData.name ? Format.displayName(resultRow.modelData.name) : Format.displayPath(resultRow.modelData.uri))
                         }
@@ -228,7 +234,7 @@ Dialog {
         ScrollView {
             id: statusScroll
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(dialog.parent && dialog.parent.height < 600 ? 48 : 80, statusLabel.implicitHeight)
+            Layout.preferredHeight: Math.min(Theme.scaled(dialog.parent && dialog.parent.height < 600 ? 48 : 80), statusLabel.implicitHeight)
             visible: !dialog.showResults && dialog.copyJob.reportStatus.length > 0
             contentWidth: availableWidth
             clip: true
@@ -237,15 +243,15 @@ Dialog {
         ScrollView {
             id: locationScroll
             Layout.fillWidth: true
-            Layout.preferredHeight: dialog.parent && dialog.parent.height < 600 ? 44 : 60
+            Layout.preferredHeight: Theme.scaled(dialog.parent && dialog.parent.height < 600 ? 44 : 60)
             visible: !dialog.showResults && dialog.copyJob.reportUri.length > 0
             contentWidth: availableWidth
             clip: true
-            TextArea { objectName: "copyReportLocation"; width: locationScroll.availableWidth; text: dialog.copyJob.reportUri; readOnly: true; padding: Theme.spaceXS; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere; textFormat: TextEdit.PlainText; color: Theme.mOnSurface; selectionColor: Theme.primaryContainer; selectedTextColor: Theme.mOnSurface; font.family: Theme.fontFamily; background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall } }
+            TextArea { objectName: "copyReportLocation"; width: locationScroll.availableWidth; text: dialog.copyJob.reportUri; readOnly: true; padding: Theme.spaceXS; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere; textFormat: TextEdit.PlainText; color: Theme.mOnSurface; selectionColor: Theme.primaryContainer; selectedTextColor: Theme.mOnSurface; font.family: Theme.fontFamily; background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0; border.color: Theme.focusRingColor } }
         }
     }
     footer: Item {
-        implicitHeight: 64
+        implicitHeight: Theme.scaled(64)
         RowLayout {
             anchors.right: parent.right; anchors.rightMargin: Theme.space2XL; anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.spaceS

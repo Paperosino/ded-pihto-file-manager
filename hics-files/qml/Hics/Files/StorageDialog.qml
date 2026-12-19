@@ -11,6 +11,7 @@ Dialog {
     parent: Overlay.overlay
     anchors.centerIn: parent
     modal: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     width: Math.min(660, parent.width - Theme.space3XL)
     height: Math.min(550, parent.height - Theme.space3XL)
     padding: Theme.padXL
@@ -110,7 +111,7 @@ Dialog {
             radius: height / 2
             color: Theme.surfaceContainerLow
             border.width: parent.activeFocus ? Theme.focusStrokeWidth : 1
-            border.color: parent.activeFocus ? Theme.primary : Theme.outlineVariant
+            border.color: parent.activeFocus ? Theme.focusRingColor : Theme.outline
         }
     }
     // REQ-UX-023: every editable text field in the dialog uses the product-owned
@@ -211,7 +212,13 @@ Dialog {
             password.clear()
         } else service.request("connect", address.text.trim())
     }
-    onOpened: { service.request("list", ""); address.forceActiveFocus() }
+    onOpened: {
+        service.request("list", "")
+        // REQ-A11Y-015/016: listing marks the address field disabled while the
+        // request is in flight; focus an enabled control inside the dialog.
+        if (address.visible && address.enabled) address.forceActiveFocus()
+        else closeButton.forceActiveFocus()
+    }
     onAboutToHide: { dialog.invalidatePasteScopes(); service.leave(); password.clear(); loginName.clear(); address.clear(); systemMode.checked = false; remember.checked = false; agentMode.checked = false; editing = ""; captured = ""; uploadName = "" }
     onClosed: { dialog.invalidatePasteScopes(); if (owner && owner.visible) owner.forceActiveFocus() }
     StorageModel {
@@ -229,13 +236,13 @@ Dialog {
         onWaitingChanged: if (waiting) { dialog.editing = ""; Qt.callLater(function() { if (service.waiting) retryTransfer.forceActiveFocus() }) }
         onFailureChanged: if (failure && (dialog.confirming || (dialog.editing === "rename" && failure === "s3Version"))) dialog.editing = ""
     }
-    background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outlineVariant }
+    background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outline }
     contentItem: ColumnLayout {
         spacing: Theme.spaceM
         RowLayout {
             Layout.fillWidth: true
             Label { text: qsTr("Network and drives"); Layout.fillWidth: true; font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.onSurface; wrapMode: Text.Wrap }
-            ToolbarButton { text: qsTr("Close"); symbol: "close"; compact: true; onClicked: dialog.close() }
+            ToolbarButton { id: closeButton; text: qsTr("Close"); symbol: "close"; compact: true; onClicked: dialog.close() }
         }
         Label { visible: !dialog.listing; text: qsTr("Server address without a password"); color: Theme.onSurfaceVariant; Layout.fillWidth: true; wrapMode: Text.Wrap }
         RowLayout {
@@ -250,11 +257,11 @@ Dialog {
                 objectName: "serverAddress"
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                 Layout.fillWidth: true
-                Layout.minimumWidth: 48
+                Layout.minimumWidth: Theme.scaled(48)
                 implicitHeight: Theme.rowHeights[4]
                 leftPadding: Theme.padM
                 rightPadding: Theme.padM
-                placeholderText: "sftp:// · smb:// · davs:// · ftps:// · ftp:// · nfs:// · s3://"
+                placeholderText: qsTr("Server address without a password")
                 Accessible.name: qsTr("Server address without a password")
                 color: Theme.onSurface
                 placeholderTextColor: Theme.onSurfaceVariant
@@ -263,7 +270,7 @@ Dialog {
                 font.family: Theme.fontFamily
                 selectByMouse: true
                 maximumLength: 4096
-                background: Rectangle { radius: height / 2; color: Theme.surfaceContainerLow; border.color: address.activeFocus ? Theme.primary : Theme.outlineVariant; border.width: address.activeFocus ? Theme.focusStrokeWidth : 1 }
+                background: Rectangle { radius: height / 2; color: Theme.surfaceContainerLow; border.color: address.activeFocus ? Theme.focusRingColor : Theme.outline; border.width: address.activeFocus ? Theme.focusStrokeWidth : 1 }
                 onAccepted: dialog.connectServer()
             }
             ToolbarButton {
@@ -668,7 +675,7 @@ Dialog {
                     ToolbarButton {
                         objectName: "savedPlace-" + place.index
                         Layout.fillWidth: true
-                        Layout.minimumWidth: 40
+                        Layout.minimumWidth: Theme.scaled(40)
                         clip: true
                         ToolTip.visible: hovered || activeFocus
                         ToolTip.text: text
@@ -912,7 +919,7 @@ Dialog {
                 enabled: !service.busy
                 placeholderText: qsTr("New name")
                 onAccepted: dialog.submitTransfer()
-                Keys.onEscapePressed: dialog.editing = ""
+                Keys.onEscapePressed: event => { dialog.editing = ""; event.accepted = true }
             }
             ToolbarButton {
                 objectName: "remoteConfirm"
@@ -963,13 +970,15 @@ Dialog {
         }
         ListView {
             id: remoteList
+            objectName: "remoteList"
+            activeFocusOnTab: true
+            keyNavigationEnabled: true
             enabled: !service.waiting && !dialog.listing?.pending && !dialog.editing && !filterTimer.running
             visible: !!dialog.listing && !dialog.document
             Layout.fillHeight: true
             Layout.fillWidth: true
             clip: true
             spacing: Theme.spaceXS
-            objectName: "remoteList"
             property string query: ""
             readonly property var source: dialog.listing?.items || []
             readonly property var matches: {
@@ -1018,10 +1027,15 @@ Dialog {
                 required property var modelData
                 required property int index
                 width: ListView.view.width
+                height: Math.max(Theme.touchTargetSize, Theme.scaled(48))
                 readonly property int sourceIndex: remoteList.sourceRow(index)
                 objectName: "remoteItem-" + sourceIndex
                 enabled: !service.busy && (!dialog.gvfsListing || !!modelData.folder) && (!dialog.offline || !!modelData.cached)
+                activeFocusOnTab: true
+                focusPolicy: Qt.StrongFocus
                 Accessible.name: modelData.label
+                Keys.onReturnPressed: onClicked()
+                Keys.onEnterPressed: onClicked()
                 onClicked: {
                     remoteList.currentIndex = index
                     if (dialog.cameraListing && !modelData.folder) cameraDownload.forceActiveFocus()
@@ -1102,7 +1116,7 @@ Dialog {
                     color: remoteRow.down ? Theme.primaryContainer : remoteRow.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainer
                     radius: remoteRow.down ? Theme.radiusSmall : Theme.radiusMedium
                     border.width: Theme.focusStrokeWidth
-                    border.color: remoteRow.visualFocus || (remoteList.activeFocus && remoteRow.ListView.isCurrentItem) ? Theme.primary : "transparent"
+                    border.color: remoteRow.visualFocus || remoteRow.activeFocus || (remoteList.activeFocus && remoteRow.ListView.isCurrentItem) ? Theme.focusRingColor : "transparent"
                     Behavior on color { enabled: Motion.effectsEnabled; ColorAnimation { duration: Motion.hoverDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.hoverCurve } }
                 }
             }
@@ -1113,6 +1127,7 @@ Dialog {
             visible: !!dialog.document
             clip: true
             TextArea {
+                id: remoteText
                 objectName: "remoteText"
                 readOnly: true
                 selectByMouse: true
@@ -1121,7 +1136,12 @@ Dialog {
                 color: Theme.onSurface
                 text: dialog.document?.preview || ""
                 font.family: Theme.fontFamily
-                background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusMedium }
+                background: Rectangle {
+                    color: Theme.surfaceContainer
+                    radius: Theme.radiusMedium
+                    border.width: remoteText.activeFocus ? Theme.focusStrokeWidth : 0
+                    border.color: Theme.focusRingColor
+                }
             }
         }
         ColumnLayout {
@@ -1160,7 +1180,8 @@ Dialog {
                     background: Rectangle {
                         color: Theme.surfaceContainer
                         radius: Theme.radiusMedium
-                        border.color: mountCommand.activeFocus ? Theme.primary : Theme.outlineVariant
+                        border.width: mountCommand.activeFocus ? Theme.focusStrokeWidth : 1
+                        border.color: mountCommand.activeFocus ? Theme.focusRingColor : Theme.outline
                     }
                 }
             }
@@ -1175,6 +1196,11 @@ Dialog {
             id: volumes
             visible: !dialog.listing && !dialog.showNfs
             objectName: "storageVolumes"
+            activeFocusOnTab: true
+            enabled: visible
+            keyNavigationEnabled: true
+            currentIndex: count > 0 ? 0 : -1
+            onActiveFocusChanged: if (activeFocus && currentIndex < 0 && count > 0) currentIndex = 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -1195,7 +1221,12 @@ Dialog {
                     if (!service.busy && !modelData.network) volumeMenu.popup(volume, x, y)
                 }
                 Keys.onPressed: event => {
-                    if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                        event.accepted = true
+                        if (volume.modelData.uri) volume.perform("open")
+                        else if (volume.modelData.gvfs) volume.perform("gvfsOpen")
+                        else volume.perform("mount")
+                    } else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
                         event.accepted = true
                         showActions()
                     }
@@ -1222,6 +1253,8 @@ Dialog {
                 height: actions.implicitHeight + Theme.spaceM * 2
                 color: Theme.surfaceContainer
                 radius: Theme.radiusMedium
+                border.width: volumes.activeFocus && volumes.currentIndex === volume.index ? Theme.focusStrokeWidth : 0
+                border.color: Theme.focusRingColor
                 RowLayout {
                     id: actions
                     anchors.fill: parent

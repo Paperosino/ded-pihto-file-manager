@@ -74,6 +74,7 @@ ListView {
     }
     function refresh() {
         restoring = true
+        const previousIndex = indexOfUri(currentUri)
         try { rows = JSON.parse(directoryModel.treeRowsJson()) } catch (error) { rows = [] }
         let requested = false
         for (const row of rows) {
@@ -90,8 +91,11 @@ ListView {
         if (visible.has(lead)) currentUri = lead
         // Reset temporarily omits expanded children until their async listing arrives.
         // Keep the owner's frozen cursor through this partial projection.
-        else if (!visible.has(currentUri) && !rows.some(row => row.loading))
-            currentUri = rows.length ? rows[0].uri : ""
+        else if (!visible.has(currentUri) && !rows.some(row => row.loading)) {
+            // REQ-A11Y-017: a removed focused node moves the cursor to its neighbour.
+            const neighbour = rows.length ? Math.max(0, Math.min(previousIndex >= 0 ? previousIndex : 0, rows.length - 1)) : -1
+            currentUri = neighbour >= 0 ? rows[neighbour].uri : ""
+        }
         currentIndex = indexOfUri(currentUri)
         restoring = false
     }
@@ -239,7 +243,7 @@ ListView {
         readonly property bool current: treeView.currentUri === modelData.uri
         readonly property real indent: Math.min(Math.max(0, treeView.width * 0.35), (modelData.depth || 0) * Theme.spaceL)
         width: ListView.view ? ListView.view.width : 0
-        height: modelData.failed ? 56 : 32
+        height: Math.max(Theme.touchTargetSize, Theme.scaled(modelData.failed ? 56 : 32))
         Accessible.role: Accessible.ListItem
         Accessible.name: modelData.name
         Accessible.selected: selected
@@ -257,8 +261,8 @@ ListView {
             visible: treeRow.current && treeView.activeFocus
             radius: Theme.radiusSmall
             color: "transparent"
-            border.width: 2
-            border.color: Theme.primary
+            border.width: Theme.focusStrokeWidth
+            border.color: Theme.focusRingColor
         }
         Repeater {
             model: Math.min(8, treeRow.modelData.depth || 0)
@@ -267,7 +271,7 @@ ListView {
                 x: Theme.spaceM + Math.min(treeRow.indent, index * Theme.spaceL) + 15
                 width: 1
                 height: treeRow.height
-                color: Theme.outlineVariant
+                color: Theme.outline
             }
         }
         RowLayout {
@@ -277,9 +281,10 @@ ListView {
             spacing: Theme.spaceS
             Item {
                 objectName: "treeTwisty-" + treeRow.index
-                Layout.preferredWidth: 32
-                Layout.minimumWidth: 32
-                Layout.maximumWidth: 32
+                // REQ-A11Y-035: one twisty is a 44 px touch target as well as a mouse target.
+                Layout.preferredWidth: Math.max(Theme.touchTargetSize, Theme.scaled(32))
+                Layout.minimumWidth: Math.max(Theme.touchTargetSize, Theme.scaled(32))
+                Layout.maximumWidth: Math.max(Theme.touchTargetSize, Theme.scaled(32))
                 Layout.fillHeight: true
                 Accessible.role: Accessible.Button
                 Accessible.name: treeRow.modelData.expanded ? qsTr("Collapse folder") : qsTr("Expand folder")
@@ -290,12 +295,12 @@ ListView {
                     visible: treeRow.modelData.directory
                     symbol: treeRow.modelData.loading ? "progress_activity" : treeRow.modelData.expanded ? "expand_more" : "chevron_right"
                     color: treeRow.modelData.failed ? Theme.error : Theme.mOnSurfaceVariant
-                    font.pixelSize: 18
+                    font.pixelSize: Theme.scaled(18)
                     RotationAnimator on rotation {
                         running: treeRow.modelData.loading && !Motion.reduced
                         from: 0
                         to: 360
-                        duration: Theme.extraLargeDuration
+                        duration: Motion.spinnerDuration
                         loops: Animation.Infinite
                     }
                 }
@@ -311,7 +316,7 @@ ListView {
                 RowLayout {
                     anchors.fill: parent
                     spacing: Theme.spaceS
-                    MaterialIcon { symbol: treeRow.modelData.directory ? "folder" : "draft"; color: Theme.primary; font.pixelSize: 18 }
+                    MaterialIcon { symbol: treeRow.modelData.directory ? "folder" : "draft"; color: Theme.primary; font.pixelSize: Theme.scaled(18) }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0

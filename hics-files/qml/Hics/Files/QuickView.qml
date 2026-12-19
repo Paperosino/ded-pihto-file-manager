@@ -79,7 +79,7 @@ Dialog {
         color: Theme.surfaceContainerHigh
         radius: Theme.blobLargeRadius
         border.width: 1
-        border.color: Theme.outlineVariant
+        border.color: Theme.outline
     }
     header: Label {
         objectName: "quickViewHeader"
@@ -143,7 +143,12 @@ Dialog {
                     selectedTextColor: Theme.mOnPrimaryContainer
                     font.family: Theme.fontFamily
                     Accessible.name: qsTr("File text preview")
-                    background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall }
+                    background: Rectangle {
+                        color: Theme.surfaceContainer
+                        radius: Theme.radiusSmall
+                        border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0
+                        border.color: Theme.focusRingColor
+                    }
                 }
             }
             Label {
@@ -175,7 +180,7 @@ Dialog {
         }
     }
     footer: Item {
-        implicitHeight: 64
+        implicitHeight: Theme.scaled(64)
         RowLayout {
             anchors.fill: parent
             anchors.margins: Theme.space2XL

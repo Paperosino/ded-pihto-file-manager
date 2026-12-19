@@ -17,7 +17,7 @@ Rectangle {
     Accessible.role: Accessible.Grouping
     Accessible.name: title
     color: Theme.surfaceContainerLow
-    border.color: Theme.outlineVariant
+    border.color: Theme.outline
     border.width: 1
     implicitHeight: layout.implicitHeight
     radius: Theme.radiusLarge

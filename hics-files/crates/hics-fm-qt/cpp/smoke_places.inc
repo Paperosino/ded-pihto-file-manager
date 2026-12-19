@@ -1,9 +1,9 @@
 // Controlled input into the actual application root; disk oracle belongs to Python.
 if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
     struct PlacesProbe {
-        int resets = 0, stage = 0, barrierStage = -1;
+        int resets = 0, stage = 0, barrierStage = -1, focusWait = 0;
         quint64 frames = 0, barrier = 0;
-        bool connected = false, dispatching = false;
+        bool connected = false, dispatching = false, altRenameTested = false;
         bool modalDrawerVisible = false, modalPlacesVisible = false;
         QPointF dragStart, dragEnd;
         int wheels = 0;
@@ -386,8 +386,33 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
     if (p.stage == 7) {
         if (!ready() || editor->property("visible").toBool()) return;
         if (entry("home").value("label").toString() != "Renamed home") { fail("rename not committed"); return; }
+        if (!p.altRenameTested) {
+            // REQ-KBD-040: F2 bookmark rename also has its non-F alternative.
+            if (!focusEntry("home")) { fail("cannot focus Home for rename alternative"); return; }
+            p.altRenameTested = true;
+            p.focusWait = 0;
+            key(Qt::Key_R, Qt::ControlModifier | Qt::AltModifier);
+            p.stage = 71;
+            return;
+        }
         if (!focusEntry("home")) { fail("cannot focus Home for reorder"); return; }
         key(Qt::Key_Up, Qt::AltModifier); p.stage = 8; return;
+    }
+    if (p.stage == 71) {
+        if (!editor->property("opened").toBool()) {
+            if (++p.focusWait < 20) return;
+            fail("Ctrl+Alt+R did not open bookmark rename");
+            return;
+        }
+        p.focusWait = 0;
+        key(Qt::Key_Escape);
+        p.stage = 72;
+        return;
+    }
+    if (p.stage == 72) {
+        if (editor->property("visible").toBool()) return;
+        p.stage = 7;
+        return;
     }
     if (p.stage == 8) {
         if (!ready()) return;
@@ -399,6 +424,14 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         if (!ready()) return;
         if (!entry("XDG_DOCUMENTS_DIR").value("bookmarkId").toString().isEmpty()) { fail("Delete did not remove only bookmark"); return; }
         if (!QFileInfo(QDir::homePath() + "/Documents").isDir()) { fail("bookmark Delete removed folder"); return; }
+        // REQ-A11Y-017: removing the focused bookmark row keeps focus in the list.
+        auto* active = qobject_cast<QQuickItem*>(window->activeFocusItem());
+        if (!active || (active != list && !list->isAncestorOf(active) && !sidebar->isAncestorOf(active))) {
+            if (++p.focusWait < 20) return;
+            fail("focus lost after removing the focused bookmark row");
+            return;
+        }
+        p.focusWait = 0;
         if (narrow && !drawer->property("opened").toBool()) return;
         togglePlacesKey(); p.stage = 11; return;
     }

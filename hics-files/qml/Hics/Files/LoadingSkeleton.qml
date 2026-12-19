@@ -46,7 +46,7 @@ Item {
                         width: Theme.iconSizes[0]
                         height: width
                         radius: Theme.radiusXS
-                        color: Theme.outlineVariant
+                        color: Theme.outline
                     }
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter

@@ -33,9 +33,9 @@ Item {
         color: "transparent"
         radius: Theme.radiusSmall
         border.width: Theme.focusStrokeWidth
-        border.color: Theme.primary
+        border.color: Theme.focusRingColor
     }
-    implicitHeight: 28
+    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(44))
     HoverHandler { id: hover }
     TapHandler { acceptedButtons: Qt.LeftButton; acceptedModifiers: Qt.NoModifier; onTapped: cell.activated(false) }
     TapHandler { acceptedButtons: Qt.LeftButton; acceptedModifiers: Qt.ShiftModifier; onTapped: cell.activated(true) }
@@ -75,7 +75,7 @@ Item {
             // An arrow always points at the direction values move: down for descending.
             symbol: cell.descending ? "arrow_downward" : "arrow_upward"
             color: Theme.primary
-            font.pixelSize: 14
+            font.pixelSize: Theme.scaled(14)
         }
     }
     Rectangle {
@@ -85,6 +85,6 @@ Item {
         width: parent.width
         height: 1
         visible: hover.hovered && !cell.active
-        color: Theme.outlineVariant
+        color: Theme.outline
     }
 }

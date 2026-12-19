@@ -91,7 +91,7 @@ Dialog {
             objectName: "permanentDeleteNames"
             visible: dialog.count > 5 || summaryLabel.truncated
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(180, Math.max(64, dialog.parent.height * 0.2))
+            Layout.preferredHeight: Math.min(Theme.scaled(180), Math.max(Theme.scaled(64), dialog.parent.height * 0.2))
             clip: true
             activeFocusOnTab: visible
             model: visible ? dialog.names : []
@@ -108,12 +108,15 @@ Dialog {
                     radius: Theme.medium
                     color: parent.ListView.isCurrentItem && allNames.activeFocus
                         ? Theme.primaryContainer : Theme.surfaceContainerHigh
+                    // REQ-A11Y-037: the focus stop keeps a visible >= 2 px ring.
+                    border.width: parent.ListView.isCurrentItem && allNames.activeFocus ? Theme.focusStrokeWidth : 0
+                    border.color: Theme.focusRingColor
                 }
             }
         }
     }
     footer: Item {
-        implicitHeight: 72
+        implicitHeight: Theme.scaled(72)
         RowLayout {
             anchors.fill: parent
             anchors.margins: Theme.space2XL
