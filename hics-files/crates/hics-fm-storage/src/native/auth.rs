@@ -81,10 +81,10 @@ pub(super) fn known_keys(host: &str, port: u16) -> Result<Vec<keys::PublicKey>> 
         return Err("invalid");
     }
     let local = app_hosts();
-    let home = std::path::PathBuf::from(std::env::var_os("HOME").ok_or("hostKey")?)
-        .is_absolute()
-        .then(|| std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()))
-        .ok_or("hostKey")?;
+    let home = std::path::PathBuf::from(std::env::var_os("HOME").ok_or("hostKey")?);
+    if !home.is_absolute() {
+        return Err("hostKey");
+    }
     let mut known = Vec::new();
     for path in [local, home.join(".ssh/known_hosts")] {
         if !path.try_exists().map_err(|_| "hostKey")? {
