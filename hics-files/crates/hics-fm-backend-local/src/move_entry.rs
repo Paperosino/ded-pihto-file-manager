@@ -61,10 +61,11 @@ struct SourceSnapshot {
 /// The parent directory of an absolute target URI.
 fn to_parent(target: &Uri) -> Result<Uri, VfsError> {
     let bytes = target.local_bytes();
-    let split =
-        bytes.iter().rposition(|byte| *byte == b'/').filter(|at| *at > 0).ok_or_else(|| {
-            VfsError::InvalidInput("цель не указывает родительский каталог".into())
-        })?;
+    let split = bytes
+        .iter()
+        .rposition(|byte| *byte == b'/')
+        .filter(|at| *at > 0)
+        .ok_or_else(|| VfsError::InvalidInput("target has no parent directory".into()))?;
     Uri::from_absolute_bytes(&bytes[..split])
         .map_err(|error| VfsError::InvalidInput(error.to_string()))
 }
@@ -113,7 +114,7 @@ fn partial(from: &Uri, error: VfsError) -> VfsError {
         VfsError::SourceChanged { .. } => VfsError::Published {
             uri: from.clone(),
             source: io::Error::other(
-                "проверка копии не пройдена: источник изменялся, источник оставлен",
+                "copy verification failed: source changed, source left in place",
             ),
         },
         error => error,
@@ -181,7 +182,7 @@ impl LocalBackend {
     ) -> Result<SourceSnapshot, VfsError> {
         let observed = self.stat(from, Follow::NoFollow, StatSync::Refresh, context).await?;
         let identity = observed.local_identity.ok_or_else(|| {
-            VfsError::InvalidInput(format!("идентичность источника недоступна: {from}"))
+            VfsError::InvalidInput(format!("source identity unavailable: {from}"))
         })?;
         Ok(SourceSnapshot { identity, kind: observed.kind, size: observed.size })
     }
@@ -215,21 +216,19 @@ impl LocalBackend {
         if captured.kind == EntryKind::File {
             let Some(size) = captured.size else {
                 return Err(VfsError::InvalidInput(
-                    "размер источника недоступен; свободное место не проверено".into(),
+                    "source size unavailable; free space not checked".into(),
                 ));
             };
             let target_parent = to_parent(to)?;
             let space = self.filesystem_space(&target_parent, context.child()).await?;
             if space.read_only {
-                return Err(VfsError::InvalidInput(
-                    "файловая система назначения доступна только для чтения".into(),
-                ));
+                return Err(VfsError::InvalidInput("destination filesystem is read-only".into()));
             }
             let unit = u128::from(space.allocation_unit.max(1));
             let required = u128::from(size).div_ceil(unit) * unit;
             if required > space.available_bytes {
                 return Err(VfsError::InvalidInput(format!(
-                    "недостаточно места в назначении: нужно {required} байт, доступно {}",
+                    "destination free space too small: need {required} bytes, available {}",
                     space.available_bytes
                 )));
             }

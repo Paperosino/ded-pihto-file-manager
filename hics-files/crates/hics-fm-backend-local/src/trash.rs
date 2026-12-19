@@ -196,13 +196,9 @@ pub use location::*;
 /// Make a path absolute without touching the filesystem; `.` and `..` are resolved the
 /// way the kernel resolves them, so `/proc/mounts` prefixes compare byte-wise.
 fn absolute_lexical(path: &Path) -> Option<PathBuf> {
-    let joined;
-    let absolute = if path.is_absolute() {
-        path
-    } else {
-        joined = std::env::current_dir().ok()?.join(path);
-        &joined
-    };
+    // Core paths never resolve relative to the process CWD; callers must pass an
+    // absolute path (REQ-ENG-034).
+    let absolute = if path.is_absolute() { path } else { return None };
     let mut parts: Vec<&OsStr> = Vec::new();
     for part in absolute.components() {
         match part {

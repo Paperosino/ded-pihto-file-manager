@@ -296,7 +296,10 @@ async fn move_to_a_full_filesystem_is_refused_before_copying() -> TestResult {
         .err()
         .ok_or("a file larger than the free space must be refused")?;
     let message = error.to_string();
-    assert!(message.contains("недостаточно места"), "expected the space refusal, got: {message}");
+    assert!(
+        message.contains("destination free space too small"),
+        "expected the space refusal, got: {message}"
+    );
     assert!(source.exists(), "the source must be untouched");
     hics_fm_test_fs::assert_absent!(target, "nothing may be created at the destination");
     Ok(())
