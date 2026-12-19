@@ -619,7 +619,7 @@ pub struct FailPolicy {
 
 impl Default for FailPolicy {
     fn default() -> Self {
-        Self { ttl_days: 30, write_all_classes: true }
+        Self { ttl_days: 30, write_all_classes: false }
     }
 }
 
@@ -907,7 +907,7 @@ mod fail_tests {
     fn the_policy_defaults_match_the_specification() {
         let policy = FailPolicy::default();
         assert_eq!(policy.ttl_days, 30);
-        assert!(policy.write_all_classes, "the default writes every class");
+        assert!(!policy.write_all_classes, "the default writes only the large class");
         assert_eq!(FailPolicy { ttl_days: 7, write_all_classes: false }.ttl_seconds(), 7 * 86_400);
     }
 
@@ -921,10 +921,10 @@ mod fail_tests {
             "with the knob off a 512 px source skips the normal class"
         );
         assert!(should_write(policy, SizeClass::Large, 512), "the large class is still written");
-        // With the knob on, every class is written.
+        // The specification default keeps the normal class off for large sources.
         assert!(
-            should_write(FailPolicy::default(), SizeClass::Normal, 512),
-            "the default policy writes the normal class for a large source"
+            !should_write(FailPolicy::default(), SizeClass::Normal, 512),
+            "the default policy skips the normal class for a large source"
         );
         // A small source still needs its `normal` thumbnail.
         assert!(

@@ -160,9 +160,8 @@ impl ThumbnailCache {
     ) -> Result<Option<WriteOutcome>, CacheError> {
         let root = CacheDir::open(&self.base, &[], true)?
             .ok_or_else(|| io::Error::other("cache.shared_missing"))?;
-        let Some(_lock) = root.try_lock()? else {
-            return Ok(None);
-        };
+        // No lock file in the shared XDG cache: the specification forbids
+        // application artifacts there; RENAME_NOREPLACE arbitrates writers.
         let class_dir = root.ensure_child(OsStr::new(class.directory()))?;
         let files = class_dir.entries()?;
         let total = files

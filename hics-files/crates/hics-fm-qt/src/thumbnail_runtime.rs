@@ -247,37 +247,43 @@ fn prepare_at(
         drop(session);
         drop(guard); // Never hold either lock during sandbox decode.
         if let Some(bytes) = cached {
-            if let Some((stored_identity, width, height)) = runtime_metadata(&bytes) {
-                if stored_identity == identity && fits_source(&bytes, (width, height)) {
-                    if let Ok(input) = sealed_input(&bytes) {
-                        stats.cache_decodes.fetch_add(1, Ordering::Relaxed);
-                        let result = run_helper_observed(
-                            &input,
-                            helper,
-                            cancel,
-                            deadline,
-                            sandbox,
-                            &["--thumbnail"],
-                            |_| {
-                                stats.helper_launches.fetch_add(1, Ordering::Relaxed);
-                            },
-                        );
-                        if let Ok(output) = result {
-                            let (isolation, payload) = isolation_header(&output)?;
-                            if let Some(png) = payload.strip_prefix(b"P\n") {
-                                if fits_source(png, (width, height)) {
-                                    check_current(file, uri, before, cancel, deadline)?;
-                                    stats.cache_hits.fetch_add(1, Ordering::Relaxed);
-                                    return Ok(PreparedReply {
-                                        prepared: parse_reply(payload.to_vec()),
-                                        isolation: isolation.to_owned(),
-                                    });
-                                }
+            // A valid standards-compliant thumbnail from another application has no
+            // Hics::* chunks. The TMS metadata was already checked by ThumbnailCache::read;
+            // accept it regardless of Software. Our own entries still require the bound
+            // source identity and dimension guard.
+            let own = runtime_metadata(&bytes);
+            let expected = own.as_ref().and_then(|(stored_identity, width, height)| {
+                (stored_identity.as_str() == identity.as_str()).then_some((*width, *height))
+            });
+            if own.is_none() || expected.is_some() {
+                if let Ok(input) = sealed_input(&bytes) {
+                    stats.cache_decodes.fetch_add(1, Ordering::Relaxed);
+                    let result = run_helper_observed(
+                        &input,
+                        helper,
+                        cancel,
+                        deadline,
+                        sandbox,
+                        &["--thumbnail"],
+                        |_| {
+                            stats.helper_launches.fetch_add(1, Ordering::Relaxed);
+                        },
+                    );
+                    if let Ok(output) = result {
+                        let (isolation, payload) = isolation_header(&output)?;
+                        if let Some(png) = payload.strip_prefix(b"P\n") {
+                            if expected.map_or(true, |dims| fits_source(png, dims)) {
+                                check_current(file, uri, before, cancel, deadline)?;
+                                stats.cache_hits.fetch_add(1, Ordering::Relaxed);
+                                return Ok(PreparedReply {
+                                    prepared: parse_reply(payload.to_vec()),
+                                    isolation: isolation.to_owned(),
+                                });
                             }
                         }
-                        // Corrupt cache data never falls through to QML's decoder.
-                        check_current(file, uri, before, cancel, deadline)?;
                     }
+                    // Corrupt cache data never falls through to QML's decoder.
+                    check_current(file, uri, before, cancel, deadline)?;
                 }
             }
         }
