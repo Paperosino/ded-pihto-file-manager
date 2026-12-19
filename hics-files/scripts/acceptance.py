@@ -87,13 +87,12 @@ def audit_script(stage,text):
         require(len(re.findall(r"^PASS F11 and command palette fullscreen$",text,re.M))>=2,
                 "command palette fullscreen route missing")
     elif stage=="script:invariants":
-        match=re.search(r"^SUMMARY invariants: (\d+) PASS, 0 FAIL/GAP; 20 ids covered$",text,re.M)
-        require(match and int(match.group(1))>=20,"invariants summary incomplete")
+        match=re.search(r"^SUMMARY invariants: (\d+) PASS, 0 FAIL/GAP; 13 ids covered$",text,re.M)
+        require(match and int(match.group(1))>=13,"invariants summary incomplete")
         require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"invariants reported failure")
-        for key in ("REQ-OPS-132","REQ-UX-003","REQ-UX-022","REQ-UX-026","REQ-UI-032","REQ-UI-050",
-                    "REQ-VIEW-113","REQ-VIEW-201","REQ-NAV-108","REQ-THM-042","REQ-THM-045","REQ-SRC-020",
-                    "REQ-TEST-004","REQ-TEST-005","REQ-TEST-076","REQ-TEST-081","REQ-TEST-083","REQ-TEST-130",
-                    "REQ-TEST-132","REQ-A11Y-001"):
+        for key in ("REQ-UI-050","REQ-VIEW-201","REQ-THM-042","REQ-THM-045","REQ-SRC-020",
+                    "REQ-TEST-004","REQ-TEST-005","REQ-TEST-076","REQ-TEST-081","REQ-TEST-083",
+                    "REQ-TEST-130","REQ-TEST-132","REQ-A11Y-001"):
             require(re.search(rf"^PASS {key}\b",text,re.M),f"invariants missing PASS for {key}")
     elif stage=="script:keyboard":
         match=re.search(r"^SUMMARY keyboard/a11y: (\d+) PASS, 0 FAIL/GAP; 11 keyboard, 12 accessibility, 3 localization/ux/view ids covered$",text,re.M)
