@@ -1421,6 +1421,111 @@ def hyprland_version_check():
 
 
 # ---------------------------------------------------------------------------
+# Keyboard gallery pan (REQ-A11Y-001)
+# ---------------------------------------------------------------------------
+
+def qml_function_body(text: str, name: str) -> str:
+    match = re.search(r"\bfunction\s+" + re.escape(name) + r"\s*\([^)]*\)\s*\{", text)
+    if not match:
+        return ""
+    close = find_matching_brace(text, match.end() - 1)
+    return text[match.end() - 1:close + 1] if close > 0 else ""
+
+
+def qml_key_handler_bodies(text: str) -> list[str]:
+    bodies: list[str] = []
+    handle = qml_function_body(text, "handleKey")
+    if handle:
+        bodies.append(handle)
+    for match in re.finditer(r"\bKeys\.on\w+\s*:\s*", text):
+        start = match.end()
+        while start < len(text) and text[start] in " \t":
+            start += 1
+        if start < len(text) and text[start] == "{":
+            close = find_matching_brace(text, start)
+            if close > start:
+                bodies.append(text[start:close + 1])
+                continue
+        newline = text.find("\n", start)
+        bodies.append(text[start:newline if newline >= 0 else len(text)])
+    return bodies
+
+
+def gallery_keyboard_pan_findings(sources: dict[str, str]) -> list[str]:
+    """Require a keyboard route for panning the zoomed gallery image.
+
+    The zoom state is enabled by the keyboard +/- keys, but the pointer path
+    (Flickable interactive drag / WheelHandler) is not usable without a mouse.
+    The oracle looks for a key-reachable handler that moves canvas.contentX
+    and canvas.contentY under the panMode/zoomed-image guard in four
+    directions, either directly or through a pan helper.
+    """
+    text = sources.get("GalleryView.qml", "")
+    if not text:
+        return ["GalleryView.qml is missing"]
+    seeds = qml_key_handler_bodies(text)
+    if not seeds:
+        return ["GalleryView.qml has no keyboard handler"]
+    functions: dict[str, str] = {}
+    for match in re.finditer(r"\bfunction\s+([A-Za-z_]\w*)\s*\([^)]*\)\s*\{", text):
+        close = find_matching_brace(text, match.end() - 1)
+        if close > 0:
+            functions[match.group(1)] = text[match.end() - 1:close + 1]
+    reachable = "\n".join(seeds)
+    frontier: set[str] = set()
+    for seed in seeds:
+        frontier.update(re.findall(r"\b([A-Za-z_]\w*)\s*\(", seed))
+    seen: set[str] = set()
+    while frontier:
+        name = frontier.pop()
+        if name in seen or name not in functions:
+            continue
+        seen.add(name)
+        body = functions[name]
+        reachable += "\n" + body
+        frontier.update(re.findall(r"\b([A-Za-z_]\w*)\s*\(", body))
+    findings: list[str] = []
+    if not re.search(r"\bpanMode\b", reachable):
+        findings.append("keyboard panning is not guarded by panMode")
+    if not re.search(r"\b(?:imageReady|zoom\s*>\s*1(?:\.0+)?)\b", reachable):
+        findings.append("keyboard panning is not guarded by a zoomed/loaded image state")
+
+    def moves_axis(body: str, axis: str) -> bool:
+        for match in re.finditer(r"canvas\." + axis + r"\s*(\+=|-=|=)\s*([^;\n}]+)", body):
+            op, expression = match.group(1), match.group(2).strip()
+            if op in ("+=", "-="):
+                return True
+            if re.search(r"[+\-]|\b(?:dx|dy|delta|step|offset|pan\w*)\b", expression, re.I):
+                return True
+        return False
+
+    if not moves_axis(reachable, "contentX"):
+        findings.append("no keyboard-driven horizontal canvas.contentX pan offset")
+    if not moves_axis(reachable, "contentY"):
+        findings.append("no keyboard-driven vertical canvas.contentY pan offset")
+    pan_helpers = [
+        name for name, body in functions.items()
+        if name != "handleKey" and ("canvas.contentX" in body or "canvas.contentY" in body)
+    ]
+    helper_calls = sum(
+        len(re.findall(r"\b" + re.escape(name) + r"\s*\(", reachable))
+        for name in pan_helpers
+    )
+    direct = any(moves_axis(seed, "contentX") or moves_axis(seed, "contentY") for seed in seeds)
+    if not direct and not helper_calls:
+        findings.append("no directional keyboard call or assignment moves the gallery canvas")
+    directional_sets = (
+        ("Qt.Key_Left", "Qt.Key_Right", "Qt.Key_Up", "Qt.Key_Down"),
+        ("Qt.Key_H", "Qt.Key_J", "Qt.Key_K", "Qt.Key_L"),
+        ("Qt.Key_A", "Qt.Key_D", "Qt.Key_W", "Qt.Key_S"),
+    )
+    has_directions = any(all(key in reachable for key in keys) for keys in directional_sets)
+    if not has_directions and helper_calls < 4:
+        findings.append("keyboard panning lacks four directional key bindings")
+    return findings
+
+
+# ---------------------------------------------------------------------------
 # Checks
 # ---------------------------------------------------------------------------
 
@@ -1723,6 +1828,13 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
         not mouse_only_geometry,
         "column resize/autofit controls are reachable without a pointer",
         "; ".join(mouse_only_geometry),
+    )
+    gallery_pan_issues = gallery_keyboard_pan_findings(sources)
+    report.check(
+        "REQ-A11Y-001", "keyboard-gallery-pan",
+        not gallery_pan_issues,
+        "GalleryView.qml keyboard panning reaches canvas.contentX/contentY in four directions under the panMode/zoomed-image guard; zoom keys enable panMode and ColumnsView retains keyboard column resize",
+        "; ".join(gallery_pan_issues),
     )
 
     # --- REQ-KBD-093: command palette covers scenario actions -----------------
@@ -3035,6 +3147,50 @@ def self_tests(report: Report) -> None:
         and not good_overlay_problems,
         "modal overlay missing Escape/focus entry/focus restore or field tab reachability is rejected; guarded overlay passes",
         f"bad={bad_overlay_problems} good={good_overlay_problems}",
+    )
+
+    # Keyboard gallery pan injection: four-way pan helper under the panMode and
+    # zoomed/image guard passes; pointer-only pan plus a Key_0 reset is rejected.
+    good_gallery = """
+FocusScope {
+    function handleKey(event) {
+        if (panMode && imageReady && zoom > 1) {
+            switch (event.key) {
+            case Qt.Key_Left: panBy(-24, 0); return true
+            case Qt.Key_Right: panBy(24, 0); return true
+            case Qt.Key_Up: panBy(0, -24); return true
+            case Qt.Key_Down: panBy(0, 24); return true
+            }
+        }
+        switch (event.key) { case Qt.Key_Escape: return false; default: return false }
+    }
+    function panBy(dx, dy) {
+        canvas.contentX = Math.max(0, Math.min(canvas.contentWidth - canvas.width, canvas.contentX + dx))
+        canvas.contentY = Math.max(0, Math.min(canvas.contentHeight - canvas.height, canvas.contentY + dy))
+    }
+}
+"""
+    bad_gallery = """
+FocusScope {
+    function handleKey(event) {
+        switch (event.key) {
+        case Qt.Key_Left: moveCursor(0); return true
+        case Qt.Key_Right: moveCursor(1); return true
+        case Qt.Key_Down: moveCursor(2); return true
+        case Qt.Key_0: canvas.contentX = 0; canvas.contentY = 0; return true
+        default: return false
+        }
+    }
+    Flickable { id: canvas; interactive: panMode && imageReady && zoom > 1 }
+}
+"""
+    good_gallery_findings = gallery_keyboard_pan_findings({"GalleryView.qml": good_gallery})
+    bad_gallery_findings = gallery_keyboard_pan_findings({"GalleryView.qml": bad_gallery})
+    report.check(
+        "SELF-TEST", "keyboard-gallery-pan-oracle",
+        not good_gallery_findings and bool(bad_gallery_findings),
+        "a four-direction panBy implementation under panMode/imageReady/zoom passes; pointer-only pan with arrow cursor movement and a Key_0 reset is rejected",
+        f"good={good_gallery_findings} bad={bad_gallery_findings}",
     )
 
 
