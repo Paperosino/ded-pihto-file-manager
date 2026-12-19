@@ -30,7 +30,7 @@ class Oracles(unittest.TestCase):
         self.assertEqual(net.hits(trace),["sendmmsg","sendto","write"])
 
     def test_zero_exit_cannot_replace_observations(self):
-        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","naming","test-independence","space-preflight","thumbnail-isolation","thumbnail-fail","thumbnail-concurrency","thumbnail-budget","text-preview","block-on","unknown"):
+        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","naming","test-independence","space-preflight","thumbnail-isolation","thumbnail-fail","thumbnail-concurrency","thumbnail-budget","text-preview","block-on","qml-registry","unknown"):
             with self.subTest(stage=stage),self.assertRaises(ValueError):
                 cli.audit_script("script:"+stage,"PASS")
         lines=["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX"]+[
@@ -185,6 +185,12 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:block-on","\n".join(bo[:-1]))
         with self.assertRaises(ValueError):
             cli.audit_script("script:block-on","\n".join(bo+["FAIL REQ-ENG-061 x: bad"]))
+        qr=["PASS REQ-ENG-069 x: ok","SUMMARY qml-registry: 2 PASS, 0 FAIL/GAP; 1 ids covered"]
+        cli.audit_script("script:qml-registry","\n".join(qr))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:qml-registry","\n".join(qr[:-1]))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:qml-registry","\n".join(qr+["FAIL REQ-ENG-069 x: bad"]))
 
     def test_timing_boundary(self):
         def measure(count,gap):
