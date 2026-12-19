@@ -30,7 +30,7 @@ class Oracles(unittest.TestCase):
         self.assertEqual(net.hits(trace),["sendmmsg","sendto","write"])
 
     def test_zero_exit_cannot_replace_observations(self):
-        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","unknown"):
+        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","unknown"):
             with self.subTest(stage=stage),self.assertRaises(ValueError):
                 cli.audit_script("script:"+stage,"PASS")
         lines=["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX"]+[
@@ -94,6 +94,17 @@ class Oracles(unittest.TestCase):
                 cli.audit_script("script:security","\n".join(x for x in security if x!=line))
         with self.assertRaises(ValueError):
             cli.audit_script("script:security","\n".join(security+["FAIL REQ-SEC-020 x: bad"]))
+        sel_ids=("REQ-SEL-012","REQ-SEL-013","REQ-SEL-044","REQ-SEL-045","REQ-SEL-061","REQ-SEL-062",
+                 "REQ-SEL-081","REQ-SEL-089","REQ-SEL-910","REQ-SEL-911","REQ-SEL-920","REQ-SEL-921",
+                 "REQ-SEL-922","REQ-SEL-923","REQ-SEL-924","REQ-SEL-941","REQ-SEL-957","REQ-SEL-958",
+                 "REQ-SEL-959","REQ-SEL-960")
+        selection=[f"PASS {key} x: ok" for key in sel_ids]+["SUMMARY selection/menu: 20 PASS, 0 FAIL/GAP; 20 ids covered"]
+        cli.audit_script("script:selection","\n".join(selection))
+        for line in selection[:-1]:
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:selection","\n".join(x for x in selection if x!=line))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:selection","\n".join(selection+["FAIL REQ-SEL-012 x: bad"]))
 
     def test_timing_boundary(self):
         def measure(count,gap):

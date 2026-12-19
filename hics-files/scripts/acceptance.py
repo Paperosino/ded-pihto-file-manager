@@ -86,6 +86,15 @@ def audit_script(stage,text):
         require(len(re.findall(r"^PASS command palette routes$",text,re.M))>=2,"command palette routes missing")
         require(len(re.findall(r"^PASS F11 and command palette fullscreen$",text,re.M))>=2,
                 "command palette fullscreen route missing")
+    elif stage=="script:selection":
+        match=re.search(r"^SUMMARY selection/menu: (\d+) PASS, 0 FAIL/GAP; 20 ids covered$",text,re.M)
+        require(match and int(match.group(1))>=20,"selection/menu summary incomplete")
+        require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"selection/menu reported failure")
+        for key in ("REQ-SEL-012","REQ-SEL-013","REQ-SEL-044","REQ-SEL-045","REQ-SEL-061","REQ-SEL-062",
+                    "REQ-SEL-081","REQ-SEL-089","REQ-SEL-910","REQ-SEL-911","REQ-SEL-920","REQ-SEL-921",
+                    "REQ-SEL-922","REQ-SEL-923","REQ-SEL-924","REQ-SEL-941","REQ-SEL-957","REQ-SEL-958",
+                    "REQ-SEL-959","REQ-SEL-960"):
+            require(re.search(rf"^PASS {key}\b",text,re.M),f"selection/menu missing PASS for {key}")
     elif stage=="script:security":
         match=re.search(r"^SUMMARY security/vfs: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
         require(match and int(match.group(1))>=1,"security/vfs summary incomplete")
@@ -182,6 +191,7 @@ def commands(out,binary,cases,selected,base):
         "script:keyboard":PY+["qa/keyboard/acceptance.py"],
         "script:invariants":PY+["qa/invariants/acceptance.py"],
         "script:security":PY+["qa/security/acceptance.py"],
+        "script:selection":PY+["qa/selection/acceptance.py"],
         "fields":PY+["scripts/visual/fields.py"],
         "hierarchy":PY+["scripts/visual/hierarchy.py"],
         "motion":PY+["scripts/check-motion.py"],
