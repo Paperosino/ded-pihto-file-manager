@@ -578,7 +578,7 @@ mod software_tests {
 
     /// REQ-THM-009: only our own thumbnails may be evicted.
     #[test]
-    fn foreign_thumbnail_without_size_is_accepted() {
+    fn foreign_thumbnail_without_size_is_accepted() -> Result<(), Box<dyn std::error::Error>> {
         let meta = ThumbnailMeta {
             uri: "file:///foreign.png".to_owned(),
             mtime: 10,
@@ -586,12 +586,12 @@ mod software_tests {
             mimetype: "image/png".to_owned(),
         };
         let png = encode_fail_png(&meta, &|| 0);
-        let Some(parsed) = parse_metadata(&png) else {
-            panic!("foreign TMS metadata must parse");
-        };
+        let parsed = parse_metadata(&png)
+            .ok_or_else(|| std::io::Error::other("foreign TMS metadata must parse"))?;
         assert_eq!(parsed.size, None, "omitted Thumb::Size stays unknown");
         let now = ThumbnailMeta { size: Some(123), ..meta };
         assert!(parsed.matches(&now), "omitted optional Size must not make a thumbnail stale");
+        Ok(())
     }
 
     #[test]
