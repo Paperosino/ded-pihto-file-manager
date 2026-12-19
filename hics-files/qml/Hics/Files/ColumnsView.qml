@@ -681,14 +681,18 @@ FocusScope {
                             visible: !filePreview.busy && filePreview.kind === "text"
                             clip: true
                             TextArea {
+                                id: columnsText
                                 objectName: "columnsPreviewText"
                                 text: filePreview.text
                                 readOnly: true
                                 selectByMouse: true
                                 persistentSelection: true
+                                FontMetrics { id: columnsMetrics; font: columnsText.font }
                                 implicitHeight: Math.min(
                         Math.max(Theme.touchTargetSize, contentHeight + topPadding + bottomPadding),
-                        Math.max(Theme.touchTargetSize, 40 * font.pixelSize * 1.5 + topPadding + bottomPadding))
+                        Math.max(Theme.touchTargetSize, 40 * columnsMetrics.height + topPadding + bottomPadding))
+                                height: implicitHeight
+                                font.pixelSize: Theme.fontNormal
                                 wrapMode: TextEdit.Wrap
                                 textFormat: TextEdit.PlainText
                                 font.family: Theme.fontFamily
