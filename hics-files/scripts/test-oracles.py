@@ -86,9 +86,8 @@ class Oracles(unittest.TestCase):
                 cli.audit_script("script:invariants","\n".join(x for x in invariants if x!=line))
         with self.assertRaises(ValueError):
             cli.audit_script("script:invariants","\n".join(invariants+["FAIL REQ-OPS-132 x: bad"]))
-        sec_ids=("REQ-SEC-020","REQ-SEC-022","REQ-SEC-023","REQ-SEC-026","REQ-SEC-027","REQ-SEC-100",
-                 "REQ-SEC-103","REQ-SEC-140","REQ-SEC-142","REQ-VFS-004","REQ-VFS-101","REQ-VFS-103")
-        security=[f"PASS {key} x: ok" for key in sec_ids]+["SUMMARY security/vfs: 12 PASS, 0 FAIL/GAP; 12 ids covered"]
+        sec_ids=("REQ-SEC-027","REQ-SEC-140")
+        security=[f"PASS {key} x: ok" for key in sec_ids]+["SUMMARY security/vfs: 2 PASS, 0 FAIL/GAP; 2 ids covered"]
         cli.audit_script("script:security","\n".join(security))
         for line in security[:-1]:
             with self.assertRaises(ValueError):

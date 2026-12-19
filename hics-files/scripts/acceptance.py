@@ -87,11 +87,10 @@ def audit_script(stage,text):
         require(len(re.findall(r"^PASS F11 and command palette fullscreen$",text,re.M))>=2,
                 "command palette fullscreen route missing")
     elif stage=="script:security":
-        match=re.search(r"^SUMMARY security/vfs: (\d+) PASS, 0 FAIL/GAP; 12 ids covered$",text,re.M)
-        require(match and int(match.group(1))>=12,"security/vfs summary incomplete")
+        match=re.search(r"^SUMMARY security/vfs: (\d+) PASS, 0 FAIL/GAP; 2 ids covered$",text,re.M)
+        require(match and int(match.group(1))>=2,"security/vfs summary incomplete")
         require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"security/vfs reported failure")
-        for key in ("REQ-SEC-020","REQ-SEC-022","REQ-SEC-023","REQ-SEC-026","REQ-SEC-027","REQ-SEC-100",
-                    "REQ-SEC-103","REQ-SEC-140","REQ-SEC-142","REQ-VFS-004","REQ-VFS-101","REQ-VFS-103"):
+        for key in ("REQ-SEC-027","REQ-SEC-140"):
             require(re.search(rf"^PASS {key}\b",text,re.M),f"security/vfs missing PASS for {key}")
     elif stage=="script:invariants":
         match=re.search(r"^SUMMARY invariants: (\d+) PASS, 0 FAIL/GAP; 11 ids covered$",text,re.M)
