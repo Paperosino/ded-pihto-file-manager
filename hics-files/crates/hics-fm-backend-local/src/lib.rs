@@ -1,4 +1,7 @@
 //! Linux local backend: bounded getdents64 listing and descriptor-relative statx.
+//! REQ-API-013 exception: public async functions and methods return one-shot
+//! `Send`-not-`Sync` futures. Each future is awaited once by its single owner;
+//! the exception covers the returned future type and any named request alias.
 #![deny(rustdoc::broken_intra_doc_links)]
 
 mod acl;

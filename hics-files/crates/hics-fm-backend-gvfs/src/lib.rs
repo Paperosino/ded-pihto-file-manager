@@ -1,5 +1,8 @@
 //! Read existing GVfs mounts over a private session-bus connection per operation.
 //! No GIO linkage or OAuth credentials. Never accept a caller-supplied D-Bus destination.
+//! REQ-API-013 exception: public async functions and methods return one-shot
+//! `Send`-not-`Sync` futures. Each future is awaited once by its single owner;
+//! the exception covers the returned future type and any named request alias.
 #![forbid(unsafe_code)]
 mod info;
 mod tracker;
