@@ -22,7 +22,7 @@ trace() {
     strace -f -qq -s 4096 -e trace=%file -o "$work/trace" "$bin" --exact "$1" >"$work/result"
     grep -F 'test result: ok. 1 passed' "$work/result"
 }
-trace tests::warm_name_index_5000
+trace tests::warm_name_index_batches_five_thousand_entries
 awk '
     /start-query-marker/ && /O_CREAT/ { start++; active=1 }
     /end-query-marker/ && /O_CREAT/ && active { stop++; active=0 }
