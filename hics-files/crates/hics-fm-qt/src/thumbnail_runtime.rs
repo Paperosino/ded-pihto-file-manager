@@ -4,6 +4,7 @@ use hics_fm_backend_local::sealed as sys;
 use hics_fm_core::{
     SizeClass, ThumbnailCache, ThumbnailMeta, annotate_thumbnail, runtime_metadata,
 };
+use std::os::unix::fs::MetadataExt;
 use std::sync::atomic::{AtomicU64, Ordering};
 use sys::sealed_input;
 
@@ -142,6 +143,32 @@ fn source_reply(payload: &[u8]) -> Result<((u32, u32), &[u8]), &'static str> {
         return Err("invalid_reply");
     }
     Ok((source, &payload[end + 1..]))
+}
+
+pub(super) fn record_unreadable(uri: &Uri) {
+    let Some(roots) = ROOTS.as_ref() else { return };
+    let config = crate::preferences::config_path();
+    record_unreadable_at(roots, config.as_deref(), uri);
+}
+
+pub(super) fn record_unreadable_at(roots: &(PathBuf, PathBuf), config: Option<&Path>, uri: &Uri) {
+    let Ok(metadata) = std::fs::symlink_metadata(std::ffi::OsStr::from_bytes(uri.local_bytes()))
+    else {
+        return;
+    };
+    let cache = ThumbnailCache::new(&roots.0);
+    let policy = crate::preferences::thumbnail_policy(config);
+    let now = unix_seconds();
+    if matches!(cache.failed_before(uri.as_str(), metadata.mtime(), policy, now), Ok(Some(_))) {
+        return;
+    }
+    let meta = ThumbnailMeta {
+        uri: uri.as_str().to_owned(),
+        mtime: metadata.mtime(),
+        size: Some(metadata.len()),
+        mime_type: "inode/symlink".to_owned(),
+    };
+    cache_result("shared/fail", cache.record_failure(&meta.uri, &meta, &|| now));
 }
 
 pub(super) fn prepare(

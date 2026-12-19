@@ -254,7 +254,12 @@ fn prepare(
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
         .open(std::ffi::OsStr::from_bytes(uri.local_bytes()))
-        .map_err(|_| "read_failed")?;
+        .map_err(|_| {
+            if thumbnail {
+                thumbnail_runtime::record_unreadable(uri);
+            }
+            "read_failed"
+        })?;
     let before = file.metadata().map_err(|_| "read_failed")?;
     if !before.is_file() {
         return Err("not_regular");
@@ -688,6 +693,30 @@ mod tests {
         );
         Ok(())
     }
+    #[test]
+    fn cyclic_symlink_records_fail_file() -> Result<(), Box<dyn std::error::Error>> {
+        use std::os::unix::fs::symlink;
+        let temp = tempfile::tempdir()?;
+        let roots = (temp.path().join("shared"), temp.path().join("private"));
+        let first = temp.path().join("a");
+        let second = temp.path().join("b");
+        symlink(&second, &first)?;
+        symlink(&first, &second)?;
+        let uri = Uri::from_absolute_bytes(first.as_os_str().as_bytes())?;
+        let file = OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
+            .open(&first);
+        assert!(file.is_err(), "cyclic symlink must not be followed");
+        thumbnail_runtime::record_unreadable_at(&roots, None, &uri);
+        let fail = hics_fm_core::ThumbnailCache::new(&roots.0).own_fail_path(uri.as_str());
+        let bytes = std::fs::read(&fail)?;
+        let meta = hics_fm_core::parse_metadata(&bytes).ok_or("fail file metadata missing")?;
+        assert_eq!(meta.uri, uri.as_str(), "fail record URI mismatch");
+        assert!(meta.size.is_some(), "fail record must carry source size");
+        Ok(())
+    }
+
     #[test]
     fn large_text_preview_is_bounded_and_fast() -> Result<(), Box<dyn std::error::Error>> {
         let root = tempfile::tempdir()?;
