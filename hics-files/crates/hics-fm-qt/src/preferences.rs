@@ -906,12 +906,19 @@ fn save_setting(path: &Path, change: Change) -> Result<Policies, Failure> {
 }
 
 fn rename_presets(change: Option<(String, Option<String>)>) -> Result<String, Failure> {
+    let path =
+        config_path().ok_or_else(|| Failure::new("read", "configuration directory unavailable"))?;
+    rename_presets_at(&path, change)
+}
+
+fn rename_presets_at(
+    path: &Path,
+    change: Option<(String, Option<String>)>,
+) -> Result<String, Failure> {
     let _guard = CONFIG_WRITES
         .lock()
         .map_err(|_| Failure::new("write", "configuration queue unavailable"))?;
-    let path =
-        config_path().ok_or_else(|| Failure::new("read", "configuration directory unavailable"))?;
-    let mut document = match read(&path)? {
+    let mut document = match read(path)? {
         Some(bytes) => decode(&bytes)?,
         None => {
             let mut document = DocumentMut::new();
@@ -987,7 +994,7 @@ fn rename_presets(change: Option<(String, Option<String>)>) -> Result<String, Fa
         let parent =
             path.parent().ok_or_else(|| Failure::new("write", "no configuration parent"))?;
         fs::create_dir_all(parent).map_err(|error| Failure::new("write", error))?;
-        write_atomic(&path, encoded.as_bytes()).map_err(|error| Failure::new("write", error))?;
+        write_atomic(path, encoded.as_bytes()).map_err(|error| Failure::new("write", error))?;
     }
     let mut output = Vec::new();
     for preset in presets.iter().take(64) {
@@ -1125,6 +1132,31 @@ mod tests {
             document["view"]["single_click_open"].as_bool(),
             Some(true),
             "explicit change must be applied: {text}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn rename_preset_update_preserves_unknown_fields() -> TestResult {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("config.toml");
+        std::fs::write(
+            &path,
+            "version=1\n[ops]\nrename_presets = [{ name = \"P\", spec = { pattern = \"x\" }, future_meta = 1 }]\n",
+        )?;
+        rename_presets_at(&path, Some(("P".into(), Some(r#"{"pattern":"y"}"#.into()))))
+            .map_err(|error| format!("{error:?}"))?;
+        let text = std::fs::read_to_string(&path)?;
+        let document = text.parse::<DocumentMut>()?;
+        assert_eq!(
+            document["ops"]["rename_presets"][0]["future_meta"].as_integer(),
+            Some(1),
+            "updated preset must preserve unknown fields: {text}"
+        );
+        assert_eq!(
+            document["ops"]["rename_presets"][0]["spec"]["pattern"].as_str(),
+            Some("y"),
+            "updated preset must carry the new spec: {text}"
         );
         Ok(())
     }
