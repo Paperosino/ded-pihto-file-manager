@@ -198,7 +198,7 @@ fn prepare_at(
         uri: uri.as_str().to_owned(),
         mtime: before.mtime(),
         size: Some(before.len()),
-        mimetype: source_mime(file).to_owned(),
+        mime_type: source_mime(file).to_owned(),
     };
     let identity = stamp(before);
     let private = roots.map(|(_, private)| ThumbnailCache::new(private));
@@ -748,7 +748,7 @@ mod tests {
             uri: uri.as_str().to_owned(),
             mtime: info.mtime(),
             size: Some(info.len()),
-            mimetype: "image/bmp".into(),
+            mime_type: "image/bmp".into(),
         };
         let own = cache.record_failure(uri.as_str(), &facts, &unix_seconds)?;
         let foreign = cache.fail_root().join("other");

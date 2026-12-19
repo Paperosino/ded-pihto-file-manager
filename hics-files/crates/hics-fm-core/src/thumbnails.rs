@@ -75,7 +75,7 @@ pub struct ThumbnailMeta {
     /// omitted the optional `Thumb::Size` field.
     pub size: Option<u64>,
     /// MIME type of the source.
-    pub mimetype: String,
+    pub mime_type: String,
 }
 
 impl ThumbnailMeta {
@@ -402,7 +402,7 @@ pub fn parse_metadata(bytes: &[u8]) -> Option<ThumbnailMeta> {
         uri: field("Thumb::URI")?.to_owned(),
         mtime: mtime.parse().ok()?,
         size: size.map(str::parse).transpose().ok()?,
-        mimetype: field("Thumb::Mimetype").unwrap_or_default().to_owned(),
+        mime_type: field("Thumb::Mimetype").unwrap_or_default().to_owned(),
     })
 }
 
@@ -415,7 +415,7 @@ mod tests {
             uri: uri.to_owned(),
             mtime,
             size: Some(size),
-            mimetype: "image/png".to_owned(),
+            mime_type: "image/png".to_owned(),
         }
     }
 
@@ -563,7 +563,7 @@ mod tests {
         assert_eq!(parsed.uri, "file:///a b.png");
         assert_eq!(parsed.mtime, 1700);
         assert_eq!(parsed.size, Some(4096));
-        assert_eq!(parsed.mimetype, "image/png");
+        assert_eq!(parsed.mime_type, "image/png");
         Ok(())
     }
 
@@ -583,7 +583,7 @@ mod software_tests {
             uri: "file:///foreign.png".to_owned(),
             mtime: 10,
             size: None,
-            mimetype: "image/png".to_owned(),
+            mime_type: "image/png".to_owned(),
         };
         let png = encode_fail_png(&meta, &|| 0);
         let parsed = parse_metadata(&png)
@@ -616,7 +616,7 @@ mod write_guard_tests {
             uri: uri.to_owned(),
             mtime: 10,
             size: Some(20),
-            mimetype: "image/png".to_owned(),
+            mime_type: "image/png".to_owned(),
         }
     }
 
@@ -844,7 +844,7 @@ fn encode_fail_png(meta: &ThumbnailMeta, clock: &dyn Fn() -> i64) -> Vec<u8> {
     }
     chunk(b"tEXt", format!("Software\0{}", SOFTWARE).as_bytes(), &mut out);
     chunk(b"tEXt", format!("Thumb::Failed\0{}", clock()).as_bytes(), &mut out);
-    chunk(b"tEXt", format!("Thumb::Mimetype\0{}", meta.mimetype).as_bytes(), &mut out);
+    chunk(b"tEXt", format!("Thumb::Mimetype\0{}", meta.mime_type).as_bytes(), &mut out);
     // zlib stream: uncompressed scanline (filter 0 + one transparent RGBA pixel).
     chunk(b"IDAT", &[120, 1, 1, 5, 0, 250, 255, 0, 0, 0, 0, 0, 0, 5, 0, 1], &mut out);
     chunk(b"IEND", &[], &mut out);
@@ -860,7 +860,7 @@ mod fail_tests {
             uri: uri.to_owned(),
             mtime,
             size: Some(99),
-            mimetype: "image/png".to_owned(),
+            mime_type: "image/png".to_owned(),
         }
     }
 
@@ -1085,7 +1085,7 @@ mod space_tests {
             uri: uri.to_owned(),
             mtime: 5,
             size: Some(6),
-            mimetype: "image/png".to_owned(),
+            mime_type: "image/png".to_owned(),
         }
     }
 
@@ -1163,7 +1163,7 @@ mod hostile_cache_tests {
             uri: "file:///image.png".into(),
             mtime: 100,
             size: Some(200),
-            mimetype: "image/png".into(),
+            mime_type: "image/png".into(),
         }
     }
 

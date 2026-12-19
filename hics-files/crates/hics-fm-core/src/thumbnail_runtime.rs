@@ -31,7 +31,7 @@ fn annotate(
         return None;
     }
     if meta.uri.len() > 16 * 1024
-        || meta.mimetype.len() > 1024
+        || meta.mime_type.len() > 1024
         || identity.len() > 256
         || identity.contains('\0')
         || width == 0
@@ -42,7 +42,7 @@ fn annotate(
     let mut fields = vec![
         ("Thumb::URI", meta.uri.clone()),
         ("Thumb::MTime", meta.mtime.to_string()),
-        ("Thumb::Mimetype", meta.mimetype.clone()),
+        ("Thumb::Mimetype", meta.mime_type.clone()),
         ("Software", SOFTWARE.to_owned()),
         ("Hics::SourceIdentity", identity.to_owned()),
         ("Hics::SourceWidth", width.to_string()),
@@ -420,7 +420,7 @@ mod tests {
             uri: uri.to_owned(),
             mtime: 200,
             size: Some(17),
-            mimetype: "image/png".into(),
+            mime_type: "image/png".into(),
         }
     }
     fn image(meta: &ThumbnailMeta, stamp: &str) -> Result<Vec<u8>, CacheError> {
