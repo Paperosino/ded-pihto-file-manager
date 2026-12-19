@@ -86,6 +86,11 @@ def audit_script(stage,text):
         require(len(re.findall(r"^PASS command palette routes$",text,re.M))>=2,"command palette routes missing")
         require(len(re.findall(r"^PASS F11 and command palette fullscreen$",text,re.M))>=2,
                 "command palette fullscreen route missing")
+    elif stage=="script:comment-code":
+        match=re.search(r"^SUMMARY comment-code: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
+        require(match and int(match.group(1))>=2,"comment-code summary incomplete")
+        require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"comment-code reported failure")
+        require(re.search(r"^PASS REQ-ENG-095\b",text,re.M),"comment-code missing REQ-ENG-095 PASS")
     elif stage=="script:plural-other":
         match=re.search(r"^SUMMARY plural-other: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
         require(match and int(match.group(1))>=2,"plural-other summary incomplete")
@@ -314,6 +319,7 @@ def commands(out,binary,cases,selected,base):
         "script:contrast":PY+["qa/contrast/acceptance.py"],
         "script:test-sleep":PY+["qa/test-sleep/acceptance.py"],
         "script:plural-other":PY+["qa/plural-other/acceptance.py"],
+        "script:comment-code":PY+["qa/comment-code/acceptance.py"],
         "fields":PY+["scripts/visual/fields.py"],
         "hierarchy":PY+["scripts/visual/hierarchy.py"],
         "motion":PY+["scripts/check-motion.py"],
