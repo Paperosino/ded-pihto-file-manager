@@ -28,6 +28,15 @@ class ReleaseTicket(unittest.TestCase):
                                     line.replace(URL, "URL"), line.replace(URL, "file:///private")]:
                     self.assertTrue(list(gate.errors(complete().replace(line, replacement), SHA)), replacement)
 
+    def test_deprecation_policy_is_mandatory(self):
+        line = f"- [x] {gate.DEPRECATION} → {URL}"
+        self.assertIn(line, complete())
+        for replacement in ["", line.replace("[x]", "[ ]"),
+                            line.replace(URL, "file:///private")]:
+            self.assertTrue(list(gate.errors(complete().replace(line, replacement), SHA)),
+                            replacement)
+        self.assertEqual(list(gate.errors(complete(), SHA)), [])
+
     def test_t4(self):
         for fs in gate.MANDATORY + gate.OPTIONAL:
             with self.subTest(fs=fs):
