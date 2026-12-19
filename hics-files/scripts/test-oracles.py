@@ -77,9 +77,9 @@ class Oracles(unittest.TestCase):
         with self.assertRaises(ValueError):
             cli.audit_script("script:keyboard","\n".join(keyboard+["FAIL REQ-KBD-005 x: bad"]))
         inv_ids=("REQ-UI-050","REQ-VIEW-201","REQ-THM-042","REQ-THM-045","REQ-SRC-020",
-                 "REQ-TEST-004","REQ-TEST-005","REQ-TEST-076","REQ-TEST-081","REQ-TEST-083",
+                 "REQ-TEST-004","REQ-TEST-005","REQ-TEST-076","REQ-TEST-081",
                  "REQ-TEST-130","REQ-A11Y-001")
-        invariants=[f"PASS {key} x: ok" for key in inv_ids]+["SUMMARY invariants: 12 PASS, 0 FAIL/GAP; 12 ids covered"]
+        invariants=[f"PASS {key} x: ok" for key in inv_ids]+["SUMMARY invariants: 11 PASS, 0 FAIL/GAP; 11 ids covered"]
         cli.audit_script("script:invariants","\n".join(invariants))
         for line in invariants[:-1]:
             with self.assertRaises(ValueError):
