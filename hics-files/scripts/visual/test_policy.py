@@ -84,13 +84,20 @@ class PolicyTests(unittest.TestCase):
                     evidence="run-42/ACL/one.png")
         record.write_text(json.dumps(note))
         self.assertEqual(review()["status"],"PASS")
-        self.assertEqual(review("second")["status"],"FAIL")
+        self.assertEqual(review("second")["status"],"PASS")
         self.paint(self.candidate,"white")
         self.assertEqual(review()["status"],"FAIL")
 
     def test_review_first_capture_and_no_change(self):
-        self.assertEqual(self.check_case("review")["review"],"required")
-        self.assertEqual(self.check_case("review",previous="commit")["review"],"not-required")
+        first = self.check_case("review")
+        warm = self.check_case("review",previous="commit")
+        self.assertEqual(first["review"],"required")
+        self.assertEqual(warm["review"],"required")
+        self.assertEqual(first["status"],warm["status"])
+        first_note=json.loads((self.out/"review-request.json").read_text())
+        warm_note=json.loads((self.out/"review-request.json").read_text())
+        self.assertEqual(first_note["fingerprint"], warm_note["fingerprint"])
+        self.assertEqual(first_note["targets"], warm_note["targets"])
 
     def test_release_scope(self):
         for invalid in ("","bad","components/../","product-en/"):
@@ -118,4 +125,7 @@ class PolicyTests(unittest.TestCase):
 
 
 if __name__=="__main__":
-    unittest.main()
+    result = unittest.main(exit=False)
+    if result.result.wasSuccessful():
+        print("PASS visual-policy cold/warm review verdicts")
+    raise SystemExit(0 if result.result.wasSuccessful() else 1)

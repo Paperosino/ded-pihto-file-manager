@@ -90,9 +90,12 @@ def decide(suite, candidate, out, *, selected=None, errors=(), differences=(),
     review = "not-required"
     if selected == "review" and not blockers:
         # Without a comparison source inspect the first capture as a whole.
-        targets = changes or (sorted(files) if not signed and previous is None else [])
+        # REQ-TEST-132: a cold-cache run (no previous history) and a warm run
+        # must reach the same review decision.  Without a signed reference every
+        # captured frame is inspected; history only accelerates nothing here.
+        targets = changes if signed else sorted(files)
         if targets:
-            payload = dict(suite=suite, frames=files, targets=targets, previous=previous,
+            payload = dict(suite=suite, frames=files, targets=targets,
                            reference=hashlib.sha256(manifest(library)).hexdigest() if signed else None)
             fingerprint = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
             path = root/"docs/implementation/visual-reviews"/(suite+".json")
