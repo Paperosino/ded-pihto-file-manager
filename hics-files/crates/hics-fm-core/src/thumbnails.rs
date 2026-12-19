@@ -951,8 +951,8 @@ mod fail_tests {
         }
         let count = std::fs::read_dir(cache.fail_root().join("hics-fm"))?.count();
         assert!(count <= 1000, "fail namespace exceeded 1000 records: {count}");
-        assert!(
-            !cache.own_fail_path("file:///fail-0.png").exists(),
+        hics_fm_test_fs::assert_absent!(
+            cache.own_fail_path("file:///fail-0.png"),
             "oldest fail record must be pruned"
         );
         assert!(
