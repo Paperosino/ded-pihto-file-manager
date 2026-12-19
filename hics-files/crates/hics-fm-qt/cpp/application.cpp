@@ -6188,11 +6188,10 @@ void SmokeProbe::check() {
             std::function<void(QQuickItem*)> scanTargets = [&](QQuickItem* item) {
                 if (!item || !item->isVisible() || !item->isEnabled() || item->opacity() < 0.01) return;
                 const auto* meta = item->metaObject();
-                const bool editableText = item->property("cursorPosition").isValid()
-                    && (item->property("readOnly").isValid() && !item->property("readOnly").toBool());
-                const bool focusable = editableText || item->property("activeFocusOnTab").toBool()
+                const bool textControl = item->property("cursorPosition").isValid();
+                const bool focusable = textControl || item->property("activeFocusOnTab").toBool()
                     || (item->property("focusPolicy").isValid() && item->property("focusPolicy").toInt() != 0);
-                const bool tooSmall = editableText
+                const bool tooSmall = textControl
                     ? (item->width() < 24.0 || item->height() < 24.0)
                     : (item->width() < 24.0 || item->height() < 24.0
                         || item->width() < 44.0 || item->height() < 44.0);
@@ -9153,11 +9152,10 @@ void SmokeProbe::check() {
         QString smallWindowTarget;
         std::function<void(QQuickItem*)> scanWindowTargets = [&](QQuickItem* item) {
             if (!item || !item->isVisible() || !item->isEnabled() || item->opacity() < 0.01) return;
-            const bool editableText = item->property("cursorPosition").isValid()
-                && (item->property("readOnly").isValid() && !item->property("readOnly").toBool());
-            const bool focusable = editableText || item->property("activeFocusOnTab").toBool()
+            const bool textControl = item->property("cursorPosition").isValid();
+            const bool focusable = textControl || item->property("activeFocusOnTab").toBool()
                 || (item->property("focusPolicy").isValid() && item->property("focusPolicy").toInt() != 0);
-            const bool tooSmall = editableText
+            const bool tooSmall = textControl
                 ? (item->width() < 24.0 || item->height() < 24.0)
                 : (item->width() < 24.0 || item->height() < 24.0
                     || item->width() < 44.0 || item->height() < 44.0);
