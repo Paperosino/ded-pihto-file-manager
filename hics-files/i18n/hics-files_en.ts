@@ -1902,6 +1902,22 @@
             <translation>%1 px/s</translation>
         </message>
         <message>
+            <source>Accessibility</source>
+            <translation>Accessibility</translation>
+        </message>
+        <message>
+            <source>Reduce motion</source>
+            <translation>Reduce motion</translation>
+        </message>
+        <message>
+            <source>High contrast</source>
+            <translation>High contrast</translation>
+        </message>
+        <message>
+            <source>UI scale</source>
+            <translation>UI scale</translation>
+        </message>
+        <message>
             <source>Enable Vim mode</source>
             <translation>Enable Vim mode</translation>
         </message>

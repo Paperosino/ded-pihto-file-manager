@@ -46,8 +46,8 @@ Rectangle {
     // it survives a 200 % scale. `cursorRow` exists from the moment rows do (REQ-SEL-022),
     // which `currentIndex` alone does not until the user navigates; using it here is what
     // makes the indicator visible on a freshly opened folder.
-    border.width: controller.cursorRow === index && controller.activeFocus ? 2 : 0
-    border.color: Theme.primary
+    border.width: controller.cursorRow === index && controller.activeFocus ? Theme.focusStrokeWidth : 0
+    border.color: Theme.focusRingColor
     SelectionMark { selected: row.isSelected; horizontal: row.controller.icons }
     Item {
         visible: !row.controller.icons

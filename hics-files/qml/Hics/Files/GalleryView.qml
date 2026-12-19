@@ -10,6 +10,9 @@ FocusScope {
     id: gallery
     property string renameEditingUri: ""
     property bool interactionEnabled: true
+    readonly property real cardWidth: Math.max(Theme.touchTargetSize, Theme.scaled(104))
+    readonly property real cardHeight: Math.max(Theme.touchTargetSize, Theme.scaled(84))
+    readonly property real cardStride: cardWidth + Theme.spaceS
     readonly property Item renameViewport: ribbon
     readonly property Item renameActionSlot: renameActions
     property real renameActionHeight: 0
@@ -48,8 +51,13 @@ FocusScope {
         const cursor = pendingCursorSnapshot.length ? directoryModel.rowForSourceSnapshot(pendingCursorSnapshot) : -2
         if (cursor === -1) return
         const keepPreview = cursor >= 0 && entryUri.length > 0 && currentSourceSnapshot === pendingCursorSnapshot
+        const previousIndex = currentIndex
         restoringCursor = true
-        currentIndex = cursor >= 0 ? cursor : -1
+        // REQ-A11Y-017: if the focused card was removed, the cursor moves to its
+        // neighbour in the current projection instead of disappearing.
+        currentIndex = cursor >= 0 ? cursor
+            : pendingCursorSnapshot.length && directoryModel.count > 0
+                ? Math.max(0, Math.min(previousIndex, directoryModel.count - 1)) : -1
         restoringCursor = false
         pendingCursorSnapshot = ""
         pendingEpoch = -1
@@ -266,8 +274,8 @@ FocusScope {
                 objectName: "galleryPreviewSurface"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.minimumHeight: 180
-                Layout.preferredHeight: Math.max(180, gallery.height - 250)
+                Layout.minimumHeight: Theme.scaled(180)
+                Layout.preferredHeight: Math.max(Theme.scaled(180), gallery.height - Theme.scaled(250))
                 color: Theme.surfaceContainer
                 radius: Theme.radiusMedium
                 clip: true
@@ -302,7 +310,7 @@ FocusScope {
                     anchors.fill: parent
                     visible: !preview.busy && preview.kind === "text"
                     clip: true
-                    TextArea { objectName: "galleryText"; text: preview.text; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText; color: Theme.mOnSurface; font.family: Theme.fontFamily; selectionColor: Theme.primaryContainer; selectedTextColor: Theme.mOnPrimaryContainer; Accessible.name: qsTr("File text preview"); background: Item {} }
+                    TextArea { objectName: "galleryText"; text: preview.text; readOnly: true; selectByMouse: true; wrapMode: TextEdit.Wrap; textFormat: TextEdit.PlainText; color: Theme.mOnSurface; font.family: Theme.fontFamily; selectionColor: Theme.primaryContainer; selectedTextColor: Theme.mOnPrimaryContainer; Accessible.name: qsTr("File text preview"); background: Rectangle { color: "transparent"; radius: Theme.radiusSmall; border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0; border.color: Theme.focusRingColor } }
                 }
                 ColumnLayout {
                     anchors.centerIn: parent
@@ -320,7 +328,7 @@ FocusScope {
                 Layout.fillHeight: gallery.metadataBesidePreview
                 Layout.preferredWidth: gallery.metadataBesidePreview ? Theme.galleryMetadataWidth : -1
                 Layout.minimumWidth: 0
-                Layout.preferredHeight: gallery.metadataBesidePreview ? 180 : metadataFields.implicitHeight + Theme.spaceL * 2
+                Layout.preferredHeight: gallery.metadataBesidePreview ? Theme.scaled(180) : metadataFields.implicitHeight + Theme.spaceL * 2
                 color: Theme.surfaceContainer
                 radius: Theme.radiusMedium
                 clip: true
@@ -436,7 +444,7 @@ FocusScope {
             id: ribbon
             objectName: "galleryRibbon"
             Layout.fillWidth: true
-            Layout.preferredHeight: 100
+            Layout.preferredHeight: Math.max(gallery.cardHeight + Theme.spaceM, Theme.scaled(100))
             orientation: ListView.Horizontal
             spacing: Theme.spaceS
             clip: true
@@ -462,13 +470,13 @@ FocusScope {
                 required property string modifiedText
                 required property int modifiedNsec
                 readonly property bool inViewport: x + width > ribbon.contentX && x < ribbon.contentX + ribbon.width
-                readonly property bool thumbnailAdmitted: inViewport && index >= Math.floor(ribbon.contentX / 112) && index < Math.floor(ribbon.contentX / 112) + 12
-                width: 104
-                height: 84
+                readonly property bool thumbnailAdmitted: inViewport && index >= Math.floor(ribbon.contentX / gallery.cardStride) && index < Math.floor(ribbon.contentX / gallery.cardStride) + 12
+                width: gallery.cardWidth
+                height: gallery.cardHeight
                 radius: Theme.radiusSmall
                 color: isSelected ? Theme.primaryContainer : Theme.surfaceContainer
                 border.width: index === Math.max(0, gallery.currentIndex) ? Theme.focusStrokeWidth : 0
-                border.color: Theme.primary
+                border.color: Theme.focusRingColor
                 Accessible.role: Accessible.ListItem
                 Accessible.name: name
                 Accessible.selected: isSelected
@@ -477,7 +485,7 @@ FocusScope {
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: Theme.spaceS
-                    MaterialIcon { objectName: "galleryRibbonIcon"; Layout.alignment: Qt.AlignHCenter; opacity: gallery.renameActionsCoverEntry && gallery.renameEditingUri === card.entryUri ? 0 : 1; symbol: card.iconSymbol; color: Theme.primary; font.pixelSize: 32 }
+                    MaterialIcon { objectName: "galleryRibbonIcon"; Layout.alignment: Qt.AlignHCenter; opacity: gallery.renameActionsCoverEntry && gallery.renameEditingUri === card.entryUri ? 0 : 1; symbol: card.iconSymbol; color: Theme.primary; font.pixelSize: Theme.scaled(32) }
                     Label { id: ribbonName; objectName: "cutVisualName"; Layout.fillWidth: true; text: card.name; opacity: gallery.renameEditingUri === card.entryUri ? 0 : card.cutPending ? 0.55 : 1; textFormat: Text.PlainText; elide: Text.ElideMiddle; horizontalAlignment: Text.AlignHCenter; color: Theme.mOnSurface }
                 }
                 TapHandler { enabled: gallery.interactionEnabled; acceptedButtons: Qt.LeftButton; onTapped: {

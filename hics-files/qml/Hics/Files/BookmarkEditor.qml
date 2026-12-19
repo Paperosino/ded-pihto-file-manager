@@ -12,6 +12,7 @@ Dialog {
     property Item returnFocusItem
     property string bookmarkId: ""
     property bool submitted: false
+    readonly property bool mirrorLocation: false
     // REQ-UX-023: bookmark name and location fields use the product-owned
     // bounded async clipboard policy.
     FilenamePastePolicy { id: bookmarkNamePaste; target: name; plainText: true }
@@ -53,7 +54,7 @@ Dialog {
             }
         }
     }
-    background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outlineVariant; border.width: 1 }
+    background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outline; border.width: 1 }
     header: Label { text: dialog.title; color: Theme.mOnSurface; font.bold: true; padding: Theme.spaceL }
     contentItem: ColumnLayout {
         spacing: Theme.spaceM
@@ -63,6 +64,7 @@ Dialog {
             objectName: "bookmarkName"
             ContextMenu.menu: TextPasteMenu { editor: name; policy: bookmarkNamePaste }
             Layout.fillWidth: true
+            implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
             maximumLength: 256
             enabled: !dialog.places.busy
             Accessible.name: qsTr("Bookmark name")
@@ -76,7 +78,7 @@ Dialog {
             selectByMouse: true
             selectionColor: Theme.primaryContainer
             selectedTextColor: Theme.mOnPrimaryContainer
-            background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: name.activeFocus ? 2 : 1; border.color: name.activeFocus ? Theme.primary : Theme.outlineVariant }
+            background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: name.activeFocus ? Theme.focusStrokeWidth : 1; border.color: name.activeFocus ? Theme.focusRingColor : Theme.outline }
             onAccepted: if (!inputMethodComposing) dialog.submit()
         }
         Label { text: qsTr("Location"); color: Theme.mOnSurfaceVariant }
@@ -85,6 +87,7 @@ Dialog {
             objectName: "bookmarkLocation"
             ContextMenu.menu: TextPasteMenu { editor: path; policy: bookmarkPathPaste }
             Layout.fillWidth: true
+            implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
             maximumLength: 16384
             readOnly: dialog.bookmarkId.length > 0
             enabled: !dialog.places.busy
@@ -99,8 +102,8 @@ Dialog {
             selectByMouse: true
             selectionColor: Theme.primaryContainer
             selectedTextColor: Theme.mOnPrimaryContainer
-            LayoutMirroring.enabled: false
-            background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: path.activeFocus ? 2 : 1; border.color: path.activeFocus ? Theme.primary : Theme.outlineVariant }
+            LayoutMirroring.enabled: dialog.mirrorLocation
+            background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: path.activeFocus ? Theme.focusStrokeWidth : 1; border.color: path.activeFocus ? Theme.focusRingColor : Theme.outline }
             onAccepted: if (!inputMethodComposing) dialog.submit()
         }
         TextPasteStatus {

@@ -124,13 +124,17 @@ Item {
         anchors.topMargin: Theme.spaceM
         anchors.bottomMargin: Theme.spaceM
         spacing: Theme.spaceS
-        MaterialIcon { symbol: "search"; color: Theme.primary; font.pixelSize: 18 }
+        MaterialIcon { symbol: "search"; color: Theme.primary; font.pixelSize: Theme.scaled(18) }
         Rectangle {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            implicitHeight: needle.implicitHeight + Theme.spaceS
+            Layout.minimumHeight: Theme.touchTargetSize
+            // REQ-A11Y-035/037: the field keeps a 44 px touch target and a >= 2 px focus ring.
+            implicitHeight: Math.max(Theme.touchTargetSize, needle.implicitHeight + Theme.spaceS)
             radius: Theme.radiusSmall
             color: Theme.surfaceContainer
+            border.width: needle.activeFocus ? Theme.focusStrokeWidth : 0
+            border.color: Theme.focusRingColor
             // The range the query parser rejected, marked like a spell-check squiggle:
             // a translucent error wash under the text plus an error underline, so the
             // caret and the text stay readable. Shown instead of the caret while the
@@ -202,20 +206,25 @@ Item {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontLarger
             }
-        }
-        // The marked range is also a mouse target: clicking it puts the caret there and
-        // selects the text the message is about. Declared directly under the field, not
-        // inside it — a child of the TextInput would override its `visible`.
-        MouseArea {
-            objectName: "filterErrorRangeClick"
-            x: needle.x + errorWash.x
-            y: needle.y + errorWash.y
-            width: errorWash.width
-            height: errorWash.height
-            enabled: bar.errorHasRange
-            visible: enabled
-            cursorShape: Qt.IBeamCursor
-            onClicked: needle.focusError()
+            // The marked range is also a mouse target: clicking it puts the caret there
+            // and selects the text the message is about. The hit area is expanded and
+            // clamped inside the field to at least 24×24 (REQ-A11Y-035), while the
+            // visible error wash keeps its exact text range geometry.
+            MouseArea {
+                objectName: "filterErrorRangeClick"
+                readonly property real hitWidth: Math.max(Theme.mouseTargetSize, errorWash.width)
+                readonly property real hitHeight: Math.max(Theme.mouseTargetSize, errorWash.height)
+                x: Math.max(0, Math.min(Math.max(0, parent.width - hitWidth),
+                    errorWash.x - (hitWidth - errorWash.width) / 2))
+                y: Math.max(0, Math.min(Math.max(0, parent.height - hitHeight),
+                    errorWash.y - (hitHeight - errorWash.height) / 2))
+                width: hitWidth
+                height: hitHeight
+                enabled: bar.errorHasRange
+                visible: enabled
+                cursorShape: Qt.IBeamCursor
+                onClicked: needle.focusError()
+            }
         }
         ToolbarButton {
             objectName: "filterCase"
@@ -244,7 +253,7 @@ Item {
             palette.highlightedText: Theme.mOnPrimaryContainer
             palette.light: Theme.primaryContainer
             palette.midlight: Theme.primaryContainer
-            palette.mid: Theme.outlineVariant
+            palette.mid: Theme.outline
             palette.dark: Theme.mOnSurface
             indicator: MaterialIcon {
                 symbol: "expand_more"
@@ -253,7 +262,7 @@ Item {
                 font.pixelSize: width
                 x: modeBox.mirrored ? modeBox.padding : modeBox.width - width - modeBox.padding
                 y: (modeBox.height - height) / 2
-                opacity: modeBox.enabled ? 1 : 0.38
+                opacity: modeBox.enabled ? 1 : 0.72
             }
             background: Rectangle {
                 implicitWidth: Theme.space4XL * 3
@@ -261,7 +270,7 @@ Item {
                 color: Theme.surfaceContainerHigh
                 radius: modeBox.down ? Theme.radiusSmall : Theme.radiusMedium
                 border.width: modeBox.activeFocus ? Theme.focusStrokeWidth : 0
-                border.color: Theme.primary
+                border.color: Theme.focusRingColor
                 Rectangle {
                     anchors.fill: parent
                     radius: parent.radius
@@ -277,7 +286,7 @@ Item {
                 color: Theme.surfaceContainerHigh
                 radius: Theme.radiusMedium
                 border.width: 1
-                border.color: Theme.outlineVariant
+                border.color: Theme.outline
             }
             // Plain, Glob, Regex, Fuzzy — the mode is explicit, never guessed
             // (REQ-SEARCH-001).
@@ -299,6 +308,11 @@ Item {
         Label {
             objectName: "filterError"
             Layout.maximumWidth: bar.width / 3
+            // REQ-A11Y-035: the clickable sentence keeps a 44 px touch hit area even
+            // when its text is a single short line; wrapping stays within maximumWidth.
+            Layout.minimumWidth: Math.min(Theme.touchTargetSize, bar.width / 3)
+            Layout.minimumHeight: Theme.touchTargetSize
+            verticalAlignment: Text.AlignVCenter
             wrapMode: Text.Wrap
             visible: bar.directoryModel.filterError.length > 0
             text: bar.directoryModel.filterError

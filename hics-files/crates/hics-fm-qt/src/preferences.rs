@@ -20,6 +20,12 @@ mod qobject {
             NOTIFY
         )]
         #[qproperty(QString, bindings_json, cxx_name = "bindingsJson", READ, NOTIFY)]
+        /// Live accessibility preferences (REQ-A11Y-033/034/037/038).
+        /// `a11y.reduce_motion` is the config fallback for platforms without a
+        /// settings portal, and changes are published live to Theme/Motion.
+        #[qproperty(i32, ui_scale, cxx_name = "uiScale", READ, NOTIFY)]
+        #[qproperty(bool, reduce_motion, cxx_name = "reduceMotion", READ, NOTIFY)]
+        #[qproperty(bool, high_contrast, cxx_name = "highContrast", READ, NOTIFY)]
         #[qproperty(bool, ready, READ, NOTIFY)]
         #[qproperty(bool, busy, READ, NOTIFY)]
         #[qproperty(QString, error, READ, NOTIFY)]
@@ -70,6 +76,16 @@ mod qobject {
         #[qinvokable]
         #[cxx_name = "requestRenameSelectBasenameOnly"]
         fn request_rename_select_basename_only(self: Pin<&mut PreferencesModel>, enabled: bool);
+        /// Interface scale in percent (100..200, 25 % steps); applied live.
+        #[qinvokable]
+        #[cxx_name = "requestUiScale"]
+        fn request_ui_scale(self: Pin<&mut PreferencesModel>, percent: i32);
+        #[qinvokable]
+        #[cxx_name = "requestReduceMotion"]
+        fn request_reduce_motion(self: Pin<&mut PreferencesModel>, enabled: bool);
+        #[qinvokable]
+        #[cxx_name = "requestHighContrast"]
+        fn request_high_contrast(self: Pin<&mut PreferencesModel>, enabled: bool);
     }
     impl cxx_qt::Threading for PreferencesModel {}
 }
@@ -93,6 +109,9 @@ pub struct PreferencesModelRust {
     scroll_limit: i32,
     single_click_open: bool,
     rename_select_basename_only: bool,
+    ui_scale: i32,
+    reduce_motion: bool,
+    high_contrast: bool,
     ready: bool,
     busy: bool,
     error: QString,
@@ -110,6 +129,9 @@ impl Default for PreferencesModelRust {
             scroll_limit: 1200,
             single_click_open: false,
             rename_select_basename_only: true,
+            ui_scale: 100,
+            reduce_motion: false,
+            high_contrast: false,
             ready: false,
             busy: false,
             error: QString::default(),
@@ -126,6 +148,9 @@ enum Change {
     ScrollLimit(i32),
     SingleClick(bool),
     RenameSelection(bool),
+    UiScale(i32),
+    ReduceMotion(bool),
+    HighContrast(bool),
 }
 impl Change {
     fn setting(self) -> (&'static str, &'static str, toml_edit::Item) {
@@ -136,6 +161,9 @@ impl Change {
             Self::RenameSelection(enabled) => {
                 ("interaction", "rename_select_basename_only", value(enabled))
             },
+            Self::UiScale(percent) => ("a11y", "ui_scale", value(i64::from(percent))),
+            Self::ReduceMotion(enabled) => ("a11y", "reduce_motion", value(enabled)),
+            Self::HighContrast(enabled) => ("a11y", "high_contrast", value(enabled)),
         }
     }
 }
@@ -284,6 +312,27 @@ impl qobject::PreferencesModel {
         self.as_mut().start(Some(Change::RenameSelection(enabled)));
     }
 
+    fn request_ui_scale(mut self: Pin<&mut Self>, percent: i32) {
+        if *self.busy() || !*self.ready() || !valid_ui_scale(percent) {
+            return;
+        }
+        self.as_mut().start(Some(Change::UiScale(percent)));
+    }
+
+    fn request_reduce_motion(mut self: Pin<&mut Self>, enabled: bool) {
+        if *self.busy() || !*self.ready() {
+            return;
+        }
+        self.as_mut().start(Some(Change::ReduceMotion(enabled)));
+    }
+
+    fn request_high_contrast(mut self: Pin<&mut Self>, enabled: bool) {
+        if *self.busy() || !*self.ready() {
+            return;
+        }
+        self.as_mut().start(Some(Change::HighContrast(enabled)));
+    }
+
     fn start(mut self: Pin<&mut Self>, requested: Option<Change>) {
         let Some(runtime) = crate::RUNTIME.get() else {
             self.as_mut()
@@ -314,7 +363,18 @@ impl qobject::PreferencesModel {
 
     fn finish(mut self: Pin<&mut Self>, result: Result<LoadedConfig, Failure>, loading: bool) {
         match result {
-            Ok(((single_click, rename_basename, speed, units), bindings)) => {
+            Ok((
+                (
+                    single_click,
+                    rename_basename,
+                    speed,
+                    units,
+                    ui_scale,
+                    reduce_motion,
+                    high_contrast,
+                ),
+                bindings,
+            )) => {
                 let name = QString::from(units.map_or("", SizeUnits::name));
                 if &name != self.size_units() {
                     self.as_mut().rust_mut().size_units = name;
@@ -327,6 +387,9 @@ impl qobject::PreferencesModel {
                 self.as_mut().rust_mut().scroll_limit = speed;
                 self.as_mut().rust_mut().single_click_open = single_click;
                 self.as_mut().rust_mut().rename_select_basename_only = rename_basename;
+                self.as_mut().rust_mut().ui_scale = ui_scale;
+                self.as_mut().rust_mut().reduce_motion = reduce_motion;
+                self.as_mut().rust_mut().high_contrast = high_contrast;
                 self.as_mut().rust_mut().error = QString::default();
                 self.as_mut().rust_mut().details = QString::default();
             },
@@ -337,6 +400,9 @@ impl qobject::PreferencesModel {
                     self.as_mut().rust_mut().scroll_limit = 1200;
                     self.as_mut().rust_mut().single_click_open = false;
                     self.as_mut().rust_mut().rename_select_basename_only = true;
+                    self.as_mut().rust_mut().ui_scale = 100;
+                    self.as_mut().rust_mut().reduce_motion = false;
+                    self.as_mut().rust_mut().high_contrast = false;
                 }
                 self.as_mut().rust_mut().error = QString::from(error.code);
                 self.as_mut().rust_mut().details = QString::from(&error.details);
@@ -347,6 +413,9 @@ impl qobject::PreferencesModel {
         self.as_mut().scroll_limit_changed();
         self.as_mut().single_click_open_changed();
         self.as_mut().rename_select_basename_only_changed();
+        self.as_mut().ui_scale_changed();
+        self.as_mut().reduce_motion_changed();
+        self.as_mut().high_contrast_changed();
         self.as_mut().error_changed();
         self.as_mut().details_changed();
         self.as_mut().ready_changed();
@@ -509,6 +578,24 @@ fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
             ));
         }
     }
+    if let Some(a11y) = document.get("a11y") {
+        let Some(table) = a11y.as_table_like() else {
+            return Err(Failure::new("invalid", "a11y must be a TOML table"));
+        };
+        if table.get("ui_scale").is_some_and(|item| {
+            !item.as_integer().is_some_and(|n| i32::try_from(n).is_ok_and(valid_ui_scale))
+        }) {
+            return Err(Failure::new(
+                "invalid",
+                "a11y.ui_scale must be a percentage from 100 to 200 in 25 % steps",
+            ));
+        }
+        for key in ["reduce_motion", "high_contrast"] {
+            if table.get(key).is_some_and(|item| item.as_bool().is_none()) {
+                return Err(Failure::new("invalid", format!("a11y.{key} must be a boolean")));
+            }
+        }
+    }
     if document
         .get(FAIL_TTL)
         .is_some_and(|v| v.as_integer().and_then(|n| u32::try_from(n).ok()).is_none())
@@ -541,6 +628,10 @@ fn load_policies(path: &Path) -> Result<Policies, Failure> {
     load_config(path).map(|config| config.0)
 }
 
+fn valid_ui_scale(percent: i32) -> bool {
+    (100..=200).contains(&percent) && percent % 25 == 0
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SizeUnits {
     Si,
@@ -566,12 +657,12 @@ impl SizeUnits {
     }
 }
 
-type Policies = (bool, bool, i32, Option<SizeUnits>);
+type Policies = (bool, bool, i32, Option<SizeUnits>, i32, bool, bool);
 type LoadedConfig = (Policies, Option<String>);
 
 fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
     let Some(bytes) = read(path)? else {
-        return Ok(((false, true, 1200, None), Some("{}".into())));
+        return Ok(((false, true, 1200, None, 100, false, false), Some("{}".into())));
     };
     let document = decode(&bytes).map_err(|error| {
         if error.code == "version" {
@@ -608,6 +699,7 @@ fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
 }
 
 fn policies(document: &DocumentMut) -> Policies {
+    let a11y = document.get("a11y");
     (
         document
             .get("view")
@@ -630,6 +722,17 @@ fn policies(document: &DocumentMut) -> Policies {
             .and_then(|view| view.get("size_units"))
             .and_then(toml_edit::Item::as_str)
             .and_then(SizeUnits::parse),
+        a11y.and_then(|table| table.get("ui_scale"))
+            .and_then(toml_edit::Item::as_integer)
+            .and_then(|n| i32::try_from(n).ok())
+            .filter(|n| valid_ui_scale(*n))
+            .unwrap_or(100),
+        a11y.and_then(|table| table.get("reduce_motion"))
+            .and_then(toml_edit::Item::as_bool)
+            .unwrap_or(false),
+        a11y.and_then(|table| table.get("high_contrast"))
+            .and_then(toml_edit::Item::as_bool)
+            .unwrap_or(false),
     )
 }
 
@@ -899,7 +1002,7 @@ mod tests {
         );
         assert_eq!(
             load_policies(&path).map_err(|failure| failure.details)?,
-            (false, true, 1200, None)
+            (false, true, 1200, None, 100, false, false)
         );
         fs::write(
             &path,
@@ -908,16 +1011,16 @@ mod tests {
         assert_eq!(
             save_setting(&path, Change::RenameSelection(false))
                 .map_err(|failure| failure.details)?,
-            (true, false, 1200, None)
+            (true, false, 1200, None, 100, false, false)
         );
         assert_eq!(
             load_policies(&path).map_err(|failure| failure.details)?,
-            (true, false, 1200, None)
+            (true, false, 1200, None, 100, false, false)
         );
         save(&path, false).map_err(|failure| failure.details)?;
         assert_eq!(
             load_policies(&path).map_err(|failure| failure.details)?,
-            (false, false, 1200, None)
+            (false, false, 1200, None, 100, false, false)
         );
         let text = fs::read_to_string(&path)?;
         assert!(text.contains("# selection"), "rename policy write lost selection comment");
@@ -944,7 +1047,7 @@ mod tests {
             save(&path, true).map_err(|e| e.details)?;
             assert_eq!(
                 load_policies(&path).map_err(|e| e.details)?,
-                (true, true, 1200, Some(unit))
+                (true, true, 1200, Some(unit), 100, false, false)
             );
             let text = fs::read_to_string(&path)?;
             assert!(

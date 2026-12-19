@@ -72,7 +72,7 @@ Dialog {
     width: Math.min(560, parent ? parent.width - Theme.space3XL : 560)
 
     background: Rectangle {
-        border.color: Theme.outlineVariant
+        border.color: Theme.outline
         border.width: 1
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusDialog
@@ -176,7 +176,7 @@ Dialog {
                             // Pseudo-localized labels are much wider than the English source.
                             // Cap the button so the type value keeps room and the label wraps
                             // inside the dialog at 640 px instead of escaping its right edge.
-                            Layout.maximumWidth: 220
+                            Layout.maximumWidth: Theme.scaled(220)
                             text: metadata.typeDetecting ? qsTr("Detecting…") : qsTr("Detect type")
                             symbol: "search"
                             compact: false
@@ -513,11 +513,12 @@ Dialog {
                                     Accessible.role: Accessible.CheckBox
                                     Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
                                     Layout.column: (8 - permissionBit.modelData) % 3 + 1
-                                    Layout.preferredHeight: Theme.rowHeights[3]
-                                    Layout.preferredWidth: Theme.rowHeights[3]
+                                    Layout.preferredHeight: Math.max(Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[3]))
+                                    Layout.preferredWidth: Math.max(Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[3]))
                                     Layout.row: Math.floor((8 - permissionBit.modelData) / 3) + 1
                                     activeFocusOnTab: true
-                                    border.color: Theme.primary
+                                    enabled: !metadata.saving
+                                    border.color: Theme.focusRingColor
                                     border.width: permissionBit.activeFocus ? Theme.focusStrokeWidth : permissionBitMouse.hovered ? Theme.focusStrokeWidth : 0
                                     color: permissionBit.granted ? Theme.primaryContainer : Theme.surfaceContainer
                                     objectName: "permissionBit" + permissionBit.modelData
@@ -575,7 +576,7 @@ Dialog {
 
                                 Accessible.name: qsTr("Octal mode")
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: Theme.rowHeights[4]
+                                Layout.preferredHeight: Theme.scaled(Theme.rowHeights[4])
                                 color: Theme.mOnSurface
                                 enabled: !metadata.saving
                                 font.family: Theme.fontFamily
@@ -589,7 +590,7 @@ Dialog {
                                 verticalAlignment: TextInput.AlignVCenter
 
                                 background: Rectangle {
-                                    border.color: Theme.primary
+                                    border.color: Theme.focusRingColor
                                     border.width: octalField.activeFocus ? Theme.focusStrokeWidth : 0
                                     color: Theme.surfaceContainer
                                     radius: Theme.radiusSmall

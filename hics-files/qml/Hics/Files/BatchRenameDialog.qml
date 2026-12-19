@@ -11,6 +11,8 @@ Dialog {
     property int page: 0
     property string transformLocale: Qt.locale().name
     property bool initializing: false
+    // Pattern syntax is data, not UI prose: translators keep the token grammar.
+    readonly property string defaultPatternTemplate: "{name}-#"
     readonly property var presets: JSON.parse(hicsPreferences.renamePresetsJson)
     property var sourceOwner: null
     readonly property bool composing: pattern.inputMethodComposing || find.inputMethodComposing || replacement.inputMethodComposing
@@ -32,7 +34,9 @@ Dialog {
     palette.text: Theme.mOnSurface
     palette.windowText: Theme.mOnSurface
     palette.placeholderText: Theme.mOnSurfaceVariant
-    closePolicy: renameModel.undoPercent !== -1 ? Popup.NoAutoClose : renameModel.busy ? Popup.CloseOnEscape : Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    // REQ-KBD-068: Escape closes the dialog in ordinary states (including busy/undo
+    // progress); only an explicit confirmation step may require answering first.
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontLarger
     palette.highlight: Theme.primary
@@ -44,7 +48,7 @@ Dialog {
         radius: Theme.radiusMedium
         color: owner.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow
         border.width: owner.activeFocus ? Theme.focusStrokeWidth : 1
-        border.color: owner.activeFocus ? Theme.primary : owner.hovered ? Theme.outline : Theme.outlineVariant
+        border.color: owner.activeFocus ? Theme.focusRingColor : Theme.outline
         Behavior on color {
             enabled: Motion.effectsEnabled
             ColorAnimation { duration: Motion.hoverDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.hoverCurve }
@@ -71,6 +75,7 @@ Dialog {
     }
     component Choice: ComboBox {
         id: choice
+        focusPolicy: Qt.StrongFocus
         leftPadding: Theme.padM
         rightPadding: Theme.rowHeights[3]
         background: FieldSurface { owner: choice }
@@ -115,7 +120,7 @@ Dialog {
             background: Rectangle {
                 radius: Theme.radiusLarge
                 color: Theme.surfaceContainerHighest
-                border.color: Theme.outlineVariant
+                border.color: Theme.outline
             }
             contentItem: ListView {
                 clip: true
@@ -134,7 +139,7 @@ Dialog {
         anchors.verticalCenter: parent.verticalCenter
         radius: width / 2
         color: pressed ? Theme.primary : Theme.primaryContainer
-        opacity: enabled ? 1 : 0.38
+        opacity: enabled ? 1 : 0.72
         MaterialIcon {
             anchors.centerIn: parent
             symbol: parent.glyph
@@ -143,6 +148,7 @@ Dialog {
     }
     component Counter: SpinBox {
         id: counter
+        focusPolicy: Qt.StrongFocus
         Layout.fillWidth: true
         leftPadding: Theme.rowHeights[3]
         rightPadding: Theme.rowHeights[3]
@@ -162,7 +168,10 @@ Dialog {
     }
     component Toggle: CheckBox {
         id: toggle
+        focusPolicy: Qt.StrongFocus
         spacing: Theme.spaceS
+        implicitWidth: Math.max(Theme.touchTargetSize, contentItem.implicitWidth + leftPadding + rightPadding)
+        implicitHeight: Math.max(Theme.touchTargetSize, contentItem.implicitHeight + topPadding + bottomPadding)
         indicator: Rectangle {
             x: toggle.leftPadding
             anchors.verticalCenter: parent.verticalCenter
@@ -170,7 +179,8 @@ Dialog {
             implicitHeight: Theme.spaceXL
             radius: Theme.radiusXS
             color: toggle.checked ? Theme.primary : Theme.surfaceContainerLow
-            border.color: toggle.checked || toggle.activeFocus || toggle.hovered ? Theme.primary : Theme.outline
+            border.width: toggle.activeFocus ? Theme.focusStrokeWidth : 1
+            border.color: toggle.activeFocus ? Theme.focusRingColor : toggle.checked || toggle.hovered ? Theme.primary : Theme.outline
             MaterialIcon {
                 visible: toggle.checked
                 anchors.centerIn: parent
@@ -197,7 +207,9 @@ Dialog {
         background: Rectangle {
             radius: batchButton.down ? Theme.radiusMedium : height / 2
             color: batchButton.prominent && batchButton.enabled ? Theme.primary : batchButton.hovered && batchButton.enabled ? Theme.surfaceContainerHighest : Theme.surfaceContainer
-            border.color: batchButton.activeFocus ? batchButton.contentColor : "transparent"
+            border.color: batchButton.activeFocus
+                ? (batchButton.prominent && batchButton.enabled ? Theme.onPrimary : Theme.focusRingColor)
+                : "transparent"
             border.width: Theme.focusStrokeWidth
             Behavior on radius {
                 enabled: Motion.effectsEnabled
@@ -279,14 +291,22 @@ Dialog {
         initializing = false
         updatePreview()
     }
-    onOpened: pattern.forceActiveFocus()
+    onOpened: {
+        // REQ-A11Y-015/016/070: focus a visible control; the pattern field is hidden
+        // when the dialog reopens in Find-and-replace mode.
+        if (pattern.visible && pattern.enabled) pattern.forceActiveFocus()
+        else if (find.visible && find.enabled) find.forceActiveFocus()
+        else if (mode.visible && mode.enabled) mode.forceActiveFocus()
+        else closeButton.forceActiveFocus()
+    }
     onAboutToHide: { presetName.cancelPaste(); pattern.cancelPaste(); find.cancelPaste(); replacement.cancelPaste() }
     onClosed: {
         presetName.cancelPaste(); pattern.cancelPaste(); find.cancelPaste(); replacement.cancelPaste()
+        if (sourceOwner && sourceOwner.visible) sourceOwner.forceActiveFocus()
         if (!renameModel.busy) renameModel.reset(); sourceOwner = null
     }
     onComposingChanged: updatePreview()
-    background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outlineVariant }
+    background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outline }
     header: Label { text: dialog.title; font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.mOnSurface; padding: Theme.padXL; wrapMode: Text.Wrap }
     contentItem: ColumnLayout {
         spacing: Theme.spaceM
@@ -303,8 +323,8 @@ Dialog {
                 Flow {
                     Layout.fillWidth: true
                     spacing: Theme.spaceS
-                    Choice { id: presetPicker; displayText: currentIndex < 0 ? Accessible.name : currentText; objectName: "batchRenamePresets"; width: Math.min(220, settingsColumn.width); model: dialog.presets.map(preset => preset.name); Accessible.name: qsTr("Rename presets"); onActivated: index => dialog.loadPreset(index) }
-                    Field { id: presetName; objectName: "batchRenamePresetName"; width: Math.min(180, settingsColumn.width); placeholderText: qsTr("Preset name"); Accessible.name: placeholderText; selectByMouse: true }
+                    Choice { id: presetPicker; displayText: currentIndex < 0 ? Accessible.name : currentText; objectName: "batchRenamePresets"; width: Math.min(Theme.scaled(220), settingsColumn.width); model: dialog.presets.map(preset => preset.name); Accessible.name: qsTr("Rename presets"); onActivated: index => dialog.loadPreset(index) }
+                    Field { id: presetName; objectName: "batchRenamePresetName"; width: Math.min(Theme.scaled(180), settingsColumn.width); placeholderText: qsTr("Preset name"); Accessible.name: placeholderText; selectByMouse: true }
                     ActionButton { objectName: "batchRenameSavePreset"; text: qsTr("Save preset"); enabled: presetName.text.trim().length > 0 && !hicsPreferences.busy && !dialog.composing; onClicked: hicsPreferences.saveRenamePreset(presetName.text, JSON.stringify(dialog.settings())) }
                     ActionButton { symbol: "delete"; text: qsTr("Delete preset"); enabled: presetPicker.currentIndex >= 0 && !hicsPreferences.busy; onClicked: hicsPreferences.removeRenamePreset(dialog.presets[presetPicker.currentIndex].name) }
                 }
@@ -320,7 +340,7 @@ Dialog {
                     Choice { id: scope; objectName: "batchRenameScope"; Layout.fillWidth: true; model: [qsTr("Name"), qsTr("Extension"), qsTr("Name and extension")]; onActivated: dialog.updatePreview() }
                 }
                 Label { visible: mode.currentIndex === 0; text: qsTr("Pattern"); color: Theme.mOnSurfaceVariant }
-                Field { id: pattern; objectName: "batchRenamePattern"; Layout.fillWidth: true; visible: mode.currentIndex === 0; text: "{name}-#"; selectByMouse: true; Accessible.name: qsTr("Pattern"); onVisibleChanged: if (!visible) cancelPaste(); onTextChanged: dialog.updatePreview() }
+                Field { id: pattern; objectName: "batchRenamePattern"; Layout.fillWidth: true; visible: mode.currentIndex === 0; text: dialog.defaultPatternTemplate; selectByMouse: true; Accessible.name: qsTr("Pattern"); onVisibleChanged: if (!visible) cancelPaste(); onTextChanged: dialog.updatePreview() }
                 Label { visible: mode.currentIndex === 0; Layout.fillWidth: true; text: qsTr("Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {n:03} for 001 and {name:1-3} or {ext:1-3} for the first three characters. Use {{ and }} for braces."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
                 GridLayout {
                     visible: mode.currentIndex === 1
@@ -377,7 +397,7 @@ Dialog {
             objectName: "batchRenamePreview"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.minimumHeight: 80
+            Layout.minimumHeight: Theme.scaled(80)
             clip: true
             reuseItems: true
             model: dialog.rows.slice(dialog.page * 200, (dialog.page + 1) * 200)

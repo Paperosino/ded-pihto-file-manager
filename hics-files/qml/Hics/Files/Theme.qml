@@ -6,7 +6,20 @@ QtObject {
     readonly property FontLoader symbolFont: FontLoader { source: "qrc:/hics/files/fonts/MaterialSymbolsRounded.ttf" }
     readonly property string fontFamily: bodyFont.name
     readonly property string symbolFamily: symbolFont.name
-    readonly property bool reducedMotion: hicsReducedMotion
+    // REQ-A11Y-034/038: the environment override is kept for controlled probes, and the
+    // saved preference is a live binding so switching it takes effect without a restart.
+    readonly property bool reducedMotion:
+        hicsReducedMotion
+        || (typeof hicsPreferences !== "undefined" && hicsPreferences ? hicsPreferences.reduceMotion === true : false)
+    // REQ-A11Y-037: high contrast keeps a visible focus ring and stronger boundaries.
+    readonly property bool highContrast: (typeof hicsHighContrast !== "undefined" && hicsHighContrast === true)
+        || (typeof hicsPreferences !== "undefined" && hicsPreferences ? hicsPreferences.highContrast === true : false)
+    // REQ-A11Y-033/038: 100..200 % interface scale in 25 % steps, applied live.
+    readonly property int uiScalePercent: typeof hicsPreferences !== "undefined" && hicsPreferences
+        ? Math.max(100, Math.min(200, hicsPreferences.uiScale || 100)) : 100
+    readonly property real uiScale: uiScalePercent / 100
+    function scaled(value) { return Math.round(value * uiScale) }
+    function scaledReal(value) { return value * uiScale }
     // --- Motion tokens (HICS Config/tokens.hpp + HICS_DESIGN §8–9) ---------------
     // Durations in milliseconds. Curves are two three-segment cubic sequences of six
     // numbers each ("c1x,c1y,c2x,c2y,endX,endY"), exactly as the shell builds them.
@@ -32,14 +45,14 @@ QtObject {
     readonly property list<real> slowSpatialCurve: [0.39, 1.29, 0.35, 0.98, 1, 1]
 
     // --- Spacing / padding / rounding scales (HICS tokens.hpp) --------------------
-    readonly property int spaceXS: 4
-    readonly property int spaceS: 8
-    readonly property int spaceM: 12
-    readonly property int spaceL: 16
-    readonly property int spaceXL: 20
-    readonly property int space2XL: 28
-    readonly property int space3XL: 32
-    readonly property int space4XL: 48
+    readonly property int spaceXS: scaled(4)
+    readonly property int spaceS: scaled(8)
+    readonly property int spaceM: scaled(12)
+    readonly property int spaceL: scaled(16)
+    readonly property int spaceXL: scaled(20)
+    readonly property int space2XL: scaled(28)
+    readonly property int space3XL: scaled(32)
+    readonly property int space4XL: scaled(48)
     readonly property int padXS: spaceXS
     readonly property int padS: spaceS
     readonly property int padM: spaceM
@@ -47,22 +60,27 @@ QtObject {
     readonly property int padXL: spaceXL
     readonly property int pad2XL: space2XL
     readonly property int radiusXS: 4
+    // REQ-KBD-020 / REQ-A11Y-037: >= 2 px logical; high contrast never hides the ring.
     readonly property int focusStrokeWidth: 2
+    readonly property color focusRingColor: highContrast ? mOnSurface : mPrimary
     readonly property int radiusFull: 999
+    // REQ-A11Y-035: pointer and touch target minima.
+    readonly property int mouseTargetSize: 24
+    readonly property int touchTargetSize: 44
 
     // --- Typography (FontSizeTokens) ---------------------------------------------
-    readonly property int fontSmall: 11
-    readonly property int fontSmaller: 12
-    readonly property int fontNormal: 13
+    readonly property int fontSmall: scaled(11)
+    readonly property int fontSmaller: scaled(12)
+    readonly property int fontNormal: scaled(13)
     // HICS StyledText/Menu uses Tokens.font.body.small, built with pointSizeF.
     // Keep this role in points instead of treating its 12 as physical pixels.
-    readonly property real bodySmallPointSize: 12
+    readonly property real bodySmallPointSize: scaledReal(12)
     readonly property real menuTextPointSize: bodySmallPointSize
-    readonly property int fontLarger: 15
-    readonly property int fontLarge: 18
+    readonly property int fontLarger: scaled(15)
+    readonly property int fontLarge: scaled(18)
     // Material 3 headline-small role used by modal dialog titles.
-    readonly property int fontHeadline: 24
-    readonly property int fontExtraLarge: 28
+    readonly property int fontHeadline: scaled(24)
+    readonly property int fontExtraLarge: scaled(28)
 
     // --- Blob membrane -----------------------------------------------------------
     // One authored cluster (button + popup, bar) shares a group; shape budget is 16.
@@ -70,7 +88,9 @@ QtObject {
     readonly property int blobLargeRadius: 28
     readonly property int blobMaxShapes: 16
     readonly property list<int> iconSizes: [16, 24, 32, 48, 64]
-    readonly property list<int> rowHeights: [22, 26, 32, 40, 48]
+    // Lowest rows keep the mouse target minimum (24 px); icon zoom values stay stable
+    // because view_store persists icon pixels, not scaled pixels.
+    readonly property list<int> rowHeights: [44, 44, 48, 52, 64]
     // Gallery supporting pane policy shared by adaptive composition.
     readonly property int galleryMetadataBreakpoint: 760
     readonly property int galleryMetadataWidth: 280
@@ -113,11 +133,11 @@ QtObject {
     property alias surfaceContainerHighest: themeRoot.mSurfaceContainerHighest
     readonly property color mSurfaceContainerHighest: role("surfaceContainerHighest", "#3c3235")
     property alias onSurface: themeRoot.mOnSurface
-    readonly property color mOnSurface: role("onSurface", "#efdfe2")
+    readonly property color mOnSurface: role("onSurface", "#f8f4f5")
     property alias surfaceVariant: themeRoot.mSurfaceVariant
     readonly property color mSurfaceVariant: role("surfaceVariant", "#514347")
     property alias onSurfaceVariant: themeRoot.mOnSurfaceVariant
-    readonly property color mOnSurfaceVariant: role("onSurfaceVariant", "#d5c2c6")
+    readonly property color mOnSurfaceVariant: role("onSurfaceVariant", "#f8f4f5")
     property alias inverseSurface: themeRoot.mInverseSurface
     readonly property color mInverseSurface: role("inverseSurface", "#efdfe2")
     property alias inverseOnSurface: themeRoot.mInverseOnSurface
@@ -125,7 +145,9 @@ QtObject {
     property alias outline: themeRoot.mOutline
     readonly property color mOutline: role("outline", "#9e8c91")
     property alias outlineVariant: themeRoot.mOutlineVariant
-    readonly property color mOutlineVariant: role("outlineVariant", "#514347")
+    // REQ-A11Y-029/032: >= 3:1 against all container surfaces (was #514347, ~1.8:1).
+    // The palette adapter supplies the saved scheme role; built-in fallback is #8f7e82.
+    readonly property color mOutlineVariant: role("outlineVariant", "#8f7e82")
     property alias shadow: themeRoot.mShadow
     readonly property color blobShadow: Qt.alpha(themeRoot.mShadow, 0.35)
     readonly property color mShadow: role("shadow", "#000000")
@@ -233,4 +255,11 @@ QtObject {
     readonly property color mTerm15: role("term15", "#ffffff")
     readonly property int small: 8
     readonly property int medium: 12
+
+    // Semantic aliases requested by REQ-A11Y-032 (checked on every token pair).
+    readonly property color danger: mError
+    readonly property color accent: mPrimary
+    readonly property color textDim: mOnSurfaceVariant
+    readonly property color text: mOnSurface
+    readonly property color bg: mBackground
 }

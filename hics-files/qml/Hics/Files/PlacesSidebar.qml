@@ -97,8 +97,14 @@ Rectangle {
     function updateRows() {
         sourceRows = places.entries.length ? JSON.parse(places.entries) : []
         reconcile()
+        // REQ-A11Y-017: a removed bookmark row must not leave keyboard focus lost.
+        Qt.callLater(() => {
+            if (!sidebar.visible || !sidebar.enabled) return
+            const active = sidebar.Window.window ? sidebar.Window.window.activeFocusItem : null
+            if (!active || active === sidebar || !sidebar.isAncestorOf(active)) destinations.forceActiveFocus()
+        })
     }
-    function addCurrent() { editor.returnFocusItem = returnFocusItem; editor.showFor(currentLocation, qsTr("Bookmark"), "") }
+    function addCurrent() { editor.returnFocusItem = addBookmarkButton; editor.showFor(currentLocation, qsTr("Bookmark"), "") }
     function rename(row) {
         if (row && row.bookmarkId.length) { editor.returnFocusItem = destinations; editor.showFor(row.uri, row.label, row.bookmarkId) }
     }
@@ -145,7 +151,7 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 0
             Label { Layout.fillWidth: true; text: qsTr("Places"); color: Theme.mOnSurface; font.bold: true; elide: Text.ElideRight }
-            ToolbarButton { objectName: "addBookmarkButton"; text: qsTr("Add bookmark"); symbol: "bookmark_add"; compact: true; enabled: sidebar.places.ready && !sidebar.places.busy && sidebar.currentLocation.length > 0; onClicked: sidebar.addCurrent() }
+            ToolbarButton { id: addBookmarkButton; objectName: "addBookmarkButton"; text: qsTr("Add bookmark"); symbol: "bookmark_add"; compact: true; enabled: sidebar.places.ready && !sidebar.places.busy && sidebar.currentLocation.length > 0; onClicked: sidebar.addCurrent() }
             ToolbarButton {
                 objectName: "importBookmarksButton"
                 text: qsTr("Import bookmarks from GTK and KDE")
@@ -161,6 +167,7 @@ Rectangle {
             objectName: "placesSearch"
             ContextMenu.menu: TextPasteMenu { editor: search; policy: placeSearchPaste }
             Layout.fillWidth: true
+            implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(36))
             placeholderText: qsTr("Find a place")
             Accessible.name: placeholderText
             color: Theme.mOnSurface
@@ -173,7 +180,7 @@ Rectangle {
             selectByMouse: true
             selectionColor: Theme.primaryContainer
             selectedTextColor: Theme.mOnPrimaryContainer
-            background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusFull; border.width: search.activeFocus ? 2 : 1; border.color: search.activeFocus ? Theme.primary : Theme.outlineVariant }
+            background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusFull; border.width: search.activeFocus ? Theme.focusStrokeWidth : 1; border.color: search.activeFocus ? Theme.focusRingColor : Theme.outline }
             onAccepted: if (!inputMethodComposing && text.trim() && rows.count) sidebar.choose(rows.get(0))
             Keys.onEscapePressed: event => {
                 event.accepted = !inputMethodComposing && text.length > 0
@@ -255,7 +262,8 @@ Rectangle {
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Escape && sidebar.draggedId.length) { sidebar.cancelReorder(); event.accepted = true; return }
                 const row = sidebar.currentRow()
-                if (event.key === Qt.Key_F2 && row && row.bookmarkId.length) { sidebar.rename(row); event.accepted = true }
+                if ((event.key === Qt.Key_F2 || (event.key === Qt.Key_R && event.modifiers === (Qt.ControlModifier | Qt.AltModifier)))
+                        && row && row.bookmarkId.length) { sidebar.rename(row); event.accepted = true }
                 else if (event.key === Qt.Key_Delete && row && row.bookmarkId.length && !sidebar.places.busy) { sidebar.places.removeBookmark(row.bookmarkId); event.accepted = true }
                 else if ((event.key === Qt.Key_Up || event.key === Qt.Key_Down) && (event.modifiers & Qt.AltModifier) && row && row.bookmarkId.length && !sidebar.places.busy) { sidebar.places.moveBookmark(row.bookmarkId, event.key === Qt.Key_Up ? -1 : 1); event.accepted = true }
                 else if (event.key === Qt.Key_Menu && row) { sidebar.contextRow = row; placeMenu.popup(); event.accepted = true }
@@ -393,7 +401,7 @@ Rectangle {
                         onTapped: sidebar.newTabRequested(destination.model.uri)
                     }
                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: { destinations.currentIndex = destination.index; sidebar.contextRow = destination.record; placeMenu.popup(button) } }
-                    Rectangle { anchors.fill: parent; color: "transparent"; radius: Theme.radiusLarge; border.width: (destinations.activeFocus && destinations.currentIndex === destination.index) || (sidebar.dropId.length && sidebar.dropId === destination.model.bookmarkId) ? Theme.focusStrokeWidth : 0; border.color: Theme.primary }
+                    Rectangle { anchors.fill: parent; color: "transparent"; radius: Theme.radiusLarge; border.width: (destinations.activeFocus && destinations.currentIndex === destination.index) || (sidebar.dropId.length && sidebar.dropId === destination.model.bookmarkId) ? Theme.focusStrokeWidth : 0; border.color: Theme.focusRingColor }
                 }
             }
         }

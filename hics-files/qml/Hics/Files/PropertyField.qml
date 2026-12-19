@@ -37,7 +37,7 @@ ColumnLayout {
         background: Rectangle {
             color: "transparent"
             border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0
-            border.color: Theme.primary
+            border.color: Theme.focusRingColor
             radius: Theme.radiusXS
         }
     }

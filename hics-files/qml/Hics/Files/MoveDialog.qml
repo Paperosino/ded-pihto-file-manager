@@ -51,7 +51,7 @@ Dialog {
         color: Theme.surfaceContainerHigh
         radius: Theme.blobLargeRadius
         border.width: 1
-        border.color: Theme.outlineVariant
+        border.color: Theme.outline
     }
     header: Label {
         text: qsTr("Move to…")
@@ -70,6 +70,7 @@ Dialog {
                 objectName: "moveDestinationInput"
                 ContextMenu.menu: TextPasteMenu { editor: destinationInput; policy: destinationPaste }
                 Layout.fillWidth: true
+                implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                 placeholderText: qsTr("Destination folder")
                 placeholderTextColor: Theme.mOnSurfaceVariant
                 Accessible.name: qsTr("Destination folder")
@@ -78,7 +79,7 @@ Dialog {
                 selectedTextColor: Theme.mOnPrimaryContainer
                 selectionColor: Theme.primaryContainer
                 font.family: Theme.fontFamily
-                background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.color: destinationInput.activeFocus ? Theme.primary : Theme.outlineVariant; border.width: destinationInput.activeFocus ? 2 : 1 }
+                background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.color: destinationInput.activeFocus ? Theme.focusRingColor : Theme.outline; border.width: destinationInput.activeFocus ? Theme.focusStrokeWidth : 1 }
                 onTextEdited: dialog.pathEdited = true
                 onAccepted: if (!inputMethodComposing) { dialog.pathEdited = false; picker.openDirectory(text) }
             }
@@ -122,26 +123,38 @@ Dialog {
             clip: true
             ScrollBar.vertical.policy: ScrollBar.AsNeeded
             ListView {
+                id: moveFolderList
                 objectName: "moveFolderList"
                 model: picker
                 spacing: 2
+                activeFocusOnTab: true
+                enabled: visible
+                keyNavigationEnabled: true
+                currentIndex: count > 0 ? 0 : -1
+                Keys.onReturnPressed: if (currentIndex >= 0 && picker.isDirectoryRow(currentIndex)) { dialog.pathEdited = false; picker.openRow(currentIndex) }
+                Keys.onEnterPressed: if (currentIndex >= 0 && picker.isDirectoryRow(currentIndex)) { dialog.pathEdited = false; picker.openRow(currentIndex) }
+                Keys.onEscapePressed: event => { event.accepted = true; dialog.close() }
                 delegate: Rectangle {
                     id: folderRow
                     required property int index
                     required property string name
                     required property bool isDirectory
                     visible: folderRow.isDirectory
-                    height: folderRow.isDirectory ? 40 : 0
+                    height: folderRow.isDirectory ? Math.max(Theme.touchTargetSize, Theme.scaled(40)) : 0
                     width: ListView.view.width
                     radius: Theme.radiusSmall
                     color: folderHover.hovered ? Theme.surfaceContainer : "transparent"
+                    border.width: moveFolderList.activeFocus && moveFolderList.currentIndex === folderRow.index ? Theme.focusStrokeWidth : 0
+                    border.color: Theme.focusRingColor
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: folderRow.name
                     HoverHandler { id: folderHover }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.spaceM
                         anchors.rightMargin: Theme.spaceM
                         spacing: Theme.spaceS
-                        MaterialIcon { symbol: "folder"; color: Theme.primary; font.pixelSize: 20 }
+                        MaterialIcon { symbol: "folder"; color: Theme.primary; font.pixelSize: Theme.scaled(20) }
                         Label {
                             Layout.fillWidth: true
                             text: folderRow.name
@@ -159,7 +172,7 @@ Dialog {
         }
     }
     footer: Item {
-        implicitHeight: 80
+        implicitHeight: Theme.scaled(80)
         RowLayout {
             anchors.fill: parent
             anchors.margins: Theme.space2XL

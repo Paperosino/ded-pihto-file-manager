@@ -14,6 +14,10 @@ Dialog {
     property var recent: []
     property string pending: ""
     property bool helpMode: false
+    // Logical tab / backtab key values; kept as data so the field does
+    // not hard-code platform key names while still letting traversal escape.
+    readonly property int tabKeyCode: 0x01000001
+    readonly property int backtabKeyCode: 0x01000002
     // REQ-UX-023: command query uses the product-owned bounded async clipboard
     // policy; plain-text mode preserves literal pasted text.
     FilenamePastePolicy {
@@ -30,7 +34,7 @@ Dialog {
     modal: true
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    background: Rectangle { radius: Theme.radiusLarge; color: Theme.surfaceContainerHigh; border.color: Theme.outlineVariant }
+    background: Rectangle { radius: Theme.radiusLarge; color: Theme.surfaceContainerHigh; border.color: Theme.outline }
 
     function showFor(item, help) {
         if (visible) return
@@ -118,7 +122,7 @@ Dialog {
                 objectName: "commandQuery"
                 ContextMenu.menu: TextPasteMenu { editor: query; policy: queryPaste }
                 Layout.fillWidth: true
-                Layout.preferredHeight: 48
+                Layout.preferredHeight: Math.max(Theme.touchTargetSize, Theme.scaled(48))
                 leftPadding: Theme.spaceL
                 rightPadding: Theme.spaceL
                 placeholderText: popup.helpMode ? qsTr("Search keyboard shortcuts") : qsTr("Search commands")
@@ -131,17 +135,24 @@ Dialog {
                 background: Rectangle {
                     radius: height / 2
                     color: Theme.surfaceContainerHighest
-                    border.color: query.activeFocus ? Theme.primary : Theme.outlineVariant
-                    border.width: query.activeFocus ? 2 : 1
+                    border.color: query.activeFocus ? Theme.focusRingColor : Theme.outline
+                    border.width: query.activeFocus ? Theme.focusStrokeWidth : 1
                 }
                 onTextChanged: list.currentIndex = popup.matches.length ? 0 : -1
                 Keys.onPressed: event => {
                     if (inputMethodComposing) return
                     if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
                         if (list.count) list.currentIndex = (list.currentIndex + list.count + (event.key === Qt.Key_Up ? -1 : 1)) % list.count
-                    } else if (event.key === Qt.Key_Tab && popup.selectedCode) {
+                    } else if (event.key === popup.tabKeyCode && !(event.modifiers & Qt.ShiftModifier) && popup.selectedCode
+                               && query.text.trim().length > 0
+                               && query.text !== popup.displayed[list.currentIndex].item.title) {
+                        // First Tab completes the command name; a second Tab leaves the
+                        // field so every interactive control stays reachable (REQ-KBD-069/094).
                         text = popup.displayed[list.currentIndex].item.title
                         cursorPosition = text.length
+                    } else if (event.key === popup.tabKeyCode || event.key === popup.backtabKeyCode) {
+                        event.accepted = false
+                        return
                     } else if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
                         if (!event.isAutoRepeat) popup.execute(popup.selectedCode)
                     } else return
@@ -178,6 +189,8 @@ Dialog {
             Layout.fillHeight: true
             clip: true
             spacing: Theme.spaceXS
+            activeFocusOnTab: true
+            enabled: visible
             model: popup.displayed
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
@@ -199,16 +212,23 @@ Dialog {
                 readonly property var command: modelData.item
                 objectName: "command-" + command.code
                 width: ListView.view.width - Theme.spaceS
-                height: Math.max(48, contentItem.implicitHeight + 2 * Theme.spaceS)
+                height: Math.max(Theme.touchTargetSize, Theme.scaled(48), contentItem.implicitHeight + 2 * Theme.spaceS)
                 enabled: !command.reason
                 highlighted: ListView.isCurrentItem
-                focusPolicy: Qt.NoFocus
+                focusPolicy: Qt.StrongFocus
+                activeFocusOnTab: true
                 Accessible.name: command.title
                 Accessible.description: command.reason || command.keys.join(", ")
+                Keys.onReturnPressed: if (enabled) popup.execute(command.code)
+                Keys.onEnterPressed: if (enabled) popup.execute(command.code)
+                Keys.onSpacePressed: if (enabled) popup.execute(command.code)
                 onClicked: popup.execute(command.code)
                 background: Rectangle {
                     radius: row.highlighted ? Theme.radiusLarge : Theme.radiusMedium
                     color: row.highlighted ? Theme.primaryContainer : row.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainer
+                    // REQ-A11Y-037: keyboard focus on a result or its list keeps a >= 2 px ring.
+                    border.width: row.activeFocus || (list.activeFocus && row.ListView.isCurrentItem) ? Theme.focusStrokeWidth : 0
+                    border.color: Theme.focusRingColor
                 }
                 contentItem: RowLayout {
                     spacing: Theme.spaceM

@@ -32,7 +32,7 @@ Rectangle {
     }
     property string failure: ""
     readonly property bool hovered: hover.hovered
-    readonly property bool actionFocused: action.activeFocus || redoButton.activeFocus || dismiss.activeFocus
+    readonly property bool actionFocused: action.activeFocus || redoButton.activeFocus || dismiss.activeFocus || stopButton.activeFocus
     readonly property bool paused: hovered || actionFocused || !visible || !Window.window || !Window.window.active
 
     function dismissNotice() {
@@ -119,7 +119,7 @@ Rectangle {
             id: scroller
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            Layout.preferredHeight: Math.min(120, message.implicitHeight)
+            Layout.preferredHeight: Math.min(Theme.scaled(120), message.implicitHeight)
             contentWidth: availableWidth
             clip: true
             Label {
@@ -148,7 +148,8 @@ Rectangle {
         }
         Shortcut {
             sequence: "Escape"
-            enabled: bar.visible && bar.awaitingUndo && stopButton.enabled
+            // REQ-KBD-017: a modeless panel never intercepts keys while focus is outside it.
+            enabled: bar.visible && bar.awaitingUndo && stopButton.enabled && bar.actionFocused
             onActivated: bar.stopUndo()
         }
         ToolbarButton {

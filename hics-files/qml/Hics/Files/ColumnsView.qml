@@ -31,9 +31,9 @@ FocusScope {
     readonly property int cacheLimit: 32
     readonly property int depthLimit: 64
     readonly property int defaultColumnWidth: 220
-    readonly property int minimumColumnWidth: 140
+    readonly property int minimumColumnWidth: Theme.scaled(140)
     readonly property int maximumColumnWidth: 480
-    readonly property int rowHeight: Theme.rowHeights[Theme.defaultZoom]
+    readonly property int rowHeight: Math.round(Theme.rowHeights[Theme.defaultZoom] * Theme.uiScale)
     property int activeColumn: 0
     property int currentIndex: -1
     property string error: ""
@@ -635,7 +635,7 @@ FocusScope {
                 clip: true
                 color: Theme.surfaceContainerLow
                 border.width: 1
-                border.color: Theme.outlineVariant
+                border.color: Theme.outline
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: Theme.spaceM
@@ -693,7 +693,7 @@ FocusScope {
                                 selectionColor: Theme.primaryContainer
                                 selectedTextColor: Theme.mOnPrimaryContainer
                                 Accessible.name: qsTr("File text preview")
-                                background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall }
+                                background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0; border.color: Theme.focusRingColor }
                             }
                         }
                         Label {
@@ -765,7 +765,7 @@ FocusScope {
                 height: viewport.height
                 color: active ? Theme.surfaceContainerLow : Theme.surface
                 border.width: active ? 2 : 1
-                border.color: active ? Theme.primary : Theme.outlineVariant
+                border.color: active ? Theme.primary : Theme.outline
                 objectName: "columnsCard-" + index
                 Timer {
                     id: positionRestore
@@ -816,7 +816,12 @@ FocusScope {
                     const lead = columns.initialCursorUri || folderModel.selectionLeadUri
                     for (let row = 0; row < folderModel.count; ++row)
                         if (folderModel.rowUri(row) === lead) { fallback = row; break }
-                    files.currentIndex = cursor >= 0 ? cursor : cursorIdentity.length ? -1 : fallback
+                    // REQ-A11Y-017: a removed focused row moves to its neighbour.
+                    const neighbour = folderModel.count > 0
+                        ? Math.max(0, Math.min(card.previousCursor >= 0 ? card.previousCursor : fallback, folderModel.count - 1))
+                        : -1
+                    files.currentIndex = cursor >= 0 ? cursor
+                        : cursorIdentity.length && cursor === -2 ? neighbour : cursorIdentity.length ? -1 : fallback
                     if (anchor >= 0) {
                         files.positionViewAtIndex(anchor, ListView.Beginning)
                         files.contentY = Math.max(files.originY,
@@ -880,8 +885,9 @@ FocusScope {
                     anchors.margins: 2
                     spacing: 0
                     RowLayout {
+                        id: columnHeader
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 36
+                        Layout.preferredHeight: Math.max(Theme.touchTargetSize, Theme.scaled(36))
                         spacing: 0
                         Label {
                             Layout.fillWidth: true
@@ -956,8 +962,8 @@ FocusScope {
                                 height: columns.rowHeight
                                 radius: Theme.radiusSmall
                                 color: isSelected ? Theme.primaryContainer : hover.hovered ? Theme.surfaceContainer : "transparent"
-                                border.width: card.active && columns.activeFocus && files.currentIndex === index ? 2 : 0
-                                border.color: Theme.primary
+                                border.width: card.active && columns.activeFocus && files.currentIndex === index ? Theme.focusStrokeWidth : 0
+                                border.color: Theme.focusRingColor
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.leftMargin: Theme.spaceS
@@ -965,7 +971,7 @@ FocusScope {
                                     spacing: Theme.spaceS
                                     LayoutMirroring.enabled: false
                                     LayoutMirroring.childrenInherit: false
-                                    MaterialIcon { symbol: row.iconSymbol; color: Theme.primary; font.pixelSize: 18 }
+                                    MaterialIcon { symbol: row.iconSymbol; color: Theme.primary; font.pixelSize: Theme.scaled(18) }
                                     Label {
                                         Layout.fillWidth: true
                                         id: columnName
@@ -979,7 +985,7 @@ FocusScope {
                                         font.pixelSize: Theme.fontNormal
                                     }
                                     Label { objectName: "cutVisualBadge"; visible: row.cutPending; text: qsTr("Cut", "state"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
-                                    MaterialIcon { visible: row.isDirectory; symbol: "chevron_right"; color: Theme.mOnSurfaceVariant; font.pixelSize: 18 }
+                                    MaterialIcon { visible: row.isDirectory; symbol: "chevron_right"; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.scaled(18) }
                                 }
                                 HoverHandler { id: hover }
                                 TapHandler {
@@ -1048,15 +1054,33 @@ FocusScope {
                     }
                 }
                 Rectangle {
-                    width: 5
-                    anchors.top: parent.top
+                    // REQ-A11Y-035: 44 px touch hit area beside the rows; the visible divider
+                    // stays narrow and the header buttons above remain clickable.
+                    width: Math.max(Theme.touchTargetSize, Theme.scaled(5))
+                    anchors.top: columnHeader.bottom
                     anchors.bottom: parent.bottom
                     anchors.right: parent.right
-                    color: resize.containsMouse ? Theme.primary : "transparent"
+                    color: "transparent"
+                    border.width: resize.activeFocus ? Theme.focusStrokeWidth : 0
+                    border.color: Theme.focusRingColor
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: Theme.scaled(5)
+                        color: resize.containsMouse ? Theme.primary : "transparent"
+                    }
                     MouseArea {
                         id: resize
                         anchors.fill: parent
                         hoverEnabled: true
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTranslate("ListHeader", "Size")
+                        Keys.onLeftPressed: event => { event.accepted = true; columns.setColumnWidth(card.index, card.widthPx - 8) }
+                        Keys.onRightPressed: event => { event.accepted = true; columns.setColumnWidth(card.index, card.widthPx + 8) }
+                        Keys.onReturnPressed: columns.setColumnWidth(card.index, Math.max(Theme.scaled(48), card.widthPx))
+                        Keys.onEnterPressed: columns.setColumnWidth(card.index, Math.max(Theme.scaled(48), card.widthPx))
                         cursorShape: Qt.SplitHCursor
                         property real startX: 0
                         property real startWidth: 0

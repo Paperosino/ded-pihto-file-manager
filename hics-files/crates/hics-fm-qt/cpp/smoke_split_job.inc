@@ -106,7 +106,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_JOB") == 1) {
     }
     if (p.stage == 1) {
         if (!ready(primary, home + "/primary") || !frame()) return;
-        p.stage = 2; key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); return;
+        p.stage = 2; key(Qt::Key_E, Qt::ControlModifier | Qt::AltModifier); return;
     }
     if (p.stage == 2) {
         if (!secondary || !idle(secondary) || !root->property("splitOpen").toBool() || active != secondary || !frame()) return;

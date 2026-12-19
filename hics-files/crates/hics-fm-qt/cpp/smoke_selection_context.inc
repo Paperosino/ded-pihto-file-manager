@@ -302,7 +302,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SELECTION_CONTEXT") == 1) {
     }
     if (stage == 12) {
         if (!counts(1, 1) || !same(sources(), sourceA)) { fail("primary A receipt changed"); return; }
-        stage = 13; key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); return;
+        stage = 13; key(Qt::Key_E, Qt::ControlModifier | Qt::AltModifier); return;
     }
     if (stage == 13) {
         auto* second = root->findChild<QQuickItem*>("folderViewSecondary");

@@ -75,8 +75,8 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
         // Restart restores an existing split. The toggle would close it again.
         if (root->property("splitOpen").toBool()) return;
         view->forceActiveFocus();
-        QKeyEvent press(QEvent::KeyPress, Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier);
-        QKeyEvent release(QEvent::KeyRelease, Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier);
+        QKeyEvent press(QEvent::KeyPress, Qt::Key_E, Qt::ControlModifier | Qt::AltModifier);
+        QKeyEvent release(QEvent::KeyRelease, Qt::Key_E, Qt::ControlModifier | Qt::AltModifier);
         QCoreApplication::sendEvent(window, &press); QCoreApplication::sendEvent(window, &release);
         return;
     }

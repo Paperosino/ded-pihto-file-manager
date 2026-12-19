@@ -170,12 +170,26 @@ impl qobject::FolderModel {
     pub fn tree_is_selected(&self, path: &QString) -> bool {
         self.tree_selected_receipts().iter().any(|(uri, _)| uri == &path.to_string())
     }
+    pub(super) fn tree_selected_size_bytes(&self) -> u128 {
+        let selected = self.tree_selected_receipts();
+        let sources =
+            self.rust().tree_sources.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        selected
+            .iter()
+            .filter_map(|(uri, _)| sources.get(uri).and_then(|fact| fact.bytes))
+            .fold(0u128, |total, bytes| total.saturating_add(u128::from(bytes)))
+    }
 
     /// Record the current view state for the folder being shown (REQ-VIEW-001/006).
     ///
     /// The write is debounced by the caller; this only updates the in-memory store.
     /// Rebuild the tree root from the current listing, keeping the open set.
-    pub fn tree_reset(&self) {
+    pub fn tree_reset(mut self: Pin<&mut Self>) {
+        let root = self.rust().uri.clone();
+        let Some(root) = root else {
+            self.as_mut().sync_selection_context();
+            return;
+        };
         let state = self.rust();
         state.tree_epoch.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         {
@@ -184,7 +198,6 @@ impl qobject::FolderModel {
             cancellation.cancel();
             *cancellation = state.cancellation.child_token();
         }
-        let Some(root) = state.uri.clone() else { return };
         // The tree follows the visible projection, so hidden entries and filtered-out rows
         // do not appear in it either.
         let children: Vec<(hics_fm_core::EntryId, hics_fm_core::EntryName, bool)> = state
@@ -238,6 +251,8 @@ impl qobject::FolderModel {
                 let _ = state.tree.set(std::sync::Mutex::new(fresh));
             },
         }
+        drop(state);
+        self.as_mut().sync_selection_context();
     }
 
     /// Open a directory row in the tree; `true` means its listing has to be fetched.
@@ -276,6 +291,7 @@ impl qobject::FolderModel {
         failed: bool,
     ) {
         self.update_tree_children(path, names_json, failed);
+        self.as_mut().sync_selection_context();
         self.as_mut().tree_rows_changed();
     }
     pub(super) fn update_tree_children(&self, path: &QString, names_json: &QString, failed: bool) {

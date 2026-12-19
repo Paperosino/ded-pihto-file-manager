@@ -206,7 +206,7 @@ Rectangle {
     color: renameMode && anchoredPlacement ? "transparent" : Theme.surfaceContainerHigh
     radius: Theme.radiusMedium
     border.width: renameMode && anchoredPlacement ? 0 : 1
-    border.color: Theme.outlineVariant
+    border.color: Theme.outline
     ColumnLayout {
         id: contents
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
@@ -224,7 +224,8 @@ Rectangle {
                 objectName: "newFolderName"
                 readonly property bool filenameClipboardPending: filenamePaste.confirmationBlocked
                 Layout.fillWidth: true
-                Layout.minimumWidth: editor.renameMode ? 0 : 100
+                Layout.minimumWidth: editor.renameMode ? 0 : Theme.scaled(100)
+                implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                 enabled: editor.renameMode || !editor.directoryModel.creatingDirectory
                 readOnly: editor.renameMode && (editor.directoryModel.creatingDirectory || editor.continuationPending)
                 onReadOnlyChanged: if (!readOnly) editor.restoreRenameSelection()
@@ -254,8 +255,8 @@ Rectangle {
                 background: Rectangle {
                     color: Theme.surfaceContainer
                     radius: Theme.radiusSmall
-                    border.width: nameField.activeFocus ? 2 : 1
-                    border.color: editor.directoryModel.creationError.length ? Theme.error : nameField.activeFocus ? Theme.primary : Theme.mOutline
+                    border.width: nameField.activeFocus ? Theme.focusStrokeWidth : 1
+                    border.color: editor.directoryModel.creationError.length ? Theme.error : nameField.activeFocus ? Theme.focusRingColor : Theme.mOutline
                     Label {
                         id: fieldPurpose
                         objectName: "renameFieldPurpose"

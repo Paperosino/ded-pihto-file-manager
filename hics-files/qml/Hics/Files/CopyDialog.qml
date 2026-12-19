@@ -12,7 +12,7 @@ Dialog {
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(720, parent ? parent.width - 32 : 720)
-    padding: 24
+    padding: Theme.scaled(24)
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     property Item returnFocusItem
@@ -126,8 +126,8 @@ Dialog {
             }
         }
     }
-    background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.color: Theme.outlineVariant; border.width: 1 }
-    header: Label { text: dialog.title; font.family: Theme.fontFamily; font.pixelSize: 24; color: Theme.mOnSurface; padding: 24; bottomPadding: 12 }
+    background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.color: Theme.outline; border.width: 1 }
+    header: Label { text: dialog.title; font.family: Theme.fontFamily; font.pixelSize: Theme.scaled(24); color: Theme.mOnSurface; padding: Theme.scaled(24); bottomPadding: Theme.scaled(12) }
     contentItem: ScrollView {
         id: scroll
         objectName: "copyScroll"
@@ -229,8 +229,8 @@ Dialog {
                                         id: picture
                                         visible: source.toString().length > 0
                                         source: thumb.imageSource
-                                        Layout.preferredWidth: 64
-                                        Layout.preferredHeight: 64
+                                        Layout.preferredWidth: Theme.scaled(64)
+                                        Layout.preferredHeight: Theme.scaled(64)
                                         fillMode: Image.PreserveAspectFit
                                         asynchronous: true
                                     }
@@ -283,7 +283,8 @@ Dialog {
                     objectName: "copyDestinationPath"
                     ContextMenu.menu: TextPasteMenu { editor: path; policy: copyPathPaste }
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 80
+                    Layout.minimumWidth: Theme.scaled(80)
+                    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                     enabled: dialog.canBrowse
                     selectByMouse: true
                     color: Theme.mOnSurface
@@ -292,7 +293,7 @@ Dialog {
                     Accessible.name: qsTr("Destination folder")
                     onTextChanged: Qt.callLater(dialog.refreshConflicts)
                     onTextEdited: dialog.pathEdited = true
-                    background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: path.activeFocus ? 2 : 1; border.color: path.activeFocus ? Theme.primary : Theme.outlineVariant }
+                    background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: path.activeFocus ? Theme.focusStrokeWidth : 1; border.color: path.activeFocus ? Theme.focusRingColor : Theme.outline }
                     onAccepted: if (!inputMethodComposing) { dialog.pathEdited = false; destination.openDirectory(text) }
                 }
                 ToolbarButton { text: qsTr("Go"); symbol: "arrow_forward"; compact: true; enabled: dialog.canBrowse && path.text.length > 0; onClicked: { dialog.pathEdited = false; destination.openDirectory(path.text) } }
@@ -333,6 +334,7 @@ Dialog {
                     objectName: "copyNewFolderName"
                     ContextMenu.menu: TextPasteMenu { editor: targetName; policy: copyTargetNamePaste }
                     Layout.fillWidth: true
+                    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                     enabled: !destination.creatingDirectory && !destination.busy
                     selectByMouse: true
                     placeholderText: qsTr("New folder name")
@@ -341,7 +343,7 @@ Dialog {
                     color: Theme.mOnSurface
                     selectionColor: Theme.primaryContainer
                     selectedTextColor: Theme.mOnPrimaryContainer
-                    background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: targetName.activeFocus ? 2 : 1; border.color: targetName.activeFocus ? Theme.primary : Theme.outlineVariant }
+                    background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: targetName.activeFocus ? Theme.focusStrokeWidth : 1; border.color: targetName.activeFocus ? Theme.focusRingColor : Theme.outline }
                     onAccepted: if (!inputMethodComposing && !destination.busy && !destination.creatingDirectory) destination.createDirectory(text)
                     Keys.onEscapePressed: event => {
                         if (!inputMethodComposing && !destination.creatingDirectory) {
@@ -368,10 +370,15 @@ Dialog {
                 id: folders
                 objectName: "copyFolderList"
                 Layout.fillWidth: true
-                Layout.preferredHeight: 140
+                Layout.preferredHeight: Theme.scaled(140)
                 visible: !job.busy && dialog.report.phase < 2
                 clip: true
+                activeFocusOnTab: true
+                enabled: visible
+                keyNavigationEnabled: true
                 model: destination
+                Keys.onReturnPressed: if (currentIndex >= 0) { dialog.pathEdited = false; destination.openDirectory(destination.rowUri(currentIndex)) }
+                Keys.onEnterPressed: if (currentIndex >= 0) { dialog.pathEdited = false; destination.openDirectory(destination.rowUri(currentIndex)) }
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                 delegate: ItemDelegate {
                     id: entry
@@ -380,15 +387,20 @@ Dialog {
                     required property string name
                     required property string entryUri
                     required property bool isDirectory
+                    activeFocusOnTab: true
+                    focusPolicy: Qt.StrongFocus
+                    Keys.onReturnPressed: if (enabled) { dialog.pathEdited = false; destination.openDirectory(entryUri) }
+                    Keys.onEnterPressed: if (enabled) { dialog.pathEdited = false; destination.openDirectory(entryUri) }
+                    Keys.onSpacePressed: if (enabled) { dialog.pathEdited = false; destination.openDirectory(entryUri) }
                     width: folders.width
-                    height: 40
+                    height: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                     enabled: isDirectory && !destination.busy && dialog.canBrowse
                     Accessible.name: name
                     onClicked: { dialog.pathEdited = false; destination.openDirectory(entryUri) }
-                    background: Rectangle { color: entry.down ? Theme.primaryContainer : entry.hovered ? Theme.surfaceContainerHighest : "transparent"; radius: Theme.radiusSmall; border.width: entry.activeFocus ? 2 : 0; border.color: Theme.primary }
+                    background: Rectangle { color: entry.down ? Theme.primaryContainer : entry.hovered ? Theme.surfaceContainerHighest : "transparent"; radius: Theme.radiusSmall; border.width: entry.activeFocus || (folders.activeFocus && entry.ListView.isCurrentItem) ? Theme.focusStrokeWidth : 0; border.color: Theme.focusRingColor }
                     contentItem: RowLayout {
-                        MaterialIcon { symbol: entry.isDirectory ? "folder" : "draft"; opacity: entry.enabled ? 1 : 0.38 }
-                        Text { Layout.fillWidth: true; text: entry.name; textFormat: Text.PlainText; elide: Text.ElideRight; color: Theme.mOnSurface; opacity: entry.enabled ? 1 : 0.38; font.family: Theme.fontFamily }
+                        MaterialIcon { symbol: entry.isDirectory ? "folder" : "draft"; opacity: entry.enabled ? 1 : 0.72 }
+                        Text { Layout.fillWidth: true; text: entry.name; textFormat: Text.PlainText; elide: Text.ElideRight; color: Theme.mOnSurface; opacity: entry.enabled ? 1 : 0.72; font.family: Theme.fontFamily }
                     }
                 }
             }
@@ -541,7 +553,7 @@ Dialog {
                     width: Math.max(128, Math.min(480, dialog.width - 48))
                     text: qsTr("The estimate covers preparing the current file's data, including sparse areas. Verification, metadata and committing the result may take additional time.")
                     contentItem: Label { text: estimateTip.text; textFormat: Text.PlainText; wrapMode: Text.Wrap; color: Theme.mOnSurface; font.family: Theme.fontFamily }
-                    background: Rectangle { color: Theme.surfaceContainerHighest; radius: Theme.radiusSmall; border.color: Theme.outlineVariant; border.width: 1 }
+                    background: Rectangle { color: Theme.surfaceContainerHighest; radius: Theme.radiusSmall; border.color: Theme.outline; border.width: 1 }
                     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
                     exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
                 }
@@ -587,7 +599,7 @@ Dialog {
                 id: results
                 objectName: "copyResults"
                 Layout.fillWidth: true
-                Layout.preferredHeight: 150
+                Layout.preferredHeight: Theme.scaled(150)
                 visible: dialog.report.rows.length > 0
                 model: dialog.report.rows
                 clip: true
@@ -604,14 +616,14 @@ Dialog {
         }
     }
     footer: Item {
-        implicitHeight: copyActions.implicitHeight + 24
+        implicitHeight: copyActions.implicitHeight + Theme.scaled(24)
         GridLayout {
             id: copyActions
             columns: dialog.width < 500 ? 1 : 3
             columnSpacing: Theme.small
             rowSpacing: Theme.small
-            width: Math.min(implicitWidth, parent.width - 48)
-            anchors.right: parent.right; anchors.rightMargin: 24; anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, parent.width - Theme.scaled(48))
+            anchors.right: parent.right; anchors.rightMargin: Theme.scaled(24); anchors.verticalCenter: parent.verticalCenter
             ToolbarButton { objectName: "copyCompletedReport"; Layout.fillWidth: true; visible: !job.busy && job.hasReport; text: qsTr("Report"); onClicked: dialog.reportRequested() }
             ToolbarButton { objectName: "copyPause"; Layout.fillWidth: true; visible: job.busy && (dialog.report.phase === 1 || dialog.report.phase === 2); text: job.pauseRequested ? qsTr("Resume") : qsTr("Pause"); enabled: !dialog.cancelling; onClicked: job.requestPause(!job.pauseRequested) }
             ToolbarButton { id: minimizeAction; objectName: "copyMinimize"; visible: job.busy; Layout.fillWidth: true; text: qsTr("Minimize"); symbol: "expand_more"; onClicked: dialog.close() }

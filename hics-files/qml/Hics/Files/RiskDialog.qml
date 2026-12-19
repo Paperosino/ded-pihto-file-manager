@@ -15,7 +15,7 @@ Dialog {
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(520, parent ? parent.width - 32 : 520)
-    padding: 24
+    padding: Theme.scaled(24)
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     onOpened: { acceptedChoice = false; cancelButton.forceActiveFocus() }
@@ -24,8 +24,8 @@ Dialog {
         if (returnFocusItem) returnFocusItem.forceActiveFocus()
     }
     font.family: Theme.fontFamily
-    background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.width: 1; border.color: Theme.outlineVariant }
-    header: Label { text: qsTr("Choose an application"); font.pixelSize: 22; color: Theme.mOnSurface; padding: 24; bottomPadding: 12 }
+    background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.width: 1; border.color: Theme.outline }
+    header: Label { text: qsTr("Choose an application"); font.pixelSize: Theme.scaled(22); color: Theme.mOnSurface; padding: Theme.scaled(24); bottomPadding: Theme.scaled(12) }
     contentItem: Label {
         //: %1 is a displayed file or folder name.
         text: qsTr("The file \"%1\" may contain commands. Open it in an application you trust.").arg(Format.displayName(dialog.fileName))
@@ -34,11 +34,11 @@ Dialog {
         color: Theme.mOnSurface
     }
     footer: Item {
-        implicitHeight: 64
+        implicitHeight: Theme.scaled(64)
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 24
-            anchors.rightMargin: 24
+            anchors.leftMargin: Theme.scaled(24)
+            anchors.rightMargin: Theme.scaled(24)
             anchors.topMargin: 12
             anchors.bottomMargin: 12
             spacing: Theme.small

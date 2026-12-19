@@ -171,7 +171,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_NOTICE") == 1) {
         if (!open->hasActiveFocus()) { fail("Shift Tab did not reach Open folder"); return; }
         if (!reachable(open, flick) || !readyFrame()) return; // Observe focus reveal; do not invoke it.
         if (qEnvironmentVariableIntValue("HICS_FM_NOTICE_SPLIT") == 1) {
-            stage = 6; key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); return;
+            stage = 6; key(Qt::Key_E, Qt::ControlModifier | Qt::AltModifier); return;
         }
         stage = 9; return;
     }

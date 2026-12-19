@@ -125,7 +125,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVE_PANE") == 1) {
         }
         if (location(model) != home || !row(primary, model, "/file2.txt")) return;
         primaryMode = primary->property("mode").toString();
-        stage = 1; key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); return;
+        stage = 1; key(Qt::Key_E, Qt::ControlModifier | Qt::AltModifier); return;
     }
     if (!secondary || !ready(secondaryModel)) return;
     if (stage == 1) {

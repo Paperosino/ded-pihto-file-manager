@@ -1417,7 +1417,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
         case 2:
             if (count != 1 || view->property("newFolderEditing").toBool() || !view->hasActiveFocus()) return;
             if (empty->isVisible()) { fail("empty overlay survived creation"); return; }
-            key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); ++p.stage; return;
+            key(Qt::Key_E, Qt::ControlModifier | Qt::AltModifier); ++p.stage; return;
         case 3: {
             auto* second = root->findChild<QQuickItem*>("folderViewSecondary");
             if (!second || !second->isVisible() || second->property("zoomFolder").toString() != loc) return;
@@ -1429,7 +1429,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             if (!second || second->property("iconSize").toInt() != size) { fail("split sync"); return; }
             if (second->hasActiveFocus()) key(Qt::Key_F6, Qt::ShiftModifier);
             if (!view->hasActiveFocus()) { fail("primary focus"); return; }
-            key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); ++p.stage; return;
+            key(Qt::Key_E, Qt::ControlModifier | Qt::AltModifier); ++p.stage; return;
         }
         case 5:
             if (!view->hasActiveFocus()) return;

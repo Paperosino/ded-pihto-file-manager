@@ -217,7 +217,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
     }
     if (p.stage == 2) {
         if (!atPath(primary, home + "/primary-b") || !frame()) return;
-        p.stage = 3; key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); return;
+        p.stage = 3; key(Qt::Key_E, Qt::ControlModifier | Qt::AltModifier); return;
     }
     if (!secondary || !ready(secondary)) return;
     if (p.stage == 3) {
@@ -374,7 +374,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
         p.cursor = prop(active, "currentIndex").toInt(); p.selected = prop(active, "selectionCount").toInt();
         p.lead = prop(p.directory, "selectionLeadUri").toString();
         if (auto* vp = viewport(active)) p.offset = prop(vp, "contentY").toReal();
-        p.stage = 16; key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); return;
+        p.stage = 16; key(Qt::Key_E, Qt::ControlModifier | Qt::AltModifier); return;
     }
     if (p.stage == 17) {
         if (!atPath(active, home + prefix + "a") || !frame()) return;
@@ -395,7 +395,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SPLIT_RETENTION") == 1) {
     if (p.stage == 20 || p.stage == 22) {
         if (!frame()) return;
         if (!accessibleTree(p.stage == 22, true)) return;
-        if (p.stage == 20) { p.stage = 21; key(Qt::Key_E, Qt::ControlModifier | Qt::ShiftModifier); return; }
+        if (p.stage == 20) { p.stage = 21; key(Qt::Key_E, Qt::ControlModifier | Qt::AltModifier); return; }
         std::fprintf(stderr, "PASS split-retention: physical split/close/reopen; QPointer FileView/projection/model identity; history, mode, draft, selection, cursor, scroll, hidden input admission, native QAccessible hidden state isolation/exposure and kept focus after close/reopen (pane=%s mode=%s). LIMIT: no hidden-node omission, job completion, AT-SPI D-Bus/Orca or natural debounce race claim.\n", primaryVariant ? "primary" : "secondary", qPrintable(p.mode));
         p.stage = -1; finishSmoke(0); return;
     }

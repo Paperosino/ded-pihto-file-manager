@@ -450,8 +450,19 @@ impl qobject::FolderModel {
     }
 
     pub(crate) fn publish_selected_count(mut self: Pin<&mut Self>) {
-        let count = i32::try_from(self.visible_selected_ids().len()).unwrap_or(i32::MAX);
+        let ids = self.visible_selected_ids();
+        let count = i32::try_from(ids.len()).unwrap_or(i32::MAX);
         self.as_mut().set_selected_count(count);
+        let selected: BTreeSet<EntryId> = ids.into_iter().collect();
+        let mut total: u128 = 0;
+        for entry in self.rust().entries.iter() {
+            if selected.contains(&entry.id) {
+                if let Some(size) = entry.size {
+                    total = total.saturating_add(u128::from(size));
+                }
+            }
+        }
+        self.as_mut().set_selected_size_bytes(QString::from(&total.to_string()));
     }
 
     /// A rebuilt projection has fresh cached rows, even when the identity set did not
@@ -556,6 +567,11 @@ impl qobject::FolderModel {
                 .collect();
             self.as_mut().update_selection(&changes);
             self.as_mut().publish_selected_count();
+            let tree_size = self.tree_selected_size_bytes();
+            let tree_size = QString::from(&tree_size.to_string());
+            if self.rust().tree_selected_size_bytes != tree_size {
+                self.as_mut().set_tree_selected_size_bytes(tree_size);
+            }
             // dataChanged and selectedCountChanged handlers may synchronously select,
             // navigate, or attach this projection to a different owner.
             let current_revision = self

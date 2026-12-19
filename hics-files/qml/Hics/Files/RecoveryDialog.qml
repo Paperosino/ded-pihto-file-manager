@@ -62,14 +62,14 @@ Dialog {
     anchors.centerIn: parent
     width: Math.min(700, parent ? parent.width - 32 : 700)
     height: Math.min(640, parent ? parent.height - 32 : 640)
-    padding: 24
+    padding: Theme.scaled(24)
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     onOpened: { confirmId = ""; recovery.refresh(); closeButton.forceActiveFocus() }
     onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
     font.family: Theme.fontFamily
-    background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.width: 1; border.color: Theme.outlineVariant }
-    header: Label { text: qsTr("Operation journal"); font.pixelSize: 22; color: Theme.mOnSurface; padding: 24; bottomPadding: 12 }
+    background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.width: 1; border.color: Theme.outline }
+    header: Label { text: qsTr("Operation journal"); font.pixelSize: Theme.scaled(22); color: Theme.mOnSurface; padding: Theme.scaled(24); bottomPadding: Theme.scaled(12) }
     signal sourceRestored(string operationId)
     RecoveryModel {
         id: recovery
@@ -77,7 +77,7 @@ Dialog {
         onRestoredOpChanged: if (restoredOp.length) dialog.sourceRestored(restoredOp)
     }
     contentItem: ColumnLayout {
-        spacing: 12
+        spacing: Theme.spaceM
         ToolbarButton { objectName: "lastCopyReportButton"; visible: dialog.hasCopyReport; text: qsTr("Report on the last copy"); onClicked: dialog.copyReportRequested() }
         ToolbarButton { objectName: "loadSavedCopyReportButton"; visible: !dialog.hasCopyReport; enabled: dialog.canLoadCopyReport && !dialog.restoringCopyReport; text: dialog.restoringCopyReport ? qsTr("Reading report…") : qsTr("Load saved report"); onClicked: dialog.loadCopyReportRequested() }
         Label { objectName: "savedCopyReportLoadStatus"; Layout.fillWidth: true; visible: dialog.copyReportLoadStatus.length > 0; text: dialog.copyReportLoadStatus; color: dialog.copyReportLoadError ? Theme.error : Theme.mOnSurfaceVariant; textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight; Accessible.name: text }
@@ -238,7 +238,7 @@ Dialog {
         }
     }
     footer: Item {
-        implicitHeight: 64
+        implicitHeight: Theme.scaled(64)
         RowLayout {
             anchors.fill: parent; anchors.margins: 12
             ToolbarButton { text: qsTr("Refresh"); enabled: !recovery.busy; onClicked: { dialog.confirmId = ""; recovery.refresh() } }

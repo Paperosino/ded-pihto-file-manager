@@ -96,7 +96,7 @@ Dialog {
     Timer { id: debounce; objectName: "searchDebounce"; interval: 300; onTriggered: dialog.submit() }
     Timer { id: spinnerDelay; objectName: "searchDelay"; interval: 200; running: search.busy; onTriggered: if (search.busy) progress.visible = true }
     Connections { target: search; function onBusyChanged() { if (!search.busy) progress.visible = false } }
-    background: Rectangle { radius: Theme.radiusLarge; color: Theme.surfaceContainerHigh; border.color: Theme.outlineVariant }
+    background: Rectangle { radius: Theme.radiusLarge; color: Theme.surfaceContainerHigh; border.color: Theme.outline }
     contentItem: ColumnLayout {
         spacing: Theme.spaceM
         RowLayout {
@@ -137,7 +137,7 @@ Dialog {
                 radius: height / 2
                 color: Theme.surfaceContainerLow
                 border.width: Theme.focusStrokeWidth
-                border.color: input.activeFocus ? Theme.primary : "transparent"
+                border.color: input.activeFocus ? Theme.focusRingColor : "transparent"
             }
             onTextChanged: dialog.restart()
             onInputMethodComposingChanged: dialog.restart()
@@ -220,6 +220,9 @@ Dialog {
                 anchors.fill: parent
                 clip: true
                 spacing: Theme.spaceXS
+                activeFocusOnTab: true
+                enabled: dialog.visible
+                keyNavigationEnabled: true
                 model: {
                     const rows = dialog.report.rows || []
                     if (!dialog.recentMode || !input.text.trim()) return rows
@@ -236,7 +239,13 @@ Dialog {
                     required property int index
                     objectName: "searchResult-" + index
                     width: ListView.view.width
+                    height: Math.max(Theme.touchTargetSize, implicitHeight)
                     padding: Theme.padM
+                    activeFocusOnTab: true
+                    focusPolicy: Qt.StrongFocus
+                    Keys.onReturnPressed: dialog.pick(hit.modelData)
+                    Keys.onEnterPressed: dialog.pick(hit.modelData)
+                    Keys.onSpacePressed: dialog.pick(hit.modelData)
                     //: %1 is the matched name, %2 the parent folder.
                     Accessible.name: Format.pair(qsTr("%1 — %2"), modelData.name, modelData.folder)
                     readonly property string origin: dialog.recentMode ? qsTr("Recent files")
@@ -247,7 +256,7 @@ Dialog {
                     background: Rectangle {
                         radius: hit.down ? Theme.radiusSmall : Theme.radiusMedium
                         color: hit.ListView.isCurrentItem ? Theme.primaryContainer : hit.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainer
-                        border.color: results.activeFocus && hit.ListView.isCurrentItem ? Theme.primary : "transparent"
+                        border.color: (results.activeFocus && hit.ListView.isCurrentItem) || hit.activeFocus ? Theme.focusRingColor : "transparent"
                         border.width: Theme.focusStrokeWidth
                         Behavior on color { enabled: Motion.effectsEnabled; ColorAnimation { duration: Motion.hoverDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.hoverCurve } }
                     }
