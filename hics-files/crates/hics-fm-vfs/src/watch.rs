@@ -55,6 +55,11 @@ pub enum WatchMechanism {
 }
 /// Lifetime-owned subscription. Dropping it releases native descriptors and budget.
 /// Pull-based delivery bounds user-space buffering without a detached producer task.
+///
+/// REQ-API-013 exception: this trait is `Send` but deliberately not `Sync`.
+/// A subscription has one owner that polls and mutates its delivery state; the
+/// single-owner lifetime is the public contract, so the `Sync` exception is
+/// explicit here.
 pub trait WatchSubscription: Send {
     /// Process-wide diagnostic identity for registered observers.
     fn watch_id(&self) -> Option<u64> {
@@ -76,6 +81,9 @@ pub trait WatchSubscription: Send {
     ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + '_>>;
 }
 /// Asynchronous owned subscription registration result.
+///
+/// REQ-API-013 exception: the future is `Send` but not `Sync`; it is consumed
+/// once by its single owner and resolves to one owned subscription.
 pub type WatchRegistration =
     Pin<Box<dyn Future<Output = Result<Box<dyn WatchSubscription>, VfsError>> + Send>>;
 /// Optional observation capability, separate from file access and namespace mutation.
@@ -86,6 +94,9 @@ pub trait Watcher: Send + Sync {
 
 /// One lifetime and identity across native and fallback subscriptions.
 /// No paths or user-supplied strings are included in diagnostics.
+///
+/// REQ-API-013 exception: not `Sync` because it owns the single-owner
+/// `WatchSubscription`; it is `Send` and moves as one value.
 pub struct RegisteredWatch {
     id: u64,
     inner: Box<dyn WatchSubscription>,
