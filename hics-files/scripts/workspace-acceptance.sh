@@ -21,6 +21,7 @@ python3 -B scripts/test-perf-gate.py
 python3 -B scripts/perf_gate.py --validate
 python3 -B scripts/test-check-test-suite.py
 python3 -B scripts/test-release-ticket.py
+python3 -B qa/release/acceptance.py
 python3 -B scripts/test-deprecation.py
 python3 -B scripts/check_deprecation.py
 python3 -B qa/deprecation/acceptance.py

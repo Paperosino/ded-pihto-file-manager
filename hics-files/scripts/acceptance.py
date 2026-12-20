@@ -54,6 +54,16 @@ def audit_script(stage,text):
         from network_oracle import CASES
         exact_lines(text,["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX",
                           *("PASS network session: "+case for case in CASES)])
+    elif stage=="script:release-policy":
+        exact_lines(text, [
+            "PASS release freeze and provenance",
+            "PASS release version and migration",
+            "PASS release hotfix scope",
+            "PASS release dated English notes and issues",
+            "PASS release immutable tags and corrective tag",
+            "PASS release versioned workspace and unstable opt-in",
+            "PASS release workflow candidate binding",
+        ])
     elif stage=="script:actions":
         exact_lines(text,["PASS actions system and XDG resolution",
                           "PASS actions production deadline"])
@@ -460,6 +470,7 @@ def commands(out,binary,cases,selected,base):
         "workspace":PY+["scripts/check-test-suite.py","--ci"],
         "copy-order":PY+["scripts/test-copy-metadata-order.py",binary.with_name("hics-fm-cli")],
         "mime-lazy":PY+["scripts/test-mime-lazy.py","--binary",binary],
+        "script:release-policy":PY+["qa/release/acceptance.py"],
         "script:actions":PY+["qa/actions/acceptance.py",binary.with_name("hics-fm-cli")],
         "script:ux009-network":PY+["scripts/test-ux009-network.py","--binary",binary],
         "script:interprogram":PY+["scripts/test-interprogram.py","--binary",binary,"--output",out/"interprogram"],
@@ -606,6 +617,8 @@ def execute(out,plans,selected,base,cache=None):
                 if stage.startswith("rust:"):
                     _,package,test=stage.split(":",2)
                     cmd=["cargo","test","--locked","--offline","-p",package,test,"--","--exact"]
+                    if package=="hics-fm-api" and test.startswith("actions::"):
+                        cmd[2:2]=["--features","unstable"]
                 require(cmd, f"unknown stage: {stage}")
                 # Cheap live registry check, policy, comparisons and physical pointer
                 # probes are deliberately never inferred from cached logs.

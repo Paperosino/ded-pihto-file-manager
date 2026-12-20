@@ -2,6 +2,9 @@ name: HICS Files acceptance evidence
 on:
   workflow_call:
     inputs:
+      candidate:
+        type: string
+        default: ""
       visual_mode:
         type: string
         required: true
@@ -46,7 +49,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ inputs.candidate || github.event.pull_request.head.sha || github.sha }}
       - name: Check tracked gate imports and executable hooks
         run: |
           set -euo pipefail
@@ -107,7 +110,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ inputs.candidate || github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -134,6 +137,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ inputs.candidate || github.sha }}
       - run: python3 -B scripts/visual/fields.py
       - run: python3 -B scripts/check-contrast.py
       - uses: actions/setup-python@v5
@@ -160,7 +164,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ inputs.candidate || github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

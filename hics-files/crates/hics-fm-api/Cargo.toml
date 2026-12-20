@@ -6,6 +6,9 @@ repository.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
+[features]
+unstable = []
+
 [dependencies]
 hics-fm-core.workspace = true
 hics-fm-ops.workspace = true

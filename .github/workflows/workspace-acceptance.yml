@@ -2,6 +2,9 @@ name: Workspace acceptance
 on:
   workflow_call:
     inputs:
+      candidate:
+        type: string
+        default: ""
       visual_only:
         type: boolean
         default: false
@@ -120,6 +123,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ inputs.candidate || github.sha }}
       - uses: actions/cache/restore@v4
         with:
           path: .visual-history/${{ matrix.language }}
@@ -135,14 +139,20 @@ jobs:
           flock -w 900 9
           python3 -c 'import numpy, PIL'
           bash scripts/visual/test-observer.sh
-          cargo build --offline --locked -p hics-fm-app -p hics-fm-cli
+          profile=debug
+          flags=()
+          if [[ -n "${{ inputs.candidate && 'yes' || '' }}" ]]; then
+            profile=release
+            flags+=(--release)
+          fi
+          cargo build --offline --locked "${flags[@]}" -p hics-fm-app -p hics-fm-cli
           root=$(mktemp -d "$TMPDIR/visual-ci.XXXXXXXX")
           echo "VISUAL_RUN=$root/run" >> "$GITHUB_ENV"
           code=0
-          python3 -B scripts/visual/run.py --locale "$LANG_CASE" --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$root/run" || code=$?
+          python3 -B scripts/visual/run.py --locale "$LANG_CASE" --binary "$CARGO_TARGET_DIR/$profile/hics-fm-app" --output "$root/run" || code=$?
           python3 -B scripts/visual/audit.py "$root/run" || code=$?
           python3 -B scripts/visual/product.py "$root/run" --previous "../.visual-history/$LANG_CASE" \
-            --dest "$root/history" --revision "$GITHUB_SHA" || code=$?
+            --dest "$root/history" --revision "$(git rev-parse HEAD)" || code=$?
           if [[ "$code" == 0 ]]; then
             mkdir -p ../.visual-history
             mv "../.visual-history/$LANG_CASE" "$root/previous" 2>/dev/null || test ! -e "../.visual-history/$LANG_CASE"
