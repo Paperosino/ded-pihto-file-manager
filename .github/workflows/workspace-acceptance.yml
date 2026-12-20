@@ -144,6 +144,7 @@ jobs:
           if [[ -n "${{ inputs.candidate && 'yes' || '' }}" ]]; then
             profile=release
             flags+=(--release)
+            python3 -B qa/release/acceptance.py
           fi
           cargo build --offline --locked "${flags[@]}" -p hics-fm-app -p hics-fm-cli
           root=$(mktemp -d "$TMPDIR/visual-ci.XXXXXXXX")
@@ -163,7 +164,7 @@ jobs:
         if: success() && github.event_name == 'push'
         with:
           path: .visual-history/${{ matrix.language }}
-          key: visual-scenes-v1-${{ matrix.language }}-${{ github.sha }}
+          key: visual-scenes-v1-${{ matrix.language }}-${{ inputs.candidate || github.sha }}
       - uses: actions/upload-artifact@v4
         if: always() && env.VISUAL_RUN != ''
         with:

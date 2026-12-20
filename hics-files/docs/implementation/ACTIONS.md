@@ -1,6 +1,6 @@
 # Декларативные действия 1.0
 
-В библиотеке hics-fm-api доступен экспериментальный модуль unstable::actions.
+В библиотеке hics-fm-api экспериментальный модуль unstable::actions доступен только с Cargo feature `unstable`. CLI и Qt явно включают его. При сборке самой библиотеки без этой возможности модуль отсутствует.
 Его первый потребитель — hics-fm-cli. Сейчас поддерживается одно выделение
 с URI file или archive и MIME, который предоставляет вызывающий код.
 Действия возвращают текст или байты. Они не читают содержимое объекта
@@ -81,7 +81,7 @@ basename получает -a и --, dirname получает --, printf полу
 ## Проверки
 
 ```sh
-cargo test --locked --offline -p hics-fm-api --lib actions::
+cargo test --locked --offline -p hics-fm-api --features unstable --lib actions::
 cargo test --locked --offline -p hics-fm-cli --test actions
 python3 -B qa/actions/acceptance.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
 ```
