@@ -631,9 +631,15 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 95,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-search/src/profile.rs; crates/hics-fm-qt/src/host_runtime.rs; docs/implementation/SEARCH_PATHS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-012.json",
+        "crates/hics-fm-search/src/profile.rs; crates/hics-fm-qt/src/host_runtime.rs"
+      ],
+      "remaining": "Передать пути хоста в настройки представлений, журнал, миниатюры и другие библиотеки, проверить сеанс без записи в XDG."
     },
     {
       "id": "REQ-API-013",

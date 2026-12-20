@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "REQ-API-012",
+  "spec": "| REQ-API-012 | Библиотека MUST NOT писать в `$XDG_*` без явно переданного пути конфигурации. | MUST |",
+  "build": "7c8d5c2dbbf58e37a82281d45af2da81170cbb7e",
+  "review": "Самопроверка в режиме без DSH team_guard. Граница проверки ограничена поиском. Состояние GUI и прочих библиотек требует продолжения.",
+  "criteria": [
+    {
+      "condition": "Запись и удаление поисковых данных ограничены профилем хоста",
+      "expected": "Внешние XDG-каталоги остаются пустыми, второй индекс сохраняется",
+      "route": "SearchPaths → saved::update, search, clear_index",
+      "check": "Дочерний процесс с отдельным HOME и двумя парами путей, проверка диска и повторного использования индекса",
+      "observed": "Запрос виден только первому профилю. Отключение его индекса не мешает повторному использованию второго.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-search:profile::tests::host_paths_isolate_search_writes"
+      ]
+    },
+    {
+      "condition": "Qt привязывает путь поиска к сеансу",
+      "expected": "Повторное подключение без профиля не наследует корни предыдущего хоста",
+      "route": "with_search_profile → IndexSearch → index_worker",
+      "check": "Переход между двумя runtime и проверка модели в приложении",
+      "observed": "После выхода из области действия и в новом сеансе отсутствует старый профиль.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:host_runtime::tests::host_controls_dispatch_and_rebinding",
+        "gui:SEARCH",
+        "gui:VIEWS"
+      ]
+    },
+    {
+      "condition": "Прочие библиотеки также требуют явные пути для записи",
+      "expected": "Без пути хоста записи отсутствуют во всех XDG-каталогах",
+      "route": "Qt view_store, operations, миниатюры, storage",
+      "check": "Проверить отдельные корни на уровне всего сеанса хоста и отсутствие побочных записей",
+      "observed": "Выбор путей настроек и журнала остаётся зависимым от окружения.",
+      "verdict": "BLOCKED",
+      "reason": "view_store::views_path и operations::journal_path по-прежнему выбирают каталоги из окружения процесса.",
+      "probes": []
+    }
+  ]
+}
