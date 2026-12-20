@@ -59,15 +59,17 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
     loop {
         buf.clear();
         reader.get_mut().set_limit(EVENT_LIMIT);
-        let (ns, evt) = reader.read_resolved_event_into(&mut buf).map_err(|_| "connection")?;
+        let (ns, evt) = reader
+            .read_resolved_event_into(&mut buf)
+            .map_err(|_| crate::StorageError::Connection)?;
         if matches!(ns, ResolveResult::Unknown(_)) {
-            return Err("connection");
+            return Err(crate::StorageError::Connection);
         }
         let dav = matches!(ns,ResolveResult::Bound(namespace) if namespace.as_ref()==b"DAV:");
         match evt {
             Event::Start(e) => {
                 if path.len() >= 64 {
-                    return Err("limit");
+                    return Err(crate::StorageError::Limit);
                 }
                 let tag = if dav {
                     match e.local_name().as_ref() {
@@ -88,7 +90,7 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
                     "other"
                 };
                 if path.is_empty() && (multi || tag != "multi") {
-                    return Err("connection");
+                    return Err(crate::StorageError::Connection);
                 }
                 path.push(tag);
                 match path.as_slice() {
@@ -116,23 +118,29 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
                 }
             },
             Event::Text(t) if path == ["multi", "response", "href"] => {
-                href.push_str(&t.unescape().map_err(|_| "connection")?);
+                href.push_str(&t.unescape().map_err(|_| crate::StorageError::Connection)?);
                 if href.len() > 16384 {
-                    return Err("limit");
+                    return Err(crate::StorageError::Limit);
                 }
             },
             Event::Text(t) if path == ["multi", "response", "propstat", "prop", "etag"] => {
-                prop_etag = strong_tag(&t.unescape().map_err(|_| "connection")?);
+                prop_etag = strong_tag(&t.unescape().map_err(|_| crate::StorageError::Connection)?);
             },
             Event::Text(t) if path == ["multi", "response", "propstat", "status"] => {
-                ok = t.unescape().map_err(|_| "connection")?.split_whitespace().nth(1)
+                ok = t
+                    .unescape()
+                    .map_err(|_| crate::StorageError::Connection)?
+                    .split_whitespace()
+                    .nth(1)
                     == Some("200");
             },
             Event::Text(t) if path == ["multi", "response", "propstat", "prop", "available"] => {
-                props.available = t.unescape().map_err(|_| "connection")?.trim().parse().ok();
+                props.available =
+                    t.unescape().map_err(|_| crate::StorageError::Connection)?.trim().parse().ok();
             },
             Event::Text(t) if path == ["multi", "response", "propstat", "prop", "used"] => {
-                props.used = t.unescape().map_err(|_| "connection")?.trim().parse().ok();
+                props.used =
+                    t.unescape().map_err(|_| crate::StorageError::Connection)?.trim().parse().ok();
             },
             Event::End(_) => {
                 if path == ["multi", "response", "propstat"] && ok {
@@ -152,22 +160,22 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
                             entries.push(entry);
                         }
                         if entries.len() > MAX_ROWS {
-                            return Err("limit");
+                            return Err(crate::StorageError::Limit);
                         }
                     }
                 }
-                path.pop().ok_or("connection")?;
+                path.pop().ok_or(crate::StorageError::Connection)?;
             },
-            Event::DocType(_) => return Err("connection"),
+            Event::DocType(_) => return Err(crate::StorageError::Connection),
             Event::Eof => break,
             _ => {},
         }
         if reader.get_mut().limit() == 0 {
-            return Err("limit");
+            return Err(crate::StorageError::Limit);
         }
     }
     if !multi || !path.is_empty() {
-        return Err("connection");
+        return Err(crate::StorageError::Connection);
     }
     Ok((entries, quota))
 }
@@ -227,10 +235,10 @@ mod tests {
         ] {
             let (rows, quota) = parse_dav(base, body.as_bytes())?;
             assert_eq!(rows.len(), 2);
-            let folder = rows.iter().find(|e| e.directory).ok_or("folder")?;
+            let folder = rows.iter().find(|e| e.directory).ok_or(crate::StorageError::Invalid)?;
             assert_eq!(folder.label, "Notes");
-            assert_eq!(folder.url, base.join("Notes/").map_err(|_| "invalid")?);
-            let file = rows.iter().find(|e| !e.directory).ok_or("file")?;
+            assert_eq!(folder.url, base.join("Notes/").map_err(|_| crate::StorageError::Invalid)?);
+            let file = rows.iter().find(|e| !e.directory).ok_or(crate::StorageError::Invalid)?;
             assert_eq!(file.label, "ёж & one.txt");
             assert_eq!(file.etag, expected_etag.map(|v| format!("\"{v}\"")));
             assert_eq!(quota.available, None);
@@ -257,7 +265,7 @@ mod tests {
         let xml=r#"<multistatus xmlns="DAV:"><response><href>/docs/ёж&amp;x</href></response></multistatus>"#.as_bytes();
         let (tx, rx) = tokio::sync::mpsc::channel(xml.len());
         for byte in xml {
-            tx.try_send(vec![*byte]).map_err(|_| "channel")?;
+            tx.try_send(vec![*byte]).map_err(|_| crate::StorageError::Invalid)?;
         }
         drop(tx);
         let (rows, _) = parse_stream(&base, Body::new(rx))?;
@@ -279,7 +287,8 @@ mod tests {
         let count = if std::env::var_os("HICS_DAV_STRESS").is_some() { 6400 } else { 4 };
         let (tx, rx) = tokio::sync::mpsc::channel(4);
         let producer = std::thread::spawn(move || -> Result<()> {
-            let send = |block: Vec<u8>| tx.blocking_send(block).map_err(|_| "channel");
+            let send =
+                |block: Vec<u8>| tx.blocking_send(block).map_err(|_| crate::StorageError::Invalid);
             send(b"<multistatus xmlns='DAV:' xmlns:oc='urn:extension'>".to_vec())?;
             for i in 0..count {
                 let mut block =
@@ -294,7 +303,7 @@ mod tests {
             send(b"</multistatus>".to_vec())
         });
         let parsed = parse_stream(&base, Body::new(rx));
-        producer.join().map_err(|_| "producer")??;
+        producer.join().map_err(|_| crate::StorageError::Invalid)??;
         let (rows, _) = parsed?;
         assert_eq!(rows.len(), count);
         assert_eq!(rows[count - 1].label, format!("item-{}", count - 1));

@@ -34,11 +34,11 @@ fn entry(line: &[u8]) -> Option<Value> {
 }
 
 pub(super) fn list(cancel: &Cancellable) -> Result<Vec<Value>> {
-    let file = mounts::mountinfo_bytes().map_err(|_| "unavailable")?;
+    let file = mounts::mountinfo_bytes().map_err(|_| crate::StorageError::Unavailable)?;
     let mut rows = Vec::new();
     for line in file.split(|b| *b == b'\n') {
         if cancel.is_cancelled() {
-            return Err("cancelled");
+            return Err(crate::StorageError::Cancelled);
         }
         if let Some(mut row) = entry(line) {
             if let Some(issue) =
@@ -66,7 +66,7 @@ pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
     let mut first = true;
     loop {
         if cancel.is_cancelled() {
-            return Err("cancelled");
+            return Err(crate::StorageError::Cancelled);
         }
         // Revalidate mountinfo even on retry. Never follow a substituted mount.
         let identity = |mut v: Value| {
@@ -77,21 +77,22 @@ pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
         };
         let expected = identity(row.clone());
         if !list(cancel)?.into_iter().any(|v| identity(v) == expected) {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
-        let uri = row["uri"].as_str().ok_or("invalid")?;
-        let location = hics_fm_core::Uri::parse(uri).map_err(|_| "invalid")?;
+        let uri = row["uri"].as_str().ok_or(crate::StorageError::Invalid)?;
+        let location = hics_fm_core::Uri::parse(uri).map_err(|_| crate::StorageError::Invalid)?;
         let path = Path::new(OsStr::from_bytes(location.local_bytes()));
-        let id = row["id"].as_str().and_then(|v| v.parse().ok()).ok_or("invalid")?;
+        let id =
+            row["id"].as_str().and_then(|v| v.parse().ok()).ok_or(crate::StorageError::Invalid)?;
         match probe(path, id) {
             Ok(true) if !cancel.is_cancelled() => {
                 mounts::mark(id, None);
                 return Ok(json!({"open":uri}));
             },
-            Ok(true) => return Err("cancelled"),
-            Ok(false) => return Err("changed"),
+            Ok(true) => return Err(crate::StorageError::Cancelled),
+            Ok(false) => return Err(crate::StorageError::Changed),
             Err(error) => match failure(row, error, first) {
-                "retry" => {
+                crate::StorageError::Retry => {
                     mounts::mark(id, Some(MountIssue::Stale));
                     first = false;
                     let (tx, rx) = std::sync::mpsc::channel::<()>();
@@ -101,9 +102,9 @@ pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
                         cancel.disconnect_cancelled(id);
                     }
                 },
-                "disconnectedMount" => {
+                crate::StorageError::DisconnectedMount => {
                     mounts::mark(id, Some(MountIssue::Disconnected));
-                    return Err("disconnectedMount");
+                    return Err(crate::StorageError::DisconnectedMount);
                 },
                 code => return Err(code),
             },
@@ -111,19 +112,19 @@ pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
     }
 }
 
-fn failure(row: &Value, error: rustix::io::Errno, first: bool) -> &'static str {
+fn failure(row: &Value, error: rustix::io::Errno, first: bool) -> crate::StorageError {
     use rustix::io::Errno;
     match error {
         Errno::STALE if row["nfs"] == true => {
             if first {
-                "retry"
+                crate::StorageError::Retry
             } else {
-                "staleMount"
+                crate::StorageError::StaleMount
             }
         },
-        Errno::NOTCONN | Errno::IO if row["fuse"] == true => "disconnectedMount",
-        Errno::ACCESS | Errno::PERM => "denied",
-        _ => "changed",
+        Errno::NOTCONN | Errno::IO if row["fuse"] == true => crate::StorageError::DisconnectedMount,
+        Errno::ACCESS | Errno::PERM => crate::StorageError::Denied,
+        _ => crate::StorageError::Changed,
     }
 }
 
@@ -165,9 +166,10 @@ mod tests {
     #[test]
     fn mount_failure_policy() -> Result<()> {
         use rustix::io::Errno;
-        let row = entry(b"1 0 0:1 / /mnt rw - nfs server:/ rw").ok_or("missing")?;
-        assert_eq!(failure(&row, Errno::STALE, true), "retry");
-        assert_eq!(failure(&row, Errno::STALE, false), "staleMount");
+        let row =
+            entry(b"1 0 0:1 / /mnt rw - nfs server:/ rw").ok_or(crate::StorageError::Missing)?;
+        assert_eq!(failure(&row, Errno::STALE, true), crate::StorageError::Retry);
+        assert_eq!(failure(&row, Errno::STALE, false), crate::StorageError::StaleMount);
         for fs in ["fuse.portal", "fuse.gvfsd-fuse"] {
             assert!(
                 entry(format!("2 0 0:2 / /mnt rw - {fs} peer rw").as_bytes()).is_none(),
@@ -175,15 +177,15 @@ mod tests {
             );
         }
         for fs in ["fuse.sshfs", "fuse.rclone", "fuse.other", "fuse.jmtpfs"] {
-            let row =
-                entry(format!("2 0 0:2 / /mnt rw - {fs} peer rw").as_bytes()).ok_or("missing")?;
+            let row = entry(format!("2 0 0:2 / /mnt rw - {fs} peer rw").as_bytes())
+                .ok_or(crate::StorageError::Missing)?;
             for error in [Errno::IO, Errno::NOTCONN] {
-                assert_eq!(failure(&row, error, true), "disconnectedMount");
+                assert_eq!(failure(&row, error, true), crate::StorageError::DisconnectedMount);
             }
             for action in ["unmount", "eject", "mount"] {
                 assert_eq!(
                     super::super::execute(action, &row.to_string(), &Cancellable::new()),
-                    Err("invalid")
+                    Err(crate::StorageError::Invalid)
                 );
             }
         }
@@ -210,7 +212,7 @@ mod tests {
         );
         let smb = entry(b"3 1 0:5 / /mnt/\xff rw - cifs //peer/share rw").ok_or("SMB missing")?;
         assert_eq!(smb["uri"], "file:///mnt/%FF");
-        assert_eq!(open(&smb, &Cancellable::new()), Err("changed"));
+        assert_eq!(open(&smb, &Cancellable::new()), Err(crate::StorageError::Changed));
         Ok(())
     }
 }

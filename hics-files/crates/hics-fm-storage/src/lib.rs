@@ -25,7 +25,9 @@ use gio::{
 use serde_json::{Value, json};
 pub use shares::{MountedKind, listing_kind};
 use std::{collections::BTreeMap, os::unix::ffi::OsStrExt, path::Path};
-type Result<T> = std::result::Result<T, &'static str>;
+mod error;
+pub use error::StorageError;
+type Result<T> = std::result::Result<T, StorageError>;
 const SERVICE: &str = "org.freedesktop.UDisks2";
 const ROOT: &str = "/org/freedesktop/UDisks2";
 const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
@@ -36,17 +38,18 @@ type Objects = BTreeMap<ObjectPath, BTreeMap<String, Props>>;
 fn local(path: &Path) -> Result<String> {
     if !path.is_absolute() || path.components().any(|part| part == std::path::Component::ParentDir)
     {
-        return Err("invalid");
+        return Err(crate::StorageError::Invalid);
     }
     hics_fm_core::Uri::from_absolute_bytes(path.as_os_str().as_bytes())
         .map(|u| u.to_string())
-        .map_err(|_| "invalid")
+        .map_err(|_| crate::StorageError::Invalid)
 }
 fn address(text: &str) -> Result<glib::Uri> {
     if text.len() > 4096 || text.chars().any(|c| c.is_control() || c.is_whitespace() || c == '\\') {
-        return Err("invalid");
+        return Err(crate::StorageError::Invalid);
     }
-    let uri = glib::Uri::parse(text, glib::UriFlags::NONE).map_err(|_| "invalid")?;
+    let uri =
+        glib::Uri::parse(text, glib::UriFlags::NONE).map_err(|_| crate::StorageError::Invalid)?;
     if !matches!(uri.scheme().as_str(), "sftp" | "smb" | "davs" | "ftp" | "ftps" | "s3")
         || uri.host().is_none_or(|s| s.is_empty())
         || uri.userinfo().is_some()
@@ -55,30 +58,33 @@ fn address(text: &str) -> Result<glib::Uri> {
         || uri.port() == 0
         || uri.path().chars().any(char::is_control)
     {
-        return Err("invalid");
+        return Err(crate::StorageError::Invalid);
     }
     // Validate before either URI parser can collapse literal or encoded dot segments.
-    let (_, raw) = text.split_once("://").ok_or("invalid")?;
+    let (_, raw) = text.split_once("://").ok_or(crate::StorageError::Invalid)?;
     for segment in raw.split('/').skip(1).filter(|v| !v.is_empty()) {
-        let name =
-            percent_encoding::percent_decode_str(segment).decode_utf8().map_err(|_| "invalid")?;
+        let name = percent_encoding::percent_decode_str(segment)
+            .decode_utf8()
+            .map_err(|_| crate::StorageError::Invalid)?;
         if !native::component(uri.scheme().as_str(), &name) {
-            return Err("invalid");
+            return Err(crate::StorageError::Invalid);
         }
     }
     Ok(uri)
 }
-fn network_error(error: &glib::Error) -> &'static str {
+fn network_error(error: &glib::Error) -> crate::StorageError {
     use gio::IOErrorEnum as Io;
     let code = match error.kind::<Io>() {
-        Some(Io::PermissionDenied) => "signIn",
-        Some(Io::HostNotFound | Io::HostUnreachable | Io::NetworkUnreachable) => "offline",
-        Some(Io::ConnectionRefused) => "refused",
-        Some(Io::TimedOut) => "timeout",
-        Some(Io::NotFound | Io::NotDirectory) => "missingFolder",
-        Some(Io::NotSupported) => "unsupported",
-        Some(Io::Cancelled) => "cancelled",
-        _ => "connection",
+        Some(Io::PermissionDenied) => crate::StorageError::SignIn,
+        Some(Io::HostNotFound | Io::HostUnreachable | Io::NetworkUnreachable) => {
+            crate::StorageError::Offline
+        },
+        Some(Io::ConnectionRefused) => crate::StorageError::Refused,
+        Some(Io::TimedOut) => crate::StorageError::Timeout,
+        Some(Io::NotFound | Io::NotDirectory) => crate::StorageError::MissingFolder,
+        Some(Io::NotSupported) => crate::StorageError::Unsupported,
+        Some(Io::Cancelled) => crate::StorageError::Cancelled,
+        _ => crate::StorageError::Connection,
     };
     use gio::glib::error::ErrorDomain;
     match error.kind::<Io>().and_then(|e| u32::try_from(e.code()).ok()) {
@@ -127,13 +133,14 @@ fn cloud(text: &str) -> Result<Option<&str>> {
         || rest.contains(['?', '#', '\\'])
         || text.chars().any(|c| c.is_control() || c.is_whitespace())
     {
-        return Err("invalid");
+        return Err(crate::StorageError::Invalid);
     }
     for part in rest.split('/').skip(1) {
-        let name =
-            percent_encoding::percent_decode_str(part).decode_utf8().map_err(|_| "invalid")?;
+        let name = percent_encoding::percent_decode_str(part)
+            .decode_utf8()
+            .map_err(|_| crate::StorageError::Invalid)?;
         if !name.is_empty() && !native::component(scheme, &name) {
-            return Err("invalid");
+            return Err(crate::StorageError::Invalid);
         }
     }
     Ok(Some(scheme))
@@ -151,7 +158,7 @@ fn network_with(
     }
     let uri = address(text)?;
     if uri.scheme() == "s3" {
-        return Err("unsupported");
+        return Err(crate::StorageError::Unsupported);
     }
     let scheme = uri.scheme();
     let _reservation = admission::HostLease::reserve(&native::endpoint(text)?)?;
@@ -166,7 +173,12 @@ fn network_with(
 // second client. A failed referral can also mean an ordinary missing share.
 fn smb_referral_result(result: Result<Value>) -> Result<Value> {
     match result {
-        Err("connection" | "missingFolder" | "offline" | "refused") => Err("smbReferral"),
+        Err(
+            crate::StorageError::Connection
+            | crate::StorageError::MissingFolder
+            | crate::StorageError::Offline
+            | crate::StorageError::Refused,
+        ) => Err(crate::StorageError::SmbReferral),
         other => other,
     }
 }
@@ -182,7 +194,7 @@ fn mount_interactive(
 ) -> Result<Value> {
     let _connection = connection::ConnectionId::start(scheme);
     if cancel.is_cancelled() {
-        return Err("cancelled");
+        return Err(crate::StorageError::Cancelled);
     }
     let context = glib::MainContext::new();
     context
@@ -192,7 +204,7 @@ fn mount_interactive(
                 .iter()
                 .any(|item| item.as_str() == scheme)
             {
-                return Err("unsupported");
+                return Err(crate::StorageError::Unsupported);
             }
             let file = gio::File::for_uri(text);
             let loop_ = glib::MainLoop::new(Some(&context), false);
@@ -215,27 +227,29 @@ fn mount_interactive(
             );
             loop_.run();
             if cancel.is_cancelled() {
-                return Err("cancelled");
+                return Err(crate::StorageError::Cancelled);
             }
-            outcome.get().ok_or("connection")??;
-            let path = file.path().ok_or("noBridge")?;
+            outcome.get().ok_or(crate::StorageError::Connection)??;
+            let path = file.path().ok_or(crate::StorageError::NoBridge)?;
             let info = file
                 .query_info("standard::type", gio::FileQueryInfoFlags::NONE, Some(cancel))
                 .map_err(|e| network_error(&e))?;
             if info.file_type() != gio::FileType::Directory {
-                return Err("missingFolder");
+                return Err(crate::StorageError::MissingFolder);
             }
             Ok(json!({"open":local(&path)?}))
         })
-        .map_err(|_| "connection")?
+        .map_err(|_| crate::StorageError::Connection)?
 }
-fn map_error(error: glib::Error) -> &'static str {
+fn map_error(error: glib::Error) -> crate::StorageError {
     match gio::DBusError::remote_error(&error).as_deref() {
-        Some("org.freedesktop.UDisks2.Error.DeviceBusy") => "busy",
-        Some(name) if name.starts_with("org.freedesktop.UDisks2.Error.NotAuthorized") => "denied",
-        Some("org.freedesktop.DBus.Error.ServiceUnknown") => "unavailable",
-        _ if error.matches(gio::IOErrorEnum::Cancelled) => "cancelled",
-        _ => "device",
+        Some("org.freedesktop.UDisks2.Error.DeviceBusy") => crate::StorageError::Busy,
+        Some(name) if name.starts_with("org.freedesktop.UDisks2.Error.NotAuthorized") => {
+            crate::StorageError::Denied
+        },
+        Some("org.freedesktop.DBus.Error.ServiceUnknown") => crate::StorageError::Unavailable,
+        _ if error.matches(gio::IOErrorEnum::Cancelled) => crate::StorageError::Cancelled,
+        _ => crate::StorageError::Device,
     }
 }
 fn devices(bus: &gio::DBusConnection, cancel: &Cancellable) -> Result<Vec<Value>> {
@@ -252,7 +266,7 @@ fn devices(bus: &gio::DBusConnection, cancel: &Cancellable) -> Result<Vec<Value>
             Some(cancel),
         )
         .map_err(map_error)?;
-    let (objects,) = reply.get::<(Objects,)>().ok_or("device")?;
+    let (objects,) = reply.get::<(Objects,)>().ok_or(crate::StorageError::Device)?;
     volume_rows(&objects)
 }
 
@@ -299,8 +313,10 @@ fn volume_rows(objects: &Objects) -> Result<Vec<Value>> {
         let Some(node) = block.get("Device").and_then(Variant::get::<Vec<u8>>) else { continue };
         let label = block.get("IdLabel").and_then(Variant::str).filter(|s| !s.is_empty());
         let uuid = block.get("IdUUID").and_then(Variant::str).unwrap_or_default();
-        let mounts =
-            filesystem.get("MountPoints").and_then(Variant::get::<Vec<Vec<u8>>>).ok_or("device")?;
+        let mounts = filesystem
+            .get("MountPoints")
+            .and_then(Variant::get::<Vec<Vec<u8>>>)
+            .ok_or(crate::StorageError::Device)?;
         let path = mounts
             .first()
             .map(|b| Path::new(std::ffi::OsStr::from_bytes(b.strip_suffix(&[0]).unwrap_or(b))));
@@ -353,12 +369,12 @@ fn with_shares(mut rows: Vec<Value>, cancel: &Cancellable) -> Value {
     json!({"rows":rows,"places":places::action("places","").ok().and_then(|v|v.get("places").cloned()).unwrap_or_else(||json!([]))})
 }
 fn confirmed_path(before: &Value, path: &Path, rows: &[Value]) -> Result<Value> {
-    let uri = local(path).map_err(|_| "unconfirmed")?;
+    let uri = local(path).map_err(|_| crate::StorageError::Unconfirmed)?;
     let matches = rows.iter().any(|current| {
         ["id", "device", "uuid"].iter().all(|key| current[*key] == before[*key])
             && current["uri"] == uri
     });
-    if matches { Ok(json!({"open":uri})) } else { Err("unconfirmed") }
+    if matches { Ok(json!({"open":uri})) } else { Err(crate::StorageError::Unconfirmed) }
 }
 /// Bound the caller's wait including admission. A blocked kernel call retains its
 /// slot until it actually exits. Cancellation never unmounts the user's volume.
@@ -404,7 +420,7 @@ pub async fn request_interactive(
             None
         };
         let smb = action == "list" && routes::smb_available().await;
-        let permit = slots.acquire().await.map_err(|_| "unavailable")?;
+        let permit = slots.acquire().await.map_err(|_| crate::StorageError::Unavailable)?;
         tokio::task::spawn_blocking(protocol::worker(move || {
             let _permit = permit;
             let _admission = admission;
@@ -426,13 +442,13 @@ pub async fn request_interactive(
             Ok(value)
         }))
         .await
-        .map_err(|_| "unavailable")?
+        .map_err(|_| crate::StorageError::Unavailable)?
     };
     tokio::select! {
-        _=cancel.future()=>Err("cancelled"),
+        _=cancel.future()=>Err(crate::StorageError::Cancelled),
         result=tokio::time::timeout(deadline,task)=>match result {
             Ok(value)=>value,
-            Err(_)=>{cancel.cancel();Err(if mtp{"mtpUnavailable"}else{"timeout"})}
+            Err(_)=>{cancel.cancel();Err(if mtp{crate::StorageError::MtpUnavailable}else{crate::StorageError::Timeout})}
         }
     }
 }
@@ -449,35 +465,49 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
         return network(input, cancel);
     }
     if !matches!(action, "list" | "mount" | "unmount" | "eject" | "open") {
-        return Err("invalid");
+        return Err(crate::StorageError::Invalid);
     }
-    let bus = || gio::bus_get_sync(gio::BusType::System, Some(cancel)).map_err(|_| "unavailable");
+    let bus = || {
+        gio::bus_get_sync(gio::BusType::System, Some(cancel))
+            .map_err(|_| crate::StorageError::Unavailable)
+    };
     if action == "list" {
         return match bus().and_then(|b| devices(&b, cancel)) {
             Ok(rows) => Ok(with_shares(rows, cancel)),
             Err(code) => {
                 let mut response = with_shares(Vec::new(), cancel);
-                response["failure"] = json!(code);
+                response["failure"] = json!(code.code());
                 Ok(response)
             },
         };
     }
-    let requested: Value = serde_json::from_str(input).map_err(|_| "invalid")?;
+    let requested: Value = serde_json::from_str(input).map_err(|_| crate::StorageError::Invalid)?;
     if requested["mtp"] == true {
-        return if action == "open" { mtp::open(&requested, cancel) } else { Err("invalid") };
+        return if action == "open" {
+            mtp::open(&requested, cancel)
+        } else {
+            Err(crate::StorageError::Invalid)
+        };
     }
     if requested["network"] == true {
-        return if action == "open" { shares::open(&requested, cancel) } else { Err("invalid") };
+        return if action == "open" {
+            shares::open(&requested, cancel)
+        } else {
+            Err(crate::StorageError::Invalid)
+        };
     }
     let bus = bus()?;
     let rows = devices(&bus, cancel)?;
-    let row = rows.iter().find(|r| **r == requested).ok_or("changed")?;
+    let row = rows.iter().find(|r| **r == requested).ok_or(crate::StorageError::Changed)?;
     if action == "open" {
-        let uri = row["uri"].as_str().filter(|uri| !uri.is_empty()).ok_or("changed")?;
+        let uri = row["uri"]
+            .as_str()
+            .filter(|uri| !uri.is_empty())
+            .ok_or(crate::StorageError::Changed)?;
         return Ok(json!({"open":uri}));
     }
     if action == "eject" {
-        let drive = row["drive"].as_str().ok_or("changed")?;
+        let drive = row["drive"].as_str().ok_or(crate::StorageError::Changed)?;
         bus.call_sync(
             Some(SERVICE),
             drive,
@@ -490,16 +520,19 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
             Some(cancel),
         )
         .map_err(map_error)?;
-        return Ok(with_shares(devices(&bus, cancel).map_err(|_| "unconfirmed")?, cancel));
+        return Ok(with_shares(
+            devices(&bus, cancel).map_err(|_| crate::StorageError::Unconfirmed)?,
+            cancel,
+        ));
     }
     let mount = action == "mount";
     if mount != row["uri"].as_str().is_some_and(str::is_empty) {
-        return Err("changed");
+        return Err(crate::StorageError::Changed);
     }
     let reply = bus
         .call_sync(
             Some(SERVICE),
-            row["id"].as_str().ok_or("invalid")?,
+            row["id"].as_str().ok_or(crate::StorageError::Invalid)?,
             FS,
             if mount { "Mount" } else { "Unmount" },
             Some(&(Props::new(),).to_variant()),
@@ -510,20 +543,24 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
         )
         .map_err(map_error);
     let reply = match reply {
-        Err("busy") if !mount => {
-            let pids = holders(row["uri"].as_str().ok_or("changed")?, cancel);
+        Err(crate::StorageError::Busy) if !mount => {
+            let pids = holders(row["uri"].as_str().ok_or(crate::StorageError::Changed)?, cancel);
             return Ok(json!({"failure":"busy","holders":pids}));
         },
         result => result?,
     };
 
     if mount {
-        let (path,) = reply.get::<(String,)>().ok_or("unconfirmed")?;
-        confirmed_path(row, Path::new(&path), &devices(&bus, cancel).map_err(|_| "unconfirmed")?)
+        let (path,) = reply.get::<(String,)>().ok_or(crate::StorageError::Unconfirmed)?;
+        confirmed_path(
+            row,
+            Path::new(&path),
+            &devices(&bus, cancel).map_err(|_| crate::StorageError::Unconfirmed)?,
+        )
     } else {
-        let after = devices(&bus, cancel).map_err(|_| "unconfirmed")?;
+        let after = devices(&bus, cancel).map_err(|_| crate::StorageError::Unconfirmed)?;
         if after.iter().any(|v| v["id"] == row["id"] && v["uri"] != "") {
-            return Err("unconfirmed");
+            return Err(crate::StorageError::Unconfirmed);
         }
         Ok(with_shares(after, cancel))
     }
@@ -579,11 +616,11 @@ mod tests {
             let result = network_with(input, &cancel, |_, _, _| {
                 Err(network_error(&glib::Error::new(failure, "provider")))
             });
-            assert_eq!(result, Err(code));
+            assert_eq!(result.map_err(crate::StorageError::code), Err(code));
         }
         assert_eq!(
             network_with("smb://user@domain.invalid/share", &cancel, |_, _, _| Ok(Value::Null)),
-            Err("invalid")
+            Err(crate::StorageError::Invalid)
         );
     }
     #[test]
@@ -594,9 +631,12 @@ mod tests {
             let url = format!("{scheme}://account@example.invalid/docs");
             assert_eq!(cloud(&url), Ok(Some(scheme)));
             assert!(address(&url).is_err(), "invalid connection address accepted");
-            assert_eq!(network(&url, &cancel), Err("cancelled"));
+            assert_eq!(network(&url, &cancel), Err(crate::StorageError::Cancelled));
             for invalid in ["a:b@host", "a?token=x", "a#fragment", "host/%2e%2e", "host/%0a"] {
-                assert_eq!(cloud(&format!("{scheme}://{invalid}")), Err("invalid"));
+                assert_eq!(
+                    cloud(&format!("{scheme}://{invalid}")),
+                    Err(crate::StorageError::Invalid)
+                );
             }
         }
     }
@@ -613,10 +653,16 @@ mod tests {
         for key in ["id", "device", "uuid", "uri"] {
             let mut changed = mounted.clone();
             changed[key] = json!("replacement");
-            assert_eq!(confirmed_path(&before, path, &[changed]), Err("unconfirmed"));
+            assert_eq!(
+                confirmed_path(&before, path, &[changed]),
+                Err(crate::StorageError::Unconfirmed)
+            );
         }
-        assert_eq!(confirmed_path(&before, path, &[]), Err("unconfirmed"));
-        assert_eq!(execute("unmount", r#"{"network":true}"#, &Cancellable::new()), Err("invalid"));
+        assert_eq!(confirmed_path(&before, path, &[]), Err(crate::StorageError::Unconfirmed));
+        assert_eq!(
+            execute("unmount", r#"{"network":true}"#, &Cancellable::new()),
+            Err(crate::StorageError::Invalid)
+        );
     }
     #[test]
     fn mounted_hidden_sibling_blocks_drive_ejection()
@@ -666,11 +712,14 @@ mod tests {
             (Io::Cancelled, "cancelled"),
             (Io::Failed, "connection"),
         ] {
-            assert_eq!(network_error(&glib::Error::new(kind, "private endpoint")), code);
+            assert_eq!(network_error(&glib::Error::new(kind, "private endpoint")).code(), code);
         }
         let cancel = Cancellable::new();
         cancel.cancel();
-        assert_eq!(network("sftp://example.invalid/", &cancel), Err("cancelled"));
+        assert_eq!(
+            network("sftp://example.invalid/", &cancel),
+            Err(crate::StorageError::Cancelled)
+        );
     }
     #[test]
     fn accepts_only_supported_addresses_without_credentials() {

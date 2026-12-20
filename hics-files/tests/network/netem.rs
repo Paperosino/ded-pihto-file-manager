@@ -8,12 +8,12 @@ async fn measured_delay_reduces_admission() -> std::io::Result<()> {
     let socket = tokio::net::UdpSocket::bind("127.0.0.1:0").await?;
     socket.connect(socket.local_addr()?).await?;
     let measure = || async {
-        socket.send(b"x").await.map_err(|_| "connection")?;
+        socket.send(b"x").await.map_err(|_| crate::StorageError::Connection)?;
         let mut byte = [0; 1];
         tokio::time::timeout(Duration::from_secs(2), socket.recv(&mut byte))
             .await
-            .map_err(|_| "timeout")?
-            .map_err(|_| "connection")?;
+            .map_err(|_| crate::StorageError::Timeout)?
+            .map_err(|_| crate::StorageError::Connection)?;
         Ok(())
     };
     let flow = Flow::new(8, 16);

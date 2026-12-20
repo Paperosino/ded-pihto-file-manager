@@ -19,19 +19,20 @@ impl Partial {
         size: u64,
     ) -> Result<u64> {
         let n = buf.len();
-        let end = pos.checked_add(n as u64).ok_or("changed")?;
+        let end = pos.checked_add(n as u64).ok_or(crate::StorageError::Changed)?;
         if end > size {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
-        let overlap = usize::try_from((self.written - pos).min(n as u64)).map_err(|_| "changed")?;
+        let overlap = usize::try_from((self.written - pos).min(n as u64))
+            .map_err(|_| crate::StorageError::Changed)?;
         if overlap > 0 {
-            out.read_exact(&mut saved[..overlap]).await.map_err(|_| "local")?;
+            out.read_exact(&mut saved[..overlap]).await.map_err(|_| crate::StorageError::Local)?;
             if saved[..overlap] != buf[..overlap] {
-                return Err("changed");
+                return Err(crate::StorageError::Changed);
             }
         }
         if end > self.written {
-            out.write_all(&buf[overlap..n]).await.map_err(|_| "local")?;
+            out.write_all(&buf[overlap..n]).await.map_err(|_| crate::StorageError::Local)?;
             self.written = end;
             crate::progress::record(end, Some(size));
         }
@@ -47,9 +48,9 @@ impl Partial {
         use futures::TryStreamExt;
         let stamp = (reader.size, reader.mtime);
         if *self.size.get_or_insert(stamp) != stamp {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
-        out.rewind().await.map_err(|_| "local")?;
+        out.rewind().await.map_err(|_| crate::StorageError::Local)?;
         // A disconnect during the first burst must not discard the only
         // retained evidence of the original file before prefix validation.
         let first = reader.first().await?;
@@ -62,7 +63,7 @@ impl Partial {
             }
         }
         if pos != reader.size {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
         reader.finish().await
     }
@@ -74,15 +75,17 @@ impl Partial {
         path: &str,
         out: &mut tokio::fs::File,
     ) -> Result<()> {
-        let mut src =
-            session.open(path).await.map_err(|e| crate::protocol::sftp(e, "connection"))?;
-        let before = src.metadata().await.map_err(|_| "connection")?;
-        let size = before.size.ok_or("changed")?;
+        let mut src = session
+            .open(path)
+            .await
+            .map_err(|e| crate::protocol::sftp(e, crate::StorageError::Connection))?;
+        let before = src.metadata().await.map_err(|_| crate::StorageError::Connection)?;
+        let size = before.size.ok_or(crate::StorageError::Changed)?;
         let stamp = (size, before.mtime);
         if *self.size.get_or_insert(stamp) != stamp {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
-        out.rewind().await.map_err(|_| "local")?;
+        out.rewind().await.map_err(|_| crate::StorageError::Local)?;
         let mut buf = vec![0; link.chunk(CHUNK)];
         let mut saved = vec![0; CHUNK];
         let mut pos = 0;
@@ -90,16 +93,16 @@ impl Partial {
             // Bound a stalled READ independently of SSH keepalives and local writes.
             let n = tokio::time::timeout(Duration::from_secs(link.seconds(8)), src.read(&mut buf))
                 .await
-                .map_err(|_| "timeout")?
-                .map_err(|_| "connection")?;
+                .map_err(|_| crate::StorageError::Timeout)?
+                .map_err(|_| crate::StorageError::Connection)?;
             if n == 0 {
                 break;
             }
             pos = self.accept(out, &mut saved, pos, &buf[..n], size).await?;
         }
-        let after = src.metadata().await.map_err(|_| "connection")?;
+        let after = src.metadata().await.map_err(|_| crate::StorageError::Connection)?;
         if pos != size || before.size != after.size || before.mtime != after.mtime {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
         Ok(())
     }
@@ -119,13 +122,17 @@ pub(super) async fn download(
     for attempt in 0..=super::backoff::INTERACTIVE {
         if attempt > 0 {
             retry();
-            tokio::time::sleep(delay(attempt - 1, getrandom::u64().map_err(|_| "local")?)).await;
+            tokio::time::sleep(delay(
+                attempt - 1,
+                getrandom::u64().map_err(|_| crate::StorageError::Local)?,
+            ))
+            .await;
             match tokio::time::timeout(Duration::from_secs(15), login.open(&row.url)).await {
                 Ok(Ok(pair)) => {
                     (*connection, *session) = pair;
                     connected = true;
                 },
-                Ok(Err("connection")) | Err(_) => continue,
+                Ok(Err(crate::StorageError::Connection)) | Err(_) => continue,
                 Ok(Err(error)) => return Err(error),
             }
         }
@@ -139,7 +146,7 @@ pub(super) async fn download(
         .await
         {
             Ok(Ok(v)) => v,
-            Err(_) | Ok(Err("timeout" | "connection")) => {
+            Err(_) | Ok(Err(crate::StorageError::Timeout | crate::StorageError::Connection)) => {
                 connected = false;
                 continue;
             },
@@ -156,10 +163,10 @@ pub(super) async fn download(
             biased;
             _=&mut *connection=>connected=false,
             result=work=>{
-                if result != Err("timeout") && (result!=Err("connection") || !connection.is_closed()) {return result;}
+                if result != Err(crate::StorageError::Timeout) && (result!=Err(crate::StorageError::Connection) || !connection.is_closed()) {return result;}
                 connected=false;
             }
         }
     }
-    Err("connection")
+    Err(crate::StorageError::Connection)
 }

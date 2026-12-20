@@ -14,7 +14,10 @@ struct Pending {
 impl Pending {
     async fn abort(&mut self) -> Result<()> {
         let Some(id) = &self.id else { return Ok(()) };
-        self.store.abort_multipart(&self.key, id).await.map_err(|_| "cleanup")?;
+        self.store
+            .abort_multipart(&self.key, id)
+            .await
+            .map_err(|_| crate::StorageError::Cleanup)?;
         self.id = None;
         Ok(())
     }
@@ -39,14 +42,16 @@ pub(in crate::native) async fn upload(
     retries: &mut transfer::Attempts<'_>,
     host: &Arc<crate::admission::HostLease>,
 ) -> Result<()> {
-    let key = Path::parse(decode(parts(dest)?.1)?).map_err(|_| "invalid")?;
+    let key = Path::parse(decode(parts(dest)?.1)?).map_err(|_| crate::StorageError::Invalid)?;
     let size = stamp.2;
     if size.div_ceil(PART) > 10000 {
-        return Err("limit");
+        return Err(crate::StorageError::Limit);
     }
     if size == 0 {
-        if transfer::identity(&file.metadata().await.map_err(|_| "local")?) != stamp {
-            return Err("changed");
+        if transfer::identity(&file.metadata().await.map_err(|_| crate::StorageError::Local)?)
+            != stamp
+        {
+            return Err(crate::StorageError::Changed);
         }
         store
             .put_opts(
@@ -68,10 +73,10 @@ pub(in crate::native) async fn upload(
             .with_credentials(credentials)
             .with_retry(object_store::RetryConfig { max_retries: 0, ..Default::default() })
             .build()
-            .map_err(|_| "connection")
+            .map_err(|_| crate::StorageError::Connection)
     })
     .await
-    .map_err(|_| "connection")??;
+    .map_err(|_| crate::StorageError::Connection)??;
     let id = store.create_multipart(&key).await.map_err(failure)?;
     let mut upload = Pending {
         store: store.clone(),
@@ -84,8 +89,8 @@ pub(in crate::native) async fn upload(
         let mut done = 0;
         while done < size {
             let len = (size - done).min(PART);
-            let mut bytes = vec![0; usize::try_from(len).map_err(|_| "limit")?];
-            file.read_exact(&mut bytes).await.map_err(|_| "changed")?;
+            let mut bytes = vec![0; usize::try_from(len).map_err(|_| crate::StorageError::Limit)?];
+            file.read_exact(&mut bytes).await.map_err(|_| crate::StorageError::Changed)?;
             // Keep the protocol part size. Only subdivide its transport buffers.
             let payload = if link.slow() {
                 let mut payload = object_store::PutPayloadMut::new();
@@ -97,8 +102,11 @@ pub(in crate::native) async fn upload(
                 PutPayload::from(bytes)
             };
             loop {
-                if transfer::identity(&file.metadata().await.map_err(|_| "local")?) != stamp {
-                    return Err("changed");
+                if transfer::identity(
+                    &file.metadata().await.map_err(|_| crate::StorageError::Local)?,
+                ) != stamp
+                {
+                    return Err(crate::StorageError::Changed);
                 }
                 match store.put_part(&key, &id, parts.len(), payload.clone()).await {
                     Ok(receipt) => {
@@ -107,7 +115,7 @@ pub(in crate::native) async fn upload(
                     },
                     Err(e) => {
                         let code = failure(e);
-                        if code != "connection" {
+                        if code != crate::StorageError::Connection {
                             return Err(code);
                         }
                         retries.wait().await?;
@@ -117,8 +125,10 @@ pub(in crate::native) async fn upload(
             done += len;
             crate::progress::record(done, Some(size));
         }
-        if transfer::identity(&file.metadata().await.map_err(|_| "local")?) != stamp {
-            return Err("changed");
+        if transfer::identity(&file.metadata().await.map_err(|_| crate::StorageError::Local)?)
+            != stamp
+        {
+            return Err(crate::StorageError::Changed);
         }
         // The S3 connector enforces If-None-Match on completion, including
         // keys that appeared after the initial directory listing.
@@ -129,23 +139,23 @@ pub(in crate::native) async fn upload(
     match result {
         Ok(()) => {
             upload.id = None;
-            let meta = store.head(&key).await.map_err(|_| "unconfirmed")?;
-            if meta.size == size { Ok(()) } else { Err("unconfirmed") }
+            let meta = store.head(&key).await.map_err(|_| crate::StorageError::Unconfirmed)?;
+            if meta.size == size { Ok(()) } else { Err(crate::StorageError::Unconfirmed) }
         },
         Err(code) => {
             let cleanup = upload.abort().await;
-            if code != "unconfirmed" {
+            if code != crate::StorageError::Unconfirmed {
                 cleanup?;
             }
             Err(code)
         },
     }
 }
-fn publish_error(e: object_store::Error) -> &'static str {
+fn publish_error(e: object_store::Error) -> crate::StorageError {
     match e {
         object_store::Error::AlreadyExists { .. } | object_store::Error::Precondition { .. } => {
-            "exists"
+            crate::StorageError::Exists
         },
-        _ => "unconfirmed",
+        _ => crate::StorageError::Unconfirmed,
     }
 }

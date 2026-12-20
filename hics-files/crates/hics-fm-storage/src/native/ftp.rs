@@ -55,34 +55,34 @@ fn secure(
     implicit: bool,
     choice: CertificateChoice,
 ) -> Result<FtpStream> {
-    let roots = tls::roots().map_err(|_| "ftpTls")?;
+    let roots = tls::roots().map_err(|_| crate::StorageError::FtpTls)?;
     let provider = tls::provider();
     let standard = rustls::client::WebPkiServerVerifier::builder_with_provider(
         Arc::new(roots),
         provider.clone(),
     )
     .build()
-    .map_err(|_| "ftpTls")?;
+    .map_err(|_| crate::StorageError::FtpTls)?;
     let config = tls::builder(provider.clone())
-        .map_err(|_| "ftpTls")?
+        .map_err(|_| crate::StorageError::FtpTls)?
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(trust::Check { standard, provider, choice }))
         .with_no_client_auth();
     let connector = suppaftp::RustlsConnector::from(Arc::new(config));
     if implicit {
         let mut secured = FtpStream::connect_secure_implicit_with_stream(stream, connector, host)
-            .map_err(|_| "ftpTls")?;
+            .map_err(|_| crate::StorageError::FtpTls)?;
         for command in ["PBSZ 0", "PROT P"] {
             secured
                 .custom_command(command, &[suppaftp::Status::CommandOk])
-                .map_err(|_| "ftpTls")?;
+                .map_err(|_| crate::StorageError::FtpTls)?;
         }
         Ok(secured)
     } else {
         FtpStream::connect_with_stream(stream)
-            .map_err(|_| "connection")?
+            .map_err(|_| crate::StorageError::Connection)?
             .into_secure(connector, host)
-            .map_err(|_| "ftpTls")
+            .map_err(|_| crate::StorageError::FtpTls)
     }
 }
 
@@ -92,7 +92,8 @@ impl Login {
         url: &Url,
         op: impl FnOnce(&mut FtpStream, link::Link) -> Result<T> + Send + 'static,
     ) -> Result<T> {
-        let host = url.host_str().ok_or("invalid")?.trim_matches(['[', ']']).to_owned();
+        let host =
+            url.host_str().ok_or(crate::StorageError::Invalid)?.trim_matches(['[', ']']).to_owned();
         let choice = self.choice.clone();
         let tls = url.scheme() == "ftps";
         let implicit = tls && (choice.implicit || url.port() == Some(990));
@@ -106,11 +107,12 @@ impl Login {
         let lease = self.lease.clone();
         let addr = tokio::time::timeout(TIMEOUT, tokio::net::lookup_host((host.as_str(), port)))
             .await
-            .map_err(|_| "timeout")?
-            .map_err(|_| "offline")?
+            .map_err(|_| crate::StorageError::Timeout)?
+            .map_err(|_| crate::StorageError::Offline)?
             .next()
-            .ok_or("offline")?;
-        let (stream, link) = socket(addr, &sockets).await.map_err(|_| "connection")?;
+            .ok_or(crate::StorageError::Offline)?;
+        let (stream, link) =
+            socket(addr, &sockets).await.map_err(|_| crate::StorageError::Connection)?;
         // A passive connect can still be pending when the control channel closes.
         let stop = tokio_util::sync::CancellationToken::new();
         let _cancel = stop.clone().drop_guard();
@@ -120,7 +122,7 @@ impl Login {
             let ftp = if tls {
                 secure(stream, &host, implicit, choice)?
             } else {
-                FtpStream::connect_with_stream(stream).map_err(|_| "connection")?
+                FtpStream::connect_with_stream(stream).map_err(|_| crate::StorageError::Connection)?
             };
             let mut ftp = ftp.passive_stream_builder(move |endpoint| {
                 runtime.block_on(async {
@@ -132,12 +134,12 @@ impl Login {
                 }).map_err(FtpError::ConnectionError)
             });
             ftp.set_mode(if pasv { Mode::Passive } else { Mode::ExtendedPassive });
-            ftp.login(user.as_str(), password.as_str()).map_err(|e| reply(e, "signIn"))?;
-            ftp.cwd(&dir).map_err(|e| reply(e, "missingFolder"))?;
+            ftp.login(user.as_str(), password.as_str()).map_err(|e| reply(e, crate::StorageError::SignIn))?;
+            ftp.cwd(&dir).map_err(|e| reply(e, crate::StorageError::MissingFolder))?;
             op(&mut ftp,link)
         }))
         .await
-        .map_err(|_| "connection")?
+        .map_err(|_| crate::StorageError::Connection)?
     }
 
     pub async fn list(&self, url: &Url) -> Result<(Vec<(String, bool)>, usize)> {
@@ -153,12 +155,12 @@ impl Login {
                     Ok(lines) => (lines, false),
                     Err(FtpError::UnexpectedResponse(_)) => {
                         ftp.set_mode(Mode::Passive);
-                        (list(ftp).map_err(|_| "connection")?, true)
+                        (list(ftp).map_err(|_| crate::StorageError::Connection)?, true)
                     },
-                    Err(_) => return Err("connection"),
+                    Err(_) => return Err(crate::StorageError::Connection),
                 };
                 if lines.len() > MAX_ROWS {
-                    return Err("limit");
+                    return Err(crate::StorageError::Limit);
                 }
                 let mut rows = Vec::new();
                 let mut skipped = 0;
@@ -189,18 +191,20 @@ impl Login {
     ) -> Result<W> {
         let meter = crate::progress::Meter::current();
         let name = row.label.clone();
-        self.run(&row.url.join(".").map_err(|_| "invalid")?, move |ftp, link| {
+        self.run(&row.url.join(".").map_err(|_| crate::StorageError::Invalid)?, move |ftp, link| {
             binary(ftp)?;
             let size = ftp.size(&name).ok();
             binary(ftp)?;
-            let mut data = ftp.retr_as_stream(&name).map_err(|e| reply(e, "connection"))?;
+            let mut data =
+                ftp.retr_as_stream(&name).map_err(|e| reply(e, crate::StorageError::Connection))?;
             let mut reader = (&mut data).take(if preview { MAX_PREVIEW as u64 } else { u64::MAX });
             let n = copy_progress(link, &mut reader, &mut out, meter, size.map(|n| n as u64))
-                .map_err(|_| "transfer")?;
+                .map_err(|_| crate::StorageError::Transfer)?;
             if !preview {
-                ftp.finalize_retr_stream(data).map_err(|e| reply(e, "transfer"))?;
+                ftp.finalize_retr_stream(data)
+                    .map_err(|e| reply(e, crate::StorageError::Transfer))?;
                 if size.is_some_and(|v| v as u64 != n) {
-                    return Err("changed");
+                    return Err(crate::StorageError::Changed);
                 }
             }
             Ok(out)
@@ -214,16 +218,21 @@ impl Login {
         let encrypted = base.scheme() == "ftps";
         self.run(base, move |ftp, link| {
             binary(ftp)?;
-            let mut data = ftp.put_with_stream(&name).map_err(|e| reply(e, "ftpInterrupted"))?;
+            let mut data = ftp
+                .put_with_stream(&name)
+                .map_err(|e| reply(e, crate::StorageError::FtpInterrupted))?;
             let n = copy_progress(link, &mut src.take(size), &mut data, meter, Some(size))
-                .map_err(|_| "ftpInterrupted")?;
+                .map_err(|_| crate::StorageError::FtpInterrupted)?;
             // TLS must emit close_notify before the underlying TCP half-close.
             if !encrypted {
-                data.get_ref().shutdown(Shutdown::Write).map_err(|_| "ftpInterrupted")?;
+                data.get_ref()
+                    .shutdown(Shutdown::Write)
+                    .map_err(|_| crate::StorageError::FtpInterrupted)?;
             }
-            ftp.finalize_put_stream(data).map_err(|e| reply(e, "ftpInterrupted"))?;
+            ftp.finalize_put_stream(data)
+                .map_err(|e| reply(e, crate::StorageError::FtpInterrupted))?;
             if n != size {
-                return Err("ftpInterrupted");
+                return Err(crate::StorageError::FtpInterrupted);
             }
             Ok(())
         })
@@ -231,10 +240,10 @@ impl Login {
     }
 }
 fn binary(ftp: &mut FtpStream) -> Result<()> {
-    ftp.transfer_type(FileType::Binary).map_err(|e| reply(e, "connection"))
+    ftp.transfer_type(FileType::Binary).map_err(|e| reply(e, crate::StorageError::Connection))
 }
 
-fn reply(err: FtpError, fallback: &'static str) -> &'static str {
+fn reply(err: FtpError, fallback: crate::StorageError) -> crate::StorageError {
     if let FtpError::UnexpectedResponse(r) = err {
         crate::protocol::status("FTP", r.status.code(), fallback)
     } else {

@@ -495,7 +495,7 @@ def libsecret_channel_problems(auth: str, native: str,
             login,
             (
                 'if remember && password.is_empty() { password = auth::vault(&url, '
-                '&user, auth::Operation::Load).await?.ok_or("notSaved")?; }',
+                '&user, auth::Operation::Load) .await? .ok_or(crate::StorageError::NotSaved)?; }',
                 'if let Some((url, user, password)) = save {',
                 'if auth::vault(&url, &user, auth::Operation::Save(password)).await.is_err() {',
                 'view["warning"] = json!("vault");',
@@ -570,11 +570,11 @@ def smb_transport_problems(smb: str, worker_raw: str) -> list[str]:
         '.stdout(Stdio::piped())',
         '.stderr(Stdio::piped())',
         '.kill_on_drop(true)',
-        'let mut input = child.stdin.take().ok_or("connection")?;',
-        'input.write_all(&request).await.map_err(|_| "connection")?;',
-        'input.write_all(b"\\n").await.map_err(|_| "connection")?;',
+        'let mut input = child.stdin.take().ok_or(crate::StorageError::Connection)?;',
+        'input.write_all(&request).await.map_err(|_| crate::StorageError::Connection)?;',
+        'input.write_all(b"\\n").await.map_err(|_| crate::StorageError::Connection)?;',
         'drop(request);',
-        'let result = child.wait_with_output().await.map_err(|_| "connection")?;',
+        'let result = child.wait_with_output().await.map_err(|_| crate::StorageError::Connection)?;',
         "let mut lines = result.stderr.trim_ascii_end().rsplit(|b| *b == b'\\n');",
         'Err(status.map_or(code, |n| crate::protocol::status("NTSTATUS", n, code)))',
     )
@@ -917,7 +917,7 @@ def self_tests(root: Path, report: Report) -> None:
         f"mutation={bad != smb_raw}; problems={found[:4]}",
     )
 
-    old = 'let share = parts.next().ok_or("missingFolder")??;'
+    old = 'let share = parts.next().ok_or(crate::StorageError::MissingFolder)??;'
     bad = smb_raw.replace(
         old,
         'eprintln!("{password}");\n    ' + old,

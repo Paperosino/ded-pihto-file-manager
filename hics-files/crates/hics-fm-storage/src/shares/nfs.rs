@@ -6,13 +6,17 @@ const OPTIONS: &str =
     "vers=4.2,rsize=1048576,wsize=1048576,hard,timeo=600,retrans=2,nconnect=4,noatime,actimeo=30";
 
 fn source(input: &str) -> Result<String> {
-    let (host, export) =
-        input.strip_prefix("nfs://").and_then(|v| v.split_once('/')).ok_or("invalid")?;
+    let (host, export) = input
+        .strip_prefix("nfs://")
+        .and_then(|v| v.split_once('/'))
+        .ok_or(crate::StorageError::Invalid)?;
     if input.len() > 4096 || export.contains(['?', '#']) || host.is_empty() {
-        return Err("invalid");
+        return Err(crate::StorageError::Invalid);
     }
     if host.starts_with('[') && host.ends_with(']') {
-        host[1..host.len() - 1].parse::<std::net::Ipv6Addr>().map_err(|_| "invalid")?;
+        host[1..host.len() - 1]
+            .parse::<std::net::Ipv6Addr>()
+            .map_err(|_| crate::StorageError::Invalid)?;
     } else if host.len() > 253
         || host.split('.').any(|part| {
             part.is_empty()
@@ -22,14 +26,15 @@ fn source(input: &str) -> Result<String> {
                 || !part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
         })
     {
-        return Err("invalid");
+        return Err(crate::StorageError::Invalid);
     }
     let mut name = format!("{host}:/");
     let export = export.trim_end_matches('/');
     if !export.is_empty() {
         for (i, part) in export.split('/').enumerate() {
-            let part =
-                percent_encoding::percent_decode_str(part).decode_utf8().map_err(|_| "invalid")?;
+            let part = percent_encoding::percent_decode_str(part)
+                .decode_utf8()
+                .map_err(|_| crate::StorageError::Invalid)?;
             if part.is_empty()
                 || matches!(part.as_ref(), "." | "..")
                 || part.contains(['/', '\\'])
@@ -37,7 +42,7 @@ fn source(input: &str) -> Result<String> {
                     c.is_control() || matches!(c,'\u{2028}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
                 })
             {
-                return Err("invalid");
+                return Err(crate::StorageError::Invalid);
             }
             if i > 0 {
                 name.push('/');
@@ -70,13 +75,13 @@ pub(crate) fn resolve(address: &str, cancel: &Cancellable) -> Result<Value> {
     if crate::routes::load(false)["nfs"] == true {
         return crate::mount_gvfs(address, "nfs", cancel);
     }
-    let file = mounts::mountinfo_bytes().map_err(|_| "unavailable")?;
+    let file = mounts::mountinfo_bytes().map_err(|_| crate::StorageError::Unavailable)?;
     for line in file.split(|b| *b == b'\n') {
         if cancel.is_cancelled() {
-            return Err("cancelled");
+            return Err(crate::StorageError::Cancelled);
         }
         if matches_mount(line, &source) {
-            return open(&entry(line).ok_or("changed")?, cancel);
+            return open(&entry(line).ok_or(crate::StorageError::Changed)?, cancel);
         }
     }
     Ok(plan(address, &source))
@@ -122,7 +127,7 @@ mod tests {
         }
         let url = "nfs://nas/Work%20O%27Neil";
         let value = plan(url, &source(url)?);
-        let plain = value["nfs"]["plain"].as_str().ok_or("plan")?;
+        let plain = value["nfs"]["plain"].as_str().ok_or(crate::StorageError::Invalid)?;
         assert!(
             plain.contains(r"'nas:/Work O'\''Neil'")
                 && !plain.contains(" -o ")

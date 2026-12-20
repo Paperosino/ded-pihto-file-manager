@@ -183,8 +183,8 @@ mod tests {
 
     #[test]
     fn only_one_matching_provider_and_timer() -> Result<()> {
-        let path =
-            ObjectPath::try_from("/org/gnome/OnlineAccounts/Accounts/a").map_err(|_| "id")?;
+        let path = ObjectPath::try_from("/org/gnome/OnlineAccounts/Accounts/a")
+            .map_err(|_| crate::StorageError::Invalid)?;
         let view = BTreeMap::from([
             (ACCOUNT.into(), Props::new()),
             (FILES.into(), BTreeMap::from([("Uri".into(), "test://example".to_variant())])),
@@ -199,15 +199,16 @@ mod tests {
             "GOA account matching crossed a component boundary at /cloud/ab"
         );
         objects.insert(
-            ObjectPath::try_from("/org/gnome/OnlineAccounts/Accounts/b").map_err(|_| "id")?,
+            ObjectPath::try_from("/org/gnome/OnlineAccounts/Accounts/b")
+                .map_err(|_| crate::StorageError::Invalid)?,
             view,
         );
         assert!(
             matching_account(&objects, folder, lookup).is_none(),
             "ambiguous GOA accounts produced a match at {folder:?}"
         );
-        let one = schedule(path.as_str()).ok_or("clock")?;
-        let two = schedule(path.as_str()).ok_or("clock")?;
+        let one = schedule(path.as_str()).ok_or(crate::StorageError::Clock)?;
+        let two = schedule(path.as_str()).ok_or(crate::StorageError::Clock)?;
         assert!(
             Arc::ptr_eq(&one, &two),
             "second request rebuilt the GOA snapshot instead of sharing the cached allocation"

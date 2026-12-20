@@ -147,18 +147,23 @@ impl Browser {
     /// Return the path of a read-only single-file view until disconnect or idle expiry.
     #[cfg(feature = "native-sftp")]
     pub async fn export_read_only(&mut self, index: i32) -> Result<PathBuf> {
-        let Transport::Sftp { session, .. } = &self.transport else { return Err("unsupported") };
+        let Transport::Sftp { session, .. } = &self.transport else {
+            return Err(crate::StorageError::Unsupported);
+        };
         let row = self
             .entries
-            .get(usize::try_from(index).map_err(|_| "invalid")?)
+            .get(usize::try_from(index).map_err(|_| crate::StorageError::Invalid)?)
             .filter(|v| !v.directory)
-            .ok_or("invalid")?;
+            .ok_or(crate::StorageError::Invalid)?;
         let label = row.label.clone();
-        let len = u8::try_from(label.len()).map_err(|_| "invalid")?;
+        let len = u8::try_from(label.len()).map_err(|_| crate::StorageError::Invalid)?;
         if !valid_name(&label) {
-            return Err("invalid");
+            return Err(crate::StorageError::Invalid);
         }
-        let mut file = session.open(decode(row.url.path())?).await.map_err(|_| "connection")?;
+        let mut file = session
+            .open(decode(row.url.path())?)
+            .await
+            .map_err(|_| crate::StorageError::Connection)?;
         let (mount, exe) = tokio::task::spawn_blocking(|| {
             let exe = std::env::current_exe()?.with_file_name("hics-fm-fuse");
             if !Path::new("/usr/bin/fusermount3").is_file() || !exe.is_file() {
@@ -167,8 +172,8 @@ impl Browser {
             Ok::<_, std::io::Error>((allocate()?, exe))
         })
         .await
-        .map_err(|_| "bridgeUnavailable")?
-        .map_err(|_| "bridgeUnavailable")?;
+        .map_err(|_| crate::StorageError::BridgeUnavailable)?
+        .map_err(|_| crate::StorageError::BridgeUnavailable)?;
         let mut child = Command::new(exe)
             .arg(&mount.path)
             .env_clear()
@@ -177,14 +182,14 @@ impl Browser {
             .stdout(Stdio::piped())
             .kill_on_drop(true)
             .spawn()
-            .map_err(|_| "bridgeUnavailable")?;
-        let mut tx = child.stdin.take().ok_or("bridgeUnavailable")?;
-        let mut rx = child.stdout.take().ok_or("bridgeUnavailable")?;
-        tx.write_u8(len).await.map_err(|_| "bridgeUnavailable")?;
-        tx.write_all(label.as_bytes()).await.map_err(|_| "bridgeUnavailable")?;
+            .map_err(|_| crate::StorageError::BridgeUnavailable)?;
+        let mut tx = child.stdin.take().ok_or(crate::StorageError::BridgeUnavailable)?;
+        let mut rx = child.stdout.take().ok_or(crate::StorageError::BridgeUnavailable)?;
+        tx.write_u8(len).await.map_err(|_| crate::StorageError::BridgeUnavailable)?;
+        tx.write_all(label.as_bytes()).await.map_err(|_| crate::StorageError::BridgeUnavailable)?;
         if !matches!(tokio::time::timeout(Duration::from_secs(5), rx.read_u8()).await, Ok(Ok(b'R')))
         {
-            return Err("bridgeUnavailable");
+            return Err(crate::StorageError::BridgeUnavailable);
         }
         let path = mount.path.join(label);
         let cancel = CancellationToken::new();
@@ -257,7 +262,7 @@ impl Browser {
 impl Browser {
     /// No native handle is available in a GVfs-only SFTP build.
     pub async fn export_read_only(&mut self, _index: i32) -> Result<PathBuf> {
-        Err("unsupported")
+        Err(crate::StorageError::Unsupported)
     }
 }
 
@@ -269,14 +274,15 @@ enum Launch {
 fn dispatch(label: &str, uri: &str) -> Result<Launch> {
     use gio::prelude::*;
     let (kind, _) = gio::content_type_guess(Some(label), &[]);
-    let app = gio::AppInfo::default_for_type(&kind, false).ok_or("noHandler")?;
+    let app = gio::AppInfo::default_for_type(&kind, false).ok_or(crate::StorageError::NoHandler)?;
     if app.supports_uris() {
-        app.launch_uris(&[uri], None::<&gio::AppLaunchContext>).map_err(|_| "noHandler")?;
+        app.launch_uris(&[uri], None::<&gio::AppLaunchContext>)
+            .map_err(|_| crate::StorageError::NoHandler)?;
         Ok(Launch::Direct)
     } else if app.supports_files() {
-        Ok(Launch::Local(app.id().ok_or("noHandler")?.to_string()))
+        Ok(Launch::Local(app.id().ok_or(crate::StorageError::NoHandler)?.to_string()))
     } else {
-        Err("noHandler")
+        Err(crate::StorageError::NoHandler)
     }
 }
 
@@ -286,28 +292,28 @@ impl Browser {
     pub async fn open_external(&mut self, index: i32) -> Result<Option<PathBuf>> {
         let entry = self
             .entries
-            .get(usize::try_from(index).map_err(|_| "invalid")?)
+            .get(usize::try_from(index).map_err(|_| crate::StorageError::Invalid)?)
             .filter(|e| !e.directory && e.url.scheme() == "sftp" && valid_name(&e.label))
-            .ok_or("invalid")?;
+            .ok_or(crate::StorageError::Invalid)?;
         let uri = entry.url.to_string();
         crate::address(&uri)?;
         let label = entry.label.clone();
         let route = tokio::task::spawn_blocking(move || dispatch(&label, &uri))
             .await
-            .map_err(|_| "noHandler")??;
+            .map_err(|_| crate::StorageError::NoHandler)??;
         let Launch::Local(id) = route else { return Ok(None) };
         let path = self.export_read_only(index).await?;
         let launched = tokio::task::spawn_blocking(move || {
             use gio::prelude::*;
             let app = gio::DesktopAppInfo::new(&id)
                 .filter(|a| a.supports_files() && !a.supports_uris())
-                .ok_or("noHandler")?;
+                .ok_or(crate::StorageError::NoHandler)?;
             app.launch(&[gio::File::for_path(&path)], None::<&gio::AppLaunchContext>)
-                .map_err(|_| "noHandler")?;
+                .map_err(|_| crate::StorageError::NoHandler)?;
             Ok(path)
         })
         .await
-        .unwrap_or(Err("noHandler"));
+        .unwrap_or(Err(crate::StorageError::NoHandler));
         if launched.is_err() {
             self.release_export();
         }

@@ -82,7 +82,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let reopened = tokio::time::timeout(Duration::from_secs(5), async {
         loop {
             match Browser::camera((*row).clone()).await {
-                Err("busy") => tokio::time::sleep(Duration::from_millis(25)).await,
+                Err(hics_fm_storage::StorageError::Busy) => {
+                    tokio::time::sleep(Duration::from_millis(25)).await
+                },
                 other => break other,
             }
         }

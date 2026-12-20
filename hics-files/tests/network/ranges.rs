@@ -79,7 +79,7 @@ async fn concurrent_ranges_preserve_order_and_validator()
         done?;
         assert_eq!(retries, 0);
         if stale {
-            assert_eq!(received, Err("changed"));
+            assert_eq!(received.map_err(crate::StorageError::code), Err("changed"));
             continue;
         }
         received?;

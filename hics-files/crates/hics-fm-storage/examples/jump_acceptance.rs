@@ -13,7 +13,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Browser::login(&url, std::env::var("USER")?, Zeroizing::new(String::new()), true, false)
             .await;
     if let Some(code) = std::env::args().nth(1) {
-        assert_eq!(result.err(), Some(code.as_str()));
+        assert_eq!(result.err().map(hics_fm_storage::StorageError::code), Some(code.as_str()));
     } else {
         let (mut browser, view) = result?;
         assert_eq!(view["items"][0]["label"], "proof.txt");

@@ -187,7 +187,7 @@ mod tests {
         doc.save_to(&mut buf)?;
         Ok(buf)
     }
-    fn package(part: &str, xml: &str) -> Result<Vec<u8>> {
+    fn package(part: &str, xml: &str) -> std::io::Result<Vec<u8>> {
         let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let opts = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated);

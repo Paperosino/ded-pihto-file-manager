@@ -70,7 +70,7 @@ async fn dav_denial_is_terminal() -> std::result::Result<(), Box<dyn std::error:
                 Ok::<(), Box<dyn std::error::Error>>(())
             };
             tokio::select! {
-                outcome = operation => assert_eq!(outcome,Err("signIn")),
+                outcome = operation => assert_eq!(outcome.map_err(crate::StorageError::code),Err("signIn")),
                 result = serve => result?,
                 () = tokio::time::sleep(Duration::from_secs(3)) => panic!("request stalled"),
             }

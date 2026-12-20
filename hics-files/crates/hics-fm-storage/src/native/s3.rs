@@ -17,7 +17,7 @@ pub(super) fn caps(signed: bool) -> Value {
 }
 
 fn parts(url: &Url) -> Result<(&str, &str)> {
-    url.path().strip_prefix('/').and_then(|v| v.split_once('/')).ok_or("invalid")
+    url.path().strip_prefix('/').and_then(|v| v.split_once('/')).ok_or(crate::StorageError::Invalid)
 }
 
 pub(super) fn client(url: &Url, user: String, secret: Zeroizing<String>) -> Result<AmazonS3> {
@@ -32,10 +32,10 @@ pub(super) fn client(url: &Url, user: String, secret: Zeroizing<String>) -> Resu
             .all(|v| v.is_ascii_lowercase() || v.is_ascii_digit() || matches!(v, b'-' | b'.'))
         || !url.host_str().is_some_and(|v| v.is_ascii() && !v.contains('%'))
     {
-        return Err("invalid");
+        return Err(crate::StorageError::Invalid);
     }
     if user.is_empty() != secret.is_empty() {
-        return Err("signIn");
+        return Err(crate::StorageError::SignIn);
     }
     let builder = builder(url, link::Link::default())?;
     let builder = if user.is_empty() {
@@ -43,7 +43,7 @@ pub(super) fn client(url: &Url, user: String, secret: Zeroizing<String>) -> Resu
     } else {
         builder.with_access_key_id(user).with_secret_access_key(secret.as_str())
     };
-    builder.build().map_err(|_| "invalid")
+    builder.build().map_err(|_| crate::StorageError::Invalid)
 }
 
 pub(super) async fn retime(
@@ -58,16 +58,16 @@ pub(super) async fn retime(
             .with_credentials(credentials)
             .with_skip_signature(anonymous)
             .build()
-            .map_err(|_| "connection")
+            .map_err(|_| crate::StorageError::Connection)
     })
     .await
-    .map_err(|_| "connection")?
+    .map_err(|_| crate::StorageError::Connection)?
 }
 
 fn builder(url: &Url, link: link::Link) -> Result<AmazonS3Builder> {
     let (bucket, _) = parts(url)?;
     let endpoint = url.as_str().replacen("s3://", "https://", 1);
-    let endpoint = endpoint.strip_suffix(url.path()).ok_or("invalid")?;
+    let endpoint = endpoint.strip_suffix(url.path()).ok_or(crate::StorageError::Invalid)?;
     Ok(AmazonS3Builder::new()
         .with_client_options(
             object_store::ClientOptions::new()
@@ -82,13 +82,13 @@ fn builder(url: &Url, link: link::Link) -> Result<AmazonS3Builder> {
         .with_allow_http(false))
 }
 
-fn failure(e: object_store::Error) -> &'static str {
+fn failure(e: object_store::Error) -> crate::StorageError {
     match e {
         object_store::Error::PermissionDenied { .. }
-        | object_store::Error::Unauthenticated { .. } => "signIn",
-        object_store::Error::NotFound { .. } => "missingFolder",
-        object_store::Error::Precondition { .. } => "changed",
-        _ => "connection",
+        | object_store::Error::Unauthenticated { .. } => crate::StorageError::SignIn,
+        object_store::Error::NotFound { .. } => crate::StorageError::MissingFolder,
+        object_store::Error::Precondition { .. } => crate::StorageError::Changed,
+        _ => crate::StorageError::Connection,
     }
 }
 
@@ -116,16 +116,17 @@ pub(super) async fn list(store: &AmazonS3, url: &Url) -> Result<(Vec<Entry>, Dur
             if !directory && prefix.strip_suffix('/') == Some(key.as_ref()) {
                 continue;
             }
-            let label = key.as_ref().strip_prefix(&prefix).ok_or("changed")?;
+            let label = key.as_ref().strip_prefix(&prefix).ok_or(crate::StorageError::Changed)?;
             if rows.len() >= MAX_ROWS {
-                return Err("limit");
+                return Err(crate::StorageError::Limit);
             }
             if !valid_name(label) {
-                return Err("invalidName");
+                return Err(crate::StorageError::InvalidName);
             }
             let mut child = url.clone();
             {
-                let mut path = child.path_segments_mut().map_err(|_| "invalid")?;
+                let mut path =
+                    child.path_segments_mut().map_err(|_| crate::StorageError::Invalid)?;
                 path.pop_if_empty().push(label);
                 if directory {
                     path.push("");
@@ -145,11 +146,11 @@ pub(super) async fn list(store: &AmazonS3, url: &Url) -> Result<(Vec<Entry>, Dur
             break;
         };
         if token.len() > 8192 || tokens.len() >= 128 || !tokens.insert(token.clone()) {
-            return Err("limit");
+            return Err(crate::StorageError::Limit);
         }
         next = Some(token);
     }
-    Ok((rows, first.ok_or("connection")?))
+    Ok((rows, first.ok_or(crate::StorageError::Connection)?))
 }
 
 pub(super) async fn read(
@@ -159,12 +160,12 @@ pub(super) async fn read(
     preview: bool,
     flow: &flow::Flow,
 ) -> Result<()> {
-    let key = Path::parse(decode(parts(&row.url)?.1)?).map_err(|_| "invalid")?;
+    let key = Path::parse(decode(parts(&row.url)?.1)?).map_err(|_| crate::StorageError::Invalid)?;
     const PART: u64 = 8 * 1024 * 1024;
     if let Some(size) =
         row.listed_size.filter(|size| !preview && !flow.link().slow() && *size > PART)
     {
-        let tag = row.etag.as_ref().ok_or("changed")?;
+        let tag = row.etag.as_ref().ok_or(crate::StorageError::Changed)?;
         let path = &key;
         let mut offset = 0;
         return flow
@@ -179,13 +180,13 @@ pub(super) async fn read(
                     || result.meta.size != size
                     || result.meta.e_tag.as_ref() != Some(tag)
                 {
-                    return Err("changed");
+                    return Err(crate::StorageError::Changed);
                 }
                 let mut body = result.into_stream();
                 let mut data = Vec::new();
                 while let Some(bytes) = body.try_next().await.map_err(failure)? {
                     if (data.len() + bytes.len()) as u64 > range.end - range.start {
-                        return Err("changed");
+                        return Err(crate::StorageError::Changed);
                     }
                     data.extend_from_slice(&bytes);
                 }
@@ -193,8 +194,10 @@ pub(super) async fn read(
             })
             .await;
     }
-    let options =
-        GetOptions { if_match: Some(row.etag.clone().ok_or("changed")?), ..Default::default() };
+    let options = GetOptions {
+        if_match: Some(row.etag.clone().ok_or(crate::StorageError::Changed)?),
+        ..Default::default()
+    };
     let response = store.get_opts(&key, options).await.map_err(failure)?;
     let total = response.meta.size;
     let mut left = total;
@@ -204,11 +207,12 @@ pub(super) async fn read(
     let mut stream = response.into_stream();
     while let Some(chunk) = stream.try_next().await.map_err(failure)? {
         if !preview && chunk.len() as u64 > left {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
-        let take = usize::try_from(left.min(chunk.len() as u64)).map_err(|_| "limit")?;
+        let take = usize::try_from(left.min(chunk.len() as u64))
+            .map_err(|_| crate::StorageError::Limit)?;
         for block in chunk[..take].chunks(flow.link().chunk(256 * 1024)) {
-            out.write_all(block).await.map_err(|_| "local")?;
+            out.write_all(block).await.map_err(|_| crate::StorageError::Local)?;
         }
         left -= take as u64;
         if !preview {
@@ -218,7 +222,7 @@ pub(super) async fn read(
             break;
         }
     }
-    if left == 0 { Ok(()) } else { Err("changed") }
+    if left == 0 { Ok(()) } else { Err(crate::StorageError::Changed) }
 }
 
 /// Copy a bounded, versioned object without relying on CopyObject's destination
@@ -229,41 +233,42 @@ pub(super) async fn rename(store: &AmazonS3, row: &Entry, dest: &Url) -> Result<
         aws::AwsAuthorizer,
         client::{HttpRequest, HttpRequestBody},
     };
-    let key = |url: &Url| Path::parse(decode(parts(url)?.1)?).map_err(|_| "invalid");
+    let key =
+        |url: &Url| Path::parse(decode(parts(url)?.1)?).map_err(|_| crate::StorageError::Invalid);
     let source = key(&row.url)?;
     let target = key(dest)?;
     if source == target {
-        return Err("exists");
+        return Err(crate::StorageError::Exists);
     }
-    let tag = row.etag.clone().ok_or("changed")?;
+    let tag = row.etag.clone().ok_or(crate::StorageError::Changed)?;
     let response = store
         .get_opts(&source, GetOptions { if_match: Some(tag.clone()), ..Default::default() })
         .await
         .map_err(failure)?;
     if response.meta.e_tag.as_ref() != Some(&tag) {
-        return Err("changed");
+        return Err(crate::StorageError::Changed);
     }
     let version = response
         .meta
         .version
         .clone()
         .filter(|v| !v.is_empty() && v != "null")
-        .ok_or("s3Version")?;
+        .ok_or(crate::StorageError::S3Version)?;
     let size = response.meta.size;
     if size > 8 * 1024 * 1024 {
-        return Err("s3Large");
+        return Err(crate::StorageError::S3Large);
     }
     let attrs = response.attributes.clone();
     let mut bytes = Vec::new();
     let mut stream = response.into_stream();
     while let Some(chunk) = stream.try_next().await.map_err(failure)? {
         if bytes.len() as u64 + chunk.len() as u64 > size {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
         bytes.extend_from_slice(&chunk);
     }
     if bytes.len() as u64 != size {
-        return Err("changed");
+        return Err(crate::StorageError::Changed);
     }
     let client = tokio::task::spawn_blocking(|| {
         Client::builder()
@@ -273,13 +278,13 @@ pub(super) async fn rename(store: &AmazonS3, row: &Entry, dest: &Url) -> Result<
             .build()
     })
     .await
-    .map_err(|_| "connection")?
-    .map_err(|_| "connection")?;
-    let mut url =
-        Url::parse(&row.url.as_str().replacen("s3://", "https://", 1)).map_err(|_| "invalid")?;
+    .map_err(|_| crate::StorageError::Connection)?
+    .map_err(|_| crate::StorageError::Connection)?;
+    let mut url = Url::parse(&row.url.as_str().replacen("s3://", "https://", 1))
+        .map_err(|_| crate::StorageError::Invalid)?;
     url.query_pairs_mut().append_pair("versionId", &version);
     let mut request = HttpRequest::new(HttpRequestBody::empty());
-    *request.uri_mut() = url.as_str().parse().map_err(|_| "invalid")?;
+    *request.uri_mut() = url.as_str().parse().map_err(|_| crate::StorageError::Invalid)?;
     *request.method_mut() = reqwest::Method::DELETE;
     let credentials = store.credentials().get_credential().await.map_err(failure)?;
     let receipt = store
@@ -291,23 +296,27 @@ pub(super) async fn rename(store: &AmazonS3, row: &Entry, dest: &Url) -> Result<
         .await
         .map_err(|e| match e {
             object_store::Error::AlreadyExists { .. }
-            | object_store::Error::Precondition { .. } => "exists",
-            _ => "unconfirmed",
+            | object_store::Error::Precondition { .. } => crate::StorageError::Exists,
+            _ => crate::StorageError::Unconfirmed,
         })?;
-    let saved = receipt.version.filter(|v| !v.is_empty() && v != "null").ok_or("s3Kept")?;
-    let copy = store.get(&target).await.map_err(|_| "s3Kept")?;
+    let saved = receipt
+        .version
+        .filter(|v| !v.is_empty() && v != "null")
+        .ok_or(crate::StorageError::S3Kept)?;
+    let copy = store.get(&target).await.map_err(|_| crate::StorageError::S3Kept)?;
     if copy.meta.version.as_ref() != Some(&saved) || copy.meta.size != size {
-        return Err("s3Kept");
+        return Err(crate::StorageError::S3Kept);
     }
     let mut stream = copy.into_stream();
     let mut rest = bytes.as_slice();
-    while let Some(chunk) = stream.try_next().await.map_err(|_| "s3Kept")? {
-        rest = rest.strip_prefix(chunk.as_ref()).ok_or("s3Kept")?;
+    while let Some(chunk) = stream.try_next().await.map_err(|_| crate::StorageError::S3Kept)? {
+        rest = rest.strip_prefix(chunk.as_ref()).ok_or(crate::StorageError::S3Kept)?;
     }
     if !rest.is_empty()
-        || store.head(&source).await.map_err(|_| "s3Kept")?.version.as_ref() != Some(&version)
+        || store.head(&source).await.map_err(|_| crate::StorageError::S3Kept)?.version.as_ref()
+            != Some(&version)
     {
-        return Err("s3Kept");
+        return Err(crate::StorageError::S3Kept);
     }
     AwsAuthorizer::new(&credentials, "s3", "us-east-1").authorize(&mut request, None);
     let reply = client
@@ -315,17 +324,17 @@ pub(super) async fn rename(store: &AmazonS3, row: &Entry, dest: &Url) -> Result<
         .headers(request.headers().clone())
         .send()
         .await
-        .map_err(|_| "unconfirmed")?;
+        .map_err(|_| crate::StorageError::Unconfirmed)?;
     if reply.status() != 204 {
         return Err(crate::protocol::status(
             "S3",
             u32::from(reply.status().as_u16()),
-            "unconfirmed",
+            crate::StorageError::Unconfirmed,
         ));
     }
     match store.head(&source).await {
         Err(object_store::Error::NotFound { .. }) => Ok(()),
-        Ok(_) => Err("s3Older"),
-        _ => Err("unconfirmed"),
+        Ok(_) => Err(crate::StorageError::S3Older),
+        _ => Err(crate::StorageError::Unconfirmed),
     }
 }

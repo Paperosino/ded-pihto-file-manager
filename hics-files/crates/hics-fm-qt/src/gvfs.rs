@@ -2,6 +2,7 @@
 use super::*;
 use hics_fm_backend_gvfs::{Client, monitor, mounts};
 use hics_fm_core::{DirGeneration, Uri};
+use hics_fm_storage::StorageError;
 use hics_fm_vfs::{EntryKind, OpContext, mounts::MountedKind};
 use serde_json::{Value, json};
 use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
@@ -71,46 +72,51 @@ pub(super) fn start(mut model: Pin<&mut qobject::StorageModel>) {
     });
 }
 
-pub(super) async fn open(input: &str) -> Result<Value, &'static str> {
-    let row: Value = serde_json::from_str(input).map_err(|_| "invalid")?;
-    let id = row["id"].as_str().ok_or("invalid")?;
+pub(super) async fn open(input: &str) -> Result<Value, StorageError> {
+    let row: Value = serde_json::from_str(input).map_err(|_| StorageError::Invalid)?;
+    let id = row["id"].as_str().ok_or(StorageError::Invalid)?;
     let cx = OpContext::new(DirGeneration(1));
     let mount = mounts(&cx)
         .await
-        .map_err(|_| "backendUnavailable")?
+        .map_err(|_| StorageError::BackendUnavailable)?
         .into_iter()
         .find(|m| m.visible() && m.key() == id)
-        .ok_or("changed")?;
+        .ok_or(StorageError::Changed)?;
     if row.get("parts").is_some() || mount.fuse_path().is_none() {
         return browse(&mount, &row, &cx).await;
     }
-    let bytes = mount.fuse_path().ok_or("noBridge")?;
-    let root = std::path::PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").ok_or("noBridge")?);
+    let bytes = mount.fuse_path().ok_or(StorageError::NoBridge)?;
+    let root = std::path::PathBuf::from(
+        std::env::var_os("XDG_RUNTIME_DIR").ok_or(StorageError::NoBridge)?,
+    );
     if !root.is_absolute() {
-        return Err("noBridge");
+        return Err(StorageError::NoBridge);
     }
     let path = Path::new(OsStr::from_bytes(bytes));
     if path.parent() != Some(Path::new(&root).join("gvfs").as_path()) || path.file_name().is_none()
     {
-        return Err("noBridge");
+        return Err(StorageError::NoBridge);
     }
-    let uri = Uri::from_absolute_bytes(bytes).map_err(|_| "invalid")?;
+    let uri = Uri::from_absolute_bytes(bytes).map_err(|_| StorageError::Invalid)?;
     let before = hics_fm_vfs::mounts::listing_mount(&uri).await;
     if !matches!(before, Some((MountedKind::Fuse, _))) {
-        return Err("noBridge");
+        return Err(StorageError::NoBridge);
     }
-    let info = Client::default().stat(&mount, b"/", &cx).await.map_err(|_| "backendUnavailable")?;
+    let info = Client::default()
+        .stat(&mount, b"/", &cx)
+        .await
+        .map_err(|_| StorageError::BackendUnavailable)?;
     if info.metadata.kind != EntryKind::Directory {
-        return Err("missingFolder");
+        return Err(StorageError::MissingFolder);
     }
     if hics_fm_vfs::mounts::listing_mount(&uri).await != before
         || !mounts(&cx)
             .await
-            .map_err(|_| "backendUnavailable")?
+            .map_err(|_| StorageError::BackendUnavailable)?
             .iter()
             .any(|m| m.key() == id && m.fuse_path() == Some(bytes))
     {
-        return Err("changed");
+        return Err(StorageError::Changed);
     }
     Ok(json!({"open":uri.as_str()}))
 }
@@ -121,26 +127,26 @@ async fn browse(
     mount: &hics_fm_backend_gvfs::Mount,
     row: &Value,
     cx: &OpContext,
-) -> Result<Value, &'static str> {
+) -> Result<Value, StorageError> {
     use hics_fm_core::EntryName;
     use hics_fm_vfs::VfsError;
     let parts: Vec<Vec<u8>> = match row.get("parts") {
         None => Vec::new(),
-        Some(raw) => serde_json::from_value(raw.clone()).map_err(|_| "invalid")?,
+        Some(raw) => serde_json::from_value(raw.clone()).map_err(|_| StorageError::Invalid)?,
     };
     let mut path = vec![b'/'];
     let mut title = mount.label().to_string();
     if parts.len() > 128 {
-        return Err("limit");
+        return Err(StorageError::Limit);
     }
     for component in &parts {
-        let name = EntryName::new(component.clone()).map_err(|_| "invalid")?;
+        let name = EntryName::new(component.clone()).map_err(|_| StorageError::Invalid)?;
         if path.len() > 1 {
             path.push(b'/');
         }
         path.extend_from_slice(name.as_bytes());
         if path.len() > 4096 {
-            return Err("limit");
+            return Err(StorageError::Limit);
         }
         title.push('/');
         title.push_str(&name.display_one_line());
@@ -160,10 +166,15 @@ async fn browse(
             items.push(json!({"label":name.display_one_line(),"folder":folder,"raw":folder.then(||name.as_bytes())}));
         }
         Ok(())
-    }).await.map_err(|e|if limit{"limit"}else if matches!(e,VfsError::Timeout){"timeout"}else{"backendUnavailable"})?;
+    }).await.map_err(|e|if limit{StorageError::Limit}else if matches!(e,VfsError::Timeout){StorageError::Timeout}else{StorageError::BackendUnavailable})?;
     let id = mount.key();
-    if !mounts(cx).await.map_err(|_| "backendUnavailable")?.iter().any(|m| m.key() == id) {
-        return Err("changed");
+    if !mounts(cx)
+        .await
+        .map_err(|_| StorageError::BackendUnavailable)?
+        .iter()
+        .any(|m| m.key() == id)
+    {
+        return Err(StorageError::Changed);
     }
     items.sort_by_key(|v| v["folder"] != true);
     Ok(

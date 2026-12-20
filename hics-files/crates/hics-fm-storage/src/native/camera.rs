@@ -7,7 +7,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-const GONE: &str = "backendUnavailable";
+const GONE: crate::StorageError = crate::StorageError::BackendUnavailable;
 const STALL: Duration = Duration::from_secs(4);
 pub(super) struct Session {
     tx: ChildStdin,
@@ -65,7 +65,7 @@ impl Browser {
         mut progress: impl FnMut(usize, usize) + Send,
     ) -> Result<usize> {
         if !matches!(self.transport, Transport::Camera(_)) {
-            return Err("unsupported");
+            return Err(crate::StorageError::Unsupported);
         }
         let mut names = std::collections::HashSet::new();
         let mut photos = Vec::new();
@@ -76,14 +76,14 @@ impl Browser {
                 })
             {
                 if !names.insert(item.label.clone()) {
-                    return Err("exists");
+                    return Err(crate::StorageError::Exists);
                 }
-                photos.push(i32::try_from(index).map_err(|_| "limit")?);
+                photos.push(i32::try_from(index).map_err(|_| crate::StorageError::Limit)?);
             }
         }
         let total = photos.len();
         if total == 0 {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
         progress(0, total);
         for (i, index) in photos.into_iter().enumerate() {
@@ -98,17 +98,20 @@ impl Browser {
         tokio::time::timeout(STALL, Self::attach_camera(row)).await.map_err(|_| GONE)?
     }
     async fn attach_camera(row: Value) -> Result<(Self, Value)> {
-        let slot = crate::mtp::SESSION.try_acquire().map_err(|_| "busy")?;
+        let slot = crate::mtp::SESSION.try_acquire().map_err(|_| crate::StorageError::Busy)?;
         present(row.clone()).await?;
         let bus = row["uri"]
             .as_str()
             .and_then(|s| s.strip_prefix("mtp://[usb:"))
             .and_then(|s| s.strip_suffix("]/"))
-            .ok_or("invalid")?;
-        let (bus, num) = bus.split_once(',').ok_or("invalid")?;
-        let url = Url::parse(&format!("mtp://usb-{bus}-{num}/")).map_err(|_| "invalid")?;
+            .ok_or(crate::StorageError::Invalid)?;
+        let (bus, num) = bus.split_once(',').ok_or(crate::StorageError::Invalid)?;
+        let url = Url::parse(&format!("mtp://usb-{bus}-{num}/"))
+            .map_err(|_| crate::StorageError::Invalid)?;
         let lease = crate::admission::HostLease::reserve(&url)?;
-        let exe = std::env::current_exe().map_err(|_| "mtpNative")?.with_file_name("hics-fm-mtp");
+        let exe = std::env::current_exe()
+            .map_err(|_| crate::StorageError::MtpNative)?
+            .with_file_name("hics-fm-mtp");
         let mut child = Command::new(exe)
             .args([bus, num])
             .env_clear()
@@ -117,7 +120,7 @@ impl Browser {
             .stderr(Stdio::null())
             .kill_on_drop(true)
             .spawn()
-            .map_err(|_| "mtpNative")?;
+            .map_err(|_| crate::StorageError::MtpNative)?;
         let tx = child.stdin.take().ok_or(GONE)?;
         let rx = child.stdout.take().ok_or(GONE)?;
         let stop = CancellationToken::new();
@@ -149,12 +152,12 @@ impl Browser {
             invalidated,
         };
         if session.rx.read_u32_le().await.map_err(|_| GONE)? != 0x3250544d {
-            return Err("mtpNative");
+            return Err(crate::StorageError::MtpNative);
         }
         session.device_move = match session.rx.read_u32_le().await.map_err(|_| GONE)? {
             0 => false,
             1 => true,
-            _ => return Err("mtpNative"),
+            _ => return Err(crate::StorageError::MtpNative),
         };
         let mut budget = 4 * 1024 * 1024;
         for directories in [true, false] {
@@ -165,18 +168,18 @@ impl Browser {
                     break;
                 }
                 if n > 4096 || n > budget || index as usize >= MAX_ROWS {
-                    return Err("limit");
+                    return Err(crate::StorageError::Limit);
                 }
                 budget -= n;
                 let parent = session.rx.read_u32_le().await.map_err(|_| GONE)? as usize;
                 if parent >= session.tree.len() {
-                    return Err("invalid");
+                    return Err(crate::StorageError::Invalid);
                 }
                 let mut buf = vec![0; n];
                 session.rx.read_exact(&mut buf).await.map_err(|_| GONE)?;
-                let label = String::from_utf8(buf).map_err(|_| "invalid")?;
+                let label = String::from_utf8(buf).map_err(|_| crate::StorageError::Invalid)?;
                 if !valid_name(&label) {
-                    return Err("invalid");
+                    return Err(crate::StorageError::Invalid);
                 }
                 let kind = if directories {
                     let slot = session.tree.len();
@@ -253,11 +256,11 @@ impl Session {
         } else {
             match folder
                 .children
-                .get(usize::try_from(index).map_err(|_| "changed")?)
+                .get(usize::try_from(index).map_err(|_| crate::StorageError::Changed)?)
                 .map(|o| &o.kind)
             {
                 Some(Kind::Directory(slot)) => *slot,
-                _ => return Err("unsupported"),
+                _ => return Err(crate::StorageError::Unsupported),
             }
         };
         self.view(url, entries)
@@ -274,19 +277,25 @@ impl Session {
         }
         let object = self.tree[self.current]
             .children
-            .get(usize::try_from(index).map_err(|_| "invalid")?)
-            .ok_or("changed")?;
-        let Kind::File(index, mut remaining) = object.kind else { return Err("invalid") };
+            .get(usize::try_from(index).map_err(|_| crate::StorageError::Invalid)?)
+            .ok_or(crate::StorageError::Changed)?;
+        let Kind::File(index, mut remaining) = object.kind else {
+            return Err(crate::StorageError::Invalid);
+        };
         let total = remaining;
         // A cancelled or incomplete reply cannot be reused for another object.
         self.valid = false;
         self.tx.write_u32_le(index).await.map_err(|_| GONE)?;
-        let mut data = vec![0; usize::try_from(total.min(1024 * 1024)).map_err(|_| "limit")?];
+        let mut data = vec![
+            0;
+            usize::try_from(total.min(1024 * 1024))
+                .map_err(|_| crate::StorageError::Limit)?
+        ];
         loop {
             let n = tokio::time::timeout(STALL, async {
                 let n = self.rx.read_u32_le().await.map_err(|_| GONE)? as usize;
                 if n > data.len() || n as u64 > remaining {
-                    return Err("changed");
+                    return Err(crate::StorageError::Changed);
                 }
                 self.rx.read_exact(&mut data[..n]).await.map_err(|_| GONE)?;
                 Ok(n)
@@ -296,13 +305,13 @@ impl Session {
             if n == 0 {
                 break;
             }
-            out.write_all(&data[..n]).await.map_err(|_| "local")?;
+            out.write_all(&data[..n]).await.map_err(|_| crate::StorageError::Local)?;
             remaining -= n as u64;
             crate::progress::record(total - remaining, Some(total));
             report(total - remaining, total);
         }
         if remaining != 0 {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
         self.valid = true;
         Ok(())

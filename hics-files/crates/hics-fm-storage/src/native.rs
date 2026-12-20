@@ -124,7 +124,7 @@ pub(crate) fn endpoint(text: &str) -> Result<Url> {
     } else {
         text.to_string()
     };
-    let mut url = Url::parse(&text).map_err(|_| "invalid")?;
+    let mut url = Url::parse(&text).map_err(|_| crate::StorageError::Invalid)?;
     if !matches!(url.scheme(), "https" | "sftp" | "ftp" | "ftps" | "smb" | "s3")
         || !url.username().is_empty()
         || url.password().is_some()
@@ -132,10 +132,10 @@ pub(crate) fn endpoint(text: &str) -> Result<Url> {
         || url.query().is_some()
         || url.fragment().is_some()
     {
-        return Err("invalid");
+        return Err(crate::StorageError::Invalid);
     }
     if !url.path().ends_with('/') {
-        url.path_segments_mut().map_err(|_| "invalid")?.push("");
+        url.path_segments_mut().map_err(|_| crate::StorageError::Invalid)?.push("");
     }
     Ok(url)
 }
@@ -144,7 +144,7 @@ fn decode(s: &str) -> Result<String> {
     percent_encoding::percent_decode_str(s)
         .decode_utf8()
         .map(|s| s.into_owned())
-        .map_err(|_| "invalid")
+        .map_err(|_| crate::StorageError::Invalid)
 }
 pub(super) fn component(scheme: &str, name: &str) -> bool {
     if scheme == "smb" { smb::valid_component(name) } else { valid_name(name) }
@@ -161,7 +161,7 @@ async fn webdav_client(url: &Url, link: link::Link) -> Result<Client> {
     let origin = url.clone();
     let config = tokio::task::spawn_blocking(move || tls::webdav(&origin))
         .await
-        .map_err(|_| "connection")??;
+        .map_err(|_| crate::StorageError::Connection)??;
     Client::builder()
         .https_only(true)
         .pool_max_idle_per_host(0)
@@ -170,7 +170,7 @@ async fn webdav_client(url: &Url, link: link::Link) -> Result<Client> {
         .connect_timeout(Duration::from_secs(link.seconds(8)))
         .timeout(Duration::from_secs(link.seconds(20)))
         .build()
-        .map_err(|_| "connection")
+        .map_err(|_| crate::StorageError::Connection)
 }
 
 impl Browser {
@@ -187,34 +187,37 @@ impl Browser {
     /// No path from the GUI or arbitrary remote endpoint is accepted.
     #[cfg(all(feature = "network-acceptance", feature = "native-sftp"))]
     pub async fn benchmark_upload(&self) -> Result<(u128, u128)> {
-        let Transport::Sftp { session, .. } = &self.transport else { return Err("invalid") };
-        let base = self.stack.last().ok_or("invalid")?;
-        let home = std::env::var("HOME").map_err(|_| "invalid")?;
+        let Transport::Sftp { session, .. } = &self.transport else {
+            return Err(crate::StorageError::Invalid);
+        };
+        let base = self.stack.last().ok_or(crate::StorageError::Invalid)?;
+        let home = std::env::var("HOME").map_err(|_| crate::StorageError::Invalid)?;
         if base.host_str() != Some("127.0.0.1")
             || !home.starts_with("/var/tmp/dpfm/")
             || decode(base.path())? != format!("{home}/budget/")
         {
-            return Err("invalid");
+            return Err(crate::StorageError::Invalid);
         }
         let path = format!("{home}/budget/transfer.bin");
         let other = format!("{home}/budget/renamed.bin");
         let mut times = [0; 9];
         for elapsed in &mut times {
             let start = std::time::Instant::now();
-            let attrs = session.metadata(&path).await.map_err(|_| "missing")?;
+            let attrs = session.metadata(&path).await.map_err(|_| crate::StorageError::Missing)?;
             *elapsed = start.elapsed().as_micros();
             if attrs.size != Some(100_000_000) {
-                return Err("changed");
+                return Err(crate::StorageError::Changed);
             }
         }
         times.sort_unstable();
         let start = std::time::Instant::now();
-        session.rename(&path, &other).await.map_err(|_| "unconfirmed")?;
+        session.rename(&path, &other).await.map_err(|_| crate::StorageError::Unconfirmed)?;
         let rename = start.elapsed().as_micros();
-        if session.metadata(&other).await.map_err(|_| "missing")?.size != Some(100_000_000)
-            || session.try_exists(&path).await.map_err(|_| "unconfirmed")?
+        if session.metadata(&other).await.map_err(|_| crate::StorageError::Missing)?.size
+            != Some(100_000_000)
+            || session.try_exists(&path).await.map_err(|_| crate::StorageError::Unconfirmed)?
         {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
         Ok((times[4], rename))
     }
@@ -224,7 +227,7 @@ impl Browser {
     }
     /// Current remote directory for admission accounting.
     pub fn location(&self) -> Result<&str> {
-        self.stack.last().map(Url::as_str).ok_or("changed")
+        self.stack.last().map(Url::as_str).ok_or(crate::StorageError::Changed)
     }
     /// Establish a verified connection and return its initial directory.
     pub async fn connect(
@@ -265,11 +268,13 @@ impl Browser {
         let lease = crate::admission::HostLease::reserve(&url)?;
         let connection_id = crate::connection::ConnectionId::start(url.scheme());
         if agent && (url.scheme() != "sftp" || remember || !password.is_empty()) {
-            return Err("invalid");
+            return Err(crate::StorageError::Invalid);
         }
         let store = remember && !password.is_empty();
         if remember && password.is_empty() {
-            password = auth::vault(&url, &user, auth::Operation::Load).await?.ok_or("notSaved")?;
+            password = auth::vault(&url, &user, auth::Operation::Load)
+                .await?
+                .ok_or(crate::StorageError::NotSaved)?;
         }
         let save = store.then(|| (url.clone(), user.clone(), password.clone()));
         if user.contains(':')
@@ -278,7 +283,7 @@ impl Browser {
             || password.len() > 4096
             || password.contains(char::from(0))
         {
-            return Err("invalid");
+            return Err(crate::StorageError::Invalid);
         }
         let profile = (
             text.to_owned(),
@@ -295,11 +300,11 @@ impl Browser {
             let origin = url.clone();
             let store = tokio::task::spawn_blocking(move || s3::client(&origin, user, password))
                 .await
-                .map_err(|_| "connection")??;
+                .map_err(|_| crate::StorageError::Connection)??;
             Transport::S3(store)
         } else if matches!(url.scheme(), "ftp" | "ftps") {
             if password.chars().any(char::is_control) || user.is_empty() {
-                return Err("invalid");
+                return Err(crate::StorageError::Invalid);
             }
             Transport::Ftp(ftp::Login {
                 choice,
@@ -310,27 +315,27 @@ impl Browser {
             })
         } else if url.scheme() == "smb" {
             if user.is_empty() || password.is_empty() {
-                return Err("signIn");
+                return Err(crate::StorageError::SignIn);
             }
             Transport::Smb { user, password: SessionSecret(password) }
         } else if url.scheme() == "sftp" {
             #[cfg(not(feature = "native-sftp"))]
-            return Err("unsupported");
+            return Err(crate::StorageError::Unsupported);
             #[cfg(feature = "native-sftp")]
             {
                 if user.is_empty() || (!agent && password.is_empty()) {
-                    return Err("signIn");
+                    return Err(crate::StorageError::SignIn);
                 }
                 let windows = tokio::task::spawn_blocking(crate::routes::windows)
                     .await
-                    .map_err(|_| "connection")?;
+                    .map_err(|_| crate::StorageError::Connection)?;
                 let target = url.clone();
                 let account = user.clone();
                 let hops = tokio::task::spawn_blocking(move || {
-                    jump::load(&target, &account).map_err(|_| "jumpProfile")
+                    jump::load(&target, &account).map_err(|_| crate::StorageError::JumpProfile)
                 })
                 .await
-                .map_err(|_| "profile")??;
+                .map_err(|_| crate::StorageError::Profile)??;
                 let login = Box::new(SftpLogin {
                     hops,
                     read_flow: Arc::new(flow::Flow::new(windows.transfer(), 64)),
@@ -348,7 +353,7 @@ impl Browser {
             }
         } else {
             if user.is_empty() && !password.is_empty() {
-                return Err("invalid");
+                return Err(crate::StorageError::Invalid);
             }
             let client = webdav_client(&url, link::Link::default()).await?;
             Transport::Dav { client, user, password: SessionSecret(password) }
@@ -387,7 +392,7 @@ impl Browser {
         #[cfg(feature = "native-sftp")]
         if let Transport::Sftp { connection, session, login } = &mut self.transport {
             if connection.is_closed() {
-                let url = self.stack.last().ok_or("changed")?;
+                let url = self.stack.last().ok_or(crate::StorageError::Changed)?;
                 (*connection, *session) = login.open(url).await?;
             }
         }
@@ -397,12 +402,16 @@ impl Browser {
     pub async fn select(&mut self, index: i32) -> Result<Value> {
         self.ensure_live().await?;
         if let Transport::Camera(session) = &mut self.transport {
-            return session.select(index, self.stack.last().ok_or("changed")?, &mut self.entries);
+            return session.select(
+                index,
+                self.stack.last().ok_or(crate::StorageError::Changed)?,
+                &mut self.entries,
+            );
         }
         if index == -1 {
             let n = self.stack.len();
             if n < 2 {
-                return Err("changed");
+                return Err(crate::StorageError::Changed);
             }
             let parent = self.stack[n - 2].clone();
             let mut view = self.list(parent).await?;
@@ -410,13 +419,15 @@ impl Browser {
             view["back"] = json!(self.stack.len() > 1);
             return Ok(view);
         }
-        let row =
-            self.entries.get(usize::try_from(index).map_err(|_| "changed")?).ok_or("changed")?;
+        let row = self
+            .entries
+            .get(usize::try_from(index).map_err(|_| crate::StorageError::Changed)?)
+            .ok_or(crate::StorageError::Changed)?;
         if row.directory {
             return self.list(row.url.clone()).await;
         }
         let bytes = match &self.transport {
-            Transport::Camera(_) => return Err("unsupported"),
+            Transport::Camera(_) => return Err(crate::StorageError::Unsupported),
             Transport::S3(store) => {
                 let mut data = Vec::new();
                 s3::read(store, row, &mut data, true, &self.ranges).await?;
@@ -439,7 +450,7 @@ impl Browser {
                     let file = session
                         .open(path)
                         .await
-                        .map_err(|e| crate::protocol::sftp(e, "connection"))?;
+                        .map_err(|e| crate::protocol::sftp(e, crate::StorageError::Connection))?;
                     let mut data = Vec::new();
                     pump(file.take(MAX_PREVIEW as u64 + 1), &mut data).await?;
                     data
@@ -467,13 +478,15 @@ impl Browser {
                         )?
                         .min(MAX_PREVIEW as u64),
                     ),
-                    412 => return Err("changed"),
-                    _ => return Err("connection"),
+                    412 => return Err(crate::StorageError::Changed),
+                    _ => return Err(crate::StorageError::Connection),
                 };
                 let mut data = Vec::new();
-                while let Some(chunk) = response.chunk().await.map_err(|_| "connection")? {
+                while let Some(chunk) =
+                    response.chunk().await.map_err(|_| crate::StorageError::Connection)?
+                {
                     if expected.is_some_and(|n| (data.len() + chunk.len()) as u64 > n) {
-                        return Err("changed");
+                        return Err(crate::StorageError::Changed);
                     }
                     data.extend_from_slice(&chunk[..chunk.len().min(MAX_PREVIEW - data.len())]);
                     if expected.is_none() && data.len() == MAX_PREVIEW {
@@ -481,21 +494,22 @@ impl Browser {
                     }
                 }
                 if expected.is_some_and(|n| data.len() as u64 != n) {
-                    return Err("changed");
+                    return Err(crate::StorageError::Changed);
                 }
                 data
             },
         };
         let bytes = &bytes[..bytes.len().min(MAX_PREVIEW)];
         if bytes.contains(&0) {
-            return Err("binary");
+            return Err(crate::StorageError::Binary);
         }
         let text = match std::str::from_utf8(bytes) {
             Ok(text) => text,
             Err(e) if e.error_len().is_none() && bytes.len() == MAX_PREVIEW => {
-                std::str::from_utf8(&bytes[..e.valid_up_to()]).map_err(|_| "binary")?
+                std::str::from_utf8(&bytes[..e.valid_up_to()])
+                    .map_err(|_| crate::StorageError::Binary)?
             },
-            _ => return Err("binary"),
+            _ => return Err(crate::StorageError::Binary),
         };
         Ok(json!({"preview":text,"title":row.label}))
     }
@@ -503,7 +517,7 @@ impl Browser {
         let mut recovery = String::new();
         let mut skipped = 0;
         let (mut rows, quota) = match &self.transport {
-            Transport::Camera(_) => return Err("unsupported"),
+            Transport::Camera(_) => return Err(crate::StorageError::Unsupported),
             Transport::S3(store) => {
                 // object_store decodes each XML page synchronously during poll.
                 // Let cancellation drop its in-flight future even on the worker.
@@ -517,13 +531,13 @@ impl Browser {
                         runtime.block_on(async {
                             tokio::select! {
                                 biased;
-                                _=stop.cancelled()=>Err("cancelled"),
+                                _=stop.cancelled()=>Err(crate::StorageError::Cancelled),
                                 rows=s3::list(&store,&base)=>rows,
                             }
                         })
                     }))
                     .await
-                    .map_err(|_| "connection")??;
+                    .map_err(|_| crate::StorageError::Connection)??;
                 if self.stack.is_empty() {
                     self.ranges.set_link(link::Link::cold_http(first));
                 }
@@ -537,7 +551,8 @@ impl Browser {
             Transport::Smb { user, password } => {
                 let mut data = Vec::new();
                 smb::run(&url, user, password, "list", &mut data).await?;
-                let (names, status) = serde_json::from_slice(&data).map_err(|_| "connection")?;
+                let (names, status) =
+                    serde_json::from_slice(&data).map_err(|_| crate::StorageError::Connection)?;
                 recovery = status;
                 (children(&url, names)?, dav::Quota::default())
             },
@@ -552,12 +567,9 @@ impl Browser {
                     None
                 };
                 let fallback = if pages.is_none() {
-                    Some(
-                        session
-                            .read_dir(path)
-                            .await
-                            .map_err(|e| crate::protocol::sftp(e, "missingFolder"))?,
-                    )
+                    Some(session.read_dir(path).await.map_err(|e| {
+                        crate::protocol::sftp(e, crate::StorageError::MissingFolder)
+                    })?)
                 } else {
                     None
                 };
@@ -575,16 +587,19 @@ impl Browser {
                     let mut entries = Vec::new();
                     for (label, directory, attrs) in pages.into_iter().flatten().chain(buffered) {
                         if entries.len() >= MAX_ROWS {
-                            return Err("limit");
+                            return Err(crate::StorageError::Limit);
                         }
                         let mut child = base.clone();
                         child
                             .path_segments_mut()
-                            .map_err(|_| "invalid")?
+                            .map_err(|_| crate::StorageError::Invalid)?
                             .pop_if_empty()
                             .push(&label);
                         if directory {
-                            child.path_segments_mut().map_err(|_| "invalid")?.push("");
+                            child
+                                .path_segments_mut()
+                                .map_err(|_| crate::StorageError::Invalid)?
+                                .push("");
                         }
                         entries.push(Entry {
                             label,
@@ -611,7 +626,7 @@ impl Browser {
                     Ok((entries, preview))
                 })
                 .await
-                .map_err(|_| "connection")??;
+                .map_err(|_| crate::StorageError::Connection)??;
                 if let Some(rows) = preview {
                     EARLY_ROWS.with(|send| send(rows));
                 }
@@ -632,7 +647,8 @@ impl Browser {
                 (entries, quota)
             },
             Transport::Dav { client, user, password } => {
-                let method = reqwest::Method::from_bytes(b"PROPFIND").map_err(|_| "invalid")?;
+                let method = reqwest::Method::from_bytes(b"PROPFIND")
+                    .map_err(|_| crate::StorageError::Invalid)?;
                 let request=client.request(method,url.clone()).header("Depth","1").header("Content-Type","application/xml")
                     .body(r#"<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/><d:quota-available-bytes/><d:quota-used-bytes/></d:prop></d:propfind>"#);
                 let start = std::time::Instant::now();
@@ -641,7 +657,7 @@ impl Browser {
                     self.ranges.set_link(link::Link::cold_http(start.elapsed()));
                 }
                 if response.status().as_u16() != 207 {
-                    return Err("connection");
+                    return Err(crate::StorageError::Connection);
                 }
                 let (tx, rx) = tokio::sync::mpsc::channel(4);
                 let base = url.clone();
@@ -649,8 +665,11 @@ impl Browser {
                     dav::parse_stream(&base, dav::Body::new(rx))
                 });
                 let mut remaining = 256 * 1024 * 1024_usize;
-                'read: while let Some(chunk) = response.chunk().await.map_err(|_| "connection")? {
-                    remaining = remaining.checked_sub(chunk.len()).ok_or("limit")?;
+                'read: while let Some(chunk) =
+                    response.chunk().await.map_err(|_| crate::StorageError::Connection)?
+                {
+                    remaining =
+                        remaining.checked_sub(chunk.len()).ok_or(crate::StorageError::Limit)?;
                     for block in chunk.chunks(32768) {
                         if tx.send(block.to_vec()).await.is_err() {
                             break 'read;
@@ -658,7 +677,7 @@ impl Browser {
                     }
                 }
                 drop(tx);
-                parser.await.map_err(|_| "connection")??
+                parser.await.map_err(|_| crate::StorageError::Connection)??
             },
         };
         // A big listing can take tens of milliseconds to sort, encode and
@@ -692,7 +711,7 @@ impl Browser {
                 }
             }
             (rows,url,view)
-        }).await.map_err(|_|"connection")?;
+        }).await.map_err(|_|crate::StorageError::Connection)?;
         self.smb_pending = None;
         self.entries = rows;
         self.stack.push(url);
@@ -707,7 +726,7 @@ use space::sftp_space;
 
 fn children(url: &Url, names: Vec<(String, bool)>) -> Result<Vec<Entry>> {
     if names.len() > MAX_ROWS {
-        return Err("limit");
+        return Err(crate::StorageError::Limit);
     }
     let mut entries = Vec::with_capacity(names.len());
     for (label, directory) in names {
@@ -715,9 +734,13 @@ fn children(url: &Url, names: Vec<(String, bool)>) -> Result<Vec<Entry>> {
             continue;
         }
         let mut child = url.clone();
-        child.path_segments_mut().map_err(|_| "invalid")?.pop_if_empty().push(&label);
+        child
+            .path_segments_mut()
+            .map_err(|_| crate::StorageError::Invalid)?
+            .pop_if_empty()
+            .push(&label);
         if directory {
-            child.path_segments_mut().map_err(|_| "invalid")?.push("");
+            child.path_segments_mut().map_err(|_| crate::StorageError::Invalid)?.push("");
         }
         entries.push(Entry {
             label,
@@ -746,15 +769,16 @@ async fn send(
 ) -> Result<reqwest::Response> {
     crate::protocol::clear();
     let request = if user.is_empty() { request } else { request.basic_auth(user, Some(password)) };
-    let response =
-        request.send().await.map_err(|e| if e.is_timeout() { "timeout" } else { "connection" })?;
+    let response = request.send().await.map_err(|e| {
+        if e.is_timeout() { crate::StorageError::Timeout } else { crate::StorageError::Connection }
+    })?;
     let failure =
         |code| Err(crate::protocol::status("HTTP", u32::from(response.status().as_u16()), code));
     match response.status().as_u16() {
-        401 | 403 => failure("signIn"),
-        404 => failure("missingFolder"),
-        423 => failure("locked"),
-        507 => failure("noSpace"),
+        401 | 403 => failure(crate::StorageError::SignIn),
+        404 => failure(crate::StorageError::MissingFolder),
+        423 => failure(crate::StorageError::Locked),
+        507 => failure(crate::StorageError::NoSpace),
         _ => Ok(response),
     }
 }
@@ -803,15 +827,16 @@ impl SftpLogin {
         let user = self.user.as_str();
         let password = &*self.password;
         let agent = self.agent;
-        let host = url.host_str().ok_or("invalid")?.trim_matches(['[', ']']).to_owned();
+        let host =
+            url.host_str().ok_or(crate::StorageError::Invalid)?.trim_matches(['[', ']']).to_owned();
         let port = url.port().unwrap_or(22);
         let check = host.clone();
         let known = tokio::task::spawn_blocking(move || auth::known_keys(&check, port))
             .await
-            .map_err(|_| "hostKey")??;
+            .map_err(|_| crate::StorageError::HostKey)??;
         let first = known.is_empty();
         if first && choice.is_none() {
-            return Err("hostKey");
+            return Err(crate::StorageError::HostKey);
         }
         let config = client::Config {
             // Small READ requests and window updates must not wait for a delayed TCP ACK.
@@ -842,27 +867,37 @@ impl SftpLogin {
         )
         .await
         .map_err(|e| {
-            if matches!(e, russh::Error::UnknownKey) { "hostKey" } else { "connection" }
+            if matches!(e, russh::Error::UnknownKey) {
+                crate::StorageError::HostKey
+            } else {
+                crate::StorageError::Connection
+            }
         })?;
         if first {
-            let key = self.pinned.get().ok_or("hostKey")?.clone();
+            let key = self.pinned.get().ok_or(crate::StorageError::HostKey)?.clone();
             tokio::task::spawn_blocking(move || auth::remember_key(&host, port, &key))
                 .await
-                .map_err(|_| "hostKey")??;
+                .map_err(|_| crate::StorageError::HostKey)??;
         }
         if agent {
             auth::agent(&mut handle, user).await?;
         } else if !handle
             .authenticate_password(user.to_owned(), password)
             .await
-            .map_err(|_| "connection")?
+            .map_err(|_| crate::StorageError::Connection)?
             .success()
         {
-            return Err("signIn");
+            return Err(crate::StorageError::SignIn);
         }
-        let channel = handle.channel_open_session().await.map_err(|_| "connection")?;
-        channel.request_subsystem(true, "sftp").await.map_err(|_| "connection")?;
-        let session = SftpSession::new(channel.into_stream()).await.map_err(|_| "connection")?;
+        let channel =
+            handle.channel_open_session().await.map_err(|_| crate::StorageError::Connection)?;
+        channel
+            .request_subsystem(true, "sftp")
+            .await
+            .map_err(|_| crate::StorageError::Connection)?;
+        let session = SftpSession::new(channel.into_stream())
+            .await
+            .map_err(|_| crate::StorageError::Connection)?;
 
         session.set_timeout(link.seconds(10)).await;
         Ok((handle, Arc::new(session)))

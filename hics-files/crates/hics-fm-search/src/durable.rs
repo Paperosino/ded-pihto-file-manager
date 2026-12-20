@@ -282,7 +282,7 @@ pub(super) fn obtain(
             &dir,
             rustix::fs::RenameFlags::NOREPLACE,
         )
-        .map_err(|error| format!("catalog publication failed: {error}"))?;
+        .map_err(crate::SearchError::Publish)?;
         (Index::create_in_dir(&dir, schema())?, params, 0)
     };
     index.tokenizers().register("name_ngram", NgramTokenizer::all_ngrams(1, 3)?);

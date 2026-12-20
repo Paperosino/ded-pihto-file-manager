@@ -30,9 +30,10 @@ impl<'a> Attempts<'a> {
     }
     pub(in crate::native) async fn wait(&mut self) -> Result<()> {
         if self.number >= backoff::INTERACTIVE {
-            return Err("transfer");
+            return Err(crate::StorageError::Transfer);
         }
-        let delay = backoff::delay(self.number, getrandom::u64().map_err(|_| "local")?);
+        let delay =
+            backoff::delay(self.number, getrandom::u64().map_err(|_| crate::StorageError::Local)?);
         self.number += 1;
         (self.report)(self.number);
         tokio::time::sleep(delay).await;
@@ -56,10 +57,14 @@ impl Cleanup {
     }
 }
 async fn remove(req: reqwest::RequestBuilder) -> Result<()> {
-    let reply = req.timeout(Duration::from_secs(8)).send().await.map_err(|_| "cleanup")?;
+    let reply = req
+        .timeout(Duration::from_secs(8))
+        .send()
+        .await
+        .map_err(|_| crate::StorageError::Cleanup)?;
     match reply.status().as_u16() {
         200 | 204 | 404 => Ok(()),
-        _ => Err("cleanup"),
+        _ => Err(crate::StorageError::Cleanup),
     }
 }
 impl Drop for Cleanup {
@@ -75,7 +80,7 @@ impl Drop for Cleanup {
 }
 fn transient(result: &Result<Response>) -> bool {
     match result {
-        Err("timeout" | "connection") => true,
+        Err(crate::StorageError::Timeout | crate::StorageError::Connection) => true,
         Ok(r) => matches!(r.status().as_u16(), 408 | 502 | 503 | 504),
         _ => false,
     }
@@ -98,24 +103,26 @@ async fn recover_put(
     use tokio::io::AsyncSeekExt;
     let mut reply =
         send(client.get(tmp.clone()).header("Accept-Encoding", "identity"), user, password).await?;
-    let tag = validator(&reply).ok_or("unconfirmed")?;
+    let tag = validator(&reply).ok_or(crate::StorageError::Unconfirmed)?;
     if reply.status().as_u16() != 200 {
-        return Err("unconfirmed");
+        return Err(crate::StorageError::Unconfirmed);
     }
-    src.rewind().await.map_err(|_| "local")?;
+    src.rewind().await.map_err(|_| crate::StorageError::Local)?;
     let mut left = size;
     let mut local = vec![0; CHUNK];
-    while let Some(data) = reply.chunk().await.map_err(|_| "connection")? {
-        left = left.checked_sub(data.len() as u64).ok_or("changed")?;
+    while let Some(data) = reply.chunk().await.map_err(|_| crate::StorageError::Connection)? {
+        left = left.checked_sub(data.len() as u64).ok_or(crate::StorageError::Changed)?;
         for part in data.chunks(CHUNK) {
-            src.read_exact(&mut local[..part.len()]).await.map_err(|_| "local")?;
+            src.read_exact(&mut local[..part.len()])
+                .await
+                .map_err(|_| crate::StorageError::Local)?;
             if &local[..part.len()] != part {
-                return Err("changed");
+                return Err(crate::StorageError::Changed);
             }
         }
     }
     if left != 0 {
-        return Err("changed");
+        return Err(crate::StorageError::Changed);
     }
     Ok(Some(tag))
 }
@@ -148,7 +155,7 @@ pub(super) async fn stage_file(
     retries: &mut Attempts<'_>,
 ) -> Result<Option<String>> {
     let size = stamp.2;
-    let base = tmp.join(".").map_err(|_| "invalid")?;
+    let base = tmp.join(".").map_err(|_| crate::StorageError::Invalid)?;
     let options = send(client.request(Method::OPTIONS, base.clone()), user, password).await?;
     let dav = options
         .headers()
@@ -165,7 +172,7 @@ pub(super) async fn stage_file(
                         .await
                         .map(|reply| validator(&reply));
                 },
-                Ok(_) | Err("missingFolder") => {},
+                Ok(_) | Err(crate::StorageError::MissingFolder) => {},
                 Err(e) => return Err(e),
             }
         }
@@ -174,9 +181,9 @@ pub(super) async fn stage_file(
         // Separate file cursor: an interrupted HTTP body can still have a read in flight.
         let reader = tokio::fs::File::open(format!("/proc/self/fd/{}", src.as_raw_fd()))
             .await
-            .map_err(|_| "local")?;
-        if identity(&reader.metadata().await.map_err(|_| "local")?) != stamp {
-            return Err("changed");
+            .map_err(|_| crate::StorageError::Local)?;
+        if identity(&reader.metadata().await.map_err(|_| crate::StorageError::Local)?) != stamp {
+            return Err(crate::StorageError::Changed);
         }
         let stream = body(reader.take(size), size, retries.link);
         let mut request = client.put(tmp.clone()).header("If-None-Match", "*");
@@ -209,14 +216,14 @@ async fn chunks(
     let (root, tmp) = paths;
     let size = stamp.2;
     if size.div_ceil(PART) > 10000 {
-        return Err("limit");
+        return Err(crate::StorageError::Limit);
     }
     let mut id = [0u8; 16];
-    getrandom::fill(&mut id).map_err(|_| "local")?;
+    getrandom::fill(&mut id).map_err(|_| crate::StorageError::Local)?;
     let session = target(root, &format!("hics-{:032x}", u128::from_le_bytes(id)))?;
     let request = |method: &'static [u8], url: Url| -> Result<reqwest::RequestBuilder> {
         Ok(client
-            .request(Method::from_bytes(method).map_err(|_| "invalid")?, url)
+            .request(Method::from_bytes(method).map_err(|_| crate::StorageError::Invalid)?, url)
             .header("Destination", tmp.as_str())
             .header("OC-Total-Length", size)
             .header("Overwrite", "F"))
@@ -230,16 +237,17 @@ async fn chunks(
         let mut left = size;
         for i in 1..=size.div_ceil(PART) {
             let len = left.min(PART);
-            let mut buf = vec![0; usize::try_from(len).map_err(|_| "limit")?];
-            src.read_exact(&mut buf).await.map_err(|_| "changed")?;
+            let mut buf = vec![0; usize::try_from(len).map_err(|_| crate::StorageError::Limit)?];
+            src.read_exact(&mut buf).await.map_err(|_| crate::StorageError::Changed)?;
             let part = target(&session, &format!("{i:05}"))?;
             let payload = request(b"PUT", part)?.body(buf);
             let mut replay = false;
             loop {
-                if identity(&src.metadata().await.map_err(|_| "local")?) != stamp {
-                    return Err("changed");
+                if identity(&src.metadata().await.map_err(|_| crate::StorageError::Local)?) != stamp
+                {
+                    return Err(crate::StorageError::Changed);
                 }
-                let mut put = payload.try_clone().ok_or("local")?;
+                let mut put = payload.try_clone().ok_or(crate::StorageError::Local)?;
                 if !replay {
                     put = put.header("If-None-Match", "*");
                 }
@@ -260,7 +268,7 @@ async fn chunks(
         }
         let reply = send(request(b"MOVE", target(&session, ".file")?)?, user, password).await?;
         if reply.status().as_u16() != 201 {
-            return Err("unconfirmed");
+            return Err(crate::StorageError::Unconfirmed);
         }
         Ok(reply)
     }

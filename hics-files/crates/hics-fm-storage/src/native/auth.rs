@@ -46,12 +46,12 @@ pub(super) fn ssh_preferences() -> russh::Preferred {
 #[cfg(feature = "native-sftp")]
 pub(super) async fn agent(handle: &mut client::Handle<KnownHost>, user: &str) -> Result<()> {
     use keys::agent::{AgentIdentity, client::AgentClient};
-    let socket = std::env::var_os("SSH_AUTH_SOCK").ok_or("agent")?;
+    let socket = std::env::var_os("SSH_AUTH_SOCK").ok_or(crate::StorageError::Agent)?;
     if !std::path::Path::new(&socket).is_absolute() {
-        return Err("agent");
+        return Err(crate::StorageError::Agent);
     }
-    let mut agent = AgentClient::connect_env().await.map_err(|_| "agent")?;
-    let identities = agent.request_identities().await.map_err(|_| "agent")?;
+    let mut agent = AgentClient::connect_env().await.map_err(|_| crate::StorageError::Agent)?;
+    let identities = agent.request_identities().await.map_err(|_| crate::StorageError::Agent)?;
     for identity in identities {
         let AgentIdentity::PublicKey { key, .. } = identity else { continue };
         let hash = match key.algorithm() {
@@ -62,13 +62,13 @@ pub(super) async fn agent(handle: &mut client::Handle<KnownHost>, user: &str) ->
         if handle
             .authenticate_publickey_with(user, key, hash, &mut agent)
             .await
-            .map_err(|_| "agent")?
+            .map_err(|_| crate::StorageError::Agent)?
             .success()
         {
             return Ok(());
         }
     }
-    Err("agent")
+    Err(crate::StorageError::Agent)
 }
 
 #[cfg(feature = "native-sftp")]
@@ -82,28 +82,30 @@ pub(super) fn known_keys(host: &str, port: u16) -> Result<Vec<keys::PublicKey>> 
         || host.contains([',', '|', '*', '?', '%', '#'])
         || host.chars().any(char::is_whitespace)
     {
-        return Err("invalid");
+        return Err(crate::StorageError::Invalid);
     }
     let local = app_hosts();
     if !local.is_absolute() {
-        return Err("hostKey");
+        return Err(crate::StorageError::HostKey);
     }
-    let home = std::path::PathBuf::from(std::env::var_os("HOME").ok_or("hostKey")?);
+    let home =
+        std::path::PathBuf::from(std::env::var_os("HOME").ok_or(crate::StorageError::HostKey)?);
     if !home.is_absolute() {
-        return Err("hostKey");
+        return Err(crate::StorageError::HostKey);
     }
     let mut known = Vec::new();
     for path in [local, home.join(".ssh/known_hosts")] {
-        if !path.try_exists().map_err(|_| "hostKey")? {
+        if !path.try_exists().map_err(|_| crate::StorageError::HostKey)? {
             continue;
         }
-        let metadata =
-            std::fs::File::open(&path).and_then(|f| f.metadata()).map_err(|_| "hostKey")?;
+        let metadata = std::fs::File::open(&path)
+            .and_then(|f| f.metadata())
+            .map_err(|_| crate::StorageError::HostKey)?;
         if !metadata.is_file() || metadata.len() > 16 * 1024 * 1024 {
-            return Err("hostKey");
+            return Err(crate::StorageError::HostKey);
         }
-        let matches =
-            keys::known_hosts::known_host_keys_path(host, port, path).map_err(|_| "hostKey")?;
+        let matches = keys::known_hosts::known_host_keys_path(host, port, path)
+            .map_err(|_| crate::StorageError::HostKey)?;
         if !matches.is_empty() {
             known.extend(matches.into_iter().map(|(_, k)| k));
             break;
@@ -117,19 +119,20 @@ pub(super) fn remember_key(host: &str, port: u16, key: &keys::PublicKey) -> Resu
     use std::io::Write;
     let path = app_hosts();
     if !path.is_absolute() {
-        return Err("hostKey");
+        return Err(crate::StorageError::HostKey);
     }
-    let directory = path.parent().ok_or("hostKey")?;
-    std::fs::create_dir_all(directory).map_err(|_| "hostKey")?;
-    let dir = std::fs::File::open(directory).map_err(|_| "hostKey")?;
+    let directory = path.parent().ok_or(crate::StorageError::HostKey)?;
+    std::fs::create_dir_all(directory).map_err(|_| crate::StorageError::HostKey)?;
+    let dir = std::fs::File::open(directory).map_err(|_| crate::StorageError::HostKey)?;
     rustix::fs::flock(&dir, rustix::fs::FlockOperation::NonBlockingLockExclusive)
-        .map_err(|_| "hostKey")?;
+        .map_err(|_| crate::StorageError::HostKey)?;
     let trusted = known_keys(host, port)?;
     if !trusted.is_empty() {
-        return if trusted.contains(key) { Ok(()) } else { Err("hostKey") };
+        return if trusted.contains(key) { Ok(()) } else { Err(crate::StorageError::HostKey) };
     }
     let endpoint = if port == 22 { host.to_owned() } else { format!("[{host}]:{port}") };
-    let line = format!("{endpoint} {}\n", key.to_openssh().map_err(|_| "hostKey")?);
+    let line =
+        format!("{endpoint} {}\n", key.to_openssh().map_err(|_| crate::StorageError::HostKey)?);
     // Publish without replacing an existing file: try an exclusive creation
     // first and otherwise append to the already trusted file. A concurrent
     // creator either wins the O_EXCL race or its key is refused by known_keys.
@@ -152,13 +155,13 @@ pub(super) fn remember_key(host: &str, port: u16, key: &keys::PublicKey) -> Resu
                         as i32,
                 )
                 .open(&path)
-                .map_err(|_| "hostKey")?
+                .map_err(|_| crate::StorageError::HostKey)?
         },
-        Err(_) => return Err("hostKey"),
+        Err(_) => return Err(crate::StorageError::HostKey),
     };
-    file.write_all(line.as_bytes()).map_err(|_| "hostKey")?;
-    file.sync_all().map_err(|_| "hostKey")?;
-    dir.sync_all().map_err(|_| "hostKey")
+    file.write_all(line.as_bytes()).map_err(|_| crate::StorageError::HostKey)?;
+    file.sync_all().map_err(|_| crate::StorageError::HostKey)?;
+    dir.sync_all().map_err(|_| crate::StorageError::HostKey)
 }
 
 struct Cancel(gio::Cancellable);
@@ -184,7 +187,7 @@ pub(super) async fn vault(
         || user.contains(':')
         || user.chars().any(char::is_control)
     {
-        return Err("signIn");
+        return Err(crate::StorageError::SignIn);
     }
     let endpoint = url.as_str().to_string();
     let user = user.to_owned();
@@ -202,7 +205,7 @@ pub(super) async fn vault(
         let attrs = HashMap::from([("endpoint", endpoint.as_str()), ("login", user.as_str())]);
         let stored = match op {
             Operation::Load => libsecret::password_lookup_sync(Some(&schema), attrs, Some(&cancel))
-                .map_err(|_| "vault")?
+                .map_err(|_| crate::StorageError::Vault)?
                 .map(|s| Zeroizing::new(s.to_string())),
             Operation::Save(secret) => {
                 libsecret::password_store_sync(
@@ -213,19 +216,19 @@ pub(super) async fn vault(
                     secret.as_str(),
                     Some(&cancel),
                 )
-                .map_err(|_| "vault")?;
+                .map_err(|_| crate::StorageError::Vault)?;
                 None
             },
             Operation::Forget => {
                 libsecret::password_clear_sync(Some(&schema), attrs, Some(&cancel))
-                    .map_err(|_| "vault")?;
+                    .map_err(|_| crate::StorageError::Vault)?;
                 None
             },
         };
         Ok(stored)
     })
     .await
-    .map_err(|_| "vault")?
+    .map_err(|_| crate::StorageError::Vault)?
 }
 
 /// Remove only the explicitly selected account's password for this endpoint.

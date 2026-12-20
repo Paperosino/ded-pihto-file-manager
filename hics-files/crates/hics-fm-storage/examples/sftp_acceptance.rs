@@ -541,7 +541,10 @@ async fn exercise() -> TestResult {
     }
     let login =
         |pass: &str| Browser::connect(&url, "fixture".into(), Zeroizing::new(pass.to_string()));
-    assert_eq!(login("local-fixture").await.err(), Some("hostKey"));
+    assert_eq!(
+        login("local-fixture").await.err().map(hics_fm_storage::StorageError::code),
+        Some("hostKey")
+    );
     use hics_fm_storage::native::CertificateChoice;
     let challenge = CertificateChoice::default();
     let confirm = |choice| {
@@ -554,10 +557,16 @@ async fn exercise() -> TestResult {
             choice,
         )
     };
-    assert_eq!(confirm(challenge.clone()).await.err(), Some("hostKey"));
+    assert_eq!(
+        confirm(challenge.clone()).await.err().map(hics_fm_storage::StorageError::code),
+        Some("hostKey")
+    );
     assert_eq!(challenge.fingerprint(), Some(digest.as_str()));
     assert_eq!(
-        confirm(CertificateChoice::new("SHA256:wrong".into(), false)).await.err(),
+        confirm(CertificateChoice::new("SHA256:wrong".into(), false))
+            .await
+            .err()
+            .map(hics_fm_storage::StorageError::code),
         Some("hostKey")
     );
     assert_eq!(PASSWORDS.load(SeqCst), 0);
@@ -574,9 +583,12 @@ async fn exercise() -> TestResult {
     std::fs::remove_file(local)?;
     println!("PASS: first key, mismatch refusal, saved key, statvfs and unsupported fallback");
     write_key(&other)?;
-    assert_eq!(login("local-fixture").await.err(), Some("hostKey"));
+    assert_eq!(
+        login("local-fixture").await.err().map(hics_fm_storage::StorageError::code),
+        Some("hostKey")
+    );
     write_key(&key)?;
-    assert_eq!(login("wrong").await.err(), Some("signIn"));
+    assert_eq!(login("wrong").await.err().map(hics_fm_storage::StorageError::code), Some("signIn"));
     if std::env::var_os("HICS_SFTP_FREEZE").is_some() {
         MODE.store(15, SeqCst);
         let (mut browser, _) = login("local-fixture").await?;
@@ -599,10 +611,17 @@ async fn exercise() -> TestResult {
         MODE.store(mode, SeqCst);
         let (mut browser, view) = login("local-fixture").await?;
         assert_eq!(view["items"][0]["label"], "read me.txt");
-        assert_eq!(browser.create("rename", 0, "", "target.txt", None).await.err(), Some("exists"));
+        assert_eq!(
+            browser
+                .create("rename", 0, "", "target.txt", None)
+                .await
+                .err()
+                .map(hics_fm_storage::StorageError::code),
+            Some("exists")
+        );
         let result = browser.create("renameReplace", 0, "", "target.txt", None).await;
         if mode == 83 {
-            assert_eq!(result.err(), Some("sftpRecovery"));
+            assert_eq!(result.err().map(hics_fm_storage::StorageError::code), Some("sftpRecovery"));
             continue;
         }
         let listing = result?;
@@ -628,7 +647,7 @@ async fn exercise() -> TestResult {
         Zeroizing::new("local-fixture".to_owned()),
     ))
     .await;
-    assert_eq!(result.err(), Some("missingFolder"));
+    assert_eq!(result.err().map(hics_fm_storage::StorageError::code), Some("missingFolder"));
     assert!(matches!(cause, Some(hics_fm_vfs::VfsError::Protocol { scheme: "SFTP", reason: 2 })));
     println!("PASS: SSH_FX_NO_SUCH_FILE retained as SFTP 2");
     MODE.store(93, SeqCst);
@@ -685,21 +704,36 @@ async fn exercise() -> TestResult {
         birth: None,
     };
     assert_eq!(
-        browser.create("upload", -1, &source, "unexpected", Some(replaced)).await.err(),
+        browser
+            .create("upload", -1, &source, "unexpected", Some(replaced))
+            .await
+            .err()
+            .map(hics_fm_storage::StorageError::code),
         Some("changed")
     );
     assert_eq!(
-        browser.create("upload", -1, &source, "../outside", None).await.err(),
+        browser
+            .create("upload", -1, &source, "../outside", None)
+            .await
+            .err()
+            .map(hics_fm_storage::StorageError::code),
         Some("invalidName")
     );
     browser.create("upload", -1, &source, "upload.bin", None).await?;
     browser.create("copy", 1, "", "z-copy", None).await?;
     assert_eq!(
-        browser.create("upload", -1, &source, "upload.bin", None).await.err(),
+        browser
+            .create("upload", -1, &source, "upload.bin", None)
+            .await
+            .err()
+            .map(hics_fm_storage::StorageError::code),
         Some("exists")
     );
     browser.download(2, &folder).await?;
-    assert_eq!(browser.download(2, &folder).await.err(), Some("exists"));
+    assert_eq!(
+        browser.download(2, &folder).await.err().map(hics_fm_storage::StorageError::code),
+        Some("exists")
+    );
     assert!(std::fs::read(dest.join("z-copy"))? == bytes);
     assert_eq!(
         browser.create("folder", -1, "", "new folder", None).await?["items"][0]["folder"],
@@ -708,7 +742,7 @@ async fn exercise() -> TestResult {
     drop(browser);
     let use_agent =
         || Browser::login(&url, "agent-fixture".into(), Zeroizing::new(String::new()), true, false);
-    assert_eq!(use_agent().await.err(), Some("agent"));
+    assert_eq!(use_agent().await.err().map(hics_fm_storage::StorageError::code), Some("agent"));
     agent.add_identity(&identity, &[]).await?;
     let (_, listing) = use_agent().await?;
     assert_eq!(listing["items"][0]["label"], "read me.txt");
@@ -728,12 +762,18 @@ async fn exercise() -> TestResult {
     assert!(REFUSED.load(SeqCst) > 0);
     assert_eq!(RESUMED_AT.load(SeqCst), payload().len() / 2);
     assert_eq!(Sha256::digest(std::fs::read(&path)?), Sha256::digest(payload()));
-    assert_eq!(recovered.download(0, &folder).await.err(), Some("exists"));
+    assert_eq!(
+        recovered.download(0, &folder).await.err().map(hics_fm_storage::StorageError::code),
+        Some("exists")
+    );
     std::fs::remove_file(&path)?;
     MODE.store(3, SeqCst);
     drop(recovered);
     let (mut changed, _) = login("local-fixture").await?;
-    assert_eq!(changed.download(0, &folder).await.err(), Some("changed"));
+    assert_eq!(
+        changed.download(0, &folder).await.err().map(hics_fm_storage::StorageError::code),
+        Some("changed")
+    );
     hics_fm_test_fs::assert_absent!(path);
     println!(
         "PASS: 50% offset, five-second SFTP outage, {} refused connections, SHA-256, changed prefix refused",
@@ -769,13 +809,21 @@ async fn exercise() -> TestResult {
     assert_eq!(Sha256::digest(std::fs::read(dest.join("restored.bin"))?), Sha256::digest(&bytes));
     MODE.store(13, SeqCst);
     assert_eq!(
-        uploader.create("upload", -1, &source, "changed.bin", None).await.err(),
+        uploader
+            .create("upload", -1, &source, "changed.bin", None)
+            .await
+            .err()
+            .map(hics_fm_storage::StorageError::code),
         Some("changed")
     );
     assert_eq!(REMOVED.load(SeqCst), 0);
     MODE.store(15, SeqCst);
     assert_eq!(
-        uploader.create("upload", -1, &source, "denied.bin", None).await.err(),
+        uploader
+            .create("upload", -1, &source, "denied.bin", None)
+            .await
+            .err()
+            .map(hics_fm_storage::StorageError::code),
         Some("transfer")
     );
     assert_eq!(REMOVED.load(SeqCst), 1);
@@ -795,11 +843,18 @@ async fn exercise() -> TestResult {
     let (mut recheck, _) = use_agent().await?;
     rotate.store(true, SeqCst);
     let before = PASSWORDS.load(SeqCst);
-    assert_eq!(login("local-fixture").await.err(), Some("hostKey"));
+    assert_eq!(
+        login("local-fixture").await.err().map(hics_fm_storage::StorageError::code),
+        Some("hostKey")
+    );
     assert_eq!(PASSWORDS.load(SeqCst), before);
     attempts = 0;
     assert_eq!(
-        recheck.download_reporting(0, &folder, || attempts += 1).await.err(),
+        recheck
+            .download_reporting(0, &folder, || attempts += 1)
+            .await
+            .err()
+            .map(hics_fm_storage::StorageError::code),
         Some("hostKey")
     );
     assert_eq!(attempts, 1);
@@ -897,7 +952,10 @@ async fn bridge_case(url: &str) -> TestResult {
         return Ok(());
     }
     if mode == "missing" {
-        assert_eq!(one.export_read_only(0).await, Err("bridgeUnavailable"));
+        assert_eq!(
+            one.export_read_only(0).await.map_err(hics_fm_storage::StorageError::code),
+            Err("bridgeUnavailable")
+        );
         assert_eq!(one.select(0).await?["preview"], "local preview");
         return Ok(());
     }

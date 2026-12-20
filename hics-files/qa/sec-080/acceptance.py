@@ -520,7 +520,7 @@ def libsecret_problems(auth: str, cargo_raw: str) -> list[str]:
             (
                 'if user.is_empty() || user.len() > 512 || user.contains(\':\') || '
                 'user.chars().any(char::is_control)',
-                'return Err("signIn");',
+                'return Err(crate::StorageError::SignIn);',
                 'let endpoint = url.as_str().to_string();',
                 'tokio::task::spawn_blocking(move || {',
                 '"org.hics.Files.Remote"',
@@ -556,7 +556,7 @@ def libsecret_problems(auth: str, cargo_raw: str) -> list[str]:
                 ("save", vault[save_at:forget_at]),
                 ("forget", vault[forget_at:]),
             ):
-                if '.map_err(|_| "vault")?' not in arm:
+                if '.map_err(|_| crate::StorageError::Vault)?' not in arm:
                     problems.append(
                         f"vault {label} arm does not propagate libsecret errors as 'vault'"
                     )
@@ -592,10 +592,10 @@ def native_login_problems(native: str, storage_qt: str) -> list[str]:
             login,
             (
                 'if agent && (url.scheme() != "sftp" || remember || !password.is_empty()) '
-                '{ return Err("invalid"); }',
+                '{ return Err(crate::StorageError::Invalid); }',
                 'let store = remember && !password.is_empty();',
                 'if remember && password.is_empty() { password = auth::vault(&url, &user, '
-                'auth::Operation::Load).await?.ok_or("notSaved")?; }',
+                'auth::Operation::Load) .await? .ok_or(crate::StorageError::NotSaved)?; }',
                 'let save = store.then(|| (url.clone(), user.clone(), password.clone()));',
                 'let mut view = browser.list(url.clone()).await?;',
                 'if let Some((url, user, password)) = save {',
@@ -747,7 +747,7 @@ def config_secret_problems(places_storage: str, places_storage_raw: str,
         problems.extend("Store::save missing " + item for item in missing(
             save,
             (
-                'let data = toml::to_string(book).map_err(|_| "profile")?;',
+                'let data = toml::to_string(book).map_err(|_| crate::StorageError::Profile)?;',
                 'atomic(&self.dir.join("connections.toml"), data.as_bytes())',
             ),
         ))
@@ -764,7 +764,7 @@ def config_secret_problems(places_storage: str, places_storage_raw: str,
                   '"place storage serialized the forbidden credential sentinel"',
                   '?.mode() & 0o777, 0o600',
                   'assert_eq!(offline["offline"]["items"][0]["label"], "Notes");',
-                  'assert_eq!(store.action("upload", &id), Err("invalid"));',
+                  'assert_eq!(store.action("upload", &id), Err(crate::StorageError::Invalid));',
               ), problems)
 
     prompt = squash(mount_prompt)

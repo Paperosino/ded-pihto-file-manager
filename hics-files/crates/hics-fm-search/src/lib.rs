@@ -46,7 +46,9 @@ use tantivy::{
     schema::{IndexRecordOption, STORED, Schema, TextFieldIndexing, TextOptions, Value},
     tokenizer::NgramTokenizer,
 };
-type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
+mod error;
+pub use error::SearchError;
+type Result<T> = std::result::Result<T, SearchError>;
 const MAX_ROWS: usize = hics_fm_core::DEFAULT_LIMIT;
 const MAX_DOCS: usize = 2_000_000;
 const VERSION: u64 = 9; // Indexed device/inode identity for both catalogs.

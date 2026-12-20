@@ -16,3 +16,6 @@ without a deprecation cycle.
 ## Unreleased
 
 - Added the release deprecation checklist and policy documentation.
+- Before the first release, library callers of search, storage and the disk
+  fixture helper now receive SearchError, StorageError and FixtureError.
+  See [Rust migration notes](docs/implementation/TYPED_ERRORS.md).

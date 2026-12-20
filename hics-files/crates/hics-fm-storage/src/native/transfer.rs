@@ -28,18 +28,19 @@ const CHUNK: usize = 32768;
 
 pub(super) fn local_path(uri: &str) -> Result<PathBuf> {
     use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
-    let value = hics_fm_core::Uri::parse(uri).map_err(|_| "invalid")?;
+    let value = hics_fm_core::Uri::parse(uri).map_err(|_| crate::StorageError::Invalid)?;
     Ok(PathBuf::from(OsStr::from_bytes(value.local_bytes())))
 }
 fn pin(path: &Path, dir: bool) -> Result<File> {
     let flags = OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::RDONLY;
     let flags = if dir { flags | OFlags::DIRECTORY } else { flags };
     let file = File::from(
-        openat2(CWD, path, flags, Mode::empty(), ResolveFlags::NO_SYMLINKS).map_err(|_| "local")?,
+        openat2(CWD, path, flags, Mode::empty(), ResolveFlags::NO_SYMLINKS)
+            .map_err(|_| crate::StorageError::Local)?,
     );
-    let m = file.metadata().map_err(|_| "local")?;
+    let m = file.metadata().map_err(|_| crate::StorageError::Local)?;
     if !dir && !m.is_file() {
-        return Err("local");
+        return Err(crate::StorageError::Local);
     }
     Ok(file)
 }
@@ -51,7 +52,7 @@ use destination::target;
 
 fn stage(base: &Url) -> Result<Url> {
     let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes).map_err(|_| "local")?;
+    getrandom::fill(&mut bytes).map_err(|_| crate::StorageError::Local)?;
     let nonce = u128::from_le_bytes(bytes);
     // Nextcloud exposes virtual .part paths even before creation.
     let suffix = if base.scheme() == "https" { "upload" } else { "part" };
@@ -65,22 +66,22 @@ pub async fn pump(
     let mut buf = vec![0; CHUNK];
     let mut sum = 0;
     loop {
-        let len = reader.read(&mut buf).await.map_err(|_| "connection")?;
+        let len = reader.read(&mut buf).await.map_err(|_| crate::StorageError::Connection)?;
         if len == 0 {
             break;
         }
-        writer.write_all(&buf[..len]).await.map_err(|_| "transfer")?;
+        writer.write_all(&buf[..len]).await.map_err(|_| crate::StorageError::Transfer)?;
         sum += len as u64;
     }
-    writer.flush().await.map_err(|_| "transfer")?;
+    writer.flush().await.map_err(|_| crate::StorageError::Transfer)?;
     Ok(sum)
 }
 
 fn publish(parent: &File, expected: &Path, file: &File, name: &str) -> Result<()> {
-    let a = parent.metadata().map_err(|_| "local")?;
-    let b = pin(expected, true)?.metadata().map_err(|_| "local")?;
+    let a = parent.metadata().map_err(|_| crate::StorageError::Local)?;
+    let b = pin(expected, true)?.metadata().map_err(|_| crate::StorageError::Local)?;
     if (a.dev(), a.ino()) != (b.dev(), b.ino()) {
-        return Err("changed");
+        return Err(crate::StorageError::Changed);
     }
     linkat(
         CWD,
@@ -89,8 +90,14 @@ fn publish(parent: &File, expected: &Path, file: &File, name: &str) -> Result<()
         name,
         AtFlags::SYMLINK_FOLLOW,
     )
-    .map_err(|e| if e == rustix::io::Errno::EXIST { "exists" } else { "local" })?;
-    parent.sync_all().map_err(|_| "unconfirmed")
+    .map_err(|e| {
+        if e == rustix::io::Errno::EXIST {
+            crate::StorageError::Exists
+        } else {
+            crate::StorageError::Local
+        }
+    })?;
+    parent.sync_all().map_err(|_| crate::StorageError::Unconfirmed)
 }
 
 impl Browser {
@@ -119,9 +126,9 @@ impl Browser {
     ) -> Result<()> {
         let row = self
             .entries
-            .get(usize::try_from(index).map_err(|_| "invalid")?)
+            .get(usize::try_from(index).map_err(|_| crate::StorageError::Invalid)?)
             .filter(|r| !r.directory)
-            .ok_or("changed")?;
+            .ok_or(crate::StorageError::Changed)?;
         let path = local_path(folder)?;
         let (parent, stage) = tokio::task::spawn_blocking(move || {
             let parent = pin(&path, true)?;
@@ -131,11 +138,11 @@ impl Browser {
                 OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC,
                 Mode::RUSR | Mode::WUSR,
             )
-            .map_err(|_| "local")?;
-            Ok::<_, &'static str>((parent, File::from(stage)))
+            .map_err(|_| crate::StorageError::Local)?;
+            Ok::<_, crate::StorageError>((parent, File::from(stage)))
         })
         .await
-        .map_err(|_| "local")??;
+        .map_err(|_| crate::StorageError::Local)??;
         let mut out = tokio::fs::File::from_std(stage);
         match &mut self.transport {
             Transport::Camera(session) => session.download(index, &mut out, &mut report).await?,
@@ -156,34 +163,36 @@ impl Browser {
                 recovery::download(connection, session, login, row, &mut retry, &mut out).await?;
             },
         }
-        out.flush().await.map_err(|_| "local")?;
-        out.sync_all().await.map_err(|_| "local")?;
+        out.flush().await.map_err(|_| crate::StorageError::Local)?;
+        out.sync_all().await.map_err(|_| crate::StorageError::Local)?;
         let file = out.into_std().await;
         let name = row.label.clone();
         let path = local_path(folder)?;
         tokio::task::spawn_blocking(move || publish(&parent, &path, &file, &name))
             .await
-            .map_err(|_| "unconfirmed")?
+            .map_err(|_| crate::StorageError::Unconfirmed)?
     }
 
     fn file_entry(&self, index: i32) -> Result<&Entry> {
         self.entries
-            .get(usize::try_from(index).map_err(|_| "invalid")?)
+            .get(usize::try_from(index).map_err(|_| crate::StorageError::Invalid)?)
             .filter(|row| !row.directory)
-            .ok_or("changed")
+            .ok_or(crate::StorageError::Changed)
     }
 
     /// Capture the selected SMB file version before showing a confirmation.
     pub async fn prepare_smb_change(&mut self, action: &str, index: i32, name: &str) -> Result<()> {
         self.smb_pending = None;
-        let Transport::Smb { user, password } = &self.transport else { return Err("invalid") };
+        let Transport::Smb { user, password } = &self.transport else {
+            return Err(crate::StorageError::Invalid);
+        };
         let row = self.file_entry(index)?;
         if row.label != name || !matches!(action, "replace" | "delete") {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
         let mut data = Vec::new();
         smb::run(&row.url, user, password, "inspect", &mut data).await?;
-        let version = serde_json::from_slice(&data).map_err(|_| "changed")?;
+        let version = serde_json::from_slice(&data).map_err(|_| crate::StorageError::Changed)?;
         self.smb_pending = Some((row.url.clone(), action.to_owned(), version));
         Ok(())
     }
@@ -200,9 +209,9 @@ impl Browser {
         let pending = self.smb_pending.take();
         let row = self.file_entry(index)?;
         if let Transport::Smb { user, password } = &self.transport {
-            let (url, confirmed, version) = pending.ok_or("changed")?;
+            let (url, confirmed, version) = pending.ok_or(crate::StorageError::Changed)?;
             if row.label != name || row.url != url || confirmed != action {
-                return Err("changed");
+                return Err(crate::StorageError::Changed);
             }
             let mut sink = tokio::io::sink();
             if action == "delete" {
@@ -228,12 +237,12 @@ impl Browser {
             .await;
         }
         let Transport::Dav { client, user, password } = &self.transport else {
-            return Err("invalid");
+            return Err(crate::StorageError::Invalid);
         };
         if row.label != name {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
-        let tag = row.change_tag().ok_or("changed")?;
+        let tag = row.change_tag().ok_or(crate::StorageError::Changed)?;
         let request = match action {
             "delete" => client.delete(row.url.clone()),
             "replace" => {
@@ -248,23 +257,24 @@ impl Browser {
                     tempfile::tempfile_in(root)
                 })
                 .await
-                .map_err(|_| "local")?
-                .map_err(|_| "local")?;
+                .map_err(|_| crate::StorageError::Local)?
+                .map_err(|_| crate::StorageError::Local)?;
                 let mut snapshot = tokio::fs::File::from_std(snapshot);
                 use tokio::io::AsyncSeekExt;
                 if pump((&mut src).take(stamp.2), &mut snapshot).await? != stamp.2
-                    || identity(&src.metadata().await.map_err(|_| "local")?) != stamp
+                    || identity(&src.metadata().await.map_err(|_| crate::StorageError::Local)?)
+                        != stamp
                 {
-                    return Err("changed");
+                    return Err(crate::StorageError::Changed);
                 }
-                snapshot.rewind().await.map_err(|_| "local")?;
+                snapshot.rewind().await.map_err(|_| crate::StorageError::Local)?;
                 client.put(row.url.clone()).header("Content-Length", stamp.2).body(upload::body(
                     snapshot,
                     stamp.2,
                     self.ranges.link(),
                 ))
             },
-            _ => return Err("invalid"),
+            _ => return Err(crate::StorageError::Invalid),
         };
         let lease = if action == "replace" {
             locking::acquire(client, &row.url, user, password, tag, &self.host_lease).await?
@@ -275,14 +285,16 @@ impl Browser {
         let result = send(request.header("If-Match", tag), user, password).await;
         let released = if let Some(l) = lease { l.release().await } else { Ok(()) };
         let response = result.map_err(|e| match e {
-            "signIn" | "locked" | "noSpace" => e,
-            "missingFolder" => "changed",
-            _ => "unconfirmed",
+            crate::StorageError::SignIn
+            | crate::StorageError::Locked
+            | crate::StorageError::NoSpace => e,
+            crate::StorageError::MissingFolder => crate::StorageError::Changed,
+            _ => crate::StorageError::Unconfirmed,
         })?;
         match response.status().as_u16() {
             200 | 204 => released,
-            412 => Err(crate::protocol::status("HTTP", 412, "changed")),
-            _ => Err("unconfirmed"),
+            412 => Err(crate::protocol::status("HTTP", 412, crate::StorageError::Changed)),
+            _ => Err(crate::StorageError::Unconfirmed),
         }
     }
 
@@ -310,13 +322,13 @@ impl Browser {
         mut report: impl FnMut(usize) + Send,
     ) -> Result<Value> {
         self.ensure_live().await?;
-        let base = self.stack.last().ok_or("changed")?.clone();
+        let base = self.stack.last().ok_or(crate::StorageError::Changed)?.clone();
         if let Transport::S3(store) = &self.transport {
             if !matches!(action, "rename" | "upload") || self.profile.1.is_empty() {
-                return Err("unsupported");
+                return Err(crate::StorageError::Unsupported);
             }
             if self.entries.iter().any(|r| r.label == name) {
-                return Err("exists");
+                return Err(crate::StorageError::Exists);
             }
             let dest = target(&base, name)?;
             if action == "upload" {
@@ -331,7 +343,7 @@ impl Browser {
             return self.reload(base).await;
         }
         if matches!(self.transport, Transport::Camera(_)) {
-            return Err("unsupported");
+            return Err(crate::StorageError::Unsupported);
         }
         let dest = target(&base, name)?;
         #[cfg(feature = "native-sftp")]
@@ -340,10 +352,13 @@ impl Browser {
         {
             let backup =
                 rename_sftp::rename(self, index, &dest, name, action == "renameReplace").await?;
-            let mut listing = self
-                .reload(base)
-                .await
-                .map_err(|_| if backup.is_some() { "sftpRecovery" } else { "unconfirmed" })?;
+            let mut listing = self.reload(base).await.map_err(|_| {
+                if backup.is_some() {
+                    crate::StorageError::SftpRecovery
+                } else {
+                    crate::StorageError::Unconfirmed
+                }
+            })?;
             if let Some(label) = backup {
                 listing["backup"] = json!(label);
             }
@@ -357,7 +372,7 @@ impl Browser {
                 if (action == "delete" && present.is_some())
                     || (action == "replace" && present.is_none_or(|e| e.directory))
                 {
-                    return Err("unconfirmed");
+                    return Err(crate::StorageError::Unconfirmed);
                 }
             }
             return Ok(listing);
@@ -370,34 +385,35 @@ impl Browser {
             .iter()
             .any(|e| e.label == name || (insensitive && e.label.to_lowercase() == folded))
         {
-            return Err("exists");
+            return Err(crate::StorageError::Exists);
         }
         match action {
-            "folder" => match &self.transport {
-                Transport::Smb { user, password } => {
-                    smb::run(&dest, user, password, "folder", &mut tokio::io::sink()).await?
-                },
-                Transport::Camera(_) | Transport::S3(_) | Transport::Ftp(_) => {
-                    return Err("unsupported");
-                },
-                Transport::Dav { client, user, password } => {
-                    let method = reqwest::Method::from_bytes(b"MKCOL").map_err(|_| "invalid")?;
-                    created(
-                        send(
-                            client.request(method, dest).header("If-None-Match", "*"),
-                            user,
-                            password,
-                        )
-                        .await?,
-                    )?;
-                },
-                #[cfg(feature = "native-sftp")]
-                Transport::Sftp { session, .. } => {
-                    session
+            "folder" => {
+                match &self.transport {
+                    Transport::Smb { user, password } => {
+                        smb::run(&dest, user, password, "folder", &mut tokio::io::sink()).await?
+                    },
+                    Transport::Camera(_) | Transport::S3(_) | Transport::Ftp(_) => {
+                        return Err(crate::StorageError::Unsupported);
+                    },
+                    Transport::Dav { client, user, password } => {
+                        let method = reqwest::Method::from_bytes(b"MKCOL")
+                            .map_err(|_| crate::StorageError::Invalid)?;
+                        created(
+                            send(
+                                client.request(method, dest).header("If-None-Match", "*"),
+                                user,
+                                password,
+                            )
+                            .await?,
+                        )?;
+                    },
+                    #[cfg(feature = "native-sftp")]
+                    Transport::Sftp { session, .. } => session
                         .create_dir(decode(dest.path())?)
                         .await
-                        .map_err(|e| crate::protocol::sftp(e, "transfer"))?
-                },
+                        .map_err(|e| crate::protocol::sftp(e, crate::StorageError::Transfer))?,
+                }
             },
             "upload" => {
                 let (mut src, before) = open_source(source, expected).await?;
@@ -405,32 +421,39 @@ impl Browser {
                     smb::upload(&dest, user, password, &mut src, before).await?;
                     let value = self.reload(base).await?;
                     if !self.entries.iter().any(|e| !e.directory && e.label == name) {
-                        return Err("unconfirmed");
+                        return Err(crate::StorageError::Unconfirmed);
                     }
                     return Ok(value);
                 }
                 if let Transport::Ftp(login) = &self.transport {
                     // STOR has no exclusive-create or compare-and-swap primitive.
                     let mut id = [0; 16];
-                    getrandom::fill(&mut id).map_err(|_| "local")?;
+                    getrandom::fill(&mut id).map_err(|_| crate::StorageError::Local)?;
                     let saved = format!("{:032x}-{name}", u128::from_le_bytes(id));
                     if saved.len() > 255 {
-                        return Err("invalid");
+                        return Err(crate::StorageError::Invalid);
                     }
                     login
                         .store(
                             &base,
                             &saved,
-                            src.try_clone().await.map_err(|_| "local")?.into_std().await,
+                            src.try_clone()
+                                .await
+                                .map_err(|_| crate::StorageError::Local)?
+                                .into_std()
+                                .await,
                             before.2,
                         )
                         .await?;
-                    if identity(&src.metadata().await.map_err(|_| "ftpInterrupted")?) != before {
-                        return Err("ftpInterrupted");
+                    if identity(
+                        &src.metadata().await.map_err(|_| crate::StorageError::FtpInterrupted)?,
+                    ) != before
+                    {
+                        return Err(crate::StorageError::FtpInterrupted);
                     }
                     let value = self.reload(base).await?;
                     if !self.entries.iter().any(|e| !e.directory && e.label == saved) {
-                        return Err("unconfirmed");
+                        return Err(crate::StorageError::Unconfirmed);
                     }
                     return Ok(value);
                 }
@@ -444,7 +467,7 @@ impl Browser {
                     | Transport::S3(_)
                     | Transport::Ftp(_)
                     | Transport::Smb { .. } => {
-                        return Err("unsupported");
+                        return Err(crate::StorageError::Unsupported);
                     },
                     Transport::Dav { client, user, password } => {
                         tag = upload::stage_file(
@@ -483,7 +506,7 @@ impl Browser {
                     Ok(stat) if identity(&stat) == before => {
                         self.finalize(&tmp, &dest, tag.as_deref()).await
                     },
-                    _ => Err("changed"),
+                    _ => Err(crate::StorageError::Changed),
                 };
                 if let Some(guard) = cleanup {
                     guard.finish(result).await?;
@@ -498,12 +521,13 @@ impl Browser {
                     | Transport::S3(_)
                     | Transport::Ftp(_)
                     | Transport::Smb { .. } => {
-                        return Err("unsupported");
+                        return Err(crate::StorageError::Unsupported);
                     },
                     Transport::Dav { client, user, password } => {
                         let request = client
                             .request(
-                                reqwest::Method::from_bytes(b"COPY").map_err(|_| "invalid")?,
+                                reqwest::Method::from_bytes(b"COPY")
+                                    .map_err(|_| crate::StorageError::Invalid)?,
                                 row.url.clone(),
                             )
                             .header("Destination", dest.as_str())
@@ -514,27 +538,35 @@ impl Browser {
                     },
                     #[cfg(feature = "native-sftp")]
                     Transport::Sftp { session, .. } => {
-                        let mut file = session
-                            .open(decode(row.url.path())?)
-                            .await
-                            .map_err(|e| crate::protocol::sftp(e, "connection"))?;
-                        let before = file.metadata().await.map_err(|_| "connection")?;
+                        let mut file =
+                            session.open(decode(row.url.path())?).await.map_err(|e| {
+                                crate::protocol::sftp(e, crate::StorageError::Connection)
+                            })?;
+                        let before =
+                            file.metadata().await.map_err(|_| crate::StorageError::Connection)?;
                         let tmp = stage(&base)?;
-                        write_sftp(session, &tmp, &mut file, before.size.ok_or("changed")?).await?;
-                        let after = file.metadata().await.map_err(|_| "transfer")?;
+                        write_sftp(
+                            session,
+                            &tmp,
+                            &mut file,
+                            before.size.ok_or(crate::StorageError::Changed)?,
+                        )
+                        .await?;
+                        let after =
+                            file.metadata().await.map_err(|_| crate::StorageError::Transfer)?;
                         if before.size != after.size || before.mtime != after.mtime {
-                            return Err("transfer");
+                            return Err(crate::StorageError::Transfer);
                         }
                         self.finalize(&tmp, &dest, None).await?;
                     },
                 }
             },
-            _ => return Err("invalid"),
+            _ => return Err(crate::StorageError::Invalid),
         }
         self.reload(base).await
     }
     async fn reload(&mut self, base: Url) -> Result<Value> {
-        let mut value = self.list(base).await.map_err(|_| "unconfirmed")?;
+        let mut value = self.list(base).await.map_err(|_| crate::StorageError::Unconfirmed)?;
         self.stack.pop();
         value["back"] = json!(self.stack.len() > 1);
         Ok(value)
@@ -542,23 +574,26 @@ impl Browser {
     async fn finalize(&self, tmp: &Url, dest: &Url, tag: Option<&str>) -> Result<()> {
         match &self.transport {
             Transport::Camera(_) | Transport::S3(_) | Transport::Ftp(_) | Transport::Smb { .. } => {
-                Err("unsupported")
+                Err(crate::StorageError::Unsupported)
             },
             Transport::Dav { client, user, password } => {
                 let request = client
                     .request(
-                        reqwest::Method::from_bytes(b"MOVE").map_err(|_| "invalid")?,
+                        reqwest::Method::from_bytes(b"MOVE")
+                            .map_err(|_| crate::StorageError::Invalid)?,
                         tmp.clone(),
                     )
                     .header("Destination", dest.as_str())
                     .header("Overwrite", "F");
                 let reply =
                     send(conditional(request, tag), user, password).await.map_err(|e| match e {
-                        "locked" | "noSpace" | "signIn" => e,
-                        _ => "unconfirmed",
+                        crate::StorageError::Locked
+                        | crate::StorageError::NoSpace
+                        | crate::StorageError::SignIn => e,
+                        _ => crate::StorageError::Unconfirmed,
                     })?;
                 if tag.is_some() && reply.status().as_u16() == 412 {
-                    return Err("changed");
+                    return Err(crate::StorageError::Changed);
                 }
                 created(reply)
             },
@@ -566,7 +601,7 @@ impl Browser {
             Transport::Sftp { session, .. } => session
                 .rename(decode(tmp.path())?, decode(dest.path())?)
                 .await
-                .map_err(|e| crate::protocol::sftp(e, "unconfirmed")),
+                .map_err(|e| crate::protocol::sftp(e, crate::StorageError::Unconfirmed)),
         }
     }
 }
@@ -588,7 +623,7 @@ pub(super) async fn open_source(
                     | StatxFlags::from_bits_retain(hics_fm_vfs::UNIQUE_MOUNT_MASK)
                     | StatxFlags::BTIME,
             )
-            .map_err(|_| "changed")?;
+            .map_err(|_| crate::StorageError::Changed)?;
             if stat.stx_dev_major != id.device_major
                 || stat.stx_dev_minor != id.device_minor
                 || stat.stx_ino != id.inode
@@ -597,14 +632,14 @@ pub(super) async fn open_source(
                 })
                 || id.birth.is_some_and(|b| b != (stat.stx_btime.tv_sec, stat.stx_btime.tv_nsec))
             {
-                return Err("changed");
+                return Err(crate::StorageError::Changed);
             }
         }
-        let stamp = identity(&file.metadata().map_err(|_| "local")?);
-        Ok::<_, &'static str>((file, stamp))
+        let stamp = identity(&file.metadata().map_err(|_| crate::StorageError::Local)?);
+        Ok::<_, crate::StorageError>((file, stamp))
     })
     .await
-    .map_err(|_| "local")??;
+    .map_err(|_| crate::StorageError::Local)??;
     let src = tokio::fs::File::from_std(file);
 
     Ok((src, before))
@@ -612,8 +647,8 @@ pub(super) async fn open_source(
 fn created(reply: reqwest::Response) -> Result<()> {
     match reply.status().as_u16() {
         201 => Ok(()),
-        412 | 405 => Err("exists"),
-        _ => Err("unconfirmed"),
+        412 | 405 => Err(crate::StorageError::Exists),
+        _ => Err(crate::StorageError::Unconfirmed),
     }
 }
 #[cfg(feature = "native-sftp")]
@@ -629,11 +664,12 @@ async fn write_sftp(
             OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE,
         )
         .await
-        .map_err(|e| crate::protocol::sftp(e, "transfer"))?;
-    if pump(source.take(size), &mut file).await.map_err(|_| "transfer")? != size {
-        return Err("transfer");
+        .map_err(|e| crate::protocol::sftp(e, crate::StorageError::Transfer))?;
+    if pump(source.take(size), &mut file).await.map_err(|_| crate::StorageError::Transfer)? != size
+    {
+        return Err(crate::StorageError::Transfer);
     }
-    file.shutdown().await.map_err(|_| "transfer")
+    file.shutdown().await.map_err(|_| crate::StorageError::Transfer)
 }
 
 async fn download_dav(
@@ -661,7 +697,7 @@ async fn download_dav(
             validate_suffix(
                 probe.headers().get("content-range").and_then(|v| v.to_str().ok()),
                 0,
-                total.ok_or("changed")?,
+                total.ok_or(crate::StorageError::Changed)?,
             )?;
             Some(probe)
         },
@@ -676,13 +712,19 @@ async fn download_dav(
                     .get("etag")
                     .is_some_and(|actual| actual.as_bytes() != tag.as_bytes())
                 {
-                    return Err("changed");
+                    return Err(crate::StorageError::Changed);
                 }
-                let byte = probe.chunk().await.map_err(|_| "connection")?.ok_or("changed")?;
-                if byte.len() != 1 || probe.chunk().await.map_err(|_| "connection")?.is_some() {
-                    return Err("changed");
+                let byte = probe
+                    .chunk()
+                    .await
+                    .map_err(|_| crate::StorageError::Connection)?
+                    .ok_or(crate::StorageError::Changed)?;
+                if byte.len() != 1
+                    || probe.chunk().await.map_err(|_| crate::StorageError::Connection)?.is_some()
+                {
+                    return Err(crate::StorageError::Changed);
                 }
-                out.write_all(&byte).await.map_err(|_| "local")?;
+                out.write_all(&byte).await.map_err(|_| crate::StorageError::Local)?;
                 crate::progress::record(1, Some(size));
                 if size == 1 {
                     return Ok(());
@@ -697,9 +739,15 @@ async fn download_dav(
                         let mut response = send(get, user, password).await?;
                         match response.status().as_u16() {
                             206 => (),
-                            200 => return Err("unsupported"),
-                            412 => return Err(crate::protocol::status("HTTP", 412, "changed")),
-                            _ => return Err("connection"),
+                            200 => return Err(crate::StorageError::Unsupported),
+                            412 => {
+                                return Err(crate::protocol::status(
+                                    "HTTP",
+                                    412,
+                                    crate::StorageError::Changed,
+                                ));
+                            },
+                            _ => return Err(crate::StorageError::Connection),
                         }
                         if response.headers().get("content-range").and_then(|v| v.to_str().ok())
                             != Some(format!("bytes {start}-{end}/{size}").as_str())
@@ -708,20 +756,24 @@ async fn download_dav(
                                 .get("etag")
                                 .is_some_and(|v| v.as_bytes() != tag.as_bytes())
                         {
-                            return Err("changed");
+                            return Err(crate::StorageError::Changed);
                         }
                         let mut data = Vec::new();
-                        while let Some(chunk) = response.chunk().await.map_err(|_| "connection")? {
+                        while let Some(chunk) =
+                            response.chunk().await.map_err(|_| crate::StorageError::Connection)?
+                        {
                             if data.len() + chunk.len() > 256 * 1024 {
-                                return Err("changed");
+                                return Err(crate::StorageError::Changed);
                             }
                             data.extend_from_slice(&chunk);
                         }
                         Ok(data)
                     };
                     match flow.ranges(&mut offset, size, 256 * 1024, out, fetch).await {
-                        Err("unsupported") => (),
-                        Err("connection" | "timeout") => retry(),
+                        Err(crate::StorageError::Unsupported) => (),
+                        Err(crate::StorageError::Connection | crate::StorageError::Timeout) => {
+                            retry()
+                        },
                         result => return result,
                     }
                 }
@@ -730,8 +782,8 @@ async fn download_dav(
         },
         // A zero-length file has no satisfiable range. Confirm with a normal GET.
         400 | 416 | 501 => None,
-        412 => return Err("changed"),
-        _ => return Err("connection"),
+        412 => return Err(crate::StorageError::Changed),
+        _ => return Err(crate::StorageError::Connection),
     };
     let mut initial = initial;
     for attempt in 0..=1 {
@@ -749,38 +801,40 @@ async fn download_dav(
         };
         if let (Some(tag), Some(actual)) = (&row.etag, response.headers().get("etag")) {
             if actual.as_bytes() != tag.as_bytes() {
-                return Err("changed");
+                return Err(crate::StorageError::Changed);
             }
         }
         match response.status().as_u16() {
             200 if total.is_none() => total = response.content_length(),
             200 => {
                 // Server ignored Range. Never append a full representation.
-                out.rewind().await.map_err(|_| "local")?;
-                out.set_len(0).await.map_err(|_| "local")?;
+                out.rewind().await.map_err(|_| crate::StorageError::Local)?;
+                out.set_len(0).await.map_err(|_| crate::StorageError::Local)?;
                 offset = 0;
             },
             206 if total.is_some() => {
                 let range = response.headers().get("content-range").and_then(|v| v.to_str().ok());
-                validate_suffix(range, offset, total.ok_or("changed")?)?;
+                validate_suffix(range, offset, total.ok_or(crate::StorageError::Changed)?)?;
             },
-            412 => return Err("changed"),
-            _ => return Err("connection"),
+            412 => return Err(crate::StorageError::Changed),
+            _ => return Err(crate::StorageError::Connection),
         }
         if let (Some(size), Some(length)) = (total, response.content_length()) {
             if size.checked_sub(offset) != Some(length) {
-                return Err("changed");
+                return Err(crate::StorageError::Changed);
             }
         }
         loop {
             match response.chunk().await {
                 Ok(Some(bytes)) => {
-                    offset = offset.checked_add(bytes.len() as u64).ok_or("changed")?;
+                    offset = offset
+                        .checked_add(bytes.len() as u64)
+                        .ok_or(crate::StorageError::Changed)?;
                     if total.is_some_and(|size| offset > size) {
-                        return Err("changed");
+                        return Err(crate::StorageError::Changed);
                     }
                     for block in bytes.chunks(flow.link().chunk(256 * 1024)) {
-                        out.write_all(block).await.map_err(|_| "local")?;
+                        out.write_all(block).await.map_err(|_| crate::StorageError::Local)?;
                     }
                     crate::progress::record(offset, total);
                 },
@@ -790,10 +844,10 @@ async fn download_dav(
         }
         // Resume only a known, incomplete representation under a strong If-Match.
         if row.etag.is_none() || total.is_none_or(|size| offset >= size) {
-            return Err("connection");
+            return Err(crate::StorageError::Connection);
         }
     }
-    Err("connection")
+    Err(crate::StorageError::Connection)
 }
 
 #[cfg(all(test, feature = "network-acceptance"))]

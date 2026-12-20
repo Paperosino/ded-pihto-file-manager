@@ -4,7 +4,7 @@
 use hics_fm_vfs::VfsError;
 use std::sync::{Arc, Mutex};
 
-type Last = Arc<Mutex<Option<(&'static str, VfsError)>>>;
+type Last = Arc<Mutex<Option<(crate::StorageError, VfsError)>>>;
 tokio::task_local! {static LAST: Last;}
 
 /// Returns a typed cause only when the final operation failed with the same
@@ -40,7 +40,11 @@ pub(crate) fn clear() {
     });
 }
 
-pub(crate) fn status(scheme: &'static str, reason: u32, code: &'static str) -> &'static str {
+pub(crate) fn status(
+    scheme: &'static str,
+    reason: u32,
+    code: crate::StorageError,
+) -> crate::StorageError {
     let _scope = LAST.try_with(|last| {
         if let Ok(mut slot) = last.lock() {
             *slot = Some((code, VfsError::Protocol { scheme, reason }));
@@ -50,27 +54,33 @@ pub(crate) fn status(scheme: &'static str, reason: u32, code: &'static str) -> &
 }
 
 #[cfg(feature = "native-sftp")]
-pub(crate) fn sftp(e: russh_sftp::client::error::Error, fallback: &'static str) -> &'static str {
+pub(crate) fn sftp(
+    e: russh_sftp::client::error::Error,
+    fallback: crate::StorageError,
+) -> crate::StorageError {
     use russh_sftp::client::error::Error;
     match e {
         Error::Status(s) => sftp_status(s.status_code as u32, fallback),
-        Error::Timeout if fallback != "unconfirmed" => "timeout",
+        Error::Timeout if fallback != crate::StorageError::Unconfirmed => {
+            crate::StorageError::Timeout
+        },
         _ => fallback,
     }
 }
 #[cfg(any(feature = "native-sftp", test))]
-fn sftp_status(reason: u32, fallback: &'static str) -> &'static str {
-    let code = if matches!(fallback, "unconfirmed" | "cleanup") {
-        fallback
-    } else {
-        match reason {
-            2 | 10 => "missingFolder",
-            3 => "signIn",
-            6 | 7 => "connection",
-            8 => "unsupported",
-            _ => fallback,
-        }
-    };
+fn sftp_status(reason: u32, fallback: crate::StorageError) -> crate::StorageError {
+    let code =
+        if matches!(fallback, crate::StorageError::Unconfirmed | crate::StorageError::Cleanup) {
+            fallback
+        } else {
+            match reason {
+                2 | 10 => crate::StorageError::MissingFolder,
+                3 => crate::StorageError::SignIn,
+                6 | 7 => crate::StorageError::Connection,
+                8 => crate::StorageError::Unsupported,
+                _ => fallback,
+            }
+        };
     status("SFTP", reason, code)
 }
 
@@ -95,9 +105,11 @@ mod tests {
                 (10, "missingFolder"),
                 (999, "transfer"),
             ] {
-                let (result, cause) =
-                    diagnosed(async { Err::<(), _>(sftp_status(reason, "transfer")) }).await;
-                assert_eq!(result, Err(expected));
+                let (result, cause) = diagnosed(async {
+                    Err::<(), _>(sftp_status(reason, crate::StorageError::Transfer))
+                })
+                .await;
+                assert_eq!(result.map_err(crate::StorageError::code), Err(expected));
                 assert!(
                     matches!(cause,Some(VfsError::Protocol{scheme:"SFTP",reason:r}) if r==reason),
                     "protocol mapping lost SFTP reason {reason}"
@@ -105,16 +117,16 @@ mod tests {
             }
             let (a, b) = tokio::join!(
                 diagnosed(async {
-                    let error = sftp_status(3, "unconfirmed");
+                    let error = sftp_status(3, crate::StorageError::Unconfirmed);
                     tokio::task::yield_now().await;
                     Err::<(), _>(error)
                 }),
                 diagnosed(async {
-                    status("HTTP", 403, "signIn");
+                    status("HTTP", 403, crate::StorageError::SignIn);
                     Ok(())
                 })
             );
-            assert_eq!(a.0, Err("unconfirmed"));
+            assert_eq!(a.0, Err(crate::StorageError::Unconfirmed));
             assert!(
                 matches!(a.1, Some(VfsError::Protocol { reason: 3, .. })),
                 "first transfer lost the SFTP permission failure (reason 3)"

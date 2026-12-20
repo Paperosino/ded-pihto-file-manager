@@ -1758,6 +1758,7 @@ dependencies = [
 name = "hics-fm-search"
 version = "0.1.0"
 dependencies = [
+ "cxx",
  "gio",
  "hics-fm-backend-local",
  "hics-fm-core",
@@ -1772,6 +1773,7 @@ dependencies = [
  "serde_json",
  "tantivy",
  "tempfile",
+ "thiserror 2.0.18",
  "toml_edit 0.22.27",
  "zip",
 ]
@@ -1803,6 +1805,7 @@ dependencies = [
  "sha2 0.10.9",
  "suppaftp",
  "tempfile",
+ "thiserror 2.0.18",
  "tokio",
  "tokio-util",
  "toml",

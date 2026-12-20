@@ -15,43 +15,48 @@ struct Pending {
 
 impl Pending {
     async fn verified(&mut self, flags: OpenFlags) -> Result<Remote> {
-        if identity(&self.source.metadata().await.map_err(|_| "local")?) != self.stamp {
-            return Err("changed");
+        if identity(&self.source.metadata().await.map_err(|_| crate::StorageError::Local)?)
+            != self.stamp
+        {
+            return Err(crate::StorageError::Changed);
         }
         let attr = self
             .session
             .symlink_metadata(&self.path)
             .await
-            .map_err(|e| crate::protocol::sftp(e, "connection"))?;
-        let len = attr.size.ok_or("changed")?;
+            .map_err(|e| crate::protocol::sftp(e, crate::StorageError::Connection))?;
+        let len = attr.size.ok_or(crate::StorageError::Changed)?;
         if !attr.is_regular() || !(self.confirmed..=self.sent).contains(&len) {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
         let mut file = self
             .session
             .open_with_flags(&self.path, flags)
             .await
-            .map_err(|e| crate::protocol::sftp(e, "connection"))?;
-        let stat = file.metadata().await.map_err(|_| "connection")?;
+            .map_err(|e| crate::protocol::sftp(e, crate::StorageError::Connection))?;
+        let stat = file.metadata().await.map_err(|_| crate::StorageError::Connection)?;
         if !stat.is_regular() || stat.size != Some(len) {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
-        self.source.rewind().await.map_err(|_| "local")?;
+        self.source.rewind().await.map_err(|_| crate::StorageError::Local)?;
         let mut remote = vec![0; CHUNK];
         let mut local = vec![0; CHUNK];
         let mut left = len;
         while left > 0 {
-            let n =
-                usize::try_from(left.min(self.link.chunk(CHUNK) as u64)).map_err(|_| "limit")?;
-            file.read_exact(&mut remote[..n]).await.map_err(|_| "connection")?;
-            self.source.read_exact(&mut local[..n]).await.map_err(|_| "local")?;
+            let n = usize::try_from(left.min(self.link.chunk(CHUNK) as u64))
+                .map_err(|_| crate::StorageError::Limit)?;
+            file.read_exact(&mut remote[..n]).await.map_err(|_| crate::StorageError::Connection)?;
+            self.source
+                .read_exact(&mut local[..n])
+                .await
+                .map_err(|_| crate::StorageError::Local)?;
             if local[..n] != remote[..n] {
-                return Err("changed");
+                return Err(crate::StorageError::Changed);
             }
             left -= n as u64;
         }
-        if file.metadata().await.map_err(|_| "connection")?.size != Some(len) {
-            return Err("changed");
+        if file.metadata().await.map_err(|_| crate::StorageError::Connection)?.size != Some(len) {
+            return Err(crate::StorageError::Changed);
         }
         self.confirmed = len;
         Ok(file)
@@ -66,20 +71,24 @@ impl Pending {
             while self.sent < size || !writes.is_empty() {
                 while self.sent < size && writes.len() < window {
                     let n = usize::try_from((size - self.sent).min(writer.chunk as u64))
-                        .map_err(|_| "limit")?;
+                        .map_err(|_| crate::StorageError::Limit)?;
                     let mut bytes = vec![0; n];
-                    self.source.read_exact(&mut bytes).await.map_err(|_| "changed")?;
+                    self.source
+                        .read_exact(&mut bytes)
+                        .await
+                        .map_err(|_| crate::StorageError::Changed)?;
                     writes.push_back(writer.write(self.sent, bytes));
                     self.sent += n as u64;
                 }
-                self.confirmed = writes.try_next().await?.ok_or("transfer")?;
+                self.confirmed = writes.try_next().await?.ok_or(crate::StorageError::Transfer)?;
                 crate::progress::record(self.confirmed, Some(size));
             }
         }
         if self.confirmed != size
-            || identity(&self.source.metadata().await.map_err(|_| "local")?) != self.stamp
+            || identity(&self.source.metadata().await.map_err(|_| crate::StorageError::Local)?)
+                != self.stamp
         {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
         writer.finish(size).await
     }
@@ -92,41 +101,47 @@ impl Pending {
         while self.confirmed < self.stamp.2 {
             let n =
                 usize::try_from((self.stamp.2 - self.confirmed).min(self.link.chunk(CHUNK) as u64))
-                    .map_err(|_| "limit")?;
-            self.source.read_exact(&mut buf[..n]).await.map_err(|_| "changed")?;
+                    .map_err(|_| crate::StorageError::Limit)?;
+            self.source
+                .read_exact(&mut buf[..n])
+                .await
+                .map_err(|_| crate::StorageError::Changed)?;
             self.sent = self.confirmed + n as u64;
             tokio::time::timeout(
                 Duration::from_secs(self.link.seconds(8)),
                 file.write_all(&buf[..n]),
             )
             .await
-            .map_err(|_| "timeout")?
-            .map_err(|_| "transfer")?;
+            .map_err(|_| crate::StorageError::Timeout)?
+            .map_err(|_| crate::StorageError::Transfer)?;
             self.confirmed = self.sent;
             crate::progress::record(self.confirmed, Some(self.stamp.2));
         }
-        file.flush().await.map_err(|_| "transfer")?;
-        if file.metadata().await.map_err(|_| "connection")?.size != Some(self.stamp.2)
-            || identity(&self.source.metadata().await.map_err(|_| "local")?) != self.stamp
+        file.flush().await.map_err(|_| crate::StorageError::Transfer)?;
+        if file.metadata().await.map_err(|_| crate::StorageError::Connection)?.size
+            != Some(self.stamp.2)
+            || identity(&self.source.metadata().await.map_err(|_| crate::StorageError::Local)?)
+                != self.stamp
         {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
-        file.shutdown().await.map_err(|_| "transfer")
+        file.shutdown().await.map_err(|_| crate::StorageError::Transfer)
     }
     async fn remove(mut self) -> Result<()> {
-        let file = self.verified(OpenFlags::READ).await.map_err(|_| "cleanup")?;
+        let file =
+            self.verified(OpenFlags::READ).await.map_err(|_| crate::StorageError::Cleanup)?;
         let attr = self
             .session
             .symlink_metadata(&self.path)
             .await
-            .map_err(|e| crate::protocol::sftp(e, "cleanup"))?;
+            .map_err(|e| crate::protocol::sftp(e, crate::StorageError::Cleanup))?;
         if !attr.is_regular() || attr.size != Some(self.confirmed) {
-            return Err("cleanup");
+            return Err(crate::StorageError::Cleanup);
         }
         self.session
             .remove_file(&self.path)
             .await
-            .map_err(|e| crate::protocol::sftp(e, "cleanup"))?;
+            .map_err(|e| crate::protocol::sftp(e, crate::StorageError::Cleanup))?;
         drop(file);
         Ok(())
     }
@@ -157,7 +172,9 @@ pub(super) async fn publish(
     stamp: Stamp,
     retries: &mut upload::Attempts<'_>,
 ) -> Result<()> {
-    let Transport::Sftp { connection, session, login } = transport else { return Err("invalid") };
+    let Transport::Sftp { connection, session, login } = transport else {
+        return Err(crate::StorageError::Invalid);
+    };
     let path = decode(tmp.path())?;
     let destination = decode(dest.path())?;
     let mut writer = pipeline::Writer::create(connection, &path, login.write_flow.clone()).await?;
@@ -166,7 +183,7 @@ pub(super) async fn publish(
             session
                 .open_with_flags(&path, OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE)
                 .await
-                .map_err(|e| crate::protocol::sftp(e, "transfer"))?,
+                .map_err(|e| crate::protocol::sftp(e, crate::StorageError::Transfer))?,
         )
     } else {
         None
@@ -180,12 +197,12 @@ pub(super) async fn publish(
         confirmed: 0,
         sent: 0,
     }));
-    let pending = guard.0.as_mut().ok_or("transfer")?;
+    let pending = guard.0.as_mut().ok_or(crate::StorageError::Transfer)?;
     let result = async {
         loop {
             let result = tokio::select! {
                 biased;
-                _=&mut *connection=>Err("connection"),
+                _=&mut *connection=>Err(crate::StorageError::Connection),
                 result=async{
                     if let Some(writer)=writer.take(){pending.batch(writer,login.write_flow.current()).await}
                     else{pending.write(first.take()).await}
@@ -194,7 +211,7 @@ pub(super) async fn publish(
             if result == Ok(()) {
                 break;
             }
-            if result != Err("timeout") && !connection.is_closed() {
+            if result != Err(crate::StorageError::Timeout) && !connection.is_closed() {
                 return result;
             }
             loop {
@@ -206,18 +223,23 @@ pub(super) async fn publish(
                         pending.link=login.write_flow.link();
                         break;
                     },
-                    Ok(Err("connection")) | Err(_) => continue,
+                    Ok(Err(crate::StorageError::Connection)) | Err(_) => continue,
                     Ok(Err(error)) => return Err(error),
                 }
             }
         }
-        session.rename(&pending.path, destination).await.map_err(|_| "unconfirmed")
+        session.rename(&pending.path, destination).await.map_err(|_| crate::StorageError::Unconfirmed)
     }
     .await;
-    let pending = guard.0.take().ok_or("transfer")?;
+    let pending = guard.0.take().ok_or(crate::StorageError::Transfer)?;
     match result {
         Ok(()) => Ok(()),
-        Err("changed" | "hostKey" | "signIn" | "agent") => result,
+        Err(
+            crate::StorageError::Changed
+            | crate::StorageError::HostKey
+            | crate::StorageError::SignIn
+            | crate::StorageError::Agent,
+        ) => result,
         Err(code) => {
             pending.remove().await?;
             Err(code)

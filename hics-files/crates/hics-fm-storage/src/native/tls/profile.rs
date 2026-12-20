@@ -37,7 +37,7 @@ struct Profile {
 fn private(path: &Path) -> Result<Zeroizing<Vec<u8>>> {
     use rustix::fs::{Mode, OFlags, open};
     if !path.is_absolute() {
-        return Err("tlsProfile");
+        return Err(crate::StorageError::TlsProfile);
     }
     let file = File::from(
         open(
@@ -45,21 +45,24 @@ fn private(path: &Path) -> Result<Zeroizing<Vec<u8>>> {
             OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
             Mode::empty(),
         )
-        .map_err(|_| "tlsProfile")?,
+        .map_err(|_| crate::StorageError::TlsProfile)?,
     );
-    let meta = file.metadata().map_err(|_| "tlsProfile")?;
+    let meta = file.metadata().map_err(|_| crate::StorageError::TlsProfile)?;
     if !meta.is_file()
         || meta.uid() != rustix::process::geteuid().as_raw()
         || meta.mode() & 0o7177 != 0
         || meta.len() > 1024 * 1024
     {
-        return Err("tlsProfile");
+        return Err(crate::StorageError::TlsProfile);
     }
-    let mut bytes =
-        Zeroizing::new(Vec::with_capacity(usize::try_from(meta.len()).map_err(|_| "tlsProfile")?));
-    file.take(1024 * 1024 + 1).read_to_end(&mut bytes).map_err(|_| "tlsProfile")?;
+    let mut bytes = Zeroizing::new(Vec::with_capacity(
+        usize::try_from(meta.len()).map_err(|_| crate::StorageError::TlsProfile)?,
+    ));
+    file.take(1024 * 1024 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| crate::StorageError::TlsProfile)?;
     if bytes.len() > 1024 * 1024 {
-        return Err("tlsProfile");
+        return Err(crate::StorageError::TlsProfile);
     }
     Ok(bytes)
 }
@@ -69,22 +72,26 @@ fn select(url: &super::super::Url) -> Result<Profile> {
         return Ok(Profile::default());
     }
     let path = base.join("hics-files/tls.toml");
-    let Some(bytes) = crate::places::bytes(&path, 65536).map_err(|_| "tlsProfile")? else {
+    let Some(bytes) =
+        crate::places::bytes(&path, 65536).map_err(|_| crate::StorageError::TlsProfile)?
+    else {
         return Ok(Profile::default());
     };
-    let config: Config = toml::from_str(std::str::from_utf8(&bytes).map_err(|_| "tlsProfile")?)
-        .map_err(|_| "tlsProfile")?;
+    let config: Config =
+        toml::from_str(std::str::from_utf8(&bytes).map_err(|_| crate::StorageError::TlsProfile)?)
+            .map_err(|_| crate::StorageError::TlsProfile)?;
     let mut chosen = None;
     for profile in config.webdav {
         if !profile.origin.starts_with("davs://") {
-            return Err("tlsProfile");
+            return Err(crate::StorageError::TlsProfile);
         }
-        let key = super::super::endpoint(&profile.origin).map_err(|_| "tlsProfile")?;
+        let key =
+            super::super::endpoint(&profile.origin).map_err(|_| crate::StorageError::TlsProfile)?;
         if key.path() != "/" {
-            return Err("tlsProfile");
+            return Err(crate::StorageError::TlsProfile);
         }
         if key.origin() == url.origin() && chosen.replace(profile).is_some() {
-            return Err("tlsProfile");
+            return Err(crate::StorageError::TlsProfile);
         }
     }
     Ok(chosen.unwrap_or_default())
@@ -136,15 +143,15 @@ impl ServerCertVerifier for Pinned {
 pub(crate) fn webdav(url: &super::super::Url) -> Result<ClientConfig> {
     let profile = select(url)?;
     let crypto = provider();
-    let builder = builder(crypto.clone()).map_err(|_| "connection")?;
+    let builder = builder(crypto.clone()).map_err(|_| crate::StorageError::Connection)?;
     let roots = roots()?;
     let builder = if let Some(digest) = profile.spki_sha256 {
         if digest.len() != 64 || !digest.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err("tlsProfile");
+            return Err(crate::StorageError::TlsProfile);
         }
         let standard = WebPkiServerVerifier::builder_with_provider(Arc::new(roots), crypto)
             .build()
-            .map_err(|_| "connection")?;
+            .map_err(|_| crate::StorageError::Connection)?;
         builder.dangerous().with_custom_certificate_verifier(Arc::new(Pinned {
             standard,
             digest: digest.to_ascii_lowercase(),
@@ -156,12 +163,15 @@ pub(crate) fn webdav(url: &super::super::Url) -> Result<ClientConfig> {
         (Some(cert), Some(key)) => {
             let chain = CertificateDer::pem_slice_iter(&private(&cert)?)
                 .collect::<std::result::Result<Vec<_>, _>>()
-                .map_err(|_| "tlsProfile")?;
-            let key = PrivateKeyDer::from_pem_slice(&private(&key)?).map_err(|_| "tlsProfile")?;
-            builder.with_client_auth_cert(chain, key).map_err(|_| "tlsProfile")?
+                .map_err(|_| crate::StorageError::TlsProfile)?;
+            let key = PrivateKeyDer::from_pem_slice(&private(&key)?)
+                .map_err(|_| crate::StorageError::TlsProfile)?;
+            builder
+                .with_client_auth_cert(chain, key)
+                .map_err(|_| crate::StorageError::TlsProfile)?
         },
         (None, None) => builder.with_no_client_auth(),
-        _ => return Err("tlsProfile"),
+        _ => return Err(crate::StorageError::TlsProfile),
     };
     config.alpn_protocols = vec![b"http/1.1".to_vec()];
     Ok(config)
@@ -170,16 +180,16 @@ pub(crate) fn webdav(url: &super::super::Url) -> Result<ClientConfig> {
 #[test]
 fn identity_permissions() -> Result<()> {
     use std::os::unix::fs::{PermissionsExt, symlink};
-    let dir = tempfile::tempdir().map_err(|_| "fixture")?;
+    let dir = tempfile::tempdir().map_err(|_| crate::StorageError::Invalid)?;
     let path = dir.path().join("identity");
-    std::fs::write(&path, b"fixture").map_err(|_| "fixture")?;
+    std::fs::write(&path, b"fixture").map_err(|_| crate::StorageError::Invalid)?;
     for mode in [0o400, 0o600, 0o640, 0o601, 0o700, 0o644] {
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode))
-            .map_err(|_| "fixture")?;
+            .map_err(|_| crate::StorageError::Invalid)?;
         assert_eq!(private(&path).is_ok(), matches!(mode, 0o400 | 0o600));
     }
     let link = dir.path().join("link");
-    symlink(&path, &link).map_err(|_| "fixture")?;
+    symlink(&path, &link).map_err(|_| crate::StorageError::Invalid)?;
     assert!(private(&link).is_err(), "private profile accepted symlink {link:?}");
     Ok(())
 }

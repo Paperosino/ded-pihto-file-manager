@@ -8,7 +8,7 @@ pub(super) fn roots() -> super::Result<RootCertStore> {
     let mut roots = RootCertStore::empty();
     roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
     if roots.is_empty() {
-        return Err("connection");
+        return Err(crate::StorageError::Connection);
     }
     Ok(roots)
 }

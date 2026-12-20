@@ -26,11 +26,11 @@ impl Lease {
         request.header("If", self.condition.clone())
     }
     pub(super) async fn release(mut self) -> Result<()> {
-        let request = self.release.take().ok_or("unconfirmed")?;
+        let request = self.release.take().ok_or(crate::StorageError::Unconfirmed)?;
         if request.send().await.is_ok_and(|r| r.status().is_success()) {
             Ok(())
         } else {
-            Err("unconfirmed")
+            Err(crate::StorageError::Unconfirmed)
         }
     }
 }
@@ -47,7 +47,7 @@ pub(super) async fn acquire(
         return Ok(None);
     }
     if !response.status().is_success() {
-        return Err("connection");
+        return Err(crate::StorageError::Connection);
     }
     let contains = |header, value: &str| {
         response.headers().get_all(header).iter().any(|v| {
@@ -57,28 +57,38 @@ pub(super) async fn acquire(
     if !contains("DAV", "2") && !contains("Allow", "LOCK") {
         return Ok(None);
     }
-    let request=client.request(Method::from_bytes(b"LOCK").map_err(|_|"invalid")?,url.clone())
+    let request=client.request(Method::from_bytes(b"LOCK").map_err(|_|crate::StorageError::Invalid)?,url.clone())
         .header("Depth","0").header("Timeout","Second-600").header("If-Match",tag)
         .header("Content-Type","application/xml; charset=utf-8")
         .body(r#"<D:lockinfo xmlns:D="DAV:"><D:lockscope><D:exclusive/></D:lockscope><D:locktype><D:write/></D:locktype></D:lockinfo>"#);
     let response = send(request, user, password).await?;
     match response.status().as_u16() {
         200 => (),
-        412 => return Err("changed"),
-        _ => return Err("locked"),
+        412 => return Err(crate::StorageError::Changed),
+        _ => return Err(crate::StorageError::Locked),
     }
-    let token =
-        response.headers().get("Lock-Token").and_then(|h| h.to_str().ok()).ok_or("locked")?;
-    let inner = token.strip_prefix('<').and_then(|s| s.strip_suffix('>')).ok_or("locked")?;
+    let token = response
+        .headers()
+        .get("Lock-Token")
+        .and_then(|h| h.to_str().ok())
+        .ok_or(crate::StorageError::Locked)?;
+    let inner = token
+        .strip_prefix('<')
+        .and_then(|s| s.strip_suffix('>'))
+        .ok_or(crate::StorageError::Locked)?;
     if inner.len() > 4096 || inner.contains(['<', '>', ' ']) || Url::parse(inner).is_err() {
-        return Err("locked");
+        return Err(crate::StorageError::Locked);
     }
-    let mut condition = HeaderValue::from_str(&format!("({token})")).map_err(|_| "locked")?;
+    let mut condition =
+        HeaderValue::from_str(&format!("({token})")).map_err(|_| crate::StorageError::Locked)?;
     condition.set_sensitive(true);
-    let mut token = HeaderValue::from_str(token).map_err(|_| "locked")?;
+    let mut token = HeaderValue::from_str(token).map_err(|_| crate::StorageError::Locked)?;
     token.set_sensitive(true);
     let request = client
-        .request(Method::from_bytes(b"UNLOCK").map_err(|_| "invalid")?, url.clone())
+        .request(
+            Method::from_bytes(b"UNLOCK").map_err(|_| crate::StorageError::Invalid)?,
+            url.clone(),
+        )
         .header("Lock-Token", token);
     let release =
         Some(if user.is_empty() { request } else { request.basic_auth(user, Some(password)) });

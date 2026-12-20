@@ -456,8 +456,8 @@ fn cancel_disk_walk() -> Result<()> {
             walk(&root, true, &|| signal.get().is_some(), None, 32, |_, _, _| {
                 seen += 1;
                 if seen == threshold {
-                    send.send(())?;
-                    ready.recv()?;
+                    send.send(()).map_err(|_| "test receiver dropped")?;
+                    ready.recv().map_err(|_| "test sender dropped")?;
                 }
                 Ok(true)
             })

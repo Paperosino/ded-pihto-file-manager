@@ -75,6 +75,7 @@ mod qobject {
 mod gvfs;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
+use hics_fm_storage::StorageError;
 use std::{pin::Pin, time::Duration};
 use tokio_util::sync::CancellationToken;
 static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
@@ -276,18 +277,18 @@ impl qobject::StorageModel {
                 let location=match &task{
                     Task::Camera(_)|Task::SendCamera(_)=>"mtp://usb/",
                     Task::Login(url,..)|Task::Forget(url,..)=>url.as_str(),
-                    _=>browser.as_ref().ok_or("backendUnavailable")?.location()?,
+                    _=>browser.as_ref().ok_or(StorageError::BackendUnavailable)?.location()?,
                 };
                 let _admission=hics_fm_storage::Admission::acquire(location)?;
-                let _permit=SLOTS.acquire().await.map_err(|_|"unavailable")?;
+                let _permit=SLOTS.acquire().await.map_err(|_|StorageError::Unavailable)?;
                 match task{
                     Task::SendCamera(raw)=>{
-                        let (row,captured):(serde_json::Value,String)=serde_json::from_str(&raw).map_err(|_|"invalid")?;
-                        let selected=crate::copy_sources::decode(&captured).map_err(|_|"changed")?;
+                        let (row,captured):(serde_json::Value,String)=serde_json::from_str(&raw).map_err(|_|StorageError::Invalid)?;
+                        let selected=crate::copy_sources::decode(&captured).map_err(|_|StorageError::Changed)?;
                         let count=selected.len();
                         let sources=selected.into_iter().map(|entry|{
-                            Ok((entry.uri.to_string(),Some(entry.expected.ok_or("changed")?)))
-                        }).collect::<Result<Vec<_>,&str>>()?;
+                            Ok((entry.uri.to_string(),Some(entry.expected.ok_or(StorageError::Changed)?)))
+                        }).collect::<Result<Vec<_>,StorageError>>()?;
                         let updates=qt.clone();
                         let cancel=token.clone();
                         let folder=hics_fm_storage::native::export_camera(row,sources,move |done,total|{
@@ -301,7 +302,7 @@ impl qobject::StorageModel {
                         Ok(serde_json::json!({"notice":format!("sent:{count}:{folder}")}))
                     }
                     Task::Camera(raw)=>{
-                        let row=serde_json::from_str(&raw).map_err(|_|"invalid")?;
+                        let row=serde_json::from_str(&raw).map_err(|_|StorageError::Invalid)?;
                         let (session,listing)=hics_fm_storage::native::Browser::camera(row).await?;
                         browser=Some(session);
                         Ok(listing)
@@ -309,7 +310,7 @@ impl qobject::StorageModel {
                     Task::Login(url,user,pass,agent,remember,fingerprint,implicit)=>{
                         let choice=hics_fm_storage::native::CertificateChoice::new(fingerprint,implicit);
                         let login=hics_fm_storage::native::Browser::login_with_certificate(&url,user,pass,agent,remember,choice.clone()).await;
-                        if let (Err("ftpTls"|"hostKey"),Some(hash))=(&login,choice.fingerprint()){
+                        if let (Err(StorageError::FtpTls|StorageError::HostKey),Some(hash))=(&login,choice.fingerprint()){
                             return Ok(serde_json::json!({"fingerprint":hash}));
                         }
                         let (session,listing)=login?;
@@ -320,9 +321,9 @@ impl qobject::StorageModel {
                         hics_fm_storage::native::forget(&url,&user).await?;
                         Ok(serde_json::json!({"notice":"forgotten"}))
                     }
-                    Task::Visit(index)=>browser.as_mut().ok_or("changed")?.select(index).await,
+                    Task::Visit(index)=>browser.as_mut().ok_or(StorageError::Changed)?.select(index).await,
                     Task::Transfer(action,index,source,name)=>{
-                        let remote=browser.as_mut().ok_or("changed")?;
+                        let remote=browser.as_mut().ok_or(StorageError::Changed)?;
                         if action=="releaseBridge" {
                             remote.release_export();
                             return Ok(serde_json::json!({"bridgePath":""}));
@@ -330,13 +331,13 @@ impl qobject::StorageModel {
                         if action=="external" {
                             let path=remote.open_external(index).await?;
                             return Ok(match path {
-                                Some(path)=>serde_json::json!({"bridgePath":path.to_str().ok_or("bridgeUnavailable")?}),
+                                Some(path)=>serde_json::json!({"bridgePath":path.to_str().ok_or(StorageError::BridgeUnavailable)?}),
                                 None=>serde_json::json!({"notice":"launched"}),
                             });
                         }
                         if action=="bridge" {
                             let path=remote.export_read_only(index).await?;
-                            return Ok(serde_json::json!({"bridgePath":path.to_str().ok_or("bridgeUnavailable")?}));
+                            return Ok(serde_json::json!({"bridgePath":path.to_str().ok_or(StorageError::BridgeUnavailable)?}));
                         }
                         if let Some(change)=action.strip_prefix("prepare-"){
                             remote.prepare_smb_change(change,index,&name).await?;
@@ -387,9 +388,9 @@ impl qobject::StorageModel {
                             return Ok(serde_json::json!({"notice":"download"}));
                         }
                         let (uri,expected)=if action=="upload" || action=="replace"{
-                            let selected=crate::copy_sources::decode(&source).map_err(|_|"changed")?;
-                            let [entry]=selected.as_slice() else{return Err("changed")};
-                            (entry.uri.to_string(),Some(entry.expected.ok_or("changed")?))
+                            let selected=crate::copy_sources::decode(&source).map_err(|_|StorageError::Changed)?;
+                            let [entry]=selected.as_slice() else{return Err(StorageError::Changed)};
+                            (entry.uri.to_string(),Some(entry.expected.ok_or(StorageError::Changed)?))
                         }else{(String::new(),None)};
                         let updates=qt.clone();
                         let cancel=token.clone();
@@ -460,7 +461,7 @@ impl qobject::StorageModel {
                     };
                     let Some(outcome)=outcome else {return;};
                     if recorded {
-                        outcome.unwrap_or((Err(if writing && !download{"unconfirmed"}else{"timeout"}),None))
+                        outcome.map(|(result,cause)|(result.map_err(StorageError::code),cause)).unwrap_or((Err(if writing && !download{"unconfirmed"}else{"timeout"}),None))
                     } else {
                         (Err("unconfirmed"),None)
                     }
@@ -653,7 +654,8 @@ impl qobject::StorageModel {
                             model.mounted(QString::from(uri));
                         }
                     },
-                    Err(code) => {
+                    Err(error) => {
+                        let code = error.code();
                         if let Some(hics_fm_vfs::VfsError::Protocol{scheme,reason})=cause {
                             model.as_mut().set_protocol_reason(QString::from(&format!("{scheme} {reason}")));
                         }

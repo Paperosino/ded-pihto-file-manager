@@ -45,33 +45,40 @@ struct Store {
 }
 fn private(path: &Path) -> Result<()> {
     if !path.is_absolute() {
-        return Err("profile");
+        return Err(crate::StorageError::Profile);
     }
-    fs::DirBuilder::new().recursive(true).mode(0o700).create(path).map_err(|_| "profile")?;
-    let meta = fs::symlink_metadata(path).map_err(|_| "profile")?;
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(path)
+        .map_err(|_| crate::StorageError::Profile)?;
+    let meta = fs::symlink_metadata(path).map_err(|_| crate::StorageError::Profile)?;
     if !meta.is_dir() || meta.uid() != rustix::process::geteuid().as_raw() {
-        return Err("profile");
+        return Err(crate::StorageError::Profile);
     }
     if meta.mode() & 0o077 != 0 {
-        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).map_err(|_| "profile")?;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700))
+            .map_err(|_| crate::StorageError::Profile)?;
     }
     Ok(())
 }
 fn atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    let dir = path.parent().ok_or("profile")?;
-    let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|_| "profile")?;
-    tmp.write_all(bytes).and_then(|()| tmp.as_file().sync_all()).map_err(|_| "profile")?;
-    tmp.persist(path).map_err(|_| "profile")?;
-    fs::File::open(dir).and_then(|f| f.sync_all()).map_err(|_| "profile")
+    let dir = path.parent().ok_or(crate::StorageError::Profile)?;
+    let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|_| crate::StorageError::Profile)?;
+    tmp.write_all(bytes)
+        .and_then(|()| tmp.as_file().sync_all())
+        .map_err(|_| crate::StorageError::Profile)?;
+    tmp.persist(path).map_err(|_| crate::StorageError::Profile)?;
+    fs::File::open(dir).and_then(|f| f.sync_all()).map_err(|_| crate::StorageError::Profile)
 }
 pub(crate) fn bytes(path: &Path, max: usize) -> Result<Option<Vec<u8>>> {
     let meta = match fs::symlink_metadata(path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Ok(m) if m.is_file() && m.mode() & 0o077 == 0 => m,
-        _ => return Err("profile"),
+        _ => return Err(crate::StorageError::Profile),
     };
     if meta.len() > max as u64 {
-        return Err("limit");
+        return Err(crate::StorageError::Limit);
     }
     let fd = rustix::fs::open(
         path,
@@ -81,11 +88,14 @@ pub(crate) fn bytes(path: &Path, max: usize) -> Result<Option<Vec<u8>>> {
             | rustix::fs::OFlags::NONBLOCK,
         rustix::fs::Mode::empty(),
     )
-    .map_err(|_| "profile")?;
+    .map_err(|_| crate::StorageError::Profile)?;
     let mut data = Vec::new();
-    fs::File::from(fd).take(max as u64 + 1).read_to_end(&mut data).map_err(|_| "profile")?;
+    fs::File::from(fd)
+        .take(max as u64 + 1)
+        .read_to_end(&mut data)
+        .map_err(|_| crate::StorageError::Profile)?;
     if data.len() > max {
-        return Err("limit");
+        return Err(crate::StorageError::Limit);
     }
     Ok(Some(data))
 }
@@ -101,8 +111,9 @@ impl Store {
     fn new(dir: PathBuf, cache: PathBuf) -> Result<Self> {
         private(&dir)?;
         private(&cache)?;
-        let lock = fs::File::open(&dir).map_err(|_| "profile")?;
-        flock(&lock, FlockOperation::NonBlockingLockExclusive).map_err(|_| "busy")?;
+        let lock = fs::File::open(&dir).map_err(|_| crate::StorageError::Profile)?;
+        flock(&lock, FlockOperation::NonBlockingLockExclusive)
+            .map_err(|_| crate::StorageError::Busy)?;
         Ok(Self { dir, cache, _lock: lock })
     }
     fn user() -> Result<Self> {
@@ -115,17 +126,18 @@ impl Store {
         let Some(data) = bytes(&self.dir.join("connections.toml"), 1024 * 1024)? else {
             return Ok(Book { version: 1, connection: vec![] });
         };
-        let book: Book = toml::from_str(std::str::from_utf8(&data).map_err(|_| "profile")?)
-            .map_err(|_| "profile")?;
+        let book: Book =
+            toml::from_str(std::str::from_utf8(&data).map_err(|_| crate::StorageError::Profile)?)
+                .map_err(|_| crate::StorageError::Profile)?;
         if book.version != 1 || book.connection.len() > 128 || !book.connection.iter().all(valid) {
-            return Err("profile");
+            return Err(crate::StorageError::Profile);
         }
         Ok(book)
     }
     fn save(&self, book: &Book) -> Result<()> {
-        let data = toml::to_string(book).map_err(|_| "profile")?;
+        let data = toml::to_string(book).map_err(|_| crate::StorageError::Profile)?;
         if data.len() > 1024 * 1024 {
-            return Err("limit");
+            return Err(crate::StorageError::Limit);
         }
         atomic(&self.dir.join("connections.toml"), data.as_bytes())
     }
@@ -136,17 +148,17 @@ impl Store {
         match fs::remove_file(self.path(p)) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            _ => Err("profile"),
+            _ => Err(crate::StorageError::Profile),
         }
     }
     fn load(&self, p: &Profile) -> Result<Vec<Snapshot>> {
         let data = match bytes(&self.path(p), BUDGET) {
             Ok(Some(data)) => data,
-            Err("limit") => {
+            Err(crate::StorageError::Limit) => {
                 self.clear(p)?;
-                return Err("noSnapshot");
+                return Err(crate::StorageError::NoSnapshot);
             },
-            Ok(None) => return Err("noSnapshot"),
+            Ok(None) => return Err(crate::StorageError::NoSnapshot),
             Err(e) => return Err(e),
         };
         if let Some(snapshot) =
@@ -162,30 +174,33 @@ impl Store {
             }
         }
         self.clear(p)?;
-        Err("noSnapshot")
+        Err(crate::StorageError::NoSnapshot)
     }
     fn record(&self, p: &Profile, path: &str, listing: &Value) -> Result<()> {
-        let rows = listing["items"].as_array().ok_or("profile")?;
+        let rows = listing["items"].as_array().ok_or(crate::StorageError::Profile)?;
         if rows.len() > MAX_ITEMS {
             return self.clear(p);
         }
         let mut items = Vec::new();
         let mut size = HEADER.len() + 16;
         for r in rows {
-            let label = r["label"].as_str().ok_or("profile")?;
+            let label = r["label"].as_str().ok_or(crate::StorageError::Profile)?;
             size += label.len() + 12;
             if size > BUDGET {
                 return self.clear(p);
             }
             items.push(Item {
                 label: label.to_owned(),
-                folder: r["folder"].as_bool().ok_or("profile")?,
+                folder: r["folder"].as_bool().ok_or(crate::StorageError::Profile)?,
             });
         }
-        let date = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| "profile")?.as_secs();
+        let date = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|_| crate::StorageError::Profile)?
+            .as_secs();
         let mut dirs = match self.load(p) {
             Ok(dirs) => dirs,
-            Err("noSnapshot") => Vec::new(),
+            Err(crate::StorageError::NoSnapshot) => Vec::new(),
             Err(e) => return Err(e),
         };
         dirs.retain(|entry| entry.path != path);
@@ -196,7 +211,7 @@ impl Store {
     fn persist(&self, p: &Profile, mut dirs: Vec<Snapshot>) -> Result<()> {
         loop {
             let mut data = HEADER.to_vec();
-            data.extend(postcard::to_allocvec(&dirs).map_err(|_| "profile")?);
+            data.extend(postcard::to_allocvec(&dirs).map_err(|_| crate::StorageError::Profile)?);
             if data.len() <= BUDGET {
                 return atomic(&self.path(p), &data);
             }
@@ -210,8 +225,11 @@ impl Store {
         let mut book = self.book()?;
         match action {
             "savePlace" => {
-                let req: Value = serde_json::from_str(input).map_err(|_| "invalid")?;
-                let field = |key: &str| req[key].as_str().map(str::to_owned).ok_or("invalid");
+                let req: Value =
+                    serde_json::from_str(input).map_err(|_| crate::StorageError::Invalid)?;
+                let field = |key: &str| {
+                    req[key].as_str().map(str::to_owned).ok_or(crate::StorageError::Invalid)
+                };
                 let mut p = Profile {
                     id: ulid::Ulid::new().to_string(),
                     address: field("address")?,
@@ -220,7 +238,7 @@ impl Store {
                     implicit: req["implicit"] == true,
                 };
                 if !valid(&p) {
-                    return Err("invalid");
+                    return Err(crate::StorageError::Invalid);
                 }
                 if let Some(old) =
                     book.connection.iter_mut().find(|v| v.address == p.address && v.user == p.user)
@@ -233,24 +251,32 @@ impl Store {
                 } else if book.connection.len() < 128 {
                     book.connection.push(p);
                 } else {
-                    return Err("limit");
+                    return Err(crate::StorageError::Limit);
                 }
                 self.save(&book)?;
             },
             "removePlace" => {
-                let i = book.connection.iter().position(|p| p.id == input).ok_or("changed")?;
+                let i = book
+                    .connection
+                    .iter()
+                    .position(|p| p.id == input)
+                    .ok_or(crate::StorageError::Changed)?;
                 self.clear(&book.connection.remove(i))?;
                 self.save(&book)?;
             },
             "snapshot" => {
                 let (id, path) =
                     input.split_once('/').map_or((input, None), |(id, path)| (id, Some(path)));
-                let p = book.connection.iter().find(|p| p.id == id).ok_or("changed")?;
+                let p = book
+                    .connection
+                    .iter()
+                    .find(|p| p.id == id)
+                    .ok_or(crate::StorageError::Changed)?;
                 let mut dirs = self.load(p)?;
                 let pos = dirs
                     .iter()
                     .position(|item| path.is_none_or(|v| v == item.path))
-                    .ok_or("noSnapshot")?;
+                    .ok_or(crate::StorageError::NoSnapshot)?;
                 let snap = dirs.remove(pos);
                 let parent = snap.path.rsplit_once('/').map_or("", |(v, _)| v);
                 let back = !snap.path.is_empty() && dirs.iter().any(|v| v.path == parent);
@@ -274,7 +300,7 @@ impl Store {
                 return Ok(response);
             },
             "places" => {},
-            _ => return Err("invalid"),
+            _ => return Err(crate::StorageError::Invalid),
         }
         Ok(json!({"places":book.connection}))
     }
@@ -308,7 +334,7 @@ mod tests {
     use super::*;
     #[test]
     fn saved_place_survives_restart_without_credentials_or_payload() -> Result<()> {
-        let temp = tempfile::tempdir().map_err(|_| "fixture")?;
+        let temp = tempfile::tempdir().map_err(|_| crate::StorageError::Invalid)?;
         let open = || Store::new(temp.path().join("config"), temp.path().join("cache"));
         let request = json!({"address":"davs://server/docs/","user":"viewer","auth":"password","password":"NOT-STORED","token":"NOT-STORED"});
         let store = open()?;
@@ -319,25 +345,31 @@ mod tests {
         let listing = json!({"items":[{"label":"Notes","folder":true,"body":"NOT-STORED"}],"preview":"NOT-STORED"});
         store.record(p, "", &listing)?;
         for f in [store.dir.join("connections.toml"), path.clone()] {
-            let data = fs::read(&f).map_err(|_| "saved")?;
+            let data = fs::read(&f).map_err(|_| crate::StorageError::Invalid)?;
             assert!(
                 !String::from_utf8_lossy(&data).contains("NOT-STORED"),
                 "place storage serialized the forbidden credential sentinel"
             );
-            assert_eq!(fs::metadata(f).map_err(|_| "metadata")?.mode() & 0o777, 0o600);
+            assert_eq!(
+                fs::metadata(f).map_err(|_| crate::StorageError::Invalid)?.mode() & 0o777,
+                0o600
+            );
         }
         drop(store);
         let store = open()?;
         let offline = store.action("snapshot", &id)?;
         assert_eq!(offline["offline"]["items"][0]["label"], "Notes");
-        assert_eq!(store.action("upload", &id), Err("invalid"));
+        assert_eq!(store.action("upload", &id), Err(crate::StorageError::Invalid));
         let book = store.book()?;
         let place = &book.connection[0];
         for n in 0..12 {
             store.record(place, &format!("sub-{n}"), &listing)?;
         }
         assert_eq!(store.load(place)?.len(), 8);
-        assert_eq!(store.action("snapshot", &format!("{id}/sub-0")), Err("noSnapshot"));
+        assert_eq!(
+            store.action("snapshot", &format!("{id}/sub-0")),
+            Err(crate::StorageError::NoSnapshot)
+        );
         assert_eq!(store.action("snapshot", &id)?["offline"]["path"], "sub-11");
         store.action("removePlace", &id)?;
         hics_fm_test_fs::assert_absent!(path);
@@ -349,7 +381,7 @@ mod tests {
     }
     #[test]
     fn invalidation_and_capacity() -> Result<()> {
-        let temp = tempfile::tempdir().map_err(|_| "fixture")?;
+        let temp = tempfile::tempdir().map_err(|_| crate::StorageError::Invalid)?;
         let store = Store::new(temp.path().join("config"), temp.path().join("cache"))?;
         let p = Profile {
             id: ulid::Ulid::new().to_string(),
@@ -361,15 +393,18 @@ mod tests {
         let path = store.path(&p);
         for invalid in [b"HICS-LIST\x00".as_slice(), HEADER, b"bad"] {
             atomic(&path, invalid)?;
-            assert_eq!(store.load(&p).err(), Some("noSnapshot"));
+            assert_eq!(store.load(&p).err().map(crate::StorageError::code), Some("noSnapshot"));
             hics_fm_test_fs::assert_absent!(path);
         }
         let rows = vec![json!({"label":"a","folder":false}); MAX_ITEMS];
         store.record(&p, "", &json!({"items":rows}))?;
         assert_eq!(store.load(&p)?[0].items.len(), MAX_ITEMS);
-        let f = fs::OpenOptions::new().write(true).open(&path).map_err(|_| "open")?;
-        f.set_len(BUDGET as u64 + 1).map_err(|_| "limit")?;
-        assert_eq!(store.load(&p).err(), Some("noSnapshot"));
+        let f = fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .map_err(|_| crate::StorageError::Invalid)?;
+        f.set_len(BUDGET as u64 + 1).map_err(|_| crate::StorageError::Limit)?;
+        assert_eq!(store.load(&p).err().map(crate::StorageError::code), Some("noSnapshot"));
         hics_fm_test_fs::assert_absent!(path);
         let mut rows = rows;
         rows.push(json!({"label":"b","folder":false}));

@@ -39,10 +39,10 @@ impl HttpService for Observed {
         let status = response.status();
         if !status.is_success() {
             let code = match status.as_u16() {
-                401 | 403 => "signIn",
-                404 => "missingFolder",
-                412 => "changed",
-                _ => "connection",
+                401 | 403 => crate::StorageError::SignIn,
+                404 => crate::StorageError::MissingFolder,
+                412 => crate::StorageError::Changed,
+                _ => crate::StorageError::Connection,
             };
             crate::protocol::status("S3", u32::from(status.as_u16()), code);
         }

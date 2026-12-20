@@ -28,7 +28,11 @@ async fn exercise() -> TestResult {
     // Apache returned a weak tag. Nextcloud's test bridge simulates a concurrent edit.
     for action in ["replace", "delete"] {
         assert_eq!(
-            browser.create(action, 0, &source, "result.bin", None).await.err(),
+            browser
+                .create(action, 0, &source, "result.bin", None)
+                .await
+                .err()
+                .map(hics_fm_storage::StorageError::code),
             Some("changed")
         );
     }
@@ -37,7 +41,11 @@ async fn exercise() -> TestResult {
             browser.create("upload", -1, &source, name, None).await?;
         }
         assert_eq!(
-            browser.create("upload", -1, &source, "rejected.bin", None).await.err(),
+            browser
+                .create("upload", -1, &source, "rejected.bin", None)
+                .await
+                .err()
+                .map(hics_fm_storage::StorageError::code),
             Some("noSpace")
         );
         let interrupt = tokio::sync::Notify::new();

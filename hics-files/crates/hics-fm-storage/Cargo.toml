@@ -7,6 +7,7 @@ repository.workspace = true
 rust-version.workspace = true
 license.workspace = true
 [dependencies]
+thiserror.workspace = true
 hics-fm-core.workspace = true
 hics-fm-vfs.workspace = true
 gio = { version = "=0.20.12", features = ["v2_66"] }

@@ -120,10 +120,7 @@ fn read(path: &Path) -> Result<DocumentMut> {
 }
 fn load(dir: &Path) -> Result<DocumentMut> {
     match read(&dir.join("searches.toml")) {
-        Err(e)
-            if e.downcast_ref::<io::Error>()
-                .is_some_and(|x| x.kind() == io::ErrorKind::NotFound) =>
-        {
+        Err(super::SearchError::Io(e)) if e.kind() == io::ErrorKind::NotFound => {
             Ok(DocumentMut::new())
         },
         other => other,

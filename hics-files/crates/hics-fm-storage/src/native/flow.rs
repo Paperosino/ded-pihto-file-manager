@@ -104,10 +104,17 @@ impl Flow {
     pub(super) async fn run<T>(&self, request: impl Future<Output = Result<T>>) -> Result<T> {
         let active = self.enter().await;
         let _host = if let Some(host) = &self.host { Some(host.range().await?) } else { None };
-        let _process = REQUESTS.acquire().await.map_err(|_| "unavailable")?;
+        let _process = REQUESTS.acquire().await.map_err(|_| crate::StorageError::Unavailable)?;
         let start = Instant::now();
         let result = request.await;
-        if result.is_ok() || matches!(&result, Err("connection" | "timeout" | "transfer")) {
+        if result.is_ok()
+            || matches!(
+                &result,
+                Err(crate::StorageError::Connection
+                    | crate::StorageError::Timeout
+                    | crate::StorageError::Transfer)
+            )
+        {
             self.lock().feedback(self.max, active.1, start.elapsed(), result.is_ok());
         }
         crate::metrics::window(self.current());
@@ -128,7 +135,7 @@ fn adaptive_windows_are_bounded_and_cancellation_releases_slots() -> std::io::Re
                 f.lock().feedback(cap, 0, Duration::from_millis(205), true);
             }
             assert_eq!(f.current(), cap / 2);
-            let _ = f.run(async { Err::<(), _>("timeout") }).await;
+            let _ = f.run(async { Err::<(), _>(crate::StorageError::Timeout) }).await;
             assert_eq!(f.current(), cap / 4);
             let pending = f.run(std::future::pending::<Result<()>>());
             use futures::FutureExt;
@@ -172,11 +179,11 @@ impl Flow {
                 pending.push_back(self.run(fetch(next..end)));
                 next = end;
             }
-            let data = pending.try_next().await?.ok_or("connection")?;
+            let data = pending.try_next().await?.ok_or(crate::StorageError::Connection)?;
             if data.len() as u64 != step.min(size - *start) {
-                return Err("changed");
+                return Err(crate::StorageError::Changed);
             }
-            output.write_all(&data).await.map_err(|_| "local")?;
+            output.write_all(&data).await.map_err(|_| crate::StorageError::Local)?;
             *start += data.len() as u64;
             crate::progress::record(*start, Some(size));
         }

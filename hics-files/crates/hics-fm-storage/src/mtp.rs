@@ -36,16 +36,17 @@ pub(super) fn devices() -> Vec<Value> {
 }
 
 pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
-    let _guard = SESSION.try_acquire().map_err(|_| "busy")?;
+    let _guard = SESSION.try_acquire().map_err(|_| crate::StorageError::Busy)?;
     if !devices().contains(row) {
-        return Err("mtpUnavailable");
+        return Err(crate::StorageError::MtpUnavailable);
     }
-    let result = mount_gvfs(row["uri"].as_str().ok_or("invalid")?, "mtp", cancel);
+    let result =
+        mount_gvfs(row["uri"].as_str().ok_or(crate::StorageError::Invalid)?, "mtp", cancel);
     if !devices().contains(row) {
-        return Err("mtpUnavailable");
+        return Err(crate::StorageError::MtpUnavailable);
     }
     match result {
-        Err("unsupported") => Err("mtpProvider"),
+        Err(crate::StorageError::Unsupported) => Err(crate::StorageError::MtpProvider),
         other => other,
     }
 }
@@ -55,18 +56,24 @@ mod tests {
     use super::*;
     #[test]
     fn device_generation_and_exclusive_admission() -> Result<()> {
-        let row = device(2, 7, 1, "Phone").ok_or("missing")?;
+        let row = device(2, 7, 1, "Phone").ok_or(crate::StorageError::Missing)?;
         assert_eq!(row["uri"], "mtp://[usb:002,007]/");
         assert_ne!(device(2, 7, 2, "Phone"), Some(row.clone()));
         assert!(
             device(1, 128, 1, "bad").is_none(),
             "invalid USB device address (1, 128, 1) was accepted"
         );
-        let guard = SESSION.try_acquire().map_err(|_| "busy")?;
-        assert_eq!(open(&row, &Cancellable::new()), Err("busy"));
+        let guard = SESSION.try_acquire().map_err(|_| crate::StorageError::Busy)?;
+        assert_eq!(open(&row, &Cancellable::new()), Err(crate::StorageError::Busy));
         drop(guard);
-        assert_eq!(open(&Value::Null, &Cancellable::new()), Err("mtpUnavailable"));
-        assert_eq!(execute("unmount", &row.to_string(), &Cancellable::new()), Err("invalid"));
+        assert_eq!(
+            open(&Value::Null, &Cancellable::new()),
+            Err(crate::StorageError::MtpUnavailable)
+        );
+        assert_eq!(
+            execute("unmount", &row.to_string(), &Cancellable::new()),
+            Err(crate::StorageError::Invalid)
+        );
         Ok(())
     }
 }

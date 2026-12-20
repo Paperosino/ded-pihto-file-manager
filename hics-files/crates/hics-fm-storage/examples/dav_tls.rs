@@ -40,8 +40,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 assert!(elapsed <= std::time::Duration::from_millis(limit * 125 / 100));
             }
         },
-        Some("bad-key") => assert_eq!(result.err(), Some("tlsProfile")),
-        Some("reject") => assert_eq!(result.err(), Some("connection")),
+        Some("bad-key") => {
+            assert_eq!(result.err().map(hics_fm_storage::StorageError::code), Some("tlsProfile"))
+        },
+        Some("reject") => {
+            assert_eq!(result.err().map(hics_fm_storage::StorageError::code), Some("connection"))
+        },
         _ => return Err("invalid fixture".into()),
     }
     Ok(())

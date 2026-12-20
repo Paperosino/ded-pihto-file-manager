@@ -23,15 +23,15 @@ impl Admission {
                 || url.query().is_some()
                 || url.fragment().is_some()
             {
-                return Err("invalid");
+                return Err(crate::StorageError::Invalid);
             }
             url.as_str().trim_end_matches('/').replacen("davs://", "https://", 1)
         } else {
             location.to_owned()
         };
-        let mut c = COUNTS.lock().map_err(|_| "unavailable")?;
+        let mut c = COUNTS.lock().map_err(|_| crate::StorageError::Unavailable)?;
         if c.total >= PROCESS || c.pending.get(&key).copied().unwrap_or_default() >= URI {
-            return Err("backendUnavailable");
+            return Err(crate::StorageError::BackendUnavailable);
         }
         c.total += 1;
         *c.pending.entry(key.clone()).or_default() += 1;
@@ -69,22 +69,28 @@ pub(crate) struct HostLease(
 );
 impl HostLease {
     pub(crate) fn reserve(url: &reqwest::Url) -> Result<std::sync::Arc<Self>> {
-        let host = url.host_str().ok_or("invalid")?.trim_end_matches('.').to_ascii_lowercase();
+        let host = url
+            .host_str()
+            .ok_or(crate::StorageError::Invalid)?
+            .trim_end_matches('.')
+            .to_ascii_lowercase();
         if host.is_empty() {
-            return Err("invalid");
+            return Err(crate::StorageError::Invalid);
         }
-        let mut hosts = HOSTS.lock().map_err(|_| "unavailable")?;
+        let mut hosts = HOSTS.lock().map_err(|_| crate::StorageError::Unavailable)?;
         let count = hosts.entry(host.clone()).or_default();
         if count.sessions >= 2 {
-            return Err("backendUnavailable");
+            return Err(crate::StorageError::BackendUnavailable);
         }
         let ranges =
             count.ranges.get_or_insert_with(|| std::sync::Arc::new(tokio::sync::Semaphore::new(4)));
         // Two guaranteed slots per session (FTP control + passive data,
         // SMB control + writer, or SSH reconnect). A lone HTTP reader may
         // borrow the unused pair until another backend reserves it.
-        let reserved =
-            ranges.clone().try_acquire_many_owned(2).map_err(|_| "backendUnavailable")?;
+        let reserved = ranges
+            .clone()
+            .try_acquire_many_owned(2)
+            .map_err(|_| crate::StorageError::BackendUnavailable)?;
         count.sessions += 1;
         Ok(std::sync::Arc::new(Self(
             host,
@@ -100,7 +106,7 @@ impl HostLease {
             own=self.3.acquire()=>own,
             borrowed=self.1.acquire()=>borrowed,
         }
-        .map_err(|_| "unavailable")
+        .map_err(|_| crate::StorageError::Unavailable)
     }
 }
 impl Drop for HostLease {
@@ -123,10 +129,10 @@ pub(crate) struct SshLease(std::sync::Arc<HostLease>);
 #[cfg(feature = "native-sftp")]
 impl HostLease {
     pub(crate) fn ssh(self: &std::sync::Arc<Self>) -> Result<SshLease> {
-        let mut hosts = HOSTS.lock().map_err(|_| "unavailable")?;
-        let counts = hosts.get_mut(&self.0).ok_or("unavailable")?;
+        let mut hosts = HOSTS.lock().map_err(|_| crate::StorageError::Unavailable)?;
+        let counts = hosts.get_mut(&self.0).ok_or(crate::StorageError::Unavailable)?;
         if counts.ssh >= 2 {
-            return Err("backendUnavailable");
+            return Err(crate::StorageError::BackendUnavailable);
         }
         counts.ssh += 1;
         Ok(SshLease(self.clone()))

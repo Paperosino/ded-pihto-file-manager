@@ -2,10 +2,10 @@ use super::*;
 
 pub(super) fn target(base: &Url, name: &str) -> Result<Url> {
     if !component(base.scheme(), name) || name.len() > 255 {
-        return Err("invalidName");
+        return Err(crate::StorageError::InvalidName);
     }
     let mut url = base.clone();
-    url.path_segments_mut().map_err(|_| "invalid")?.pop_if_empty().push(name);
+    url.path_segments_mut().map_err(|_| crate::StorageError::Invalid)?.pop_if_empty().push(name);
     Ok(url)
 }
 #[test]
@@ -17,14 +17,17 @@ fn protocol_names_are_checked_before_normalization_or_io() -> Result<()> {
             assert!(endpoint(&format!("{uri}a/{bad}/b")).is_err(), "{scheme}: {bad}");
         }
         for bad in ["", ".", "..", "a/b", "a\\b", "a\nb", "a\0b"] {
-            assert_eq!(target(&base, bad), Err("invalidName"));
+            assert_eq!(target(&base, bad), Err(crate::StorageError::InvalidName));
         }
         for special in ["a:b", "a<b", "a>b", "a|b", "a?b", "a*b", "a\"b", "a.", "a "] {
             assert_eq!(target(&base, special).is_err(), scheme == "smb");
         }
         for good in ["Пример 1", "%2F", "A&B"] {
             let url = target(&base, good)?;
-            assert_eq!(decode(url.path().rsplit('/').next().ok_or("invalid")?)?, good);
+            assert_eq!(
+                decode(url.path().rsplit('/').next().ok_or(crate::StorageError::Invalid)?)?,
+                good
+            );
         }
     }
     assert!(

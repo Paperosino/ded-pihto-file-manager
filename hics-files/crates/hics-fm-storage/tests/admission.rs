@@ -2,7 +2,7 @@
 use hics_fm_storage::Admission;
 
 #[test]
-fn limits_and_release() -> Result<(), &'static str> {
+fn limits_and_release() -> Result<(), hics_fm_storage::StorageError> {
     assert!(
         Admission::acquire("google-drive://viewer@example.invalid/").is_ok(),
         "valid Google Drive account failed admission"
@@ -15,11 +15,19 @@ fn limits_and_release() -> Result<(), &'static str> {
     for _ in 0..3 {
         permits.push(Admission::acquire("sftp://example.invalid/a/")?);
     }
-    assert_eq!(Admission::acquire("sftp://example.invalid/a").err(), Some("backendUnavailable"));
+    assert_eq!(
+        Admission::acquire("sftp://example.invalid/a")
+            .err()
+            .map(hics_fm_storage::StorageError::code),
+        Some("backendUnavailable")
+    );
     for i in 3..64 {
         permits.push(Admission::acquire(&format!("smb://server/share/{i}"))?);
     }
-    assert_eq!(Admission::acquire("other").err(), Some("backendUnavailable"));
+    assert_eq!(
+        Admission::acquire("other").err().map(hics_fm_storage::StorageError::code),
+        Some("backendUnavailable")
+    );
     permits.clear();
     assert!(
         Admission::acquire("other").is_ok(),

@@ -366,7 +366,7 @@ def catalog_problems(durable: str, durable_raw: str) -> list[str]:
         "fs::File::create_new(temp.path().join(MARK))?;",
         "rustix::fs::renameat_with(",
         "rustix::fs::RenameFlags::NOREPLACE,",
-        '.map_err(|error| format!("catalog publication failed: {error}"))?;',
+        '.map_err(crate::SearchError::Publish)?;',
     ))
     if obtain:
         mark = obtain.find("fs::File::create_new(temp.path().join(MARK))?;")
@@ -507,7 +507,7 @@ def known_hosts_problems(auth: str, sftp_raw: str) -> list[str]:
         "std::fs::create_dir_all(directory)",
         "rustix::fs::flock(&dir, rustix::fs::FlockOperation::NonBlockingLockExclusive)",
         "let trusted = known_keys(host, port)?;",
-        'return if trusted.contains(key) { Ok(()) } else { Err("hostKey") };',
+        'return if trusted.contains(key) { Ok(()) } else { Err(crate::StorageError::HostKey) };',
         ".write(true)",
         ".create_new(true)",
         ".mode(0o600)",
@@ -544,7 +544,7 @@ def known_hosts_problems(auth: str, sftp_raw: str) -> list[str]:
                     f"remember_key uses forbidden replace/existence primitive {forbidden!r}"
                 )
     test_body(sftp_raw, "exercise", (
-        'assert_eq!(login("local-fixture").await.err(), Some("hostKey"));',
+        'assert_eq!( login("local-fixture").await.err().map(hics_fm_storage::StorageError::code), Some("hostKey") );',
         "let (_, quota) = confirm(CertificateChoice::new(digest, false)).await?;",
         'let local = home.join("data/hics-files/known_hosts");',
         "assert!(local.is_file());",

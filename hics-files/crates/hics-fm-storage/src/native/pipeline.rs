@@ -15,8 +15,8 @@ pub(super) struct Reader {
     pub(super) size: u64,
     pub(super) mtime: Option<u32>,
 }
-fn failure(e: Error) -> &'static str {
-    crate::protocol::sftp(e, "connection")
+fn failure(e: Error) -> crate::StorageError {
+    crate::protocol::sftp(e, crate::StorageError::Connection)
 }
 async fn channel(
     link: link::Link,
@@ -25,9 +25,9 @@ async fn channel(
     let channel = match connection.channel_open_session().await {
         Ok(c) => c,
         Err(_) if !connection.is_closed() => return Ok(None),
-        Err(_) => return Err("connection"),
+        Err(_) => return Err(crate::StorageError::Connection),
     };
-    channel.request_subsystem(true, "sftp").await.map_err(|_| "connection")?;
+    channel.request_subsystem(true, "sftp").await.map_err(|_| crate::StorageError::Connection)?;
     let raw = RawSftpSession::new(channel.into_stream());
     raw.set_timeout(link.seconds(8)).await;
     let start = raw.init().await.map_err(failure)?;
@@ -51,14 +51,17 @@ pub(super) async fn listing(
     let channel = match connection.channel_open_session().await {
         Ok(channel) => channel,
         Err(_) if !connection.is_closed() => return Ok(None),
-        Err(_) => return Err("connection"),
+        Err(_) => return Err(crate::StorageError::Connection),
     };
-    channel.request_subsystem(true, "sftp").await.map_err(|_| "connection")?;
+    channel.request_subsystem(true, "sftp").await.map_err(|_| crate::StorageError::Connection)?;
     let raw = RawSftpSession::new(channel.into_stream());
     raw.set_timeout(link.seconds(10)).await;
     raw.init().await.map_err(failure)?;
-    let handle =
-        raw.opendir(path).await.map_err(|err| crate::protocol::sftp(err, "missingFolder"))?.handle;
+    let handle = raw
+        .opendir(path)
+        .await
+        .map_err(|err| crate::protocol::sftp(err, crate::StorageError::MissingFolder))?
+        .handle;
     let mut rows = Vec::new();
     let mut received = 0;
     let mut published = false;
@@ -71,11 +74,11 @@ pub(super) async fn listing(
             Err(err) => return Err(failure(err)),
         };
         if page.is_empty() {
-            return Err("connection");
+            return Err(crate::StorageError::Connection);
         }
         received += page.len();
         if received > MAX_ROWS + 2 {
-            return Err("limit");
+            return Err(crate::StorageError::Limit);
         }
         for item in page {
             let kind = item.attrs.file_type();
@@ -84,7 +87,7 @@ pub(super) async fn listing(
             }
         }
         if rows.len() > MAX_ROWS {
-            return Err("limit");
+            return Err(crate::StorageError::Limit);
         }
         if !published && !rows.is_empty() {
             let items: Vec<_> = rows
@@ -123,7 +126,7 @@ impl Writer {
         let handle = raw
             .open(path, flags, FileAttributes::empty())
             .await
-            .map_err(|e| crate::protocol::sftp(e, "transfer"))?
+            .map_err(|e| crate::protocol::sftp(e, crate::StorageError::Transfer))?
             .handle;
         Ok(Some(Self { flow, raw, handle, chunk }))
     }
@@ -132,11 +135,13 @@ impl Writer {
         self.flow
             .run(async {
                 self.raw.write(&self.handle, offset, data).await.map_err(|e| match e {
-                    Error::Timeout => "timeout",
-                    Error::Status(s) => {
-                        crate::protocol::status("SFTP", s.status_code as u32, "transfer")
-                    },
-                    _ => "connection",
+                    Error::Timeout => crate::StorageError::Timeout,
+                    Error::Status(s) => crate::protocol::status(
+                        "SFTP",
+                        s.status_code as u32,
+                        crate::StorageError::Transfer,
+                    ),
+                    _ => crate::StorageError::Connection,
                 })
             })
             .await?;
@@ -146,7 +151,7 @@ impl Writer {
         let actual = self.raw.fstat(&self.handle).await.map_err(failure)?.attrs.size;
         self.raw.close(self.handle).await.map_err(failure)?;
         if actual != Some(size) {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
         Ok(())
     }
@@ -173,14 +178,14 @@ impl Reader {
         let mut pos = start;
         let mut data = Vec::with_capacity(self.chunk);
         while pos < end {
-            let need = u32::try_from(end - pos).map_err(|_| "limit")?;
+            let need = u32::try_from(end - pos).map_err(|_| crate::StorageError::Limit)?;
             let block = self
                 .flow
                 .run(async { self.raw.read(&self.handle, pos, need).await.map_err(failure) })
                 .await?
                 .data;
             if block.is_empty() || block.len() > need as usize {
-                return Err("changed");
+                return Err(crate::StorageError::Changed);
             }
             pos += block.len() as u64;
             data.extend_from_slice(&block);
@@ -210,7 +215,7 @@ impl Reader {
         let after = self.raw.fstat(&self.handle).await.map_err(failure)?.attrs;
         self.raw.close(self.handle).await.map_err(failure)?;
         if Some(self.size) != after.size || self.mtime != after.mtime {
-            return Err("changed");
+            return Err(crate::StorageError::Changed);
         }
         Ok(())
     }
@@ -229,8 +234,11 @@ impl Reader {
 
 fn chunk_size(read: u64, packet: u64, overhead: u64) -> Result<usize> {
     // SSH_FXP_DATA framing: type, request id and string length.
-    let payload =
-        if packet == 0 { u64::MAX } else { packet.checked_sub(overhead).ok_or("unsupported")? };
+    let payload = if packet == 0 {
+        u64::MAX
+    } else {
+        packet.checked_sub(overhead).ok_or(crate::StorageError::Unsupported)?
+    };
     let cap = match read {
         0 => 32768,
         262144.. => 262144,
@@ -239,9 +247,9 @@ fn chunk_size(read: u64, packet: u64, overhead: u64) -> Result<usize> {
     };
     let size = payload.min(cap);
     if size == 0 {
-        return Err("unsupported");
+        return Err(crate::StorageError::Unsupported);
     }
-    usize::try_from(size).map_err(|_| "limit")
+    usize::try_from(size).map_err(|_| crate::StorageError::Limit)
 }
 
 #[test]

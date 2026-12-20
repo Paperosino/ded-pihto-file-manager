@@ -76,7 +76,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return runtime.block_on(camera(row.clone(), mode == "mtp-disconnect"));
     }
     for action in ["unmount", "eject"] {
-        assert_eq!(execute(action, &row.to_string(), &token), Err("invalid"));
+        assert_eq!(
+            execute(action, &row.to_string(), &token).map_err(hics_fm_storage::StorageError::code),
+            Err("invalid")
+        );
     }
     let start = Instant::now();
     runtime.block_on(async {
@@ -144,16 +147,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         match mode.as_str() {
             "cancel" => {
-                assert_eq!(result, Err("cancelled"));
+                assert_eq!(result.map_err(hics_fm_storage::StorageError::code), Err("cancelled"));
                 assert!(start.elapsed() < Duration::from_secs(2));
             },
             "frozen" => {
-                assert_eq!(result, Err("timeout"));
+                assert_eq!(result.map_err(hics_fm_storage::StorageError::code), Err("timeout"));
                 assert!((4..5).contains(&start.elapsed().as_secs()));
             },
             "stale" => {
-                assert_eq!(result, Err("staleMount"));
-                let fresh = execute("list", "", &Cancellable::new())?;
+                assert_eq!(result.map_err(hics_fm_storage::StorageError::code), Err("staleMount"));
+                let fresh = execute("list", "", &Cancellable::new()).map_err(hics_fm_storage::StorageError::code)?;
                 assert!(
                     fresh["rows"]
                         .as_array()
@@ -164,11 +167,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 assert!((2..4).contains(&start.elapsed().as_secs()));
             },
             "timeout" => {
-                assert_eq!(result, Err("timeout"));
+                assert_eq!(result.map_err(hics_fm_storage::StorageError::code), Err("timeout"));
                 assert!((30..33).contains(&start.elapsed().as_secs()));
             },
             "mtp" => {
-                let opened = result?;
+                let opened = result.map_err(hics_fm_storage::StorageError::code)?;
                 // Only the address, transient USB generation and display metadata may reach Qt.
                 let fields = row.as_object().ok_or("missing device metadata")?;
                 assert!(fields.keys().all(|name| matches!(
@@ -182,9 +185,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 );
                 let save =
                     serde_json::json!({"address":uri,"user":"viewer","auth":"password","handle":3});
-                assert_eq!(execute("savePlace", &save.to_string(), &token), Err("invalid"));
+                assert_eq!(execute("savePlace", &save.to_string(), &token).map_err(hics_fm_storage::StorageError::code), Err("invalid"));
                 assert!(
-                    execute("places", "", &token)?["places"].as_array().is_some_and(Vec::is_empty)
+                    execute("places", "", &token).map_err(hics_fm_storage::StorageError::code)?["places"].as_array().is_some_and(Vec::is_empty)
                 );
                 let path = hics_fm_core::Uri::parse(opened["open"].as_str().ok_or("missing open")?)
                     .map_err(|_| "invalid bridge")?;
@@ -196,12 +199,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 );
             },
             "mtp-drop" => {
-                assert_eq!(result, Err("mtpUnavailable"));
+                assert_eq!(result.map_err(hics_fm_storage::StorageError::code), Err("mtpUnavailable"));
                 assert!(start.elapsed() < Duration::from_secs(5));
             },
             "gone" => {
-                assert_eq!(result, Err("disconnectedMount"));
-                let fresh = execute("list", "", &Cancellable::new())?;
+                assert_eq!(result.map_err(hics_fm_storage::StorageError::code), Err("disconnectedMount"));
+                let fresh = execute("list", "", &Cancellable::new()).map_err(hics_fm_storage::StorageError::code)?;
                 assert!(
                     fresh["rows"]
                         .as_array()
@@ -210,7 +213,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .any(|r| r["id"] == row["id"] && r["issue"] == "disconnectedMount")
                 );
             },
-            "live" | "fuse" => assert_eq!(result?["open"], uri),
+            "live" | "fuse" => assert_eq!(result.map_err(hics_fm_storage::StorageError::code)?["open"], uri),
             _ => return Err("unknown mode"),
         }
         Ok(())
@@ -229,7 +232,10 @@ async fn camera(
     let (mut device, view) = Browser::camera(row.clone()).await?;
     let items = view["items"].as_array().ok_or("no items")?;
     assert_eq!(items.len(), 103);
-    assert_eq!(Browser::camera(row.clone()).await.err(), Some("busy"));
+    assert_eq!(
+        Browser::camera(row.clone()).await.err().map(hics_fm_storage::StorageError::code),
+        Some("busy")
+    );
     assert!(!view.to_string().contains("handle"));
     let index = |name: &str| -> Result<i32, Box<dyn std::error::Error>> {
         Ok(i32::try_from(
@@ -265,17 +271,26 @@ async fn camera(
                 format!("image-{i}").as_bytes()
             );
         }
-        assert_eq!(device.import_jpegs(dest, |_, _| {}).await, Err("exists"));
+        assert_eq!(
+            device.import_jpegs(dest, |_, _| {}).await.map_err(hics_fm_storage::StorageError::code),
+            Err("exists")
+        );
         for action in ["move", "rename"] {
             assert_eq!(
                 device.create(action, index("camera.txt")?, "", "different.txt", None).await,
-                Err("unsupported")
+                Err(hics_fm_storage::StorageError::Unsupported)
             );
         }
         println!("PASS: MTP 100 JPEG objects, progress and conflict in {:?}", copy_start.elapsed());
         device.download(index("camera.txt")?, dest).await?;
         assert_eq!(std::fs::read("/export/camera.txt")?, b"MTP via USB\n");
-        assert_eq!(device.download(index("camera.txt")?, dest).await, Err("exists"));
+        assert_eq!(
+            device
+                .download(index("camera.txt")?, dest)
+                .await
+                .map_err(hics_fm_storage::StorageError::code),
+            Err("exists")
+        );
         let notified = tokio::sync::Notify::new();
         tokio::select! {
             biased;
@@ -287,7 +302,9 @@ async fn camera(
         let again = tokio::time::timeout(Duration::from_secs(4), async {
             loop {
                 match Browser::camera(row.clone()).await {
-                    Err("busy") => tokio::time::sleep(Duration::from_millis(25)).await,
+                    Err(hics_fm_storage::StorageError::Busy) => {
+                        tokio::time::sleep(Duration::from_millis(25)).await
+                    },
                     other => break other,
                 }
             }
@@ -323,7 +340,7 @@ async fn camera(
         )
         .await;
     let elapsed = first.ok_or("no bytes transferred")?.elapsed();
-    assert_eq!(result, Err("backendUnavailable"));
+    assert_eq!(result.map_err(hics_fm_storage::StorageError::code), Err("backendUnavailable"));
     assert!(elapsed < Duration::from_secs(5));
     hics_fm_test_fs::assert_absent!(std::path::Path::new("/export/large.bin"));
     println!("PASS: MTP unplug after first data block {elapsed:?}");
@@ -369,7 +386,9 @@ async fn usb_budget(row: serde_json::Value) -> Result<(), Box<dyn std::error::Er
             })
             .await;
         match result {
-            Err("busy") if started.elapsed() < Duration::from_secs(2) => {
+            Err(hics_fm_storage::StorageError::Busy)
+                if started.elapsed() < Duration::from_secs(2) =>
+            {
                 tokio::time::sleep(Duration::from_millis(25)).await
             },
             other => break other?,

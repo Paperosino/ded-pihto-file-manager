@@ -22,5 +22,6 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     std::io::stdin().read_line(&mut String::new())?;
     stop.store(true, Ordering::Release);
     job.thread().unpark();
-    job.join().map_err(|_| "worker stopped unexpectedly")?
+    job.join().map_err(|_| "worker stopped unexpectedly")??;
+    Ok(())
 }
