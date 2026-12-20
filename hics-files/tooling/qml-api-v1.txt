@@ -3,6 +3,7 @@ Hics.Blobs 1.0 BlobInvertedRect cpp
 Hics.Blobs 1.0 BlobShape cpp
 Hics.Files 1.0 AccessibilityHost qml
 Hics.Files 1.0 AnnounceBridge qml
+Hics.Files 1.0 ApplicationChooser qml
 Hics.Files 1.0 BatchRenameDialog qml
 Hics.Files 1.0 BatchRenameModel rust
 Hics.Files 1.0 BatchUndoBar qml

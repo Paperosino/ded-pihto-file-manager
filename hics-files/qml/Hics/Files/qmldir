@@ -15,6 +15,7 @@ BatchUndoBar 1.0 BatchUndoBar.qml
 FileDelegate 1.0 FileDelegate.qml
 SelectionMark 1.0 SelectionMark.qml
 RiskDialog 1.0 RiskDialog.qml
+ApplicationChooser 1.0 ApplicationChooser.qml
 NewFolderEditor 1.0 NewFolderEditor.qml
 RecoveryDialog 1.0 RecoveryDialog.qml
 CopyDialog 1.0 CopyDialog.qml
