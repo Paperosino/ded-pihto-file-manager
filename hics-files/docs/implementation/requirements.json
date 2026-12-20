@@ -728,15 +728,17 @@
         "crates/hics-fm-qt/src/storage.rs; crates/hics-fm-storage/src/native.rs",
         "docs/implementation/FILE_PICKER.md",
         "crates/hics-fm-storage/src/native/picker.rs",
-        "crates/hics-fm-storage/src/native/camera.rs; crates/hics-fm-qt/src/gvfs.rs; crates/hics-fm-backend-gvfs/src/lib.rs"
+        "crates/hics-fm-storage/src/native/camera.rs; crates/hics-fm-qt/src/gvfs.rs; crates/hics-fm-backend-gvfs/src/lib.rs",
+        "qml/Hics/Files/FilePicker.qml — displayPath для MTP"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-021.json",
         "crates/hics-fm-qt/cpp/smoke_picker.inc; scripts/gui-smoke.py",
         "crates/hics-fm-qt/cpp/smoke_batch_rename.inc; scripts/fixture_checks.py; scripts/test-net.sh",
-        "scripts/gvfs_fixture.py; scripts/test-mounted-network.sh; crates/hics-fm-storage/examples/mount_acceptance.rs"
+        "scripts/gvfs_fixture.py; scripts/test-mounted-network.sh; crates/hics-fm-storage/examples/mount_acceptance.rs",
+        "scripts/test-mounted-network.sh HICS_NATIVE_ONLY=6, crates/hics-fm-qt/cpp/smoke_batch_rename.inc — MTP через QEMU"
       ],
-      "remaining": "Прямой GVfs без FUSE проверен для SFTP. Другие провайдеры без надёжного адреса недоступны. MTP проверен на уровне Browser с USB-эмулятором, нет сквозной GUI-проверки выбора объекта. Хост предоставляет авторизованную модель."
+      "remaining": "Прямой GVfs без FUSE проверен для SFTP. Другие провайдеры без надёжного адреса недоступны. Хост предоставляет авторизованную модель."
     },
     {
       "id": "REQ-API-022",

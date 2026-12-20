@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-021",
   "spec": "| REQ-API-021 | `FilePicker` MUST поддерживать все схемы URI, доступные приложению (включая архивы и сеть). | MUST |",
-  "build": "42c179bb4ca00dd2b83b11da462521709ae27041",
-  "review": "Самопроверка без team_guard. Прямой GVfs проверен через частную шину D-Bus и SFTP без FUSE. Для MTP проверен Browser в гостевой ОС с USB-эмулятором, не полный маршрут QML.",
+  "build": "3ffc07758050c6c917f3f55817171289ff52ce4d",
+  "review": "Самопроверка без team_guard. Выбор MTP проверен в QEMU и по байтам с диска гостя.",
   "criteria": [
     {
       "condition": "Общая локальная модель и путь чтения каталога",
@@ -56,8 +56,20 @@
       ]
     },
     {
+      "condition": "Выбор вложенного файла MTP с одноимённым файлом в корне",
+      "expected": "Путь MTP/DCIM/Album, точные байты вложенного объекта, отказ для истёкшего URI.",
+      "route": "StorageModel → FilePicker → cameraPickerIndex → transfer",
+      "check": "HICS_NATIVE_ONLY=6 bash scripts/test-mounted-network.sh в QEMU. PICKER и STORAGE отдельно проверяют общие маршруты.",
+      "observed": "Выбран camera.txt, cmp подтвердил nested. После закрытия cameraPickerIndex вернул -1.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:STORAGE",
+        "gui:PICKER"
+      ]
+    },
+    {
       "condition": "Выбор URI всех схем приложения, включая сеть и архивы",
-      "reason": "Прямой GVfs без FUSE проверен для SFTP. Другие провайдеры без надёжного адреса недоступны. MTP проверен на уровне Browser с USB-эмулятором, нет сквозной GUI-проверки выбора объекта. Хост предоставляет авторизованную модель.",
+      "reason": "Прямой GVfs без FUSE проверен для SFTP. Другие провайдеры без надёжного адреса недоступны. Хост предоставляет авторизованную модель.",
       "verdict": "BLOCKED"
     }
   ]

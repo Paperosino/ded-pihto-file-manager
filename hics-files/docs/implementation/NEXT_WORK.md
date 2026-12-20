@@ -50,7 +50,7 @@
 
 ## 4. Governance leftovers (19 декабря 2026)
 
-[FilePicker](FILE_PICKER.md) — REQ-API-020 и 023 приняты. [REQ-API-021](sessions/20261220T181501Z.md) — сквозная GUI-проверка MTP и охват других провайдеров GVfs без FUSE. Далее подключение без готовой сессии, SaveFile, фильтры и REQ-API-022.
+[FilePicker](FILE_PICKER.md) — REQ-API-020 и 023 приняты. [REQ-API-021](sessions/20261220T182802Z.md) — MTP проверен в QEMU. Остались другие провайдеры GVfs без FUSE. Далее подключение без готовой сессии, SaveFile, фильтры и REQ-API-022.
 
 ## 5. Проверенный срез 20 декабря 2026
 
