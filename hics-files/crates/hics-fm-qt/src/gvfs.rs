@@ -51,6 +51,7 @@ pub(super) fn start(mut model: Pin<&mut qobject::StorageModel>) {
                                 .is_some_and(|key| !ids.contains(key))
                             {
                                 model.as_mut().rust_mut().gvfs_current = None;
+                                model.as_mut().rust_mut().gvfs_page = None;
                                 model.as_mut().cancel();
                                 model.as_mut().set_remote(QString::default());
                                 model.as_mut().set_failure(QString::from("backendUnavailable"));
@@ -151,6 +152,12 @@ async fn browse(
         title.push('/');
         title.push_str(&name.display_one_line());
     }
+    let origin = mount.picker_origin();
+    let directory = origin.and_then(|base| {
+        let local = Uri::from_absolute_bytes(&path).ok()?;
+        let encoded = local.as_str().strip_prefix("file://")?;
+        Some(format!("{base}{encoded}{}", if encoded.ends_with('/') { "" } else { "/" }))
+    });
     let mut items = Vec::new();
     let mut bytes = 0usize;
     let mut limit = false;
@@ -163,7 +170,13 @@ async fn browse(
                 return Err(VfsError::InvalidInput("limit".into()))
             }
             let folder=info.metadata.kind==EntryKind::Directory;
-            items.push(json!({"label":name.display_one_line(),"folder":folder,"raw":folder.then(||name.as_bytes())}));
+            let leaf = if origin.is_some() && (folder || info.metadata.kind == EntryKind::File) {
+                let mut raw = vec![b'/'];
+                raw.extend_from_slice(name.as_bytes());
+                let local = Uri::from_absolute_bytes(&raw).map_err(|_|VfsError::InvalidInput("entry".into()))?;
+                local.as_str().strip_prefix("file:///").map(str::to_owned)
+            } else { None };
+            items.push(json!({"label":name.display_one_line(),"folder":folder,"leaf":leaf,"raw":folder.then(||name.as_bytes())}));
         }
         Ok(())
     }).await.map_err(|e|if limit{StorageError::Limit}else if matches!(e,VfsError::Timeout){StorageError::Timeout}else{StorageError::BackendUnavailable})?;
@@ -178,6 +191,6 @@ async fn browse(
     }
     items.sort_by_key(|v| v["folder"] != true);
     Ok(
-        json!({"gvfsListing":{"scheme":"gvfs","id":id,"title":title,"back":!parts.is_empty(),"parts":parts,"items":items}}),
+        json!({"gvfsListing":{"scheme":"gvfs","directory":directory,"id":id,"title":title,"back":!parts.is_empty(),"parts":parts,"items":items}}),
     )
 }

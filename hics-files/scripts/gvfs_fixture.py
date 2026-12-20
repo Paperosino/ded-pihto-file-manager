@@ -1,6 +1,6 @@
 """Isolated GVfs SFTP fixture. Pin exactly the generated loopback host key."""
 
-from fixture_checks import fixture_check
+from fixture_checks import fixture_check, verify_network_picker
 import os
 import subprocess
 import sys
@@ -42,6 +42,7 @@ def exercise(env, binary, private, case):
     assert run.returncode == 0 and b"PASS: GVfs challenge and mount" in transcript, (
         transcript[-1600:]
     )
+    verify_network_picker(transcript, case)
     fixture_check(b"hics-fm-qml:", 'not in', transcript)
     for folder in ["config", "state", "data"]:
         for file in private[folder].rglob("*"):

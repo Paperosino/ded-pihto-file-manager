@@ -62,6 +62,9 @@ mod qobject {
         #[cxx_name = "pickerStep"]
         fn picker_step(self: Pin<&mut StorageModel>, start: &QString) -> i32;
         #[qinvokable]
+        #[cxx_name = "cameraPickerIndex"]
+        fn camera_picker_index(self: &StorageModel, uri: &QString) -> i32;
+        #[qinvokable]
         #[cxx_name = "pickerUri"]
         fn picker_uri(self: &StorageModel, index: i32) -> QString;
         #[qinvokable]
@@ -95,6 +98,7 @@ pub struct StorageModelRust {
     drive_unavailable: bool,
     gvfs_rows: QString,
     gvfs_current: Option<String>,
+    gvfs_page: Option<serde_json::Value>,
     registry: CancellationToken,
     mount_prompt: i32,
     mount_reply: Option<tokio::sync::oneshot::Sender<hics_fm_storage::mount_prompt::Answer>>,
@@ -162,6 +166,7 @@ impl qobject::StorageModel {
     }
     fn leave(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().gvfs_current = None;
+        self.as_mut().rust_mut().gvfs_page = None;
         self.rust().registry.cancel();
         self.as_mut().set_gvfs_rows(QString::default());
         if self.rust().busy {
@@ -205,6 +210,9 @@ impl qobject::StorageModel {
         if self.picker_uri(-1).is_empty() {
             return -1;
         }
+        if self.picker_uri(-1) == *start {
+            return 0;
+        }
         let Some(browser) = self.rust().browser.as_ref() else { return -1 };
         let text = start.to_string();
         match browser.picker_at(&text) {
@@ -217,6 +225,17 @@ impl qobject::StorageModel {
         }
     }
 
+    fn camera_picker_index(&self, uri: &QString) -> i32 {
+        if self.picker_uri(-1).is_empty() {
+            return -1;
+        }
+        self.rust()
+            .browser
+            .as_ref()
+            .and_then(|b| b.camera_picker_index(&uri.to_string()).ok())
+            .unwrap_or(-1)
+    }
+
     fn picker_uri(&self, index: i32) -> QString {
         let state = self.rust();
         if state.busy
@@ -226,6 +245,19 @@ impl qobject::StorageModel {
             || index < -1
         {
             return QString::default();
+        }
+        if let (Some(key), Some(page)) = (&state.gvfs_current, &state.gvfs_page) {
+            if state.browser.is_none() && page["id"].as_str() == Some(key.as_str()) {
+                let Some(dir) = page["directory"].as_str() else { return QString::default() };
+                if index == -1 {
+                    return QString::from(dir);
+                }
+                let Ok(row) = usize::try_from(index) else { return QString::default() };
+                let item = &page["items"][row];
+                let Some(leaf) = item["leaf"].as_str() else { return QString::default() };
+                let suffix = if item["folder"] == true { "/" } else { "" };
+                return QString::from(format!("{dir}{leaf}{suffix}").as_str());
+            }
         }
         state
             .browser
@@ -242,6 +274,26 @@ impl qobject::StorageModel {
         if index == -1 && !self.rust().preview.to_string().is_empty() {
             self.set_preview(QString::default());
             return;
+        }
+        if let (Some(key), Some(page)) = (&self.rust().gvfs_current, &self.rust().gvfs_page) {
+            if self.rust().browser.is_none() && page["id"].as_str() == Some(key.as_str()) {
+                let Some(mut parts) = page["parts"].as_array().cloned() else { return };
+                if index == -1 {
+                    if parts.pop().is_none() {
+                        return;
+                    }
+                } else {
+                    let Ok(row) = usize::try_from(index) else { return };
+                    let item = &page["items"][row];
+                    if item["folder"] != true {
+                        return;
+                    }
+                    parts.push(item["raw"].clone());
+                }
+                let input = serde_json::json!({"id":key,"parts":parts}).to_string();
+                self.request(QString::from("gvfsOpen"), QString::from(input.as_str()));
+                return;
+            }
         }
         self.remote_task(Task::Visit(index));
     }
@@ -554,6 +606,10 @@ impl qobject::StorageModel {
                         }
                     });
                 }
+                if browser.is_some() {
+                    model.as_mut().rust_mut().gvfs_current=None;
+                    model.as_mut().rust_mut().gvfs_page=None;
+                }
                 model.as_mut().rust_mut().browser=browser;
                 match result{
                     Ok(value)=>{
@@ -644,14 +700,14 @@ impl qobject::StorageModel {
                 model.as_mut().rust_mut().mount_reply=None;
                 model.as_mut().set_mount_prompt(0);
                 match result {
-                    Ok(value) => {
+                    Ok(mut value) => {
                         if let Some(routes) = value.get("routes") {
                             model.as_mut().set_routes(QString::from(&routes.to_string()));
                         }
                         if let Some(places) = value.get("places") {
                             model.as_mut().set_places(QString::from(&places.to_string()));
                         }
-                        if let Some(folder) = value.get("gvfsListing") {
+                        if let Some(folder) = value.get_mut("gvfsListing") {
                             let key=folder["id"].as_str();
                             let rows=model.rust().gvfs_rows.to_string();
                             let present=serde_json::from_str::<Vec<serde_json::Value>>(&rows)
@@ -662,11 +718,15 @@ impl qobject::StorageModel {
                                 return;
                             }
                             model.as_mut().rust_mut().gvfs_current=key.map(str::to_owned);
+                            let display = QString::from(&folder.to_string());
+                            model.as_mut().rust_mut().gvfs_page=Some(folder.take());
                             model.as_mut().rust_mut().browser = None;
                             model.as_mut().set_preview(QString::default());
-                            model.as_mut().set_remote(QString::from(&folder.to_string()));
+                            model.as_mut().set_remote(display);
                         }
                         if let Some(offline) = value.get("offline") {
+                            model.as_mut().rust_mut().gvfs_current=None;
+                            model.as_mut().rust_mut().gvfs_page=None;
                             model.as_mut().rust_mut().browser = None;
                             model.as_mut().set_preview(QString::default());
                             model.as_mut().set_remote(QString::from(&offline.to_string()));

@@ -122,6 +122,69 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             };
             return find(window->contentItem());
         };
+        const auto error = service->property("failure").toString();
+        const auto devices = QJsonDocument::fromJson(service->property("devices").toString().toUtf8()).array();
+        auto click = [&](QQuickItem* button) {
+            if (!pointer(button, Qt::LeftButton)) { qWarning() << "storage" << error << button; fail("storage action"); }
+            else ++p.stage;
+        };
+        // Keep the expected URI independent of the browser and the displayed label.
+        static QPointer<QObject> remotePicker;
+        static QString expectedChoice;
+        static int resumeStage = 0;
+        static bool pickerVerified = false;
+        auto probePicker = [&](const QString& expected, int resume, bool descend = false) {
+            QQmlComponent consumer(&m_engine);
+            consumer.setData(R"(import QtQuick
+import Hics.Files 1.0
+Item {
+    FilePicker {
+            objectName: "networkPicker"
+            controlPrefix: "networkPicker"
+            property string choice
+            onPicked: (uris, sources) => {
+                if (uris.length === 1 && sources === "[]") choice = uris[0]
+            }
+    }
+})", QUrl("qrc:/hics/files/RemoteConsumer.qml"));
+            auto* host = qobject_cast<QQuickItem*>(consumer.create());
+            if (!host) {qWarning()<<consumer.errors(); fail("remote consumer");return;}
+            host->setParent(root);
+            host->setParentItem(window->contentItem());
+            remotePicker = host->findChild<QObject*>("networkPicker");
+            if (remotePicker && !descend)
+                remotePicker->setProperty("startDirectory", expected.left(expected.lastIndexOf('/') + 1));
+            if (!remotePicker || !remotePicker->setProperty("remoteModel", QVariant::fromValue(service))
+                || !QMetaObject::invokeMethod(remotePicker, "open")) {fail("remote picker");return;}
+            expectedChoice = expected;
+            resumeStage = resume;
+            p.stage = descend ? 115 : 116;
+        };
+        if (p.stage == 115 || p.stage == 116) {
+            auto* item = button("networkPickerRow0");
+            if (!remotePicker || !remotePicker->property("opened").toBool() ||
+                !item || !item->isEnabled() || item->width() < 4) return;
+            if (item->property("isDirectory").toBool() != (p.stage == 115)) return;
+            click(item);
+            return;
+        }
+        if (p.stage == 117) {
+            auto* confirm = button("networkPickerConfirm");
+            if (!confirm || !confirm->isEnabled()) return;
+            if (!window->grabWindow().save(m_output+".network.png")) {fail("network picker frame");return;}
+            click(confirm);
+            return;
+        }
+        if (p.stage == 118) {
+            if (!remotePicker || remotePicker->property("visible").toBool()) return;
+            if (remotePicker->property("choice").toString() != expectedChoice) {
+                fail("wrong remote picker URI");return;
+            }
+            pickerVerified = true;
+            std::fprintf(stderr,"PASS: exact network picker URI\n");
+            p.stage = resumeStage;
+            return;
+        }
         if (scenario=="sftp" && qEnvironmentVariableIsSet("HICS_GVFS_GUI_CASE")) {
             auto* submit=root->findChild<QQuickItem*>("mountSubmit");
             auto* secret=root->findChild<QQuickItem*>("remoteSecret");
@@ -213,12 +276,31 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                     if(!window->grabWindow().save(m_output+".browse.png")){fail("GVfs listing capture");return;}
                     press(button("remoteBack"));return;
                 }
+                probePicker(QString("sftp://127.0.0.1:%1/docs/read%20me.txt")
+                    .arg(qEnvironmentVariableIntValue("HICS_SFTP_PORT")), 13, true);
+                return;
+            }
+            case 13:
+                remotePicker->setProperty("choice", QString());
+                QMetaObject::invokeMethod(remotePicker, "open");
+                ++p.stage; return;
+            case 14:
+                if (!remotePicker->property("opened").toBool() || !button("networkPickerRow0")) return;
+                press(button("networkPickerRow0"));return;
+            case 15:
+                if (!button("networkPickerConfirm") || !button("networkPickerConfirm")->isEnabled()) return;
                 ++p.stage;
                 std::fprintf(stderr,"GVFS_TRACKER_DROP\n");std::fflush(stderr);
                 return;
-            }
+            case 16:
+                if (!service->property("remote").toString().isEmpty()) return;
+                if (!button("networkPickerConfirm") || button("networkPickerConfirm")->isEnabled() ||
+                    !remotePicker->property("currentUri").toString().isEmpty() ||
+                    remotePicker->property("selectionCount").toInt() != 0) { fail("stale GVfs selection"); return; }
+                p.stage=11;key(Qt::Key_Escape);return;
             case 11:
-                if (!service->property("remote").toString().isEmpty())return;
+                if (remotePicker->property("visible").toBool()) return;
+                if (!remotePicker->property("choice").toString().isEmpty()) { fail("lost mount returned a choice"); return; }
                 if (problem!="backendUnavailable" || busy || !popup->property("visible").toBool()) {
                     fail("GVfs failed to invalidate listing");return;
                 }
@@ -266,69 +348,6 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                 if (notice && notice->isVisible() && notice->width()>0 && !notice->property("text").toString().isEmpty())
                     sawRecovery=window->grabWindow().save(m_output+".recovery.png");
             }
-            return;
-        }
-        const auto error = service->property("failure").toString();
-        const auto devices = QJsonDocument::fromJson(service->property("devices").toString().toUtf8()).array();
-        auto click = [&](QQuickItem* button) {
-            if (!pointer(button, Qt::LeftButton)) { qWarning() << "storage" << error << button; fail("storage action"); }
-            else ++p.stage;
-        };
-        // Keep the expected URI independent of the browser and the displayed label.
-        static QPointer<QObject> remotePicker;
-        static QString expectedChoice;
-        static int resumeStage = 0;
-        static bool pickerVerified = false;
-        auto probePicker = [&](const QString& expected, int resume, bool descend = false) {
-            QQmlComponent consumer(&m_engine);
-            consumer.setData(R"(import QtQuick
-import Hics.Files 1.0
-Item {
-    FilePicker {
-            objectName: "networkPicker"
-            controlPrefix: "networkPicker"
-            property string choice
-            onPicked: (uris, sources) => {
-                if (uris.length === 1 && sources === "[]") choice = uris[0]
-            }
-    }
-})", QUrl("qrc:/hics/files/RemoteConsumer.qml"));
-            auto* host = qobject_cast<QQuickItem*>(consumer.create());
-            if (!host) {qWarning()<<consumer.errors(); fail("remote consumer");return;}
-            host->setParent(root);
-            host->setParentItem(window->contentItem());
-            remotePicker = host->findChild<QObject*>("networkPicker");
-            if (remotePicker && scenario != "dav")
-                remotePicker->setProperty("startDirectory", expected.left(expected.lastIndexOf('/') + 1));
-            if (!remotePicker || !remotePicker->setProperty("remoteModel", QVariant::fromValue(service))
-                || !QMetaObject::invokeMethod(remotePicker, "open")) {fail("remote picker");return;}
-            expectedChoice = expected;
-            resumeStage = resume;
-            p.stage = descend ? 115 : 116;
-        };
-        if (p.stage == 115 || p.stage == 116) {
-            auto* item = button("networkPickerRow0");
-            if (!remotePicker || !remotePicker->property("opened").toBool() ||
-                !item || !item->isEnabled() || item->width() < 4) return;
-            if (item->property("isDirectory").toBool() != (p.stage == 115)) return;
-            click(item);
-            return;
-        }
-        if (p.stage == 117) {
-            auto* confirm = button("networkPickerConfirm");
-            if (!confirm || !confirm->isEnabled()) return;
-            if (!window->grabWindow().save(m_output+".network.png")) {fail("network picker frame");return;}
-            click(confirm);
-            return;
-        }
-        if (p.stage == 118) {
-            if (!remotePicker || remotePicker->property("visible").toBool()) return;
-            if (remotePicker->property("choice").toString() != expectedChoice) {
-                fail("wrong remote picker URI");return;
-            }
-            pickerVerified = true;
-            std::fprintf(stderr,"PASS: exact network picker URI\n");
-            p.stage = resumeStage;
             return;
         }
         if (scenario=="s3") {

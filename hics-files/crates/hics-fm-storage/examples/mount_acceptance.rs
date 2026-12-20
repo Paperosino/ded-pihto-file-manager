@@ -251,16 +251,32 @@ async fn camera(
         );
         assert_eq!(view["caps"]["deviceMove"], false);
         assert_eq!(view["caps"]["rename"], false);
-        let dcim = device.select(index("DCIM")?).await?;
+        let root_uri = device.picker_uri(None).ok_or("missing current camera URI")?;
+        let root_file = device
+            .picker_uri(Some(usize::try_from(index("camera.txt")?)?))
+            .ok_or("missing file URI")?;
+        let dcim_uri = device
+            .picker_uri(Some(usize::try_from(index("DCIM")?)?))
+            .ok_or("missing folder URI")?;
+        let dcim = device.select(device.camera_picker_index(&dcim_uri)?).await?;
+        assert_eq!(device.picker_uri(None), Some(dcim_uri));
+        assert!(
+            device.camera_picker_index(&root_file).is_err(),
+            "wrong folder accepted a root file"
+        );
         assert_eq!(dcim["items"][0]["label"], "Album");
         let album = device.select(0).await?;
         assert_eq!(album["title"], "Album");
         assert_eq!(album["items"][0]["label"], "camera.txt");
         tokio::fs::create_dir("/export/sub").await?;
-        device.download(0, "file:///export/sub").await?;
+        let nested = device.picker_uri(Some(0)).ok_or("missing nested object")?;
+        assert_ne!(root_file, nested);
+        device.download(device.camera_picker_index(&nested)?, "file:///export/sub").await?;
         assert_eq!(tokio::fs::read("/export/sub/camera.txt").await?, b"nested");
         assert_eq!(device.select(-1).await?, dcim);
         assert_eq!(device.select(-1).await?, view);
+        assert_eq!(device.picker_uri(None), Some(root_uri));
+        assert_eq!(device.camera_picker_index(&root_file)?, index("camera.txt")?);
         println!("PASS: cached MTP hierarchy and back navigation");
         let mut observed = Vec::new();
         let copy_start = Instant::now();
@@ -313,9 +329,17 @@ async fn camera(
         .await??;
         assert_eq!(again.1["items"], view["items"]);
         println!("PASS: MTP cancel with unpublished stage and reopen");
+        assert!(
+            again.0.camera_picker_index(&root_file).is_err(),
+            "reopened camera accepted old URI"
+        );
+        let live = again.0.picker_uri(Some(0)).ok_or("no current URI")?;
         let expiry = again.0.camera_expiry().ok_or("no expiry")?;
         println!("MTP-WAIT-EVENT");
         assert!(tokio::time::timeout(Duration::from_secs(4), expiry).await?);
+        assert!(again.0.camera_picker_index(&live).is_err(), "invalidated URI still usable");
+        assert_eq!(again.0.picker_uri(None), None);
+        println!("PASS: MTP picker generation, folder identity and invalidation");
         drop(again);
         let refreshed = Browser::camera(row.clone()).await?;
         assert!(
@@ -326,6 +350,7 @@ async fn camera(
         println!("PASS: MTP cached generation invalidated and new object listed");
         return Ok(());
     }
+    let before_drop = device.picker_uri(Some(0)).ok_or("no camera before disconnect")?;
     let mut first = None;
     let result = device
         .download_observing(
@@ -344,6 +369,10 @@ async fn camera(
     assert_eq!(result.map_err(hics_fm_storage::StorageError::code), Err("backendUnavailable"));
     assert!(elapsed < Duration::from_secs(5));
     hics_fm_test_fs::assert_absent!(std::path::Path::new("/export/large.bin"));
+    assert!(
+        device.camera_picker_index(&before_drop).is_err(),
+        "unplugged generation still resolved"
+    );
     println!("PASS: MTP unplug after first data block {elapsed:?}");
     Ok(())
 }

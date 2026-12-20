@@ -48,6 +48,38 @@ pub(super) async fn present(row: Value) -> Result<()> {
     }
 }
 impl Browser {
+    /// Resolve a picked camera object in this live folder. A row is usable only
+    /// until the next navigation or device event. Never persist it in history.
+    pub fn camera_picker_index(&self, uri: &str) -> Result<i32> {
+        let Transport::Camera(session) = &self.transport else {
+            return Err(crate::StorageError::Unsupported);
+        };
+        let base = self.stack.last().ok_or(GONE)?;
+        let generation = self.metric_id();
+        let kind = uri
+            .strip_prefix(base.as_str())
+            .and_then(|tail| tail.strip_prefix(&generation))
+            .and_then(|tail| tail.strip_prefix('/'))
+            .ok_or(crate::StorageError::Changed)?;
+        let folder = kind
+            .strip_prefix("folder/")
+            .and_then(|s| s.strip_suffix('/'))
+            .and_then(|s| s.parse::<usize>().ok());
+        let file = kind.strip_prefix("file/").and_then(|s| s.parse::<u32>().ok());
+        let row = session.tree[session.current]
+            .children
+            .iter()
+            .position(|object| match object.kind {
+                Kind::Directory(slot) => folder == Some(slot),
+                Kind::File(slot, _) => file == Some(slot),
+            })
+            .ok_or(crate::StorageError::Changed)?;
+        if session.picker_uri(base, &generation, Some(row)).as_deref() != Some(uri) {
+            return Err(crate::StorageError::Changed);
+        }
+        i32::try_from(row).map_err(|_| crate::StorageError::Limit)
+    }
+
     /// Notification for this camera generation only. Closing the session
     /// releases the observer without marking a subsequent session stale.
     pub fn camera_expiry(
@@ -218,6 +250,26 @@ impl Browser {
     }
 }
 impl Session {
+    // Helper-local indices are independent of labels and USB object handles.
+    pub(super) fn picker_uri(
+        &self,
+        base: &Url,
+        generation: &str,
+        row: Option<usize>,
+    ) -> Option<String> {
+        if !self.valid || self.invalidated.is_cancelled() || self.stop.is_cancelled() {
+            return None;
+        }
+        let prefix = format!("{base}{generation}/");
+        match row {
+            None => Some(format!("{prefix}folder/{}/", self.current)),
+            Some(i) => match self.tree.get(self.current)?.children.get(i)?.kind {
+                Kind::Directory(slot) => Some(format!("{prefix}folder/{slot}/")),
+                Kind::File(slot, _) => Some(format!("{prefix}file/{slot}")),
+            },
+        }
+    }
+
     fn view(&self, url: &Url, entries: &mut Vec<Entry>) -> Result<Value> {
         if !self.valid || self.invalidated.is_cancelled() {
             return Err(GONE);

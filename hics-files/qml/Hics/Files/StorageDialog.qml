@@ -202,14 +202,6 @@ Dialog {
         address.text = uri
     }
     function visitRemote(index) {
-        if (gvfsListing) {
-            const parts = listing.parts.slice()
-            if (index < 0 && parts.length) parts.pop()
-            else if (listing.items[index]?.folder) parts.push(listing.items[index].raw)
-            else return
-            service.request("gvfsOpen", JSON.stringify({id: listing.id, parts: parts}))
-            return
-        }
         if (!offline) { service.visit(index); return }
         const item = listing.items[index]
         if (index < 0 && listing.back) service.request("snapshot", listing.id + "/" + listing.parent)

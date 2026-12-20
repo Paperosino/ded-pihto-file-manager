@@ -270,7 +270,7 @@ if [[ -n $mtp_package ]]; then
         }' containers.log
     fi
     case ${HICS_NATIVE_ONLY:-0} in
-        1) wait "$changed"; grep -q '^PASS: MTP cached generation' boot.log ;;
+        1) wait "$changed"; grep -q "^PASS: MTP picker generation" boot.log; grep -q '^PASS: MTP cached generation' boot.log ;;
         5) grep -q '^PASS: 100 JPEG fixtures' boot.log ;;
         4) cmp data/large.bin data/HICS-*/large.bin
            echo "PASS: USB round-trip 100 MB"

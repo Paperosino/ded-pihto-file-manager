@@ -88,12 +88,18 @@ pub struct Mount {
     label: String,
     visible: bool,
     fuse: Option<Vec<u8>>,
+    origin: Option<String>,
 }
 impl Mount {
     /// A live mount identifier, not a persistent bookmark.
     pub fn key(&self) -> String {
         format!("{}{}", self.owner, self.object)
     }
+    /// Public SFTP authority only. Never include a login, secret, display label or mount key.
+    pub fn picker_origin(&self) -> Option<&str> {
+        self.origin.as_deref()
+    }
+
     /// Local bridge path reported by the daemon, if the mount is visible.
     pub fn fuse_path(&self) -> Option<&[u8]> {
         self.fuse.as_deref()
@@ -124,6 +130,40 @@ const SERVICE: &str = "org.gtk.vfs.Daemon";
 const TRACKER: &str = "/org/gtk/vfs/mounttracker";
 const INTERFACE: &str = "org.gtk.vfs.MountTracker";
 
+fn spec_text(value: OwnedValue) -> Option<String> {
+    let mut bytes = Vec::<u8>::try_from(value).ok()?;
+    if bytes.pop()? != 0 {
+        return None;
+    }
+    String::from_utf8(bytes).ok()
+}
+
+fn sftp_origin(host: &str, port: Option<&str>) -> Option<String> {
+    let name = if let Ok(ip) = host.parse::<std::net::Ipv6Addr>() {
+        format!("[{ip}]")
+    } else {
+        if host.len() > 253
+            || host.split('.').any(|label| {
+                label.is_empty()
+                    || label.len() > 63
+                    || label.starts_with('-')
+                    || label.ends_with('-')
+                    || !label.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+            })
+        {
+            return None;
+        }
+        host.to_owned()
+    };
+    match port {
+        None => Some(format!("sftp://{name}")),
+        Some(raw) => {
+            let number = raw.parse::<std::num::NonZeroU16>().ok()?;
+            Some(format!("sftp://{name}:{number}"))
+        },
+    }
+}
+
 async fn read_mounts(bus: &Connection) -> Result<(String, Vec<Mount>), VfsError> {
     let reply = bus
         .call_method(Some(SERVICE), TRACKER, Some(INTERFACE), "ListMounts", &())
@@ -145,7 +185,19 @@ async fn read_mounts(bus: &Connection) -> Result<(String, Vec<Mount>), VfsError>
         let fuse =
             (visible && fuse.pop() == Some(0) && fuse.starts_with(b"/") && !fuse.contains(&0))
                 .then_some(fuse);
+        let origin = if bytes == b"sftp" {
+            attrs.remove("host").and_then(spec_text).and_then(|host| {
+                let port = match attrs.remove("port") {
+                    Some(raw) => Some(spec_text(raw)?),
+                    None => None,
+                };
+                sftp_origin(&host, port.as_deref())
+            })
+        } else {
+            None
+        };
         mounts.push(Mount {
+            origin,
             label: label.chars().filter(|c| !c.is_control()).take(256).collect(),
             visible,
             fuse,
@@ -299,6 +351,18 @@ mod tests {
     use super::*;
     use hics_fm_core::DirGeneration;
     use zbus::zvariant::Value;
+    #[test]
+    fn picker_origin_rejects_credentials_and_invalid_authorities() {
+        assert_eq!(sftp_origin("::1", Some("2022")).as_deref(), Some("sftp://[::1]:2022"));
+        assert_eq!(sftp_origin("files.example", None).as_deref(), Some("sftp://files.example"));
+        for host in ["", "user@files.example", "a/b", "a:99", "a#frag", "a..b", "a%00", "a\nb"] {
+            assert!(sftp_origin(host, None).is_none(), "invalid host accepted");
+        }
+        for port in ["0", "65536", "bad", "22/path"] {
+            assert!(sftp_origin("files.example", Some(port)).is_none(), "invalid port accepted");
+        }
+    }
+
     fn rows() -> Result<Vec<Attributes>, zbus::zvariant::Error> {
         (0..451)
             .map(|n| {

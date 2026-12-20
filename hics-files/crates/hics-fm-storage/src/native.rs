@@ -231,8 +231,8 @@ impl Browser {
     /// None selects the current directory. Indices must refer to the current session.
     #[must_use]
     pub fn picker_uri(&self, index: Option<usize>) -> Option<String> {
-        if matches!(self.transport, Transport::Camera(_)) {
-            return None;
+        if let Transport::Camera(session) = &self.transport {
+            return session.picker_uri(self.stack.last()?, &self.metric_id(), index);
         }
         let base = self.stack.last()?;
         let url = match index {
