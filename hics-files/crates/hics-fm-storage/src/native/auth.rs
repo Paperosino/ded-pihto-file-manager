@@ -156,7 +156,6 @@ pub(super) fn remember_key(host: &str, port: u16, key: &keys::PublicKey) -> Resu
         },
         Err(_) => return Err("hostKey"),
     };
-    use std::io::Write as _;
     file.write_all(line.as_bytes()).map_err(|_| "hostKey")?;
     file.sync_all().map_err(|_| "hostKey")?;
     dir.sync_all().map_err(|_| "hostKey")
