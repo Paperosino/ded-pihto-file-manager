@@ -1034,16 +1034,7 @@ pub(crate) fn prepare_blob_probe_graphics() {
 mod support;
 pub(crate) use support::{canonical_location_uri, local_uri_bytes, matching_visible_source_ids};
 
-/// The address-bar text for a folder: exact bytes when they are printable, else the URI.
-pub(crate) fn location_text(uri: &Uri) -> &str {
-    if uri.is_archive() {
-        return uri.as_str();
-    }
-    std::str::from_utf8(uri.local_bytes())
-        .ok()
-        .filter(|path| !hics_fm_core::needs_text_escaping(path))
-        .unwrap_or(uri.as_str())
-}
+pub(crate) use support::location_text;
 
 /// Convert a local `file://` URI to a filesystem path without losing raw bytes.
 fn local_path_of(uri: &Uri) -> Option<std::path::PathBuf> {

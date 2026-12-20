@@ -127,14 +127,22 @@ mod tests {
     fn bounded_dispatch() -> Result<(), Box<dyn std::error::Error>> {
         let (tx, mut rx) = mpsc::channel(1);
         let endpoint = Endpoint(tx);
-        assert!(endpoint.dispatch("ShowItems", vec!["bad".into()], String::new()).is_err());
+        assert!(
+            endpoint.dispatch("ShowItems", vec!["bad".into()], String::new()).is_err(),
+            "malformed URI must not reach Qt",
+            "oversized activation token must be refused",
+            "first request must fit the queue"
+        );
         assert!(endpoint.dispatch("ShowItems", vec![], "x".repeat(4097)).is_err());
         let paths = (0..51).map(|i| format!("file:///a{i}")).collect();
         assert!(endpoint.dispatch("ShowItems", paths, String::new()).is_ok());
-        assert!(matches!(
-            endpoint.dispatch("ShowFolders", vec![], String::new()),
-            Err(Error::LimitsExceeded(_))
-        ));
+        assert!(
+            matches!(
+                endpoint.dispatch("ShowFolders", vec![], String::new()),
+                Err(Error::LimitsExceeded(_))
+            ),
+            "full queue must return LimitsExceeded without waiting"
+        );
         let body: serde_json::Value = serde_json::from_str(&rx.try_recv()?)?;
         assert_eq!(body["uris"].as_array().ok_or("missing URI list")?.len(), 50);
         assert_eq!(body["limited"], true);

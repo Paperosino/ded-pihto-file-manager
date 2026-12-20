@@ -62,6 +62,17 @@ pub(crate) fn matching_visible_source_ids(
         .collect()
 }
 
+/// The address-bar text for a folder: exact bytes when they are printable, else the URI.
+pub(crate) fn location_text(uri: &Uri) -> &str {
+    if uri.is_archive() {
+        return uri.as_str();
+    }
+    std::str::from_utf8(uri.local_bytes())
+        .ok()
+        .filter(|path| !hics_fm_core::needs_text_escaping(path))
+        .unwrap_or(uri.as_str())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
