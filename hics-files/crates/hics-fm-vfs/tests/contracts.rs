@@ -17,7 +17,7 @@ fn errno(result: Result<(), VfsError>, path: &Uri, expected: i32) {
     assert_eq!(observed, Some(expected), "mutation at {path}, result={result:?}");
 }
 #[tokio::test]
-async fn quota_and_readonly_operations_preserve_content() -> Test {
+async fn c17_c19_c42_quota_and_readonly_preserve_content() -> Test {
     let root = Uri::from_absolute_bytes(b"/")?;
     let a = root.join(b"a")?;
     let b = root.join(b"b")?;
@@ -45,7 +45,7 @@ async fn quota_and_readonly_operations_preserve_content() -> Test {
     Ok(())
 }
 #[tokio::test]
-async fn partial_listing_cancel_and_replay_preserve_content() -> Test {
+async fn c06_c09_partial_list_cancel_and_replay() -> Test {
     let root = Uri::from_absolute_bytes(b"/")?;
     let mut runs = Vec::new();
     for _ in 0..2 {
@@ -97,7 +97,7 @@ async fn partial_listing_cancel_and_replay_preserve_content() -> Test {
     Ok(())
 }
 #[tokio::test]
-async fn stat_fallback_keeps_failed_slots() -> Test {
+async fn c12_c14_c16_stat_fallback_keeps_failed_slots() -> Test {
     let root = Uri::from_absolute_bytes(b"/")?;
     let a = root.join(b"a")?;
     let gone = root.join(b"gone")?;
@@ -164,7 +164,7 @@ fn cancel_maps_to_cancelled() -> Test {
 }
 
 #[tokio::test]
-async fn unlink_checked_refuses_unsupported_and_cancelled_requests() -> Test {
+async fn c43_unlink_checked_refuses_unsupported_and_cancelled_requests() -> Test {
     let path = Uri::from_absolute_bytes(b"/file")?;
     let fs = FakeVfs::new(42, || 7, 5);
     let id =
@@ -185,7 +185,7 @@ async fn unlink_checked_refuses_unsupported_and_cancelled_requests() -> Test {
 }
 
 #[tokio::test]
-async fn purge_requires_explicit_backend_support_not_unlink() -> Test {
+async fn c44_purge_is_not_simulated_by_unlink() -> Test {
     let fs = FakeVfs::new(42, || 7, 5);
     let id =
         LocalIdentity { device_major: 0, device_minor: 1, inode: 1, mount_id: None, birth: None };
@@ -206,7 +206,7 @@ async fn purge_requires_explicit_backend_support_not_unlink() -> Test {
 }
 
 #[tokio::test]
-async fn trash_requires_explicit_backend_support() -> Test {
+async fn c45_trash_requires_explicit_backend_support() -> Test {
     let fs = FakeVfs::new(42, || 7, 5);
     let id =
         LocalIdentity { device_major: 0, device_minor: 1, inode: 1, mount_id: None, birth: None };
@@ -238,7 +238,7 @@ async fn trash_requires_explicit_backend_support() -> Test {
 }
 
 #[tokio::test]
-async fn open_stream_source_requires_backend_support() -> Test {
+async fn c48_open_stream_source_requires_backend_support() -> Test {
     let fs = FakeVfs::new(42, || 7, 5);
     let root = Uri::from_absolute_bytes(b"/")?;
     let failure = fs.open_stream_source(&root, cx()).await.err();
@@ -250,7 +250,7 @@ async fn open_stream_source_requires_backend_support() -> Test {
 }
 
 #[tokio::test]
-async fn open_read_requires_backend_support() -> Test {
+async fn c46_open_read_requires_backend_support() -> Test {
     let fs = FakeVfs::new(42, || 7, 5);
     let root = Uri::from_absolute_bytes(b"/")?;
     let failure = fs.open_read(&root, cx()).await.err();
@@ -262,7 +262,7 @@ async fn open_read_requires_backend_support() -> Test {
 }
 
 #[tokio::test]
-async fn set_mode_checked_refuses_unsupported_and_cancelled_requests() -> Test {
+async fn c47_set_mode_checked_refuses_unsupported_and_cancelled_requests() -> Test {
     let path = Uri::from_absolute_bytes(b"/file")?;
     let fs = FakeVfs::new(42, || 7, 5);
     let id =
@@ -283,7 +283,7 @@ async fn set_mode_checked_refuses_unsupported_and_cancelled_requests() -> Test {
 }
 
 #[tokio::test]
-async fn set_acl_checked_refuses_unsupported_and_cancelled_requests() -> Test {
+async fn c49_set_acl_checked_refuses_unsupported_and_cancelled_requests() -> Test {
     let path = Uri::from_absolute_bytes(b"/file")?;
     let fs = FakeVfs::new(42, || 7, 5);
     let id =
@@ -313,7 +313,7 @@ async fn set_acl_checked_refuses_unsupported_and_cancelled_requests() -> Test {
 }
 
 #[test]
-fn backend_without_group_support_declines_before_scheduling() -> Test {
+fn c48_backend_without_group_support_declines_before_scheduling() -> Test {
     let fs = FakeVfs::new(42, || 7, 5);
     let paths = [Uri::from_absolute_bytes(b"/a")?, Uri::from_absolute_bytes(b"/b")?];
     for sync in [StatSync::Cached, StatSync::Refresh] {
