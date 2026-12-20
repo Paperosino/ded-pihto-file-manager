@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "REQ-API-014",
+  "spec": "| REQ-API-014 | Все публичные ошибки MUST быть типизированы и MUST NOT содержать `Box<dyn Error>` в публичной поверхности. | MUST |",
+  "build": "64ec2b4e73f483d7a258e3f3b17b0723bd382719",
+  "review": "Самопроверка без DSH team_guard. Сигнатуры Rustdoc сопоставлены с прежним выводом и с ожидаемыми типами, проверены независимые литералы кодов и реальные ветви обработки. Границы проверки описаны в docs/implementation/TYPED_ERRORS.md. Внешнего аудита нет.",
+  "criteria": [
+    {
+      "condition": "В публичных сигнатурах библиотек нет Box<dyn Error> и строковых ошибок",
+      "expected": "Rustdoc раскрывает конкретные типы, включая приватные псевдонимы Result и методы Browser",
+      "route": "qa/api-014/acceptance.py; crates/hics-fm-core/src/test_support.rs",
+      "check": "cargo doc --workspace --lib --no-deps, default и all-features; контроль раскрытых типов",
+      "observed": "12 библиотек в каждой конфигурации, 5553 и 5554 объявления. Три старые сигнатуры отклонены отдельной проверкой. FixtureError разделяет ввод, кодировку и нарушение условий.",
+      "verdict": "PASS",
+      "probes": [
+        "script:api-014"
+      ]
+    },
+    {
+      "condition": "Поиск и сохранённые запросы различают ошибки без приведения динамического объекта",
+      "expected": "Неверный URI даёт Uri, отмена Cancelled, Io сохраняет errno, публикация хранит причину",
+      "route": "crates/hics-fm-search/src/{error.rs,durable.rs,saved.rs}; GUI SEARCH",
+      "check": "Проверка вариантов и source(), контроль NOREPLACE, поиск в двух процессах",
+      "observed": "Варианты и источник проверены. Найдено содержимое после открытия индекса, пройдено удаление индекса.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-search:error::tests::preserves_io_source_and_distinguishes_cancellation",
+        "script:sec-023",
+        "gui:SEARCH"
+      ]
+    },
+    {
+      "condition": "Хранилище отдаёт StorageError вплоть до границы представления",
+      "expected": "Диагностика протокола связана с исходом конкретного запроса. Qt получает прежние коды без раскрытия секрета",
+      "route": "crates/hics-fm-storage/src/{error.rs,protocol.rs}; crates/hics-fm-qt/src/{storage.rs,gvfs.rs}; GUI STORAGE",
+      "check": "Проверить ошибочную операцию, SFTP status, макет провайдера и MTP",
+      "observed": "Проверены коды и причины запросов, запрет операции MTP отображается с текстом о режиме импорта.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-storage:error::tests::rejects_unknown_action_with_stable_code",
+        "rust:hics-fm-storage:protocol::tests::protocol_causes_are_request_local",
+        "rust:hics-fm-storage:tests::classify_provider_errors_without_leaking_details",
+        "script:sec-080",
+        "script:sec-081",
+        "gui:STORAGE"
+      ]
+    }
+  ]
+}

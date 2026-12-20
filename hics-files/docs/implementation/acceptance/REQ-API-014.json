@@ -1,0 +1,169 @@
+{
+  "id": "REQ-API-014",
+  "schema": 2,
+  "sources": "eefb471e842ae9ba8769b3fa91c071a09748b6f11122fc3e80b1accbc217bdf0",
+  "requirement": "a8c40a4c7fd1f5f994419ec8b1afd2d5961d15342a08978211c07621e00f0bd7",
+  "matrix": "ac4e90ddcb86adef3bc4f35972c74299cafb3aaf3810fe37a3b1e01bfbfd04a0",
+  "spec": "1a8b3889666d607a2b85b8d4005a9b236b88812dacd4efcd8b6bda4aa03aeee2",
+  "status": "PASS",
+  "mode": "development",
+  "base": "d688012419d8f3ffa367a0aedbbf4bc37c6ef29f",
+  "binary": "8b3e63f08581079220138e7695e535cc71df0b7581caa7afb00d45583cafb7f4",
+  "cli": "4e05188bec46645c7bab22ba28bd25cd4888c840103691b087f05d5fb4d4be55",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "18387f8270257ea4e113f94fef55785abec7d5b813e080ceeca00657cc0a9e31"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "a44065a18e75f62919313736a7849c6cbb1d29195703d577bc6a9b8b572ecb2b",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "92be1a558983c28348bc463ccfe4b338af016822f4db5fea1cef208e910417d5",
+      "cacheKey": "c33645d511d03e92a2bc361df7d83402570bf284615a90beae8541bd26712245",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "12d23c4f99c57a61247478d958f651d914c84728bc2f804ad30eaf0e86aac5d6",
+      "cacheKey": "528e1cc4f2bfae39e5ae76fa5a037b66b9cbef67ac401f7ee78a50e5331189e4",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "df18bdf30f8b3740209d307d71486ca5c3908e069bd4f86666ca88bbecade04e",
+      "cacheKey": "dbb60433225d4cade8656598e3155277a90fb129a33edd62a61944dc359a4f10",
+      "reused": false
+    },
+    "rust:hics-fm-search:error::tests::preserves_io_source_and_distinguishes_cancellation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7b89ea0d9ed7495787859e088de35fa5153c8c63af5876c702345253be7d79f8",
+      "cacheKey": "b9c40f192c4a4510613ab3ac97e014ec60ed73383bd53c1f454594952febcee5",
+      "reused": false
+    },
+    "rust:hics-fm-storage:error::tests::rejects_unknown_action_with_stable_code": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a7f3415193d0e8791a30d7c46e81bbb3421cecbe0fa26e96f529003ad0358077",
+      "cacheKey": "5d5375f06684e028bf97971ead3aa561b58b5253681baf342e4b600ad1d6abc4",
+      "reused": false
+    },
+    "rust:hics-fm-storage:protocol::tests::protocol_causes_are_request_local": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5810602d5a11718348994e1f8cdf34ec452c5860b8fd959a1d410334bfbf1797",
+      "cacheKey": "ef8209db5ac007500ddba295a2aa462bf5854bec1eb43f7f17ba992e074e9d18",
+      "reused": false
+    },
+    "rust:hics-fm-storage:tests::classify_provider_errors_without_leaking_details": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "836c4f770c89e8dd247538a5257ee4622e98c9d2ed92ca539b39a948e80382ea",
+      "cacheKey": "0848f1499c8804eed20548c055f4fb65af8a3df758c5ede2c1bc172a325e30e4",
+      "reused": false
+    },
+    "script:api-014": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f5064a7b6aea965ec5b0c1486ac26ff49e126539ac03d7bd9581594522795226"
+    },
+    "script:sec-023": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5d2f9cee0ac10c36173a557f52af7cde3a4c3432a24c3fbe34cfce61c99c75dd"
+    },
+    "script:sec-080": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "becbda9ceba46b9e626991138637d42b1a007fa12b4d1b0222a516285291a5e2"
+    },
+    "script:sec-081": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2bc10d0ec72ed64b34d1f89d4b769dd2630196165bd7470b71d2cad4c0609b85"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "97b10c971874932f1c89319e6e00977b4d5133103eb1cc39d953e3ecd737ea15",
+      "cacheKey": "8e33024b39ab2a7f431f6b0da065d9967d279d60310c2d17eef41477871d249d",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "5ab83a2aede33742e6bf64a0a36be956309e6f1779c0b978a31952197fd3ebc5",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c06710d0b8c7d0a85977618b4891bae4f37ff81a1f1646c838e86d930797df8",
+      "cacheKey": "f4acd0d612c7fff7e0d498b502d4fc3eeafb05f1a84badf0876574441f80e2e5",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1397a6e14e0a63d08b5841aa59da44dfc341cd5d6b8b1f375a3f7bb0315a7c26",
+      "cacheKey": "459940deeb77f69360f0d12d71a25caf7bfca49a90137336a3d6cd1a80b25dcf",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "aaf1d294d1c48bf7199de42aaf4783c8901b251a547646c1d2c05b1ec68d1789",
+      "cacheKey": "af8bb5a60718ca9232724fc03245141e224b0c2932ac1d4bb6fa77e01553ef6c",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bf8d0afc007d082dcdf41b0ddaab40150a0713f35b34aa1af53f7473ac66af1f"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e125c102b23e7bcc618f9d37c5d3253e209b4519db82c798bad1cf4fae96e387"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4cce2e448a241863bbb6500e20e42e134e98ad0b7515a439da0129aad42a752"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "68114de5c30477f1f3c150e16bc8d0d017649735c06ae5346fbfc580a420b8b4"
+    }
+  },
+  "frames": {
+    "SEARCH": {
+      "path": "SEARCH/frames/1736101-48.png",
+      "png": "5d89ed0cd7d3bc102286f167f35b56dfade0c92090a26396ee71ad24dccf9155",
+      "observation": "Узкое окно. Надпись «Индекс удалён.» целиком под фильтрами, у «Удалить индекс» видна рамка фокуса. Поле и две строки фильтров внутри поверхности."
+    },
+    "STORAGE": {
+      "path": "STORAGE/frames/1736311-48.png",
+      "png": "7e10f73ef6670961b9d0102de171f10724b7d37d34aca80d758fe474877c87d5",
+      "observation": "Отдельное меню Test volume поверх строки диска, оба действия читаются. В меню просвечивает строка при открытии. Поле адреса и «Подключиться» помещаются. Стабильный отказ MTP проверен отдельно."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/1736395-5.png",
+      "png": "9b4333d22f9365075ed6722fe116106398aee486c823210b15587ccc15c5c0cd",
+      "observation": "В режиме значков выбран file2.txt. Имя и тип внутри выделения, соседние folder и file10.txt не задеты. Внизу видны 1 из 3 и 11 Б. Низ прокручиваемого списка мест срезан границей viewport."
+    }
+  }
+}
