@@ -51,3 +51,27 @@
 ## 4. Governance leftovers (19 декабря 2026)
 
 `REQ-API-010` — static OnceLock<Handle> runtime в qt; `REQ-API-014` — string errors и Box<dyn Error> в public API storage/search/test_support;
+
+## 5. Проверенный срез 20 декабря 2026
+
+Приняты `REQ-SEC-084` (1212 met) и `REQ-SEC-023` (1213 met); реестр 1213 met,
+0 partial, 665 unassessed (64.6%). Оба блока прошли HICS Team, независимый
+аудит, verify и единую приёмку; журналы — `sessions/20261220T004027Z.md` и
+`sessions/20261220T021640Z.md`.
+
+Подтверждённые блокеры для следующих проходов:
+
+- `REQ-SEC-142`: нет `history.sqlite`; pre-existing `0755` parent отвергается;
+- `REQ-API-126`: release gate структурный, ручная галочка не доказывает два
+  релиза предупреждений; нужен машинный разбор истории CHANGELOG;
+- `REQ-API-013`: source-comments не являются нормативным исключением; нужен
+  исчерпывающий public-API guard и решение по future-return типам;
+- `REQ-API-014`: публичные `Box<dyn Error>` в `test_support`, `search` и
+  `&'static str` в `storage`;
+- `REQ-TEST-083`: `test-wayland.py`, `native-filename-clipboard-smoke.py`,
+  `native-background-input-smoke.py` ещё зависят от фиксированных координат;
+- `REQ-ENG-045`/`ENG-016`/`ENG-043`: неполные naming/ordering проверки и
+  реальные нарушения (QML-сигналы не в past tense, env вне `HICS_FM_*`);
+- `REQ-SEC-002`: document extractor без bwrap и слишком широкий `/usr`;
+- `REQ-OPS-082`: tree/copy undo падает на каталогах, >10k целей без undo;
+- `REQ-SEC-082`: частичные zeroize-обёртки, внешние копии не обнуляются.
