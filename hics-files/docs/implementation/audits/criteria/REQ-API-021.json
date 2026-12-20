@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-021",
   "spec": "| REQ-API-021 | `FilePicker` MUST поддерживать все схемы URI, доступные приложению (включая архивы и сеть). | MUST |",
-  "build": "07b0a9c4f8aeb3ec6e153a366a8fa5a321d564bc",
-  "review": "Самопроверка в локальном окружении без team_guard. Выбор из ZIP проверяется отдельным QML-потребителем, сервер DAV независимо проверяет байты локального источника. Прямая навигация в сетевые URI остаётся открытой.",
+  "build": "f7b2748bf07db197216b146de0b70e08c26d460e",
+  "review": "Самопроверка в окружении без DSH team_guard. Выбор URI внутри ZIP и из подключённого каталога WebDAV проверяется через экземпляры QML FilePicker. Поддержка остальных сетевых источников не подтверждена.",
   "criteria": [
     {
       "condition": "Общая локальная модель и путь чтения каталога",
@@ -20,19 +20,20 @@
       "condition": "Вход по archive:// и выбор внутри ZIP",
       "expected": "Два экранированных URI в порядке списка без распаковки на диск",
       "route": "qml/Hics/Files/FilePicker.qml → FolderModel → ArchiveBackend",
-      "check": "PICKER: открыть sample.zip, щелчок по docs и по первому файлу, Down, Space, подтверждение. Отдельная проверка родителя и байтов.",
-      "observed": "Выбраны docs/a%20%21.txt и docs/b.txt. Проверка истории локальных каталогов после закрытия проходит.",
+      "check": "PICKER: direct archive://, вход через кнопку и Right, Up из корня, выбор самого ZIP. Сверка порядка URI, отдельная проверка не-UTF-8 имён и вложенных контейнеров.",
+      "observed": "Получены docs/a%20%21.txt и docs/b.txt, после возврата по Up подтверждён локальный sample.zip. Исходная панель и история сохранены.",
       "verdict": "PASS",
       "probes": [
         "gui:PICKER",
         "gui:TREE_DIALOGS",
         "gui:STORAGE",
-        "rust:hics-fm-backend-archive:address::tests::child_and_parent_preserve_member_bytes_and_container"
+        "rust:hics-fm-backend-archive:address::tests::child_and_parent_preserve_member_bytes_and_container",
+        "rust:hics-fm-backend-archive:address::tests::crossing_containers_round_trips_raw_names"
       ]
     },
     {
       "condition": "Выбор URI всех схем приложения, включая сеть и архивы",
-      "reason": "В самом FilePicker нет прямого просмотра сетевых URI. Проверен выбор внутри ZIP через archive://, без графического входа из строки контейнера. Нет полной матрицы схем.",
+      "reason": "В подключённой сессии проверен DAV, нет полной матрицы SFTP, FTP(S), SMB, S3, MTP и GVfs. Не реализовано подключение по сетевому startDirectory. ZIP проверен из QML, для остальных форматов полной GUI-приёмки нет.",
       "verdict": "BLOCKED"
     }
   ]

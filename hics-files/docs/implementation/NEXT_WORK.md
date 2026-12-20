@@ -50,7 +50,7 @@
 
 ## 4. Governance leftovers (19 декабря 2026)
 
-[FilePicker](FILE_PICKER.md) — REQ-API-020 и 023 приняты. Дальше — REQ-API-021 (прямой выбор сетевых URI, открытие архива мышью), SaveFile и фильтры, REQ-API-022 (портал). Повторить замеры DAV под нагрузкой, см. [журнал](sessions/20261220T165909Z.md).
+[FilePicker](FILE_PICKER.md) — REQ-API-020 и 023 приняты. Повторить REQ-TEST-002 на свободном стенде. Для REQ-API-021 продолжить проверку подключения по адресу, SFTP, FTP(S), SMB, S3, MTP и GVfs. Далее SaveFile, фильтры и REQ-API-022. [Журнал](sessions/20261220T173112Z.md).
 
 ## 5. Проверенный срез 20 декабря 2026
 

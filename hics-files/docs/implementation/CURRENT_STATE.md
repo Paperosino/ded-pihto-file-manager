@@ -4,6 +4,8 @@
 
 ## Текущее состояние, 20 декабря 2026
 
+[FilePicker — вход в ZIP и выбор DAV](sessions/20261220T173112Z.md), код f7b2748b. REQ-API-021 partial. 1220 met, 2 partial, 656 unassessed. Единая проверка не уложилась в 60 с.
+
 [FilePicker и ZIP](sessions/20261220T171825Z.md) — 07b0a9c4. REQ-API-021 partial, 1220 met, 2 partial, 656 unassessed. Локальный источник загрузки через DAV проверен.
 
 [FilePicker](sessions/20261220T165909Z.md) — 45d646fd, приёмка ad1eb003. Реестр — 1220 met, 2 partial, 656 unassessed (65,0%). Далее — URI архивов и сети в диалоге, портал.
