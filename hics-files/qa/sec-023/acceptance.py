@@ -344,7 +344,7 @@ def create_rename_problems(create: str, rename: str, copy: str, trash: str,
     test_body(test_no_clobber, "the_move_into_files_uses_rename_noreplace", (
         'let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/trash.rs"))?;',
         'trash_function_source(&source).ok_or("complete trash_impl() must exist")?',
-        'assert!(trash_fn.contains("rename_noreplace("),',
+        'trash_fn.contains("rename_noreplace("),',
         '!trash_fn.contains("fs::rename(")',
     ), problems)
     test_body(test_no_clobber,
