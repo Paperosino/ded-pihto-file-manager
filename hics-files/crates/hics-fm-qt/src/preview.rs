@@ -24,6 +24,9 @@ mod qobject {
         #[cxx_name = "inspectThumbnail"]
         fn inspect_thumbnail(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
+        #[cxx_name = "inspectCached"]
+        fn inspect_cached(self: Pin<&mut PreviewModel>, uri: &QString);
+        #[qinvokable]
         fn cancel(self: Pin<&mut PreviewModel>);
     }
     impl cxx_qt::Threading for PreviewModel {}
@@ -78,6 +81,13 @@ impl Drop for PreviewModelRust {
         self.cancellation.cancel();
     }
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PreviewMode {
+    Full,
+    Thumbnail,
+    CacheOnly,
+}
+
 impl qobject::PreviewModel {
     pub fn cancel(mut self: Pin<&mut Self>) {
         self.rust().cancellation.cancel();
@@ -90,12 +100,15 @@ impl qobject::PreviewModel {
         self.as_mut().set_truncated(false);
     }
     pub fn inspect(self: Pin<&mut Self>, uri: &QString) {
-        self.inspect_mode(uri, false);
+        self.inspect_mode(uri, PreviewMode::Full);
     }
     pub fn inspect_thumbnail(self: Pin<&mut Self>, uri: &QString) {
-        self.inspect_mode(uri, true);
+        self.inspect_mode(uri, PreviewMode::Thumbnail);
     }
-    fn inspect_mode(mut self: Pin<&mut Self>, uri: &QString, thumbnail: bool) {
+    pub fn inspect_cached(self: Pin<&mut Self>, uri: &QString) {
+        self.inspect_mode(uri, PreviewMode::CacheOnly);
+    }
+    fn inspect_mode(mut self: Pin<&mut Self>, uri: &QString, mode: PreviewMode) {
         self.as_mut().cancel();
         // Clear the old payload before publishing the new name/URI. A queued old reply
         // can never relabel an old image as the newly selected object.
@@ -131,8 +144,8 @@ impl qobject::PreviewModel {
         let qt = self.qt_thread();
         let deadline = Instant::now() + Duration::from_secs(2);
         runtime.spawn(async move {
-            let result = if thumbnail {
-                thumbnail_jobs::request(parsed, &cancellation, deadline).await
+            let result = if mode != PreviewMode::Full {
+                thumbnail_jobs::request(parsed, &cancellation, deadline, mode).await
             } else {
                 full_preview(parsed, &cancellation, deadline).await
             };
@@ -185,7 +198,7 @@ async fn full_preview(
     let worker_cancel = cancellation.clone();
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        prepare(&parsed, &worker_cancel, deadline, false)
+        prepare(&parsed, &worker_cancel, deadline, PreviewMode::Full)
     })
     .await
     .unwrap_or(Err("worker_failed"))
@@ -245,17 +258,18 @@ fn prepare(
     uri: &Uri,
     cancellation: &CancellationToken,
     deadline: Instant,
-    thumbnail: bool,
+    mode: PreviewMode,
 ) -> Result<PreparedReply, &'static str> {
     if cancellation.is_cancelled() {
         return Err("cancelled");
     }
+    let thumbnail = mode != PreviewMode::Full;
     let file = OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
         .open(std::ffi::OsStr::from_bytes(uri.local_bytes()))
         .map_err(|_| {
-            if thumbnail {
+            if mode == PreviewMode::Thumbnail {
                 thumbnail_runtime::record_unreadable(uri);
             }
             "read_failed"
@@ -281,8 +295,8 @@ fn prepare(
             &before,
             cancellation,
             deadline,
-            &helper,
-            sandbox,
+            (&helper, sandbox),
+            mode == PreviewMode::CacheOnly,
         );
     }
     let arguments: &[&str] = &[];

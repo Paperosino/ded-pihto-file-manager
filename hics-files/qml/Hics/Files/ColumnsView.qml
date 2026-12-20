@@ -81,7 +81,7 @@ FocusScope {
     property bool allowPaste: false
     signal emptyAction(var owner, string action)
     signal activationRequested(int row)
-    signal newTabUriRequested(string uri)
+    signal newTabUriRequested(string uri, bool directory)
     signal contextOpenRequested(int row, bool ask)
     signal quickViewRequested(int row)
     signal propertiesRequested(int row)
@@ -1026,7 +1026,7 @@ FocusScope {
                                     enabled: columns.interactionEnabled
                                     onTapped: {
                                         if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
-                                        if (row.isDirectory) columns.newTabUriRequested(row.entryUri)
+                                        columns.newTabUriRequested(row.entryUri, row.isDirectory)
                                     }
                                 }
                             }
@@ -1064,7 +1064,8 @@ FocusScope {
                     // REQ-A11Y-035: 44 px touch hit area beside the rows; the visible divider
                     // stays narrow and the header buttons above remain clickable.
                     width: Math.max(Theme.touchTargetSize, Theme.scaled(5))
-                    anchors.top: columnHeader.bottom
+                    anchors.top: parent.top
+                    anchors.topMargin: columnHeader.y + columnHeader.height + 2
                     anchors.bottom: parent.bottom
                     anchors.right: parent.right
                     color: "transparent"

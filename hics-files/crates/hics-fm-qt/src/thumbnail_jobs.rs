@@ -23,22 +23,29 @@ fn subscribe(jobs: &mut Flights, key: &str) -> Result<Subscription, &'static str
     Ok((rx, true))
 }
 
-pub(super) async fn request(uri: Uri, cancel: &CancellationToken, deadline: Instant) -> Reply {
-    run(uri, cancel, deadline, move |uri| prepare(&uri, &CancellationToken::new(), deadline, true))
-        .await
+pub(super) async fn request(
+    uri: Uri,
+    cancel: &CancellationToken,
+    deadline: Instant,
+    mode: super::PreviewMode,
+) -> Reply {
+    run(uri, cancel, deadline, mode == super::PreviewMode::CacheOnly, move |uri| {
+        prepare(&uri, &CancellationToken::new(), deadline, mode)
+    })
+    .await
 }
 
 async fn run(
     uri: Uri,
     cancel: &CancellationToken,
     deadline: Instant,
+    cache_only: bool,
     work: impl FnOnce(Uri) -> Reply + Send + 'static,
 ) -> Reply {
-    let (mut rx, leader) =
-        subscribe(&mut *JOBS.lock().map_err(|_| "worker_failed")?, uri.as_str())?;
+    let key = if cache_only { format!("cached:{}", uri.as_str()) } else { uri.as_str().to_owned() };
+    let (mut rx, leader) = subscribe(&mut *JOBS.lock().map_err(|_| "worker_failed")?, &key)?;
     if leader {
         tokio::spawn(async move {
-            let key = uri.as_str().to_owned();
             let mut retired = false;
             let outcome = async {
                 let permit = tokio::select! {
@@ -128,7 +135,7 @@ mod tests {
         let (started, ready) = tokio::sync::oneshot::channel();
         let (release, wait) = std::sync::mpsc::channel();
         let leader = tokio::spawn(async move {
-            run(first, &token, deadline, move |_| {
+            run(first, &token, deadline, false, move |_| {
                 started.send(()).map_err(|()| "start")?;
                 wait.recv_timeout(Duration::from_secs(2)).map_err(|_| "timeout")?;
                 Err("original")
@@ -140,8 +147,8 @@ mod tests {
         assert_eq!(leader.await?.err(), Some("cancelled"));
         let token = CancellationToken::new();
         let (a, b, released) = tokio::join!(
-            run(uri.clone(), &token, deadline, |_| Err("duplicate")),
-            run(uri, &token, deadline, |_| Err("duplicate")),
+            run(uri.clone(), &token, deadline, false, |_| Err("duplicate")),
+            run(uri, &token, deadline, false, |_| Err("duplicate")),
             async {
                 tokio::task::yield_now().await;
                 release.send(())

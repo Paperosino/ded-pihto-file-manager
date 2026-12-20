@@ -767,6 +767,14 @@
             <extracomment>%1 is a displayed file or folder name.</extracomment>
             <translation>An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1</translation>
         </message>
+        <message>
+            <source>More actions</source>
+            <translation>More actions</translation>
+        </message>
+        <message>
+            <source>No cached preview</source>
+            <translation>No cached preview</translation>
+        </message>
     </context>
     <context>
         <name>FileView</name>
@@ -1469,6 +1477,10 @@
         <message>
             <source>Show hidden files</source>
             <translation>Show hidden files</translation>
+        </message>
+        <message>
+            <source>Preview cached thumbnails on hover</source>
+            <translation>Preview cached thumbnails on hover</translation>
         </message>
         <message>
             <source>Sort: %1, %2</source>

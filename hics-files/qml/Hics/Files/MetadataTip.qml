@@ -6,6 +6,11 @@ import Hics.Files 1.0
 ToolTip {
     id: tip
     popupType: Popup.Item
+    // Anchor to the whole row, even for a cell-specific value.
+    property Item avoid: parent
+    readonly property real anchorTop: avoid && avoid.Window.window ? avoid.mapToItem(null, 0, 0).y : 0
+    readonly property real localTop: parent && avoid ? avoid.mapToItem(parent, 0, 0).y : 0
+    y: localTop + (anchorTop >= height + 2 * margins ? -height - margins : (avoid ? avoid.height : 0) + margins)
     delay: 600
     padding: Theme.padM
     margins: Theme.small

@@ -20,6 +20,27 @@ ApplicationWindow {
     property bool splitOpen: false
     property var tabLocations: []
     property int activeTab: 0
+    // A folder opens in the background. A file has a temporary preview tab
+    // whose lifetime follows the existing safe viewer, never an external launch.
+    property int previewReturnTab: -1
+    function middleTab(uri, directory) {
+        if (!uri || window.anyModalOpen || primaryFolder.busy) return
+        if (directory) {
+            tabLocations = tabLocations.concat([uri])
+            return
+        }
+        previewReturnTab = activeTab
+        tabLocations = tabLocations.concat([uri])
+        activeTab = tabLocations.length - 1
+        quickView.showFor(primaryFolder.folderLabel(uri), uri, false)
+    }
+    function finishPreviewTab() {
+        if (previewReturnTab < 0) return
+        activeTab = previewReturnTab
+        previewReturnTab = -1
+        tabLocations = tabLocations.slice(0, -1)
+        activeFileView.forceActiveFocus()
+    }
     function openNewTab(uri) {
         if (!uri || !uri.length || folder.busy) return
         tabLocations = tabLocations.concat([uri])
@@ -530,6 +551,7 @@ ApplicationWindow {
     }
     QuickView {
         id: quickView
+        onClosed: window.finishPreviewTab()
         onAboutToShow: returnFocusItem = window.activeFileView
         returnFocusItem: window.activeFileView
     }
@@ -1418,6 +1440,19 @@ ApplicationWindow {
                                     hicsPreferences.requestSingleClickOpen(!hicsPreferences.singleClickOpen)
                                     // MenuItem toggles optimistically; only a successful write commits policy.
                                     checked = Qt.binding(() => hicsPreferences.singleClickOpen)
+                                }
+                            }
+                            HicsMenuItem {
+                                objectName: "hoverPreviewAction"
+                                text: qsTr("Preview cached thumbnails on hover")
+                                symbol: "visibility"
+                                checkable: true
+                                checked: hicsPreferences.hoverPreview
+                                enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                onTriggered: {
+                                    hicsPreferences.requestHoverPreview(!hicsPreferences.hoverPreview)
+                                    // MenuItem toggles optimistically; only a successful write commits policy.
+                                    checked = Qt.binding(() => hicsPreferences.hoverPreview)
                                 }
                             }
                             HicsMenuItem {
@@ -2570,13 +2605,10 @@ ApplicationWindow {
         function onBatchRenameRequested(sources, owner) { batchRenameDialog.showFor(sources, owner) }
         function onNewTabRequested(row) {
             const model = window.activeFileView.activeDirectoryModel
-            if (model && model.isDirectoryRow(row)) {
-                const uri = model.rowUri(row)
-                if (uri.length) window.openNewTab(uri)
-            }
+            if (model) window.middleTab(model.rowUri(row), model.isDirectoryRow(row))
         }
-        function onNewTabUriRequested(uri) {
-            if (uri && uri.length) window.openNewTab(uri)
+        function onNewTabUriRequested(uri, directory) {
+            window.middleTab(uri, directory)
         }
     }
     Shortcut { sequence: "Ctrl+Z"; autoRepeat: false; enabled: batchRenameModel.canUndo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("undo") }

@@ -23,7 +23,7 @@ ListView {
     property string notice: ""
     signal listingNeeded(string uri)
     signal activationRequested(string uri, string name)
-    signal newTabUriRequested(string uri)
+    signal newTabUriRequested(string uri, bool directory)
     signal previewRequested(string uri, string name, bool directory)
     signal interacted()
     signal contextMenuRequested(int index, real sceneX, real sceneY)
@@ -368,7 +368,7 @@ ListView {
             acceptedButtons: Qt.MiddleButton
             onTapped: {
                 if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
-                if (treeRow.modelData.directory) treeView.newTabUriRequested(treeRow.modelData.uri)
+                treeView.newTabUriRequested(treeRow.modelData.uri, treeRow.modelData.directory)
             }
         }
         HoverHandler { id: rowHover }

@@ -435,7 +435,7 @@ def owner_frame(folder):
     raise ValueError("OWNER: no captured expanded /usr/bin/passwd row showing both warnings; fullText alone is insufficient")
 
 
-PARTS={"FILE_MANAGER_NARROW":"DesktopRouter.qml", "FILE_MANAGER":"DesktopRouter.qml", "NO_BUS":"FileView.qml", "HANDLER_FALLBACK":"ApplicationChooser.qml", "HANDLERS":"ApplicationChooser.qml", "EXTENSIONS":"PropertiesDialog.qml", "PROPERTIES":"PropertiesDialog.qml", "ACL":"AclEditorDialog.qml",
+PARTS={"HOVER_ACTIONS":"MetadataTip.qml", "HOVER_PREVIEW":"FileDelegate.qml", "FILE_MANAGER_NARROW":"DesktopRouter.qml", "FILE_MANAGER":"DesktopRouter.qml", "NO_BUS":"FileView.qml", "HANDLER_FALLBACK":"ApplicationChooser.qml", "HANDLERS":"ApplicationChooser.qml", "EXTENSIONS":"PropertiesDialog.qml", "PROPERTIES":"PropertiesDialog.qml", "ACL":"AclEditorDialog.qml",
        "DEFAULT":"AclEditorDialog.qml","GALLERY":"GalleryView.qml","REPORT":"CopyReportDialog.qml",
        "SEARCH":"SearchDialog.qml","PLACES":"BookmarkEditor.qml","PICKER":"FilePicker.qml","TREE_DIALOGS":"FilePicker.qml"}
 
@@ -452,6 +452,15 @@ def reviewed_frames(folder,cases):
             files=[p for p in files if any(r["part"]==PARTS[case] and r["opacity"]>=.98
                    and min(r["visible"][2:])>0 for r in read(p))]
             require(files, f"{case}: no visible {PARTS[case]} in sampled frames")
+        if case == "HOVER_PREVIEW":
+            # Ordinary rows also originate in FileDelegate. Require a rendered
+            # fallback on the actual 320px preview surface of this cold fixture.
+            files=[p for p in files if any(r["part"]=="FileDelegate.qml" and r["label"]
+                and r["opacity"]>=.98 and min(r["visible"][2:])>0
+                and r.get("surface") and r["surface"][2:]==[320,320] for r in read(p))]
+            require(files, "HOVER_PREVIEW: no visible cache-miss card")
+        if case == "HOVER_ACTIONS":
+            files=[min(files,key=lambda p:p.stat().st_mtime_ns)]
         png=owner_frame(scene) if case=="OWNER" else max(files,key=lambda p:p.stat().st_mtime_ns).with_suffix(".png")
         frames[case]={"path":str(png.relative_to(folder)),"png":sha(png),"observation":""}
         if case=="OWNER":

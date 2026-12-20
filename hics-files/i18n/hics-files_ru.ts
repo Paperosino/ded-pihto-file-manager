@@ -778,6 +778,14 @@
             <extracomment>%1 is a displayed file or folder name.</extracomment>
             <translation>Особое имя показано без управляющих символов. Точные байты доступны в URI и свойствах: %1</translation>
         </message>
+        <message>
+            <source>More actions</source>
+            <translation>Ещё действия</translation>
+        </message>
+        <message>
+            <source>No cached preview</source>
+            <translation>Нет сохранённого превью</translation>
+        </message>
     </context>
     <context>
         <name>FileView</name>
@@ -1482,6 +1490,10 @@
         <message>
             <source>Show hidden files</source>
             <translation>Показывать скрытые файлы</translation>
+        </message>
+        <message>
+            <source>Preview cached thumbnails on hover</source>
+            <translation>Показывать миниатюры из кэша при наведении</translation>
         </message>
         <message>
             <source>Sort: %1, %2</source>

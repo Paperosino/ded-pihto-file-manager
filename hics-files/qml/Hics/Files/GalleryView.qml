@@ -93,7 +93,7 @@ FocusScope {
     readonly property bool imageReady: preview.kind === "image" && picture.status === Image.Ready && !imageFailed
     signal interacted()
     signal activationRequested(int row)
-    signal newTabUriRequested(string uri)
+    signal newTabUriRequested(string uri, bool directory)
     signal quickViewRequested(int row)
     signal propertiesRequested(int row)
     signal contextMenuRequested(int row, real sceneX, real sceneY)
@@ -551,8 +551,7 @@ FocusScope {
                     acceptedButtons: Qt.MiddleButton
                     onTapped: {
                         if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
-                        if (gallery.directoryModel.isDirectoryRow(card.index))
-                            gallery.newTabUriRequested(card.entryUri)
+                        gallery.newTabUriRequested(card.entryUri, gallery.directoryModel.isDirectoryRow(card.index))
                     }
                 }
                 TapHandler { enabled: gallery.interactionEnabled; acceptedButtons: Qt.RightButton; onTapped: { if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return; if (!card.isSelected) gallery.choose(card.index, 0); else { gallery.interacted(); gallery.currentIndex = card.index; gallery.directoryModel.moveSelectionCursor(card.index) } const p = card.mapToItem(null, point.position.x, point.position.y); gallery.contextMenuRequested(card.index, p.x, p.y) } }

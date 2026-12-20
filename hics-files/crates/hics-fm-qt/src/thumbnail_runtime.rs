@@ -51,6 +51,7 @@ struct RuntimeStats {
 }
 static STATS: LazyLock<RuntimeStats> = LazyLock::new(RuntimeStats::default);
 struct CacheContext<'a> {
+    cache_only: bool,
     roots: Option<&'a (PathBuf, PathBuf)>,
     stats: &'a RuntimeStats,
     config: Option<&'a Path>,
@@ -165,8 +166,8 @@ pub(super) fn prepare(
     before: &std::fs::Metadata,
     cancel: &CancellationToken,
     deadline: Instant,
-    helper: &Path,
-    sandbox: bool,
+    decoder: (&Path, bool),
+    cache_only: bool,
 ) -> Result<PreparedReply, &'static str> {
     prepare_at(
         file,
@@ -174,8 +175,9 @@ pub(super) fn prepare(
         before,
         cancel,
         deadline,
-        (helper, sandbox),
+        decoder,
         CacheContext {
+            cache_only,
             roots: ROOTS.as_ref(),
             stats: &STATS,
             config: ROOTS.as_ref().and_then(|_| crate::preferences::config_path()).as_deref(),
@@ -206,7 +208,7 @@ fn prepare_at(
     decoder: (&Path, bool),
     context: CacheContext<'_>,
 ) -> Result<PreparedReply, &'static str> {
-    let CacheContext { roots, stats, config } = context;
+    let CacheContext { roots, stats, config, cache_only } = context;
     let (helper, sandbox) = decoder;
     check_current(file, uri, before, cancel, deadline)?;
     let meta = ThumbnailMeta {
@@ -333,6 +335,9 @@ fn prepare_at(
                 return Ok(reply);
             }
         }
+    }
+    if cache_only {
+        return Err("cache_miss");
     }
     let policy = crate::preferences::thumbnail_policy(config);
     let now = unix_seconds();
@@ -500,6 +505,15 @@ mod tests {
         helper: &Path,
         stats: &RuntimeStats,
     ) -> Result<Prepared, Box<dyn std::error::Error>> {
+        test_request(path, roots, helper, stats, false)
+    }
+    fn test_request(
+        path: &Path,
+        roots: &(PathBuf, PathBuf),
+        helper: &Path,
+        stats: &RuntimeStats,
+        cache_only: bool,
+    ) -> Result<Prepared, Box<dyn std::error::Error>> {
         let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
         let file = File::open(path)?;
         let before = file.metadata()?;
@@ -511,6 +525,7 @@ mod tests {
             Instant::now() + Duration::from_secs(3),
             (helper, false),
             CacheContext {
+                cache_only,
                 roots: Some(roots),
                 stats,
                 config: Some(&roots.0.with_extension("toml")),
@@ -518,6 +533,33 @@ mod tests {
         )
         .map_err(io::Error::other)?;
         reply.prepared.map_err(|error| io::Error::other(error).into())
+    }
+    #[test]
+    fn hover_reads_cache_without_generating() -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let roots = (temp.path().join("shared"), temp.path().join("private"));
+        let path = temp.path().join("hover.bmp");
+        std::fs::write(&path, bmp([30, 60, 90]))?;
+        let helper = helper_path().map_err(io::Error::other)?;
+        let stats = RuntimeStats::default();
+        let miss = test_request(&path, &roots, &helper, &stats, true);
+        assert!(
+            matches!(miss,Err(ref e) if e.to_string()=="cache_miss"),
+            "cold hover must report a cache miss"
+        );
+        assert_eq!(stats.helper_launches.load(Ordering::Relaxed), 0, "cold hover launched helper");
+        let raster = request(&path, &roots, &helper, &stats)?;
+        assert_eq!(
+            test_request(&path, &roots, &helper, &stats, true)?,
+            raster,
+            "warm hover differs"
+        );
+        assert_eq!(
+            stats.source_generations.load(Ordering::Relaxed),
+            1,
+            "hover decoded source again"
+        );
+        Ok(())
     }
     fn crc(bytes: &[u8]) -> u32 {
         let mut crc = !0u32;

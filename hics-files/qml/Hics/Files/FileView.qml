@@ -6,6 +6,28 @@ import Hics.Files 1.0
 import Hics.Native
 FocusScope {
     id: root
+    property int hoverEpoch: 0
+    property string lastPlainClick: ""
+    property double lastPlainTime: 0
+    function slowRename(row, selected, modifiers) {
+        const previous = lastPlainClick
+        const elapsed = Date.now() - lastPlainTime
+        const target = activeDirectoryModel.rowIdentity(row)
+        lastPlainTime = Date.now()
+        lastPlainClick = modifiers || singleClickOpen ? "" : target
+        if (!lastPlainClick || previous !== target || !selected || selectionCount !== 1 ||
+            elapsed <= Math.max(600, Qt.styleHints.mouseDoubleClickInterval) || activeDirectoryModel.busy) return false
+        lastPlainClick = ""
+        currentIndex = row
+        beginRename()
+        return true
+    }
+    Connections {
+        target: loader.item && (root.mode === "list" || root.icons) ? (loader.item.viewport || null) : null
+        ignoreUnknownSignals: true
+        function onContentYChanged() { ++root.hoverEpoch }
+        function onContentXChanged() { ++root.hoverEpoch }
+    }
     property real paneFrameRadius: 0
     required property var directoryModel
     readonly property bool columnsActive: mode === "columns"
@@ -72,7 +94,7 @@ FocusScope {
                 if (activeDirectoryModel.isRowSelected(i)) { target = i; break }
             }
         }
-        const item = renameViewport ? renameViewport.itemAt(target) : null
+        const item = renameViewport && renameViewport.itemAtIndex ? renameViewport.itemAtIndex(target) : null
         const position = item ? item.mapToItem(root, 0, item.height) : Qt.point(0, 0)
         showContext(target, activeDirectoryModel.selectedCount > 0, position.x, position.y)
     }
@@ -161,10 +183,10 @@ FocusScope {
 
     /// Whether a context menu is logically open. `visible` stays true while the close
     // transition plays, so a caller deciding whether to take focus must ask `opened`.
-    readonly property bool contextMenuVisible: contextMenu.opened || treeContext.opened || backgroundContext.opened
+    readonly property bool contextMenuVisible: hoverActions.opened || contextMenu.opened || treeContext.opened || backgroundContext.opened
     // Pointer handlers below a popup must remain inert through enter and exit,
     // before `opened` becomes true and after it becomes false.
-    readonly property bool contextMenuShowing: contextMenu.visible || treeContext.visible || backgroundContext.visible
+    readonly property bool contextMenuShowing: hoverActions.visible || contextMenu.visible || treeContext.visible || backgroundContext.visible
     property bool newFolderEditing: false
     property bool newFileMode: false
     property bool renamingEntry: false
@@ -958,7 +980,7 @@ FocusScope {
         const steps = Math.trunc(wheelRemainder)
         if (steps !== 0) {
             wheelRemainder -= steps
-            const grid = iconsActive && loader.item ? loader.item.viewport : null
+            const grid = iconsActive && loader.item ? (loader.item.viewport || null) : null
             const point = grid && scenePoint ? grid.contentItem.mapFromItem(null, scenePoint.x, scenePoint.y) : null
             const row = point ? grid.indexAt(point.x, point.y) : -1
             setZoom(zoomLevel + steps, row)
@@ -1136,7 +1158,7 @@ FocusScope {
     signal newTabRequested(int row)
     // View-specific middle click routes by URI so a mixed column never resolves
     // the click against another column's active model. It never pastes PRIMARY.
-    signal newTabUriRequested(string uri)
+    signal newTabUriRequested(string uri, bool directory)
     function newTab(row) {
         if (row >= 0 && row < activeDirectoryModel.count) newTabRequested(row)
     }
@@ -1409,6 +1431,23 @@ FocusScope {
     signal contextOpenRequested(int row, bool ask)
     signal propertiesRequested(int row)
     function activate(row) { activationRequested(row) }
+    function hoverMenu(uri, name, directory, point) {
+        hoverActions.uri = uri
+        hoverActions.label = name
+        hoverActions.directory = directory
+        hoverActions.popup(point.x, point.y)
+    }
+    HicsMenu {
+        id: hoverActions
+        objectName: "hoverActions"
+        property string uri
+        property string label
+        property bool directory
+        exitFocusTarget: root
+        HicsMenuItem { text: qsTr("Quick preview"); symbol: "visibility"; onTriggered: root.treeQuickViewRequested(hoverActions.uri, hoverActions.label, hoverActions.directory) }
+        HicsMenuItem { text: qsTr("Open with…"); visible: !hoverActions.directory; symbol: "open_in_new"; onTriggered: root.treeOpenWithRequested(hoverActions.uri, hoverActions.label) }
+        HicsMenuItem { text: qsTr("Properties"); symbol: "info"; onTriggered: root.treePropertiesRequested(hoverActions.uri, hoverActions.label) }
+    }
     function showContext(row, selected, x, y) {
         if (activeDirectoryModel.busy || switching) return
         if (row < 0 || row >= activeDirectoryModel.count) {
@@ -2181,7 +2220,7 @@ FocusScope {
             currentIndex: root.currentIndex
             onCurrentIndexChanged: root.currentIndex = currentIndex
             onActivationRequested: row => root.activationRequested(row)
-            onNewTabUriRequested: uri => root.newTabUriRequested(uri)
+            onNewTabUriRequested: (uri, directory) => root.newTabUriRequested(uri, directory)
             onQuickViewRequested: row => root.quickViewRequested(row)
             onPropertiesRequested: row => root.propertiesRequested(row)
             onContextMenuRequested: (row, sceneX, sceneY) => {
@@ -2210,7 +2249,7 @@ FocusScope {
             renameEditingUri: root.inlineRenameUri
             onCurrentIndexChanged: root.currentIndex = currentIndex
             onActivationRequested: row => root.activationRequested(row)
-            onNewTabUriRequested: uri => root.newTabUriRequested(uri)
+            onNewTabUriRequested: (uri, directory) => root.newTabUriRequested(uri, directory)
             onContextOpenRequested: (row, ask) => root.contextOpenRequested(row, ask)
             onQuickViewRequested: row => root.quickViewRequested(row)
             onPropertiesRequested: row => root.propertiesRequested(row)
@@ -2232,7 +2271,7 @@ FocusScope {
             renameEditingUri: root.inlineRenameUri
             directoryModel: root.directoryModel
             onActivationRequested: (uri, name) => root.treeActivationRequested(uri, name)
-            onNewTabUriRequested: uri => root.newTabUriRequested(uri)
+            onNewTabUriRequested: (uri, directory) => root.newTabUriRequested(uri, directory)
             onPreviewRequested: (uri, name, directory) => root.treeQuickViewRequested(uri, name, directory)
             onContextMenuRequested: (index, sceneX, sceneY) => root.showTreeContext(index, sceneX, sceneY)
             onInteracted: root.activated()
@@ -2593,6 +2632,8 @@ FocusScope {
         return true
     }
     Keys.onPressed: event => {
+        ++root.hoverEpoch
+        root.lastPlainClick = ""
         // REQ-SEL-003: any key cancels a single-click opening that is still waiting, so a
         // user who starts typing or navigating is not launched somewhere mid-keystroke.
         if (root.pendingOpenRow >= 0) root.cancelPendingOpen()

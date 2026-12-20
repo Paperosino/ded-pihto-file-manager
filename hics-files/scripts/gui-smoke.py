@@ -105,6 +105,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             for index in range(202):
                 os.setxattr(home / "file2.txt", f"user.zz-fixture-attribute-{index:03}", b"x")
     (home / "file10.txt").write_text("#!/bin/sh\n")
+    if os.environ.get("HICS_FM_TEST_HOVER") == "1":
+        (home / "file10.txt").write_text("hover text")
     if os.environ.get("HICS_FM_SMOKE_HEADER") == "1":
         (home / "file10.txt").write_bytes(b"same length")
         expect_equal((home / "file2.txt").stat().st_size, (home / "file10.txt").stat().st_size, case=args.output.name)
@@ -846,6 +848,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if os.environ.get("HICS_FM_SMOKE_VERBOSE") == "1":
         print("probe flags:", {k: v for k, v in environment.items() if k.startswith("HICS_FM_SMOKE_")})
     broken_views = os.environ.get("HICS_FM_SMOKE_VIEWSTATE_CORRUPT") == "1"
+    if environment.get("HICS_FM_TEST_HOVER") == "2":
+        policy = private / "config/hics-fm/config.toml"
+        policy.parent.mkdir(parents=True, exist_ok=True)
+        policy.write_text("version = 1\n[view]\nhover_preview = true\n")
     if args.copy_reflink:
         policy = private / "config/hics-fm/config.toml"
         policy.parent.mkdir(parents=True, exist_ok=True)
@@ -939,7 +945,7 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             for old, new in zip(("file2.txt", "file10.txt"), order):
                 (home / old).rename(home / new)
         command = [str(args.binary.resolve()), "--smoke-test"]
-        if environment.get("HICS_FM_TEST_HANDLERS")=="1":
+        if environment.get("HICS_FM_TEST_HANDLERS")=="1" or environment.get("HICS_FM_TEST_HOVER")=="1":
             import handler_fixture
             handler_fixture.install(private,environment)
         if environment.get("HICS_FM_TEST_ACTIONS") == "1":

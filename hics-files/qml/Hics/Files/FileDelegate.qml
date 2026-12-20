@@ -275,13 +275,14 @@ Rectangle {
     // One popup per delegate. Size and date take priority over the name hint.
     MetadataTip {
         objectName: "entryMetadataTip"
+        avoid: row
         readonly property bool showSize: sizeCell.visible && sizeHover.hovered && row.sizeBytes.length > 0
         readonly property bool showTime: timeCell.visible && modifiedHover.hovered && row.modifiedAvailable
         parent: showSize ? sizeCell : showTime ? timeCell : row
-        delay: showSize || showTime ? 600 : 700
-        visible: row.visible && !row.controller.newFolderEditing && !row.controller.externalModalOpen
+        delay: 600
+        visible: row.canHover && !row.peek && !row.overTools && !row.controller.newFolderEditing && !row.controller.externalModalOpen
             && !row.controller.contextMenuVisible && (showSize || showTime
-                || (pointer.hovered && (row.name.indexOf("\\") >= 0 || row.nameHex.length > 0)))
+                || pointer.hovered)
         text: {
             if (showSize) {
                 const exact = Format.exactBytesText(row.sizeBytes)
@@ -304,6 +305,7 @@ Rectangle {
             if (showTime) return Format.exactTimeText(row.modifiedText, row.modifiedNsec)
             //: %1 displays raw filename bytes.
             if (row.nameHex.length) return qsTr("Not valid UTF-8. Bytes: %1").arg(row.nameHex)
+            if (!row.name.includes("\\")) return Format.displayName(row.name) + "\n" + row.accessibilityItemDescription
             //: %1 is a displayed file or folder name.
             return qsTr("An unusual name is shown without control characters. Exact bytes are available in the URI and properties: %1").arg(Format.displayPath(row.entryUri))
         }
@@ -346,13 +348,171 @@ Rectangle {
     // The view owns the keyboard focus; this flag tells AT which row the cursor is on.
     Accessible.focused: controller.cursorRow === index && controller.activeFocus
     // REQ-A11Y-010: one sentence at most.
-    HoverHandler { id: pointer }
+    property bool toolsReady: false
+    property bool toolsOnLeft: false
+    property bool suspended: false
+    property bool peek: false
+    readonly property bool canHover: pointer.hovered && visible && !suspended &&
+        !controller.newFolderEditing && !controller.externalModalOpen && !controller.contextMenuShowing &&
+        !controller.switching && !dragEntry.active && !controller.activeDirectoryModel.busy
+    readonly property bool overTools: strip.active && pointer.point.position.x >= strip.x &&
+        pointer.point.position.x < strip.x + strip.width
+    function dismissHover() {
+        suspended = true
+        peek = false
+        toolsReady = false
+        toolDelay.stop()
+        previewDelay.stop()
+    }
+    onEntryUriChanged: dismissHover()
+    onCanHoverChanged: {
+        if (canHover) {
+            if (!controller.icons) toolDelay.restart()
+            if (hicsPreferences.hoverPreview && !isDirectory) previewDelay.restart()
+        } else {
+            toolDelay.stop()
+            previewDelay.stop()
+            toolsReady = false
+            peek = false
+        }
+    }
+    Connections {
+        target: row.controller
+        function onHoverEpochChanged() { row.dismissHover() }
+    }
+    HoverHandler {
+        id: pointer
+        onHoveredChanged: if (hovered) row.suspended = false
+        property point previous: Qt.point(-1, -1)
+        onPointChanged: {
+            if (!hovered || (point.position.x === previous.x && point.position.y === previous.y)) return
+            previous = point.position
+            row.suspended = false
+            if (row.canHover && !row.toolsReady && !row.controller.icons) toolDelay.restart()
+        }
+    }
+    Timer {
+        id: toolDelay
+        interval: 320
+        onTriggered: {
+            if (!row.canHover || row.controller.icons) return
+            // Freeze the side at reveal. Never place a new target under a resting pointer.
+            row.toolsOnLeft = pointer.point.position.x >= strip.trailingX - Theme.small
+            if (!row.toolsOnLeft || pointer.point.position.x > strip.width + Theme.medium)
+                row.toolsReady = true
+        }
+    }
+    Timer {
+        id: previewDelay
+        interval: 800
+        onTriggered: if (row.canHover && !row.overTools && hicsPreferences.hoverPreview) row.peek = true
+    }
+    Loader {
+        id: strip
+        active: row.toolsReady && !row.controller.icons && row.width > width + Theme.touchTargetSize
+        readonly property real edge: Math.min(row.height, Theme.touchTargetSize)
+        width: edge * (row.isDirectory ? 2 : 3)
+        height: edge
+        anchors.verticalCenter: parent.verticalCenter
+        readonly property real trailingX: Math.max(0, Math.min(row.width, row.controller.width) - width - Theme.medium)
+        x: row.toolsOnLeft ? Theme.medium : trailingX
+        sourceComponent: Rectangle {
+            objectName: "hoverStrip"
+            color: row.isSelected ? Theme.primaryContainer : Theme.surfaceContainerHigh
+            radius: Theme.radiusMedium
+            Row {
+                anchors.fill: parent
+                ToolbarButton {
+                    objectName: "hoverProperties"
+                    compact: true
+                    focusPolicy: Qt.NoFocus
+                    width: strip.edge
+                    height: strip.edge
+                    symbol: "info"
+                    text: qsTranslate("FileView", "Properties")
+                    toolTipText: text + "  Alt+Enter"
+                    onClicked: row.controller.treePropertiesRequested(row.entryUri, row.name)
+                }
+                ToolbarButton {
+                    objectName: "hoverOpenWith"
+                    compact: true
+                    visible: !row.isDirectory
+                    focusPolicy: Qt.NoFocus
+                    width: strip.edge
+                    height: strip.edge
+                    symbol: "open_in_new"
+                    text: qsTranslate("FileView", "Open with…")
+                    toolTipText: text + "  Ctrl+Shift+O"
+                    onClicked: row.controller.treeOpenWithRequested(row.entryUri, row.name)
+                }
+                ToolbarButton {
+                    objectName: "hoverMore"
+                    compact: true
+                    focusPolicy: Qt.NoFocus
+                    width: strip.edge
+                    height: strip.edge
+                    symbol: "more_horiz"
+                    text: qsTr("More actions")
+                    toolTipText: text + "  Shift+F10"
+                    onClicked: row.controller.hoverMenu(row.entryUri, row.name, row.isDirectory,
+                        mapToItem(row.controller, 0, height))
+                }
+            }
+        }
+    }
+    Loader {
+        active: row.peek && !row.overTools && hicsPreferences.hoverPreview
+        sourceComponent: Item {
+            PreviewModel { id: cached }
+            Component.onCompleted: {
+                cached.inspectCached(row.entryUri)
+                previewTip.open()
+            }
+            Component.onDestruction: if (cached) cached.cancel()
+            Popup {
+                id: previewTip
+                objectName: "cachedHoverPreview"
+                onClosed: row.peek = false
+                parent: row
+                popupType: Popup.Item
+                focus: false
+                width: Math.min(320, row.Window.window.width - 2 * Theme.medium)
+                height: Math.min(320, row.Window.window.height - 2 * Theme.medium)
+                margins: Theme.medium
+                x: Math.max(0, Math.min(pointer.point.position.x, row.width - width))
+                y: row.mapToItem(null, 0, 0).y >= height + Theme.medium ? -height - Theme.small : row.height + Theme.small
+                background: Rectangle { radius: Theme.radiusLarge; color: Theme.surfaceContainerHigh; border.color: Theme.outline }
+                contentItem: Item {
+                    Image {
+                        id: raster
+                        anchors.fill: parent
+                        source: cached.imageSource
+                        asynchronous: true
+                        cache: false
+                        fillMode: Image.PreserveAspectFit
+                    }
+                    Label {
+                        visible: !cached.busy && raster.status !== Image.Ready
+                        anchors.centerIn: parent
+                        width: parent.width - Theme.medium
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        text: qsTr("No cached preview")
+                        color: Theme.mOnSurface
+                        font.family: Theme.fontFamily
+                    }
+                }
+            }
+        }
+    }
+
     DragHandler {
+        id: dragEntry
         target: null
         acceptedButtons: Qt.LeftButton
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         dragThreshold: Qt.styleHints.startDragDistance
-        enabled: !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuShowing
+        enabled: !row.overTools && !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuShowing
         property string pressedUri: ""
         onGrabChanged: (transition, point) => {
             if (transition === PointerDevice.GrabPassive) pressedUri = row.entryUri
@@ -363,12 +523,13 @@ Rectangle {
         }
     }
     TapHandler {
-        enabled: !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuShowing
-        onPressedChanged: if (pressed) row.controller.cancelPendingOpen()
+        enabled: !row.overTools && !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuShowing
+        onPressedChanged: if (pressed) { row.dismissHover(); row.controller.cancelPendingOpen() }
         onTapped: {
             if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
             row.controller.clearTypeAhead()
             row.controller.forceActiveFocus()
+            if (row.controller.slowRename(row.index, row.isSelected, point.modifiers)) return
             row.controller.currentIndex = row.index
             row.controller.directoryModel.selectRow(row.index, row.controller.selectionModifiers(point.modifiers))
             // REQ-SEL-002: with `view.single_click_open` off, a single click selects and
@@ -388,14 +549,14 @@ Rectangle {
         }
     }
     TapHandler {
-        enabled: !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuShowing
+        enabled: !row.overTools && !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuShowing
         acceptedButtons: Qt.MiddleButton
-        onTapped: row.controller.newTab(row.index)
+        onTapped: { row.dismissHover(); row.controller.newTabUriRequested(row.entryUri, row.isDirectory) }
     }
     TapHandler {
-        enabled: !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuShowing
+        enabled: !row.overTools && !row.controller.newFolderEditing && !row.controller.externalModalOpen && !row.controller.contextMenuShowing
         acceptedButtons: Qt.RightButton
-        onPressedChanged: if (pressed) row.controller.cancelPendingOpen()
+        onPressedChanged: if (pressed) { row.dismissHover(); row.controller.cancelPendingOpen() }
         onTapped: {
             if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
             const position = row.mapToItem(row.controller, point.position.x, point.position.y)

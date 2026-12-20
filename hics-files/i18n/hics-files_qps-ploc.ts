@@ -778,6 +778,14 @@
             <extracomment>%1 is a displayed file or folder name.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Áń úńúšúáĺ ńámé íš šĥóŵń ŵíţĥóúţ ĉóńţŕóĺ ĉĥáŕáĉţéŕš. Éẋáĉţ ƀýţéš áŕé áṽáíĺáƀĺé íń ţĥé ÚŔÍ áńđ ṕŕóṕéŕţíéš: %1·····································</translation>
         </message>
+        <message>
+            <source>More actions</source>
+            <translation>Ĥíĉš Fíĺéš: Móŕé áĉţíóńš····</translation>
+        </message>
+        <message>
+            <source>No cached preview</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ĉáĉĥéđ ṕŕéṽíéŵ·····</translation>
+        </message>
     </context>
     <context>
         <name>FileView</name>
@@ -1482,6 +1490,10 @@
         <message>
             <source>Show hidden files</source>
             <translation>Ĥíĉš Fíĺéš: Šĥóŵ ĥíđđéń ƒíĺéš·····</translation>
+        </message>
+        <message>
+            <source>Preview cached thumbnails on hover</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíéŵ ĉáĉĥéđ ţĥúmƀńáíĺš óń ĥóṽéŕ···········</translation>
         </message>
         <message>
             <source>Sort: %1, %2</source>

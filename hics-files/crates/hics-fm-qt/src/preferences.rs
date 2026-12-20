@@ -12,6 +12,7 @@ mod qobject {
         #[qproperty(QString, size_units, cxx_name = "sizeUnits", READ, NOTIFY)]
         #[qproperty(i32, scroll_limit, cxx_name = "scrollLimit", READ, NOTIFY)]
         #[qproperty(bool, single_click_open, cxx_name = "singleClickOpen", READ, NOTIFY)]
+        #[qproperty(bool, hover_preview, cxx_name = "hoverPreview", READ, NOTIFY)]
         #[qproperty(
             bool,
             rename_select_basename_only,
@@ -74,6 +75,9 @@ mod qobject {
         #[cxx_name = "requestSingleClickOpen"]
         fn request_single_click_open(self: Pin<&mut PreferencesModel>, enabled: bool);
         #[qinvokable]
+        #[cxx_name = "requestHoverPreview"]
+        fn request_hover_preview(self: Pin<&mut PreferencesModel>, enabled: bool);
+        #[qinvokable]
         #[cxx_name = "requestRenameSelectBasenameOnly"]
         fn request_rename_select_basename_only(self: Pin<&mut PreferencesModel>, enabled: bool);
         /// Interface scale in percent (100..200, 25 % steps); applied live.
@@ -108,6 +112,7 @@ pub struct PreferencesModelRust {
     size_units: QString,
     scroll_limit: i32,
     single_click_open: bool,
+    hover_preview: bool,
     rename_select_basename_only: bool,
     ui_scale: i32,
     reduce_motion: bool,
@@ -128,6 +133,7 @@ impl Default for PreferencesModelRust {
             size_units: QString::default(),
             scroll_limit: 1200,
             single_click_open: false,
+            hover_preview: false,
             rename_select_basename_only: true,
             ui_scale: 100,
             reduce_motion: false,
@@ -147,6 +153,7 @@ enum Change {
     SizeUnits(SizeUnits),
     ScrollLimit(i32),
     SingleClick(bool),
+    HoverPreview(bool),
     RenameSelection(bool),
     UiScale(i32),
     ReduceMotion(bool),
@@ -158,6 +165,7 @@ impl Change {
             Self::SizeUnits(units) => ("view", "size_units", value(units.name())),
             Self::ScrollLimit(n) => ("interaction", "autoscroll_max_px_s", value(i64::from(n))),
             Self::SingleClick(enabled) => ("view", "single_click_open", value(enabled)),
+            Self::HoverPreview(enabled) => ("view", "hover_preview", value(enabled)),
             Self::RenameSelection(enabled) => {
                 ("interaction", "rename_select_basename_only", value(enabled))
             },
@@ -305,6 +313,13 @@ impl qobject::PreferencesModel {
         self.as_mut().start(Some(Change::SingleClick(enabled)));
     }
 
+    fn request_hover_preview(mut self: Pin<&mut Self>, enabled: bool) {
+        if *self.busy() || !*self.ready() {
+            return;
+        }
+        self.as_mut().start(Some(Change::HoverPreview(enabled)));
+    }
+
     fn request_rename_select_basename_only(mut self: Pin<&mut Self>, enabled: bool) {
         if *self.busy() || !*self.ready() {
             return;
@@ -366,6 +381,7 @@ impl qobject::PreferencesModel {
             Ok((
                 (
                     single_click,
+                    hover_preview,
                     rename_basename,
                     speed,
                     units,
@@ -386,6 +402,7 @@ impl qobject::PreferencesModel {
                 }
                 self.as_mut().rust_mut().scroll_limit = speed;
                 self.as_mut().rust_mut().single_click_open = single_click;
+                self.as_mut().rust_mut().hover_preview = hover_preview;
                 self.as_mut().rust_mut().rename_select_basename_only = rename_basename;
                 self.as_mut().rust_mut().ui_scale = ui_scale;
                 self.as_mut().rust_mut().reduce_motion = reduce_motion;
@@ -399,6 +416,7 @@ impl qobject::PreferencesModel {
                 if loading {
                     self.as_mut().rust_mut().scroll_limit = 1200;
                     self.as_mut().rust_mut().single_click_open = false;
+                    self.as_mut().rust_mut().hover_preview = false;
                     self.as_mut().rust_mut().rename_select_basename_only = true;
                     self.as_mut().rust_mut().ui_scale = 100;
                     self.as_mut().rust_mut().reduce_motion = false;
@@ -412,6 +430,7 @@ impl qobject::PreferencesModel {
         self.as_mut().rust_mut().busy = false;
         self.as_mut().scroll_limit_changed();
         self.as_mut().single_click_open_changed();
+        self.as_mut().hover_preview_changed();
         self.as_mut().rename_select_basename_only_changed();
         self.as_mut().ui_scale_changed();
         self.as_mut().reduce_motion_changed();
@@ -557,6 +576,9 @@ fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
         if table.get("single_click_open").is_some_and(|item| item.as_bool().is_none()) {
             return Err(Failure::new("invalid", "view.single_click_open must be a boolean"));
         }
+        if table.get("hover_preview").is_some_and(|item| item.as_bool().is_none()) {
+            return Err(Failure::new("invalid", "view.hover_preview must be a boolean"));
+        }
     }
     if let Some(interaction) = document.get("interaction") {
         let Some(table) = interaction.as_table_like() else {
@@ -657,12 +679,12 @@ impl SizeUnits {
     }
 }
 
-type Policies = (bool, bool, i32, Option<SizeUnits>, i32, bool, bool);
+type Policies = (bool, bool, bool, i32, Option<SizeUnits>, i32, bool, bool);
 type LoadedConfig = (Policies, Option<String>);
 
 fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
     let Some(bytes) = read(path)? else {
-        return Ok(((false, true, 1200, None, 100, false, false), Some("{}".into())));
+        return Ok(((false, false, true, 1200, None, 100, false, false), Some("{}".into())));
     };
     let document = decode(&bytes).map_err(|error| {
         if error.code == "version" {
@@ -704,6 +726,11 @@ fn policies(document: &DocumentMut) -> Policies {
         document
             .get("view")
             .and_then(|table| table.get("single_click_open"))
+            .and_then(toml_edit::Item::as_bool)
+            .unwrap_or(false),
+        document
+            .get("view")
+            .and_then(|table| table.get("hover_preview"))
             .and_then(toml_edit::Item::as_bool)
             .unwrap_or(false),
         document
@@ -801,7 +828,7 @@ fn preserve_unknown(old: &DocumentMut, repaired: &mut DocumentMut) {
     const KNOWN_KEYS: &[(&str, &[&str])] = &[
         ("ops", &["copy", "rename_presets"]),
         ("search", &["respect_gitignore", "index"]),
-        ("view", &["size_units", "single_click_open"]),
+        ("view", &["size_units", "single_click_open", "hover_preview"]),
         ("interaction", &["autoscroll_max_px_s", "rename_select_basename_only"]),
         ("a11y", &["ui_scale", "reduce_motion", "high_contrast"]),
         ("thumbs", &["cache_limit_mib"]),
@@ -1171,7 +1198,7 @@ mod tests {
         );
         assert_eq!(
             load_policies(&path).map_err(|failure| failure.details)?,
-            (false, true, 1200, None, 100, false, false)
+            (false, false, true, 1200, None, 100, false, false)
         );
         fs::write(
             &path,
@@ -1180,16 +1207,16 @@ mod tests {
         assert_eq!(
             save_setting(&path, Change::RenameSelection(false))
                 .map_err(|failure| failure.details)?,
-            (true, false, 1200, None, 100, false, false)
+            (true, false, false, 1200, None, 100, false, false)
         );
         assert_eq!(
             load_policies(&path).map_err(|failure| failure.details)?,
-            (true, false, 1200, None, 100, false, false)
+            (true, false, false, 1200, None, 100, false, false)
         );
         save(&path, false).map_err(|failure| failure.details)?;
         assert_eq!(
             load_policies(&path).map_err(|failure| failure.details)?,
-            (false, false, 1200, None, 100, false, false)
+            (false, false, false, 1200, None, 100, false, false)
         );
         let text = fs::read_to_string(&path)?;
         assert!(text.contains("# selection"), "rename policy write lost selection comment");
@@ -1216,7 +1243,7 @@ mod tests {
             save(&path, true).map_err(|e| e.details)?;
             assert_eq!(
                 load_policies(&path).map_err(|e| e.details)?,
-                (true, true, 1200, Some(unit), 100, false, false)
+                (true, false, true, 1200, Some(unit), 100, false, false)
             );
             let text = fs::read_to_string(&path)?;
             assert!(
@@ -1317,6 +1344,17 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn hover_default_and_persistence() -> TestResult {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("settings.toml");
+        assert!(!load_policies(&path).map_err(|e| e.details)?.1, "hover must default off");
+        save_setting(&path, Change::HoverPreview(true)).map_err(|e| e.details)?;
+        assert!(load_policies(&path).map_err(|e| e.details)?.1, "saved hover policy lost");
+        save_setting(&path, Change::HoverPreview(false)).map_err(|e| e.details)?;
+        assert!(!load_policies(&path).map_err(|e| e.details)?.1, "hover must turn off");
+        Ok(())
+    }
     #[test]
     fn setting_growth_cannot_publish_a_config_that_exceeds_the_read_limit() -> TestResult {
         let root = tempfile::tempdir()?;

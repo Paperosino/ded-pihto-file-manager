@@ -13,7 +13,7 @@ SCRIPTS = HERE.parent
 CASES = {s: [s] for s in """VIEWS TREE COLUMNS GALLERY VIEW_MENU SPLIT HEADER FILTER
 SELECTION_CONTEXT QUICKVIEW PROPERTIES PERMISSIONS MKDIR RENAME MOVE PICKER TRASH MIME
 PATTERN PALETTE FOCUS MODALFOCUS ACTIVATE RESTORE""".split()}
-CASES.update(FILE_MANAGER=[], FILE_MANAGER_NARROW=["NARROW"], NO_BUS=["VIEWS"], HANDLER_FALLBACK=["ACTIVATE","NARROW"], HANDLERS=["ACTIVATE"], EXTENSIONS=["PROPERTIES"], OWNER=["COPY_JOB","COPY_REPORT","COPY_OWNER"], NARROW=["NAV", "NARROW"], COPY=["COPY_JOB"], REPORT=["COPY_JOB", "COPY_RENAME",
+CASES.update(HOVER_ACTIONS=[], HOVER_PREVIEW=[], FILE_MANAGER=[], FILE_MANAGER_NARROW=["NARROW"], NO_BUS=["VIEWS"], HANDLER_FALLBACK=["ACTIVATE","NARROW"], HANDLERS=["ACTIVATE"], EXTENSIONS=["PROPERTIES"], OWNER=["COPY_JOB","COPY_REPORT","COPY_OWNER"], NARROW=["NAV", "NARROW"], COPY=["COPY_JOB"], REPORT=["COPY_JOB", "COPY_RENAME",
              "COPY_REPORT", "REPORT_PAGES"], RECOVERY=["RECOVERY_NAV"], ACL=["PROPERTIES", "ACL", "ACL_EDIT"],
              DEFAULT=["PROPERTIES", "ACL", "ACL_DEFAULT"], BATCH=[], SEARCH=[], STORAGE=[], PREFERENCES=[], PLACES=[], CREATE=[], TREE_DIALOGS=[], FOLDERS=[], EMPTY=[])
 
@@ -59,6 +59,8 @@ def main():
         env.update({"HICS_FM_SMOKE_"+flag: "1" for flag in CASES[name]})
         if name == "HANDLER_FALLBACK":
             env["HICS_FM_TEST_FALLBACK"]="1"
+        if name in ("HOVER_ACTIONS", "HOVER_PREVIEW"):
+            env.update(HICS_FM_TEST_HOVER="2" if name == "HOVER_PREVIEW" else "1", HICS_FM_REDUCED_MOTION="1")
         if name in ("FILE_MANAGER", "FILE_MANAGER_NARROW", "NO_BUS"):
             env.update(HICS_FM_TEST_MANAGER="1" if name.startswith("FILE_MANAGER") else "0", HICS_FM_REDUCED_MOTION="1")
         if name in ("HANDLERS", "HANDLER_FALLBACK"):
@@ -83,7 +85,7 @@ def main():
         elif name == "PREFERENCES":
             probe = "preferences-smoke.py"
             extra = ["--output", case / "prefs", "--language", args.locale]
-        elif not CASES[name] and name != "FILE_MANAGER":
+        elif not CASES[name] and name not in ("FILE_MANAGER", "HOVER_ACTIONS", "HOVER_PREVIEW"):
             probe = "batch-rename-smoke.py"
             extra = ["--output", case / "batch", "--locale", args.locale]
             if name != "BATCH":

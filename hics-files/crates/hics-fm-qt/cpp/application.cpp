@@ -828,6 +828,7 @@ void SmokeProbe::check() {
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW") == 1) { root->setProperty("width", 640); root->setProperty("height", 480); }
     if (!model || !window) { finishSmoke(2); return; }
 #include "smoke_manager.inc"
+#include "smoke_hover.inc"
 #include "smoke_palette.inc"
 #include "smoke_session.inc"
 #include "smoke_native_background.inc"
