@@ -104,6 +104,31 @@ impl Address {
         Some(name)
     }
 
+    /// Resolve a single raw child name without interpreting it as URI syntax.
+    pub fn child_uri(&self, name: &hics_fm_core::EntryName) -> Result<Uri> {
+        if name.as_bytes().contains(&b'\\') {
+            return invalid("ambiguous archive child");
+        }
+        let mut path = self.inner.clone();
+        if !path.is_empty() {
+            path.push(b'/');
+        }
+        path.extend_from_slice(name.as_bytes());
+        Uri::parse(&self.entry_uri(&path, false))
+            .map_err(|_| Error::Invalid("invalid child address"))
+    }
+
+    /// Ascend within the current container. Its root has no parent member.
+    pub fn parent_uri(&self) -> Result<Option<Uri>> {
+        let mut parent = self.clone();
+        if parent.select_parent().is_none() {
+            return Ok(None);
+        }
+        Uri::parse(&parent.entry_uri(&parent.inner, false))
+            .map(Some)
+            .map_err(|_| Error::Invalid("invalid parent address"))
+    }
+
     /// Encode an entry within the selected archive without decoding its filename.
     pub fn entry_uri(&self, path: &[u8], directory: bool) -> String {
         let mut prefix = "archive://".to_owned();
@@ -130,6 +155,29 @@ impl Address {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn child_and_parent_preserve_member_bytes_and_container()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        use hics_fm_core::EntryName;
+        for root in
+            ["archive:///data/a%21.zip!/", "archive://archive%3A%2F%2F%2Fdata%2Fa.zip!/z.zip!/"]
+        {
+            let at = Address::parse(root, 2)?;
+            assert_eq!(at.parent_uri()?, None);
+            let folder = at.child_uri(&EntryName::new(b"docs".to_vec())?)?;
+            let sub = Address::parse(folder.as_str(), 2)?;
+            assert_eq!(sub.parent_uri()?.as_ref().map(Uri::as_str), Some(root));
+            let member = sub.child_uri(&EntryName::new(b"x%2F!\xff".to_vec())?)?;
+            assert_eq!(member.as_str(), format!("{root}docs/x%252F%21%FF"));
+            assert_eq!(Address::parse(member.as_str(), 2)?.parent_uri()?, Some(folder));
+            assert!(
+                sub.child_uri(&EntryName::new(b"escape\\child".to_vec())?).is_err(),
+                "backslash must not introduce another level"
+            );
+        }
+        Ok(())
+    }
+
     #[test]
     fn invalid_components_are_rejected_before_path_use() {
         for i in 0..10 {

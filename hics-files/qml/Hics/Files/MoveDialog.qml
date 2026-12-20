@@ -5,6 +5,7 @@ import Hics.Files 1.0
 FilePicker {
     objectName: "moveDialog"
     controlPrefix: "move"
+    localOnly: true
     category: "move"
     mode: FilePicker.SelectFolder
     accessibleName: qsTr("Move to…")

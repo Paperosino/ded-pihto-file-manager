@@ -415,6 +415,9 @@ pub(crate) mod qobject {
         #[cxx_name = "columnWidthsJson"]
         fn column_widths_json(self: &FolderModel) -> QString;
         #[qinvokable]
+        #[cxx_name = "openPickerArchive"]
+        fn open_picker_archive(self: Pin<&mut FolderModel>, path: &QString) -> bool;
+        #[qinvokable]
         #[cxx_name = "pickerFolder"]
         fn picker_folder(self: &FolderModel, category: &QString) -> QString;
         #[qinvokable]
@@ -1030,6 +1033,9 @@ pub(crate) use support::{canonical_location_uri, local_uri_bytes, matching_visib
 
 /// The address-bar text for a folder: exact bytes when they are printable, else the URI.
 pub(crate) fn location_text(uri: &Uri) -> &str {
+    if uri.is_archive() {
+        return uri.as_str();
+    }
     std::str::from_utf8(uri.local_bytes())
         .ok()
         .filter(|path| !hics_fm_core::needs_text_escaping(path))

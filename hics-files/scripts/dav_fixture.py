@@ -301,7 +301,7 @@ def exercise(env, binary, case):
         thread.start()
         try:
             env.update(HICS_FM_DAV_RESTART_FIRST=str(int(restart_first)), SSL_CERT_FILE=str(ca), NO_PROXY='127.0.0.1', no_proxy='127.0.0.1',
-                       HICS_DAV_TEST_PORT=str(http.server_port))
+                       HICS_DAV_TEST_PORT=str(http.server_port), HICS_DAV_PICKER=str(int(not fixed_length)))
             with isolated(env, case):
                 run = subprocess.run([binary, '--smoke-test'], env=env, check=False, capture_output=True, timeout=40)
         finally:
@@ -322,7 +322,11 @@ def exercise(env, binary, case):
                      'copy', '/docs/Notes/', 'mkdir', '/docs/Notes/', 'options', 'drop-upload', 'put', *verify, 'move', '/docs/Notes/', 'lock-options', *replacement, '/docs/Notes/',
                      'delete', '/docs/Notes/', 'stale',
                      '/docs/', '/docs/', 'outage'], calls
-    fixture_check(not pending and files['/docs/Notes/a.txt'] == b'a.txt\x00\xff')
+    # The original panel selection stays a.txt for subsequent replacement.
+    chosen = 'a.txt' if fixed_length else 'b.txt'
+    fixture_check(not pending and files['/docs/Notes/' + chosen] == chosen.encode() + b'\x00\xff')
+    if not fixed_length:
+        fixture_check((case / 'frame.picker.png').stat().st_size > 0)
     fixture_check('/docs/Notes/remote-copy.txt', 'not in', files)
     fixture_check(files['/docs/Notes/read%20me.txt'], '==', b'changed independently')
     downloaded = case / 'home/read me.txt'

@@ -98,6 +98,9 @@ pub(crate) async fn collect(
 ) -> Result<Vec<DirEntry>, VfsError> {
     use hics_fm_vfs::mounts::{self, MountIssue, MountedKind};
     context.check()?;
+    if uri.is_archive() {
+        return collect_once(uri, context, sort, refresh, false, mime_rows).await;
+    }
     let Some((kind, id)) = mounts::listing_mount(uri).await else {
         return collect_once(uri, context, sort, refresh, false, mime_rows).await;
     };
@@ -156,7 +159,11 @@ async fn collect_once(
     options.persistent_identity = true;
     options.allow_missing_metadata = true;
     options.stat_sync = if refresh { StatSync::Refresh } else { StatSync::Cached };
-    let mut stream = LocalBackend.list(uri, options, context.child())?;
+    let mut stream = if uri.is_archive() {
+        hics_fm_backend_archive::ArchiveBackend::default().list(uri, options, context.child())?
+    } else {
+        LocalBackend.list(uri, options, context.child())?
+    };
     let mut entries = Vec::new();
     let mut complete = false;
     let mut first = mounted;
@@ -197,7 +204,15 @@ async fn collect_once(
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
         context.check()?;
-        let values = crate::row::collect_mimes(&uri, &entries, &context)?;
+        let values = if uri.is_archive() {
+            for entry in &entries {
+                context.check()?;
+                child_uri(&uri, &entry.name).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+            }
+            Default::default()
+        } else {
+            crate::row::collect_mimes(&uri, &entries, &context)?
+        };
         entries.sort_by(|a, b| compare_entries(sort, a, b));
         context.check()?;
         let mut cache = mime_rows.write().unwrap_or_else(std::sync::PoisonError::into_inner);

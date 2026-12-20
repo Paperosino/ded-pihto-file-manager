@@ -85,7 +85,12 @@ impl qobject::FolderModel {
         self.as_mut().set_location(QString::from(location_text(&uri)));
         self.as_mut().set_error(QString::default());
         self.as_mut().set_listing_failure(QString::default());
-        self.as_mut().start_watching(uri.clone());
+        if uri.is_archive() {
+            self.as_mut().stop_watching();
+            self.as_mut().rust_mut().selection.clear();
+        } else {
+            self.as_mut().start_watching(uri.clone());
+        }
         let qt_thread = self.qt_thread();
         let descending = self.rust().sort_descending;
         let field = decode_sort_field(self.rust().sort_field).unwrap_or_default();

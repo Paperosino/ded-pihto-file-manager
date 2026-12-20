@@ -190,6 +190,12 @@ pub(crate) fn collect_mimes(
 
 /// A child URI from a parent and an entry name.
 pub(crate) fn child_uri(uri: &Uri, name: &EntryName) -> Result<Uri, hics_fm_core::UriError> {
+    if uri.is_archive() {
+        use hics_fm_backend_archive::{Address, MAX_ARCHIVE_CHAIN_DEPTH};
+        return Address::parse(uri.as_str(), MAX_ARCHIVE_CHAIN_DEPTH)
+            .and_then(|address| address.child_uri(name))
+            .map_err(|_| hics_fm_core::UriError::Invalid);
+    }
     uri.join(name.as_bytes())
 }
 

@@ -165,7 +165,7 @@ impl qobject::FolderModel {
         let uri = self
             .entry_at_row(row)
             .filter(|entry| entry.kind == EntryKind::Directory)
-            .and_then(|entry| self.rust().uri.as_ref()?.join(entry.name.as_bytes()).ok());
+            .and_then(|entry| child_uri(self.rust().uri.as_ref()?, &entry.name).ok());
         if let Some(uri) = uri {
             self.start_listing(uri);
         }
@@ -182,13 +182,37 @@ impl qobject::FolderModel {
             self.start_listing(uri);
         }
     }
-    pub fn select_row(self: Pin<&mut Self>, row: i32, modifiers: i32) {
+    pub fn select_row(mut self: Pin<&mut Self>, row: i32, modifiers: i32) {
         if self.rust().busy || self.rust().projecting {
             return;
         }
         let Some(id) = self.entry_at_row(row).map(|entry| entry.id) else {
             return;
         };
+        if self.rust().uri.as_ref().is_some_and(Uri::is_archive) {
+            // Archive entry IDs live only within this listing generation.
+            let previous = self.visible_selected_ids();
+            if modifiers == 1 {
+                self.as_mut().rust_mut().selection.toggle(id);
+            } else {
+                self.as_mut().rust_mut().selection.select_all(&[id]);
+            }
+            let changes: Vec<_> = previous
+                .into_iter()
+                .chain([id])
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .filter_map(|key| {
+                    Some(qobject::SelectionChange {
+                        row: *self.rust().row_by_id.get(&key)?,
+                        selected: self.rust().selection.contains(key),
+                    })
+                })
+                .collect();
+            self.as_mut().update_selection(&changes);
+            self.publish_selected_count();
+            return;
+        }
         let order = self.context_order();
         let Some(target) = self.entry_receipt(id) else { return };
         self.rust()

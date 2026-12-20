@@ -584,6 +584,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             auto *first=button("remoteItem-0");
             if (!user || !secret) { fail("login controls"); return; }
             if (p.stage>=4 && p.stage!=37 && p.stage!=22 && p.stage!=23 && p.stage!=60 && p.stage!=14 && p.stage!=71 && p.stage!=76 && p.stage!=85 && p.stage!=93 && p.stage!=95 && !error.isEmpty()) { qWarning()<<"remote error"<<error; fail("DAV error"); return; }
+            const bool chooseFile = qEnvironmentVariableIntValue("HICS_DAV_PICKER") == 1;
+            const auto uploadLabel = chooseFile ? QStringLiteral("b.txt") : QStringLiteral("a.txt");
             switch(p.stage) {
             case 0:
                 view->forceActiveFocus();
@@ -666,12 +668,30 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             case 27:
                 if (rows.size()!=3 || !rows.first().toObject()["folder"].toBool()){fail("server mkdir");return;}
                 if (!window->grabWindow().save(m_output+".writes.png")) {fail("write frame");return;}
-                click(button("uploadLocal"));return;
+                if (!chooseFile) { click(button("uploadLocal")); return; }
+                click(button("chooseUploadFile"));
+                if (p.stage == 28) p.stage = 110;
+                return;
+            case 110: {
+                auto* picker = popup->findChild<QObject*>("uploadPicker");
+                if (!picker || !picker->property("opened").toBool() || !picker->property("settled").toBool()) return;
+                auto* row = button("uploadPickerRow1");
+                if (!row || !row->isEnabled() || row->width() <= 0) { window->update(); return; }
+                click(row); return;
+            }
+            case 111:
+                if (!window->grabWindow().save(m_output+".picker.png")) {fail("picker frame");return;}
+                click(button("uploadPickerConfirm"));return;
+            case 112:
+                if (button("uploadPickerConfirm") || !button("remoteName") || !button("remoteName")->hasActiveFocus()) return;
+                if (model->property("selectedCount").toInt()!=1) {fail("DAV panel selection");return;}
+                p.stage=28;
+                return;
             case 28:
-                if (!button("remoteName") || button("remoteName")->property("text").toString()!="a.txt") {fail("upload selection");return;}
+                if (!button("remoteName") || button("remoteName")->property("text").toString()!=uploadLabel) {fail("upload selection");return;}
                 click(button("remoteConfirm"));return;
             case 29:
-                if (!sawUploadRetry || rows.size()!=4 || rows.at(1).toObject()["label"]!="a.txt"){fail("published upload");return;}
+                if (!sawUploadRetry || rows.size()!=4 || rows.at(1).toObject()["label"]!=uploadLabel){fail("published upload");return;}
                 if (!button("replaceRemote-3") || button("deleteRemote-0")) {fail("guarded file actions");return;}
                 click(button("replaceRemote-3"));return;
             case 30:

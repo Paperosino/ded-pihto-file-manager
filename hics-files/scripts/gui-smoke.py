@@ -257,6 +257,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         raise SystemExit("raw destination uses an existing directory; mkdir editing has its own fixture")
     folder_name = os.fsdecode(b"folder-\xff\n") if raw_destination else "folder"
     (home / folder_name).mkdir()
+    if os.environ.get("HICS_FM_SMOKE_PICKER") == "1":
+        import zipfile
+        with zipfile.ZipFile(home / folder_name / "sample.zip", "w") as archive:
+            archive.writestr("docs/a !.txt", b"first")
+            archive.writestr("docs/b.txt", b"second")
     if acl_default_probe:
         applied = subprocess.run(["setfacl", "-d", "-m", "u:nobody:r,m::r", str(home / folder_name)],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)

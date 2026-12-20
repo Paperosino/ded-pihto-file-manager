@@ -10,6 +10,9 @@ Dialog {
     id: dialog
     enum Mode { SelectFolder, OpenFile, OpenFiles }
     property int mode: FilePicker.OpenFile
+    property bool localOnly: false
+    readonly property bool inArchive: picker.location.startsWith("archive://")
+    readonly property string currentUri: inArchive && !localOnly ? picker.location : picker.canonicalLocation(picker.location)
     property string category: ""
     property string startDirectory: ""
     property string controlPrefix: "picker"
@@ -26,7 +29,8 @@ Dialog {
     function navigate(path) {
         if (destinationInput.inputMethodComposing || destinationPaste.confirmationBlocked) return
         picker.clearSelection()
-        pathEdited = !picker.openDirectory(path)
+        pathEdited = !(path.startsWith("archive://") && !localOnly
+            ? picker.openPickerArchive(path) : picker.openDirectory(path))
         if (!pathEdited) destinationInput.text = picker.location
     }
     function activate(row, toggle) {
@@ -41,12 +45,12 @@ Dialog {
     }
     function submit() {
         if (!confirmButton.enabled || !opened) return
-        const folder = picker.canonicalLocation(picker.location)
-        const sources = foldersOnly ? "[]" : picker.selectedSourcesJson()
+        const folder = currentUri
+        const sources = foldersOnly || inArchive ? "[]" : picker.selectedSourcesJson()
         const uris = foldersOnly ? [folder] : JSON.parse(picker.selectedUrisJson() || "[]")
         if (!folder || !sources || !uris.length || (!foldersOnly && uris.length !== picker.selectedCount)) return
-        if (!foldersOnly && JSON.parse(sources).length !== uris.length) return
-        picker.rememberPickerFolder(category)
+        if (!foldersOnly && !inArchive && JSON.parse(sources).length !== uris.length) return
+        if (!inArchive) picker.rememberPickerFolder(category)
         picked(uris, sources)
         close()
     }
@@ -145,7 +149,7 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spaceS
-            ToolbarButton { objectName: dialog.controlPrefix + "UpButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; enabled: dialog.settled && picker.location !== "/"; onClicked: { dialog.pathEdited = false; picker.clearSelection(); picker.goUp() } }
+            ToolbarButton { objectName: dialog.controlPrefix + "UpButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; enabled: dialog.settled && picker.location !== "/" && !(dialog.inArchive && picker.location.endsWith("!/")); onClicked: { dialog.pathEdited = false; picker.clearSelection(); picker.goUp() } }
             Label {
                 objectName: dialog.controlPrefix + "DestinationPath"
                 Layout.fillWidth: true
@@ -258,7 +262,7 @@ Dialog {
                 text: dialog.confirmText
                 enabled: dialog.confirmationAllowed && dialog.settled && !picker.error.length
                     && !dialog.pathEdited && !destinationPaste.confirmationBlocked && !destinationInput.inputMethodComposing
-                    && picker.canonicalLocation(picker.location).length > 0
+                    && dialog.currentUri.length > 0
                     && (dialog.foldersOnly || (dialog.mode === FilePicker.OpenFile && picker.selectedCount === 1)
                         || (dialog.mode === FilePicker.OpenFiles && picker.selectedCount > 0))
                 onClicked: dialog.submit()

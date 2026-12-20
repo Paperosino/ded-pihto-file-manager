@@ -58,8 +58,13 @@ Item {
     if (stage == 4) { if (expect(1, {uri+"/file2.txt"})) openPicker(2, "documents", home); return; }
     if (stage == 9) { if (expect(2, {uri+"/file2.txt", uri+"/file10.txt"})) openPicker(0, "documents", home); return; }
     if (stage == 12) { if (expect(3, {uri+"/folder"})) openPicker(0, "documents", ""); return; }
+    const auto archive = QString("archive://") + home + "/folder/sample.zip!/";
     if (stage == 15) {
-        if (!popup->property("visible").toBool() && expect(3, {uri+"/folder"})) {
+        if (expect(3, {uri+"/folder"})) openPicker(2, "documents", archive);
+        return;
+    }
+    if (stage == 21) {
+        if (!popup->property("visible").toBool() && expect(4, {archive+"docs/a%20%21.txt", archive+"docs/b.txt"})) {
             qInfo("PICKER verified");
             finishSmoke(0);
         }
@@ -102,6 +107,13 @@ Item {
     case 11: if (location == home+"/folder") click("pickerConfirm"); break;
     case 13: if (location == home+"/folder") click("pickerUpButton"); break;
     case 14: if (location == home) key(Qt::Key_Escape); break;
+    case 16: if (location == archive) click("pickerRow0"); break;
+    case 17: if (location == archive+"docs") click("pickerRow0"); break;
+    case 18: key(Qt::Key_Down); break;
+    case 19: key(Qt::Key_Space); break;
+    case 20:
+        if (!window->grabWindow().save(m_output+".archive.png")) {fail("archive capture");return;}
+        click("pickerConfirm"); break;
     }
     return;
 }

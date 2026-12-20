@@ -135,6 +135,7 @@ Dialog {
         objectName: "uploadPicker"
         category: "upload"
         controlPrefix: "uploadPicker"
+        localOnly: true
         returnFocusItem: dialog.editing === "upload" ? targetName : chooseLocal
         onPicked: (uris, sources) => {
             if (!dialog.opened || service.busy || !dialog.listing || dialog.editing) return

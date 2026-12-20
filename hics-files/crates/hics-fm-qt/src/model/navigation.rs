@@ -1,6 +1,10 @@
 use super::*;
 
 pub(super) fn parent_of(uri: &Uri) -> Option<Uri> {
+    if uri.is_archive() {
+        use hics_fm_backend_archive::{Address, MAX_ARCHIVE_CHAIN_DEPTH};
+        return Address::parse(uri.as_str(), MAX_ARCHIVE_CHAIN_DEPTH).ok()?.parent_uri().ok()?;
+    }
     ancestor_at(uri, 1)
 }
 pub(super) fn folder_label_for(uri: &Uri) -> String {
@@ -62,6 +66,23 @@ fn restored_directory(original: &Uri) -> Uri {
 }
 
 impl qobject::FolderModel {
+    pub fn open_picker_archive(mut self: Pin<&mut Self>, path: &QString) -> bool {
+        let text = path.to_string();
+        match Uri::parse(&text) {
+            Ok(uri) if uri.is_archive() => {
+                self.start_listing(uri);
+                true
+            },
+            _ => {
+                self.as_mut().set_error(message(
+                    "action_location",
+                    &[&hics_fm_core::UriError::Invalid.to_string()],
+                ));
+                false
+            },
+        }
+    }
+
     pub fn picker_folder(&self, category: &QString) -> QString {
         QString::from(crate::view_store::picker_folder(&category.to_string()).as_str())
     }
@@ -76,8 +97,11 @@ impl qobject::FolderModel {
     }
 
     pub fn is_file_row(&self, row: i32) -> bool {
-        self.entry_at_row(row)
-            .is_some_and(|entry| entry.kind == EntryKind::File && entry.local_identity.is_some())
+        self.entry_at_row(row).is_some_and(|entry| {
+            entry.kind == EntryKind::File
+                && (entry.local_identity.is_some()
+                    || self.rust().uri.as_ref().is_some_and(Uri::is_archive))
+        })
     }
 
     pub fn primary_folder_uri(&self) -> QString {
