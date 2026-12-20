@@ -66,6 +66,8 @@ fn main() -> ExitCode {
                 .ok()
                 .and_then(|v| v.split_whitespace().nth(1).map(str::to_owned))
                 .unwrap_or_else(|| "unavailable".to_owned());
+            let backends =
+                if cfg!(feature = "gvfs") { "local, archive, gvfs" } else { "local, archive" };
             let mut gpus: Vec<String> = std::fs::read_dir("/sys/class/drm")
                 .map(|entries| {
                     entries
@@ -87,7 +89,7 @@ fn main() -> ExitCode {
             gpus.sort();
             let _ = writeln!(
                 io::stdout().lock(),
-                "HICS Files diagnostic\nversion: {}\nkernel: {}\nhome: ~\nfilesystems: {}\nmounts: {}\nqt: not linked in CLI\ngpu: {}\nbackends: local, archive, gvfs\nperformance counters: rss pages {}\nsecrets: excluded\npaths: home-relative only\nfile contents: excluded",
+                "HICS Files diagnostic\nversion: {}\nkernel: {}\nhome: ~\nfilesystems: {}\nmounts: {}\nqt: not linked in CLI\ngpu: {}\nbackends: {}\nperformance counters: rss pages {}\nsecrets: excluded\npaths: home-relative only\nfile contents: excluded",
                 env!("CARGO_PKG_VERSION"),
                 kernel,
                 if filesystems.is_empty() {
@@ -97,6 +99,7 @@ fn main() -> ExitCode {
                 },
                 mount_count,
                 if gpus.is_empty() { "none".to_owned() } else { gpus.join(", ") },
+                backends,
                 rss_pages
             );
             return ExitCode::SUCCESS;
