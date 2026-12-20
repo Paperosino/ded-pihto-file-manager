@@ -63,8 +63,6 @@
 
 - `REQ-SEC-142`: нет `history.sqlite`; pre-existing `0755` parent отвергается;
 - `REQ-API-126`: сравнение инвентаря по тегам внедрено. До выпуска 0.1.0 сверить полный список CLI, UI, QML, D-Bus и публичных API, проверить отчёты по docs/RELEASE_CHECKLIST.md;
-- `REQ-API-013`: source-comments не являются нормативным исключением; нужен
-  исчерпывающий public-API guard и решение по future-return типам;
 - `REQ-TEST-083`: `test-wayland.py`, `native-filename-clipboard-smoke.py`,
   `native-background-input-smoke.py` ещё зависят от фиксированных координат;
 - `REQ-ENG-045`/`ENG-016`/`ENG-043`: неполные naming/ordering проверки и
@@ -73,4 +71,4 @@
 - `REQ-OPS-082`: tree/copy undo падает на каталогах, >10k целей без undo;
 - `REQ-SEC-082`: частичные zeroize-обёртки, внешние копии не обнуляются.
 
-Завершён [REQ-API-014](sessions/20261220T141436Z.md). Для REQ-API-013 использовать состав библиотек из qa/api-014 и отдельные компиляционные проверки границ Send + Sync.
+Завершён [REQ-API-014](sessions/20261220T141436Z.md). Завершён [REQ-API-013](sessions/20261220T143755Z.md). Для REQ-API-010 отличать владение Runtime в app и cli от хранения переданного Handle в qt. Проверить повторную инициализацию и завершение.
