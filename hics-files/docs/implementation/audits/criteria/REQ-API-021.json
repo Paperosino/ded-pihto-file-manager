@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-021",
   "spec": "| REQ-API-021 | `FilePicker` MUST поддерживать все схемы URI, доступные приложению (включая архивы и сеть). | MUST |",
-  "build": "3ffc07758050c6c917f3f55817171289ff52ce4d",
-  "review": "Самопроверка без team_guard. Выбор MTP проверен в QEMU и по байтам с диска гостя.",
+  "build": "273cdb8cc4146f3ccae72a937fa3a8d3559e77e7",
+  "review": "Самопроверка без team_guard. GVfs FTP через отдельную шину D-Bus и loopback.",
   "criteria": [
     {
       "condition": "Общая локальная модель и путь чтения каталога",
@@ -68,8 +68,20 @@
       ]
     },
     {
+      "condition": "Прямой GVfs FTP без FUSE",
+      "expected": "Точный URI FTP без логина с портом стенда и экранированным пробелом. При потере трекера выбор сбрасывается.",
+      "route": "MountTracker → StorageModel → FilePicker",
+      "check": "scripts/batch-rename-smoke.py --flow gvfs-ftp, отдельный gvfsd и gio mount. STORAGE проверяет общий диалог.",
+      "observed": "Выбран docs/read%20me.txt без anonymous. После потери сервиса подтверждение отключено, повторного результата нет.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-gvfs:tests::picker_origin_rejects_credentials_and_invalid_authorities",
+        "gui:STORAGE"
+      ]
+    },
+    {
       "condition": "Выбор URI всех схем приложения, включая сеть и архивы",
-      "reason": "Прямой GVfs без FUSE проверен для SFTP. Другие провайдеры без надёжного адреса недоступны. Хост предоставляет авторизованную модель.",
+      "reason": "Прямой GVfs без FUSE проверен для SFTP и FTP. Для FTPS проверено преобразование адреса без сквозного теста GVfs. Остальные провайдеры требуют проверки схем и адресов. Хост предоставляет авторизованную модель.",
       "verdict": "BLOCKED"
     }
   ]
