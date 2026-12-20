@@ -355,7 +355,7 @@ Rectangle {
     readonly property bool canHover: pointer.hovered && visible && !suspended &&
         !controller.newFolderEditing && !controller.externalModalOpen && !controller.contextMenuShowing &&
         !controller.switching && !dragEntry.active && !controller.activeDirectoryModel.busy
-    readonly property bool overTools: strip.active && pointer.point.position.x >= strip.x &&
+    readonly property bool overTools: strip.status === Loader.Ready && pointer.point.position.x >= strip.x &&
         pointer.point.position.x < strip.x + strip.width
     function dismissHover() {
         suspended = true
@@ -409,6 +409,7 @@ Rectangle {
     }
     Loader {
         id: strip
+        asynchronous: true
         active: row.toolsReady && !row.controller.icons && row.width > width + Theme.touchTargetSize
         readonly property real edge: Math.min(row.height, Theme.touchTargetSize)
         width: edge * (row.isDirectory ? 2 : 3)
@@ -461,6 +462,7 @@ Rectangle {
         }
     }
     Loader {
+        asynchronous: true
         active: row.peek && !row.overTools && hicsPreferences.hoverPreview
         sourceComponent: Item {
             PreviewModel { id: cached }
