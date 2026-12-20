@@ -222,7 +222,10 @@ Dialog {
             Label {
                 objectName: dialog.controlPrefix + "DestinationPath"
                 Layout.fillWidth: true
-                text: dialog.network ? dialog.currentUri : picker.location
+                text: !dialog.network ? picker.location
+                    : dialog.listing?.scheme === "mtp" && dialog.currentUri
+                        ? Format.displayPath(dialog.listing.displayPath || "MTP")
+                        : dialog.currentUri
                 textFormat: Text.PlainText
                 color: Theme.mOnSurfaceVariant
                 elide: Text.ElideMiddle

@@ -270,6 +270,27 @@ impl Session {
         }
     }
 
+    // Display labels are never used to resolve objects. Bound the caption even
+    // for very deep device trees and retain the tail nearest to the selection.
+    fn display_path(&self) -> String {
+        let mut parts = Vec::new();
+        let mut slot = self.current;
+        let mut remaining = 4096usize;
+        while slot != 0 {
+            let folder = &self.tree[slot];
+            if parts.len() >= 128 || folder.label.len() > remaining {
+                parts.push("…");
+                break;
+            }
+            remaining -= folder.label.len();
+            parts.push(folder.label.as_str());
+            slot = folder.parent;
+        }
+        parts.push("MTP");
+        parts.reverse();
+        parts.join("/")
+    }
+
     fn view(&self, url: &Url, entries: &mut Vec<Entry>) -> Result<Value> {
         if !self.valid || self.invalidated.is_cancelled() {
             return Err(GONE);
@@ -295,7 +316,7 @@ impl Session {
             });
         }
         Ok(
-            json!({"items":items,"scheme":"mtp","caps":{"readOnly":true,"deviceMove":self.device_move,"rename":false,"move":false},"title":folder.label,"back":self.current!=0,"skipped":0}),
+            json!({"items":items,"scheme":"mtp","caps":{"readOnly":true,"deviceMove":self.device_move,"rename":false,"move":false},"title":folder.label,"displayPath":self.display_path(),"back":self.current!=0,"skipped":0}),
         )
     }
     pub(super) fn select(

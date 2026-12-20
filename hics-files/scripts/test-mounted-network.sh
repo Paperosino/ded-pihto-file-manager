@@ -8,6 +8,10 @@ export CARGO_TARGET_DIR="$rootdir/target-base" TMPDIR="$rootdir/tmp" CARGO_BUILD
 exec 9>"$rootdir/qa.lock"
 flock -w 240 9
 make mtp
+if [[ ${HICS_NATIVE_ONLY:-0} == 6 ]];then
+    : "${HICS_GVFS_MTP_PACKAGE:?USB picker guest needs matching gvfs-mtp package}"
+    cargo build --offline --locked -p hics-fm-app
+fi
 cargo build --offline --locked -p hics-fm-storage --example mount_acceptance --example phone_acceptance
 cargo build --offline --locked -p hics-fm-backend-local --example nfs_copy
 mtp_package=${HICS_GVFS_MTP_PACKAGE:-}
@@ -79,6 +83,18 @@ if [[ -n $mtp_package ]]; then
     cp -r /usr/lib/gconv root/usr/lib/
     ln -s ../../bin/udevadm root/usr/lib/systemd/systemd-udevd
     extra=(root/usr/lib/{gvfs*,gio/modules/*.so,udev/mtp-probe})
+fi
+if [[ ${HICS_NATIVE_ONLY:-0} == 6 ]];then
+    cp "$CARGO_TARGET_DIR/debug/hics-fm-app" root/usr/bin/
+    strip root/usr/bin/hics-fm-app
+    cp -L /usr/bin/{setpriv,chmod,chown} root/usr/bin/
+    cp --parents -r /usr/lib/locale/C.utf8 /usr/lib/qt6/qml/{QtQuick,QtQml,QtCore} /usr/lib/qt6/plugins/platforms/libqoffscreen.so \
+        /usr/share/fonts/TTF/DejaVuSans.ttf root/
+    mkdir -p root/etc/fonts
+    echo '<fontconfig><dir>/usr/share/fonts</dir><cachedir prefix="xdg">fontconfig</cachedir></fontconfig>' >root/etc/fonts/fonts.conf
+    mapfile -t qtplugins < <(find root/usr/lib/qt6 -name '*.so')
+    extra+=("${qtplugins[@]}")
+    touch root/native-only root/picker-guest
 fi
 for i in root/usr/bin/* "${extra[@]}";do [[ $i == root/usr/bin/loopback ]] || ldd "$i";done|awk '/=> \//{print $3} /^\s*\//{print $1}'|grep -v ld-linux|sort -u|xargs -r cp -L -t root/usr/lib/
 cp -L /lib64/ld-linux-x86-64.so.2 root/usr/lib/
@@ -186,6 +202,26 @@ dbus-daemon --fork --config-file=/etc/session.conf
 timeout 4 bash -c "until test -e /dev/bus/usb/001/002 || test -e /dev/bus/usb/002/002; do sleep 0.05;done"
 udevadm trigger --action=add --subsystem-match=usb
 udevadm settle -t 4
+if [[ -f /picker-guest ]];then
+    # Only the emulator exists in this guest. Keep the product uid check intact.
+    base=/var/tmp/dpfm/mtp-gui
+    mkdir -p "$base"/{home,run,config,cache,data,state,scratch}
+    touch "$base"/batch-fixture "$base"/home/{a,b,c}
+    chmod 755 /var /var/tmp /var/tmp/dpfm /run
+    chmod 700 "$base"/run
+    chown -R 65534:65534 "$base"
+    chown 65534:65534 /dev/bus/usb/001/002
+    export HOME="$base/home" XDG_RUNTIME_DIR="$base/run" XDG_CONFIG_HOME="$base/config"
+    export XDG_CACHE_HOME="$base/cache" XDG_STATE_HOME="$base/state" XDG_DATA_HOME="$base/data"
+    export TMPDIR="$base/scratch" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
+    export LANG=C.UTF-8 LANGUAGE=ru HICS_FM_UI_LANGUAGE=ru HICS_FM_SMOKE_BATCH_RENAME=1 HICS_FM_TEST_FLOW=mtp
+    export HICS_FM_EXPECTED_ROWS=3 HICS_FM_SMOKE_OUTPUT="$base/frame" HICS_FM_REDUCED_MOTION=1
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=$base/no-bus" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$base/no-system"
+    timeout 40 setpriv --reuid=65534 --regid=65534 --clear-groups hics-fm-app --smoke-test
+    echo MOUNTS-PASS > /completed
+    sync
+    exit 0
+fi
 if [[ -f /phone-budget ]];then
     timeout 30 phone_acceptance
     echo MOUNTS-PASS > /completed
@@ -251,7 +287,13 @@ if [[ ${HICS_NATIVE_ONLY:-0} == 2 ]]; then touch root/native-only root/disconnec
 if [[ ${HICS_NFS_BENCH:-0} == 1 ]];then
     mkfs.ext4 -q -F -d root disk 1024M
 else
-    mkfs.ext4 -q -F -d root disk 512M
+    if [[ -f root/picker-guest ]];then
+        chmod a+rx root
+        chmod -R a+rX root/usr root/etc
+        mkfs.ext4 -q -F -d root disk 1024M
+    else
+        mkfs.ext4 -q -F -d root disk 512M
+    fi
 fi
 if [[ ${HICS_NATIVE_ONLY:-0} == 1 ]];then
     ( timeout 20 bash -c 'until grep -qs MTP-WAIT-EVENT boot.log; do sleep 0.05; done' && printf new >data/new.jpg ) &
@@ -271,6 +313,12 @@ if [[ -n $mtp_package ]]; then
     fi
     case ${HICS_NATIVE_ONLY:-0} in
         1) wait "$changed"; grep -q "^PASS: MTP picker generation" boot.log; grep -q '^PASS: MTP cached generation' boot.log ;;
+        6) grep -q '^PASS: QML MTP nested picker and expired URI' boot.log
+           if grep -Eq 'hics-fm-qml:|Qt depends on a UTF-8 locale' boot.log;then exit 1;fi
+           debugfs -R 'dump /var/tmp/dpfm/mtp-gui/frame.network.png picker.png' disk 2>/dev/null
+           debugfs -R 'dump /var/tmp/dpfm/mtp-gui/home/camera.txt picked.txt' disk 2>/dev/null
+           cmp data/DCIM/Album/camera.txt picked.txt
+           test -s picker.png ;;
         5) grep -q '^PASS: 100 JPEG fixtures' boot.log ;;
         4) cmp data/large.bin data/HICS-*/large.bin
            echo "PASS: USB round-trip 100 MB"

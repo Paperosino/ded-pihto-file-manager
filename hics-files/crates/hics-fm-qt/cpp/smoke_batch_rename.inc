@@ -87,7 +87,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
     };
     auto* bar = root->findChild<QQuickItem*>("batchUndoBar");
     static QElapsedTimer observation;
-    if (scenario == "s3" || scenario == "nfs" || scenario == "sftp" || scenario == "storage" || scenario == "dav" || scenario == "ftp" || scenario == "smb") {
+    if (scenario == "mtp" || scenario == "s3" || scenario == "nfs" || scenario == "sftp" || scenario == "storage" || scenario == "dav" || scenario == "ftp" || scenario == "smb") {
         if (!window->isActive() || !root->property("fontsReady").toBool() || !ready() || model->property("busy").toBool()) return;
         auto* service = root->findChild<QObject*>("storageModel");
         auto* popup = root->findChild<QObject*>("storageDialog");
@@ -142,6 +142,15 @@ Item {
             objectName: "networkPicker"
             controlPrefix: "networkPicker"
             property string choice
+            function importPicked() {
+                const index = remoteModel.cameraPickerIndex(choice)
+                if (index >= 0)
+                    remoteModel.transfer("download", index, "file:///var/tmp/dpfm/mtp-gui/home", "")
+            }
+            function checkExpired() {
+                remoteModel.leave()
+                return remoteModel.cameraPickerIndex(choice)
+            }
             onPicked: (uris, sources) => {
                 if (uris.length === 1 && sources === "[]") choice = uris[0]
             }
@@ -160,6 +169,66 @@ Item {
             resumeStage = resume;
             p.stage = descend ? 115 : 116;
         };
+        if (scenario == "mtp") {
+            if (home != "/var/tmp/dpfm/mtp-gui/home" || !QFileInfo::exists("/picker-guest")) {
+                fail("isolated USB guest required"); return;
+            }
+            if (service->property("busy").toBool()) return;
+            auto enter = [&](const QString& name) {
+                if (!remotePicker || !remotePicker->property("opened").toBool()) return;
+                for (int i = 0; i < 4; ++i) {
+                    auto* row = button("networkPickerRow" + QString::number(i));
+                    if (row && row->isEnabled() && row->property("name").toString() == name) {
+                        click(row); return;
+                    }
+                }
+            };
+            switch (p.stage) {
+            case 0: click(sidebar->findChild<QQuickItem*>("storageButton"));return;
+            case 1:
+                if (!popup->property("opened").toBool()) return;
+                for (int i = 0; i < devices.size(); ++i) {
+                    if (!devices[i].toObject()["mtp"].toBool()) continue;
+                    auto* item = button("cameraImport-" + QString::number(i));
+                    if (item && item->isEnabled()) click(item);
+                    return;
+                }
+                break;
+            case 2:
+                if (!error.isEmpty()) break;
+                probePicker({}, 0, true);
+                if (p.stage == 115) p.stage = 3;
+                return;
+            case 3: enter("DCIM");return;
+            case 4: enter("Album");return;
+            case 5: {
+                auto* path = button("networkPickerDestinationPath");
+                if (!path || path->property("text").toString() != FormatHelper().displayPath("MTP/DCIM/Album")) break;
+                enter("camera.txt");return;
+            }
+            case 6:
+                if (!button("networkPickerConfirm") || !button("networkPickerConfirm")->isEnabled()) return;
+                if (!window->grabWindow().save(m_output+".network.png")) break;
+                click(button("networkPickerConfirm"));return;
+            case 7:
+                if (remotePicker->property("visible").toBool()) return;
+                if (!remotePicker->property("choice").toString().startsWith("mtp://usb-") ||
+                    !QMetaObject::invokeMethod(remotePicker, "importPicked")) break;
+                ++p.stage;return;
+            case 8: {
+                QFile downloaded(home+"/camera.txt");
+                QVariant stale;
+                if (!error.isEmpty() || !downloaded.open(QIODevice::ReadOnly) || downloaded.readAll()!="nested" ||
+                    !QMetaObject::invokeMethod(remotePicker, "checkExpired", Q_RETURN_ARG(QVariant, stale)) ||
+                    stale.toInt()!=-1) break;
+                std::fprintf(stderr,"PASS: QML MTP nested picker and expired URI\n");
+                p.stage=-1; finishSmoke(0);return;
+            }
+            default: break;
+            }
+            qWarning()<<"MTP stage"<<p.stage<<error<<"device count"<<devices.size();
+            fail("MTP picker");return;
+        }
         if (p.stage == 115 || p.stage == 116) {
             auto* item = button("networkPickerRow0");
             if (!remotePicker || !remotePicker->property("opened").toBool() ||

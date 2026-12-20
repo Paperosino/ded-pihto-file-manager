@@ -61,6 +61,7 @@ if [[ ${HICS_NET_FULL:-0} == 1 ]]; then
     HICS_NATIVE_ONLY=2 bash scripts/test-mounted-network.sh
     HICS_NATIVE_ONLY=3 bash scripts/test-mounted-network.sh
     HICS_NATIVE_ONLY=5 bash scripts/test-mounted-network.sh
+    HICS_NATIVE_ONLY=6 bash scripts/test-mounted-network.sh
     bash scripts/test-mtp-batch.sh
     bash scripts/test-bridge.sh
     echo "PASS: full network job including real MinIO and kernel NFS"
