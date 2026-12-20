@@ -50,7 +50,7 @@
 
 ## 4. Governance leftovers (19 декабря 2026)
 
-[FilePicker](FILE_PICKER.md) — REQ-API-020 и 023 приняты. Повторить REQ-TEST-002 на свободном стенде. Для REQ-API-021 продолжить проверку подключения по адресу, SFTP, FTP(S), SMB, S3, MTP и GVfs. Далее SaveFile, фильтры и REQ-API-022. [Журнал](sessions/20261220T173112Z.md).
+[FilePicker](FILE_PICKER.md) — REQ-API-020 и 023 приняты. REQ-API-021 — [шесть подключённых схем проверены](sessions/20261220T175357Z.md). Далее адреса объектов MTP и прямого GVfs, подключение без готовой сессии, SaveFile, фильтры и REQ-API-022.
 
 ## 5. Проверенный срез 20 декабря 2026
 

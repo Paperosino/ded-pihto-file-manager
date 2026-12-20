@@ -726,14 +726,15 @@
         "qml/Hics/Files/FilePicker.qml",
         "crates/hics-fm-qt/src/model/collection.rs; crates/hics-fm-backend-archive/src/address.rs",
         "crates/hics-fm-qt/src/storage.rs; crates/hics-fm-storage/src/native.rs",
-        "docs/implementation/FILE_PICKER.md"
+        "docs/implementation/FILE_PICKER.md",
+        "crates/hics-fm-storage/src/native/picker.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-021.json",
         "crates/hics-fm-qt/cpp/smoke_picker.inc; scripts/gui-smoke.py",
-        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc; scripts/dav_fixture.py"
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc; scripts/fixture_checks.py; scripts/test-net.sh"
       ],
-      "remaining": "В подключённой сессии проверен DAV, нет полной матрицы SFTP, FTP(S), SMB, S3, MTP и GVfs. Не реализовано подключение по сетевому startDirectory. ZIP проверен из QML, для остальных форматов полной GUI-приёмки нет."
+      "remaining": "Не подтверждены адреса отдельных объектов MTP и прямой GVfs без FUSE. Для сетевого startDirectory требуется авторизованный StorageModel текущей папки или её предка. Полной GUI-приёмки форматов архивов нет."
     },
     {
       "id": "REQ-API-022",
