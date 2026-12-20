@@ -4,6 +4,7 @@ from fixture_checks import fixture_check
 import os
 import subprocess
 import sys
+import tempfile
 
 
 def exercise(env, binary, private, case):
@@ -26,13 +27,16 @@ def exercise(env, binary, private, case):
     )
     env.pop("DBUS_SESSION_BUS_ADDRESS", None)
     env.pop("SSH_AUTH_SOCK", None)
-    run = subprocess.run(
-        ["dbus-run-session", "--", sys.executable, "-B", __file__, binary],
-        env=env,
-        capture_output=True,
-        timeout=45,
-        check=False,
-    )
+    # OpenSSH adds a hashed ControlPath and random suffix under gvfsd-sftp.
+    # A nested evidence directory can overflow sockaddr_un after authentication.
+    with tempfile.TemporaryDirectory(prefix="g-", dir="/var/tmp/dpfm") as runtime:
+        run = subprocess.run(
+            ["dbus-run-session", "--", sys.executable, "-B", __file__, binary],
+            env=dict(env, XDG_RUNTIME_DIR=runtime),
+            capture_output=True,
+            timeout=45,
+            check=False,
+        )
     transcript = run.stdout + run.stderr
     fixture_check(env["HICS_SFTP_PASSWORD"].encode(), 'not in', transcript)
     assert run.returncode == 0 and b"PASS: GVfs challenge and mount" in transcript, (
