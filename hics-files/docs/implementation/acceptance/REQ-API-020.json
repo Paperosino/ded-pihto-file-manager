@@ -1,0 +1,126 @@
+{
+  "id": "REQ-API-020",
+  "schema": 2,
+  "sources": "8de7a90bdb11a63b4766d36864b17fcea3d6cbb969343bfc624307b6ea096fbd",
+  "requirement": "b68473494c749a0de669b72fc67383e170712bc7994e821eb18bfc58528a7311",
+  "matrix": "c97d750dfa6bab22476ea76625e17f8e8c97de5a688ee68f14e332153dfb37f9",
+  "spec": "8fe8b0fa67cd0b2b970bac32b9f2541bcbd8d24e129ac8b795255c4089041975",
+  "status": "PASS",
+  "mode": "development",
+  "base": "70c73ecfe3f888d9a1df1f90a11fc6be2c598ee9",
+  "binary": "92b664e6cc5d65364b20c088477deb6520bdbde0fa5ba8d410972aae8d20c162",
+  "cli": "35e19002b1f7f771a15c26e2b3510ab2d4d8e6b373cb0383200a9cb0690cc6ed",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "545b3b9b7bc6dcdccc99624193dc37a5c25ee9884161e7fe266a3e77dfdbfc1a"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "5bfcd2b68a2dd6090afd31c170f103585692d30873bc687778ee27f93ffcd5e6",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "24812259420a17306aac3715c171c2f3b9a48ccecedf9c073439b3e224e0e25e",
+      "cacheKey": "2771f44c39fee5864989921447c36d464f46bd0a4f17e45ea6164e8a73b8e011",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "75cb7de0a412fde886e25b9c2592f8ec3a0c89d59204adfdfb07f9e31ef27c9a",
+      "cacheKey": "31523c72a137f99ed821643af8bb946c95cb4cb7f892bad5d2f17ca7112e05d8",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a368a4207e4269cf3ef9f2834424b4432f18467e1eeb3af008e0590580a0126a",
+      "cacheKey": "7ddf87681daa09d9acc52244d3e03ebe1230e73c344055ce95fa4f109d842076",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1e2f03357dfe5388f8e593c03e808188138ffc4d9e92fcbd4f447070b0b6c759",
+      "cacheKey": "c610b791d275e5dbd97cc4469e6c60f9fb83656abcee32749aa46638fa7589c0",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "46056fc8d5c0666f2685523652263d192e8db1d73e00217b28766dad61bf3edd",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c06710d0b8c7d0a85977618b4891bae4f37ff81a1f1646c838e86d930797df8",
+      "cacheKey": "5bc03be2d574a383918be73d1f213582cf41fbaf5b041b896c20181704b2e128",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "128d79938f9524877a50d744cf7b65f947fdce4147df8b820240141015e482a1",
+      "cacheKey": "a9f7d8479815c6c3bc16d2df40b7421485ec21574040f866ed1e136483865341",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a35c10dee3350a9747347b25bbcc7aa1d8dd3316bc11d7aaa8a3e2143921d3c9",
+      "cacheKey": "e3a58d240c0f4b35d1af5ca3608e085fbfd09f752c2aed3dd54624e4dbec0955",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a7d5e134f1b1c06cd1d94fc9f8cbed6f1c5b857e8b99c8ea1945b0004830f659"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "79265cdba702f92272ceb4915067194d540ab6017ec917aeb4f58bdd40a3ce55"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e6da5f160681fb826d5439ea320d2efbd2187745c943d6e1e728d20e9613e4b"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9f675107be5b20636425eb61ae118cc43a5c580cd647ca2d58f01ac3b25bd021"
+    }
+  },
+  "frames": {
+    "MOVE": {
+      "path": "MOVE/frames/2047775-5.png",
+      "png": "60110bd332d6076438eafb172a52434e05234384efe1412d698cab4d313a3fd7",
+      "observation": "После перемещения в списке две строки. Над статусом виден баннер с действием отмены, в счётчике ноль ошибок."
+    },
+    "PICKER": {
+      "path": "PICKER/frames/2047814-40.png",
+      "png": "af7a4cf726c300a5ada7a2aab6317f1a62c3333aef0acaf99026bce4baccef2c",
+      "observation": "В списке только folder. Кнопка истории справа от сокращённого пути, обе нижние кнопки целиком внутри скругления."
+    },
+    "TREE_DIALOGS": {
+      "path": "TREE_DIALOGS/frames/2047867-18.png",
+      "png": "131c6231f429abb0ab019395b48c3d333ef18daaf67ee7df9b01b5221ada9de1",
+      "observation": "В диалоге поверх дерева рамка фокуса окружает адрес destination, длинный путь прокручен внутри поля. На панели позади две выделенные строки."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2048051-5.png",
+      "png": "d675190c8b1c785ca4898d706005499134a150f0593f061f420e4716f5fbc760",
+      "observation": "В сетке рамка и заливка охватывают file2.txt с подписью типа, размер значков 32 px справа снизу."
+    }
+  }
+}

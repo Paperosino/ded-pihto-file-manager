@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "REQ-API-020",
+  "spec": "| REQ-API-020 | `FilePicker` MUST использовать те же модели и бэкенды, что основное приложение (никакого дублирующего кода). | MUST |",
+  "build": "45d646fd71152c6d535515742952c420dafdd0ff",
+  "review": "Самопроверка в локальной фикстуре. Отдельный экземпляр штатной FolderModel. Выбор сетевых и архивных URI, портал и режим сохранения за пределами проверенного маршрута.",
+  "criteria": [
+    {
+      "condition": "Общая локальная модель и путь чтения каталога",
+      "expected": "Файлы и папка из штатного FolderModel, исходная панель неизменна",
+      "route": "qml/Hics/Files/FilePicker.qml → crates/hics-fm-qt/src/model/navigation.rs",
+      "check": "Независимый QML-потребитель, щелчок, Down и Space, сверка URI",
+      "observed": "Выбраны file2.txt отдельно и вместе с file10.txt, затем folder. В главной панели исходная папка и ноль выбранных строк.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:PICKER"
+      ]
+    },
+    {
+      "condition": "Повторное использование выбора назначения",
+      "expected": "Перемещение использует тот же диалог и снимки источников",
+      "route": "qml/Hics/Files/MoveDialog.qml → FilePicker → moveSourcesTo",
+      "check": "Действие перемещения и проверка дерева на диске",
+      "observed": "Общее окно доступно из дерева, перемещение завершилось по выбранному назначению.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:TREE_DIALOGS",
+        "gui:MOVE"
+      ]
+    }
+  ]
+}

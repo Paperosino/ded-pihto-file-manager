@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "REQ-API-023",
+  "spec": "| REQ-API-023 | `FilePicker` MUST запоминать последнюю папку по категории (документы/изображения/…). | SHOULD |",
+  "build": "45d646fd71152c6d535515742952c420dafdd0ff",
+  "review": "Самопроверка в локальной фикстуре. Отдельный экземпляр штатной FolderModel. Выбор сетевых и архивных URI, портал и режим сохранения за пределами проверенного маршрута.",
+  "criteria": [
+    {
+      "condition": "Раздельное хранение по категории и сохранение на диск",
+      "expected": "Обновляется только выбранный ключ, URI обратим",
+      "route": "crates/hics-fm-qt/src/view_store.rs",
+      "check": "Сохранение, чтение из файла, вытеснение, неверные записи",
+      "observed": "Две категории независимы, сохранены байты пути и сторонний ключ, предел 32 записи.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:view_store::picker_history_round_trips_by_category"
+      ]
+    },
+    {
+      "condition": "Восстановление при открытии и отмена",
+      "expected": "Повторный выбор документов стартует в folder, отмена не меняет историю",
+      "route": "qml/Hics/Files/FilePicker.qml → crates/hics-fm-qt/src/model/navigation.rs",
+      "check": "Выбор в двух категориях, повторное открытие, Up, Escape, чтение views.json после выхода",
+      "observed": "Три сигнала выбора, documents указывает на folder, images на HOME.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:PICKER"
+      ]
+    }
+  ]
+}

@@ -704,18 +704,34 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 148,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FilePicker.qml",
+        "crates/hics-fm-qt/src/model/navigation.rs; crates/hics-fm-qt/src/view_store.rs",
+        "docs/implementation/FILE_PICKER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-020.json",
+        "crates/hics-fm-qt/cpp/smoke_picker.inc; scripts/gui-smoke.py",
+        "docs/implementation/acceptance/REQ-API-020.json"
+      ]
     },
     {
       "id": "REQ-API-021",
       "source": "docs/spec/24-api-for-hics.md",
       "line": 149,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/FilePicker.qml",
+        "crates/hics-fm-qt/src/model/navigation.rs; crates/hics-fm-qt/src/view_store.rs",
+        "docs/implementation/FILE_PICKER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-021.json",
+        "crates/hics-fm-qt/cpp/smoke_picker.inc; scripts/gui-smoke.py"
+      ],
+      "remaining": "Нет перехода к удалённым каталогам и внутрь архивов непосредственно в FilePicker."
     },
     {
       "id": "REQ-API-022",
@@ -731,9 +747,17 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 151,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FilePicker.qml",
+        "crates/hics-fm-qt/src/model/navigation.rs; crates/hics-fm-qt/src/view_store.rs",
+        "docs/implementation/FILE_PICKER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-023.json",
+        "crates/hics-fm-qt/cpp/smoke_picker.inc; scripts/gui-smoke.py",
+        "docs/implementation/acceptance/REQ-API-023.json"
+      ]
     },
     {
       "id": "REQ-API-030",
