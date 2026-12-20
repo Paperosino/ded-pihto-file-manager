@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-053",
+  "spec": "| REQ-ENG-053 | Экспериментальный API MUST жить в модуле `unstable` (или быть `#[doc(hidden)]`) и MUST быть включён feature-флагом `unstable`. | MUST | обещание стабильности не даётся случайно ([24](24-api-for-hics.md) REQ-API-060) | `cargo doc` + ревью |",
+  "build": "ea8c1fa64f52cbb1b970c2d948d5392304381ae9",
+  "review": "Самопроверка §32 без team_guard. Испытание механизма на локальной истории и рабочем workspace. Выпуск, внешние рецензии и серверные ограничения не имитируются как состоявшиеся.",
+  "criteria": [
+    {
+      "condition": "Явное включение экспериментального модуля",
+      "expected": "По умолчанию unstable скрыт, с feature доступен, потребители продолжают запускать действия",
+      "observed": "Два запуска cargo doc дали разные публичные индексы. CLI и свойства используют opt-in. Выбранное действие возвращает имя.",
+      "verdict": "PASS",
+      "probes": [
+        "script:release-policy",
+        "gui:EXTENSIONS",
+        "script:actions",
+        "rust:hics-fm-api:actions::tests::preview_is_explicit_in_changelog_and_rust_surface"
+      ],
+      "route": "qa/release/acceptance.py → crates/hics-fm-api/src/lib.rs",
+      "check": "script:release-policy + gui:EXTENSIONS + script:actions + rust:hics-fm-api:actions::tests::preview_is_explicit_in_changelog_and_rust_surface"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-155",
+  "spec": "| REQ-ENG-155 | Breaking change в публичном крейте MUST увеличивать его MAJOR и MUST сопровождаться миграционным гайдом. | MUST | [24](24-api-for-hics.md) REQ-API-062 | `cargo public-api` дифф |",
+  "build": "ea8c1fa64f52cbb1b970c2d948d5392304381ae9",
+  "review": "Самопроверка §32 без team_guard. Испытание механизма на локальной истории и рабочем workspace. Выпуск, внешние рецензии и серверные ограничения не имитируются как состоявшиеся.",
+  "criteria": [
+    {
+      "condition": "Несовместимый публичный контракт и инструкция миграции",
+      "expected": "Сравнить инвентари Git, потребовать повышение MAJOR, отчёт сверки API и руководство перехода",
+      "observed": "Изменённый контракт отвергнут как PATCH. MAJOR без инструкции отклонён, с разделами Before, After и Migration принят. Содержимое внешнего отчёта проверяет рецензент.",
+      "verdict": "PASS",
+      "probes": [
+        "script:release-policy"
+      ],
+      "route": "qa/release/acceptance.py → scripts/release_policy.py",
+      "check": "script:release-policy"
+    }
+  ]
+}

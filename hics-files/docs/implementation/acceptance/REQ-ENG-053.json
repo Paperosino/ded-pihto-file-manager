@@ -1,0 +1,133 @@
+{
+  "id": "REQ-ENG-053",
+  "schema": 2,
+  "sources": "867f8517b68de908e6fc0e2d64b3bd9b0d2ff2fa3f205d74964a62fbec5cb707",
+  "requirement": "5ffbee810e32296cce882f7460967ec7e37eba3c734e02e7fdc9f33ea98d44b4",
+  "matrix": "02603e44b66edb461ada0b85e305dffe91266ffd04d970a89e5a95d349d02d4f",
+  "spec": "315d2f6c0e584aa2482d309624d5332e14326f57867a55694b298f48ef56646f",
+  "status": "PASS",
+  "mode": "development",
+  "base": "bccebe47ed9532eed9b87ba308119f474cfd1a78",
+  "binary": "b3f088e9868e8563d16da63abe3cd6643ad1ba75490a4c677cac556e633157bb",
+  "cli": "21c45f51aa44983527d100cc528af1819394c82d53e47dec40a5fb676d74fcfc",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "351c0a89b6f42a7ecee8fca982be1c959db5f9356473da14f76ad77e0283b608"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "e5c0e09d5e3e12e39568b4f8289b60986e6519873fb67d5d2701e4bd832b1346",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b1052b9638d4191f3fc22fe478a1de2f7021643c69782bfa96224f28cdbc6f3f",
+      "cacheKey": "99bd6a6e06a345bc696f36e6954c88686bde6553f362324dc906b6125bffc770",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "809335b0a75b4d0bceae0e9f2048c63668a79fe2e66d50c19b3d0a613f8cc51c",
+      "cacheKey": "7b5ae558e91a7bdad42fa4608637050830a6f2a037266f042fa53ac4f9ddd676",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1320c0571b3cc303461227a7b505accc9f4304a0a3a9337a2ba36ad2be83e524",
+      "cacheKey": "df140a8d63891d5abfe087dfa5c99a505171f041f27719822d2ddb6afa70b1e8",
+      "reused": false
+    },
+    "rust:hics-fm-api:actions::tests::preview_is_explicit_in_changelog_and_rust_surface": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a523f994be5a48e3406f03723c3ae54ddeecb454676128f19cfa2e1d81844ed2",
+      "cacheKey": "ee2ed15cc9ddfa31fa548a9927801d14c3fb54b3fcd46c23a5b186780df89a50",
+      "reused": false
+    },
+    "script:actions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8292663362d3928ce97f2ebf00f9c33fcbec933c2b71335b656528bf55f2ad98"
+    },
+    "script:release-policy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "031717779119549ad6cda21fa68f2d21d10404158085e29165c7b7824164f102"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1e2f03357dfe5388f8e593c03e808188138ffc4d9e92fcbd4f447070b0b6c759",
+      "cacheKey": "3b248a3152fc0f9fa4c55474443ea9f08db72705b4c2623b6f87bfbe7a995e5f",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "238bc823041c143fadff3e30fe2d3934e991c584ceec061613316b5d87737a99",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c06710d0b8c7d0a85977618b4891bae4f37ff81a1f1646c838e86d930797df8",
+      "cacheKey": "2bce72fc1add52ba9ec5f85d81956ac0b157331a9dbbee5289ec5484bdaf67d9",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "128d79938f9524877a50d744cf7b65f947fdce4147df8b820240141015e482a1",
+      "cacheKey": "4c136af80d90d39f6bffafdd16aa2e0af698de61204fdb7de9c7d8e3e6111fff",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "02b66a3a01464cec290b4d5d50b1c56e76d63b8d6bc520024eeb2c7f445ad69f",
+      "cacheKey": "5f1ce784f8d0905692006f64a644c4d62adb2432ba550b1d96d1154fbe1dc92a",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9d9417fa6d1ba7c82c877ff1400088ab7ba4a61055dda3adfaeceb8940d29d6c"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9cf19f88a9faa1e9b3388a2f5aea7c41bbd68e11aab2bc5c981ca368628e1980"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4cce2e448a241863bbb6500e20e42e134e98ad0b7515a439da0129aad42a752"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a5813e8fe80105c0fa917fdb0dd4aae2fe2794151dc0e9aceeca67a603485e70"
+    }
+  },
+  "frames": {
+    "EXTENSIONS": {
+      "path": "EXTENSIONS/frames/2383485-9.png",
+      "png": "be8d26ec29f23ce87e2fbad7b541704919fee78d433cf316e73ac91422415a74",
+      "observation": "В свойствах открыты расширения. Обе карточки помещаются в окне. Под статусом таймаута видна рамка на кнопке второго действия, причина несовместимости API на английском."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2383549-5.png",
+      "png": "69a5a8f36868e871e83dec0347ac6afb88585f8231984a695e7ba672f6888222",
+      "observation": "В режиме значков выделение и обводка совпадают с карточкой file2.txt. Папка и file10.txt рядом, в статусе выделен один из трёх объектов."
+    }
+  }
+}

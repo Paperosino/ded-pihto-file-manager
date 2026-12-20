@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-156",
+  "spec": "| REQ-ENG-156 | Релиз MUST собираться из ветки `release/<MAJOR>.<MINOR>`, созданной от `main` в момент freeze. | MUST | стабилизация без блокировки `main` | ревью |",
+  "build": "ea8c1fa64f52cbb1b970c2d948d5392304381ae9",
+  "review": "Самопроверка §32 без team_guard. Испытание механизма на локальной истории и рабочем workspace. Выпуск, внешние рецензии и серверные ограничения не имитируются как состоявшиеся.",
+  "criteria": [
+    {
+      "condition": "Фиксация исходного коммита выпуска",
+      "expected": "Совпадение SHA с release/M.m, общий freeze с main, передача проверенного SHA сборке",
+      "observed": "В тестовой истории ветка от freeze принята, main и подмена SHA отклонены. В workflow проверена передача кандидата в release-сборку и тикет.",
+      "verdict": "PASS",
+      "probes": [
+        "script:release-policy"
+      ],
+      "route": "qa/release/acceptance.py → scripts/release_policy.py",
+      "check": "script:release-policy"
+    }
+  ]
+}

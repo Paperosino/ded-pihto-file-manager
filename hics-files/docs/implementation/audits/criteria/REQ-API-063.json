@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-API-063",
+  "spec": "| REQ-API-063 | Семантическое версионирование MUST применяться к `hics-fm-core`, `-vfs`, `-ops`, `-meta`, `-index`, `-config`, `-trash`. | MUST |",
+  "build": "ea8c1fa64f52cbb1b970c2d948d5392304381ae9",
+  "review": "Самопроверка §32 без team_guard. Испытание механизма на локальной истории и рабочем workspace. Выпуск, внешние рецензии и серверные ограничения не имитируются как состоявшиеся.",
+  "criteria": [
+    {
+      "condition": "Проверка SemVer по cargo metadata",
+      "expected": "Версии публичных пакетов должны совпадать с версией workspace и изменяться по правилам совместимости",
+      "observed": "Рабочий workspace проверен. В тестовом workspace присутствуют также отдельные index, config, trash. Отклонена версия trash 0.9.9 среди 1.0.0.",
+      "verdict": "PASS",
+      "probes": [
+        "script:release-policy"
+      ],
+      "route": "qa/release/acceptance.py → scripts/release_policy.py",
+      "check": "script:release-policy"
+    }
+  ]
+}

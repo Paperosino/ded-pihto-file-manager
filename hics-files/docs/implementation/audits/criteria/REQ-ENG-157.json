@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-157",
+  "spec": "| REQ-ENG-157 | В релизную ветку MUST NOT попадать `feat`/`refactor`/`test`/`build`/`ci`; допустимы только `fix`/`perf`/`docs` и только через cherry-pick из `main`. | MUST NOT | иначе релиз расходится с `main` | ревью, `git log` |",
+  "build": "ea8c1fa64f52cbb1b970c2d948d5392304381ae9",
+  "review": "Самопроверка §32 без team_guard. Испытание механизма на локальной истории и рабочем workspace. Выпуск, внешние рецензии и серверные ограничения не имитируются как состоявшиеся.",
+  "criteria": [
+    {
+      "condition": "Происхождение переносов после заморозки",
+      "expected": "Допустить только fix, perf, docs из main с неизменённым патчем и указанием оригинала",
+      "observed": "Настоящий cherry-pick -x прошёл. Изменённый патч отклонён при push и при проверке кандидата. Также отклонены feat и прямой fix.",
+      "verdict": "PASS",
+      "probes": [
+        "script:release-policy"
+      ],
+      "route": "qa/release/acceptance.py → scripts/release_policy.py",
+      "check": "script:release-policy"
+    }
+  ]
+}

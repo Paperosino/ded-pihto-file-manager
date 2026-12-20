@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-189",
+  "spec": "| REQ-ENG-189 | Откат MUST NOT удалять тег; поверх ставится новый тег с исправлением. | MUST NOT | удалённый тег ломает воспроизводимость | ревью |",
+  "build": "ea8c1fa64f52cbb1b970c2d948d5392304381ae9",
+  "review": "Самопроверка §32 без team_guard. Испытание механизма на локальной истории и рабочем workspace. Выпуск, внешние рецензии и серверные ограничения не имитируются как состоявшиеся.",
+  "criteria": [
+    {
+      "condition": "Сохранение опубликованных тегов при откате",
+      "expected": "Разрешать новый корректирующий тег без удаления или изменения предыдущего",
+      "observed": "Реальный pre-push принял новый v1.0.1, отверг удаление v1.0.0, изменение hics-files-v1.0.0 и freeze/1.0.",
+      "verdict": "PASS",
+      "probes": [
+        "script:release-policy"
+      ],
+      "route": "qa/release/acceptance.py → scripts/release_policy.py",
+      "check": "script:release-policy"
+    }
+  ]
+}

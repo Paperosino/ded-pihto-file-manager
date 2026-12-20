@@ -1096,9 +1096,16 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 279,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_policy.py",
+        "docs/RELEASE_CHECKLIST.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-063.json",
+        "qa/release/acceptance.py",
+        "script:release-policy"
+      ]
     },
     {
       "id": "REQ-API-064",
@@ -3491,9 +3498,19 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 555,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/lib.rs",
+        "crates/hics-fm-api/Cargo.toml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-053.json",
+        "qa/release/acceptance.py",
+        "script:release-policy",
+        "gui:EXTENSIONS",
+        "script:actions",
+        "rust:hics-fm-api:actions::tests::preview_is_explicit_in_changelog_and_rust_surface"
+      ]
     },
     {
       "id": "REQ-ENG-054",
@@ -4529,9 +4546,16 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1203,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_policy.py",
+        "docs/RELEASE_CHECKLIST.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-153.json",
+        "qa/release/acceptance.py",
+        "script:release-policy"
+      ]
     },
     {
       "id": "REQ-ENG-154",
@@ -4551,27 +4575,49 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1205,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_policy.py",
+        "docs/RELEASE_CHECKLIST.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-155.json",
+        "qa/release/acceptance.py",
+        "script:release-policy"
+      ]
     },
     {
       "id": "REQ-ENG-156",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1211,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_policy.py",
+        "docs/RELEASE_CHECKLIST.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-156.json",
+        "qa/release/acceptance.py",
+        "script:release-policy"
+      ]
     },
     {
       "id": "REQ-ENG-157",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1212,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_policy.py",
+        "docs/RELEASE_CHECKLIST.md",
+        ".githooks/pre-push"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-157.json",
+        "qa/release/acceptance.py",
+        "script:release-policy"
+      ]
     },
     {
       "id": "REQ-ENG-158",
@@ -4610,18 +4656,32 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1242,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_policy.py",
+        "docs/RELEASE_CHECKLIST.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-160.json",
+        "qa/release/acceptance.py",
+        "script:release-policy"
+      ]
     },
     {
       "id": "REQ-ENG-161",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1243,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_policy.py",
+        "docs/RELEASE_CHECKLIST.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-161.json",
+        "qa/release/acceptance.py",
+        "script:release-policy"
+      ]
     },
     {
       "id": "REQ-ENG-162",
@@ -4927,9 +4987,16 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1411,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_policy.py",
+        "docs/RELEASE_CHECKLIST.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-186.json",
+        "qa/release/acceptance.py",
+        "script:release-policy"
+      ]
     },
     {
       "id": "REQ-ENG-187",
@@ -4958,9 +5025,17 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1425,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_policy.py",
+        "docs/RELEASE_CHECKLIST.md",
+        ".githooks/pre-push"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-189.json",
+        "qa/release/acceptance.py",
+        "script:release-policy"
+      ]
     },
     {
       "id": "REQ-ENG-190",

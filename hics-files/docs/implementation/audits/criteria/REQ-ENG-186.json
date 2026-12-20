@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-186",
+  "spec": "| REQ-ENG-186 | Хотфикс MUST NOT содержать рефакторинга, новых зависимостей и изменений API. | MUST NOT | хотфикс должен быть минимальным и обратимым | ревью |",
+  "build": "ea8c1fa64f52cbb1b970c2d948d5392304381ae9",
+  "review": "Самопроверка §32 без team_guard. Испытание механизма на локальной истории и рабочем workspace. Выпуск, внешние рецензии и серверные ограничения не имитируются как состоявшиеся.",
+  "criteria": [
+    {
+      "condition": "Изоляция исправлений PATCH",
+      "expected": "Запретить рефакторинг, новые зависимости и изменения контрактов",
+      "observed": "Отклонены refactor, дополнительный пакет в Cargo.lock и изменение ревизии API. Проверен обычный fix. Классификацию изменений подтверждает ревью.",
+      "verdict": "PASS",
+      "probes": [
+        "script:release-policy"
+      ],
+      "route": "qa/release/acceptance.py → scripts/release_policy.py",
+      "check": "script:release-policy"
+    }
+  ]
+}
