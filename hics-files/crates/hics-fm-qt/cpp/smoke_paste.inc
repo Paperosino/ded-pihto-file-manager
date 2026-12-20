@@ -3,6 +3,10 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
     struct PasteSmoke { bool clearSynced = false; bool retainedOfferRead = false; QPointer<hics::WaylandClipboardReader> retainedReader; QPointer<hics::ClipboardBarrier> clearBarrier; int stage = 0; QElapsedTimer elapsed; QSharedPointer<QQuickItemGrabResult> grab; };
     static PasteSmoke paste;
     if (!paste.elapsed.isValid()) paste.elapsed.start();
+    if (qEnvironmentVariableIsSet("HICS_FM_TEST_AS") && !qEnvironmentVariable("HICS_FM_TEST_AS").isEmpty() && paste.elapsed.elapsed()>8000) {
+        window->grabWindow().save(m_output+".timeout.png");
+        qWarning() << "Paste As timeout stage" << paste.stage; finishSmoke(880); return;
+    }
     const auto fail = [&](const char* why) { qWarning() << "FAIL actual GUI Paste stage" << paste.stage << why; finishSmoke(880); };
     const auto tick = [&] { QTimer::singleShot(30, this, &SmokeProbe::check); };
     if (paste.elapsed.elapsed() > 20000) { fail("bounded clipboard/operation readiness"); return; }
@@ -55,6 +59,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
     const auto source = qEnvironmentVariable("HICS_FM_TEST_PASTE_SOURCE");
     const auto target = qEnvironmentVariable("HICS_FM_TEST_PASTE_TARGET");
     if (source.isEmpty() || target.isEmpty()) { fail("missing private fixture URI"); return; }
+    const auto asMode = qEnvironmentVariable("HICS_FM_TEST_AS");
     const bool into = qEnvironmentVariable("HICS_FM_TEST_PASTE_TRIGGER") == QStringLiteral("folder");
     if (paste.stage == 0) {
         auto* item = rowItem(source);
@@ -63,6 +68,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
         paste.stage = 1; tick(); return;
     }
     if (paste.stage == 1) {
+        auto *sourceMenu = root->findChild<QObject*>("fileContextMenu");
+        if (!sourceMenu || !sourceMenu->property("opened").toBool()) { tick(); return; }
         if (!click(cut ? QStringLiteral("cutFilesAction") : QStringLiteral("copyFilesAction"))) { tick(); return; }
         paste.stage = 2; tick(); return;
     }
@@ -91,7 +98,12 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
         QMetaObject::invokeMethod(model, "canonicalLocation", Q_RETURN_ARG(QString, canonical), Q_ARG(QString, model->property("location").toString()));
         if (canonical != target || model->property("busy").toBool() || model->property("refreshing").toBool()) { tick(); return; }
         auto* item = rowItem(qEnvironmentVariable("HICS_FM_TEST_PASTE_DECOY"));
-        if (!clickItem(item)) { tick(); return; }
+        if (view->property("switching").toBool() || !item || !item->isVisible()) { tick(); return; }
+        // The projection can publish the destination before the old delegate
+        // has left the hit-test tree. Wait for the real selection to settle.
+        if (model->property("selectedCount").toInt()!=1) {
+            clickItem(item); tick(); return;
+        }
         if (qEnvironmentVariable("HICS_FM_TEST_PASTE_TRIGGER") == QStringLiteral("context")) {
             if (!clickItem(item, Qt::RightButton)) { fail("destination context click"); return; }
             paste.stage = 4;
@@ -100,8 +112,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
     }
     if (paste.stage == 4) {
         auto* currentMenu = root->findChild<QObject*>("fileContextMenu");
-        if (into && (!currentMenu || !currentMenu->property("opened").toBool())) { tick(); return; }
+        if ((into || !asMode.isEmpty()) && (!currentMenu || !currentMenu->property("opened").toBool())) { tick(); return; }
+        if (!asMode.isEmpty()) {
+            if (!click("PasteAsAction")) { tick(); return; }
+            paste.stage = 9; tick(); return;
+        }
         if (!click(into ? "pasteIntoFolderAction" : "pasteFilesAction")) { tick(); return; }
+        paste.stage = 5; tick(); return;
+    }
+    if (paste.stage == 9) {
+        auto *sub = root->findChild<QObject*>("PasteAsMenu");
+        if (!sub || !sub->property("opened").toBool()) { tick(); return; }
+        if (sub->property("count").toInt()!=3 || !click("paste"+asMode+"Action")) {
+            fail("Paste As selection"); return;
+        }
         paste.stage = 5; tick(); return;
     }
     if (paste.stage == 5) {
@@ -164,7 +188,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
             }
             std::fprintf(stderr, "PASS committed own Cut consumed exact clipboard receipt after native sync\n");
         }
-        if (!cut) {
+        if (!cut && asMode!="Move") {
             auto* dialog = root->findChild<QObject*>("copyDialog");
             // opened becomes true after the enter transition, so the actual Close
             // click cannot land on a half-transparent moving popup.

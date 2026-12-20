@@ -585,6 +585,7 @@ ApplicationWindow {
     }
     CopyDialog {
         id: copyDialog
+        onMoveDecision: proceed => pasteJob.resolveMove(proceed)
         returnFocusItem: window.activeFileView
         onDirectoryChanged: directory => {
             primaryFolder.refreshDirectory(directory)
@@ -611,6 +612,7 @@ ApplicationWindow {
         // Drop data is already complete. Cancel a previously prepared clipboard paste,
         // whose target belongs to the old location, before beginning this destination.
         if (explicit && pasteJob.prepared) pasteJob.cancel()
+        pasteMode = ""
         pasteCutReceipt = ""
         pasteView = owner
         pasteLocation = owner.activeLocation
@@ -634,13 +636,15 @@ ApplicationWindow {
         fileClipboardReader.cancel()
         pasteJob.cancel()
     }
-    function pasteFiles(sourceView) {
+    property string pasteMode: ""
+    function pasteFiles(sourceView, mode) {
         if (!pasteJob.busy) pendingTransfer = null
         if (!canPasteFiles || !sourceView || sourceView.newFolderEditing) return
         const model = sourceView.activeDirectoryModel
         if (!model || model.busy || model.trashing) return
         sourceView.closeContextMenus()
         pasteCutReceipt = ""
+        pasteMode = mode || ""
         pasteView = sourceView
         copyDialog.returnFocusItem = sourceView
         pasteLocation = sourceView.activeLocation
@@ -687,8 +691,12 @@ ApplicationWindow {
             fileClipboardReader.consumeCutReceipt(window.pasteCutReceipt)
             window.pasteCutReceipt = ""
         }
+        onMoveConflicts: (sources, target) => {
+            if (copyDialog.visible || copyDialog.reportJob.busy) pasteJob.resolveMove(false)
+            else copyDialog.confirmMove(sources, target)
+        }
         onCopyReady: (sources, target, targetSnapshot) => {
-            if (!copyDialog.startPaste(sources, target, targetSnapshot))
+            if (!copyDialog.startPaste(sources, target, targetSnapshot, window.pasteMode === "link"))
                 trashErrorBanner.show(qsTr("Another copy operation is already running."))
         }
         onDirectoryChanged: directory => {
@@ -702,9 +710,10 @@ ApplicationWindow {
         function onReady(uris, cut) {
             if (!window.pasteView) return
             if (window.pasteView.activeLocation !== window.pasteLocation) { window.cancelPasteRead(); return }
-            window.pasteCutReceipt = cut ? fileClipboardReader.lastReadReceipt : ""
+            const moving = window.pasteMode ? window.pasteMode === "move" : cut
+            window.pasteCutReceipt = moving && cut ? fileClipboardReader.lastReadReceipt : ""
             window.pasteView = null
-            pasteJob.accept(JSON.stringify(uris), cut)
+            pasteJob.accept(JSON.stringify(uris), moving)
         }
         function onFailed(error) {
             if (!window.pasteView) return
@@ -1903,10 +1912,12 @@ ApplicationWindow {
             onTreeQuickViewRequested: (uri, name, directory) => quickView.showFor(name, uri, directory)
             onTreeOpenWithRequested: (uri, name) => window.activateUri(view.activeDirectoryModel, uri, name, true)
             onTreePropertiesRequested: (uri, name) => { properties.returnFocusItem = view; properties.showFor(uri, name) }
+            contextCommands: window.contextCommands
             pasteEnabled: window.canPasteFiles && !activeDirectoryModel.busy && !activeDirectoryModel.trashing
             pasteReadPending: window.pasteView === view
             onCancelPasteRequested: window.cancelPasteRead()
             onPasteRequested: window.pasteFiles(view)
+            onPasteAsRequested: mode => window.pasteFiles(view, mode)
             onPasteIntoRequested: (destination, row, identity) => window.beginTransfer(view, "", destination, row, identity)
             dropAvailable: window.canPasteFiles
             onTransferProblem: text => trashErrorBanner.show(text)
@@ -1978,10 +1989,12 @@ ApplicationWindow {
                     onTreePropertiesRequested: (uri, name) => { properties.returnFocusItem = secondaryView; properties.showFor(uri, name) }
                     onActivationRequested: row => window.activateUri(secondaryView.activeDirectoryModel, secondaryView.activeDirectoryModel.rowUri(row), secondaryView.activeDirectoryModel.rowName(row), false)
                     onContextOpenRequested: (row, ask) => window.activateUri(secondaryView.activeDirectoryModel, secondaryView.activeDirectoryModel.rowUri(row), secondaryView.activeDirectoryModel.rowName(row), ask)
+                    contextCommands: window.contextCommands
                     pasteEnabled: window.canPasteFiles && !activeDirectoryModel.busy && !activeDirectoryModel.trashing
                     pasteReadPending: window.pasteView === secondaryView
                     onCancelPasteRequested: window.cancelPasteRead()
                     onPasteRequested: window.pasteFiles(secondaryView)
+                    onPasteAsRequested: mode => window.pasteFiles(secondaryView, mode)
                     onPasteIntoRequested: (destination, row, identity) => window.beginTransfer(secondaryView, "", destination, row, identity)
                     dropAvailable: window.canPasteFiles
                     onTransferProblem: text => trashErrorBanner.show(text)
@@ -2158,7 +2171,11 @@ ApplicationWindow {
                 text: window.pasteView ? qsTr("Reading clipboard…") : pasteJob.busy
                     //: %1 is the current count or position, %Ln the total number of entries.
                     ? qsTr("Paste: %1 of %Ln", "", Number(window.pasteReport.total || 0) || 0).arg(Format.number(window.pasteReport.processed || 0))
-                    : window.operationCounts(window.pasteReport.total || 0, window.pasteReport.processed || 0, window.pasteReport.failed || 0)
+                    //: %1 moved, %2 skipped, %3 failed, %4 warnings, %5 not processed.
+                    : qsTr("Moved: %1 · Skipped: %2 · Errors: %3 · Warnings: %4 · Pending: %5")
+                        .arg(Format.number(window.pasteReport.copied || 0)).arg(Format.number(window.pasteReport.skipped || 0))
+                        .arg(Format.number(window.pasteReport.failed || 0)).arg(Format.number(window.pasteReport.warnings || 0))
+                        .arg(Format.number(Math.max(0, window.pasteReport.total - window.pasteReport.processed)))
                 color: Theme.mOnSurfaceVariant
                 wrapMode: Text.Wrap
             }
@@ -2770,6 +2787,11 @@ ApplicationWindow {
         }
     }
     ActionRegistry { id: registry }
+    readonly property var contextCommands: {
+        const result = { copyPath: { keys: ["Ctrl+Shift+C"] }, copyName: { keys: ["Ctrl+Alt+C"] } }
+        for (const action of registry.actions) result[action.code] = action
+        return result
+    }
     CommandPalette {
         id: commandPalette
         registryModel: registry

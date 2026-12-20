@@ -32,7 +32,11 @@ impl qobject::CopyJob {
     }
 }
 
-async fn conflicts(sources: &str, target: &str, context: &OpContext) -> Option<Vec<usize>> {
+pub(crate) async fn conflicts(
+    sources: &str,
+    target: &str,
+    context: &OpContext,
+) -> Option<Vec<usize>> {
     context.check().ok()?;
     let (sources, dir) = parse_request(sources, target).ok()?;
     let mut seen = HashSet::new();

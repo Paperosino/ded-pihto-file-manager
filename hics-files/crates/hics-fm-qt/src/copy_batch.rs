@@ -747,7 +747,19 @@ pub(super) async fn run_batch(
                     break;
                 }
                 report.failed += 1;
-                report.item(&source, "error", error_message(&error));
+                // Keep v1 failed (all unsuccessful items) for existing report readers.
+                let skipped = !batch.keep_both
+                    && tree_receipts.is_empty()
+                    && matches!(&error, OperationError::Backend(VfsError::Io { source, .. })
+                        if source.kind() == std::io::ErrorKind::AlreadyExists);
+                if skipped {
+                    report.skipped += 1;
+                }
+                report.item(
+                    &source,
+                    if skipped { "skipped" } else { "error" },
+                    error_message(&error),
+                );
                 for item in &tree_receipts {
                     if let Some(identity) = created_identity(item) {
                         report.created_targets.push((item.target.to_string(), identity));

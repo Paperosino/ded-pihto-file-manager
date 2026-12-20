@@ -129,6 +129,10 @@
             <translation>Copy to folder</translation>
         </message>
         <message>
+            <source>Move</source>
+            <translation>Move</translation>
+        </message>
+        <message>
             <source>unknown</source>
             <translation>unknown</translation>
         </message>
@@ -329,6 +333,11 @@
             </translation>
         </message>
         <message>
+            <source>Skipped: %1</source>
+            <extracomment>%1 is the number of skipped conflicts.</extracomment>
+            <translation>Skipped: %1</translation>
+        </message>
+        <message>
             <source>Copying folder contents and preserving metadata… Detailed tree progress is not available yet.</source>
             <translation>Copying folder contents and preserving metadata… Detailed tree progress is not available yet.</translation>
         </message>
@@ -404,6 +413,14 @@
         <message>
             <source>Copy</source>
             <translation>Copy</translation>
+        </message>
+        <message>
+            <source>Skip</source>
+            <translation>Skip</translation>
+        </message>
+        <message>
+            <source>Link</source>
+            <translation>Link</translation>
         </message>
         <message>
             <source>Cancel</source>
@@ -864,12 +881,32 @@
             <translation>Copy to…</translation>
         </message>
         <message>
+            <source>File actions</source>
+            <translation>File actions</translation>
+        </message>
+        <message>
+            <source>Paste as</source>
+            <translation>Paste as</translation>
+        </message>
+        <message>
+            <source>Move</source>
+            <translation>Move</translation>
+        </message>
+        <message>
+            <source>Link</source>
+            <translation>Link</translation>
+        </message>
+        <message>
             <source>Copy path</source>
             <translation>Copy path</translation>
         </message>
         <message>
             <source>Copy name</source>
             <translation>Copy name</translation>
+        </message>
+        <message>
+            <source>Selection</source>
+            <translation>Selection</translation>
         </message>
         <message>
             <source>Select all</source>
@@ -1603,6 +1640,11 @@
                 <numerusform>Paste: %1 of %Ln</numerusform>
                 <numerusform>Paste: %1 of %Ln</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Moved: %1 · Skipped: %2 · Errors: %3 · Warnings: %4 · Pending: %5</source>
+            <extracomment>%1 moved, %2 skipped, %3 failed, %4 warnings, %5 not processed.</extracomment>
+            <translation>Moved: %1 · Skipped: %2 · Errors: %3 · Warnings: %4 · Pending: %5</translation>
         </message>
         <message>
             <source>%1: %2</source>
@@ -6203,6 +6245,13 @@ Details: %2</translation>
         <message>
             <source>Close</source>
             <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>HicsMenuItem</name>
+        <message>
+            <source>Action unavailable in the current state</source>
+            <translation>Action unavailable in the current state</translation>
         </message>
     </context>
 </TS>

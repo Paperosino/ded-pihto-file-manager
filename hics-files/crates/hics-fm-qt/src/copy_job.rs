@@ -53,6 +53,7 @@ mod qobject {
             sources: &QString,
             target: &QString,
             target_snapshot: &QString,
+            links: bool,
             allow_low_space: bool,
             keep_both: bool,
         );
@@ -408,6 +409,7 @@ impl qobject::CopyJob {
         sources: &QString,
         target: &QString,
         target_snapshot: &QString,
+        links: bool,
         allow_low_space: bool,
         keep_both: bool,
     ) {
@@ -429,9 +431,14 @@ impl qobject::CopyJob {
                 Ok((source.uri, identity))
             });
         match guard {
-            Ok(guard) => {
-                self.as_mut().start_inner(sources, target, allow_low_space, keep_both, Some(guard))
-            },
+            Ok(guard) => self.as_mut().start_inner(
+                sources,
+                target,
+                allow_low_space,
+                keep_both,
+                Some(guard),
+                links,
+            ),
             Err(error) => {
                 self.as_mut().set_snapshot(QString::from(&Report::failure(error).encode(true)))
             },
@@ -444,7 +451,7 @@ impl qobject::CopyJob {
         allow_low_space: bool,
         keep_both: bool,
     ) {
-        self.start_inner(sources, target, allow_low_space, keep_both, None);
+        self.start_inner(sources, target, allow_low_space, keep_both, None, false);
     }
     fn start_inner(
         mut self: Pin<&mut Self>,
@@ -453,6 +460,7 @@ impl qobject::CopyJob {
         allow_low_space: bool,
         keep_both: bool,
         guard: Option<(Uri, hics_fm_vfs::LocalIdentity)>,
+        links: bool,
     ) {
         if *self.busy() {
             return;
@@ -567,16 +575,28 @@ impl qobject::CopyJob {
                     match crate::operations::engine().await {
                         Ok(engine) => {
                             let undo_context = OpContext::new(context.generation);
-                            let mut report = run_batch(
-                                engine,
-                                &LocalBackend,
-                                sources,
-                                target,
-                                context,
-                                BatchOptions { allow_low_space, keep_both },
-                                &mut progress,
-                            )
-                            .await;
+                            let mut report = if links {
+                                link_batch::run(
+                                    engine,
+                                    sources,
+                                    target,
+                                    context,
+                                    BatchOptions { allow_low_space, keep_both },
+                                    &mut progress,
+                                )
+                                .await
+                            } else {
+                                run_batch(
+                                    engine,
+                                    &LocalBackend,
+                                    sources,
+                                    target,
+                                    context,
+                                    BatchOptions { allow_low_space, keep_both },
+                                    &mut progress,
+                                )
+                                .await
+                            };
                             if !report.created_targets.is_empty() {
                                 let entries = report
                                     .created_targets
@@ -727,6 +747,7 @@ struct Report {
     checked_sources: usize,
     copied: usize,
     failed: usize,
+    skipped: usize,
     warnings: usize,
     bytes: u128,
     current: String,
@@ -767,6 +788,7 @@ impl Default for Report {
             checked_sources: 0,
             copied: 0,
             failed: 0,
+            skipped: 0,
             warnings: 0,
             bytes: 0,
             current: String::new(),
@@ -829,7 +851,7 @@ impl Report {
         snapshot
     }
     fn snapshot_value(&self, rows: bool) -> Value {
-        json!({"bytesTotal":self.bytes_total.map(|n|n.to_string()),"uncertainDirect":self.uncertain_direct.as_ref().map(|(uri,count)|json!({"uri":uri,"bytes":count.to_string()})),"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"directCopies":self.direct_copies,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"unprocessed":self.total.saturating_sub(self.processed),"copied":self.copied,"failed":self.failed,"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
+        json!({"bytesTotal":self.bytes_total.map(|n|n.to_string()),"uncertainDirect":self.uncertain_direct.as_ref().map(|(uri,count)|json!({"uri":uri,"bytes":count.to_string()})),"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"directCopies":self.direct_copies,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"unprocessed":self.total.saturating_sub(self.processed),"copied":self.copied,"failed":self.failed,"skipped":self.skipped,"errors":self.failed.saturating_sub(self.skipped),"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
     }
     fn committed(
         &mut self,
@@ -911,7 +933,9 @@ struct ConflictNaming {
 #[path = "copy_batch.rs"]
 mod batch;
 #[path = "copy_conflicts.rs"]
-mod conflicts;
+pub(crate) mod conflicts;
+#[path = "link_batch.rs"]
+mod link_batch;
 #[cfg(test)]
 use batch::{copy_with_policy, estimate_bytes};
 use batch::{error_message, run_batch};

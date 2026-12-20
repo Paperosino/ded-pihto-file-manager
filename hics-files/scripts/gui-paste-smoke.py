@@ -17,11 +17,14 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--weston-prefix", type=Path, default=Path("/usr"))
 parser.add_argument("--binary", type=Path, default=root / "target/debug/hics-fm-app")
 parser.add_argument("--output", type=Path, required=True, help="Fresh evidence directory")
+parser.add_argument("--as-mode",choices=["Move","Copy","Link"])
 parser.add_argument("--cut", action="store_true")
 parser.add_argument("--trigger", choices=["context", "keyboard", "folder"], required=True)
 parser.add_argument("--qt-wayland-runtime", type=Path, help="Private exact-version runtime prefix with lib/ and manifest.json; never installs system Qt")
 parser.add_argument("--protocol-log", action="store_true", help="Record only this private session's protocol")
 args = parser.parse_args()
+if args.as_mode and (args.cut or args.trigger!="context"):
+    parser.error("Paste As requires Copy and the context trigger")
 prefix = args.weston_prefix.resolve(strict=True)
 binary = args.binary.resolve(strict=True)
 
@@ -60,7 +63,7 @@ environment = dict(
     DBUS_SYSTEM_BUS_ADDRESS="unix:path=" + str(output / "absent-system-bus"),
     QT_QPA_PLATFORM="wayland", QT_QPA_PLATFORMTHEME="", QT_QUICK_BACKEND="software",
     QT_WAYLAND_DISABLE_WINDOWDECORATION="1", QT_FORCE_STDERR_LOGGING="1",
-    HICS_FM_SMOKE_PASTE="1",
+    HICS_FM_SMOKE_PASTE="1", HICS_FM_TEST_AS=args.as_mode or "",
     HICS_FM_TEST_PASTE_SOURCE=source.as_uri(), HICS_FM_TEST_PASTE_TARGET=destination.as_uri(),
     HICS_FM_TEST_PASTE_DECOY=decoy.as_uri(), HICS_FM_TEST_PASTE_RESULT=target.as_uri(),
     HICS_FM_TEST_PASTE_CUT="1" if args.cut else "0", HICS_FM_TEST_PASTE_TRIGGER=args.trigger, HICS_FM_SMOKE_OUTPUT=str(output / "frame.png"),
@@ -109,12 +112,15 @@ try:
     fixture_check(target.read_bytes(), '==', expected)
     fixture_check(decoy.read_bytes(), '==', b"must stay")
     events = [json.loads(line) for line in (output / "state/hics-fm/undo.jsonl").read_text().splitlines()]
-    begins = [event for event in events if event.get("k") == "op.begin" and event.get("kind") == ("rename" if args.cut else "copy")]
+    kind = "copy_symlink" if args.as_mode=="Link" else "rename" if args.cut or args.as_mode=="Move" else "copy"
+    if args.as_mode=="Link":
+        fixture_check(target.readlink(), "==", source)
+    begins = [event for event in events if event.get("k") == "op.begin" and event.get("kind") == kind]
     fixture_check(begins, invariant="actual Paste did not journal the requested operation")
     operation = begins[-1]["op"]
     fixture_check(any(event.get("k") == "op.commit" and event.get("op") == operation for event in events), invariant="Paste was not committed")
-    if args.cut:
-        assert "PASS committed own Cut consumed exact clipboard receipt" in log, log[-3000:]
+    if args.cut or args.as_mode=="Move":
+        if args.cut: assert "PASS committed own Cut consumed exact clipboard receipt" in log, log[-3000:]
         fixture_check(not source.exists(), invariant="committed Cut Paste left the original path")
         fixture_check((target.stat().st_dev, target.stat().st_ino) == source_identity, invariant="same-filesystem move lost identity")
     else:

@@ -105,6 +105,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             for index in range(202):
                 os.setxattr(home / "file2.txt", f"user.zz-fixture-attribute-{index:03}", b"x")
     (home / "file10.txt").write_text("#!/bin/sh\n")
+    if os.environ.get("HICS_FM_TEST_MENU") == "1":
+        for i in range(997):
+            (home / f"menu-{i:04}.txt").touch()
     if os.environ.get("HICS_FM_TEST_HOVER") == "1":
         (home / "file10.txt").write_text("hover text")
     if os.environ.get("HICS_FM_SMOKE_HEADER") == "1":

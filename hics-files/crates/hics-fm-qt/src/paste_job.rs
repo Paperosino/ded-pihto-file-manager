@@ -18,6 +18,9 @@ mod qobject {
         #[qinvokable]
         fn accept(self: Pin<&mut PasteJob>, uris: &QString, cut: bool);
         #[qinvokable]
+        #[cxx_name = "resolveMove"]
+        fn resolve_move(self: Pin<&mut PasteJob>, proceed: bool);
+        #[qinvokable]
         fn cancel(self: Pin<&mut PasteJob>);
     }
     unsafe extern "RustQt" {
@@ -32,6 +35,9 @@ mod qobject {
             target: &QString,
             target_snapshot: &QString,
         );
+        #[qsignal]
+        #[cxx_name = "moveConflicts"]
+        fn move_conflicts(self: Pin<&mut PasteJob>, sources: &QString, target: &QString);
         /// Emitted only after every cut entry has a known committed Rename.
         #[qsignal]
         #[cxx_name = "cutCompleted"]
@@ -59,6 +65,7 @@ pub struct PasteJobRust {
     snapshot: QString,
     serial: u64,
     target: Option<Source>,
+    decision: Option<tokio::sync::oneshot::Sender<bool>>,
     cancellation: CancellationToken,
 }
 impl Drop for PasteJobRust {
@@ -107,7 +114,13 @@ fn cut_batch_completed(
     total > 0 && committed == total && failed == 0 && warnings == 0 && !cancelled
 }
 impl qobject::PasteJob {
+    pub fn resolve_move(mut self: Pin<&mut Self>, proceed: bool) {
+        if let Some(reply) = self.as_mut().rust_mut().decision.take() {
+            let _ = reply.send(proceed);
+        }
+    }
     pub fn cancel(mut self: Pin<&mut Self>) {
+        self.as_mut().resolve_move(false);
         self.rust().cancellation.cancel();
         self.as_mut().set_prepared(false);
         self.as_mut().rust_mut().target = None;
@@ -181,6 +194,7 @@ impl qobject::PasteJob {
         self.as_mut().set_busy(true);
         let uris = uris.to_string();
         let qt = self.qt_thread();
+        let prompt_qt = self.qt_thread();
         let progress_qt = self.qt_thread();
         runtime.spawn(async move {
             let mut requested=0;
@@ -204,7 +218,27 @@ impl qobject::PasteJob {
                 if !cut {
                     return Ok((Some(copy_sources::encode(&sources)?), String::new(), Vec::new(), false));
                 }
+                let encoded = copy_sources::encode(&sources)?;
+                let dest = target.uri.to_string();
+                let collisions = crate::copy_job::conflicts::conflicts(&encoded, &dest, &context).await;
+                if collisions.as_ref().is_some_and(|rows| !rows.is_empty()) {
+                    // Hold the original source observations and destination guard
+                    // across the prompt. No second clipboard read or path recapture.
+                    let (reply, decision) = tokio::sync::oneshot::channel();
+                    let _ = prompt_qt.queue(move |mut job| {
+                        crate::require_gui_thread();
+                        if job.rust().serial != serial || job.rust().cancellation.is_cancelled() { return; }
+                        job.as_mut().rust_mut().decision = Some(reply);
+                        job.move_conflicts(&QString::from(&encoded), &QString::from(&dest));
+                    });
+                    let proceed = tokio::select! {
+                        answer = decision => answer.unwrap_or(false),
+                        () = context.cancellation.cancelled() => false,
+                    };
+                    if !proceed { context.cancellation.cancel(); }
+                }
                 let total = sources.len();
+                let mut skipped = 0;
                 let mut rows = Vec::new();
                 let mut copied = 0;
                 let mut failed = 0;
@@ -220,7 +254,7 @@ impl qobject::PasteJob {
                     });
                 };
                 progress(0, 0, 0, 0);
-                for source in sources {
+                for (index,source) in sources.into_iter().enumerate() {
                     if last_update.elapsed() >= std::time::Duration::from_millis(100) {
                         progress(rows.len(), copied, failed, warnings);
                         last_update = std::time::Instant::now();
@@ -237,6 +271,11 @@ impl qobject::PasteJob {
                         rows.push(json!({"name":display_name,"uri":source.uri.to_string(),"status":"error","detail":crate::model::message("paste_source_unavailable", &[]).to_string()}));
                         continue;
                     };
+                    if collisions.as_ref().is_some_and(|rows| rows.binary_search(&index).is_ok()) {
+                        skipped += 1;
+                        rows.push(json!({"name":display_name,"uri":source.uri.to_string(),"status":"skipped","detail":crate::model::message("copy_conflict", &[]).to_string()}));
+                        continue;
+                    }
                     let result = crate::operations::move_entry(source.uri.clone(), destination.clone(), expected, context.child()).await;
                     let (status, detail, stop) = match result {
                         Ok(crate::operations::MoveResult::Review(review)) => {
@@ -272,6 +311,11 @@ impl qobject::PasteJob {
                             warnings += 1;
                             ("warning", crate::model::message("paste_retained", &[&receipt.op.to_string()]).to_string(), true)
                         },
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::Io { source, .. }))
+                            if source.kind() == std::io::ErrorKind::AlreadyExists => {
+                            skipped += 1;
+                            ("skipped", crate::model::message("copy_conflict", &[]).to_string(), false)
+                        },
                         Err(error) => {
                             failed += 1;
                             let stop = matches!(&error,
@@ -288,7 +332,7 @@ impl qobject::PasteJob {
                 }
                 let completed = cut_batch_completed(total, copied, failed, warnings, context.check().is_err());
                 let phase = if context.check().is_err() {4} else if failed > 0 {5} else {3};
-                Ok((None, json!({"phase":phase,"total":total,"processed":rows.len(),"copied":copied,"failed":failed,"warnings":warnings,"error":"","truncated":rows.len()>200,"rows":rows.into_iter().take(200).collect::<Vec<_>>()}).to_string(), changed, completed))
+                Ok((None, json!({"phase":phase,"skipped":skipped,"total":total,"processed":rows.len(),"copied":copied,"failed":failed,"warnings":warnings,"error":"","truncated":rows.len()>200,"rows":rows.into_iter().take(200).collect::<Vec<_>>()}).to_string(), changed, completed))
             }.await;
             let _ = qt.queue(move |mut job| { crate::require_gui_thread();
                 if job.rust().serial != serial { return; }

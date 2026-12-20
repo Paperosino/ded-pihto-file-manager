@@ -13,9 +13,26 @@ SCRIPTS = HERE.parent
 CASES = {s: [s] for s in """VIEWS TREE COLUMNS GALLERY VIEW_MENU SPLIT HEADER FILTER
 SELECTION_CONTEXT QUICKVIEW PROPERTIES PERMISSIONS MKDIR RENAME MOVE PICKER TRASH MIME
 PATTERN PALETTE FOCUS MODALFOCUS ACTIVATE RESTORE""".split()}
-CASES.update(HOVER_ACTIONS=[], HOVER_PREVIEW=[], FILE_MANAGER=[], FILE_MANAGER_NARROW=["NARROW"], NO_BUS=["VIEWS"], HANDLER_FALLBACK=["ACTIVATE","NARROW"], HANDLERS=["ACTIVATE"], EXTENSIONS=["PROPERTIES"], OWNER=["COPY_JOB","COPY_REPORT","COPY_OWNER"], NARROW=["NAV", "NARROW"], COPY=["COPY_JOB"], REPORT=["COPY_JOB", "COPY_RENAME",
+CASES.update(PASTE_CONFLICT=[], MENU_CONTEXT=[], HOVER_ACTIONS=[], HOVER_PREVIEW=[], FILE_MANAGER=[], FILE_MANAGER_NARROW=["NARROW"], NO_BUS=["VIEWS"], HANDLER_FALLBACK=["ACTIVATE","NARROW"], HANDLERS=["ACTIVATE"], EXTENSIONS=["PROPERTIES"], OWNER=["COPY_JOB","COPY_REPORT","COPY_OWNER"], NARROW=["NAV", "NARROW"], COPY=["COPY_JOB"], REPORT=["COPY_JOB", "COPY_RENAME",
              "COPY_REPORT", "REPORT_PAGES"], RECOVERY=["RECOVERY_NAV"], ACL=["PROPERTIES", "ACL", "ACL_EDIT"],
              DEFAULT=["PROPERTIES", "ACL", "ACL_DEFAULT"], BATCH=[], SEARCH=[], STORAGE=[], PREFERENCES=[], PLACES=[], CREATE=[], TREE_DIALOGS=[], FOLDERS=[], EMPTY=[])
+
+
+def check_context_structure():
+    """Check all declared commands, including branches absent from a single frame."""
+    import re
+    src = (SCRIPTS.parent / "qml/Hics/Files/FileView.qml").read_text()
+    groups = []
+    for menu in ("contextMenu", "treeContext", "backgroundContext", "hoverActions"):
+        part = src.split("id: " + menu + "\n", 1)[1].split("\n    }", 1)[0]
+        rows = re.findall(r'^        (?:HicsMenuItem \{ actionId: |HicsMenu \{\n +objectName: "[^"]+"\n +actionId: )"([^"]+)"', part, re.M)
+        ids = re.findall(r'actionId: "([^"]+)"', part)
+        if not 0 < len(rows) <= 14 or len(set(ids)) != len(ids) or len(ids) != part.count("HicsMenuItem {") + part.count("HicsMenu {"):
+            raise ValueError(f"{menu}: invalid context command identities or size: {ids}")
+        if menu in ("contextMenu", "treeContext"):
+            groups.append([key for key in rows if key not in ("quickView", "pasteInto")])
+    if groups[0] != groups[1]:
+        raise ValueError(f"Different shared context command order: {groups}")
 
 
 def main():
@@ -59,6 +76,10 @@ def main():
         env.update({"HICS_FM_SMOKE_"+flag: "1" for flag in CASES[name]})
         if name == "HANDLER_FALLBACK":
             env["HICS_FM_TEST_FALLBACK"]="1"
+        if name == "MENU_CONTEXT":
+            check_context_structure()
+        if name in ("MENU_CONTEXT", "PASTE_CONFLICT"):
+            env.update(HICS_FM_TEST_MENU="2" if name == "PASTE_CONFLICT" else "1", HICS_FM_REDUCED_MOTION="1")
         if name in ("HOVER_ACTIONS", "HOVER_PREVIEW"):
             env.update(HICS_FM_TEST_HOVER="2" if name == "HOVER_PREVIEW" else "1", HICS_FM_REDUCED_MOTION="1")
         if name in ("FILE_MANAGER", "FILE_MANAGER_NARROW", "NO_BUS"):
@@ -85,7 +106,7 @@ def main():
         elif name == "PREFERENCES":
             probe = "preferences-smoke.py"
             extra = ["--output", case / "prefs", "--language", args.locale]
-        elif not CASES[name] and name not in ("FILE_MANAGER", "HOVER_ACTIONS", "HOVER_PREVIEW"):
+        elif not CASES[name] and name not in ("PASTE_CONFLICT", "MENU_CONTEXT", "FILE_MANAGER", "HOVER_ACTIONS", "HOVER_PREVIEW"):
             probe = "batch-rename-smoke.py"
             extra = ["--output", case / "batch", "--locale", args.locale]
             if name != "BATCH":
@@ -94,7 +115,18 @@ def main():
             extra.extend(["--weston-prefix", args.weston_prefix])
         with (case / "probe.log").open("w") as log:
             try:
-                code = subprocess.run([sys.executable, "-B", SCRIPTS / probe, "--binary",
+                # Geometry capture serialises the entire visual tree and PNGs on
+                # the GUI thread. Enforce the deadline on the identical binary
+                # without instrumentation, then collect the independent frames.
+                if name in ("MENU_CONTEXT", "PASTE_CONFLICT"):
+                    timed = {k:v for k,v in env.items() if not k.startswith("HICS_VISUAL_")}
+                    timed["HICS_FM_SMOKE_VERBOSE"] = "1"
+                    timing = subprocess.run([sys.executable, "-B", SCRIPTS / probe, "--binary",
+                                             app, "--output", case / "timed.png"], stdout=log,
+                                            stderr=subprocess.STDOUT, env=timed, timeout=110).returncode
+                else:
+                    timing = 0
+                code = timing or subprocess.run([sys.executable, "-B", SCRIPTS / probe, "--binary",
                                        plugins / "app", *extra], stdout=log,
                                       stderr=subprocess.STDOUT, env=env, timeout=300 if name=="PREFERENCES" else 110).returncode
             except subprocess.TimeoutExpired:

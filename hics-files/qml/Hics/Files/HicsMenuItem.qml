@@ -9,6 +9,12 @@ import Hics.Files 1.0
 // rather than a nested button with a second focus/activation path.
 MenuItem {
     id: control
+    property string actionId: ""
+    property var commands: ({})
+    readonly property var command: commands[actionId] || null
+    readonly property string shortcutLabel: command && command.keys.length ? command.keys[0] : ""
+    readonly property string disabledReason: enabled ? "" : (command && command.reason || qsTr("Action unavailable in the current state"))
+    Accessible.description: disabledReason || shortcutLabel
     property string searchKeywords: ""
 
     property string symbol: ""
@@ -38,7 +44,7 @@ MenuItem {
     font.pointSize: Theme.menuTextPointSize
     font.variableAxes: ({ "opsz": Theme.menuTextPointSize })
     implicitWidth: labelMetrics.advanceWidth + horizontalPadding * 2
-        + Theme.iconSizes[1] * 2 + spacing * 2
+        + Theme.iconSizes[1] * 2 + spacing * 2 + (shortcutLabel ? keys.width + spacing : 0)
     implicitHeight: Math.max(Theme.space4XL, contentItem.implicitHeight + topPadding + bottomPadding)
     Accessible.role: choice ? Accessible.RadioButton : Accessible.MenuItem
     Accessible.name: text
@@ -66,8 +72,16 @@ MenuItem {
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             verticalAlignment: Text.AlignVCenter
         }
+        Text {
+            id: keys
+            visible: text.length > 0
+            text: control.shortcutLabel
+            textFormat: Text.PlainText
+            font: control.font
+            color: control.foreground
+        }
         MaterialIcon {
-            visible: !control.subMenu
+            visible: !control.subMenu && !control.shortcutLabel
             symbol: "check"
             Layout.preferredWidth: Theme.iconSizes[1]
             Layout.preferredHeight: Theme.iconSizes[1]

@@ -129,6 +129,10 @@
             <translation>Ĥíĉš Fíĺéš: Ĉóṕý ţó ƒóĺđéŕ····</translation>
         </message>
         <message>
+            <source>Move</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé·</translation>
+        </message>
+        <message>
             <source>unknown</source>
             <translation>Ĥíĉš Fíĺéš: úńķńóŵń··</translation>
         </message>
@@ -333,6 +337,11 @@
             </translation>
         </message>
         <message>
+            <source>Skipped: %1</source>
+            <extracomment>%1 is the number of skipped conflicts.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Šķíṕṕéđ: %1···</translation>
+        </message>
+        <message>
             <source>Copying folder contents and preserving metadata… Detailed tree progress is not available yet.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóṕýíńĝ ƒóĺđéŕ ĉóńţéńţš áńđ ṕŕéšéŕṽíńĝ méţáđáţá… Đéţáíĺéđ ţŕéé ṕŕóĝŕéšš íš ńóţ áṽáíĺáƀĺé ýéţ.································</translation>
         </message>
@@ -408,6 +417,14 @@
         <message>
             <source>Copy</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóṕý·</translation>
+        </message>
+        <message>
+            <source>Skip</source>
+            <translation>Ĥíĉš Fíĺéš: Šķíṕ·</translation>
+        </message>
+        <message>
+            <source>Link</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺíńķ·</translation>
         </message>
         <message>
             <source>Cancel</source>
@@ -876,12 +893,32 @@
             <translation>Ĥíĉš Fíĺéš: Ĉóṕý ţó…··</translation>
         </message>
         <message>
+            <source>File actions</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé áĉţíóńš····</translation>
+        </message>
+        <message>
+            <source>Paste as</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕášţé áš··</translation>
+        </message>
+        <message>
+            <source>Move</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé·</translation>
+        </message>
+        <message>
+            <source>Link</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺíńķ·</translation>
+        </message>
+        <message>
             <source>Copy path</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóṕý ṕáţĥ···</translation>
         </message>
         <message>
             <source>Copy name</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóṕý ńámé···</translation>
+        </message>
+        <message>
+            <source>Selection</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţíóń···</translation>
         </message>
         <message>
             <source>Select all</source>
@@ -1617,6 +1654,11 @@
                 <numerusform>Ĥíĉš Fíĺéš: Ṕášţé: %1 óƒ %Ln·····</numerusform>
                 <numerusform>Ĥíĉš Fíĺéš: Ṕášţé: %1 óƒ %Ln·····</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Moved: %1 · Skipped: %2 · Errors: %3 · Warnings: %4 · Pending: %5</source>
+            <extracomment>%1 moved, %2 skipped, %3 failed, %4 warnings, %5 not processed.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Móṽéđ: %1 · Šķíṕṕéđ: %2 · Éŕŕóŕš: %3 · Ŵáŕńíńĝš: %4 · Ṕéńđíńĝ: %5······················</translation>
         </message>
         <message>
             <source>%1: %2</source>
@@ -6248,6 +6290,13 @@ Details: %2</source>
         <message>
             <source>Close</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+    </context>
+    <context>
+        <name>HicsMenuItem</name>
+        <message>
+            <source>Action unavailable in the current state</source>
+            <translation>Ĥíĉš Fíĺéš: Áĉţíóń úńáṽáíĺáƀĺé íń ţĥé ĉúŕŕéńţ šţáţé·············</translation>
         </message>
     </context>
 </TS>

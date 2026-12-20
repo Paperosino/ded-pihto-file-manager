@@ -351,6 +351,8 @@ FocusScope {
     }
     signal cancelPasteRequested()
     property bool pasteReadPending: false
+    signal pasteAsRequested(string mode)
+    property var contextCommands: ({})
     property bool pasteEnabled: true
     signal copyToRequested()
     /// Move the selection to a destination chosen by the user (REQ-OPS-040/041).
@@ -1393,32 +1395,45 @@ FocusScope {
         property string targetUri: ""
         property string targetName: ""
         property bool targetDirectory: false
-        HicsMenuItem { text: qsTr("Open", "verb"); symbol: "folder_open"; onTriggered: root.treeActivationRequested(treeContext.targetUri, treeContext.targetName) }
-        HicsMenuItem { text: qsTr("Open with…"); symbol: "open_in_new"; enabled: !treeContext.targetDirectory; onTriggered: root.treeOpenWithRequested(treeContext.targetUri, treeContext.targetName) }
-        HicsMenuItem { text: qsTr("Quick preview"); symbol: "visibility"; onTriggered: root.treeQuickViewRequested(treeContext.targetUri, treeContext.targetName, treeContext.targetDirectory) }
+        HicsMenuItem { actionId: "open"; commands: root.contextCommands; text: qsTr("Open", "verb"); symbol: "folder_open"; onTriggered: root.treeActivationRequested(treeContext.targetUri, treeContext.targetName) }
+        HicsMenuItem { actionId: "openWith"; commands: root.contextCommands; visible: !treeContext.targetDirectory; height: visible ? implicitHeight : 0; text: qsTr("Open with…"); symbol: "open_in_new"; enabled: !treeContext.targetDirectory; onTriggered: root.treeOpenWithRequested(treeContext.targetUri, treeContext.targetName) }
+        HicsMenuItem { actionId: "quickView"; commands: root.contextCommands; text: qsTr("Quick preview"); symbol: "visibility"; onTriggered: root.treeQuickViewRequested(treeContext.targetUri, treeContext.targetName, treeContext.targetDirectory) }
         MenuSeparator {}
-        HicsMenuItem { objectName: "treeRenameAction"; text: qsTr("Rename"); symbol: "edit"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing && !root.activeDirectoryModel.creatingDirectory && !root.externalModalOpen && !root.newFolderEditing && !root.renamingEntry; onTriggered: root.beginRename() }
-        HicsMenuItem { text: qsTr("Copy"); symbol: "content_copy"; enabled: root.selectionCount > 0; onTriggered: root.copySelectedFiles() }
-        HicsMenuItem { objectName: "treeCutFilesAction"; text: qsTr("Cut", "verb"); symbol: "content_cut"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.cutSelectedFiles() }
-        HicsMenuItem { objectName: "treePasteFilesAction"; text: qsTr("Paste"); symbol: "content_paste"; enabled: root.pasteEnabled; onTriggered: root.requestPaste() }
-        HicsMenuItem { text: qsTr("Copy to…"); symbol: "file_copy"; enabled: root.selectionCount > 0; onTriggered: root.copyToRequested() }
-        HicsMenuItem { objectName: "treeMoveToAction"; text: qsTr("Move to…"); symbol: "drive_file_move"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.moveToRequested() }
-        HicsMenuItem { objectName: "treeTrashAction"; text: qsTr("Move to trash"); symbol: "delete"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.requestTrash() }
-        MenuSeparator {
-            contentItem: Rectangle {
-                implicitHeight: 1
-                color: Theme.mOutlineVariant
-            }
+        HicsMenuItem { actionId: "copy"; commands: root.contextCommands; text: qsTr("Copy"); symbol: "content_copy"; enabled: root.selectionCount > 0; onTriggered: root.copySelectedFiles() }
+        HicsMenuItem { actionId: "cut"; commands: root.contextCommands; objectName: "treeCutFilesAction"; text: qsTr("Cut", "verb"); symbol: "content_cut"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.cutSelectedFiles() }
+        HicsMenuItem { actionId: "paste"; commands: root.contextCommands; objectName: "treePasteFilesAction"; text: qsTr("Paste"); symbol: "content_paste"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.requestPaste() }
+        HicsMenu {
+            objectName: "treePasteAsMenu"
+            actionId: "pasteAs"
+            title: qsTr("Paste as")
+            HicsMenuItem { actionId: "pasteMove"; text: qsTr("Move"); symbol: "drive_file_move"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("move") }
+            HicsMenuItem { actionId: "pasteCopy"; text: qsTr("Copy"); symbol: "content_copy"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("copy") }
+            HicsMenuItem { actionId: "pasteLink"; text: qsTr("Link"); symbol: "link"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("link") }
         }
-        HicsMenuItem { objectName: "treeDeletePermanentlyAction"; text: qsTr("Delete permanently…"); symbol: "delete_forever"; enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.permanentDeleteRequested() }
-        HicsMenuItem { text: qsTr("Copy path"); symbol: "link"; enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(false) }
-        HicsMenuItem { text: qsTr("Copy name"); symbol: "text_fields"; enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(true) }
         MenuSeparator {}
-        HicsMenuItem { text: qsTr("Select all"); symbol: "select_all"; onTriggered: if (loader.item) loader.item.selectAll() }
-        HicsMenuItem { text: qsTr("Invert selection"); symbol: "flip_to_back"; onTriggered: if (loader.item) loader.item.invertSelection() }
-        HicsMenuItem { text: qsTr("Deselect"); symbol: "deselect"; enabled: root.retainedSelectionCount > 0; onTriggered: root.clearVisibleSelection() }
+        HicsMenuItem { actionId: "rename"; commands: root.contextCommands; objectName: "treeRenameAction"; text: qsTr("Rename"); symbol: "edit"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing && !root.activeDirectoryModel.creatingDirectory && !root.externalModalOpen && !root.newFolderEditing && !root.renamingEntry; onTriggered: root.beginRename() }
+        HicsMenuItem { actionId: "moveTo"; commands: root.contextCommands; objectName: "treeMoveToAction"; text: qsTr("Move to…"); symbol: "drive_file_move"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.moveToRequested() }
+        HicsMenu {
+            objectName: "treeContextTransferMenu"
+            actionId: "transfer"
+            title: qsTr("File actions")
+            HicsMenuItem { actionId: "copyTo"; commands: root.contextCommands; text: qsTr("Copy to…"); symbol: "file_copy"; enabled: root.selectionCount > 0; onTriggered: root.copyToRequested() }
+            HicsMenuItem { actionId: "copyPath"; commands: root.contextCommands; text: qsTr("Copy path"); symbol: "link"; enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(false) }
+            HicsMenuItem { actionId: "copyName"; commands: root.contextCommands; text: qsTr("Copy name"); symbol: "text_fields"; enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(true) }
+        }
+        HicsMenu {
+            objectName: "treeContextSelectionMenu"
+            actionId: "selection"
+            title: qsTr("Selection")
+            HicsMenuItem { actionId: "all"; commands: root.contextCommands; text: qsTr("Select all"); symbol: "select_all"; onTriggered: if (loader.item) loader.item.selectAll() }
+            HicsMenuItem { actionId: "invert"; commands: root.contextCommands; text: qsTr("Invert selection"); symbol: "flip_to_back"; onTriggered: if (loader.item) loader.item.invertSelection() }
+            HicsMenuItem { actionId: "clear"; commands: root.contextCommands; text: qsTr("Deselect"); symbol: "deselect"; enabled: root.retainedSelectionCount > 0; onTriggered: root.clearVisibleSelection() }
+        }
         MenuSeparator {}
-        HicsMenuItem { text: qsTr("Properties"); symbol: "info"; onTriggered: root.treePropertiesRequested(treeContext.targetUri, treeContext.targetName) }
+        HicsMenuItem { actionId: "trash"; commands: root.contextCommands; objectName: "treeTrashAction"; text: qsTr("Move to trash"); symbol: "delete"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.requestTrash() }
+        HicsMenuItem { actionId: "deletePermanent"; commands: root.contextCommands; objectName: "treeDeletePermanentlyAction"; text: qsTr("Delete permanently…"); symbol: "delete_forever"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.permanentDeleteRequested() }
+        MenuSeparator {}
+        HicsMenuItem { actionId: "properties"; commands: root.contextCommands; text: qsTr("Properties"); symbol: "info"; onTriggered: root.treePropertiesRequested(treeContext.targetUri, treeContext.targetName) }
     }
 
 
@@ -1445,9 +1460,9 @@ FocusScope {
         property string label
         property bool directory
         exitFocusTarget: root
-        HicsMenuItem { text: qsTr("Quick preview"); symbol: "visibility"; onTriggered: root.treeQuickViewRequested(hoverActions.uri, hoverActions.label, hoverActions.directory) }
-        HicsMenuItem { text: qsTr("Open with…"); visible: !hoverActions.directory; symbol: "open_in_new"; onTriggered: root.treeOpenWithRequested(hoverActions.uri, hoverActions.label) }
-        HicsMenuItem { text: qsTr("Properties"); symbol: "info"; onTriggered: root.treePropertiesRequested(hoverActions.uri, hoverActions.label) }
+        HicsMenuItem { actionId: "quickView"; commands: root.contextCommands; text: qsTr("Quick preview"); symbol: "visibility"; onTriggered: root.treeQuickViewRequested(hoverActions.uri, hoverActions.label, hoverActions.directory) }
+        HicsMenuItem { actionId: "openWith"; commands: root.contextCommands; text: qsTr("Open with…"); visible: !hoverActions.directory; symbol: "open_in_new"; onTriggered: root.treeOpenWithRequested(hoverActions.uri, hoverActions.label) }
+        HicsMenuItem { actionId: "properties"; commands: root.contextCommands; text: qsTr("Properties"); symbol: "info"; onTriggered: root.treePropertiesRequested(hoverActions.uri, hoverActions.label) }
     }
     function showContext(row, selected, x, y) {
         if (activeDirectoryModel.busy || switching) return
@@ -1473,9 +1488,18 @@ FocusScope {
         id: backgroundContext
         objectName: "backgroundContextMenu"
         exitFocusTarget: root
-        MenuItem { objectName: "backgroundPasteFilesAction"; text: qsTr("Paste"); enabled: root.pasteEnabled; onTriggered: root.requestPaste() }
-        MenuItem { objectName: "backgroundCreateFolderAction"; text: qsTr("Create folder"); enabled: !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
-        HicsMenuItem { objectName: "createFileAction"; text: qsTr("Create file"); symbol: "note_add"; enabled: !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFile() }
+        HicsMenuItem { actionId: "paste"; commands: root.contextCommands; symbol: "content_paste"; objectName: "backgroundPasteFilesAction"; text: qsTr("Paste"); enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.requestPaste() }
+        HicsMenu {
+            objectName: "backgroundPasteAsMenu"
+            actionId: "pasteAs"
+            title: qsTr("Paste as")
+            HicsMenuItem { actionId: "pasteMove"; text: qsTr("Move"); symbol: "drive_file_move"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("move") }
+            HicsMenuItem { actionId: "pasteCopy"; text: qsTr("Copy"); symbol: "content_copy"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("copy") }
+            HicsMenuItem { actionId: "pasteLink"; text: qsTr("Link"); symbol: "link"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("link") }
+        }
+        MenuSeparator {}
+        HicsMenuItem { actionId: "newFolder"; commands: root.contextCommands; symbol: "create_new_folder"; objectName: "backgroundCreateFolderAction"; text: qsTr("Create folder"); enabled: !root.activeDirectoryModel.volumeReadOnly && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
+        HicsMenuItem { actionId: "newFile"; commands: root.contextCommands; objectName: "createFileAction"; text: qsTr("Create file"); symbol: "note_add"; enabled: !root.activeDirectoryModel.volumeReadOnly && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFile() }
     }
     TapHandler {
         acceptedButtons: Qt.RightButton
@@ -1509,14 +1533,21 @@ FocusScope {
         palette.highlightedText: Theme.mOnSurface
         font.family: Theme.fontFamily
         // Chrome (membrane plate, fillet, M03 transitions) comes from HicsMenu.
-        MenuItem { objectName: "entryRenameAction"; text: qsTr("Rename"); enabled: root.selectionCount > 0 && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginRename() }
-        MenuItem { text: qsTr("Create folder"); enabled: !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
-        MenuItem { text: qsTr("Open", "verb"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, false) }
-        MenuItem { text: qsTr("Open with…"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, true) }
+        HicsMenuItem { actionId: "open"; commands: root.contextCommands; symbol: "folder_open"; text: qsTr("Open", "verb"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, false) }
+        HicsMenuItem { actionId: "openWith"; commands: root.contextCommands; symbol: "open_in_new"; visible: contextMenu.targetRow >= 0 && !root.activeDirectoryModel.isDirectoryRow(contextMenu.targetRow); height: visible ? implicitHeight : 0; text: qsTr("Open with…"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, true) }
         MenuSeparator {}
-        MenuItem { objectName: "copyFilesAction"; text: qsTr("Copy"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionFiles() }
-        MenuItem { objectName: "cutFilesAction"; text: qsTr("Cut", "verb"); enabled: root.selectionCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.cutSelectedFiles() }
-        HicsMenuItem {
+        HicsMenuItem { actionId: "copy"; commands: root.contextCommands; symbol: "content_copy"; objectName: "copyFilesAction"; text: qsTr("Copy"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionFiles() }
+        HicsMenuItem { actionId: "cut"; commands: root.contextCommands; symbol: "content_cut"; objectName: "cutFilesAction"; text: qsTr("Cut", "verb"); enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.cutSelectedFiles() }
+        HicsMenuItem { actionId: "paste"; commands: root.contextCommands; symbol: "content_paste"; objectName: "pasteFilesAction"; text: qsTr("Paste"); enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.requestPaste() }
+        HicsMenu {
+            objectName: "PasteAsMenu"
+            actionId: "pasteAs"
+            title: qsTr("Paste as")
+            HicsMenuItem { objectName: "pasteMoveAction"; actionId: "pasteMove"; text: qsTr("Move"); symbol: "drive_file_move"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("move") }
+            HicsMenuItem { objectName: "pasteCopyAction"; actionId: "pasteCopy"; text: qsTr("Copy"); symbol: "content_copy"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("copy") }
+            HicsMenuItem { objectName: "pasteLinkAction"; actionId: "pasteLink"; text: qsTr("Link"); symbol: "link"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("link") }
+        }
+        HicsMenuItem { actionId: "pasteInto"; commands: root.contextCommands; height: visible ? implicitHeight : 0
             objectName: "pasteIntoFolderAction"
             text: qsTr("Paste into folder")
             symbol: "content_paste"
@@ -1532,38 +1563,43 @@ FocusScope {
                 root.pasteIntoRequested(model.rowUri(row), row, contextMenu.targetIdentity)
             }
         }
-        MenuItem { objectName: "pasteFilesAction"; text: qsTr("Paste"); enabled: root.pasteEnabled; onTriggered: root.requestPaste() }
-        MenuItem { objectName: "copyToAction"; text: qsTr("Copy to…"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.copyToRequested() }
-        MenuItem { objectName: "moveToAction"; text: qsTr("Move to…"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.moveToRequested() }
-        MenuItem { text: qsTr("Copy path"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionText(false) }
-        MenuItem { text: qsTr("Copy name"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionText(true) }
         MenuSeparator {}
-        MenuItem {
+        HicsMenuItem { actionId: "rename"; commands: root.contextCommands; symbol: "edit"; objectName: "entryRenameAction"; text: qsTr("Rename"); enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginRename() }
+        HicsMenuItem { actionId: "moveTo"; commands: root.contextCommands; symbol: "drive_file_move"; objectName: "moveToAction"; text: qsTr("Move to…"); enabled: !root.activeDirectoryModel.volumeReadOnly && root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.moveToRequested() }
+        HicsMenu {
+            objectName: "contextMenuTransferMenu"
+            actionId: "transfer"
+            title: qsTr("File actions")
+            HicsMenuItem { actionId: "copyTo"; commands: root.contextCommands; symbol: "file_copy"; objectName: "copyToAction"; text: qsTr("Copy to…"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.copyToRequested() }
+            HicsMenuItem { actionId: "newFolder"; commands: root.contextCommands; symbol: "create_new_folder"; text: qsTr("Create folder"); enabled: !root.activeDirectoryModel.volumeReadOnly && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
+            HicsMenuItem { actionId: "copyPath"; commands: root.contextCommands; symbol: "link"; text: qsTr("Copy path"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionText(false) }
+            HicsMenuItem { actionId: "copyName"; commands: root.contextCommands; symbol: "text_fields"; text: qsTr("Copy name"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionText(true) }
+        }
+        HicsMenu {
+            objectName: "contextMenuSelectionMenu"
+            actionId: "selection"
+            title: qsTr("Selection")
+            HicsMenuItem { actionId: "all"; commands: root.contextCommands; symbol: "select_all"; text: qsTr("Select all"); onTriggered: root.activeDirectoryModel.selectAll() }
+            HicsMenuItem { actionId: "invert"; commands: root.contextCommands; symbol: "flip_to_back"; text: qsTr("Invert selection"); enabled: root.activeDirectoryModel.count > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.invertSelection() }
+            HicsMenuItem { actionId: "clear"; commands: root.contextCommands; symbol: "deselect"; text: qsTr("Deselect"); enabled: root.retainedSelectionCount > 0; onTriggered: root.activeDirectoryModel.clearSelection() }
+        }
+        MenuSeparator {}
+        HicsMenuItem { actionId: "trash"; commands: root.contextCommands; symbol: "delete"
             objectName: "trashAction"
             text: qsTr("Move to trash")
-            enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
+            enabled: !root.activeDirectoryModel.volumeReadOnly && root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
             onTriggered: root.requestTrash()
         }
-        MenuSeparator {
-            contentItem: Rectangle {
-                implicitHeight: 1
-                color: Theme.mOutlineVariant
-            }
-        }
-        MenuItem {
+        HicsMenuItem { actionId: "deletePermanent"; commands: root.contextCommands; symbol: "delete_forever"
             objectName: "deletePermanentlyAction"
             // Permanent removal is never the default action (REQ-OPS-062): it asks
             // for explicit confirmation and lists the objects.
             text: qsTr("Delete permanently…")
-            enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
+            enabled: !root.activeDirectoryModel.volumeReadOnly && root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
             onTriggered: root.permanentDeleteRequested()
         }
         MenuSeparator {}
-        MenuItem { text: qsTr("Select all"); onTriggered: root.activeDirectoryModel.selectAll() }
-        MenuItem { text: qsTr("Invert selection"); enabled: root.activeDirectoryModel.count > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.invertSelection() }
-        MenuItem { text: qsTr("Deselect"); enabled: root.retainedSelectionCount > 0; onTriggered: root.activeDirectoryModel.clearSelection() }
-        MenuSeparator {}
-        MenuItem { text: qsTr("Properties"); enabled: contextMenu.singleTarget; onTriggered: root.propertiesRequested(contextMenu.targetRow) }
+        HicsMenuItem { actionId: "properties"; commands: root.contextCommands; symbol: "info"; text: qsTr("Properties"); enabled: contextMenu.singleTarget; onTriggered: root.propertiesRequested(contextMenu.targetRow) }
     }
     Connections {
         target: root.entryEditOwner

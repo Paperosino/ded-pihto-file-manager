@@ -129,6 +129,10 @@
             <translation>Копировать в папку</translation>
         </message>
         <message>
+            <source>Move</source>
+            <translation>Переместить</translation>
+        </message>
+        <message>
             <source>unknown</source>
             <translation>неизвестно</translation>
         </message>
@@ -333,6 +337,11 @@
             </translation>
         </message>
         <message>
+            <source>Skipped: %1</source>
+            <extracomment>%1 is the number of skipped conflicts.</extracomment>
+            <translation>Пропущено: %1</translation>
+        </message>
+        <message>
             <source>Copying folder contents and preserving metadata… Detailed tree progress is not available yet.</source>
             <translation>Копирование содержимого папки и сохранение метаданных… Подробный прогресс дерева пока недоступен.</translation>
         </message>
@@ -408,6 +417,14 @@
         <message>
             <source>Copy</source>
             <translation>Копировать</translation>
+        </message>
+        <message>
+            <source>Skip</source>
+            <translation>Пропустить</translation>
+        </message>
+        <message>
+            <source>Link</source>
+            <translation>Ссылка</translation>
         </message>
         <message>
             <source>Cancel</source>
@@ -876,12 +893,32 @@
             <translation>Копировать в…</translation>
         </message>
         <message>
+            <source>File actions</source>
+            <translation>Действия с файлом</translation>
+        </message>
+        <message>
+            <source>Paste as</source>
+            <translation>Вставить как</translation>
+        </message>
+        <message>
+            <source>Move</source>
+            <translation>Переместить</translation>
+        </message>
+        <message>
+            <source>Link</source>
+            <translation>Ссылка</translation>
+        </message>
+        <message>
             <source>Copy path</source>
             <translation>Скопировать путь</translation>
         </message>
         <message>
             <source>Copy name</source>
             <translation>Скопировать имя</translation>
+        </message>
+        <message>
+            <source>Selection</source>
+            <translation>Выделение</translation>
         </message>
         <message>
             <source>Select all</source>
@@ -1617,6 +1654,11 @@
                 <numerusform>Вставка: %1 из %Ln</numerusform>
                 <numerusform>Вставка: %1 из %Ln</numerusform>
             </translation>
+        </message>
+        <message>
+            <source>Moved: %1 · Skipped: %2 · Errors: %3 · Warnings: %4 · Pending: %5</source>
+            <extracomment>%1 moved, %2 skipped, %3 failed, %4 warnings, %5 not processed.</extracomment>
+            <translation>Перемещено: %1 · Пропущено: %2 · Ошибок: %3 · Предупреждений: %4 · Осталось: %5</translation>
         </message>
         <message>
             <source>%1: %2</source>
@@ -6248,6 +6290,13 @@ Details: %2</source>
         <message>
             <source>Close</source>
             <translation>Закрыть</translation>
+        </message>
+    </context>
+    <context>
+        <name>HicsMenuItem</name>
+        <message>
+            <source>Action unavailable in the current state</source>
+            <translation>Действие сейчас недоступно</translation>
         </message>
     </context>
 </TS>

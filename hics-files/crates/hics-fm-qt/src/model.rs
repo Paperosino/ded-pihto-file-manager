@@ -121,6 +121,7 @@ pub(crate) mod qobject {
         #[qproperty(QString, tree_selected_size_bytes, cxx_name = "treeSelectedSizeBytes")]
         /// Available bytes on the current volume as a decimal u128 string; empty when the
         /// backend cannot report it (REQ-VIEW-114: shown only when available).
+        #[qproperty(bool, volume_read_only, cxx_name = "volumeReadOnly")]
         #[qproperty(QString, volume_free_bytes, cxx_name = "volumeFreeBytes")]
         #[qproperty(
             i32,
@@ -889,6 +890,7 @@ pub struct FolderModelRust {
     selected_count: i32,
     selected_size_bytes: QString,
     tree_selected_size_bytes: QString,
+    volume_read_only: bool,
     volume_free_bytes: QString,
     total_count: i32,
     filter_candidate_count: i32,
@@ -1461,6 +1463,7 @@ pub(crate) fn secondary_key(code: i32) -> Option<(hics_fm_core::SortField, bool)
 
 impl qobject::FolderModel {
     pub fn refresh_volume_space(mut self: Pin<&mut Self>) {
+        self.as_mut().set_volume_read_only(false);
         let Some(uri) = self.rust().uri.clone() else {
             self.as_mut().set_volume_free_bytes(QString::default());
             return;
@@ -1474,13 +1477,14 @@ impl qobject::FolderModel {
         let context = OpContext::new(DirGeneration(generation));
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let free = match LocalBackend.filesystem_space(&uri, context).await {
-                Ok(space) => space.available_bytes.to_string(),
-                Err(_) => String::new(),
+            let (free, read_only) = match LocalBackend.filesystem_space(&uri, context).await {
+                Ok(space) => (space.available_bytes.to_string(), space.read_only),
+                Err(_) => (String::new(), false),
             };
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().generation == generation {
+                    model.as_mut().set_volume_read_only(read_only);
                     let value = QString::from(&free);
                     if model.volume_free_bytes() != &value {
                         model.as_mut().set_volume_free_bytes(value);

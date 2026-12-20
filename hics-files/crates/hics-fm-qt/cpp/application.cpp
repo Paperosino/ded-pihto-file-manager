@@ -829,6 +829,7 @@ void SmokeProbe::check() {
     if (!model || !window) { finishSmoke(2); return; }
 #include "smoke_manager.inc"
 #include "smoke_hover.inc"
+#include "smoke_context.inc"
 #include "smoke_palette.inc"
 #include "smoke_session.inc"
 #include "smoke_native_background.inc"
