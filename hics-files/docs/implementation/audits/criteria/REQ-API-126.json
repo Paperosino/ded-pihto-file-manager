@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "REQ-API-126",
+  "spec": "| REQ-API-126 | Политика deprecation: фича не удаляется без 2 релизов предупреждения и записи в changelog | MUST | Nautilus урок (F-06) | чек-лист релиза |",
+  "build": "363333da",
+  "review": "Локальные проверки release CLI на синтетической истории. Независимый DSH-аудит этой версии не проводился.",
+  "criteria": [
+    {
+      "condition": "Два предыдущих выпуска предупреждали о том же идентификаторе",
+      "expected": "Одинаковые версии, разные ключи, недостающие доказательства и переписанные предупреждения отвергаются",
+      "observed": "8 unit-тестов истории и 10 CLI-сценариев прошли",
+      "route": "scripts/check_deprecation.py",
+      "check": "python3 -B scripts/test-deprecation.py && python3 -B qa/deprecation/acceptance.py",
+      "verdict": "PASS",
+      "probes": [
+        "script:deprecation"
+      ]
+    },
+    {
+      "condition": "Исчезновение из инвентаря требует записи Removed и миграции",
+      "expected": "Тикет с полными галочками блокируется при тихом удалении или отсутствии миграции",
+      "observed": "test_unrecorded и test_migration вернули ожидаемые причины, test_release разрешил выпуск",
+      "route": "scripts/release_ticket.py --commit SHA",
+      "check": "python3 -B qa/deprecation/acceptance.py",
+      "verdict": "PASS",
+      "probes": [
+        "script:deprecation"
+      ]
+    },
+    {
+      "condition": "Полнота фактической поверхности и предъявление предупреждений в выпусках",
+      "verdict": "BLOCKED",
+      "reason": "Нет опубликованных тегов и полного сверенного инвентаря 0.1.0. Содержимое отчётов о видимом предупреждении и полноту инвентаря проверяет ответственный за выпуск."
+    }
+  ]
+}

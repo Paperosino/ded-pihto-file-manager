@@ -2,9 +2,13 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
-## Текущее состояние, 20 декабря 2026 (sec-023)
+## Текущее состояние, 20 декабря 2026
 
-Последний проверенный срез — `688c08d5094cd757607b466abaa9b4a7a7d0808b` (интеграция `sec-023`). Реестр: 1878 записей, 1213 `met`, 0 `partial`, 665 `unassessed` (64.5%). Журнал — [sessions/20261220T021640Z.md](sessions/20261220T021640Z.md).
+После [проверки истории выпусков](sessions/20261220T140933Z.md) на 363333da — 1213 met, 1 partial, 664 unassessed (64,6%). До первого выпуска нужен сверенный инвентарь. Прежняя волна DSH deprecation-06 закрыта без интеграции.
+
+## Предыдущий срез (sec-023)
+
+Последний проверенный срез — `688c08d5094cd757607b466abaa9b4a7a7d0808b` (интеграция `sec-023`). Реестр: 1878 записей, 1213 `met`, 0 `partial`, 665 `unassessed` (64.6%). Журнал — [sessions/20261220T021640Z.md](sessions/20261220T021640Z.md).
 
 - Принят `REQ-SEC-023`: создание/публикация используют `O_EXCL`/`RENAME_NOREPLACE`, trash-root через fd `mkdirat/openat`, search catalog `NOREPLACE`, known_hosts `create_new/append`; `qa/sec-023` 15 PASS; аудит pass (`audit-sec-023-08`, `688c08d`); verify `/var/tmp/dpfm/evidence-8su206_p`; acceptance `/var/tmp/dpfm/accept-sec023`.
 
@@ -12,7 +16,7 @@
 
 ## Текущее состояние, 20 декабря 2026 (sec-084)
 
-Последний проверенный срез — `216b0918dc7a285c9480b571317367e69234cf8b` (интеграция `sec-084`). Реестр: 1878 записей, 1212 `met`, 0 `partial`, 666 `unassessed` (64.5%). Журнал — [sessions/20261220T004027Z.md](sessions/20261220T004027Z.md).
+Последний проверенный срез — `216b0918dc7a285c9480b571317367e69234cf8b` (интеграция `sec-084`). Реестр: 1878 записей, 1212 `met`, 0 `partial`, 666 `unassessed` (64.6%). Журнал — [sessions/20261220T004027Z.md](sessions/20261220T004027Z.md).
 
 - Принят `REQ-SEC-084`: app+CLI `--diagnose` с фиксированным allowlist, без секретов/путей вне HOME/содержимого файлов; `qa/sec-084` 20 PASS; аудит pass (`audit-sec-084-08`, `216b091`); verify `/var/tmp/dpfm/verify-sec084c.log`; acceptance `/var/tmp/dpfm/accept-sec084`.
 

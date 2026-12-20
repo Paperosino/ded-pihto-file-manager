@@ -1011,9 +1011,15 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1129,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/check_deprecation.py; scripts/release_ticket.py; docs/RELEASE_CHECKLIST.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-126.json",
+        "qa/deprecation/acceptance.py; scripts/test-deprecation.py; scripts/test-release-ticket.py"
+      ],
+      "remaining": "Нет опубликованных тегов и полного сверенного инвентаря 0.1.0. Содержимое отчётов о видимом предупреждении и полноту инвентаря проверяет ответственный за выпуск."
     },
     {
       "id": "REQ-API-221",

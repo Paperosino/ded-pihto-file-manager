@@ -62,8 +62,7 @@
 Подтверждённые блокеры для следующих проходов:
 
 - `REQ-SEC-142`: нет `history.sqlite`; pre-existing `0755` parent отвергается;
-- `REQ-API-126`: release gate структурный, ручная галочка не доказывает два
-  релиза предупреждений; нужен машинный разбор истории CHANGELOG;
+- `REQ-API-126`: сравнение инвентаря по тегам внедрено. До выпуска 0.1.0 сверить полный список CLI, UI, QML, D-Bus и публичных API, проверить отчёты по docs/RELEASE_CHECKLIST.md;
 - `REQ-API-013`: source-comments не являются нормативным исключением; нужен
   исчерпывающий public-API guard и решение по future-return типам;
 - `REQ-API-014`: публичные `Box<dyn Error>` в `test_support`, `search` и
