@@ -900,6 +900,8 @@ pub struct FolderModelRust {
     drop_mime: QString,
     drop_mime_serial: u64,
     trash_serial: u64,
+    // Preserve the delete intent across watcher notifications for this folder only.
+    deletion_generation: Option<u64>,
     trash_cancellation: CancellationToken,
     history: NavigationHistory,
     generation: u64,

@@ -138,6 +138,9 @@ impl qobject::FolderModel {
             || self.rust().creating_directory
             || self.rust().projecting
             || self.rust().refreshing
+            // Starting a refresh increments generation. Keep the pending flag until
+            // the deletion has published its identity-checked successor.
+            || self.rust().deletion_generation == Some(self.rust().generation)
         {
             return;
         }
@@ -272,6 +275,12 @@ impl qobject::FolderModel {
                     return;
                 }
                 match result {
+                    // A scan admitted before delete may have observed only part
+                    // of the batch. Drop that snapshot and coalesce a new scan.
+                    _ if model.rust().deletion_generation == Some(generation) => {
+                        model.as_mut().rust_mut().refresh_pending = true;
+                        model.as_mut().rust_mut().selection_observation = None;
+                    },
                     Ok((
                         entries,
                         visible,

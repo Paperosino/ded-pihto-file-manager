@@ -1890,7 +1890,7 @@ void SmokeProbe::check() {
             return;
         }
         if (m_trashStage == 1) {
-            if (folder->property("trashing").toBool()) {
+            if (folder->property("trashing").toBool() || folder->property("refreshing").toBool()) {
                 if (m_trashRetries++ < 200) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
                 qWarning() << "trash probe: delete never finished";
                 finishSmoke(461); return;
@@ -1988,12 +1988,19 @@ void SmokeProbe::check() {
             QCoreApplication::sendEvent(window, &release);
             std::fprintf(stderr, "PASS: Shift+Delete asked for confirmation before permanent removal\n");
             m_trashRetries = 0;
+            // Deterministic F5-equivalent while the worker's completion is queued.
+            // A refresh must not supersede the captured successor generation.
+            if (!folder->property("trashing").toBool()
+                || !QMetaObject::invokeMethod(folder, "refresh")) {
+                qWarning() << "trash probe: concurrent refresh not exercised";
+                finishSmoke(471); return;
+            }
             m_trashStage = 3;
             QTimer::singleShot(120, this, &SmokeProbe::check);
             return;
         }
         if (m_trashStage == 3) {
-            if (folder->property("trashing").toBool()) {
+            if (folder->property("trashing").toBool() || folder->property("refreshing").toBool()) {
                 if (m_trashRetries++ < 200) { QTimer::singleShot(50, this, &SmokeProbe::check); return; }
                 finishSmoke(468); return;
             }

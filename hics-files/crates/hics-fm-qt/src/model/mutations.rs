@@ -86,6 +86,7 @@ impl qobject::FolderModel {
         let cancellation = CancellationToken::new();
         self.as_mut().rust_mut().trash_serial = serial;
         self.as_mut().rust_mut().trash_cancellation = cancellation.clone();
+        self.as_mut().rust_mut().deletion_generation = Some(intent.generation);
         self.as_mut().set_trashing(true);
         self.as_mut().set_trash_total(i32::try_from(sources.len()).unwrap_or(i32::MAX));
         self.as_mut().set_trash_processed(0);
@@ -213,19 +214,17 @@ impl qobject::FolderModel {
                 );
                 model.as_mut().sync_selection_context();
                 model.as_mut().set_trash_processed(processed);
+                model.as_mut().rust_mut().deletion_generation = None;
                 model.as_mut().set_trashing(false);
                 if !summary.is_empty() {
                     model.as_mut().set_trash_error(QString::from(&summary));
                 }
                 // Re-read the directory only if the user is still looking at it.
                 if model.rust().generation == generation && done > 0 {
-                    if model.rust().busy || model.rust().refreshing {
-                        // A listing or refresh is still in flight; mark the directory for a
-                        // re-read once it settles instead of dropping the update.
-                        model.as_mut().rust_mut().refresh_pending = true;
-                    } else {
-                        model.as_mut().refresh();
-                    }
+                    model.as_mut().refresh();
+                } else {
+                    // A rejected or cancelled delete can still have pending watch hints.
+                    model.as_mut().flush_refresh();
                 }
             });
         });
@@ -276,6 +275,7 @@ impl qobject::FolderModel {
         let cancellation = CancellationToken::new();
         self.as_mut().rust_mut().trash_serial = serial;
         self.as_mut().rust_mut().trash_cancellation = cancellation.clone();
+        self.as_mut().rust_mut().deletion_generation = Some(intent.generation);
         self.as_mut().set_trashing(true);
         self.as_mut().set_trash_total(i32::try_from(targets.len()).unwrap_or(i32::MAX));
         self.as_mut().set_trash_processed(0);
@@ -413,18 +413,16 @@ impl qobject::FolderModel {
                 model.as_mut().sync_selection_context();
                 model.as_mut().set_trash_done(done);
                 model.as_mut().set_trash_processed(processed);
+                model.as_mut().rust_mut().deletion_generation = None;
                 model.as_mut().set_trashing(false);
                 if !summary.is_empty() {
                     model.as_mut().set_trash_error(QString::from(&summary));
                 }
                 if model.rust().generation == generation && done > 0 {
-                    if model.rust().busy || model.rust().refreshing {
-                        // A listing or refresh is still in flight; mark the directory for a
-                        // re-read once it settles instead of dropping the update.
-                        model.as_mut().rust_mut().refresh_pending = true;
-                    } else {
-                        model.as_mut().refresh();
-                    }
+                    model.as_mut().refresh();
+                } else {
+                    // A rejected or cancelled delete can still have pending watch hints.
+                    model.as_mut().flush_refresh();
                 }
             });
         });
