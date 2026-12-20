@@ -377,10 +377,19 @@ mod tests {
         );
         assert_eq!(server_origin(b"ftps", "::1", None).as_deref(), Some("ftps://[::1]"));
         assert_eq!(server_origin(b"ftpis", "host", None).as_deref(), Some("ftps://host:990"));
-        assert!(server_origin(b"ftpis", "host", Some("21")).is_none());
-        assert!(server_origin(b"ftps", "host", Some("990")).is_none());
+        assert!(
+            server_origin(b"ftpis", "host", Some("21")).is_none(),
+            "implicit TLS would become explicit"
+        );
+        assert!(
+            server_origin(b"ftps", "host", Some("990")).is_none(),
+            "explicit TLS would become implicit"
+        );
         for kind in [b"smb-share".as_slice(), b"ftp://evil", b"FTP"] {
-            assert!(server_origin(kind, "files.example", None).is_none());
+            assert!(
+                server_origin(kind, "files.example", None).is_none(),
+                "unexpected scheme accepted: {kind:?}"
+            );
         }
         for host in ["", "user@files.example", "a/b", "a:99", "a#frag", "a..b", "a%00", "a\nb"] {
             assert!(server_origin(b"sftp", host, None).is_none(), "invalid host accepted");
