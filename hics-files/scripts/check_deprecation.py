@@ -56,7 +56,7 @@ def errors(text: str) -> list[str]:
                 problems.append(
                     f"{version}: {item!r} removed after {history.get(item, 0)} warning releases (need 2)"
                 )
-        for item in bullets(body, "Deprecated"):
+        for item in set(bullets(body, "Deprecated")):
             history[item] = history.get(item, 0) + 1
     return problems
 

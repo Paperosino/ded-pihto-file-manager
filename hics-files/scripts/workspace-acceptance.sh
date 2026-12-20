@@ -21,6 +21,7 @@ python3 -B scripts/test-perf-gate.py
 python3 -B scripts/perf_gate.py --validate
 python3 -B scripts/test-check-test-suite.py
 python3 -B scripts/test-release-ticket.py
+python3 -B scripts/test-deprecation.py
 python3 -B scripts/check-requirements.py
 python3 -B scripts/test-requirement-anchors.py
 python3 -B scripts/test-copy-messages.py

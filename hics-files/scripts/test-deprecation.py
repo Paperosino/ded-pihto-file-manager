@@ -23,6 +23,10 @@ class DeprecationHistory(unittest.TestCase):
         text = history(("2.0", "### Removed\n- old-widget\n"), ("2.1", "### Deprecated\n- old-widget\n"), ("2.2", "### Deprecated\n- old-widget\n"))
         self.assertTrue(gate.errors(text))
 
+    def test_same_release_duplicates_do_not_count_as_two_releases(self):
+        text = history(("1.0", "### Deprecated\n- old-widget\n- old-widget\n"), ("2.0", "### Removed\n- old-widget\n"))
+        self.assertTrue(gate.errors(text))
+
     def test_other_items_do_not_authorize_removal(self):
         text = history(("1.0", "### Deprecated\n- other\n"), ("1.1", "### Deprecated\n- other\n"), ("2.0", "### Removed\n- old-widget\n"))
         self.assertTrue(gate.errors(text))
