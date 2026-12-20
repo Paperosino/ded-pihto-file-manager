@@ -12,6 +12,8 @@ pub mod mount_prompt;
 mod mtp;
 pub mod native;
 pub mod places;
+mod profile;
+pub use profile::StoragePaths;
 mod routes;
 mod shares;
 pub use gio::Cancellable;

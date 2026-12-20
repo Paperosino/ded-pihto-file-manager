@@ -26,8 +26,11 @@ fn private(dir: &Path) -> std::io::Result<()> {
     Ok(())
 }
 fn root() -> std::io::Result<PathBuf> {
-    let base =
-        PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").ok_or(std::io::ErrorKind::NotFound)?);
+    let base = crate::profile::paths()
+        .map_err(std::io::Error::other)?
+        .runtime
+        .clone()
+        .ok_or(std::io::ErrorKind::NotFound)?;
     if !base.is_absolute() {
         return Err(std::io::ErrorKind::InvalidInput.into());
     }

@@ -502,7 +502,7 @@ def known_hosts_problems(auth: str, sftp_raw: str) -> list[str]:
     problems: list[str] = []
     remember = squash(fn_body(auth, "remember_key"))
     need_body(problems, "storage remember_key()", remember, (
-        "let path = app_hosts();",
+        "let path = app_hosts()?;",
         "if !path.is_absolute()",
         "std::fs::create_dir_all(directory)",
         "rustix::fs::flock(&dir, rustix::fs::FlockOperation::NonBlockingLockExclusive)",

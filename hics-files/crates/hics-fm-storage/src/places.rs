@@ -107,6 +107,18 @@ fn valid(profile: &Profile) -> bool {
         && matches!(profile.auth.as_str(), "agent" | "password" | "anonymous")
         && super::address(&profile.address).is_ok()
 }
+fn read_book(dir: &Path) -> Result<Book> {
+    let Some(data) = bytes(&dir.join("connections.toml"), 1024 * 1024)? else {
+        return Ok(Book { version: 1, connection: vec![] });
+    };
+    let book: Book =
+        toml::from_str(std::str::from_utf8(&data).map_err(|_| crate::StorageError::Profile)?)
+            .map_err(|_| crate::StorageError::Profile)?;
+    if book.version != 1 || book.connection.len() > 128 || !book.connection.iter().all(valid) {
+        return Err(crate::StorageError::Profile);
+    }
+    Ok(book)
+}
 impl Store {
     fn new(dir: PathBuf, cache: PathBuf) -> Result<Self> {
         private(&dir)?;
@@ -118,21 +130,12 @@ impl Store {
     }
     fn user() -> Result<Self> {
         Self::new(
-            gio::glib::user_config_dir().join("hics-files"),
-            gio::glib::user_cache_dir().join("hics-files/offline"),
+            crate::profile::paths()?.config.join("hics-files"),
+            crate::profile::paths()?.cache.join("hics-files/offline"),
         )
     }
     fn book(&self) -> Result<Book> {
-        let Some(data) = bytes(&self.dir.join("connections.toml"), 1024 * 1024)? else {
-            return Ok(Book { version: 1, connection: vec![] });
-        };
-        let book: Book =
-            toml::from_str(std::str::from_utf8(&data).map_err(|_| crate::StorageError::Profile)?)
-                .map_err(|_| crate::StorageError::Profile)?;
-        if book.version != 1 || book.connection.len() > 128 || !book.connection.iter().all(valid) {
-            return Err(crate::StorageError::Profile);
-        }
-        Ok(book)
+        read_book(&self.dir)
     }
     fn save(&self, book: &Book) -> Result<()> {
         let data = toml::to_string(book).map_err(|_| crate::StorageError::Profile)?;
@@ -306,19 +309,35 @@ impl Store {
     }
 }
 pub(super) fn action(action: &str, input: &str) -> Result<Value> {
-    let config = gio::glib::user_config_dir();
-    if !config.is_absolute() {
-        return Ok(json!({"places":[]}));
-    }
-    if action == "places" && !config.join("hics-files/connections.toml").exists() {
-        return Ok(json!({"places":[]}));
+    if action == "places" {
+        let Ok(profile) = crate::profile::paths() else {
+            return Ok(json!({"places":[]}));
+        };
+        let dir = profile.config.join("hics-files");
+        let meta = match fs::symlink_metadata(&dir) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(json!({"places":[]})),
+            Ok(m) if m.is_dir() && m.uid() == rustix::process::geteuid().as_raw() => m,
+            _ => return Err(crate::StorageError::Profile),
+        };
+        if meta.mode() & 0o022 != 0 {
+            return Err(crate::StorageError::Profile);
+        }
+        // Connections are published by atomic rename. A reader needs no writable store.
+        return Ok(json!({"places":read_book(&dir)?.connection}));
     }
     Store::user()?.action(action, input)
 }
 /// Store the most recent directory metadata of a previously saved account.
 pub(super) fn record(address: &str, user: &str, path: &str, listing: &Value) -> Result<()> {
-    let config = gio::glib::user_config_dir();
-    if !config.is_absolute() || !config.join("hics-files/connections.toml").exists() {
+    let Ok(profile) = crate::profile::paths() else {
+        return Ok(());
+    };
+    if !profile
+        .config
+        .join("hics-files/connections.toml")
+        .try_exists()
+        .map_err(|_| crate::StorageError::Profile)?
+    {
         return Ok(());
     }
     let store = Store::user()?;

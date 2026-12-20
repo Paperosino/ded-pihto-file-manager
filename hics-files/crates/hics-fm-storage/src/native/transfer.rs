@@ -249,11 +249,11 @@ impl Browser {
                 let (mut src, stamp) = open_source(source, expected).await?;
                 // Finish reading and validating the entire source before touching the remote file.
                 let snapshot = tokio::task::spawn_blocking(|| {
-                    let root = gio::glib::user_cache_dir();
+                    let root = &crate::profile::paths().map_err(std::io::Error::other)?.cache;
                     if !root.is_absolute() {
                         return Err(std::io::Error::other("cache"));
                     }
-                    std::fs::create_dir_all(&root)?;
+                    std::fs::create_dir_all(root)?;
                     tempfile::tempfile_in(root)
                 })
                 .await

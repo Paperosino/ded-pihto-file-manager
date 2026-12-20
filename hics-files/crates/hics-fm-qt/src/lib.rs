@@ -36,6 +36,7 @@ mod trash_model;
 mod type_ahead;
 mod view_store;
 pub use hics_fm_search::SearchPaths;
+pub use hics_fm_storage::StoragePaths;
 pub use hics_fm_storage::native::bridge::cleanup as cleanup_standalone_bridge;
 use host_runtime::{require_gui_thread, runtime_handle};
 pub use host_runtime::{with_profile, with_runtime, with_search_profile};

@@ -77,6 +77,7 @@ pub(super) async fn request(
         return Err(crate::StorageError::SmbUnavailable);
     }
     let mut child = tokio::process::Command::new(python)
+        .env("XDG_STATE_HOME", &crate::profile::paths()?.state)
         .args(["-I", "-B", "-c", include_str!("smb_worker.py")])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

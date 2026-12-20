@@ -4,6 +4,7 @@ use zeroize::Zeroizing;
 
 type Result = std::result::Result<(), Box<dyn std::error::Error>>;
 fn main() -> Result {
+    hics_fm_storage::StoragePaths::from_environment()?.install()?;
     tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(run())
 }
 

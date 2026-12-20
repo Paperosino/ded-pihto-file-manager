@@ -61,22 +61,25 @@ def file_digest(conn, handle, length):
 def journal(scope, folder, create=True):
     """One exclusive lock per remote folder. Never store login material."""
     root = Path(os.environ.get("XDG_STATE_HOME", ""))
-    if not root.is_absolute():
-        root = Path.home() / ".local/state"
-    root.mkdir(parents=True, exist_ok=True)
+    if not root.is_absolute() or ".." in root.parts:
+        raise ValueError("explicit state directory required")
     key = hashlib.sha256(json.dumps([*scope, folder]).encode()).hexdigest()
     directory = root / ("hics-files-smb-" + key)
-    if not create and not directory.exists():
-        yield None
-        return
-    directory.mkdir(mode=0o700, exist_ok=True)
     if create:
+        root.mkdir(parents=True, exist_ok=True)
+        directory.mkdir(mode=0o700, exist_ok=True)
         parent = os.open(root, os.O_DIRECTORY)
         try:
             os.fsync(parent)
         finally:
             os.close(parent)
-    fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        if create:
+            raise
+        yield None
+        return
     try:
         st = os.fstat(fd)
         if st.st_uid != os.getuid() or st.st_mode & 0o077:

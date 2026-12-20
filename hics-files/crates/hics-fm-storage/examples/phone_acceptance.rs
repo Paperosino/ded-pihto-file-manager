@@ -9,6 +9,7 @@ use std::{
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    hics_fm_storage::StoragePaths::from_environment()?.install()?;
     let devices = execute("list", "", &Cancellable::new())?;
     let phones: Vec<_> = devices["rows"]
         .as_array()

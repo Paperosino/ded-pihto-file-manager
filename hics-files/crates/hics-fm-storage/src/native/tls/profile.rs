@@ -67,7 +67,8 @@ fn private(path: &Path) -> Result<Zeroizing<Vec<u8>>> {
     Ok(bytes)
 }
 fn select(url: &super::super::Url) -> Result<Profile> {
-    let base = gio::glib::user_config_dir();
+    let base =
+        crate::profile::paths().map_or_else(|_| gio::glib::user_config_dir(), |p| p.config.clone());
     if !base.is_absolute() {
         return Ok(Profile::default());
     }

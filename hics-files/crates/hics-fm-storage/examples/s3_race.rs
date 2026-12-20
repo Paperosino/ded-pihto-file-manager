@@ -5,6 +5,7 @@ use zeroize::Zeroizing;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    hics_fm_storage::StoragePaths::from_environment()?.install()?;
     let port = std::env::var("HICS_S3_PORT")?.parse::<u16>()?;
     let secret = Zeroizing::new(std::env::var("HICS_S3_FIXTURE")?);
     let endpoint = format!("127.0.0.1:{port}");

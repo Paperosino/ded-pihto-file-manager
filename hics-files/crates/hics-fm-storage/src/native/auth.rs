@@ -72,8 +72,8 @@ pub(super) async fn agent(handle: &mut client::Handle<KnownHost>, user: &str) ->
 }
 
 #[cfg(feature = "native-sftp")]
-fn app_hosts() -> std::path::PathBuf {
-    gio::glib::user_data_dir().join("hics-files/known_hosts")
+fn app_hosts() -> Result<std::path::PathBuf> {
+    Ok(crate::profile::paths()?.data.join("hics-files/known_hosts"))
 }
 
 #[cfg(feature = "native-sftp")]
@@ -84,7 +84,7 @@ pub(super) fn known_keys(host: &str, port: u16) -> Result<Vec<keys::PublicKey>> 
     {
         return Err(crate::StorageError::Invalid);
     }
-    let local = app_hosts();
+    let local = app_hosts()?;
     if !local.is_absolute() {
         return Err(crate::StorageError::HostKey);
     }
@@ -117,7 +117,7 @@ pub(super) fn known_keys(host: &str, port: u16) -> Result<Vec<keys::PublicKey>> 
 #[cfg(feature = "native-sftp")]
 pub(super) fn remember_key(host: &str, port: u16, key: &keys::PublicKey) -> Result<()> {
     use std::io::Write;
-    let path = app_hosts();
+    let path = app_hosts()?;
     if !path.is_absolute() {
         return Err(crate::StorageError::HostKey);
     }

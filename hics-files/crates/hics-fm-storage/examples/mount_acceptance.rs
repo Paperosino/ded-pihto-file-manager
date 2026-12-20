@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    hics_fm_storage::StoragePaths::from_environment()?.install()?;
     let mode = std::env::args().nth(1).ok_or("missing mode")?;
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     let token = Cancellable::new();

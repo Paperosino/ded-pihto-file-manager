@@ -7,6 +7,7 @@ use zeroize::Zeroizing;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    hics_fm_storage::StoragePaths::from_environment()?.install()?;
     let port = std::env::var("HICS_BENCH_PORT")?.parse::<u16>()?;
     let scheme = std::env::args().nth(1).ok_or("scheme")?;
     let home = std::env::var("HOME")?;

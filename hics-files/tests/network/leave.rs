@@ -6,6 +6,30 @@ use tokio_util::sync::CancellationToken;
 
 #[tokio::test]
 async fn leave_stalled_connections() -> std::result::Result<(), Box<dyn std::error::Error>> {
+    // A profile is immutable process-wide. Other network tests must not inherit it.
+    const CHILD: &str = "HICS_TEST_LEAVE_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let child = std::process::Command::new(std::env::current_exe()?)
+            .args(["--exact", "metrics::leave::leave_stalled_connections", "--nocapture"])
+            .env(CHILD, "1")
+            .output()?;
+        assert!(
+            child.status.success() && String::from_utf8_lossy(&child.stdout).contains("1 passed"),
+            "isolated leave probe failed or skipped: {child:?}"
+        );
+        println!("{}", String::from_utf8_lossy(&child.stdout));
+        return Ok(());
+    }
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    crate::StoragePaths::new(
+        root.join("config"),
+        root.join("cache"),
+        root.join("data"),
+        root.join("state"),
+        None,
+    )?
+    .install()?;
     for protocol in ["s3", "davs", "smb", "ftps", "ftp"] {
         let listener = TcpListener::bind("127.0.0.2:0").await?;
         let url = format!("{protocol}://{}/fixture/", listener.local_addr()?);

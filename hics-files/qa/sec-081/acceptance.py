@@ -594,8 +594,11 @@ def smb_transport_problems(smb: str, worker_raw: str) -> list[str]:
         problems.append("SMB child command builder not found")
     else:
         command = body[start:end + len(".spawn()")]
-        if ".env(" in command or ".envs(" in command or ".env_clear(" in command:
-            problems.append("SMB child command mutates the environment")
+        state = '.env("XDG_STATE_HOME", &crate::profile::paths()?.state)'
+        if command.count(state) != 1 or re.search(
+            r"\.\s*env(?:s|_clear|_remove)?\s*\(", command.replace(state, "", 1)
+        ):
+            problems.append("SMB child requires exactly one host-selected state path and no other environment changes")
         if ".arg(" in command:
             problems.append("SMB child command adds an extra single argument")
         if re.search(
@@ -899,6 +902,15 @@ def self_tests(root: Path, report: Report) -> None:
         "REQ-SEC-081", "negative-control-smb-password-in-env",
         bad != smb_raw and bool(found),
         "injecting the SMB password into child environment is rejected",
+        f"mutation={bad != smb_raw}; problems={found[:4]}",
+    )
+
+    bad = smb_raw.replace("&crate::profile::paths()?.state", "untrusted_path", 1)
+    found = smb_transport_problems(production_rust(bad), worker_raw)
+    report.check(
+        "REQ-SEC-081", "negative-control-smb-state-substitution",
+        bad != smb_raw and any("host-selected state" in issue for issue in found),
+        "substitution of an arbitrary value for the host state root is rejected",
         f"mutation={bad != smb_raw}; problems={found[:4]}",
     )
 

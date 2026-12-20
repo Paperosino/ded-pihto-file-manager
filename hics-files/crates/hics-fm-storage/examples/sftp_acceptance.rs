@@ -865,6 +865,7 @@ async fn exercise() -> TestResult {
 }
 
 fn main() -> TestResult {
+    hics_fm_storage::StoragePaths::from_environment()?.install()?;
     if std::env::var_os("HICS_ISOLATED_SFTP").is_some() {
         let home = std::path::PathBuf::from(std::env::var_os("HOME").ok_or("test home")?);
         if !home.starts_with("/var/tmp/dpfm") || !home.join(".sftp-test").is_file() {

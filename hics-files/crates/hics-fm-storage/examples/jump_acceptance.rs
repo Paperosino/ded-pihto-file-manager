@@ -3,6 +3,7 @@ use hics_fm_storage::native::Browser;
 use zeroize::Zeroizing;
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    hics_fm_storage::StoragePaths::from_environment()?.install()?;
     let port = std::env::var("HICS_JUMP_TARGET")?.parse::<u16>()?;
     let root = std::path::PathBuf::from(std::env::var_os("HOME").ok_or("fixture home")?);
     if !root.starts_with("/var/tmp/dpfm") || !root.join(".jump-test").is_file() {

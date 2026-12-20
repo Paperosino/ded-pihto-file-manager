@@ -4,6 +4,7 @@ use zeroize::Zeroizing;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    hics_fm_storage::StoragePaths::from_environment()?.install()?;
     let port = std::env::var("HICS_DAV_TEST_PORT")?.parse::<u16>()?;
     let mode = std::env::args().nth(1);
     let address = if mode.as_deref() == Some("s3") {

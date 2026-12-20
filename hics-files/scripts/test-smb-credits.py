@@ -4,12 +4,33 @@ import runpy
 import socket
 import struct
 import threading
+import tempfile
+from unittest.mock import patch
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
 worker = Path(__file__).resolve().parents[1] / "crates/hics-fm-storage/src/native/smb_worker.py"
 write_window = runpy.run_path(str(worker))["write_window"]
+
+
+class Journal(unittest.TestCase):
+    def test_explicit_state(self):
+        journal = runpy.run_path(str(worker))["journal"]
+        with tempfile.TemporaryDirectory(dir="/var/tmp/dpfm") as fixture:
+            root = Path(fixture) / "state"
+            with patch.dict(os.environ, XDG_STATE_HOME=str(root)):
+                with journal(["host"], "folder", False) as fd:
+                    self.assertIsNone(fd)
+                self.assertEqual(list(Path(fixture).iterdir()), [])
+                with journal(["host"], "folder") as fd:
+                    identity = os.fstat(fd).st_ino
+                with journal(["host"], "folder", False) as fd:
+                    self.assertEqual(os.fstat(fd).st_ino, identity)
+            for bad in ("", "relative", str(root / ".." / "escape")):
+                with patch.dict(os.environ, XDG_STATE_HOME=bad, HOME=fixture):
+                    with self.assertRaises(ValueError), journal(["host"], "folder"):
+                        self.fail("invalid storage path accepted")
 
 
 class Credits(unittest.TestCase):

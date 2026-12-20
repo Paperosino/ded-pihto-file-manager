@@ -68,7 +68,8 @@ fn parse(text: &str, target: &Url, user: &str) -> Result<Vec<Hop>> {
     Ok(chosen.unwrap_or_default())
 }
 pub(super) fn load(url: &Url, user: &str) -> Result<Vec<Hop>> {
-    let base = gio::glib::user_config_dir();
+    let base =
+        crate::profile::paths().map_or_else(|_| gio::glib::user_config_dir(), |p| p.config.clone());
     if !base.is_absolute() {
         return Ok(Vec::new());
     }

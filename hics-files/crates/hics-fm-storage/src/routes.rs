@@ -59,7 +59,8 @@ pub(super) async fn smb_available() -> bool {
     matches!(tokio::time::timeout(std::time::Duration::from_millis(750), probe).await, Ok(Ok(true)))
 }
 pub(super) fn load(smb: bool) -> Value {
-    let base = gio::glib::user_config_dir();
+    let base =
+        crate::profile::paths().map_or_else(|_| gio::glib::user_config_dir(), |p| p.config.clone());
     if !base.is_absolute() {
         return choose("[", smb, cfg!(feature = "native-sftp"));
     }
@@ -131,7 +132,8 @@ impl Windows {
 
 #[cfg(feature = "native-sftp")]
 pub(crate) fn windows() -> Windows {
-    let base = gio::glib::user_config_dir();
+    let base =
+        crate::profile::paths().map_or_else(|_| gio::glib::user_config_dir(), |p| p.config.clone());
     if !base.is_absolute() {
         return Windows::default();
     }
