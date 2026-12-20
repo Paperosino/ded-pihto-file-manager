@@ -99,6 +99,9 @@ def main():
     if not args.commit:
         parser.error("--commit SHA required when reading the release issue on stdin")
     issues = list(errors(sys.stdin.read(), args.commit))
+    if not args.template:
+        import check_deprecation
+        issues.extend(check_deprecation.errors((ROOT / "CHANGELOG.md").read_text(encoding="utf-8")))
     for issue in issues:
         print(issue, file=sys.stderr)
     print("BLOCKED" if issues else "PASS", "release ticket §17.1")
