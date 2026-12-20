@@ -157,7 +157,7 @@ ApplicationWindow {
     property bool restoringSplit: false
     /// Any modal anywhere in the window, for the panels' popup suppression.
     property bool pickerOpen: false
-    readonly property bool otherModalOpen: pickerOpen || commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || riskDialog.visible
+    readonly property bool otherModalOpen: pickerOpen || commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || appChooser.visible || riskDialog.visible
         || recoveryDialog.visible || copyDialog.visible || copyReport.visible || batchRenameDialog.visible || searchDialog.visible || storageDialog.visible
         || permanentDelete.visible || trashPanel.visible || moveDialog.visible
         || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen
@@ -945,6 +945,10 @@ ApplicationWindow {
     FileActivation {
         id: activation
         objectName: "fileActivation"
+        onApplicationsChanged: {
+            if (applications.length) appChooser.open()
+            else appChooser.close()
+        }
         onDirectoryResolved: uri => {
             if (window.activationDirectoryModel) {
                 if (window.activationView && window.activationView.columnsActive) window.activationView.navigateTo(uri)
@@ -958,6 +962,12 @@ ApplicationWindow {
             if (activation.needsChoice) riskDialog.open()
             else riskDialog.close()
         }
+    }
+    ApplicationChooser {
+        id: appChooser
+        launcher: activation
+        returnFocusItem: window.activationView
+        onOpened: window.announceOpened(title, false)
     }
     RiskDialog {
         id: riskDialog
@@ -2125,8 +2135,8 @@ ApplicationWindow {
         Label {
             Layout.fillWidth: true
             objectName: "activationErrorLabel"
-            visible: activation.preparationError.length > 0 || activation.portalError.length > 0
-            text: activation.preparationError || activation.portalError
+            visible: activation.associationFailed || activation.preparationError.length > 0 || activation.portalError.length > 0
+            text: activation.associationFailed ? qsTr("Application started, but the default could not be saved.") : activation.preparationError || activation.portalError
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: Theme.error

@@ -9,6 +9,7 @@ rust-version.workspace = true
 license.workspace = true
 build = "build.rs"
 [dependencies]
+gio = { version = "=0.20.12", features = ["v2_66"] }
 hics-fm-api = { path = "../hics-fm-api", features = ["unstable"] }
 hics-fm-backend-gvfs = { path = "../hics-fm-backend-gvfs", optional = true }
 hics-fm-search = { path = "../hics-fm-search" }

@@ -1616,6 +1616,10 @@
             <translation>Отменить</translation>
         </message>
         <message>
+            <source>Application started, but the default could not be saved.</source>
+            <translation>Приложение запущено, но сохранить выбор по умолчанию не удалось.</translation>
+        </message>
+        <message>
             <source>Opening file…</source>
             <translation>Открытие файла…</translation>
         </message>
@@ -6181,6 +6185,30 @@ Details: %2</source>
         <message>
             <source>Apply</source>
             <translation>Применить</translation>
+        </message>
+    </context>
+    <context>
+        <name>ApplicationChooser</name>
+        <message>
+            <source>Open with…</source>
+            <translation>Открыть с…</translation>
+        </message>
+        <message>
+            <source>%1 (default)</source>
+            <extracomment>%1 is the application name.</extracomment>
+            <translation>%1 (по умолчанию)</translation>
+        </message>
+        <message>
+            <source>Always use the selected application for this type</source>
+            <translation>Всегда открывать файлы этого типа выбранным приложением</translation>
+        </message>
+        <message>
+            <source>Other application…</source>
+            <translation>Другое приложение…</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
         </message>
     </context>
 </TS>

@@ -939,6 +939,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             for old, new in zip(("file2.txt", "file10.txt"), order):
                 (home / old).rename(home / new)
         command = [str(args.binary.resolve()), "--smoke-test"]
+        if environment.get("HICS_FM_TEST_HANDLERS")=="1":
+            import handler_fixture
+            handler_fixture.install(private,environment)
         if environment.get("HICS_FM_TEST_ACTIONS") == "1":
             plugin = private / "data/hics-fm/plugins"
             manifest = """[plugin]
@@ -987,6 +990,8 @@ argv=[{literal="60"}]
         print(f"--- app stderr (rc={result.returncode}) ---\n{result.stderr}")
     if result.returncode:
         raise SystemExit(f"GUI smoke failed ({result.returncode}):\n{result.stderr}")
+    if environment.get("HICS_FM_TEST_HANDLERS")=="1":
+        handler_fixture.verify(private,home,result.stderr)
     if environment.get("HICS_FM_TEST_ACTIONS") == "1":
         fixture_check("PASS extensions selection, focus during timeout and recovery", "in", result.stderr)
         fixture_check("unsupported api_version", "in", result.stderr)

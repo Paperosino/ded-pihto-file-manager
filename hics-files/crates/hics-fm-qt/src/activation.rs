@@ -1,4 +1,5 @@
-//! Local descriptor preparation and explicit portal activation; no Exec interpretation.
+//! Local descriptor preparation and portal activation or an explicit application selection.
+mod desktop;
 #[cxx_qt::bridge(namespace = "hics")]
 mod qobject {
     #[namespace = ""]
@@ -14,6 +15,8 @@ mod qobject {
         #[qobject]
         #[base = PortalClient]
         #[qml_element]
+        #[qproperty(QString, applications)]
+        #[qproperty(bool, association_failed, cxx_name = "associationFailed")]
         #[qproperty(bool, preparing)]
         #[qproperty(bool, needs_choice, cxx_name = "needsChoice")]
         #[qproperty(QString, preparation_error, cxx_name = "preparationError")]
@@ -21,6 +24,9 @@ mod qobject {
         type FileActivation = super::FileActivationRust;
         #[qinvokable]
         fn open(self: Pin<&mut FileActivation>, uri: &QString, name: &QString, ask: bool);
+        #[qinvokable]
+        #[cxx_name = "chooseApplication"]
+        fn choose_application(self: Pin<&mut FileActivation>, index: i32, remember: bool);
         #[qinvokable]
         fn cancel(self: Pin<&mut FileActivation>);
         #[qinvokable]
@@ -60,6 +66,9 @@ use tokio_util::sync::CancellationToken;
 
 #[derive(Default)]
 pub struct FileActivationRust {
+    applications: QString,
+    choices: Option<desktop::Choices>,
+    association_failed: bool,
     preparing: bool,
     needs_choice: bool,
     preparation_error: QString,
@@ -78,8 +87,45 @@ impl qobject::FileActivation {
         self.rust().cancellation.cancel();
         self.as_mut().cancel_portal();
         self.as_mut().rust_mut().pending = None;
+        self.as_mut().rust_mut().choices = None;
+        self.as_mut().set_applications(QString::default());
+        self.as_mut().set_association_failed(false);
         self.as_mut().set_preparing(false);
         self.as_mut().set_needs_choice(false);
+    }
+    pub fn choose_application(mut self: Pin<&mut Self>, index: i32, remember: bool) {
+        let Some(choices) = self.as_mut().rust_mut().choices.take() else { return };
+        let Some(file) = self.as_mut().rust_mut().pending.take() else { return };
+        self.as_mut().set_applications(QString::default());
+        if index == -1 {
+            self.start_portal(file.file.as_raw_fd(), true, file.writable);
+            return;
+        }
+        let Some(runtime) = crate::runtime_handle() else {
+            self.set_preparation_error(crate::model::message("job_runtime", &[]));
+            return;
+        };
+        let Ok(index) = usize::try_from(index) else { return };
+        self.as_mut().set_preparing(true);
+        let token = self.rust().cancellation.clone();
+        let qt = self.qt_thread();
+        runtime.spawn_blocking(move || {
+            let result = choices.launch(file, index, remember, &token);
+            let _queued = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if token.is_cancelled() {
+                    return;
+                }
+                model.as_mut().set_preparing(false);
+                match result {
+                    Ok(saved) => model.set_association_failed(!saved),
+                    Err(e) => model.set_preparation_error(crate::model::message(
+                        "action_open",
+                        &[&e.to_string()],
+                    )),
+                }
+            });
+        });
     }
     pub fn confirm_choice(mut self: Pin<&mut Self>) {
         let pending = self.as_mut().rust_mut().pending.take();
@@ -124,6 +170,19 @@ impl qobject::FileActivation {
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let result = LocalBackend.prepare_open(&uri, context).await;
+            let choices =
+                if ask && matches!(&result,Ok(PreparedOpen::File(f)) if !f.chooser_recommended) {
+                    use std::os::unix::ffi::OsStrExt;
+                    let path = uri
+                        .try_local_bytes()
+                        .map(|b| std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b)));
+                    tokio::task::spawn_blocking(move || path.and_then(desktop::Choices::discover))
+                        .await
+                        .ok()
+                        .flatten()
+                } else {
+                    None
+                };
             if cancellation.is_cancelled() {
                 return;
             }
@@ -142,7 +201,12 @@ impl qobject::FileActivation {
                         }
                     },
                     Ok(PreparedOpen::File(file)) => {
-                        if file.chooser_recommended && !ask {
+                        if let Some(choices) = choices {
+                            let json = choices.json();
+                            model.as_mut().rust_mut().pending = Some(file);
+                            model.as_mut().rust_mut().choices = Some(choices);
+                            model.set_applications(QString::from(&json));
+                        } else if file.chooser_recommended && !ask {
                             model.as_mut().rust_mut().pending = Some(file);
                             model.set_needs_choice(true);
                         } else {

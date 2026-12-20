@@ -5072,6 +5072,7 @@ void SmokeProbe::check() {
             finishSmoke(63); return;
         }
     }
+#include "smoke_handlers.inc"
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_ACTIVATE") == 1 && m_activationStage < 11) {
         auto* activation = root->findChild<QObject*>("fileActivation");
         auto* dialog = root->findChild<QObject*>("riskDialog");

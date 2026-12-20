@@ -1616,6 +1616,10 @@
             <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
         </message>
         <message>
+            <source>Application started, but the default could not be saved.</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺíĉáţíóń šţáŕţéđ, ƀúţ ţĥé đéƒáúĺţ ĉóúĺđ ńóţ ƀé šáṽéđ.···················</translation>
+        </message>
+        <message>
             <source>Opening file…</source>
             <translation>Ĥíĉš Fíĺéš: Óṕéńíńĝ ƒíĺé…····</translation>
         </message>
@@ -6181,6 +6185,30 @@ Details: %2</source>
         <message>
             <source>Apply</source>
             <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
+        </message>
+    </context>
+    <context>
+        <name>ApplicationChooser</name>
+        <message>
+            <source>Open with…</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń ŵíţĥ…···</translation>
+        </message>
+        <message>
+            <source>%1 (default)</source>
+            <extracomment>%1 is the application name.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 (đéƒáúĺţ)····</translation>
+        </message>
+        <message>
+            <source>Always use the selected application for this type</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺŵáýš úšé ţĥé šéĺéĉţéđ áṕṕĺíĉáţíóń ƒóŕ ţĥíš ţýṕé·················</translation>
+        </message>
+        <message>
+            <source>Other application…</source>
+            <translation>Ĥíĉš Fíĺéš: Óţĥéŕ áṕṕĺíĉáţíóń…······</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
         </message>
     </context>
 </TS>

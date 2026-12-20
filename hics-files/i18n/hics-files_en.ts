@@ -1602,6 +1602,10 @@
             <translation>Cancel</translation>
         </message>
         <message>
+            <source>Application started, but the default could not be saved.</source>
+            <translation>Application started, but the default could not be saved.</translation>
+        </message>
+        <message>
             <source>Opening file…</source>
             <translation>Opening file…</translation>
         </message>
@@ -6136,6 +6140,30 @@ Details: %2</translation>
         <message>
             <source>Apply</source>
             <translation>Apply</translation>
+        </message>
+    </context>
+    <context>
+        <name>ApplicationChooser</name>
+        <message>
+            <source>Open with…</source>
+            <translation>Open with…</translation>
+        </message>
+        <message>
+            <source>%1 (default)</source>
+            <extracomment>%1 is the application name.</extracomment>
+            <translation>%1 (default)</translation>
+        </message>
+        <message>
+            <source>Always use the selected application for this type</source>
+            <translation>Always use the selected application for this type</translation>
+        </message>
+        <message>
+            <source>Other application…</source>
+            <translation>Other application…</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
         </message>
     </context>
 </TS>

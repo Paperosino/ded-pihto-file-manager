@@ -1,0 +1,68 @@
+"""Private desktop registry and executable peers for the offscreen chooser."""
+import json
+from pathlib import Path
+import subprocess
+from fixture_checks import expect_equal, fixture_check
+
+
+def install(private, env):
+    apps=private/"data/applications"
+    apps.mkdir(parents=True,exist_ok=True)
+    (private/"config").mkdir(exist_ok=True)
+    system=private/"desktop-data"
+    system.mkdir()
+    (system/"mime").symlink_to("/usr/share/mime")
+    tools=private/"tools"
+    tools.mkdir()
+    env.update(XDG_DATA_DIRS=str(system),XDG_CONFIG_DIRS=str(system),
+               PATH=str(tools)+":/usr/bin:/bin",HICS_FM_HANDLER_RECEIPT=str(private/"received"))
+    for name in ("hics-launch","xdg-terminal-exec","qa-editor"):
+        path=tools/name
+        path.write_text("""#!/usr/bin/python3
+import json, os, sys
+from pathlib import Path
+root=Path(os.environ["HICS_FM_HANDLER_RECEIPT"])
+tool=Path(sys.argv[0]).name
+(root.parent/tool).write_text(json.dumps(sys.argv[1:]))
+if tool=="qa-editor":
+    root.touch()
+else:
+    start=2 if tool=="hics-launch" else 1
+    os.execv(sys.argv[start],sys.argv[start:])
+""")
+        path.chmod(0o700)
+    for name in ("viewer","terminal","wrong","missing","removed"):
+        kind="image/png" if name=="wrong" else "text/plain"
+        check="qa-never-installed" if name=="missing" else "qa-editor"
+        title="Terminal Editor" if name=="terminal" else "Text Viewer"
+        (apps/f"qa-{name}.desktop").write_text(f"""[Desktop Entry]
+Type=Application
+Name={title}
+TryExec={check}
+MimeType={kind};
+Exec=qa-editor "two words" %i %c %k %f
+Terminal={'true' if name=='terminal' else 'false'}
+Icon=qa-icon
+""")
+    subprocess.run(["update-desktop-database",str(apps)],check=True)
+    config="[Added Associations]\ntext/plain=qa-terminal.desktop;\n[Removed Associations]\ntext/plain=qa-removed.desktop;\n"
+    if env.get("HICS_FM_TEST_FALLBACK")=="1":
+        config="[Removed Associations]\ntext/plain=qa-removed.desktop;\n"
+    else:
+        (system/"mimeapps.list").write_text("[Default Applications]\ntext/plain=qa-terminal.desktop;\n")
+        config+="[Default Applications]\ntext/plain=qa-viewer.desktop;\n"
+    (private/"config/mimeapps.list").write_text(config)
+
+
+def verify(private,home,stderr):
+    fixture_check("PASS handler selection and launch","in",stderr)
+    tools=private/"tools"
+    expected=["two words","--icon","qa-icon","Terminal Editor",str(private/"data/applications/qa-terminal.desktop"),str(home/"file2.txt")]
+    for name,prefix in [("qa-editor",[]),("xdg-terminal-exec",[str(tools/"qa-editor")]),
+                        ("hics-launch",["--",str(tools/"xdg-terminal-exec"),str(tools/"qa-editor")])]:
+        expect_equal(json.loads((private/name).read_text()),prefix+expected,case=name)
+    import configparser
+    config=configparser.ConfigParser(interpolation=None)
+    config.read(private/"config/mimeapps.list")
+    expect_equal(config["Default Applications"]["text/plain"].split(";")[0],"qa-terminal.desktop",case="persisted MIME choice")
+    print("PASS handler argv terminal and association")
