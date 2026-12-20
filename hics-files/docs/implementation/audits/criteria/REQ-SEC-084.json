@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-084",
+  "spec": "| REQ-SEC-084 | Диагностический отчёт MUST NOT содержать секретов, путей вне `$HOME` и содержимого файлов. | MUST |",
+  "build": "216b0918dc7a285c9480b571317367e69234cf8b (integrated sec-084-07/08; independent audit pass /var/tmp/dpfm/sec084-audit-216b091.txt; team verify /var/tmp/dpfm/evidence-* verify-sec084c)",
+  "review": "Independent audit audit-sec-084-08 pass for REQ-SEC-084; app+CLI --diagnose fixed allowlist, no secrets/paths/file contents, qa 20 PASS. Residual: trusted kernel/qmake metadata, no syscall trace, runtime lead-reported.",
+  "criteria": [
+    {
+      "condition": "Диагностический отчёт не содержит секретов, путей вне $HOME и содержимого файлов",
+      "expected": "app+CLI --diagnose fixed allowlist, /proc /sys metadata only, home ~, no env/argv/path/content, QA source+runtime sentinel+negative controls",
+      "route": "crates/hics-fm-app/src/main.rs; crates/hics-fm-cli/src/main.rs; crates/hics-fm-app/build.rs; qa/sec-084/acceptance.py",
+      "check": "python3 -B qa/sec-084/acceptance.py with built binaries; TEAM verify 216b091",
+      "observed": "PASS: sec-084 20 PASS 0 FAIL/GAP; field compare + sentinels; 12 negative controls",
+      "verdict": "PASS",
+      "probes": [
+        "script:sec-084"
+      ]
+    }
+  ]
+}
