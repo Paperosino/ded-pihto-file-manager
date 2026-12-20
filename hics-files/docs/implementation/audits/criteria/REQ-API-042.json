@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-API-042",
+  "spec": "| REQ-API-042 | Все методы MUST иметь таймаут и MUST NOT блокировать шину дольше 5 с. | MUST |",
+  "build": "8a3d372986e7e69c04723d2a2bfa37344276502f",
+  "review": "Самопроверка §32 без team_guard. Локальные URI, Qt offscreen. Активация до запроса к Qt. Решение композитора о фокусе и токен Wayland не проверены.",
+  "criteria": [
+    {
+      "condition": "Ограничение времени обработки",
+      "expected": "Ответить на каждый вызов за пять секунд, не ожидая GUI при заполнении очереди",
+      "observed": "Внешние процессы уложились в таймаут 5 с. Rust проверил немедленный LimitsExceeded при заполненном канале.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:FILE_MANAGER",
+        "rust:hics-fm-qt:file_manager::tests::bounded_dispatch"
+      ],
+      "route": "Частная шина → FileManager1 → окно Qt → состояние модели и диалогов",
+      "check": "gui:FILE_MANAGER + rust:hics-fm-qt:file_manager::tests::bounded_dispatch"
+    }
+  ]
+}

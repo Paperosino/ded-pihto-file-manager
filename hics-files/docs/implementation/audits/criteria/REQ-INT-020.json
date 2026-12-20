@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-INT-020",
+  "spec": "| REQ-INT-020 | Интерфейс MUST быть реализован полностью: `ShowItems`, `ShowFolders`, `ShowItemProperties`. | MUST |",
+  "build": "8a3d372986e7e69c04723d2a2bfa37344276502f",
+  "review": "Самопроверка §32 без team_guard. Локальные URI, Qt offscreen. Активация до запроса к Qt. Решение композитора о фокусе и токен Wayland не проверены.",
+  "criteria": [
+    {
+      "condition": "Три метода FileManager1",
+      "expected": "Открывать папки, выделять объекты и показывать свойства через D-Bus",
+      "observed": "Внешний gdbus получил три метода сигнатуры as,s и вызвал каждый. В окне проверены вкладки, набор выделения и диалоги.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:FILE_MANAGER",
+        "rust:hics-fm-qt:file_manager::tests::bounded_dispatch"
+      ],
+      "route": "Частная шина → FileManager1 → окно Qt → состояние модели и диалогов",
+      "check": "gui:FILE_MANAGER + rust:hics-fm-qt:file_manager::tests::bounded_dispatch"
+    }
+  ]
+}

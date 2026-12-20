@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-INT-024",
+  "spec": "| REQ-INT-024 | Вызовы MUST быть идемпотентны и MUST NOT создавать дубликаты окон для одного URI. | SHOULD |",
+  "build": "8a3d372986e7e69c04723d2a2bfa37344276502f",
+  "review": "Самопроверка §32 без team_guard. Локальные URI, Qt offscreen. Активация до запроса к Qt. Решение композитора о фокусе и токен Wayland не проверены.",
+  "criteria": [
+    {
+      "condition": "Идемпотентность запросов",
+      "expected": "Повторно использовать окно и существующие вкладки",
+      "observed": "Повтор ShowItems не удвоил выделение, повтор ShowFolders сохранил шесть вкладок вместе с исходной.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:FILE_MANAGER"
+      ],
+      "route": "Частная шина → FileManager1 → окно Qt → состояние модели и диалогов",
+      "check": "gui:FILE_MANAGER"
+    }
+  ]
+}

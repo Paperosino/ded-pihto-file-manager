@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-API-040",
+  "spec": "| REQ-API-040 | `org.freedesktop.FileManager1` MUST быть реализован полностью; это контракт, которым пользуются браузеры и мессенджеры. | MUST |",
+  "build": "8a3d372986e7e69c04723d2a2bfa37344276502f",
+  "review": "Самопроверка §32 без team_guard. Локальные URI, Qt offscreen. Активация до запроса к Qt. Решение композитора о фокусе и токен Wayland не проверены.",
+  "criteria": [
+    {
+      "condition": "Контракт внешних клиентов",
+      "expected": "Опубликовать три стандартных метода по путям ТЗ и freedesktop",
+      "observed": "Сверены методы и типы на обоих путях. Стандартные вызовы дали ожидаемые результаты в Qt.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:FILE_MANAGER"
+      ],
+      "route": "Частная шина → FileManager1 → окно Qt → состояние модели и диалогов",
+      "check": "gui:FILE_MANAGER"
+    }
+  ]
+}

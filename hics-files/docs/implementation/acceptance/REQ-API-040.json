@@ -1,0 +1,116 @@
+{
+  "id": "REQ-API-040",
+  "schema": 2,
+  "sources": "7454952b5ef1a4b846f32c071c305f580f40398b6e25767499c668c7cafa71bb",
+  "requirement": "e0c313ace9146431b2d061f83e2febada2ac5adf6f27f46c70df519a1b96cac7",
+  "matrix": "40e2d59eecbd048f0e6da37bc54d37e5b3e7737e6784e36f4e06fdaa37771e77",
+  "spec": "f5a33efff8b4721eef421265fef6ec993e99fa679416c3b6acea4a06eed7fd69",
+  "status": "PASS",
+  "mode": "development",
+  "base": "026ef64d52abc6c0b16e379d978ae7c89a53bb0b",
+  "binary": "2a2d5e51d1411c0b8e4774880730b9444aee307c0a078341d5b0c9e21f865263",
+  "cli": "21c45f51aa44983527d100cc528af1819394c82d53e47dec40a5fb676d74fcfc",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1d6b304cf2b9a2c05060fb97406ed95f728763f43893833f0bf3cfc87c51a770"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "a2f4286fa07e2961836e607de9464eb3385e9588fd4bb59fb82b9fe5fe5f9e4b",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3a23dccf094f155cc462c0941f338c7071f6bc9a81fcadf691a85ee7e3497cf2",
+      "cacheKey": "d2efddb536148748b68e1b06621d448e039a739e998dfe233279cfd6b32cabaa",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d313c247c150523285beca592e79d1b8ec509e614bb9997e0b1066f5d2deabc1",
+      "cacheKey": "c95ce1741073e6c519fb396e19dc5d8a4a213b005a3dbf7331b54ebd1e971594",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1a7d01c3e65182235d86816ef90ab251d9eca07df15b8b167e969d16b20d1017",
+      "cacheKey": "a5fcaaa0593d8d31614b968d3ad18639a2e3fc99fd6e5d5771d930ca284f4bad",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f70c308224c84e1c0834dc1935883a83489a668270ec43443b42ef58cde093e5",
+      "cacheKey": "ea9075d3a23f07240f07541e2b0b9b515d9aea673d51106c82812cdd8fa0686b",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "25d83916294d3f9c16a38f0e2ff3f1c4bf8ef8a5347cf8395356a167c2bef66b",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c06710d0b8c7d0a85977618b4891bae4f37ff81a1f1646c838e86d930797df8",
+      "cacheKey": "fc1ba347a0df447a715197ba6576b62ec7613c251914a125fb24fe414a33024a",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2f199804c496d758f1443d00264ffc23b20445bcb2024acc2468daeb01ebfc57",
+      "cacheKey": "da7839295c1eeec3ff89112223347f0db65d3aee68a19ba31caf9eb796402414",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cdd7ca16f3cb4937d1401ee82d5eb08ea23e5d63c7b8ca5cb76f016f36ca8073",
+      "cacheKey": "cdfa94219988d79c3bb181f4ab4c790c47535fe1bf4a752ea7364fa3b33296d1",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6b6e1e2ec296de82af608566ff19c9e6c5507fbff9f80ad79aee01bdb19b1ceb"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ac3ed563059c4807e6297cc30ed16b4544648d3c6e4fccca6c2e0028f2ea1bd8"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e6da5f160681fb826d5439ea320d2efbd2187745c943d6e1e728d20e9613e4b"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "445bf30b8a5b6e269d38a3ef45907fc7805d6b6d41099c195babed435b85a6e8"
+    }
+  },
+  "frames": {
+    "FILE_MANAGER": {
+      "path": "FILE_MANAGER/frames/2442696-25.png",
+      "png": "eb81108aaeffd7866bbfaba06f5b53f496cd70bec25c7596e7e3d980ae1ea49b",
+      "observation": "Шесть вкладок на тёмной поверхности, активна folder. В окне выбора читаются оба имени, рамка фокуса окружает file10.txt."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2442951-5.png",
+      "png": "a514284ad49204a5a16aa934d4a4f1aecb1f1b5386a0b2d88652e082eae21442",
+      "observation": "Режим Значки, подсказка размера 32 px внизу справа. Выделение среднего объекта и подписи не пересекаются с соседними значками."
+    }
+  }
+}

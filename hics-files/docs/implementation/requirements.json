@@ -932,9 +932,22 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 239,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "data/dbus/org.freedesktop.FileManager1.xml",
+        "crates/hics-fm-qt/file_manager_codegen.rs",
+        "docs/implementation/FILE_MANAGER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-040.json",
+        "scripts/manager_fixture.py",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_manager.inc",
+        "gui:FILE_MANAGER"
+      ]
     },
     {
       "id": "REQ-API-041",
@@ -950,36 +963,89 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 241,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "data/dbus/org.freedesktop.FileManager1.xml",
+        "crates/hics-fm-qt/file_manager_codegen.rs",
+        "docs/implementation/FILE_MANAGER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-042.json",
+        "scripts/manager_fixture.py",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_manager.inc",
+        "gui:FILE_MANAGER",
+        "rust:hics-fm-qt:file_manager::tests::bounded_dispatch"
+      ]
     },
     {
       "id": "REQ-API-043",
       "source": "docs/spec/24-api-for-hics.md",
       "line": 242,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "data/dbus/org.freedesktop.FileManager1.xml",
+        "crates/hics-fm-qt/file_manager_codegen.rs",
+        "docs/implementation/FILE_MANAGER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-043.json",
+        "scripts/manager_fixture.py",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_manager.inc",
+        "gui:FILE_MANAGER"
+      ]
     },
     {
       "id": "REQ-API-044",
       "source": "docs/spec/24-api-for-hics.md",
       "line": 243,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "data/dbus/org.freedesktop.FileManager1.xml",
+        "crates/hics-fm-qt/file_manager_codegen.rs",
+        "docs/implementation/FILE_MANAGER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-044.json",
+        "scripts/manager_fixture.py",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_manager.inc",
+        "gui:FILE_MANAGER"
+      ]
     },
     {
       "id": "REQ-API-045",
       "source": "docs/spec/24-api-for-hics.md",
       "line": 244,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "data/dbus/org.freedesktop.FileManager1.xml",
+        "crates/hics-fm-qt/file_manager_codegen.rs",
+        "docs/implementation/FILE_MANAGER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-045.json",
+        "scripts/manager_fixture.py",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_manager.inc",
+        "gui:NO_BUS"
+      ]
     },
     {
       "id": "REQ-API-050",
@@ -1424,9 +1490,22 @@
       "source": "docs/spec/04-architecture.md",
       "line": 368,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "data/dbus/org.freedesktop.FileManager1.xml",
+        "crates/hics-fm-qt/file_manager_codegen.rs",
+        "docs/implementation/FILE_MANAGER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARC-022.json",
+        "scripts/manager_fixture.py",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_manager.inc",
+        "gui:FILE_MANAGER"
+      ]
     },
     {
       "id": "REQ-ARC-023",
@@ -6347,45 +6426,112 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 87,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "data/dbus/org.freedesktop.FileManager1.xml",
+        "crates/hics-fm-qt/file_manager_codegen.rs",
+        "docs/implementation/FILE_MANAGER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-020.json",
+        "scripts/manager_fixture.py",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_manager.inc",
+        "gui:FILE_MANAGER",
+        "rust:hics-fm-qt:file_manager::tests::bounded_dispatch"
+      ]
     },
     {
       "id": "REQ-INT-021",
       "source": "docs/spec/18-system-integration.md",
       "line": 88,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "data/dbus/org.freedesktop.FileManager1.xml",
+        "crates/hics-fm-qt/file_manager_codegen.rs",
+        "docs/implementation/FILE_MANAGER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-021.json",
+        "scripts/manager_fixture.py",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_manager.inc",
+        "gui:FILE_MANAGER"
+      ]
     },
     {
       "id": "REQ-INT-022",
       "source": "docs/spec/18-system-integration.md",
       "line": 89,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "data/dbus/org.freedesktop.FileManager1.xml",
+        "crates/hics-fm-qt/file_manager_codegen.rs",
+        "docs/implementation/FILE_MANAGER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-022.json",
+        "scripts/manager_fixture.py",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_manager.inc",
+        "gui:FILE_MANAGER"
+      ]
     },
     {
       "id": "REQ-INT-023",
       "source": "docs/spec/18-system-integration.md",
       "line": 90,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "data/dbus/org.freedesktop.FileManager1.xml",
+        "crates/hics-fm-qt/file_manager_codegen.rs",
+        "docs/implementation/FILE_MANAGER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-023.json",
+        "scripts/manager_fixture.py",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_manager.inc",
+        "gui:FILE_MANAGER",
+        "gui:FILE_MANAGER_NARROW"
+      ]
     },
     {
       "id": "REQ-INT-024",
       "source": "docs/spec/18-system-integration.md",
       "line": 91,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "data/dbus/org.freedesktop.FileManager1.xml",
+        "crates/hics-fm-qt/file_manager_codegen.rs",
+        "docs/implementation/FILE_MANAGER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-024.json",
+        "scripts/manager_fixture.py",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_manager.inc",
+        "gui:FILE_MANAGER"
+      ]
     },
     {
       "id": "REQ-INT-025",
@@ -7051,9 +7197,22 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 204,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "data/dbus/org.freedesktop.FileManager1.xml",
+        "crates/hics-fm-qt/file_manager_codegen.rs",
+        "docs/implementation/FILE_MANAGER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-166.json",
+        "scripts/manager_fixture.py",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_manager.inc",
+        "gui:FILE_MANAGER"
+      ]
     },
     {
       "id": "REQ-INT-167",
