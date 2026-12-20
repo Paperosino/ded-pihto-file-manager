@@ -168,10 +168,6 @@ fn is_writable_directory(path: &Path) -> bool {
     path.is_dir() && crate::sys::mount_flags(path).is_some_and(|flags| flags & libc::ST_RDONLY == 0)
 }
 
-fn mode_of(path: &Path) -> Result<u32, VfsError> {
-    Ok(fs::symlink_metadata(path).map_err(|error| io_error(error, path))?.mode())
-}
-
 /// Open a directory relative to `path` without following a final symlink.
 fn open_private_dir(path: &Path) -> Result<File, VfsError> {
     OpenOptions::new()
@@ -190,15 +186,6 @@ fn private_dir_meta(dir: &File, path: &Path) -> Result<std::fs::Metadata, VfsErr
         )));
     }
     Ok(meta)
-}
-
-/// Tighten `path` to owner-only permissions when other users can reach it.
-fn make_private(path: &Path) -> Result<(), VfsError> {
-    if mode_of(path)? & 0o077 != 0 {
-        fs::set_permissions(path, fs::Permissions::from_mode(0o700))
-            .map_err(|error| io_error(error, path))?;
-    }
-    Ok(())
 }
 
 /// Tighten an already-opened directory to owner-only permissions via its descriptor.
@@ -239,12 +226,10 @@ fn open_child_dir(parent: &File, name: &str, path: &Path) -> Result<File, VfsErr
                 .map(Into::into)
                 .map_err(|error| io_error(std::io::Error::from(error), path))
         },
-        Err(error) if matches!(error, rustix::io::Errno::LOOP | rustix::io::Errno::NOTDIR) => {
-            Err(invalid(format!(
-                "refusing a symbolic link as a trash subdirectory: {}",
-                path.display()
-            )))
-        },
+        Err(rustix::io::Errno::LOOP | rustix::io::Errno::NOTDIR) => Err(invalid(format!(
+            "refusing a symbolic link as a trash subdirectory: {}",
+            path.display()
+        ))),
         Err(error) => Err(io_error(std::io::Error::from(error), path)),
     }
 }
