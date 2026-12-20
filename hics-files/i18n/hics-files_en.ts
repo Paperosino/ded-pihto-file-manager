@@ -1968,6 +1968,14 @@
     <context>
         <name>FilePicker</name>
         <message>
+            <source>Remote folder unavailable</source>
+            <translation>Remote folder unavailable</translation>
+        </message>
+        <message>
+            <source>Browse archive</source>
+            <translation>Browse archive</translation>
+        </message>
+        <message>
             <source>Select folder</source>
             <translation>Select folder</translation>
         </message>

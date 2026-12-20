@@ -1992,6 +1992,14 @@
     <context>
         <name>FilePicker</name>
         <message>
+            <source>Remote folder unavailable</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕémóţé ƒóĺđéŕ úńáṽáíĺáƀĺé········</translation>
+        </message>
+        <message>
+            <source>Browse archive</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓŕóŵšé áŕĉĥíṽé····</translation>
+        </message>
+        <message>
             <source>Select folder</source>
             <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ ƒóĺđéŕ····</translation>
         </message>

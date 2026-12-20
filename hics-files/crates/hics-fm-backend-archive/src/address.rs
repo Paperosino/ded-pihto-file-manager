@@ -104,6 +104,37 @@ impl Address {
         Some(name)
     }
 
+    /// Enter a local container, or a member of an already open container.
+    pub fn container_root(uri: &Uri) -> Result<Uri> {
+        let address = if uri.is_archive() {
+            let mut selected = Self::parse(uri.as_str(), MAX_ARCHIVE_CHAIN_DEPTH)?;
+            if selected.inner.is_empty() || selected.chain.len() + 1 >= MAX_ARCHIVE_CHAIN_DEPTH {
+                return invalid("empty member or archive depth exceeded");
+            }
+            selected.chain.push(std::mem::take(&mut selected.inner));
+            selected
+        } else {
+            Self { outer: uri.clone(), chain: Vec::new(), inner: Vec::new() }
+        };
+        Uri::parse(&address.entry_uri(&[], false))
+            .map_err(|_| Error::Invalid("invalid archive URI"))
+    }
+
+    /// The containing directory, including across nested archive boundaries.
+    pub fn navigation_parent(&self) -> Result<Uri> {
+        if let Some(parent) = self.parent_uri()? {
+            return Ok(parent);
+        }
+        let mut outer = self.clone();
+        if let Some(member) = outer.chain.pop() {
+            outer.inner = member;
+            return outer.parent_uri()?.ok_or(Error::Invalid("missing containing directory"));
+        }
+        let bytes = self.outer.local_bytes();
+        let end = bytes.iter().rposition(|b| *b == b'/').ok_or(Error::Invalid("missing parent"))?;
+        Uri::from_absolute_bytes(&bytes[..end.max(1)]).map_err(|_| Error::Invalid("invalid parent"))
+    }
+
     /// Resolve a single raw child name without interpreting it as URI syntax.
     pub fn child_uri(&self, name: &hics_fm_core::EntryName) -> Result<Uri> {
         if name.as_bytes().contains(&b'\\') {
@@ -175,6 +206,26 @@ mod tests {
                 "backslash must not introduce another level"
             );
         }
+        Ok(())
+    }
+
+    #[test]
+    fn crossing_containers_round_trips_raw_names()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let local = Uri::from_absolute_bytes(b"/raw-\xff/a!%.zip")?;
+        let root = Address::container_root(&local)?;
+        assert_eq!(root.as_str(), "archive:///raw-%FF/a%21%25.zip!/");
+        assert_eq!(
+            Address::parse(root.as_str(), 1)?.navigation_parent()?,
+            Uri::from_absolute_bytes(b"/raw-\xff")?
+        );
+        let member = Uri::parse(&format!("{}docs/nested%21.zip", root.as_str()))?;
+        let nested = Address::container_root(&member)?;
+        assert_eq!(
+            Address::parse(nested.as_str(), 2)?.navigation_parent()?.as_str(),
+            format!("{}docs", root.as_str())
+        );
+        assert!(Address::container_root(&nested).is_err(), "empty selector cannot be a container");
         Ok(())
     }
 

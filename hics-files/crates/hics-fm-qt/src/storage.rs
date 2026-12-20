@@ -59,6 +59,9 @@ mod qobject {
         #[qinvokable]
         fn forget(self: Pin<&mut StorageModel>, address: QString, user: QString);
         #[qinvokable]
+        #[cxx_name = "pickerUri"]
+        fn picker_uri(self: &StorageModel, index: i32) -> QString;
+        #[qinvokable]
         fn visit(self: Pin<&mut StorageModel>, index: i32);
         #[qinvokable]
         #[cxx_name = "agentAvailable"]
@@ -193,6 +196,24 @@ impl qobject::StorageModel {
     fn agent_available(&self) -> bool {
         std::env::var_os("SSH_AUTH_SOCK").is_some_and(|v| !v.is_empty())
     }
+    fn picker_uri(&self, index: i32) -> QString {
+        let state = self.rust();
+        if state.busy
+            || state.waiting
+            || !state.preview.is_empty()
+            || state.remote.is_empty()
+            || index < -1
+        {
+            return QString::default();
+        }
+        state
+            .browser
+            .as_ref()
+            .and_then(|browser| browser.picker_uri(usize::try_from(index).ok()))
+            .map(|value| QString::from(value.as_str()))
+            .unwrap_or_default()
+    }
+
     fn visit(self: Pin<&mut Self>, index: i32) {
         if self.rust().busy || self.rust().waiting {
             return;

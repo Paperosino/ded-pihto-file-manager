@@ -11,8 +11,20 @@ Dialog {
     enum Mode { SelectFolder, OpenFile, OpenFiles }
     property int mode: FilePicker.OpenFile
     property bool localOnly: false
+    // The host owns authentication and connection lifetime. Borrow a dedicated session.
+    property StorageModel remoteModel: null
+    readonly property bool network: !!remoteModel && !localOnly
+    readonly property var listing: network && remoteModel.remote ? JSON.parse(remoteModel.remote) : null
+    property var remoteRows: []
+    readonly property int selectionCount: network ? remoteRows.length : picker.selectedCount
+    onRemoteModelChanged: if (visible) reject()
+    Connections {
+        target: dialog.remoteModel
+        function onBusyChanged() { dialog.remoteRows = [] }
+        function onRemoteChanged() { dialog.remoteRows = [] }
+    }
     readonly property bool inArchive: picker.location.startsWith("archive://")
-    readonly property string currentUri: inArchive && !localOnly ? picker.location : picker.canonicalLocation(picker.location)
+    readonly property string currentUri: network ? (settled && listing ? remoteModel.pickerUri(-1) : "") : inArchive && !localOnly ? picker.location : picker.canonicalLocation(picker.location)
     property string category: ""
     property string startDirectory: ""
     property string controlPrefix: "picker"
@@ -24,17 +36,28 @@ Dialog {
     readonly property alias destination: picker
     property bool pathEdited: false
     property string previousFolder: ""
-    readonly property bool settled: !picker.busy && !picker.refreshing && !picker.sorting
+    readonly property bool settled: network ? !remoteModel.busy && !remoteModel.waiting : !picker.busy && !picker.refreshing && !picker.sorting
     signal picked(var uris, string sources)
-    function navigate(path) {
+    function navigate(path, enterContainer = false) {
         if (destinationInput.inputMethodComposing || destinationPaste.confirmationBlocked) return
         picker.clearSelection()
-        pathEdited = !(path.startsWith("archive://") && !localOnly
-            ? picker.openPickerArchive(path) : picker.openDirectory(path))
+        pathEdited = !((enterContainer || path.startsWith("archive://")) && !localOnly
+            ? picker.openPickerArchive(path, enterContainer) : picker.openDirectory(path))
         if (!pathEdited) destinationInput.text = picker.location
     }
     function activate(row, toggle) {
         if (!settled || row < 0) return
+        if (network) {
+            const item = listing?.items[row]
+            if (!item || !currentUri.length) return
+            if (item.folder) remoteModel.visit(row)
+            else if (!foldersOnly && remoteModel.pickerUri(row)) {
+                if (mode !== FilePicker.OpenFiles || !toggle) remoteRows = [row]
+                else if (remoteRows.includes(row)) remoteRows = remoteRows.filter(i => i !== row)
+                else if (remoteRows.length < 10000) remoteRows = remoteRows.concat([row])
+            }
+            return
+        }
         if (picker.isDirectoryRow(row)) {
             pathEdited = false
             picker.clearSelection()
@@ -45,6 +68,22 @@ Dialog {
     }
     function submit() {
         if (!confirmButton.enabled || !opened) return
+        if (network) {
+            const result = foldersOnly ? [currentUri] : []
+            let size = 0
+            if (!foldersOnly) {
+                for (const index of remoteRows.slice().sort((a,b) => a-b)) {
+                    const address = remoteModel.pickerUri(index)
+                    size += address.length
+                    if (!address || size > 4 * 1024 * 1024) return
+                    result.push(address)
+                }
+            }
+            if (!result.length || !currentUri) return
+            picked(result, "[]")
+            close()
+            return
+        }
         const folder = currentUri
         const sources = foldersOnly || inArchive ? "[]" : picker.selectedSourcesJson()
         const uris = foldersOnly ? [folder] : JSON.parse(picker.selectedUrisJson() || "[]")
@@ -82,6 +121,12 @@ Dialog {
     onOpened: {
         pathEdited = false
         picker.clearSelection()
+        remoteRows = []
+        if (network) {
+            previousFolder = ""
+            cancelButton.forceActiveFocus()
+            return
+        }
         previousFolder = picker.pickerFolder(category)
         if (startDirectory.length) navigate(startDirectory)
         else if (previousFolder.length) picker.restoreDirectory(previousFolder)
@@ -113,6 +158,7 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spaceS
+            visible: !dialog.network
             TextField {
                 id: destinationInput
                 objectName: dialog.controlPrefix + "DestinationInput"
@@ -149,11 +195,11 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spaceS
-            ToolbarButton { objectName: dialog.controlPrefix + "UpButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; enabled: dialog.settled && picker.location !== "/" && !(dialog.inArchive && picker.location.endsWith("!/")); onClicked: { dialog.pathEdited = false; picker.clearSelection(); picker.goUp() } }
+            ToolbarButton { objectName: dialog.controlPrefix + "UpButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; enabled: dialog.settled && (dialog.network ? !!dialog.listing?.back : picker.location !== "/"); onClicked: { if (dialog.network) dialog.remoteModel.visit(-1); else { dialog.pathEdited = false; picker.clearSelection(); picker.goUp() } } }
             Label {
                 objectName: dialog.controlPrefix + "DestinationPath"
                 Layout.fillWidth: true
-                text: picker.location
+                text: dialog.network ? dialog.currentUri : picker.location
                 textFormat: Text.PlainText
                 color: Theme.mOnSurfaceVariant
                 elide: Text.ElideMiddle
@@ -170,8 +216,9 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            visible: picker.error.length > 0
-            text: picker.error
+            visible: text.length > 0
+            text: dialog.network ? (dialog.remoteModel.failure || (!dialog.currentUri && dialog.settled)
+                ? qsTr("Remote folder unavailable") : "") : picker.error
             textFormat: Text.PlainText
             maximumLineCount: 3
             elide: Text.ElideRight
@@ -186,12 +233,16 @@ Dialog {
             ListView {
                 id: moveFolderList
                 objectName: dialog.controlPrefix + "FolderList"
-                model: picker
+                model: dialog.network ? (dialog.listing?.items ?? []) : picker
                 spacing: 2
                 activeFocusOnTab: true
                 enabled: visible
                 keyNavigationEnabled: true
                 currentIndex: count > 0 ? 0 : -1
+                Keys.onRightPressed: event => {
+                    event.accepted = !!currentItem && currentItem.canEnter
+                    if (event.accepted) currentItem.enterArchive()
+                }
                 Keys.onReturnPressed: dialog.activate(currentIndex, false)
                 Keys.onEnterPressed: dialog.activate(currentIndex, false)
                 Keys.onSpacePressed: dialog.activate(currentIndex, true)
@@ -199,15 +250,25 @@ Dialog {
                 delegate: Rectangle {
                     id: folderRow
                     required property int index
-                    required property string name
-                    required property bool isDirectory
-                    required property bool isSelected
+                    required property var model
+                    readonly property bool remote: !!dialog && dialog.network
+                    readonly property string name: remote ? model.modelData.label : model.name
+                    readonly property string entryUri: remote ? "" : model.entryUri
+                    readonly property bool canEnter: !!dialog && !remote && !dialog.localOnly && !isDirectory && enabled
+                        && /\.(zip|tar)$/i.test(entryUri)
+                    function enterArchive() {
+                        if (!canEnter) return
+                        moveFolderList.forceActiveFocus()
+                        dialog.navigate(entryUri, true)
+                    }
+                    readonly property bool isDirectory: remote ? model.modelData.folder : model.isDirectory
+                    readonly property bool isSelected: remote ? dialog.remoteRows.includes(index) : model.isSelected
                     objectName: dialog.controlPrefix + "Row" + index
-                    visible: folderRow.isDirectory || !dialog.foldersOnly
-                    enabled: dialog.settled && (folderRow.isDirectory || picker.isFileRow(index))
+                    visible: folderRow.isDirectory || !dialog.foldersOnly || canEnter
+                    enabled: !!dialog && dialog.settled && (remote ? !!dialog.currentUri : (folderRow.isDirectory || picker.isFileRow(index)))
                     Accessible.selected: isSelected
                     Accessible.onPressAction: dialog.activate(index, true)
-                    height: (folderRow.isDirectory || !dialog.foldersOnly) ? Math.max(Theme.touchTargetSize, Theme.scaled(40)) : 0
+                    height: visible ? Math.max(Theme.touchTargetSize, Theme.scaled(40)) : 0
                     width: ListView.view.width
                     radius: Theme.radiusSmall
                     color: isSelected ? Theme.primaryContainer : folderHover.hovered ? Theme.surfaceContainer : "transparent"
@@ -230,12 +291,27 @@ Dialog {
                             elide: Text.ElideMiddle
                             font.family: Theme.fontFamily
                         }
+                        ToolbarButton {
+                            id: archiveButton
+                            objectName: dialog.controlPrefix + "Archive" + folderRow.index
+                            visible: folderRow.canEnter
+                            symbol: "chevron_right"
+                            toolTipText: qsTr("Browse archive")
+                            Accessible.name: toolTipText
+                            contentColor: folderRow.isSelected ? Theme.onPrimaryContainer : Theme.mOnSurface
+                            onClicked: folderRow.enterArchive()
+                        }
                     }
-                    TapHandler {
-                        onTapped: {
-                            moveFolderList.currentIndex = folderRow.index
-                            moveFolderList.forceActiveFocus()
-                            dialog.activate(folderRow.index, true)
+                    Item {
+                        anchors.fill: parent
+                        anchors.rightMargin: archiveButton.visible ? archiveButton.width + Theme.spaceM : 0
+                        TapHandler {
+                            onTapped: {
+                                moveFolderList.currentIndex = folderRow.index
+                                moveFolderList.forceActiveFocus()
+                                if (dialog.foldersOnly && folderRow.canEnter) folderRow.enterArchive()
+                                else dialog.activate(folderRow.index, true)
+                            }
                         }
                     }
                 }
@@ -260,11 +336,11 @@ Dialog {
                 objectName: dialog.controlPrefix + "Confirm"
                 id: confirmButton
                 text: dialog.confirmText
-                enabled: dialog.confirmationAllowed && dialog.settled && !picker.error.length
+                enabled: dialog.confirmationAllowed && dialog.settled && (dialog.network ? !dialog.remoteModel.failure : !picker.error.length)
                     && !dialog.pathEdited && !destinationPaste.confirmationBlocked && !destinationInput.inputMethodComposing
                     && dialog.currentUri.length > 0
-                    && (dialog.foldersOnly || (dialog.mode === FilePicker.OpenFile && picker.selectedCount === 1)
-                        || (dialog.mode === FilePicker.OpenFiles && picker.selectedCount > 0))
+                    && (dialog.foldersOnly || (dialog.mode === FilePicker.OpenFile && dialog.selectionCount === 1)
+                        || (dialog.mode === FilePicker.OpenFiles && dialog.selectionCount > 0))
                 onClicked: dialog.submit()
             }
         }

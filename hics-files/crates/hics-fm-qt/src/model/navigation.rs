@@ -3,7 +3,10 @@ use super::*;
 pub(super) fn parent_of(uri: &Uri) -> Option<Uri> {
     if uri.is_archive() {
         use hics_fm_backend_archive::{Address, MAX_ARCHIVE_CHAIN_DEPTH};
-        return Address::parse(uri.as_str(), MAX_ARCHIVE_CHAIN_DEPTH).ok()?.parent_uri().ok()?;
+        return Address::parse(uri.as_str(), MAX_ARCHIVE_CHAIN_DEPTH)
+            .ok()?
+            .navigation_parent()
+            .ok();
     }
     ancestor_at(uri, 1)
 }
@@ -66,10 +69,17 @@ fn restored_directory(original: &Uri) -> Uri {
 }
 
 impl qobject::FolderModel {
-    pub fn open_picker_archive(mut self: Pin<&mut Self>, path: &QString) -> bool {
+    pub fn open_picker_archive(mut self: Pin<&mut Self>, path: &QString, enter: bool) -> bool {
         let text = path.to_string();
-        match Uri::parse(&text) {
-            Ok(uri) if uri.is_archive() => {
+        let parsed = Uri::parse(&text).ok().and_then(|uri| {
+            if enter {
+                hics_fm_backend_archive::Address::container_root(&uri).ok()
+            } else {
+                Some(uri)
+            }
+        });
+        match parsed {
+            Some(uri) if uri.is_archive() => {
                 self.start_listing(uri);
                 true
             },

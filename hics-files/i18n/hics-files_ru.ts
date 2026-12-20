@@ -1992,6 +1992,14 @@
     <context>
         <name>FilePicker</name>
         <message>
+            <source>Remote folder unavailable</source>
+            <translation>Удалённая папка недоступна</translation>
+        </message>
+        <message>
+            <source>Browse archive</source>
+            <translation>Открыть архив</translation>
+        </message>
+        <message>
             <source>Select folder</source>
             <translation>Выбрать папку</translation>
         </message>

@@ -584,6 +584,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
             auto *first=button("remoteItem-0");
             if (!user || !secret) { fail("login controls"); return; }
             if (p.stage>=4 && p.stage!=37 && p.stage!=22 && p.stage!=23 && p.stage!=60 && p.stage!=14 && p.stage!=71 && p.stage!=76 && p.stage!=85 && p.stage!=93 && p.stage!=95 && !error.isEmpty()) { qWarning()<<"remote error"<<error; fail("DAV error"); return; }
+            static QPointer<QObject> remotePicker;
             const bool chooseFile = qEnvironmentVariableIntValue("HICS_DAV_PICKER") == 1;
             const auto uploadLabel = chooseFile ? QStringLiteral("b.txt") : QStringLiteral("a.txt");
             switch(p.stage) {
@@ -619,7 +620,47 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                     fail("DAV root");return;
                 }
                 if (!first || first->width()<4 || first->height()<4) return;
-                click(first);return;
+                if (!chooseFile) { click(first);return; }
+                {
+                    QQmlComponent consumer(&m_engine);
+                    consumer.setData(R"(import QtQuick
+import Hics.Files 1.0
+Item {
+    FilePicker {
+        objectName: "davPicker"
+        controlPrefix: "davPicker"
+        property string choice
+        onPicked: (uris, sources) => {
+            if (uris.length === 1 && sources === "[]") choice = uris[0]
+        }
+    }
+})", QUrl("qrc:/hics/files/RemoteConsumer.qml"));
+                    auto* host = qobject_cast<QQuickItem*>(consumer.create());
+                    if (!host) {qWarning()<<consumer.errors(); fail("remote consumer");return;}
+                    host->setParent(root);
+                    host->setParentItem(window->contentItem());
+                    remotePicker = host->findChild<QObject*>("davPicker");
+                    if (!remotePicker || !remotePicker->setProperty("remoteModel", QVariant::fromValue(service))
+                        || !QMetaObject::invokeMethod(remotePicker, "open")) {fail("remote picker");return;}
+                    p.stage=115;
+                }
+                return;
+            case 115: case 116: {
+                auto* item = button("davPickerRow0");
+                if (!remotePicker || !remotePicker->property("opened").toBool() || !item || !item->isEnabled()) return;
+                if (p.stage == 116 && item->property("name").toString() != "read me.txt") return;
+                click(item);
+                return;
+            }
+            case 117:
+                if (!window->grabWindow().save(m_output+".network.png")) {fail("network picker frame");return;}
+                click(button("davPickerConfirm"));return;
+            case 118:
+                if (remotePicker->property("visible").toBool()) return;
+                if (remotePicker->property("choice").toString()!=QString("davs://127.0.0.1:%1/docs/Notes/read%20me.txt").arg(port)) {
+                    fail("exact DAV picker URI");return;
+                }
+                p.stage=5;return;
             case 5:
                 if (rows.size()!=1 || rows.first().toObject()["label"]!="read me.txt") {fail("DAV child");return;}
                 if (!first || first->width()<4 || first->height()<4) return;

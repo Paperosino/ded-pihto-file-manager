@@ -225,6 +225,37 @@ impl Browser {
     pub(crate) fn metric_id(&self) -> String {
         self._connection.id()
     }
+    /// Return the exact address of a committed listing row, never credentials or a preview.
+    /// None selects the current directory. Indices must refer to the current session.
+    #[must_use]
+    pub fn picker_uri(&self, index: Option<usize>) -> Option<String> {
+        if matches!(self.transport, Transport::Camera(_)) {
+            return None;
+        }
+        let base = self.stack.last()?;
+        let url = match index {
+            Some(row) => &self.entries.get(row)?.url,
+            None => base,
+        };
+        if !matches!(url.scheme(), "https" | "sftp" | "ftp" | "ftps" | "smb" | "s3")
+            || url.scheme() != base.scheme()
+            || url.host_str()? != base.host_str()?
+            || url.port() != base.port()
+            || !url.path().starts_with(base.path())
+            || !url.username().is_empty()
+            || url.password().is_some()
+            || url.query().is_some()
+            || url.fragment().is_some()
+        {
+            return None;
+        }
+        let value = url.as_str();
+        Some(match value.strip_prefix("https://") {
+            Some(rest) if self.profile.0.starts_with("davs://") => format!("davs://{rest}"),
+            _ => value.to_owned(),
+        })
+    }
+
     /// Current remote directory for admission accounting.
     pub fn location(&self) -> Result<&str> {
         self.stack.last().map(Url::as_str).ok_or(crate::StorageError::Changed)
