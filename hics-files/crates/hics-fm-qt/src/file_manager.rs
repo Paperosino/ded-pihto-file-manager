@@ -130,12 +130,16 @@ mod tests {
         assert!(
             endpoint.dispatch("ShowItems", vec!["bad".into()], String::new()).is_err(),
             "malformed URI must not reach Qt",
-            "oversized activation token must be refused",
+        );
+        assert!(
+            endpoint.dispatch("ShowItems", vec![], "x".repeat(4097)).is_err(),
+            "oversized activation token must be refused"
+        );
+        let paths = (0..51).map(|i| format!("file:///a{i}")).collect();
+        assert!(
+            endpoint.dispatch("ShowItems", paths, String::new()).is_ok(),
             "first request must fit the queue"
         );
-        assert!(endpoint.dispatch("ShowItems", vec![], "x".repeat(4097)).is_err());
-        let paths = (0..51).map(|i| format!("file:///a{i}")).collect();
-        assert!(endpoint.dispatch("ShowItems", paths, String::new()).is_ok());
         assert!(
             matches!(
                 endpoint.dispatch("ShowFolders", vec![], String::new()),
