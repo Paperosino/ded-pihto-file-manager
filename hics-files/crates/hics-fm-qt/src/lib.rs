@@ -33,6 +33,7 @@ pub mod search_text;
 mod storage;
 mod transfer_estimate;
 mod trash_model;
+pub use hics_fm_backend_local::trash::install_data_home as install_trash_data_home;
 mod type_ahead;
 mod view_store;
 pub use hics_fm_search::SearchPaths;

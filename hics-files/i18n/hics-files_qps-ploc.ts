@@ -3196,8 +3196,8 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Ĥíĉš Fíĺéš: Móṽé ƒóĺđéŕš ţó ţĥé Ţŕášĥ. Ṕéŕmáńéńţ ƒóĺđéŕ đéĺéţíóń íš ńóţ šúṕṕóŕţéđ ýéţ.·························</translation>
         </message>
         <message>
-            <source>Cannot locate your Trash. Neither XDG_DATA_HOME nor HOME is set.</source>
-            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ĺóĉáţé ýóúŕ Ţŕášĥ. Ńéíţĥéŕ ẊĐĜ_ĐÁŢÁ_ĤÓMÉ ńóŕ ĤÓMÉ íš šéţ.······················</translation>
+            <source>The host has not configured the home Trash directory.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ĥóšţ ĥáš ńóţ ĉóńƒíĝúŕéđ ţĥé ĥómé Ţŕášĥ đíŕéĉţóŕý.··················</translation>
         </message>
         <message>
             <source>Invalid operation ID.</source>

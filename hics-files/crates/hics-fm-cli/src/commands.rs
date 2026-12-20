@@ -133,6 +133,10 @@ async fn prepare(
     };
     let Some(dst) = dst else {
         let expected = expected.ok_or("source identity unavailable")?;
+        use hics_fm_backend_local::trash;
+        trash::install_data_home(
+            trash::environment_data_home().ok_or("missing trash data directory")?,
+        )?;
         return Ok(Mutation::Trash { source, expected });
     };
     let container =

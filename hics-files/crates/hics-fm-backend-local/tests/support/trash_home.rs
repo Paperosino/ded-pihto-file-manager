@@ -19,6 +19,7 @@ pub fn isolated(test: &str) -> Result<Option<PathBuf>, Box<dyn std::error::Error
         }
         // Never reuse a pre-existing trash tree, including a symlink.
         fs::create_dir(&data)?;
+        hics_fm_backend_local::trash::install_data_home(data)?;
         return Ok(Some(root));
     }
     let root = tempfile::Builder::new().prefix("hics-trash-child-").tempdir()?;

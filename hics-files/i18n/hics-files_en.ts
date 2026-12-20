@@ -3164,8 +3164,8 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Move folders to the Trash. Permanent folder deletion is not supported yet.</translation>
         </message>
         <message>
-            <source>Cannot locate your Trash. Neither XDG_DATA_HOME nor HOME is set.</source>
-            <translation>Cannot locate your Trash. Neither XDG_DATA_HOME nor HOME is set.</translation>
+            <source>The host has not configured the home Trash directory.</source>
+            <translation>The host has not configured the home Trash directory.</translation>
         </message>
         <message>
             <source>Invalid operation ID.</source>

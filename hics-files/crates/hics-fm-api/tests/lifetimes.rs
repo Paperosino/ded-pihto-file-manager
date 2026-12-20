@@ -96,3 +96,34 @@ fn independent_sessions_release_resources_and_preserve_commits() -> Test {
     assert_eq!(journal.unresolved().count(), 0);
     Ok(())
 }
+
+#[test]
+fn embedded_session_keeps_ambient_xdg_empty() -> Test {
+    let home = tempfile::tempdir()?;
+    let mut child = std::process::Command::new(std::env::current_exe()?);
+    child.env("HOME", home.path());
+    let keys =
+        ["XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR"];
+    for key in keys {
+        let path = home.path().join(key);
+        use std::os::unix::fs::DirBuilderExt;
+        std::fs::DirBuilder::new().mode(0o700).create(&path)?;
+        child.env(key, path);
+    }
+    let output = child
+        .args(["--exact", "independent_sessions_release_resources_and_preserve_commits"])
+        .output()?;
+    assert!(
+        output.status.success() && String::from_utf8_lossy(&output.stdout).contains("1 passed"),
+        "embedded session failed or no test selected: {output:?}"
+    );
+    assert_eq!(std::fs::read_dir(home.path())?.count(), keys.len(), "unexpected HOME writes");
+    for key in keys {
+        assert_eq!(
+            std::fs::read_dir(home.path().join(key))?.count(),
+            0,
+            "unexpected writes to {key}"
+        );
+    }
+    Ok(())
+}

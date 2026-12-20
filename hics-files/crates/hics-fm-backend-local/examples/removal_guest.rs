@@ -40,6 +40,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     fs::write(&source, b"keep")?;
     if matches!(case.as_str(), "shared" | "private") {
         use hics_fm_backend_local::trash;
+        trash::install_data_home(trash::environment_data_home().ok_or("missing guest data home")?)?;
         let expected = if case == "shared" { "/mnt/.Trash/1000" } else { "/mnt/.Trash-1000" };
         let facts = trash::mount_facts(&source).ok_or("missing mount")?;
         assert_eq!(facts.flags & libc::ST_RDONLY, 0, "writable ext4 misclassified {facts:?}");

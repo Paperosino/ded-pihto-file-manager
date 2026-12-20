@@ -58,6 +58,12 @@ impl StoragePaths {
         )
     }
 
+    /// Reuse the host data root for other services such as local trash.
+    #[must_use]
+    pub fn data_root(&self) -> &std::path::Path {
+        &self.data
+    }
+
     /// Select once per process. Never redirect a pending transfer or trust database.
     pub fn install(self) -> Result<()> {
         if let Err(other) = PROFILE.set(self) {

@@ -117,7 +117,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         .max_blocking_threads(cpus.clamp(2, 8))
         .enable_all()
         .build()?;
-    hics_fm_qt::StoragePaths::from_environment()?.install()?;
+    let storage = hics_fm_qt::StoragePaths::from_environment()?;
+    hics_fm_qt::install_trash_data_home(storage.data_root().to_owned())?;
+    storage.install()?;
     let mut remaining = std::time::Duration::from_secs(2);
     let result =
         hics_fm_qt::with_profile(&runtime, &hics_fm_qt::QtProfile::from_environment()?, |host| {

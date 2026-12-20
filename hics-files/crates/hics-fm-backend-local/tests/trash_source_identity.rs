@@ -65,6 +65,7 @@ fn checked_trash_acceptance_in_private_process() -> TestResult {
 fn checked_trash_identity_child(root: PathBuf) -> TestResult {
     let data = root.join("data");
     fs::create_dir(&data)?;
+    trash::install_data_home(data.clone())?;
 
     // Captured regular file is kept alive at saved, precluding inode reuse.
     let source = root.join("selected");

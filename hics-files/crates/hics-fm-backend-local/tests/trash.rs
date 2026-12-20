@@ -957,3 +957,48 @@ fn exact_header_and_first_keys_survive_extensions() -> TestResult {
     assert_eq!(date, "first", "first date wins");
     Ok(())
 }
+
+#[test]
+fn trash_requires_host_data_root() -> TestResult {
+    const CHILD: &str = "HICS_TEST_TRASH_PROFILE";
+    if std::env::var_os(CHILD).is_none() {
+        let decoy = tempfile::tempdir()?;
+        let child = std::process::Command::new(std::env::current_exe()?)
+            .args(["--exact", "trash_requires_host_data_root"])
+            .env(CHILD, "1")
+            .env("HOME", decoy.path())
+            .env("XDG_DATA_HOME", decoy.path())
+            .output()?;
+        assert!(
+            child.status.success() && String::from_utf8_lossy(&child.stdout).contains("1 passed"),
+            "trash subprocess failed or empty: {child:?}"
+        );
+        assert_eq!(fs::read_dir(decoy.path())?.count(), 0, "wrote into ambient trash");
+        return Ok(());
+    }
+    let tmp = tempfile::tempdir()?;
+    let data = tmp.path().join("selected");
+    fs::create_dir(&data)?;
+    let file = tmp.path().join("source");
+    fs::write(&file, b"original")?;
+    assert_eq!(trash::home_trash(), None);
+    assert!(trash::trash(&file).is_err(), "trash accepted an implicit profile");
+    assert_eq!(fs::read(&file)?, b"original");
+    assert!(trash::install_data_home("relative".into()).is_err(), "accepted relative root");
+    assert!(trash::install_data_home(data.join("..")).is_err(), "accepted parent traversal");
+    trash::install_data_home(data.clone())?;
+    trash::install_data_home(data.clone())?;
+    assert!(
+        trash::install_data_home(tmp.path().join("other")).is_err(),
+        "allowed profile redirection"
+    );
+    let receipt = trash::trash(&file)?;
+    assert!(receipt.trashed.starts_with(data.join("Trash/files")), "wrong trash root");
+    let location = trash::TrashLocation { root: data.join("Trash"), mount_scoped: false };
+    let (entries, issues) = trash::list(&location)?;
+    assert_eq!(issues.len(), 0);
+    assert_eq!(entries.len(), 1);
+    trash::restore(&entries[0], &file)?;
+    assert_eq!(fs::read(file)?, b"original");
+    Ok(())
+}

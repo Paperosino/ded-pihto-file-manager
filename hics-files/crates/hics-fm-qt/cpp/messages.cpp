@@ -276,7 +276,7 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("watch_gone")) return tr("The watched folder was moved, deleted or disconnected. Reopen it.");
     if (key == QLatin1String("selection_duplicate")) return tr("Duplicate source in selection snapshot.");
     if (key == QLatin1String("folder_trash_only")) return tr("Move folders to the Trash. Permanent folder deletion is not supported yet.");
-    if (key == QLatin1String("trash_home_missing")) return tr("Cannot locate your Trash. Neither XDG_DATA_HOME nor HOME is set.");
+    if (key == QLatin1String("trash_home_missing")) return tr("The host has not configured the home Trash directory.");
     if (key == QLatin1String("recovery_invalid")) return tr("Invalid operation ID.");
     if (key == QLatin1String("journal_incomplete")) return tr("Cannot acknowledge an incomplete journal tail. The original data was preserved.");
     if (key == QLatin1String("activation_limit")) return tr("Too many activation requests. Restart the application.");

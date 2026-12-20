@@ -3196,8 +3196,8 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Папки удаляются только через корзину: безвозвратное удаление папок пока не поддерживается.</translation>
         </message>
         <message>
-            <source>Cannot locate your Trash. Neither XDG_DATA_HOME nor HOME is set.</source>
-            <translation>Не удалось определить домашнюю корзину (нет XDG_DATA_HOME и HOME).</translation>
+            <source>The host has not configured the home Trash directory.</source>
+            <translation>Приложение не указало папку для домашней корзины.</translation>
         </message>
         <message>
             <source>Invalid operation ID.</source>

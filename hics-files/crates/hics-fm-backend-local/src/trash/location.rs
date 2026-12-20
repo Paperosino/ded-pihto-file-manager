@@ -1,8 +1,23 @@
 use super::*;
 use crate::linux::mount_id_of;
-/// `$XDG_DATA_HOME` (or `~/.local/share`), as trash-spec 1.0 defines it.
-#[must_use]
-pub fn data_home() -> Option<PathBuf> {
+static DATA_HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// Select the trusted absolute host data directory before using home trash.
+/// Rebinding a live backend to a different namespace is not supported.
+pub fn install_data_home(path: PathBuf) -> Result<(), VfsError> {
+    if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
+        return Err(invalid("invalid trash data directory"));
+    }
+    if let Err(other) = DATA_HOME.set(path) {
+        if DATA_HOME.get() != Some(&other) {
+            return Err(invalid("trash data directory already selected"));
+        }
+    }
+    Ok(())
+}
+
+/// Standalone host opt-in to XDG defaults. Does not create directories.
+pub fn environment_data_home() -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("XDG_DATA_HOME")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
@@ -15,6 +30,12 @@ pub fn data_home() -> Option<PathBuf> {
         .map(PathBuf::from)
         .filter(|home| home.is_absolute())
         .map(|home| home.join(".local/share"))
+}
+
+/// The explicit data root, absent until the host selects one.
+#[must_use]
+pub fn data_home() -> Option<PathBuf> {
+    DATA_HOME.get().cloned()
 }
 
 /// The home trash directory (`.../Trash`).
@@ -611,7 +632,7 @@ fn space_facts(root: &Path) -> Result<(u128, bool), VfsError> {
 }
 
 fn home_unavailable_error() -> VfsError {
-    invalid("no home trash: neither XDG_DATA_HOME nor HOME is set")
+    invalid("no home trash: missing host data directory")
 }
 
 /// The trash root this implementation would use to trash `original`.
