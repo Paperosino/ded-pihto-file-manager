@@ -4,7 +4,11 @@
 
 ## Текущее состояние, 20 декабря 2026
 
-[Передача runtime от хоста](sessions/20261220T145431Z.md) принята на fed66f44, протокол ae8d9faf. Реестр — 1216 met, 1 partial, 661 unassessed (64,7%). [Миграция Qt](HOST_RUNTIME.md). Следующий контракт — REQ-API-015.
+[Время жизни хэндлов](sessions/20261220T151746Z.md) принято на b6be89fc, протокол 89f0b2b9. Реестр — 1217 met, 1 partial, 660 unassessed (64,8%). [Интерфейс хоста](HANDLE_LIFETIMES.md). Следующий блок — REQ-API-012.
+
+## Предыдущий срез (runtime)
+
+[Передача runtime от хоста](sessions/20261220T145431Z.md) принята на fed66f44, протокол ae8d9faf. Реестр — 1216 met, 1 partial, 661 unassessed (64,7%). [Миграция Qt](HOST_RUNTIME.md).
 
 ## Предыдущий срез (потокобезопасность)
 
