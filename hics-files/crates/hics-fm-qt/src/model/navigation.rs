@@ -62,6 +62,24 @@ fn restored_directory(original: &Uri) -> Uri {
 }
 
 impl qobject::FolderModel {
+    pub fn picker_folder(&self, category: &QString) -> QString {
+        QString::from(crate::view_store::picker_folder(&category.to_string()).as_str())
+    }
+
+    pub fn remember_picker_folder(&self, category: &QString) {
+        if *self.busy() || *self.refreshing() || !self.error().is_empty() {
+            return;
+        }
+        if let Some(uri) = self.rust().uri.as_ref() {
+            crate::view_store::remember_picker_folder(&category.to_string(), uri);
+        }
+    }
+
+    pub fn is_file_row(&self, row: i32) -> bool {
+        self.entry_at_row(row)
+            .is_some_and(|entry| entry.kind == EntryKind::File && entry.local_identity.is_some())
+    }
+
     pub fn primary_folder_uri(&self) -> QString {
         QString::from(crate::view_store::primary_folder().as_str())
     }

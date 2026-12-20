@@ -506,6 +506,8 @@ pub(crate) fn remember_geometry(width: i32, height: i32, maximized: bool) {
 #[derive(Clone, Debug, Default, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(default)]
 struct Session {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    picker_folders: Vec<(String, String)>,
     #[serde(skip_serializing_if = "Option::is_none")]
     window: Option<WindowGeometry>,
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -521,6 +523,11 @@ const TREE_BYTES: usize = 128 * 1024;
 
 impl Session {
     fn validate(&mut self) {
+        let mut seen = std::collections::BTreeSet::new();
+        self.picker_folders.retain(|(category, uri)| {
+            valid_picker_entry(category, uri) && seen.insert(category.clone())
+        });
+        self.picker_folders.truncate(PICKER_LIMIT);
         self.window = self.window.filter(|geometry| geometry.valid());
         self.primary = canonical_folder_key(&self.primary).unwrap_or_default();
         self.split = canonical_folder_key(&self.split).unwrap_or_default();
@@ -538,6 +545,53 @@ impl Session {
         while self.trees.len() > TREE_ROOTS {
             self.trees.pop_last();
         }
+    }
+}
+
+const PICKER_LIMIT: usize = 32;
+
+fn valid_picker_entry(category: &str, uri: &str) -> bool {
+    (1..=48).contains(&category.len())
+        && category.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+        && uri.len() <= 12 * 1024
+        && uri.starts_with("file://")
+        && crate::model::canonical_location_uri(uri).is_ok_and(|parsed| parsed.as_str() == uri)
+}
+
+impl Session {
+    fn record_picker(&mut self, category: &str, uri: &str) -> bool {
+        if !valid_picker_entry(category, uri)
+            || self.picker_folders.first().is_some_and(|(k, v)| k == category && v == uri)
+        {
+            return false;
+        }
+        self.picker_folders.retain(|(key, _)| key != category);
+        self.picker_folders.insert(0, (category.to_owned(), uri.to_owned()));
+        self.picker_folders.truncate(PICKER_LIMIT);
+        true
+    }
+}
+
+pub(crate) fn picker_folder(category: &str) -> String {
+    runtime_store()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .session
+        .picker_folders
+        .iter()
+        .find(|(k, _)| k == category)
+        .map(|(_, uri)| uri.clone())
+        .unwrap_or_default()
+}
+
+pub(crate) fn remember_picker_folder(category: &str, uri: &hics_fm_core::Uri) {
+    if runtime_store()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .session
+        .record_picker(category, uri.as_str())
+    {
+        request_save();
     }
 }
 
@@ -1400,4 +1454,41 @@ mod document_integrity_tests {
         );
         Ok(())
     }
+}
+
+#[test]
+fn picker_history_round_trips_by_category() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("views.json");
+    fs::write(&path, br#"{"views":{},"foreign":42}"#)?;
+    let mut session = Session::default();
+    let raw = hics_fm_core::Uri::from_absolute_bytes(b"/raw-\xff")?;
+    assert!(session.record_picker("documents", "file:///first"), "first choice not recorded");
+    assert!(session.record_picker("images", raw.as_str()), "non-Unicode directory rejected");
+    assert!(session.record_picker("documents", "file:///last"), "category not updated");
+    assert!(!session.record_picker("documents", "file:///last"), "duplicate caused write");
+    for (key, value) in [
+        ("", "file:///test"),
+        ("../", "file:///test"),
+        ("images", "file:///a/../b"),
+        ("images", "sftp://invalid/"),
+    ] {
+        assert!(!session.record_picker(key, value), "accepted invalid history");
+    }
+    write_at(&path, &[], &ViewState::default(), &[], Some(&session))?;
+    let restored = read_store_at(Some(path.clone()), Default::default())?;
+    assert_eq!(
+        restored.session.picker_folders,
+        vec![("documents".into(), "file:///last".into()), ("images".into(), raw.to_string())]
+    );
+    assert_eq!(serde_json::from_slice::<serde_json::Value>(&fs::read(path)?)?["foreign"], 42);
+    for i in 0..=PICKER_LIMIT {
+        assert!(
+            session.record_picker(&format!("category-{i}"), "file:///tmpdir"),
+            "missing category"
+        );
+    }
+    assert_eq!(session.picker_folders.len(), PICKER_LIMIT);
+    assert_eq!(session.picker_folders.last().map(|(key, _)| key.as_str()), Some("category-1"));
+    Ok(())
 }

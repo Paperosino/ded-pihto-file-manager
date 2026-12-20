@@ -80,6 +80,7 @@
 // this build has no QtWidgets headers, and the probe must reach the product's own menu
 // object anyway. See `menu_entry_triggered` below (REQ-VIEW-050).
 #include <QQmlEngine>
+#include <QQmlComponent>
 #include <QQmlContext>
 #include <QWheelEvent>
 #include <QKeyEvent>
@@ -830,6 +831,7 @@ void SmokeProbe::check() {
 #include "smoke_session.inc"
 #include "smoke_native_background.inc"
 #include "smoke_create_file.inc"
+#include "smoke_picker.inc"
 #include "smoke_batch_rename.inc"
     if (!m_connected) {
         connect(model, SIGNAL(busyChanged()), this, SLOT(check()));

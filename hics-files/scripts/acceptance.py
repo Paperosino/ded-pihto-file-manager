@@ -424,7 +424,7 @@ def owner_frame(folder):
 
 PARTS={"PROPERTIES":"PropertiesDialog.qml", "ACL":"AclEditorDialog.qml",
        "DEFAULT":"AclEditorDialog.qml","GALLERY":"GalleryView.qml","REPORT":"CopyReportDialog.qml",
-       "SEARCH":"SearchDialog.qml","PLACES":"BookmarkEditor.qml","TREE_DIALOGS":"MoveDialog.qml"}
+       "SEARCH":"SearchDialog.qml","PLACES":"BookmarkEditor.qml","PICKER":"FilePicker.qml","TREE_DIALOGS":"FilePicker.qml"}
 
 
 def reviewed_frames(folder,cases):

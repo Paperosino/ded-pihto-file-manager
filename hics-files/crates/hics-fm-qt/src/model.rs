@@ -415,6 +415,15 @@ pub(crate) mod qobject {
         #[cxx_name = "columnWidthsJson"]
         fn column_widths_json(self: &FolderModel) -> QString;
         #[qinvokable]
+        #[cxx_name = "pickerFolder"]
+        fn picker_folder(self: &FolderModel, category: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "rememberPickerFolder"]
+        fn remember_picker_folder(self: &FolderModel, category: &QString);
+        #[qinvokable]
+        #[cxx_name = "isFileRow"]
+        fn is_file_row(self: &FolderModel, row: i32) -> bool;
+        #[qinvokable]
         #[cxx_name = "isDirectoryRow"]
         fn is_directory_row(self: &FolderModel, row: i32) -> bool;
         /// Whether the visible row is part of the selection (the rubber band moves the

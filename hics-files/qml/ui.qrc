@@ -36,6 +36,7 @@
 <file alias="TextPasteStatus.qml">Hics/Files/TextPasteStatus.qml</file>
 <file alias="PermanentDeleteDialog.qml">Hics/Files/PermanentDeleteDialog.qml</file>
 <file alias="TrashPanel.qml">Hics/Files/TrashPanel.qml</file>
+<file alias="FilePicker.qml">Hics/Files/FilePicker.qml</file>
 <file alias="MoveDialog.qml">Hics/Files/MoveDialog.qml</file>
 <file alias="FilterBar.qml">Hics/Files/FilterBar.qml</file>
 <file alias="QuickView.qml">Hics/Files/QuickView.qml</file>

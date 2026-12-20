@@ -1990,14 +1990,22 @@
         </message>
     </context>
     <context>
-        <name>MoveDialog</name>
+        <name>FilePicker</name>
         <message>
-            <source>Move to…</source>
-            <translation>Переместить в…</translation>
+            <source>Select folder</source>
+            <translation>Выбрать папку</translation>
         </message>
         <message>
-            <source>Destination folder</source>
-            <translation>Папка назначения</translation>
+            <source>Open</source>
+            <translation>Открыть</translation>
+        </message>
+        <message>
+            <source>Choose files</source>
+            <translation>Выбор файлов</translation>
+        </message>
+        <message>
+            <source>Folder path</source>
+            <translation>Путь к папке</translation>
         </message>
         <message>
             <source>Go</source>
@@ -2008,8 +2016,19 @@
             <translation>Вверх</translation>
         </message>
         <message>
+            <source>Last folder</source>
+            <translation>Последняя папка</translation>
+        </message>
+        <message>
             <source>Cancel</source>
-            <translation>Отменить</translation>
+            <translation>Отмена</translation>
+        </message>
+    </context>
+    <context>
+        <name>MoveDialog</name>
+        <message>
+            <source>Move to…</source>
+            <translation>Переместить в…</translation>
         </message>
         <message>
             <source>Move here</source>
@@ -4638,6 +4657,10 @@ Details: %2</source>
     </context>
     <context>
         <name>StorageDialog</name>
+        <message>
+            <source>Choose file…</source>
+            <translation>Выбрать файл…</translation>
+        </message>
         <message>
             <source>Renamed. Previous file: %1</source>
             <extracomment>%1 is a displayed file or folder name.</extracomment>

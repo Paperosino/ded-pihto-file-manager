@@ -130,10 +130,25 @@ Dialog {
         targetNamePaste.invalidateScope()
         filterTextPaste.invalidateScope()
     }
+    FilePicker {
+        id: uploadPicker
+        objectName: "uploadPicker"
+        category: "upload"
+        controlPrefix: "uploadPicker"
+        returnFocusItem: dialog.editing === "upload" ? targetName : chooseLocal
+        onPicked: (uris, sources) => {
+            if (!dialog.opened || service.busy || !dialog.listing || dialog.editing) return
+            const names = JSON.parse(destination.sourceNamesJson(sources) || "[]")
+            if (names.length !== 1) return
+            dialog.edit("upload", -1, names[0], sources)
+        }
+    }
     signal navigate(string uri)
     property string localFolder: ""
     property string localPath: ""
     property string captured: ""
+    property string draftSources: ""
+    property string draftLabel: ""
     readonly property int exportCount: captured ? JSON.parse(captured).length : 0
     property string uploadName: ""
     property string editing: ""
@@ -161,7 +176,9 @@ Dialog {
         uploadName = names.length === 1 ? names[0] : ""
         open()
     }
-    function edit(action, index, label) {
+    function edit(action, index, label, sources = captured) {
+        draftSources = action === "upload" ? sources : ""
+        draftLabel = label
         editing = action
         editIndex = index
         targetName.text = label
@@ -177,7 +194,7 @@ Dialog {
             safeCancel.forceActiveFocus()
             return
         }
-        service.transfer(editing, editIndex, editing === "upload" ? captured : "", targetName.text)
+        service.transfer(editing, editIndex, editing === "upload" ? draftSources : "", targetName.text)
     }
     function showAddress(view, uri) {
         showFor(view)
@@ -219,7 +236,7 @@ Dialog {
         if (address.visible && address.enabled) address.forceActiveFocus()
         else closeButton.forceActiveFocus()
     }
-    onAboutToHide: { dialog.invalidatePasteScopes(); service.leave(); password.clear(); loginName.clear(); address.clear(); systemMode.checked = false; remember.checked = false; agentMode.checked = false; editing = ""; captured = ""; uploadName = "" }
+    onAboutToHide: { uploadPicker.close(); dialog.invalidatePasteScopes(); service.leave(); password.clear(); loginName.clear(); address.clear(); systemMode.checked = false; remember.checked = false; agentMode.checked = false; editing = ""; captured = ""; draftSources = ""; draftLabel = ""; uploadName = "" }
     onClosed: { dialog.invalidatePasteScopes(); if (owner && owner.visible) owner.forceActiveFocus() }
     StorageModel {
         id: service
@@ -858,6 +875,17 @@ Dialog {
                 onClicked: dialog.edit("upload", -1, dialog.uploadName)
             }
             ToolbarButton {
+                id: chooseLocal
+                objectName: "chooseUploadFile"
+                text: qsTr("Choose file…")
+                symbol: "folder_open"
+                enabled: !service.busy
+                onClicked: {
+                    uploadPicker.startDirectory = uploadPicker.destination.pickerFolder("upload") ? "" : dialog.localFolder
+                    uploadPicker.open()
+                }
+            }
+            ToolbarButton {
                 objectName: "createRemoteFolder"
                 visible: !dialog.ftpFamily && !dialog.s3Listing
                 text: qsTr("New folder")
@@ -941,7 +969,7 @@ Dialog {
             text: dialog.editing === "upload" && dialog.ftpFamily
                 ? qsTr("FTP adds a unique prefix to avoid overwriting a file.")
                 //: %1 is a folder or file location. Preserve its spelling.
-                : dialog.editing === "upload" ? qsTr("Source: %1").arg(Format.displayName(dialog.uploadName)) :
+                : dialog.editing === "upload" ? qsTr("Source: %1").arg(Format.displayName(dialog.draftLabel)) :
                     //: %1 is a folder or file location. Preserve its spelling.
                     qsTr("Download to %1").arg(Format.displayPath(dialog.localPath))
             color: Theme.onSurfaceVariant

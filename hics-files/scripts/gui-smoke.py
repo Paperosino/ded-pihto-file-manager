@@ -958,6 +958,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print(f"--- app stderr (rc={result.returncode}) ---\n{result.stderr}")
     if result.returncode:
         raise SystemExit(f"GUI smoke failed ({result.returncode}):\n{result.stderr}")
+    if environment.get("HICS_FM_SMOKE_PICKER") == "1":
+        history = json.loads((private / "config/hics-fm/views.json").read_text())["paneSession"]["picker_folders"]
+        if "PICKER verified" not in result.stderr or dict(history) != {"images": home.as_uri(), "documents": (home / "folder").as_uri()}:
+            raise SystemExit(f"picker history mismatch: {history!r}, {result.stderr}")
     if copy_cancel_probe:
         fixture_check("PASS: long copy pause/cancel" in result.stderr,
                       invariant="long cancel probe did not report phase-4 partial result")

@@ -1966,14 +1966,22 @@
         </message>
     </context>
     <context>
-        <name>MoveDialog</name>
+        <name>FilePicker</name>
         <message>
-            <source>Move to…</source>
-            <translation>Move to…</translation>
+            <source>Select folder</source>
+            <translation>Select folder</translation>
         </message>
         <message>
-            <source>Destination folder</source>
-            <translation>Destination folder</translation>
+            <source>Open</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>Choose files</source>
+            <translation>Choose files</translation>
+        </message>
+        <message>
+            <source>Folder path</source>
+            <translation>Folder path</translation>
         </message>
         <message>
             <source>Go</source>
@@ -1984,8 +1992,19 @@
             <translation>Up</translation>
         </message>
         <message>
+            <source>Last folder</source>
+            <translation>Last folder</translation>
+        </message>
+        <message>
             <source>Cancel</source>
             <translation>Cancel</translation>
+        </message>
+    </context>
+    <context>
+        <name>MoveDialog</name>
+        <message>
+            <source>Move to…</source>
+            <translation>Move to…</translation>
         </message>
         <message>
             <source>Move here</source>
@@ -4601,6 +4620,10 @@ Details: %2</translation>
     </context>
     <context>
         <name>StorageDialog</name>
+        <message>
+            <source>Choose file…</source>
+            <translation>Choose file…</translation>
+        </message>
         <message>
             <source>Renamed. Previous file: %1</source>
             <extracomment>%1 is a displayed file or folder name.</extracomment>

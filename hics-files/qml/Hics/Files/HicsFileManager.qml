@@ -156,7 +156,8 @@ ApplicationWindow {
     property string secondaryLocation: ""
     property bool restoringSplit: false
     /// Any modal anywhere in the window, for the panels' popup suppression.
-    readonly property bool otherModalOpen: commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || riskDialog.visible
+    property bool pickerOpen: false
+    readonly property bool otherModalOpen: pickerOpen || commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || riskDialog.visible
         || recoveryDialog.visible || copyDialog.visible || copyReport.visible || batchRenameDialog.visible || searchDialog.visible || storageDialog.visible
         || permanentDelete.visible || trashPanel.visible || moveDialog.visible
         || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen
@@ -808,14 +809,7 @@ ApplicationWindow {
             moveDialog.ownerModel = folder
             moveDialog.returnFocusItem = sourceView
             moveDialog.sourcesJson = sources
-            // Point the picker at the current folder before the dialog opens so its first
-            // listing shows the folders the user expects.
-            // `folder.location` is an absolute path; the picker and the move job both
-            // work with URIs, so build one from the path.
-            const directoryUri = folder.canonicalLocation(folder.location)
-            moveDialog.startDirectory = directoryUri
-            const opened = moveDialog.destination.openDirectory(directoryUri)
-            if (!opened) moveDialog.destination.goHome()
+            moveDialog.startDirectory = folder.canonicalLocation(folder.location)
             moveDialog.open()
         }
     }

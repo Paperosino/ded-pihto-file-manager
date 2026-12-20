@@ -1990,14 +1990,22 @@
         </message>
     </context>
     <context>
-        <name>MoveDialog</name>
+        <name>FilePicker</name>
         <message>
-            <source>Move to…</source>
-            <translation>Ĥíĉš Fíĺéš: Móṽé ţó…··</translation>
+            <source>Select folder</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ ƒóĺđéŕ····</translation>
         </message>
         <message>
-            <source>Destination folder</source>
-            <translation>Ĥíĉš Fíĺéš: Đéšţíńáţíóń ƒóĺđéŕ······</translation>
+            <source>Open</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń·</translation>
+        </message>
+        <message>
+            <source>Choose files</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé ƒíĺéš····</translation>
+        </message>
+        <message>
+            <source>Folder path</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ ṕáţĥ···</translation>
         </message>
         <message>
             <source>Go</source>
@@ -2008,8 +2016,19 @@
             <translation>Ĥíĉš Fíĺéš: Úṕ</translation>
         </message>
         <message>
+            <source>Last folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺášţ ƒóĺđéŕ···</translation>
+        </message>
+        <message>
             <source>Cancel</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+    </context>
+    <context>
+        <name>MoveDialog</name>
+        <message>
+            <source>Move to…</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé ţó…··</translation>
         </message>
         <message>
             <source>Move here</source>
@@ -4638,6 +4657,10 @@ Details: %2</source>
     </context>
     <context>
         <name>StorageDialog</name>
+        <message>
+            <source>Choose file…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé ƒíĺé…····</translation>
+        </message>
         <message>
             <source>Renamed. Previous file: %1</source>
             <extracomment>%1 is a displayed file or folder name.</extracomment>
