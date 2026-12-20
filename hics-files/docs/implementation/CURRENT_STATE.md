@@ -4,6 +4,8 @@
 
 ## Текущее состояние, 20 декабря 2026
 
+[FilePicker и ZIP](sessions/20261220T171825Z.md) — 07b0a9c4. REQ-API-021 partial, 1220 met, 2 partial, 656 unassessed. Локальный источник загрузки через DAV проверен.
+
 [FilePicker](sessions/20261220T165909Z.md) — 45d646fd, приёмка ad1eb003. Реестр — 1220 met, 2 partial, 656 unassessed (65,0%). Далее — URI архивов и сети в диалоге, портал.
 
 [REQ-API-012](sessions/20261220T160515Z.md) принято на 934de0cf, протокол 28a730e3. Реестр — 1218 met, 1 partial, 659 unassessed (64,9%). Следующий блок — FilePicker и интеграция с хостом. REQ-API-126 ожидает инвентаризации выпуска.

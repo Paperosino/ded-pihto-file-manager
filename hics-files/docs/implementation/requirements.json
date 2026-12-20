@@ -724,14 +724,14 @@
       "status": "partial",
       "implementation_evidence": [
         "qml/Hics/Files/FilePicker.qml",
-        "crates/hics-fm-qt/src/model/navigation.rs; crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-qt/src/model/collection.rs; crates/hics-fm-backend-archive/src/address.rs",
         "docs/implementation/FILE_PICKER.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-021.json",
         "crates/hics-fm-qt/cpp/smoke_picker.inc; scripts/gui-smoke.py"
       ],
-      "remaining": "Нет перехода к удалённым каталогам и внутрь архивов непосредственно в FilePicker."
+      "remaining": "В самом FilePicker нет прямого просмотра сетевых URI. Проверен выбор внутри ZIP через archive://, без графического входа из строки контейнера. Нет полной матрицы схем."
     },
     {
       "id": "REQ-API-022",
