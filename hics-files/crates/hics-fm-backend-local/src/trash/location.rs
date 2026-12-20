@@ -226,8 +226,9 @@ fn make_private_fd(dir: &File, path: &Path) -> Result<(), VfsError> {
     Ok(())
 }
 
-fn open_child_dir(parent: &File, name: &str, path: &Path) -> Result<File, VfsError> {
-    let cname = CString::new(name).map_err(|_| invalid("invalid trash directory name"))?;
+fn open_child_dir(parent: &File, name: impl AsRef<OsStr>, path: &Path) -> Result<File, VfsError> {
+    let cname = CString::new(name.as_ref().as_bytes())
+        .map_err(|_| invalid("invalid trash directory name"))?;
     let flags = rustix::fs::OFlags::RDONLY
         | rustix::fs::OFlags::DIRECTORY
         | rustix::fs::OFlags::NOFOLLOW
@@ -425,6 +426,34 @@ fn mount_candidates(topdir: &Path, uid: u32) -> MountTrashOutcome {
     MountTrashOutcome::Unavailable
 }
 
+/// A fresh profile may not yet have ~/.local/share. Create only the missing
+/// components of the selected data root, never chmod existing host directories.
+/// A mount-specific trash must never create missing mount points this way.
+fn create_home_trash(home: &Path) -> Result<(), VfsError> {
+    let data = home.parent().ok_or_else(home_unavailable_error)?;
+    let mut ancestor = data;
+    let mut missing = Vec::new();
+    let mut parent = loop {
+        match open_private_dir(ancestor) {
+            Ok(dir) => break dir,
+            Err(VfsError::NotFound { .. }) => {
+                missing.push(ancestor);
+                ancestor = ancestor.parent().ok_or_else(home_unavailable_error)?;
+            },
+            Err(error) => return Err(error),
+        }
+    };
+    private_dir_meta(&parent, ancestor)?;
+    for path in missing.into_iter().rev() {
+        let name = path.file_name().ok_or_else(home_unavailable_error)?;
+        parent = open_child_dir(&parent, name, path)?;
+        private_dir_meta(&parent, path)?;
+    }
+    let dir = open_child_dir(&parent, "Trash", home)?;
+    make_private_fd(&dir, home)?;
+    ensure_layout_fd(&dir, home)
+}
+
 /// The trash root to use for `original`, following the spec's selection rules.
 ///
 /// Spec (<https://specifications.freedesktop.org/trash/1.0/#trash-directories>): the home
@@ -453,12 +482,12 @@ pub(super) fn choose_trash_root(original: &Path) -> Result<TrashLocation, VfsErr
         // No top directory is known for this path, so nothing can be mounted on another
         // filesystem: the home trash is the only trash, exactly as the spec's main rule
         // describes.
-        create_private_directory(&home)?;
+        create_home_trash(&home)?;
         return Ok(TrashLocation { root: home, mount_scoped: false });
     };
     if same_filesystem {
         // The home trash is on the filesystem this object lives on: store it there.
-        create_private_directory(&home)?;
+        create_home_trash(&home)?;
         return Ok(TrashLocation { root: home, mount_scoped: false });
     }
     if let MountTrashOutcome::Ready(root) = mount_candidates(&topdir, uid) {
@@ -470,7 +499,7 @@ pub(super) fn choose_trash_root(original: &Path) -> Result<TrashLocation, VfsErr
     // larger than the free space — otherwise refusing is the only option that cannot lose
     // the object.
     if home_can_accept(&home, original) {
-        create_private_directory(&home)?;
+        create_home_trash(&home)?;
         return Ok(TrashLocation { root: home, mount_scoped: false });
     }
     Err(invalid(format!(

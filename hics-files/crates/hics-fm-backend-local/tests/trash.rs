@@ -977,8 +977,7 @@ fn trash_requires_host_data_root() -> TestResult {
         return Ok(());
     }
     let tmp = tempfile::tempdir()?;
-    let data = tmp.path().join("selected");
-    fs::create_dir(&data)?;
+    let data = tmp.path().join("missing/selected");
     let file = tmp.path().join("source");
     fs::write(&file, b"original")?;
     assert_eq!(trash::home_trash(), None);
@@ -992,6 +991,14 @@ fn trash_requires_host_data_root() -> TestResult {
         trash::install_data_home(tmp.path().join("other")).is_err(),
         "allowed profile redirection"
     );
+    let redirect = tmp.path().join("redirect");
+    fs::create_dir(&redirect)?;
+    let parent = tmp.path().join("missing");
+    std::os::unix::fs::symlink(&redirect, &parent)?;
+    assert!(trash::trash(&file).is_err(), "followed a symlink while creating the data root");
+    assert_eq!(fs::read_dir(&redirect)?.count(), 0, "unexpected files under symlink target");
+    assert_eq!(fs::read(&file)?, b"original");
+    fs::remove_file(parent)?;
     let receipt = trash::trash(&file)?;
     assert!(receipt.trashed.starts_with(data.join("Trash/files")), "wrong trash root");
     let location = trash::TrashLocation { root: data.join("Trash"), mount_scoped: false };
