@@ -7,6 +7,7 @@ import Hics.Native
 FocusScope {
     id: root
     property int hoverEpoch: 0
+    property Item hoverPreviewOwner: null
     property string lastPlainClick: ""
     property double lastPlainTime: 0
     function slowRename(row, selected, modifiers) {
@@ -2632,8 +2633,15 @@ FocusScope {
         return true
     }
     Keys.onPressed: event => {
+        // Escape dismisses only the topmost layer. Capture ownership before
+        // invalidation clears the delegate's preview flag.
+        const dismissPreview = event.key === Qt.Key_Escape && root.hoverPreviewOwner !== null
         ++root.hoverEpoch
         root.lastPlainClick = ""
+        if (dismissPreview) {
+            event.accepted = true
+            return
+        }
         // REQ-SEL-003: any key cancels a single-click opening that is still waiting, so a
         // user who starts typing or navigating is not launched somewhere mid-keystroke.
         if (root.pendingOpenRow >= 0) root.cancelPendingOpen()

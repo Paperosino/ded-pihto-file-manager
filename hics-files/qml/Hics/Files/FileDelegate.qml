@@ -352,6 +352,10 @@ Rectangle {
     property bool toolsOnLeft: false
     property bool suspended: false
     property bool peek: false
+    onPeekChanged: {
+        if (peek) controller.hoverPreviewOwner = row
+        else if (controller.hoverPreviewOwner === row) controller.hoverPreviewOwner = null
+    }
     readonly property bool canHover: pointer.hovered && visible && !suspended &&
         !controller.newFolderEditing && !controller.externalModalOpen && !controller.contextMenuShowing &&
         !controller.switching && !dragEntry.active && !controller.activeDirectoryModel.busy

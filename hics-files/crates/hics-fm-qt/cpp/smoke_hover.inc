@@ -63,6 +63,7 @@
                 fail(675);return;
             }
             if(mode==2){
+                if(selected().size()!=1 || !selected().at(0).toString().endsWith("/file2.txt")){fail(690);return;}
                 if(!window->grabWindow().save(m_output)){fail(676);return;}
                 key(Qt::Key_Escape);advance();return;
             }
@@ -84,7 +85,8 @@
             send(find("hoverProperties"),Qt::LeftButton,-1);advance();return;
         }
         if(mode==2) {
-            if(other->property("peek").toBool()){fail(683);return;}
+            if(other->property("peek").toBool() || selected().size()!=1 ||
+                !selected().at(0).toString().endsWith("/file2.txt")){fail(683);return;}
             finishSmoke(0);return;
         }
         if(m_activationStage==2){
