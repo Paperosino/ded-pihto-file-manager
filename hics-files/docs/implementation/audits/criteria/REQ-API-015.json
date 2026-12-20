@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "id": "REQ-API-015",
+  "spec": "| REQ-API-015 | Время жизни хэндлов MUST быть явным; `Drop` MUST освобождать ресурсы и отменять задачи. | MUST |",
+  "build": "b6be89fc7a0e60943b4c7b88f7a8a4b0e146a424",
+  "review": "Самопроверка без DSH team_guard. Внешний потребитель проверяет заимствование, реальные локальные тесты сверяют диск и журнал. Drop не прерывает системный вызов посередине и не откатывает commit. Фасад без Qt, GUI использует общие нижние слои. Полнота поиска, кэш метаданных и встраивание QML не заявлены.",
+  "criteria": [
+    {
+      "condition": "Явное время жизни DirSession, JobHandle, SearchSession, WatchHandle",
+      "expected": "Хэндл заимствует FileManager, хост владеет Runtime, реестром и движком",
+      "route": "crates/hics-fm-api/src/lib.rs; qa/api-015/acceptance.py",
+      "check": "Внешний Rust-потребитель для каждого метода с корректным и недействительным владельцем",
+      "observed": "Все четыре положительных примера компилируются, выход за границы локального владельца отвергнут по E0515.",
+      "verdict": "PASS",
+      "probes": [
+        "script:api-015",
+        "script:api-010",
+        "script:api-013",
+        "script:api-014"
+      ]
+    },
+    {
+      "condition": "Drop освобождает подписку, чтение каталога и поисковый слот независимо",
+      "expected": "Отменён только собственный токен, после выхода работника доступны оба разрешения",
+      "route": "crates/hics-fm-api/src/lib.rs; crates/hics-fm-search/src/lib.rs",
+      "check": "Наблюдение реальной папки, сброс активных хэндлов, получение всех разрешений с дедлайном",
+      "observed": "Три токена отменены по отдельности. Оба разрешения снова доступны.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:tests::dropping_live_handles_cancels_only_their_own_scope"
+      ]
+    },
+    {
+      "condition": "Отмена задания не допускает потерю уже принятой мутации и не выполняет брошенную до старта",
+      "expected": "До запуска отменённый каталог не создаётся, успех подтверждён на диске и в журнале; перегрузка возвращает Busy",
+      "route": "crates/hics-fm-api/tests/lifetimes.rs; crates/hics-fm-ops/src/engine.rs",
+      "check": "Задания до запуска планировщика, реальная подписка, stat, поиск, повторное открытие журнала, отмена после фиксации",
+      "observed": "Запись подтверждена, нет незакрытых событий, брошенная и отменённая операции не создали каталог. Проверена потеря получателя до старта и отмена после commit на уровне движка.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:independent_sessions_release_resources_and_preserve_commits",
+        "rust:hics-fm-backend-local:blocking::mutation_tests::cancellation_after_commit_does_not_hide_success"
+      ]
+    },
+    {
+      "condition": "Прекращение чтения и ожидания закрытия не оставляет фонового получателя",
+      "expected": "Дочерняя отмена не затрагивает родителя, при закрытии клонов источник освобождается, при прерывании close и shutdown ожидающий worker прекращается",
+      "route": "crates/hics-fm-vfs/tests/drop_ownership.rs; crates/hics-fm-qt/src/important_places_watch.rs",
+      "check": "Искусственно остановленный Future, наблюдение за токеном и каналом, проверка позднего ответа. Регрессия GUI COPY SEARCH PLACES VIEWS.",
+      "observed": "Пройдены отмена запроса и два пути прерывания листинга, прерванное завершение наблюдателя и запрет публикации позднего результата.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:abandoned_read_cancels_child_and_close_revokes_clones",
+        "rust:hics-fm-vfs:dropping_listing_or_interrupted_close_releases_worker",
+        "rust:hics-fm-qt:view_store::important_places_watch::tests::interrupted_shutdown_aborts_pending_observer",
+        "rust:hics-fm-qt:view_store::important_places_watch::tests::cancellation_awaits_started_read_and_rejects_its_late_result",
+        "gui:COPY",
+        "gui:PLACES",
+        "gui:SEARCH",
+        "gui:VIEWS"
+      ]
+    }
+  ]
+}

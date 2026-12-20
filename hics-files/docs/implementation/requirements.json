@@ -674,9 +674,17 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 98,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-015.json",
+        "crates/hics-fm-api/src/lib.rs; crates/hics-fm-vfs/src/handle.rs; crates/hics-fm-vfs/src/lib.rs; crates/hics-fm-qt/src/important_places_watch.rs",
+        "docs/implementation/HANDLE_LIFETIMES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-015.json",
+        "qa/api-015/acceptance.py; crates/hics-fm-api/tests/lifetimes.rs; crates/hics-fm-vfs/tests/drop_ownership.rs",
+        "docs/implementation/acceptance/REQ-API-015.json"
+      ]
     },
     {
       "id": "REQ-API-020",
