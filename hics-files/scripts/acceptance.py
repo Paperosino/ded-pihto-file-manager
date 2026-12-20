@@ -54,6 +54,9 @@ def audit_script(stage,text):
         from network_oracle import CASES
         exact_lines(text,["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX",
                           *("PASS network session: "+case for case in CASES)])
+    elif stage=="script:actions":
+        exact_lines(text,["PASS actions system and XDG resolution",
+                          "PASS actions production deadline"])
     elif stage=="script:progress":
         measurements=re.findall(r"^MEASURE progress cadence: updates=(\d+) max_gap=(\d+) ms$",text,re.M)
         require(len(measurements)==1 and int(measurements[0][0])>=3 and
@@ -457,6 +460,7 @@ def commands(out,binary,cases,selected,base):
         "workspace":PY+["scripts/check-test-suite.py","--ci"],
         "copy-order":PY+["scripts/test-copy-metadata-order.py",binary.with_name("hics-fm-cli")],
         "mime-lazy":PY+["scripts/test-mime-lazy.py","--binary",binary],
+        "script:actions":PY+["qa/actions/acceptance.py",binary.with_name("hics-fm-cli")],
         "script:ux009-network":PY+["scripts/test-ux009-network.py","--binary",binary],
         "script:interprogram":PY+["scripts/test-interprogram.py","--binary",binary,"--output",out/"interprogram"],
         "script:long-pause":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-pause.png","--mode","pause"],

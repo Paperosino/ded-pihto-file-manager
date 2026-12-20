@@ -1602,10 +1602,13 @@ dependencies = [
  "hics-fm-search",
  "hics-fm-test-fs",
  "hics-fm-vfs",
+ "rustix 1.1.2",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",
  "tokio-util",
+ "toml",
 ]
 
 [[package]]
@@ -1673,6 +1676,7 @@ name = "hics-fm-cli"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "hics-fm-api",
  "hics-fm-backend-archive",
  "hics-fm-backend-gvfs",
  "hics-fm-backend-local",

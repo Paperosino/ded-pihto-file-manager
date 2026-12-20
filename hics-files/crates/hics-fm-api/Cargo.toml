@@ -11,7 +11,10 @@ hics-fm-core.workspace = true
 hics-fm-ops.workspace = true
 hics-fm-vfs.workspace = true
 hics-fm-search = { path = "../hics-fm-search" }
-tokio.workspace = true
+tokio = { workspace = true, features = ["process", "io-util"] }
+serde.workspace = true
+toml = "=0.9.5"
+rustix = { version = "=1.1.2", features = ["fs"] }
 tokio-util.workspace = true
 
 [dev-dependencies]

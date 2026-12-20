@@ -2,6 +2,7 @@
 //! Cancel handles before draining the operation engine and shutting down the host.
 //! Dropping a handle never blocks a UI thread or rolls back a committed write.
 #![forbid(unsafe_code)]
+pub mod actions;
 
 use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_ops::{Mutation, OperationEngine, OperationError, Receipt};
