@@ -95,7 +95,7 @@ impl Mount {
     pub fn key(&self) -> String {
         format!("{}{}", self.owner, self.object)
     }
-    /// Public SFTP authority only. Never include a login, secret, display label or mount key.
+    /// Public server authority only. Never include a login, secret, display label or mount key.
     pub fn picker_origin(&self) -> Option<&str> {
         self.origin.as_deref()
     }
@@ -138,7 +138,13 @@ fn spec_text(value: OwnedValue) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
-fn sftp_origin(host: &str, port: Option<&str>) -> Option<String> {
+fn server_origin(kind: &[u8], host: &str, port: Option<&str>) -> Option<String> {
+    let scheme = match kind {
+        b"sftp" => "sftp",
+        b"ftp" => "ftp",
+        b"ftps" | b"ftpis" => "ftps",
+        _ => return None,
+    };
     let name = if let Ok(ip) = host.parse::<std::net::Ipv6Addr>() {
         format!("[{ip}]")
     } else {
@@ -155,11 +161,17 @@ fn sftp_origin(host: &str, port: Option<&str>) -> Option<String> {
         }
         host.to_owned()
     };
+    // The native consumer selects implicit TLS only on port 990.
     match port {
-        None => Some(format!("sftp://{name}")),
+        None if kind == b"ftpis" => Some(format!("{scheme}://{name}:990")),
+        None => Some(format!("{scheme}://{name}")),
         Some(raw) => {
             let number = raw.parse::<std::num::NonZeroU16>().ok()?;
-            Some(format!("sftp://{name}:{number}"))
+            if (kind == b"ftpis" && number.get() != 990) || (kind == b"ftps" && number.get() == 990)
+            {
+                return None;
+            }
+            Some(format!("{scheme}://{name}:{number}"))
         },
     }
 }
@@ -185,16 +197,14 @@ async fn read_mounts(bus: &Connection) -> Result<(String, Vec<Mount>), VfsError>
         let fuse =
             (visible && fuse.pop() == Some(0) && fuse.starts_with(b"/") && !fuse.contains(&0))
                 .then_some(fuse);
-        let origin = if bytes == b"sftp" {
+        let origin = {
             attrs.remove("host").and_then(spec_text).and_then(|host| {
                 let port = match attrs.remove("port") {
                     Some(raw) => Some(spec_text(raw)?),
                     None => None,
                 };
-                sftp_origin(&host, port.as_deref())
+                server_origin(&bytes, &host, port.as_deref())
             })
-        } else {
-            None
         };
         mounts.push(Mount {
             origin,
@@ -353,13 +363,33 @@ mod tests {
     use zbus::zvariant::Value;
     #[test]
     fn picker_origin_rejects_credentials_and_invalid_authorities() {
-        assert_eq!(sftp_origin("::1", Some("2022")).as_deref(), Some("sftp://[::1]:2022"));
-        assert_eq!(sftp_origin("files.example", None).as_deref(), Some("sftp://files.example"));
+        assert_eq!(
+            server_origin(b"sftp", "::1", Some("2022")).as_deref(),
+            Some("sftp://[::1]:2022")
+        );
+        assert_eq!(
+            server_origin(b"sftp", "files.example", None).as_deref(),
+            Some("sftp://files.example")
+        );
+        assert_eq!(
+            server_origin(b"ftp", "127.0.0.1", Some("2121")).as_deref(),
+            Some("ftp://127.0.0.1:2121")
+        );
+        assert_eq!(server_origin(b"ftps", "::1", None).as_deref(), Some("ftps://[::1]"));
+        assert_eq!(server_origin(b"ftpis", "host", None).as_deref(), Some("ftps://host:990"));
+        assert!(server_origin(b"ftpis", "host", Some("21")).is_none());
+        assert!(server_origin(b"ftps", "host", Some("990")).is_none());
+        for kind in [b"smb-share".as_slice(), b"ftp://evil", b"FTP"] {
+            assert!(server_origin(kind, "files.example", None).is_none());
+        }
         for host in ["", "user@files.example", "a/b", "a:99", "a#frag", "a..b", "a%00", "a\nb"] {
-            assert!(sftp_origin(host, None).is_none(), "invalid host accepted");
+            assert!(server_origin(b"sftp", host, None).is_none(), "invalid host accepted");
         }
         for port in ["0", "65536", "bad", "22/path"] {
-            assert!(sftp_origin("files.example", Some(port)).is_none(), "invalid port accepted");
+            assert!(
+                server_origin(b"sftp", "files.example", Some(port)).is_none(),
+                "invalid port accepted"
+            );
         }
     }
 

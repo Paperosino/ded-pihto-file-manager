@@ -255,6 +255,7 @@ Item {
             return;
         }
         if (scenario=="sftp" && qEnvironmentVariableIsSet("HICS_GVFS_GUI_CASE")) {
+            const bool ftpMount = qEnvironmentVariableIsSet("HICS_GVFS_FTP_PORT");
             auto* submit=root->findChild<QQuickItem*>("mountSubmit");
             auto* secret=root->findChild<QQuickItem*>("remoteSecret");
             auto* user=root->findChild<QQuickItem*>("remoteUser");
@@ -270,6 +271,12 @@ Item {
             case 0: press(sidebar->findChild<QQuickItem*>("storageButton"));return;
             case 1:
                 if (!popup->property("opened").toBool() || busy) return;
+                if (ftpMount) {
+                    if (!service->property("gvfsRows").toString().contains("FTP", Qt::CaseInsensitive)
+                        || !button("openVolume-0")) return;
+                    p.stage = 7;
+                    press(button("openVolume-0"));return;
+                }
                 address->setProperty("text",QString("sftp://127.0.0.1:%1/docs/").arg(qEnvironmentVariableIntValue("HICS_SFTP_PORT")));
                 ++p.stage;return;
             case 2: press(root->findChild<QQuickItem*>("systemMode"));return;
@@ -345,8 +352,9 @@ Item {
                     if(!window->grabWindow().save(m_output+".browse.png")){fail("GVfs listing capture");return;}
                     press(button("remoteBack"));return;
                 }
-                probePicker(QString("sftp://127.0.0.1:%1/docs/read%20me.txt")
-                    .arg(qEnvironmentVariableIntValue("HICS_SFTP_PORT")), 13, true);
+                probePicker(QString("%1://127.0.0.1:%2/docs/read%20me.txt")
+                    .arg(ftpMount ? "ftp" : "sftp")
+                    .arg(qEnvironmentVariableIntValue(ftpMount ? "HICS_GVFS_FTP_PORT" : "HICS_SFTP_PORT")), 13, true);
                 return;
             }
             case 13:
@@ -377,7 +385,7 @@ Item {
             case 12:
                 if (popup->property("visible").toBool()) return;
                 if (!service->property("gvfsRows").toString().isEmpty()) {fail("GVfs stale rows");return;}
-                fprintf(stderr,"PASS: GVfs challenge and mount\n");p.stage=-1;finishSmoke(0);return;
+                fprintf(stderr, "%s\n", ftpMount ? "PASS: GVfs FTP picker" : "PASS: GVfs challenge and mount");p.stage=-1;finishSmoke(0);return;
             }
             return;
         }

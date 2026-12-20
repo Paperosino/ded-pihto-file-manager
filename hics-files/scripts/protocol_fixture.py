@@ -560,6 +560,7 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
 
         tls, ca = test_tls(env, case)
         env.update(HICS_TEST_FTPS="1", HICS_FM_TEST_FLOW="ftp")
+    gvfs = protocol == "gvfs-ftp"
     uploads = []
     partial = {}
     files = {"test.txt": b"hello\n"}
@@ -591,6 +592,7 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
         def commands(self):
             passive = None
             binary_mode = False
+            cwd = "/"
             try:
                 for line in self.rfile:
                     op, _, arg = line.decode().rstrip("\r\n").partition(" ")
@@ -617,7 +619,12 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
                         self.reply("331 Password")
                     elif op == "PASS":
                         self.reply("230 OK")
+                    elif gvfs and op == "PWD":
+                        self.reply(f'257 "{cwd}"')
+                    elif gvfs and op == "SYST":
+                        self.reply("215 UNIX Type: L8")
                     elif op == "CWD":
+                        cwd = arg
                         self.reply("250 OK")
                     elif op == "TYPE":
                         binary_mode = arg == "I"
@@ -653,7 +660,12 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
                         ) as data:
                             if tls:
                                 check_tls(data, env)
-                            if op in ("LIST", "MLSD"):
+                            if gvfs and op == "LIST":
+                                record = ("-rw-r--r-- 1 ftp ftp 6 Jan 01 2025 read me.txt"
+                                          if "docs" in (cwd.strip("/"), arg.strip("/"))
+                                          else "drwxr-xr-x 1 ftp ftp 0 Jan 01 2025 docs")
+                                data.sendall((record + "\r\n").encode())
+                            elif op in ("LIST", "MLSD"):
                                 data.sendall(b"unknown record\r\n")
                                 for name, value in files.items():
                                     record = (
@@ -693,6 +705,11 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
+            if gvfs:
+                from gvfs_fixture import ftp_picker
+                ftp_picker(env, binary, case, server.server_address[1])
+                fixture_check(commands.count("LIST") >= 2)
+                return
             if benchmark:
                 subprocess.run(
                     [binary, "ftp"],

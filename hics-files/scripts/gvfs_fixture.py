@@ -1,4 +1,4 @@
-"""Isolated GVfs SFTP fixture. Pin exactly the generated loopback host key."""
+"""Isolated GVfs SFTP and FTP fixtures. Pin exactly the generated loopback host key."""
 
 from fixture_checks import fixture_check, verify_network_picker
 import os
@@ -50,6 +50,20 @@ def exercise(env, binary, private, case):
                 fixture_check(env["HICS_SFTP_PASSWORD"].encode(), 'not in', file.read_bytes())
 
 
+def ftp_picker(env, binary, case, port):
+    with tempfile.TemporaryDirectory(prefix="g-", dir="/var/tmp/dpfm") as runtime:
+        run = subprocess.run(
+            ["dbus-run-session", "--", sys.executable, "-B", __file__, binary],
+            env=dict(env, XDG_RUNTIME_DIR=runtime, GIO_USE_VFS="gvfs",
+                     HICS_FM_TEST_FLOW="sftp", HICS_GVFS_GUI_CASE="1", HICS_GVFS_FTP_PORT=str(port)),
+            capture_output=True, timeout=45, check=False,
+        )
+    transcript = run.stdout + run.stderr
+    fixture_check(run.returncode == 0 and b"PASS: GVfs FTP picker" in transcript)
+    verify_network_picker(transcript, case)
+    fixture_check(b"hics-fm-qml:", "not in", transcript)
+
+
 def session():
     """Stop only this private session's tracker, after the GUI confirms navigation."""
     with subprocess.Popen(["/usr/lib/gvfsd", "--no-fuse"]) as daemon:
@@ -58,6 +72,9 @@ def session():
                 ["gdbus", "wait", "--session", "--timeout", "4", "org.gtk.vfs.Daemon"],
                 check=True,
             )
+            if port := os.environ.get("HICS_GVFS_FTP_PORT"):
+                subprocess.run(["gio", "mount", f"ftp://anonymous@127.0.0.1:{int(port)}/"],
+                               stdin=subprocess.DEVNULL, check=True, timeout=8)
             with subprocess.Popen(
                 [sys.argv[1], "--smoke-test"], stderr=subprocess.PIPE
             ) as app:
