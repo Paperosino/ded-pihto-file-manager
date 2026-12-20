@@ -33,11 +33,18 @@
             if(m_propertiesStage==3 && !busy && second && response.contains("file2.txt")){
                 auto* view=find("extensionViewport");
                 if(!view) return;
-                const auto bottom=second->mapToItem(view,QPointF(0,second->height())).y();
-                if(bottom>view->height()){
-                    const auto point=view->mapToScene(QPointF(view->width()/2,view->height()/2));
-                    QWheelEvent wheel(point,point,QPoint(),QPoint(0,-360),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
-                    QCoreApplication::sendEvent(window,&wheel);
+                if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW")==1){
+                    if(!second->hasActiveFocus()){
+                        second->forceActiveFocus(Qt::TabFocusReason);
+                        return;
+                    }
+                    const auto top=second->mapToItem(view,QPointF()).y();
+                    if(top<0 || top+second->height()>view->height()+1) return;
+                    ++m_propertiesStage;
+                    for(auto type:{QEvent::KeyPress,QEvent::KeyRelease}){
+                        QKeyEvent key(type,Qt::Key_Space,Qt::NoModifier," ");
+                        QCoreApplication::sendEvent(window,&key);
+                    }
                     return;
                 }
                 press(second);return;
