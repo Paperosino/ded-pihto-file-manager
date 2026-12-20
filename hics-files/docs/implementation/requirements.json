@@ -727,14 +727,16 @@
         "crates/hics-fm-qt/src/model/collection.rs; crates/hics-fm-backend-archive/src/address.rs",
         "crates/hics-fm-qt/src/storage.rs; crates/hics-fm-storage/src/native.rs",
         "docs/implementation/FILE_PICKER.md",
-        "crates/hics-fm-storage/src/native/picker.rs"
+        "crates/hics-fm-storage/src/native/picker.rs",
+        "crates/hics-fm-storage/src/native/camera.rs; crates/hics-fm-qt/src/gvfs.rs; crates/hics-fm-backend-gvfs/src/lib.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-021.json",
         "crates/hics-fm-qt/cpp/smoke_picker.inc; scripts/gui-smoke.py",
-        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc; scripts/fixture_checks.py; scripts/test-net.sh"
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc; scripts/fixture_checks.py; scripts/test-net.sh",
+        "scripts/gvfs_fixture.py; scripts/test-mounted-network.sh; crates/hics-fm-storage/examples/mount_acceptance.rs"
       ],
-      "remaining": "Не подтверждены адреса отдельных объектов MTP и прямой GVfs без FUSE. Для сетевого startDirectory требуется авторизованный StorageModel текущей папки или её предка. Полной GUI-приёмки форматов архивов нет."
+      "remaining": "Прямой GVfs без FUSE проверен для SFTP. Другие провайдеры без надёжного адреса недоступны. MTP проверен на уровне Browser с USB-эмулятором, нет сквозной GUI-проверки выбора объекта. Хост предоставляет авторизованную модель."
     },
     {
       "id": "REQ-API-022",

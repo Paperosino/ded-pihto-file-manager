@@ -4,6 +4,8 @@
 
 ## Текущее состояние, 20 декабря 2026
 
+[FilePicker — GVfs SFTP и MTP](sessions/20261220T181501Z.md), код 42c179bb. 1205 тестов прошли за 33,0 с. REQ-API-021 partial, 1220 met, 2 partial, 656 unassessed.
+
 [Сетевой FilePicker](sessions/20261220T175357Z.md), код bf81205a. На подключённых стендах SFTP, FTP, FTPS, SMB, S3 и DAV выбор проверен. Диагностика прошла, 1204 теста за 31,1 с. REQ-API-021 partial, 1220 met, 2 partial, 656 unassessed.
 
 [FilePicker — вход в ZIP и выбор DAV](sessions/20261220T173112Z.md), код f7b2748b. REQ-API-021 partial. 1220 met, 2 partial, 656 unassessed. Единая проверка не уложилась в 60 с.
