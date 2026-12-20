@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-012",
   "spec": "| REQ-API-012 | Библиотека MUST NOT писать в `$XDG_*` без явно переданного пути конфигурации. | MUST |",
-  "build": "7c8d5c2dbbf58e37a82281d45af2da81170cbb7e",
-  "review": "Самопроверка в режиме без DSH team_guard. Граница проверки ограничена поиском. Состояние GUI и прочих библиотек требует продолжения.",
+  "build": "68227e7e2ba4aa52658e5d155ff68673191f5a1f",
+  "review": "Самопроверка без DSH team_guard. Профиль поиска ограничен сеансом, общий профиль Qt закреплён за процессом. Отдельная область storage остаётся открытой.",
   "criteria": [
     {
       "condition": "Запись и удаление поисковых данных ограничены профилем хоста",
@@ -30,13 +30,29 @@
       ]
     },
     {
+      "condition": "Qt получает пути представлений, конфигурации, миниатюр и журнала от хоста",
+      "expected": "Без профиля нет неявного пути. Второй профиль не перехватывает отложенную запись.",
+      "route": "with_profile → initialize_view_state → request_save → flush_view_state",
+      "check": "Запустить отдельный процесс с пустыми XDG, наблюдателем, очередью сохранения и повторной привязкой.",
+      "observed": "Чужое поле views.json сохранено, запись ушла в профиль хоста, каталоги окружения остались пустыми. Подмена state отклонена.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:qt_profile::tests::host_profile_pins_delayed_writes",
+        "rust:hics-fm-qt:view_store::tests::implicit_environment_cannot_enable_view_persistence",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::default_unit_requests_cannot_open_user_cache",
+        "gui:PREFERENCES",
+        "gui:PLACES",
+        "gui:COPY"
+      ]
+    },
+    {
       "condition": "Прочие библиотеки также требуют явные пути для записи",
       "expected": "Без пути хоста записи отсутствуют во всех XDG-каталогах",
-      "route": "Qt view_store, operations, миниатюры, storage",
+      "route": "storage::places, native::auth, native::transfer и bridge",
       "check": "Проверить отдельные корни на уровне всего сеанса хоста и отсутствие побочных записей",
-      "observed": "Выбор путей настроек и журнала остаётся зависимым от окружения.",
+      "observed": "Выбор путей сетевых профилей, known_hosts и временных файлов остаётся зависимым от окружения.",
       "verdict": "BLOCKED",
-      "reason": "view_store::views_path и operations::journal_path по-прежнему выбирают каталоги из окружения процесса.",
+      "reason": "Store::user использует gio::glib::user_config_dir и user_cache_dir, мост использует XDG_RUNTIME_DIR.",
       "probes": []
     }
   ]

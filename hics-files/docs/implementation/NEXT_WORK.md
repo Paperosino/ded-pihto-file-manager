@@ -50,7 +50,7 @@
 
 ## 4. Governance leftovers (19 декабря 2026)
 
-`REQ-API-012` — [поиск](SEARCH_PATHS.md) переведён на явные корни. Далее перенести view_store, preferences, places и important_places_watch вместе. Захватить путь перед spawn_blocking и хранить вместе с поколением записи. Проверить смену хоста при INITIALIZED, отложенном сохранении и flush. Затем журнал операций, миниатюры, storage и оставшиеся библиотеки.
+`REQ-API-012` — [поиск](SEARCH_PATHS.md) и [профиль Qt](HOST_RUNTIME.md) используют пути хоста. Далее передать пути в storage (places, native/auth, transfer, bridge и native/smb_worker.py). Проверить отдельные корни для known_hosts, кэша, журналов восстановления SMB и временных экспортов. Для домашней корзины сверить trash/location.rs с границами API и Trash spec. Проверить чтение без создания каталогов и запись при несовпадении профиля с окружением.
 
 ## 5. Проверенный срез 20 декабря 2026
 

@@ -633,13 +633,15 @@
       "level": "MUST",
       "status": "partial",
       "implementation_evidence": [
-        "crates/hics-fm-search/src/profile.rs; crates/hics-fm-qt/src/host_runtime.rs; docs/implementation/SEARCH_PATHS.md"
+        "crates/hics-fm-search/src/profile.rs; crates/hics-fm-qt/src/host_runtime.rs; docs/implementation/SEARCH_PATHS.md",
+        "crates/hics-fm-qt/src/qt_profile.rs; docs/implementation/HOST_RUNTIME.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-012.json",
-        "crates/hics-fm-search/src/profile.rs; crates/hics-fm-qt/src/host_runtime.rs"
+        "crates/hics-fm-search/src/profile.rs; crates/hics-fm-qt/src/host_runtime.rs",
+        "crates/hics-fm-qt/src/qt_profile.rs; crates/hics-fm-qt/src/view_store.rs"
       ],
-      "remaining": "Передать пути хоста в настройки представлений, журнал, миниатюры и другие библиотеки, проверить сеанс без записи в XDG."
+      "remaining": "Перенести сетевые профили, known_hosts, кэш передач и мост, проверить остальные библиотеки и отсутствие неявной записи XDG."
     },
     {
       "id": "REQ-API-013",
