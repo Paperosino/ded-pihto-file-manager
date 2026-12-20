@@ -8,7 +8,8 @@ c++ -std=c++20 -shared -fPIC -Wall -Wextra -Werror -I"$out" observer.cpp $(pkg-c
 cat > "$out/app" <<'WRAPPER'
 #!/usr/bin/env bash
 set -eu
-export QT_PLUGIN_PATH="$(dirname "$0")" QT_QPA_GENERIC_PLUGINS=hicsvisual
+# Keep the observer independent of utilities exercised by action fixtures.
+export QT_PLUGIN_PATH="${0%/*}" QT_QPA_GENERIC_PLUGINS=hicsvisual
 exec "$HICS_VISUAL_APP" "$@"
 WRAPPER
 chmod +x "$out/app"
