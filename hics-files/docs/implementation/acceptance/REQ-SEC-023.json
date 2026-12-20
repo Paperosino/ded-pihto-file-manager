@@ -1,0 +1,55 @@
+{
+  "id": "REQ-SEC-023",
+  "schema": 2,
+  "sources": "74c59be594f8100d80caee4d6e6f0e36926812552e53bca42ad15dcb4d13646f",
+  "requirement": "7df2d86a19f971d1f0eacabbad12eaa8d9056289489bd9ca3a1a411b9d6f61df",
+  "matrix": "98fed9eec51a4f58edeb2669ab8b4dfbc240fdefb65d4c84cf09d55b38759ff9",
+  "spec": "a6adada521e043ca3c61d700af7ca1a957a085d535e767e8ca2602f2b3b3aece",
+  "status": "PASS",
+  "mode": "development",
+  "base": "314e155c06f420a5069b847934df388755bd5d49",
+  "binary": "7490f92df3f3c82ef48cdc045351edc35b6ce26b8b96fdead77e0dd69117dfc6",
+  "cli": "43679b6b4dbae33dc3fb536ef06c9ac96c7d0579cd20b17f5bbefe4eee034e0b",
+  "environment": "248c241d17e17b6d8622f6d4c29493faa8d5878be2a8ea22e32771bc53948b23",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2f3547ff0aca1186713416b2b20aec9c4a941a78b4da703e4f705e253e4aca9a"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "e03b9fa179dcb1965841512c268107c383f0bb75cba93d80420325e8e2aa3204",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "54b7f0f4610bd96d3d77efbbeaa5aaa97f36f5dfd6c04941de5332b975da22f1",
+      "cacheKey": "6cc723ff555506fc6f7b16689c465bb3cc03a29bcb4e19129ffe7af5da716755",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0a971046e633d77ae9927be4f800884d5d07691e4f4e192f5b5962f8e26d8428",
+      "cacheKey": "730096ed1e7fd18f06a5217ec51c5cfdf5ce60e252423a62d7c56cba29d51512",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "57f954fd576fe80fb5da79e1763c412e0713fbd9618abb1d6d3bd7131e07092f",
+      "cacheKey": "d05cc17c8edeceb21ce3fa9c0bdc480363f329681a0dc9ddde6d612bf8d50e78",
+      "reused": false
+    },
+    "script:sec-023": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5d2f9cee0ac10c36173a557f52af7cde3a4c3432a24c3fbe34cfce61c99c75dd"
+    }
+  },
+  "frames": {}
+}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-023",
+  "spec": "| REQ-SEC-023 | Проверка «существует?» перед созданием MUST NOT использоваться как защита; MUST использоваться `O_EXCL` / `RENAME_NOREPLACE`. | MUST |",
+  "build": "688c08d5094cd757607b466abaa9b4a7a7d0808b (integrated sec-023-08; independent audit pass /var/tmp/dpfm/sec023-audit-688c08d.txt; team verify /var/tmp/dpfm/evidence-8su206_p)",
+  "review": "Independent audit audit-sec-023-08 pass for REQ-SEC-023; O_EXCL/RENAME_NOREPLACE, fd trash root, known_hosts create_new/append, search catalog NOREPLACE, qa 15 PASS. Residual: static oracle, no live race, host-key append trust-set.",
+  "criteria": [
+    {
+      "condition": "Проверка exists не используется как защита; создание/публикация используют O_EXCL/RENAME_NOREPLACE",
+      "expected": "create/copy/rename/trash/archive/search catalog/known_hosts/trash_sizes exclusive; trash root fd mkdirat/openat; no plain rename downgrade",
+      "route": "crates/hics-fm-backend-local/src/{create_file.rs,rename.rs,trash.rs,trash/location.rs,trash_sizes.rs,copy.rs}; crates/hics-fm-search/src/durable.rs; crates/hics-fm-storage/src/native/auth.rs; qa/sec-023/acceptance.py",
+      "check": "python3 -B qa/sec-023/acceptance.py; TEAM verify 688c08d",
+      "observed": "PASS: sec-023 15 PASS 0 FAIL/GAP; source flags + negative controls",
+      "verdict": "PASS",
+      "probes": [
+        "script:sec-023"
+      ]
+    }
+  ]
+}
