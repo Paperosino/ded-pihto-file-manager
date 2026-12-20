@@ -632,9 +632,17 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 96,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-013.json",
+        "crates/hics-fm-vfs/src/lib.rs; crates/hics-fm-vfs/src/watch.rs; crates/hics-fm-backend-archive/src/index.rs",
+        "docs/implementation/THREAD_SAFETY.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-013.json",
+        "qa/api-013/acceptance.py; crates/hics-fm-vfs/tests/request_sync.rs",
+        "docs/implementation/acceptance/REQ-API-013.json"
+      ]
     },
     {
       "id": "REQ-API-014",
