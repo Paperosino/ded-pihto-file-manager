@@ -42,6 +42,65 @@ fn main() -> ExitCode {
     }
     let mut op = env::args_os().skip(1);
     if let Some(command) = op.next() {
+        if command == "--diagnose" {
+            if op.next().is_some() {
+                let _ = writeln!(io::stderr().lock(), "usage: hics-fm-cli --diagnose");
+                return ExitCode::from(2);
+            }
+            let kernel = std::fs::read_to_string("/proc/sys/kernel/osrelease")
+                .map(|v| v.trim().to_owned())
+                .unwrap_or_else(|_| "unavailable".to_owned());
+            let mut filesystems: Vec<String> = std::fs::read_to_string("/proc/filesystems")
+                .map(|v| {
+                    v.lines()
+                        .filter_map(|line| line.split_whitespace().last().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default();
+            filesystems.sort();
+            filesystems.dedup();
+            let mount_count = std::fs::read_to_string("/proc/self/mountinfo")
+                .map(|v| v.lines().count())
+                .unwrap_or(0);
+            let rss_pages = std::fs::read_to_string("/proc/self/statm")
+                .ok()
+                .and_then(|v| v.split_whitespace().nth(1).map(str::to_owned))
+                .unwrap_or_else(|| "unavailable".to_owned());
+            let mut gpus: Vec<String> = std::fs::read_dir("/sys/class/drm")
+                .map(|entries| {
+                    entries
+                        .filter_map(Result::ok)
+                        .filter_map(|entry| {
+                            let name = entry.file_name().to_string_lossy().into_owned();
+                            if !name.starts_with("card") || name.contains('-') {
+                                return None;
+                            }
+                            let vendor =
+                                std::fs::read_to_string(entry.path().join("device/vendor")).ok()?;
+                            let device =
+                                std::fs::read_to_string(entry.path().join("device/device")).ok()?;
+                            Some(format!("{} {}:{}", name, vendor.trim(), device.trim()))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            gpus.sort();
+            let _ = writeln!(
+                io::stdout().lock(),
+                "HICS Files diagnostic\nversion: {}\nkernel: {}\nhome: ~\nfilesystems: {}\nmounts: {}\nqt: not linked in CLI\ngpu: {}\nbackends: local, archive, gvfs\nperformance counters: rss pages {}\nsecrets: excluded\npaths: home-relative only\nfile contents: excluded",
+                env!("CARGO_PKG_VERSION"),
+                kernel,
+                if filesystems.is_empty() {
+                    "unavailable".to_owned()
+                } else {
+                    filesystems.join(", ")
+                },
+                mount_count,
+                if gpus.is_empty() { "none".to_owned() } else { gpus.join(", ") },
+                rss_pages
+            );
+            return ExitCode::SUCCESS;
+        }
         if command == "--meta" {
             return meta::run(op.collect());
         }
