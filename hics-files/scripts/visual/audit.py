@@ -56,6 +56,10 @@ def inspect(image, rows):
     palette = sorted(base.getcolors(4800), reverse=True)[:6]
     dark = luminance(palette[0][1]) < .2
     results = []
+    if rows[0].get("type") == "QQuickRootItem" and rows[0]["box"] != root:
+        results.append(dict(level="fail", part="QQuickRootItem",
+                            rect=[0, 0, image.width, image.height],
+                            reason="scene and window sizes disagree"))
     measurements = []
     overlays = [(idx,r["visible"]) for idx,r in enumerate(rows)
                 if r.get("popup") and r["opacity"]>.01]
@@ -147,6 +151,8 @@ def audit(run, baseline=None):
     for case, code in info["cases"].items():
         folder = run/case
         frames = sorted((folder/"frames").glob("*.json"), key=lambda p:p.stat().st_mtime_ns)
+        if any((folder/"frames").glob("*.resize-pending")):
+            failures.append(case+" missing post-resize frame")
         if code or not frames:
             failures.append(case+" probe "+str(code))
         page.append(f"<h2>{html.escape(case)} · exit {code}</h2>")
@@ -155,12 +161,16 @@ def audit(run, baseline=None):
         pointers[case]=events
         page.append(f'<p>Qt pointer deliveries: {len(events)}</p>')
         counts = Counter()
+        search_widths = set()
         for path in frames:
             rows = json.loads(path.read_text())
             if not rows:
                 raise ValueError(f"empty scene {path}")
             parts.update(r["part"] for r in rows if r["visible"][2] > 0 and r["visible"][3] > 0)
             image = Image.open(path.with_suffix(".png")).convert("RGB")
+            if case == "SEARCH" and any(r["popup"] and r["part"] == "Dialog.qml"
+                                         and r["opacity"] >= .98 for r in rows):
+                search_widths.add(rows[0]["clip"][2])
             data = inspect(image, rows)
             key = str(path.relative_to(run))
             report[key] = data
@@ -193,6 +203,8 @@ def audit(run, baseline=None):
                 for item in data["findings"]:
                     page.append('<li>'+html.escape(item["part"]+" "+item["reason"])+'</li>')
                 page.append("</ol></details>")
+        if case == "SEARCH" and not ({660, 1100} <= search_widths):
+            failures.append("SEARCH missing wide or narrow dialog")
         for (part, reason), n in counts.items():
             if n >= 1:
                 failures.append(f"{case} {part} {reason} ({n})")

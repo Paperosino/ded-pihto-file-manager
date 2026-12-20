@@ -18,6 +18,14 @@ class VisualTest(unittest.TestCase):
                           surface=[0, 0, 200, 200], clip=[0, 0, 800, 600], enabled=True,
                           part="Test.qml", ink="#ffefefef", text=False, px=16, bold=False)
 
+    def test_mixed_resize_and_settled_popup_overflow_are_both_rejected(self):
+        root = self.field | dict(type="QQuickRootItem", input=False, box=[0, 0, 1100, 600])
+        findings = inspect(self.image, [root])["findings"]
+        self.assertIn("scene and window sizes disagree", [f["reason"] for f in findings])
+        popup = self.field | dict(popup=True, input=False, box=[130, 50, 840, 440])
+        findings = inspect(self.image, [root | dict(box=root["clip"]), popup])["findings"]
+        self.assertIn("popup outside window", [f["reason"] for f in findings])
+
     def test_screenshot(self):
         self.assertEqual(regions(self.image)["review"], [])
         ImageDraw.Draw(self.image).rectangle((192, 304, 308, 330), fill="white")

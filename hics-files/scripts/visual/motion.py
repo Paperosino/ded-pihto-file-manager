@@ -52,6 +52,11 @@ def violations(frames, start, end, reduced):
         errors.add("wrong final shape")
     if any(abs(r.get("peerX",182)-182) > .5 or r.get("peerHeight",44) != 44 for r in frames):
         errors.add("neighbour displaced")
+    # A one-frame excursion beyond both neighbours cannot come from the
+    # monotonic 8–10% state layer. Allow 32 levels for rasterization noise.
+    for a, b, c in zip(frames, frames[1:], frames[2:]):
+        if not min(a["light"], c["light"]) - 32 <= b["light"] <= max(a["light"], c["light"]) + 32:
+            errors.add("single-frame brightness flash")
     if reduced:
         if any(abs(x-end) > .05 for x in radii):
             errors.add("motion in reduced mode")
@@ -101,7 +106,15 @@ def main():
         while True:
             app.processEvents()
             elapsed = (time.monotonic()-origin)*1000
-            row = dict(peerX=window.property("peerX"), peerHeight=window.property("peerHeight"),
+            # Sample inside the filled control, away from rounded corners and text.
+            image = window.grabWindow()
+            if image.isNull():
+                raise RuntimeError("no motion frame")
+            scale = image.devicePixelRatio()
+            pixel = image.pixelColor(round((window.property("currentX") + 20) * scale),
+                                     round(52 * scale))
+            light = (.2126 * pixel.red() + .7152 * pixel.green() + .0722 * pixel.blue())
+            row = dict(light=round(light, 2), peerX=window.property("peerX"), peerHeight=window.property("peerHeight"),
                        ms=round(elapsed,2),radius=window.property("radius"),
                        layer=window.property("layer"),x=window.property("currentX"))
             frames.append(row)

@@ -170,14 +170,28 @@ class Monitor final : public QObject {
       return false;
     watching.insert(w);
     connect(w, &QObject::destroyed, this, [this, w] { watching.remove(w); });
+    const auto pending = qEnvironmentVariable("HICS_VISUAL_DIR") + "/" +
+                         QString::number(qApp->applicationPid()) + "-" +
+                         QString::number(quintptr(w), 16) + ".resize-pending";
     connect(
         w, &QQuickWindow::afterAnimating, w,
-        [this, w, last = std::make_shared<QByteArray>()]() mutable {
+        [this, w, pending, last = std::make_shared<QByteArray>()]() mutable {
           if (busy || serial >= 48 || !w->isExposed())
             return;
-          QTimer::singleShot(0, w, [this, w, last] {
+          QTimer::singleShot(0, w, [this, w, last, pending] {
             if (busy || serial >= 48 || !w->isExposed())
               return;
+            // QWindow may already report its requested size while Qt Quick
+            // still has the old root. Never force a render of that mixed pair.
+            // Defer once. A missing replacement or repeated mismatch fails QA.
+            const bool retry = QFile::exists(pending);
+            if (!retry && w->contentItem()->size() != QSizeF(w->size())) {
+              QFile marker(pending);
+              if (marker.open(QIODevice::NewOnly | QIODevice::WriteOnly)) {
+                w->update();
+                return;
+              }
+            }
             busy = true;
             QJsonArray rows;
             QRectF window(0, 0, w->width(), w->height());
@@ -196,8 +210,8 @@ class Monitor final : public QObject {
               if (r["focus"].toBool())
                 signature += '*';
             }
-            if (data != *last && !rows.isEmpty() &&
-                samples.value(signature) < 2) {
+            if (!rows.isEmpty() && (retry ||
+                (data != *last && samples.value(signature) < 2))) {
               ++samples[signature];
               auto image = w->grabWindow();
               if (!image.isNull()) {
@@ -211,8 +225,9 @@ class Monitor final : public QObject {
                                QString::number(qApp->applicationPid()) + "-" +
                                QString::number(++serial);
                 QFile f(base + ".json");
-                if (image.save(base + ".png") && f.open(QIODevice::WriteOnly))
-                  f.write(data);
+                if (image.save(base + ".png") && f.open(QIODevice::WriteOnly) &&
+                    f.write(data) == data.size() && retry && f.flush())
+                  QFile::remove(pending);
               }
             }
             busy = false;
