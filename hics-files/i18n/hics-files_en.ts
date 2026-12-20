@@ -6166,4 +6166,31 @@ Details: %2</translation>
             <translation>Cancel</translation>
         </message>
     </context>
+    <context>
+        <name>DesktopRouter</name>
+        <message>
+            <source>Only the first five folders were opened.</source>
+            <translation>Only the first five folders were opened.</translation>
+        </message>
+        <message>
+            <source>Only the first 50 items were requested.</source>
+            <translation>Only the first 50 items were requested.</translation>
+        </message>
+        <message>
+            <source>The requested folder is unavailable.</source>
+            <translation>The requested folder is unavailable.</translation>
+        </message>
+        <message>
+            <source>Some requested items could not be found.</source>
+            <translation>Some requested items could not be found.</translation>
+        </message>
+        <message>
+            <source>Choose an item to inspect</source>
+            <translation>Choose an item to inspect</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+    </context>
 </TS>

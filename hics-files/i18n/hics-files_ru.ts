@@ -6211,4 +6211,31 @@ Details: %2</source>
             <translation>Отмена</translation>
         </message>
     </context>
+    <context>
+        <name>DesktopRouter</name>
+        <message>
+            <source>Only the first five folders were opened.</source>
+            <translation>Открыты только первые пять папок.</translation>
+        </message>
+        <message>
+            <source>Only the first 50 items were requested.</source>
+            <translation>Запрошены только первые 50 объектов.</translation>
+        </message>
+        <message>
+            <source>The requested folder is unavailable.</source>
+            <translation>Запрошенная папка недоступна.</translation>
+        </message>
+        <message>
+            <source>Some requested items could not be found.</source>
+            <translation>Некоторые запрошенные объекты не найдены.</translation>
+        </message>
+        <message>
+            <source>Choose an item to inspect</source>
+            <translation>Выберите объект для просмотра свойств</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+    </context>
 </TS>

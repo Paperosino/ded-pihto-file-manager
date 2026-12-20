@@ -120,6 +120,19 @@ fn run() -> Result<(), Box<dyn Error>> {
     let storage = hics_fm_qt::StoragePaths::from_environment()?;
     hics_fm_qt::install_trash_data_home(storage.data_root().to_owned())?;
     storage.install()?;
+    let smoke = std::env::args_os().any(|a| a == "--smoke-test");
+    let _desktop = if !smoke || std::env::var_os("HICS_FM_TEST_MANAGER").is_some() {
+        let owner = runtime.block_on(hics_fm_qt::desktop_owner());
+        if matches!(owner, hics_fm_qt::DesktopOwner::Forwarded) {
+            return Ok(());
+        }
+        if matches!(owner, hics_fm_qt::DesktopOwner::Rejected) {
+            return Err("Existing file manager could not accept activation".into());
+        }
+        Some(owner)
+    } else {
+        None
+    };
     let mut remaining = std::time::Duration::from_secs(2);
     let result =
         hics_fm_qt::with_profile(&runtime, &hics_fm_qt::QtProfile::from_environment()?, |host| {

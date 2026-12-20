@@ -976,11 +976,15 @@ argv=[{literal="60"}]
             command = ["bwrap", "--die-with-parent", "--bind", "/", "/", "--dev-bind", "/dev", "/dev",
                        "--proc", "/proc", "--ro-bind", str(cache_root), str(cache_root),
                        "--", *command]
-        result = subprocess.run(
-            command, env=environment,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-            timeout=65 if live_times or long_copy else 60 if (report_pages_probe or trash_probe or move_probe or language_probe or keys_probe or structure_probe or view_probes) else 20,
-        )
+        if environment.get("HICS_FM_TEST_MANAGER") == "1":
+            import manager_fixture
+            result = manager_fixture.run(command, environment, home, output)
+        else:
+            result = subprocess.run(
+                command, env=environment,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                timeout=65 if live_times or long_copy else 60 if (report_pages_probe or trash_probe or move_probe or language_probe or keys_probe or structure_probe or view_probes) else 20,
+            )
         if readonly_thumbnails and result.returncode == 0:
             fixture_check(not list(cache_root.iterdir()))
             fixture_check("PASS gallery actual main/thumbnail pixels", 'in', result.stderr)

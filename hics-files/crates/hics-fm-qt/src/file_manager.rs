@@ -1,0 +1,143 @@
+//! Only accept bounded, typed navigation requests. No disk or Qt calls in bus handlers.
+
+use std::{
+    collections::HashSet,
+    sync::{Mutex, OnceLock},
+    time::Duration,
+};
+use tokio::sync::mpsc;
+use zbus::{
+    Connection,
+    fdo::{Error, RequestNameFlags},
+};
+
+const NAME: &str = "org.freedesktop.FileManager1";
+const PATH: &str = "/org/freedesktop/FileManager1";
+const OWN: &str = "org.hics.Files";
+const OWN_PATH: &str = "/org/hics/Files";
+static REQUESTS: OnceLock<Mutex<Option<mpsc::Receiver<String>>>> = OnceLock::new();
+
+pub(crate) fn receiver() -> Option<mpsc::Receiver<String>> {
+    REQUESTS.get()?.lock().ok()?.take()
+}
+
+struct Endpoint(mpsc::Sender<String>);
+include!(concat!(env!("OUT_DIR"), "/file_manager.rs"));
+
+impl Endpoint {
+    fn dispatch(&self, kind: &str, uris: Vec<String>, startup_id: String) -> zbus::fdo::Result<()> {
+        if startup_id.len() > 4096
+            || startup_id.chars().any(char::is_control)
+            || uris.len() > 4096
+            || uris.iter().map(String::len).sum::<usize>() > 1024 * 1024
+        {
+            return Err(Error::LimitsExceeded("Request too large".into()));
+        }
+        let limit = if kind == "ShowFolders" { 5 } else { 50 };
+        let mut seen = HashSet::new();
+        let mut paths = Vec::new();
+        let mut truncated = false;
+        for text in uris {
+            if text.len() > 16384 {
+                return Err(Error::LimitsExceeded("URI too long".into()));
+            }
+            if !text.starts_with("file://") {
+                return Err(Error::InvalidArgs("Expected local file URI".into()));
+            }
+            let uri = crate::model::canonical_location_uri(&text)
+                .map_err(|_| Error::InvalidArgs("Invalid or unsupported URI".into()))?;
+            if !seen.insert(uri.as_str().to_owned()) {
+                continue;
+            }
+            if paths.len() == limit {
+                truncated = true;
+                break;
+            }
+            paths.push(uri.as_str().to_owned());
+        }
+        let body = serde_json::json!({"method":kind,"uris":paths,"startup":startup_id,"limited":truncated});
+        self.0
+            .try_send(body.to_string())
+            .map_err(|_| Error::LimitsExceeded("Desktop queue full".into()))
+    }
+}
+
+/// Keep the primary connection alive through the event loop, even if a different
+/// file manager already owns the optional standard alias.
+pub enum DesktopOwner {
+    /// This process owns the application name.
+    Primary(Connection),
+    /// A running owner received the activation.
+    Forwarded,
+    /// Existing instance rejected activation or timed out.
+    Rejected,
+    /// No usable bus. Continue with the normal standalone window.
+    Standalone,
+}
+
+async fn register() -> zbus::Result<DesktopOwner> {
+    let (tx, rx) = mpsc::channel(16);
+    let bus = Connection::session().await?;
+    bus.object_server().at(OWN_PATH, Endpoint(tx.clone())).await?;
+    bus.object_server().at(PATH, Endpoint(tx)).await?;
+    let flags = RequestNameFlags::DoNotQueue.into();
+    match bus.request_name_with_flags(OWN, flags).await {
+        Err(zbus::Error::NameTaken) => {
+            let token = std::env::var("XDG_ACTIVATION_TOKEN").unwrap_or_default();
+            let forwarded = tokio::time::timeout(
+                Duration::from_secs(2),
+                bus.call_method(
+                    Some(OWN),
+                    OWN_PATH,
+                    Some(NAME),
+                    "ShowFolders",
+                    &(Vec::<String>::new(), token),
+                ),
+            )
+            .await;
+            return Ok(if matches!(forwarded, Ok(Ok(_))) {
+                DesktopOwner::Forwarded
+            } else {
+                DesktopOwner::Rejected
+            });
+        },
+        Err(e) => return Err(e),
+        Ok(_) => {},
+    }
+    if REQUESTS.set(Mutex::new(Some(rx))).is_err() {
+        return Ok(DesktopOwner::Standalone);
+    }
+    // Never evict another desktop's registered provider.
+    let _alias = bus.request_name_with_flags(NAME, flags).await;
+    Ok(DesktopOwner::Primary(bus))
+}
+
+/// Startup is bounded even when the session bus accepts but never replies.
+pub async fn desktop_owner() -> DesktopOwner {
+    match tokio::time::timeout(Duration::from_secs(3), register()).await {
+        Ok(Ok(owner)) => owner,
+        _ => DesktopOwner::Standalone,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn bounded_dispatch() -> Result<(), Box<dyn std::error::Error>> {
+        let (tx, mut rx) = mpsc::channel(1);
+        let endpoint = Endpoint(tx);
+        assert!(endpoint.dispatch("ShowItems", vec!["bad".into()], String::new()).is_err());
+        assert!(endpoint.dispatch("ShowItems", vec![], "x".repeat(4097)).is_err());
+        let paths = (0..51).map(|i| format!("file:///a{i}")).collect();
+        assert!(endpoint.dispatch("ShowItems", paths, String::new()).is_ok());
+        assert!(matches!(
+            endpoint.dispatch("ShowFolders", vec![], String::new()),
+            Err(Error::LimitsExceeded(_))
+        ));
+        let body: serde_json::Value = serde_json::from_str(&rx.try_recv()?)?;
+        assert_eq!(body["uris"].as_array().ok_or("missing URI list")?.len(), 50);
+        assert_eq!(body["limited"], true);
+        Ok(())
+    }
+}

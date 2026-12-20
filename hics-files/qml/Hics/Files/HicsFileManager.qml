@@ -157,7 +157,7 @@ ApplicationWindow {
     property bool restoringSplit: false
     /// Any modal anywhere in the window, for the panels' popup suppression.
     property bool pickerOpen: false
-    readonly property bool otherModalOpen: pickerOpen || commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || appChooser.visible || riskDialog.visible
+    readonly property bool otherModalOpen: desktop.visible || pickerOpen || commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || appChooser.visible || riskDialog.visible
         || recoveryDialog.visible || copyDialog.visible || copyReport.visible || batchRenameDialog.visible || searchDialog.visible || storageDialog.visible
         || permanentDelete.visible || trashPanel.visible || moveDialog.visible
         || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen
@@ -942,8 +942,20 @@ ApplicationWindow {
         function onModeChanged() { activation.cancel() }
         function onDisposing() { activation.cancel(); window.activationDirectoryModel = null; window.activationView = null }
     }
+    DesktopRouter {
+        id: desktop
+        objectName: "desktopRouter"
+        host: window
+        pane: view
+        folder: primaryFolder
+        details: properties
+        banner: trashErrorBanner
+        launcher: activation
+    }
     FileActivation {
         id: activation
+        Component.onCompleted: listenDesktop()
+        onDesktopRequested: payload => desktop.acceptRequest(JSON.parse(payload))
         objectName: "fileActivation"
         onApplicationsChanged: {
             if (applications.length) appChooser.open()
@@ -999,7 +1011,9 @@ ApplicationWindow {
         function onLocationChanged() {
             if (window.tabLocations.length === 0) window.tabLocations = [primaryFolder.location]
             else if (window.activeTab >= 0 && window.activeTab < window.tabLocations.length
-                && window.tabLocations[window.activeTab] !== primaryFolder.location) {
+                && window.tabLocations[window.activeTab] !== primaryFolder.location
+                && (!primaryFolder.canonicalLocation(primaryFolder.location).length ||
+                    primaryFolder.canonicalLocation(window.tabLocations[window.activeTab]) !== primaryFolder.canonicalLocation(primaryFolder.location))) {
                 const next = window.tabLocations.slice()
                 next[window.activeTab] = primaryFolder.location
                 window.tabLocations = next
@@ -1775,14 +1789,36 @@ ApplicationWindow {
         }
         TabBar {
             id: tabBar
+            background: Rectangle { radius: Theme.radiusMedium; color: Theme.surfaceContainerLow }
+            spacing: Theme.spaceXS
             objectName: "locationTabBar"
             visible: window.tabLocations.length > 1
             Layout.fillWidth: true
             currentIndex: window.activeTab
-            onCurrentIndexChanged: if (currentIndex !== window.activeTab) window.switchTab(currentIndex)
+            // Rebuilding a Repeater temporarily selects index zero. Only user input
+            // may navigate. Never feed an intermediate layout index back into the model.
+            Keys.onLeftPressed: if (mirrored) window.nextTab(); else window.previousTab()
+            Keys.onRightPressed: if (mirrored) window.previousTab(); else window.nextTab()
             Repeater {
                 model: window.tabLocations
                 delegate: TabButton {
+                    id: locationTab
+                    background: Rectangle {
+                        radius: locationTab.down ? Theme.radiusSmall : Theme.radiusMedium
+                        color: locationTab.checked ? Theme.primaryContainer : locationTab.hovered ? Theme.surfaceContainerHigh : "transparent"
+                        border.width: locationTab.activeFocus ? Theme.focusStrokeWidth : 0
+                        border.color: Theme.focusRingColor
+                    }
+                    contentItem: Text {
+                        text: locationTab.text
+                        textFormat: Text.PlainText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontNormal
+                        color: locationTab.checked ? Theme.mOnPrimaryContainer : Theme.mOnSurface
+                        verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideMiddle
+                    }
                     required property var modelData
                     required property int index
                     implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
@@ -2050,7 +2086,7 @@ ApplicationWindow {
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    ToolbarButton { objectName: "errorOperationJournal"; contentColor: Theme.mOnErrorContainer; text: qsTr("Operation journal"); symbol: "history"; onClicked: recoveryDialog.open() }
+                    ToolbarButton { visible: trashErrorBanner.reviewOp !== "desktop"; objectName: "errorOperationJournal"; contentColor: Theme.mOnErrorContainer; text: qsTr("Operation journal"); symbol: "history"; onClicked: recoveryDialog.open() }
                     Item { Layout.fillWidth: true }
                     ToolbarButton { objectName: "closeOperationError"; contentColor: Theme.mOnErrorContainer; text: qsTr("Close"); symbol: "close"; compact: true; onClicked: trashErrorBanner.visible = false }
                 }

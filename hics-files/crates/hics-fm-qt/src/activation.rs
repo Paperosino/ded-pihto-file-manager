@@ -42,6 +42,15 @@ mod qobject {
             ask: bool,
             writable: bool,
         ) -> bool;
+        #[qinvokable]
+        #[cxx_name = "listenDesktop"]
+        fn listen_desktop(self: Pin<&mut FileActivation>);
+        #[qinvokable]
+        #[cxx_name = "desktopReady"]
+        fn desktop_ready(self: Pin<&mut FileActivation>);
+        #[qsignal]
+        #[cxx_name = "desktopRequested"]
+        fn desktop_requested(self: Pin<&mut FileActivation>, payload: &QString);
         #[inherit]
         fn cancel_portal(self: Pin<&mut FileActivation>);
         #[inherit]
@@ -66,6 +75,7 @@ use tokio_util::sync::CancellationToken;
 
 #[derive(Default)]
 pub struct FileActivationRust {
+    desktop_ack: Option<tokio::sync::oneshot::Sender<()>>,
     applications: QString,
     choices: Option<desktop::Choices>,
     association_failed: bool,
@@ -83,6 +93,32 @@ impl Drop for FileActivationRust {
     }
 }
 impl qobject::FileActivation {
+    pub fn desktop_ready(mut self: Pin<&mut Self>) {
+        if let Some(tx) = self.as_mut().rust_mut().desktop_ack.take() {
+            let _sent = tx.send(());
+        }
+    }
+    pub fn listen_desktop(self: Pin<&mut Self>) {
+        let Some(mut rx) = crate::file_manager::receiver() else { return };
+        let Some(runtime) = crate::runtime_handle() else { return };
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            while let Some(body) = rx.recv().await {
+                let (tx, ack) = tokio::sync::oneshot::channel();
+                if qt
+                    .queue(move |mut model| {
+                        crate::require_gui_thread();
+                        model.as_mut().rust_mut().desktop_ack = Some(tx);
+                        model.as_mut().desktop_requested(&QString::from(&body));
+                    })
+                    .is_err()
+                    || ack.await.is_err()
+                {
+                    break;
+                }
+            }
+        });
+    }
     pub fn cancel(mut self: Pin<&mut Self>) {
         self.rust().cancellation.cancel();
         self.as_mut().cancel_portal();

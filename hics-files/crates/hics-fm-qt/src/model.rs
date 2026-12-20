@@ -354,6 +354,9 @@ pub(crate) mod qobject {
         #[cxx_name = "rowUri"]
         fn row_uri(self: &FolderModel, row: i32) -> QString;
         #[qinvokable]
+        #[cxx_name = "desktopRows"]
+        fn desktop_rows(self: &FolderModel, uris: &QString) -> QString;
+        #[qinvokable]
         #[cxx_name = "selectedSourcesJson"]
         fn selected_sources_json(self: &FolderModel) -> QString;
         #[qinvokable]

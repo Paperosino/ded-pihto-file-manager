@@ -406,6 +406,37 @@ impl qobject::FolderModel {
         self.entry_at_row(row).is_some_and(|entry| self.rust().selection.contains(entry.id))
     }
 
+    pub fn desktop_rows(&self, uris: &QString) -> QString {
+        let Ok(paths) = serde_json::from_str::<Vec<String>>(&uris.to_string()) else {
+            return QString::from("[]");
+        };
+        let Some(parent) = self.rust().uri.as_ref() else { return QString::from("[]") };
+        let mut wanted = std::collections::HashMap::new();
+        let mut rows = vec![-1; paths.len()];
+        for (index, path) in paths.iter().enumerate() {
+            if let Ok(uri) = Uri::parse(path) {
+                if let Some(name) = uri
+                    .local_bytes()
+                    .rsplit(|b| *b == b'/')
+                    .next()
+                    .filter(|name| parent.join(name).is_ok_and(|joined| joined == uri))
+                {
+                    wanted.insert(name.to_vec(), index);
+                }
+            }
+        }
+        for row in 0..i32::try_from(self.rust().visible.len()).unwrap_or(i32::MAX) {
+            if wanted.is_empty() {
+                break;
+            }
+            if let Some(index) =
+                self.entry_at_row(row).and_then(|entry| wanted.remove(entry.name.as_bytes()))
+            {
+                rows[index] = row;
+            }
+        }
+        QString::from(&serde_json::json!(rows).to_string())
+    }
     pub fn row_uri(&self, row: i32) -> QString {
         let uri = self
             .entry_at_row(row)

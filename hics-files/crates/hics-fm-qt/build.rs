@@ -85,6 +85,7 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
     println!("cargo:rerun-if-changed=cpp/smoke_places.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_extensions.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_handlers.inc");
+    println!("cargo:rerun-if-changed=cpp/smoke_manager.inc");
     println!("cargo:rerun-if-changed=cpp/preview_decode.cpp");
     let qt =
         pkg_config::Config::new().cargo_metadata(false).atleast_version("6.9").probe("Qt6Gui")?;
@@ -150,7 +151,9 @@ fn menu_private_includes() -> Result<Vec<std::path::PathBuf>, Box<dyn std::error
     Ok(includes)
 }
 
+mod file_manager_codegen;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    file_manager_codegen::generate()?;
     for input in ["../../i18n", "../../qml/Hics/Files", "../../scripts/check-translations.py"] {
         println!("cargo:rerun-if-changed={input}");
     }

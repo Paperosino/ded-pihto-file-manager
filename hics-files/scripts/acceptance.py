@@ -435,7 +435,7 @@ def owner_frame(folder):
     raise ValueError("OWNER: no captured expanded /usr/bin/passwd row showing both warnings; fullText alone is insufficient")
 
 
-PARTS={"HANDLER_FALLBACK":"ApplicationChooser.qml", "HANDLERS":"ApplicationChooser.qml", "EXTENSIONS":"PropertiesDialog.qml", "PROPERTIES":"PropertiesDialog.qml", "ACL":"AclEditorDialog.qml",
+PARTS={"FILE_MANAGER_NARROW":"DesktopRouter.qml", "FILE_MANAGER":"DesktopRouter.qml", "NO_BUS":"FileView.qml", "HANDLER_FALLBACK":"ApplicationChooser.qml", "HANDLERS":"ApplicationChooser.qml", "EXTENSIONS":"PropertiesDialog.qml", "PROPERTIES":"PropertiesDialog.qml", "ACL":"AclEditorDialog.qml",
        "DEFAULT":"AclEditorDialog.qml","GALLERY":"GalleryView.qml","REPORT":"CopyReportDialog.qml",
        "SEARCH":"SearchDialog.qml","PLACES":"BookmarkEditor.qml","PICKER":"FilePicker.qml","TREE_DIALOGS":"FilePicker.qml"}
 

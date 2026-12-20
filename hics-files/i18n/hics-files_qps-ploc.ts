@@ -6211,4 +6211,31 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
         </message>
     </context>
+    <context>
+        <name>DesktopRouter</name>
+        <message>
+            <source>Only the first five folders were opened.</source>
+            <translation>Ĥíĉš Fíĺéš: Óńĺý ţĥé ƒíŕšţ ƒíṽé ƒóĺđéŕš ŵéŕé óṕéńéđ.··············</translation>
+        </message>
+        <message>
+            <source>Only the first 50 items were requested.</source>
+            <translation>Ĥíĉš Fíĺéš: Óńĺý ţĥé ƒíŕšţ 50 íţémš ŵéŕé ŕéqúéšţéđ.·············</translation>
+        </message>
+        <message>
+            <source>The requested folder is unavailable.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ŕéqúéšţéđ ƒóĺđéŕ íš úńáṽáíĺáƀĺé.············</translation>
+        </message>
+        <message>
+            <source>Some requested items could not be found.</source>
+            <translation>Ĥíĉš Fíĺéš: Šómé ŕéqúéšţéđ íţémš ĉóúĺđ ńóţ ƀé ƒóúńđ.··············</translation>
+        </message>
+        <message>
+            <source>Choose an item to inspect</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé áń íţém ţó íńšṕéĉţ········</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+    </context>
 </TS>
