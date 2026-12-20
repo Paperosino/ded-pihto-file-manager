@@ -128,17 +128,37 @@ pub(super) fn remember_key(host: &str, port: u16, key: &keys::PublicKey) -> Resu
     if !trusted.is_empty() {
         return if trusted.contains(key) { Ok(()) } else { Err("hostKey") };
     }
-    let mut next = tempfile::NamedTempFile::new_in(directory).map_err(|_| "hostKey")?;
-    if path.try_exists().map_err(|_| "hostKey")? {
-        let mut old = std::fs::File::open(&path).map_err(|_| "hostKey")?;
-        std::io::copy(&mut old, &mut next).map_err(|_| "hostKey")?;
-        writeln!(next).map_err(|_| "hostKey")?;
-    }
     let endpoint = if port == 22 { host.to_owned() } else { format!("[{host}]:{port}") };
-    writeln!(next, "{endpoint} {}", key.to_openssh().map_err(|_| "hostKey")?)
-        .map_err(|_| "hostKey")?;
-    next.as_file().sync_all().map_err(|_| "hostKey")?;
-    next.persist(path).map_err(|_| "hostKey")?;
+    let line = format!("{endpoint} {}\n", key.to_openssh().map_err(|_| "hostKey")?);
+    // Publish without replacing an existing file: try an exclusive creation
+    // first and otherwise append to the already trusted file. A concurrent
+    // creator either wins the O_EXCL race or its key is refused by known_keys.
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut file = match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .custom_flags(
+            (rustix::fs::OFlags::NOFOLLOW.bits() | rustix::fs::OFlags::CLOEXEC.bits()) as i32,
+        )
+        .mode(0o600)
+        .open(&path)
+    {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            std::fs::OpenOptions::new()
+                .append(true)
+                .custom_flags(
+                    (rustix::fs::OFlags::NOFOLLOW.bits() | rustix::fs::OFlags::CLOEXEC.bits())
+                        as i32,
+                )
+                .open(&path)
+                .map_err(|_| "hostKey")?
+        },
+        Err(_) => return Err("hostKey"),
+    };
+    use std::io::Write as _;
+    file.write_all(line.as_bytes()).map_err(|_| "hostKey")?;
+    file.sync_all().map_err(|_| "hostKey")?;
     dir.sync_all().map_err(|_| "hostKey")
 }
 

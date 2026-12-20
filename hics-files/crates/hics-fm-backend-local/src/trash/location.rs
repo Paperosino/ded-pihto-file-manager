@@ -278,7 +278,6 @@ pub fn ensure_layout(root: &Path) -> Result<(), VfsError> {
 pub fn create_private_directory(path: &Path) -> Result<(), VfsError> {
     let parent = path.parent().ok_or_else(|| invalid("trash root has no parent"))?;
     let name = path.file_name().ok_or_else(|| invalid("trash root has no name"))?;
-    fs::create_dir_all(parent).map_err(|error| io_error(error, parent))?;
     let parent_dir = open_private_dir(parent)?;
     private_dir_meta(&parent_dir, parent)?;
     let cname = CString::new(name.as_bytes()).map_err(|_| invalid("invalid trash root name"))?;
