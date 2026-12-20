@@ -22,7 +22,9 @@ mod content;
 pub use background::maintain;
 mod documents;
 mod extractor;
+mod profile;
 pub use extractor::document_process;
+pub use profile::SearchPaths;
 mod durable;
 use hics_fm_core::{EntryName, Uri};
 use ignore::WalkBuilder;
@@ -107,16 +109,8 @@ fn display(path: &Path) -> Result<String> {
         .display_one_line()
         .into_owned())
 }
-fn settings() -> Result<(bool, bool)> {
-    let home = PathBuf::from(env::var_os("HOME").ok_or("HOME unavailable")?);
-    if !home.is_absolute() {
-        return Err("HOME unavailable".into());
-    }
-    let cfg = env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .unwrap_or_else(|| home.join(".config"))
-        .join("hics-fm/config.toml");
+fn settings(paths: &SearchPaths) -> Result<(bool, bool)> {
+    let cfg = paths.config.join("hics-fm/config.toml");
     use std::{io::Read, os::unix::fs::OpenOptionsExt};
     let file = match fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(cfg) {
         Ok(file) if file.metadata()?.is_file() => file,
@@ -146,14 +140,8 @@ fn search_policy(text: &str) -> Result<(bool, bool)> {
     };
     Ok((flag(index.and_then(|i| i.get("enabled")))?, flag(table.get("respect_gitignore"))?))
 }
-fn private_cache() -> Result<PathBuf> {
-    let base = env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .unwrap_or_else(|| PathBuf::from(env::var_os("HOME").unwrap_or_default()).join(".cache"));
-    if !base.is_absolute() {
-        return Err("invalid cache".into());
-    }
+fn private_cache(paths: &SearchPaths) -> Result<PathBuf> {
+    let base = &paths.cache;
     let path = base.join("hics-fm/index");
     for dir in [base.join("hics-fm"), path.clone()] {
         fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir)?;
@@ -279,6 +267,7 @@ fn indexing_allowed(root: &Path) -> std::io::Result<bool> {
 }
 
 fn walk(
+    scratch: Option<&Path>,
     root: &Path,
     respect: bool,
     cancel: &impl Fn() -> bool,
@@ -288,7 +277,8 @@ fn walk(
 ) -> Result<Scan> {
     let mut scan = Scan::default();
     let mount = mount_id(root).ok_or("mount unavailable")?;
-    let excluded = exclusions();
+    let mut excluded = exclusions();
+    excluded.extend(scratch.map(Path::to_path_buf));
     let allowed = indexing_allowed(root).unwrap_or_else(|error| {
         scan.skip(Some(&error));
         false
@@ -638,7 +628,8 @@ fn run(
                 };
                 let mut row = hit(p, &m)?;
                 if rows.len() < 20 {
-                    if let Some(text) = content::read_verified(file, relative, &m, &cancel)? {
+                    if let Some(text) = content::read_verified(cache, file, relative, &m, &cancel)?
+                    {
                         row["snippet"] = Json::String(content::snippet(&text, &needle));
                     }
                 }
@@ -650,7 +641,7 @@ fn run(
     } else {
         let root_fd = fs::File::open(root)?;
         let mut hidden = 0;
-        scan = walk(root, respect, &cancel, None, 32, |p, m, _| {
+        scan = walk(None, root, respect, &cancel, None, 32, |p, m, _| {
             if p != root && matches(p)? {
                 if rows.len() == MAX_ROWS {
                     return Ok(false);
@@ -674,6 +665,7 @@ fn run(
 /// Publish an initial result and refresh the active catalog off the UI thread.
 /// Closing the owner or replacing its request cancels the subscription.
 pub fn follow(
+    paths: &SearchPaths,
     uri: &str,
     text: &str,
     walk: bool,
@@ -684,7 +676,7 @@ pub fn follow(
         if cancel() {
             return Ok(());
         }
-        let result = search(uri, text, walk, &cancel)?;
+        let result = search(paths, uri, text, walk, &cancel)?;
         #[derive(serde::Deserialize, Default)]
         #[serde(default)]
         struct State {
@@ -695,7 +687,7 @@ pub fn follow(
         let active = state.indexed && !state.partial;
         let changes = if active {
             durable::Changes::attach(
-                &private_cache()?,
+                &private_cache(paths)?,
                 text.trim().starts_with("content:"),
                 &cancel,
             )
@@ -713,8 +705,8 @@ pub fn follow(
     }
 }
 /// Remove only the catalog slots owned by this version, under the writer lock.
-pub fn clear_index() -> Result<()> {
-    let cache = private_cache()?;
+pub fn clear_index(paths: &SearchPaths) -> Result<()> {
+    let cache = private_cache(paths)?;
     let _guard = durable::exclusive(&cache)?;
     durable::purge(&cache)
 }
@@ -744,15 +736,21 @@ pub fn walk_names(location: &Uri, text: &str, cancel: impl Fn() -> bool) -> Resu
 }
 
 /// Run on a dedicated worker. Use a fresh traversal when explicitly requested.
-pub fn search(uri: &str, text: &str, walk_only: bool, cancel: impl Fn() -> bool) -> Result<String> {
+pub fn search(
+    paths: &SearchPaths,
+    uri: &str,
+    text: &str,
+    walk_only: bool,
+    cancel: impl Fn() -> bool,
+) -> Result<String> {
     lower_priority();
     let location = Uri::parse(uri)?;
     let root = Path::new(std::ffi::OsStr::from_bytes(location.local_bytes())).canonicalize()?;
     if !allowed_root(&root) {
         return Err("unsupported search root".into());
     }
-    let (enabled, respect) = settings()?;
-    if !enabled && clear_index().is_err() {
+    let (enabled, respect) = settings(paths)?;
+    if !enabled && clear_index(paths).is_err() {
         // Keep the opt-out effective even when the cache cannot be modified.
         let mut result: Json = serde_json::from_str(&run(&root, text, None, respect, cancel)?)?;
         result["cleanupFailed"] = Json::Bool(true);
@@ -761,7 +759,7 @@ pub fn search(uri: &str, text: &str, walk_only: bool, cancel: impl Fn() -> bool)
     if !enabled || walk_only {
         return run(&root, text, None, respect, cancel);
     }
-    with_fallback(&root, text, private_cache(), respect, cancel)
+    with_fallback(&root, text, private_cache(paths), respect, cancel)
 }
 
 fn with_fallback(
@@ -1097,7 +1095,7 @@ mod tests {
         }
         let series = query("series-", true)?;
         assert_eq!(series["rows"].as_array().map(Vec::len), Some(1000));
-        let limited = walk(root, true, &|| false, None, 32, |_, _, _| Ok(false))?;
+        let limited = walk(None, root, true, &|| false, None, 32, |_, _, _| Ok(false))?;
         assert!(limited.limited, "bounded search failed to mark limit");
         assert_eq!(limited.entries, 1);
         fs::rename(root.join("sub"), root.join("moved"))?;
@@ -1153,6 +1151,7 @@ fn documents_first_and_every_cursor_preserves_the_remaining_prefix() -> Result<(
     for start in 0..=expected.len() {
         let mut actual = vec![];
         walk(
+            None,
             root,
             false,
             &|| false,

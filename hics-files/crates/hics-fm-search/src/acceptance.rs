@@ -134,7 +134,7 @@ fn effective_index_worker_priority() -> Result<()> {
             fs::write(root.path().join(i.to_string()), b"")?;
         }
         let mut measured = false;
-        let scan = walk(root.path(), true, &|| false, None, 32, |_, _, _| {
+        let scan = walk(None, root.path(), true, &|| false, None, 32, |_, _, _| {
             if !measured {
                 let (nice, prio) = hics_fm_backend_local::linux::worker_priority();
                 assert!(
@@ -206,7 +206,7 @@ fn gitignore_policy_reopens_in_isolated_home() -> Result<()> {
     }
     fs::write(root.path().join(".gitignore"), b"local.txt\n")?;
     let check = |expected| -> Result<()> {
-        let (_, respect) = settings()?;
+        let (_, respect) = settings(&SearchPaths::from_environment()?)?;
         for index in [None, Some(cache.path())] {
             let report: Json =
                 serde_json::from_str(&run(root.path(), ".txt", index, respect, || false)?)?;
@@ -410,7 +410,7 @@ fn marker_cycles_and_cancelled_traversal() -> Result<()> {
     }
     let stop = std::cell::Cell::new(false);
     let start = Instant::now();
-    let outcome = walk(r, true, &|| stop.get(), None, 32, |_, _, _| {
+    let outcome = walk(None, r, true, &|| stop.get(), None, 32, |_, _, _| {
         stop.set(true);
         Ok(true)
     });
@@ -453,7 +453,7 @@ fn cancel_disk_walk() -> Result<()> {
                 }
             });
             let mut seen = 0;
-            walk(&root, true, &|| signal.get().is_some(), None, 32, |_, _, _| {
+            walk(None, &root, true, &|| signal.get().is_some(), None, 32, |_, _, _| {
                 seen += 1;
                 if seen == threshold {
                     send.send(()).map_err(|_| "test receiver dropped")?;

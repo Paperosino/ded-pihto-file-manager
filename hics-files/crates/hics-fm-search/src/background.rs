@@ -39,9 +39,13 @@ fn wait_for(cancel: &impl Fn() -> bool, interval: Duration) {
 
 /// Maintain the last local catalog of each kind while idle. The first names-only
 /// scan defaults to HOME. Never start a text catalog without an explicit request.
-pub fn maintain(cancel: impl Fn() -> bool, mut committed: impl FnMut()) -> Result<()> {
+pub fn maintain(
+    paths: &SearchPaths,
+    cancel: impl Fn() -> bool,
+    mut committed: impl FnMut(),
+) -> Result<()> {
     lower_priority();
-    let cache = private_cache()?;
+    let cache = private_cache(paths)?;
     let home = PathBuf::from(env::var_os("HOME").ok_or("missing home")?);
     if !home.is_absolute() {
         return Err("missing home".into());
@@ -49,12 +53,12 @@ pub fn maintain(cancel: impl Fn() -> bool, mut committed: impl FnMut()) -> Resul
     let home = home.canonicalize()?;
     let mut disabled = false;
     while !cancel() {
-        let Ok((enabled, respect)) = settings() else {
+        let Ok((enabled, respect)) = settings(paths) else {
             wait_for(&cancel, Duration::from_secs(2));
             continue;
         };
         if !enabled {
-            if !disabled && clear_index().is_ok() {
+            if !disabled && clear_index(paths).is_ok() {
                 disabled = true;
                 committed();
             }
@@ -74,7 +78,7 @@ pub fn maintain(cancel: impl Fn() -> bool, mut committed: impl FnMut()) -> Resul
             }
             if Instant::now() >= next.get() {
                 next.set(Instant::now() + Duration::from_secs(2));
-                stopped.set(settings().ok() != Some((true, respect)) || paused());
+                stopped.set(settings(paths).ok() != Some((true, respect)) || paused());
             }
             stopped.get()
         };

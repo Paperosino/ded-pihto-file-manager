@@ -311,8 +311,13 @@ async fn execute(job: Job, ctx: OpContext, changed: &mut bool) -> Result<u8> {
         },
         Job::Search(root, query, walk) => {
             let result = tokio::task::spawn_blocking(move || {
-                let result =
-                    hics_fm_search::search(root.as_str(), &query, walk, || ctx.check().is_err())?;
+                let result = hics_fm_search::search(
+                    &hics_fm_search::SearchPaths::from_environment()?,
+                    root.as_str(),
+                    &query,
+                    walk,
+                    || ctx.check().is_err(),
+                )?;
                 ctx.check()?;
                 Ok::<_, Box<dyn std::error::Error + Send + Sync>>(result)
             })
@@ -393,6 +398,7 @@ pub(super) fn run(command: OsString, mut args: Vec<OsString>) -> ExitCode {
 
 fn saved(args: Vec<OsString>) -> Result<Job> {
     use hics_fm_search::saved::{self, SavedSearch};
+    let paths = hics_fm_search::SearchPaths::from_environment()?;
     use std::io::{self, Write};
     let args = args
         .iter()
@@ -400,13 +406,13 @@ fn saved(args: Vec<OsString>) -> Result<Job> {
         .map(|a| a.to_str().ok_or("expected UTF-8"))
         .collect::<std::result::Result<Vec<_>, _>>()?;
     let find = |id: &str| -> Result<SavedSearch> {
-        saved::list()?.into_iter().find(|r| r.id == id).ok_or_else(|| "unknown search".into())
+        saved::list(&paths)?.into_iter().find(|r| r.id == id).ok_or_else(|| "unknown search".into())
     };
     match args.as_slice() {
-        ["list"] => emit(json!(saved::list()?))?,
+        ["list"] => emit(json!(saved::list(&paths)?))?,
         ["export", id] => io::stdout().lock().write_all(find(id)?.export().as_bytes())?,
         ["remove", id] => {
-            saved::update(id, None)?;
+            saved::update(&paths, id, None)?;
             emit(json!({"removed":id}))?;
         },
         ["add", id, name, query, root] => {
@@ -418,12 +424,12 @@ fn saved(args: Vec<OsString>) -> Result<Job> {
                 icon: "folder-search".into(),
                 show_in_places: false,
             };
-            saved::update(id, Some(&row))?;
+            saved::update(&paths, id, Some(&row))?;
             emit(json!(row))?;
         },
         ["import", file] if Path::new(file).is_absolute() => {
             let row = saved::portable(Path::new(file))?;
-            saved::update(&row.id, Some(&row))?;
+            saved::update(&paths, &row.id, Some(&row))?;
             emit(json!(row))?;
         },
         ["open", id] => {

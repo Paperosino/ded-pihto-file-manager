@@ -13,7 +13,13 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let uri = format!("file://{}", root.display());
     let query = |n| -> Result<(Value, f64), Box<dyn std::error::Error + Send + Sync>> {
         let start = Instant::now();
-        let result = hics_fm_search::search(&uri, &key(n), false, || false)?;
+        let result = hics_fm_search::search(
+            &hics_fm_search::SearchPaths::from_environment()?,
+            &uri,
+            &key(n),
+            false,
+            || false,
+        )?;
         Ok((serde_json::from_str(&result)?, start.elapsed().as_secs_f64() * 1000.))
     };
     if env::args().nth(1).as_deref() == Some("build") {
@@ -78,7 +84,13 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 let label = key(n * 19997);
                 let prefix = &label[..4 + digits];
                 let start = Instant::now();
-                let response = hics_fm_search::search(&uri, prefix, false, || false)?;
+                let response = hics_fm_search::search(
+                    &hics_fm_search::SearchPaths::from_environment()?,
+                    &uri,
+                    prefix,
+                    false,
+                    || false,
+                )?;
                 ms.push(start.elapsed().as_secs_f64() * 1000.);
                 let v: Value = serde_json::from_str(&response)?;
                 let rows = v["rows"].as_array().ok_or("rows")?;

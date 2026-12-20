@@ -16,15 +16,15 @@ const RESPONSE: usize = 64 * 1024 * 1024;
 type Request = Option<(String, String, bool)>;
 
 /// Dispatch internal index jobs before starting Qt or the shared runtime.
-pub fn index_process() -> Option<bool> {
+pub fn index_process(paths: Option<&crate::SearchPaths>) -> Option<bool> {
     let mut args = std::env::args_os().skip(1);
     if args.next().is_none_or(|a| a != FLAG) {
         return None;
     }
-    Some(args.next().is_none() && work().is_ok())
+    Some(args.next().is_none() && paths.is_some_and(|p| work(p).is_ok()))
 }
 
-fn work() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+fn work(paths: &crate::SearchPaths) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     hics_fm_search::limit_index_heap()?;
     let request: Request = {
         let mut input = io::stdin().lock();
@@ -53,13 +53,13 @@ fn work() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     match request {
         Some((uri, text, walk)) => {
             let mut delivery = Ok(());
-            hics_fm_search::follow(&uri, &text, walk, cancelled, |s| {
+            hics_fm_search::follow(paths, &uri, &text, walk, cancelled, |s| {
                 delivery = send(&s);
                 delivery.is_ok()
             })?;
             delivery?;
         },
-        None => hics_fm_search::maintain(cancelled, || {
+        None => hics_fm_search::maintain(paths, cancelled, || {
             if send("").is_err() {
                 stop.store(true, Ordering::Release);
             }
@@ -81,6 +81,7 @@ fn send(value: &str) -> io::Result<()> {
 }
 
 pub(super) async fn run(
+    paths: &crate::SearchPaths,
     request: Request,
     token: &CancellationToken,
     mut publish: impl FnMut(String) -> bool,
@@ -92,6 +93,8 @@ pub(super) async fn run(
     }
     let Ok(mut child) = tokio::process::Command::new("/proc/self/exe")
         .arg(FLAG)
+        .env("XDG_CONFIG_HOME", paths.config_root())
+        .env("XDG_CACHE_HOME", paths.cache_root())
         .env("MALLOC_ARENA_MAX", "1")
         .env("RAYON_NUM_THREADS", "2")
         .stdin(Stdio::piped())

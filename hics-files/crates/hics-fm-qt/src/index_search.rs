@@ -134,6 +134,7 @@ impl qobject::SearchModel {
             return;
         }
         self.as_mut().cancel();
+        let Some(paths) = crate::host_runtime::search_paths() else { return };
         let Some(runtime) = crate::runtime_handle() else {
             return;
         };
@@ -146,7 +147,7 @@ impl qobject::SearchModel {
                 _=token.cancelled()=>return,
             };
             let _permit = permit;
-            let ok = crate::index_worker::run(None, &token, |_| {
+            let ok = crate::index_worker::run(&paths, None, &token, |_| {
                 let live = token.clone();
                 qt.queue(move |mut model| {
                     crate::require_gui_thread();
@@ -178,6 +179,10 @@ impl qobject::SearchModel {
         if request.as_ref().is_some_and(|(_, q, _)| q.trim().is_empty()) {
             return;
         }
+        let Some(paths) = crate::host_runtime::search_paths() else {
+            self.set_snapshot(QString::from(r#"{"failed":true,"rows":[]}"#));
+            return;
+        };
         let Some(runtime) = crate::runtime_handle() else { return };
         let token = CancellationToken::new();
         self.as_mut().rust_mut().token = token.clone();
@@ -194,7 +199,7 @@ impl qobject::SearchModel {
             let _permit = permit;
             let snapshot = if let Some(request) = request {
                 let updates = qt.clone();
-                let success = crate::index_worker::run(Some(request), &token, |snapshot| {
+                let success = crate::index_worker::run(&paths, Some(request), &token, |snapshot| {
                     let current = token.clone();
                     updates
                         .queue(move |mut model| {
@@ -215,7 +220,7 @@ impl qobject::SearchModel {
                 }
                 r#"{"failed":true,"rows":[]}"#.to_owned()
             } else if matches!(
-                tokio::task::spawn_blocking(hics_fm_search::clear_index).await,
+                tokio::task::spawn_blocking(move || hics_fm_search::clear_index(&paths)).await,
                 Ok(Ok(()))
             ) {
                 r#"{"cleared":true}"#.to_owned()

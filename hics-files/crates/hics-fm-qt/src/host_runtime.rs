@@ -1,10 +1,11 @@
 //! Runtime ownership stays with the host. Qt owns only a scoped GUI-thread binding.
+use hics_fm_search::SearchPaths;
 use std::{cell::RefCell, sync::OnceLock, thread};
 use tokio::runtime::{Handle, Runtime};
 
 static GUI_THREAD: OnceLock<thread::ThreadId> = OnceLock::new();
 thread_local! {
-    static ACTIVE: RefCell<Option<Handle>> = const { RefCell::new(None) };
+    static ACTIVE: RefCell<Option<(Handle, Option<SearchPaths>)>> = const { RefCell::new(None) };
 }
 
 /// Bind the host runtime for the synchronous lifetime of a Qt session.
@@ -14,13 +15,23 @@ thread_local! {
 /// thread may bind another runtime after the prior callback returns. Destroy
 /// QML objects and drain operations before returning from the callback.
 pub fn with_runtime<T>(runtime: &Runtime, session: impl FnOnce(&Runtime) -> T) -> Option<T> {
-    let _binding = install_runtime(runtime.handle())?;
+    with_search_profile(runtime, None, session)
+}
+
+/// Bind persistent search to host-selected paths. Without a profile the GUI
+/// refuses persistent searches, background maintenance and index cleanup.
+pub fn with_search_profile<T>(
+    runtime: &Runtime,
+    paths: Option<SearchPaths>,
+    session: impl FnOnce(&Runtime) -> T,
+) -> Option<T> {
+    let _binding = install_runtime(runtime.handle(), paths)?;
     Some(session(runtime))
 }
 
 struct Binding;
 
-fn install_runtime(handle: &Handle) -> Option<Binding> {
+fn install_runtime(handle: &Handle, paths: Option<SearchPaths>) -> Option<Binding> {
     let current = thread::current().id();
     if GUI_THREAD.get_or_init(|| current) != &current {
         return None;
@@ -29,7 +40,7 @@ fn install_runtime(handle: &Handle) -> Option<Binding> {
         if active.is_some() {
             return None;
         }
-        *active = Some(handle.clone());
+        *active = Some((handle.clone(), paths));
         Some(Binding)
     })
 }
@@ -41,7 +52,11 @@ impl Drop for Binding {
 }
 
 pub(crate) fn runtime_handle() -> Option<Handle> {
-    ACTIVE.with_borrow(Clone::clone)
+    ACTIVE.with_borrow(|slot| slot.as_ref().map(|(handle, _)| handle.clone()))
+}
+
+pub(crate) fn search_paths() -> Option<SearchPaths> {
+    ACTIVE.with_borrow(|slot| slot.as_ref().and_then(|(_, paths)| paths.clone()))
 }
 
 /// Called at the entry of every queued CXX-Qt callback, including release builds.
@@ -69,7 +84,9 @@ mod tests {
         let (tx, rx) = std::sync::mpsc::channel();
         let ambient = second.enter();
         assert!(runtime_handle().is_none(), "ambient runtime leaked before binding");
-        let task = with_runtime(&first, |host| {
+        let profile = SearchPaths::new("/config".into(), "/cache".into())?;
+        let task = with_search_profile(&first, Some(profile.clone()), |host| {
+            assert_eq!(search_paths().as_ref(), Some(&profile));
             require_gui_thread();
             assert!(std::ptr::eq(host, &first), "wrong host runtime");
             assert_eq!(with_runtime(&second, |_| 1), None, "nested registration was accepted");
@@ -91,7 +108,11 @@ mod tests {
         assert_eq!(rx.try_recv()?, 42, "host task did not run");
         drop(first);
 
-        let failure = with_runtime(&second, |_| Err::<(), _>("startup"));
+        assert_eq!(search_paths(), None);
+        let failure = with_runtime(&second, |_| {
+            assert_eq!(search_paths(), None);
+            Err::<(), _>("startup")
+        });
         assert_eq!(failure, Some(Err("startup")), "startup failure was swallowed");
         assert!(runtime_handle().is_none(), "early return leaked the binding");
         let rebound =

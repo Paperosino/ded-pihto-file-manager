@@ -19,7 +19,9 @@ fn main() -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
-    if let Some(ok) = hics_fm_qt::document_process().or_else(hics_fm_qt::index_process) {
+    if let Some(ok) = hics_fm_qt::document_process().or_else(|| {
+        hics_fm_qt::index_process(hics_fm_qt::SearchPaths::from_environment().ok().as_ref())
+    }) {
         return if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     }
     match run() {
@@ -116,7 +118,11 @@ fn run() -> Result<(), Box<dyn Error>> {
         .enable_all()
         .build()?;
     let mut remaining = std::time::Duration::from_secs(2);
-    let result = hics_fm_qt::with_runtime(&runtime, |host| run_session(host, &mut remaining));
+    let result = hics_fm_qt::with_search_profile(
+        &runtime,
+        Some(hics_fm_qt::SearchPaths::from_environment()?),
+        |host| run_session(host, &mut remaining),
+    );
     // The Qt binding is already gone, including on an early GUI error.
     runtime.shutdown_timeout(remaining);
     result.ok_or("Qt session already active or called from another thread")?

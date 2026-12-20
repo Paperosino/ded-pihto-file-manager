@@ -61,6 +61,7 @@ fn finish(
 }
 
 pub(super) fn extract(
+    dir: &std::path::Path,
     ext: &str,
     data: &[u8],
     start: Instant,
@@ -69,8 +70,7 @@ pub(super) fn extract(
     if !ISOLATE.load(Ordering::Acquire) {
         return super::documents::extract(ext, data, &|| cancel() || start.elapsed() >= LIMIT);
     }
-    let dir = super::private_cache().ok()?;
-    let mut input = tempfile::tempfile_in(&dir).ok()?;
+    let mut input = tempfile::tempfile_in(dir).ok()?;
     input.write_all(data).ok()?;
     input.rewind().ok()?;
     let mut output = tempfile::tempfile_in(dir).ok()?;

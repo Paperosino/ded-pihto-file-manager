@@ -315,36 +315,37 @@ pub(super) fn obtain(
     let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
     let root_fd = fs::File::open(root)?;
     let mut last = Instant::now();
-    let mut scan = walk(root, respect, cancel, cursor.as_deref(), 32, |p, m, clean_prefix| {
-        if m.is_dir() {
-            record.dirs.insert(p.as_os_str().as_bytes().to_vec());
-            record.rules(p);
-        }
-        if m.is_dir() || (full && m.is_file()) {
-            record.remember(p, m);
-        }
-        record.entries += 1;
-        if p != root {
-            if background {
-                std::thread::park_timeout(Duration::from_millis(5));
+    let mut scan =
+        walk(Some(base), root, respect, cancel, cursor.as_deref(), 32, |p, m, clean_prefix| {
+            if m.is_dir() {
+                record.dirs.insert(p.as_os_str().as_bytes().to_vec());
+                record.rules(p);
             }
-            let doc = document(&index, root, &root_fd, p, m, full, cancel)?;
-            writer.add_document(doc)?;
-        }
-        record.cursor = Some(p.as_os_str().as_bytes().to_vec());
-        record.clean_prefix = clean_prefix;
-        if last.elapsed() >= CHECKPOINT_INTERVAL
-            || (clean_prefix && (record.entries == 1024 || record.entries % 50000 == 0))
-        {
-            if clean_prefix {
-                commit(&mut writer, &record, &dir)?;
-            } else {
-                interim(&mut writer, &mut record, &dir)?;
+            if m.is_dir() || (full && m.is_file()) {
+                record.remember(p, m);
             }
-            last = Instant::now();
-        }
-        Ok(record.entries < MAX_DOCS)
-    })?;
+            record.entries += 1;
+            if p != root {
+                if background {
+                    std::thread::park_timeout(Duration::from_millis(5));
+                }
+                let doc = document(&index, root, &root_fd, p, m, full.then_some(base), cancel)?;
+                writer.add_document(doc)?;
+            }
+            record.cursor = Some(p.as_os_str().as_bytes().to_vec());
+            record.clean_prefix = clean_prefix;
+            if last.elapsed() >= CHECKPOINT_INTERVAL
+                || (clean_prefix && (record.entries == 1024 || record.entries % 50000 == 0))
+            {
+                if clean_prefix {
+                    commit(&mut writer, &record, &dir)?;
+                } else {
+                    interim(&mut writer, &mut record, &dir)?;
+                }
+                last = Instant::now();
+            }
+            Ok(record.entries < MAX_DOCS)
+        })?;
     if cancel() {
         return Err("cancelled".into());
     }
@@ -372,9 +373,10 @@ fn document(
     root_fd: &fs::File,
     p: &Path,
     m: &fs::Metadata,
-    full: bool,
+    scratch: Option<&Path>,
     cancel: &impl Fn() -> bool,
 ) -> Result<TantivyDocument> {
+    let full = scratch.is_some();
     let schema = index.schema();
     let raw = schema.get_field("name_raw")?;
     let name = schema.get_field("name_ngram")?;
@@ -393,8 +395,8 @@ fn document(
     } else {
         doc.add_bytes(schema.get_field("listing")?, serde_json::to_vec(&Listing::from(m))?);
     }
-    if full && m.is_file() {
-        if let Some(text) = content::text(root_fd, p.strip_prefix(root)?, m, cancel)? {
+    if let Some(cache) = scratch.filter(|_| m.is_file()) {
+        if let Some(text) = content::text(cache, root_fd, p.strip_prefix(root)?, m, cancel)? {
             doc.add_text(body, text);
         }
     }
@@ -466,7 +468,7 @@ fn refresh(
         writer.delete_term(Term::from_field_bytes(parent, folder.as_os_str().as_bytes()));
         let mut seen = 0;
         let respect = record.respect;
-        let scan = walk(folder, respect, cancel, None, 1, |p, m, _| {
+        let scan = walk(dir.parent(), folder, respect, cancel, None, 1, |p, m, _| {
             if p == folder {
                 return Ok(true);
             }
@@ -487,7 +489,15 @@ fn refresh(
             if m.nlink() == 1 {
                 writer.delete_term(Term::from_field_bytes(key, &file_key(m.dev(), m.ino())));
             }
-            writer.add_document(document(index, &root, &fd, p, m, record.content, cancel)?)?;
+            writer.add_document(document(
+                index,
+                &root,
+                &fd,
+                p,
+                m,
+                record.content.then_some(dir),
+                cancel,
+            )?)?;
             if last.elapsed() >= CHECKPOINT_INTERVAL {
                 interim(&mut writer, record, dir)?;
                 last = Instant::now();

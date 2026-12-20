@@ -29,17 +29,19 @@ pub(super) fn open(root: &File, relative: &Path, expected: &Metadata) -> Option<
 }
 
 pub(super) fn text(
+    cache: &Path,
     root: &File,
     relative: &Path,
     meta: &Metadata,
     cancel: &impl Fn() -> bool,
 ) -> Result<Option<String>> {
     let Some(file) = open(root, relative, meta) else { return Ok(None) };
-    read_verified(file, relative, meta, cancel)
+    read_verified(cache, file, relative, meta, cancel)
 }
 
 /// Read from the descriptor whose identity and access were just verified.
 pub(super) fn read_verified(
+    cache: &Path,
     mut file: File,
     relative: &Path,
     meta: &Metadata,
@@ -76,7 +78,7 @@ pub(super) fn read_verified(
         return Ok(None);
     }
     if document {
-        let Some(extracted) = super::extractor::extract(&ext, &input, start, cancel) else {
+        let Some(extracted) = super::extractor::extract(cache, &ext, &input, start, cancel) else {
             return Ok(None);
         };
         input = extracted.into_bytes();
@@ -128,7 +130,7 @@ fn enforce_limits_even_for_already_open_files() -> Result<()> {
     file.set_len(100 * 1024 * 1024)?;
     let meta = file.metadata()?;
     assert!(
-        read_verified(file.try_clone()?, path, &meta, &|| false)?.is_none(),
+        read_verified(&std::env::temp_dir(), file.try_clone()?, path, &meta, &|| false)?.is_none(),
         "100 MiB input at {path:?} must be skipped before decoding"
     );
     assert_eq!(file.stream_position()?, 0);
@@ -136,7 +138,8 @@ fn enforce_limits_even_for_already_open_files() -> Result<()> {
     file.write_all(&vec![b'a'; OUTPUT + 64])?;
     file.rewind()?;
     let meta = file.metadata()?;
-    let text = read_verified(file.try_clone()?, path, &meta, &|| false)?.ok_or("missing text")?;
+    let text = read_verified(&std::env::temp_dir(), file.try_clone()?, path, &meta, &|| false)?
+        .ok_or("missing text")?;
     assert_eq!(text.len(), OUTPUT);
     assert_eq!(file.stream_position()?, (OUTPUT + 4) as u64);
     Ok(())

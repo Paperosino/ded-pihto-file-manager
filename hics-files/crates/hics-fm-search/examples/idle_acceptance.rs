@@ -17,7 +17,11 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let stop = Arc::new(AtomicBool::new(false));
     let done = stop.clone();
     let job = std::thread::spawn(move || {
-        hics_fm_search::maintain(|| done.load(Ordering::Acquire), || println!("committed"))
+        hics_fm_search::maintain(
+            &hics_fm_search::SearchPaths::from_environment()?,
+            || done.load(Ordering::Acquire),
+            || println!("committed"),
+        )
     });
     std::io::stdin().read_line(&mut String::new())?;
     stop.store(true, Ordering::Release);

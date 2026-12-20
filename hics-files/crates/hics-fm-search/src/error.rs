@@ -76,7 +76,7 @@ mod tests {
     use std::{error::Error, io};
 
     #[test]
-    fn preserves_io_source_and_distinguishes_cancellation() {
+    fn preserves_io_source_and_distinguishes_cancellation() -> Result<(), SearchError> {
         let error = SearchError::from(io::Error::from_raw_os_error(libc::EACCES));
         let source = error.source().and_then(|cause| cause.downcast_ref::<io::Error>());
         assert_eq!(source.and_then(io::Error::raw_os_error), Some(libc::EACCES));
@@ -85,8 +85,18 @@ mod tests {
             "cancellation lost its dedicated variant"
         );
         assert!(
-            matches!(crate::search("no-scheme", "text", true, || false), Err(SearchError::Uri(_))),
+            matches!(
+                crate::search(
+                    &crate::SearchPaths::new("/config".into(), "/cache".into())?,
+                    "no-scheme",
+                    "text",
+                    true,
+                    || false
+                ),
+                Err(SearchError::Uri(_))
+            ),
             "search must preserve URI validation errors"
         );
+        Ok(())
     }
 }

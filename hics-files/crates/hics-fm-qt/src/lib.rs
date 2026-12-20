@@ -34,8 +34,9 @@ mod transfer_estimate;
 mod trash_model;
 mod type_ahead;
 mod view_store;
-pub use host_runtime::with_runtime;
+pub use hics_fm_search::SearchPaths;
 use host_runtime::{require_gui_thread, runtime_handle};
+pub use host_runtime::{with_runtime, with_search_profile};
 
 /// Load persistent folder preferences on a blocking worker before creating QML.
 pub async fn initialize_view_state() -> std::io::Result<()> {

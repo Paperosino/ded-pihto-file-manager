@@ -2,11 +2,10 @@
 use hics_fm_core::Uri;
 use rustix::fs::{FlockOperation, flock};
 use std::{
-    env,
     fs::{self, File, OpenOptions},
     io::{self, Read, Write},
     os::unix::fs::OpenOptionsExt,
-    path::{Path, PathBuf},
+    path::Path,
 };
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
 
@@ -90,19 +89,6 @@ impl SavedSearch {
         doc.to_string()
     }
 }
-fn directory() -> Result<PathBuf> {
-    let base = env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .or_else(|| {
-            env::var_os("HOME")
-                .map(PathBuf::from)
-                .filter(|p| p.is_absolute())
-                .map(|p| p.join(".config"))
-        })
-        .ok_or("missing config root")?;
-    Ok(base.join("hics-fm"))
-}
 fn read(path: &Path) -> Result<DocumentMut> {
     let file = OpenOptions::new()
         .read(true)
@@ -144,8 +130,8 @@ fn rows(doc: &DocumentMut) -> Result<Vec<SavedSearch>> {
     Ok(result)
 }
 /// Read saved search metadata without starting the index.
-pub fn list() -> Result<Vec<SavedSearch>> {
-    rows(&load(&directory()?)?)
+pub fn list(paths: &super::SearchPaths) -> Result<Vec<SavedSearch>> {
+    rows(&load(&paths.config.join("hics-fm"))?)
 }
 /// Read one portable definition. Callers must explicitly request execution.
 pub fn portable(path: &Path) -> Result<SavedSearch> {
@@ -156,9 +142,14 @@ pub fn portable(path: &Path) -> Result<SavedSearch> {
     entries.pop().ok_or_else(|| "missing search".into())
 }
 /// Add a validated definition or remove a single ID under a directory lock.
-pub fn update(id: &str, add: Option<&SavedSearch>) -> Result<()> {
-    let dir = directory()?;
-    fs::create_dir_all(&dir)?;
+pub fn update(paths: &super::SearchPaths, id: &str, add: Option<&SavedSearch>) -> Result<()> {
+    let dir = paths.config.join("hics-fm");
+    if add.is_some() {
+        fs::create_dir_all(&dir)?;
+    }
+    if !dir.symlink_metadata()?.is_dir() {
+        return Err("invalid saved search directory".into());
+    }
     let guard = File::open(&dir)?;
     flock(&guard, FlockOperation::NonBlockingLockExclusive)?;
     let mut doc = load(&dir)?;
