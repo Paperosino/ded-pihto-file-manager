@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-INT-061",
+  "spec": "| REQ-INT-061 | При отсутствии явного дефолта MUST использоваться первый в списке `MimeType=` из `.desktop` по правилам спецификации. | MUST |",
+  "build": "48860cefb8405c7fb40ab90a84eee3fdf9246759",
+  "review": "Самопроверка §32 без team_guard. Один локальный файл в Qt. Внешние процессы — контролируемые тестовые программы. Системные ассоциации пользователя не изменяются.",
+  "criteria": [
+    {
+      "condition": "Выбор без явного default",
+      "expected": "В отсутствие явной ассоциации пометить первый подходящий desktop-файл по пути",
+      "observed": "После удаления обоих явных default и Added первым отмечен qa-terminal.desktop перед qa-viewer.desktop.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLERS",
+        "gui:HANDLER_FALLBACK"
+      ],
+      "route": "Выбор файла → Ctrl+Shift+O → Открыть с → обработчик → XDG_CONFIG_HOME",
+      "check": "gui:HANDLERS + gui:HANDLER_FALLBACK"
+    }
+  ]
+}

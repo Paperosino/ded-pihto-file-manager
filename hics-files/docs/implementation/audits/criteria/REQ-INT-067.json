@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-INT-067",
+  "spec": "| REQ-INT-067 | Смена приложения по умолчанию MUST сохраняться в `mimeapps.list` пользователя. | SHOULD |",
+  "build": "48860cefb8405c7fb40ab90a84eee3fdf9246759",
+  "review": "Самопроверка §32 без team_guard. Один локальный файл в Qt. Внешние процессы — контролируемые тестовые программы. Системные ассоциации пользователя не изменяются.",
+  "criteria": [
+    {
+      "condition": "Сохранение предпочтения по типу",
+      "expected": "После выбора другого приложения с явным согласием обновить default",
+      "observed": "В приватном XDG_CONFIG_HOME файл mimeapps.list теперь содержит qa-terminal.desktop первым для text/plain.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLERS",
+        "gui:HANDLER_FALLBACK"
+      ],
+      "route": "Выбор файла → Ctrl+Shift+O → Открыть с → обработчик → XDG_CONFIG_HOME",
+      "check": "gui:HANDLERS + gui:HANDLER_FALLBACK"
+    }
+  ]
+}

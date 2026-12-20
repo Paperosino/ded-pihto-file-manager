@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-INT-060",
+  "spec": "| REQ-INT-060 | Определение приложения по умолчанию MUST идти по mime-apps 1.0.1: `mimeapps.list` (added/removed/default), `[Default Applications]`. | MUST |",
+  "build": "48860cefb8405c7fb40ab90a84eee3fdf9246759",
+  "review": "Самопроверка §32 без team_guard. Один локальный файл в Qt. Внешние процессы — контролируемые тестовые программы. Системные ассоциации пользователя не изменяются.",
+  "criteria": [
+    {
+      "condition": "Приоритет ассоциаций и удаление обработчика",
+      "expected": "Пользовательская запись выше системной, удалённое приложение отсутствует",
+      "observed": "В списке первым отмечен qa-viewer, хотя системный default указывает qa-terminal. Добавленный редактор доступен, исключённый qa-removed отсутствует.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLERS",
+        "gui:HANDLER_FALLBACK"
+      ],
+      "route": "Выбор файла → Ctrl+Shift+O → Открыть с → обработчик → XDG_CONFIG_HOME",
+      "check": "gui:HANDLERS + gui:HANDLER_FALLBACK"
+    }
+  ]
+}

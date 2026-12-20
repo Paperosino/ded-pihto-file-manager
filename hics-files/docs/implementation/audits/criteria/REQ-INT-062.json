@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-INT-062",
+  "spec": "| REQ-INT-062 | «Открыть с» MUST показывать только приложения, чей `MimeType` включает тип файла, плюс «Другое приложение…». | MUST |",
+  "build": "48860cefb8405c7fb40ab90a84eee3fdf9246759",
+  "review": "Самопроверка §32 без team_guard. Один локальный файл в Qt. Внешние процессы — контролируемые тестовые программы. Системные ассоциации пользователя не изменяются.",
+  "criteria": [
+    {
+      "condition": "Фильтр по MIME и альтернативный выбор",
+      "expected": "Показать обработчики текста и переход к выбору через портал",
+      "observed": "Для text/plain видны два текстовых приложения и Другое приложение. Обработчик image/png исключён.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLERS",
+        "gui:HANDLER_FALLBACK"
+      ],
+      "route": "Выбор файла → Ctrl+Shift+O → Открыть с → обработчик → XDG_CONFIG_HOME",
+      "check": "gui:HANDLERS + gui:HANDLER_FALLBACK"
+    }
+  ]
+}

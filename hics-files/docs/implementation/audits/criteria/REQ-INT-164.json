@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-INT-164",
+  "spec": "| REQ-INT-164 | «Открыть с» и `Terminal=true` MUST использовать `hics-launch -- PROG ARGS…`, если он присутствует в `PATH`; MUST NOT использоваться shell-интерполяция (контракт `hics-launch`: аргументы массивом, раскрытие переменных отключено). | MUST |",
+  "build": "48860cefb8405c7fb40ab90a84eee3fdf9246759",
+  "review": "Самопроверка §32 без team_guard. Один локальный файл в Qt. Внешние процессы — контролируемые тестовые программы. Системные ассоциации пользователя не изменяются.",
+  "criteria": [
+    {
+      "condition": "Диспетчер оболочки перед программой",
+      "expected": "Передать --, терминал, редактор и массив аргументов в hics-launch",
+      "observed": "В изолированном PATH три независимые программы записали и подтвердили цепочку диспетчер → терминал → редактор.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLERS",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_preserves_hostile_paths_as_opaque_arguments",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_uri_codes_encode_each_selection_once"
+      ],
+      "route": "Выбор файла → Ctrl+Shift+O → Открыть с → обработчик → XDG_CONFIG_HOME",
+      "check": "gui:HANDLERS + rust:hics-fm-qt:activation::desktop::tests::exec_preserves_hostile_paths_as_opaque_arguments + rust:hics-fm-qt:activation::desktop::tests::exec_uri_codes_encode_each_selection_once"
+    }
+  ]
+}

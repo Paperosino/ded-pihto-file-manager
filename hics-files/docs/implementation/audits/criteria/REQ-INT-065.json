@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-INT-065",
+  "spec": "| REQ-INT-065 | `TryExec` MUST проверяться перед показом пункта. | SHOULD |",
+  "build": "48860cefb8405c7fb40ab90a84eee3fdf9246759",
+  "review": "Самопроверка §32 без team_guard. Один локальный файл в Qt. Внешние процессы — контролируемые тестовые программы. Системные ассоциации пользователя не изменяются.",
+  "criteria": [
+    {
+      "condition": "Проверка TryExec до вывода строки",
+      "expected": "Не показывать обработчик с недоступной программой",
+      "observed": "qa-missing отсутствует при совпадающем MIME, два доступных обработчика остались.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLERS",
+        "gui:HANDLER_FALLBACK"
+      ],
+      "route": "Выбор файла → Ctrl+Shift+O → Открыть с → обработчик → XDG_CONFIG_HOME",
+      "check": "gui:HANDLERS + gui:HANDLER_FALLBACK"
+    }
+  ]
+}

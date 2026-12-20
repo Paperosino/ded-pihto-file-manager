@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-927",
+  "spec": "| REQ-SEL-927 | При `%f` и пустом выделении запуск MUST быть отклонён с сообщением. | MUST |",
+  "build": "48860cefb8405c7fb40ab90a84eee3fdf9246759",
+  "review": "Самопроверка §32 без team_guard. Один локальный файл в Qt. Внешние процессы — контролируемые тестовые программы. Системные ассоциации пользователя не изменяются.",
+  "criteria": [
+    {
+      "condition": "Пустой выбор с %f",
+      "expected": "Остановить подготовку запуска с понятной ошибкой до создания процесса",
+      "observed": "Для пустого списка %f, %F, %u, %U возвращена ошибка Select a file first. Без выбора горячая клавиша недоступна.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLERS",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_requires_nonempty_selection_and_valid_fields"
+      ],
+      "route": "Выбор файла → Ctrl+Shift+O → Открыть с → обработчик → XDG_CONFIG_HOME",
+      "check": "gui:HANDLERS + rust:hics-fm-qt:activation::desktop::tests::exec_requires_nonempty_selection_and_valid_fields"
+    }
+  ]
+}

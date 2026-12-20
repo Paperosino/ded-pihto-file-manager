@@ -6483,54 +6483,120 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 109,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-qt/src/activation.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "docs/implementation/OPEN_WITH.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-060.json",
+        "scripts/handler_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "gui:HANDLERS",
+        "gui:HANDLER_FALLBACK"
+      ]
     },
     {
       "id": "REQ-INT-061",
       "source": "docs/spec/18-system-integration.md",
       "line": 110,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-qt/src/activation.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "docs/implementation/OPEN_WITH.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-061.json",
+        "scripts/handler_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "gui:HANDLERS",
+        "gui:HANDLER_FALLBACK"
+      ]
     },
     {
       "id": "REQ-INT-062",
       "source": "docs/spec/18-system-integration.md",
       "line": 111,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-qt/src/activation.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "docs/implementation/OPEN_WITH.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-062.json",
+        "scripts/handler_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "gui:HANDLERS",
+        "gui:HANDLER_FALLBACK"
+      ]
     },
     {
       "id": "REQ-INT-063",
       "source": "docs/spec/18-system-integration.md",
       "line": 112,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-qt/src/activation.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "docs/implementation/OPEN_WITH.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-063.json",
+        "scripts/handler_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "gui:HANDLERS",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_preserves_hostile_paths_as_opaque_arguments",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_uri_codes_encode_each_selection_once"
+      ]
     },
     {
       "id": "REQ-INT-064",
       "source": "docs/spec/18-system-integration.md",
       "line": 113,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-qt/src/activation.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "docs/implementation/OPEN_WITH.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-064.json",
+        "scripts/handler_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "gui:HANDLERS"
+      ]
     },
     {
       "id": "REQ-INT-065",
       "source": "docs/spec/18-system-integration.md",
       "line": 114,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-qt/src/activation.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "docs/implementation/OPEN_WITH.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-065.json",
+        "scripts/handler_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "gui:HANDLERS",
+        "gui:HANDLER_FALLBACK"
+      ]
     },
     {
       "id": "REQ-INT-066",
@@ -6546,9 +6612,20 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 116,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-qt/src/activation.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "docs/implementation/OPEN_WITH.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-067.json",
+        "scripts/handler_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "gui:HANDLERS",
+        "gui:HANDLER_FALLBACK"
+      ]
     },
     {
       "id": "REQ-INT-080",
@@ -6944,9 +7021,21 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 202,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-qt/src/activation.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "docs/implementation/OPEN_WITH.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-164.json",
+        "scripts/handler_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "gui:HANDLERS",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_preserves_hostile_paths_as_opaque_arguments",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_uri_codes_encode_each_selection_once"
+      ]
     },
     {
       "id": "REQ-INT-165",
@@ -18538,27 +18627,61 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1045,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-qt/src/activation.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "docs/implementation/OPEN_WITH.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-925.json",
+        "scripts/handler_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "gui:HANDLERS",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_preserves_hostile_paths_as_opaque_arguments",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_uri_codes_encode_each_selection_once"
+      ]
     },
     {
       "id": "REQ-SEL-926",
       "source": "docs/spec/13-interaction.md",
       "line": 1046,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-qt/src/activation.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "docs/implementation/OPEN_WITH.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-926.json",
+        "scripts/handler_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "gui:HANDLERS",
+        "gui:HANDLER_FALLBACK"
+      ]
     },
     {
       "id": "REQ-SEL-927",
       "source": "docs/spec/13-interaction.md",
       "line": 1047,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-qt/src/activation.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "docs/implementation/OPEN_WITH.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-927.json",
+        "scripts/handler_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "gui:HANDLERS",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_requires_nonempty_selection_and_valid_fields"
+      ]
     },
     {
       "id": "REQ-SEL-928",

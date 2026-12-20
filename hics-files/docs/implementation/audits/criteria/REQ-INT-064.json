@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-INT-064",
+  "spec": "| REQ-INT-064 | `Terminal=true` MUST запускать приложение в терминале (нашем или системном). | MUST |",
+  "build": "48860cefb8405c7fb40ab90a84eee3fdf9246759",
+  "review": "Самопроверка §32 без team_guard. Один локальный файл в Qt. Внешние процессы — контролируемые тестовые программы. Системные ассоциации пользователя не изменяются.",
+  "criteria": [
+    {
+      "condition": "Терминальный обработчик",
+      "expected": "При Terminal=true выполнить редактор через системный терминал",
+      "observed": "Тестовый xdg-terminal-exec получил исполняемый файл и аргументы, передал их qa-editor без потерь.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLERS"
+      ],
+      "route": "Выбор файла → Ctrl+Shift+O → Открыть с → обработчик → XDG_CONFIG_HOME",
+      "check": "gui:HANDLERS"
+    }
+  ]
+}

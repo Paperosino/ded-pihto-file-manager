@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-926",
+  "spec": "| REQ-SEL-926 | Пункт «Всегда открывать этим» MUST писать в `mimeapps.list`, а не в собственный конфиг. | MUST |",
+  "build": "48860cefb8405c7fb40ab90a84eee3fdf9246759",
+  "review": "Самопроверка §32 без team_guard. Один локальный файл в Qt. Внешние процессы — контролируемые тестовые программы. Системные ассоциации пользователя не изменяются.",
+  "criteria": [
+    {
+      "condition": "Действие Всегда открывать этим",
+      "expected": "Включить сохранение мышью и проверить системный файл ассоциаций",
+      "observed": "После Ctrl+Shift+O и двух кликов независимый парсер прочитал замену обработчика в разделе Default Applications.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLERS",
+        "gui:HANDLER_FALLBACK"
+      ],
+      "route": "Выбор файла → Ctrl+Shift+O → Открыть с → обработчик → XDG_CONFIG_HOME",
+      "check": "gui:HANDLERS + gui:HANDLER_FALLBACK"
+    }
+  ]
+}

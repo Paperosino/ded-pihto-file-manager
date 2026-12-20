@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-925",
+  "spec": "| REQ-SEL-925 | Подстановка путей в `Exec` MUST выполняться как отдельные аргументы, без shell. | MUST |",
+  "build": "48860cefb8405c7fb40ab90a84eee3fdf9246759",
+  "review": "Самопроверка §32 без team_guard. Один локальный файл в Qt. Внешние процессы — контролируемые тестовые программы. Системные ассоциации пользователя не изменяются.",
+  "criteria": [
+    {
+      "condition": "Сохранение границ аргументов без интерпретатора",
+      "expected": "Сохранить спецсимволы и сырые байты пути одним аргументом",
+      "observed": "Проверены кавычки, пробелы, перевод строки, $(), точка с запятой и байт FF. Запущенный редактор получил точный массив.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLERS",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_preserves_hostile_paths_as_opaque_arguments",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_uri_codes_encode_each_selection_once"
+      ],
+      "route": "Выбор файла → Ctrl+Shift+O → Открыть с → обработчик → XDG_CONFIG_HOME",
+      "check": "gui:HANDLERS + rust:hics-fm-qt:activation::desktop::tests::exec_preserves_hostile_paths_as_opaque_arguments + rust:hics-fm-qt:activation::desktop::tests::exec_uri_codes_encode_each_selection_once"
+    }
+  ]
+}

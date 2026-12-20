@@ -1,0 +1,121 @@
+{
+  "id": "REQ-INT-067",
+  "schema": 2,
+  "sources": "9f8542af43d8b5567b8405f04c0a6bc2748de4b1505edffb39ebc99eca3cf023",
+  "requirement": "b45ffc0373c5939252e87fe48e99d67939b9bfed0c822a380ee1652a68afa18c",
+  "matrix": "cd939781ea83f29198af71286ff08508a431b0145882f5083d0b1e4096feb42e",
+  "spec": "265e39dc91ce128b7f47d72cb026d0e5500b81d7f4cabfb0019d8670c5bdc296",
+  "status": "PASS",
+  "mode": "development",
+  "base": "c38e38634791389f4439c3fad4ce909825cc6d53",
+  "binary": "2828a6d5339d27a7aa6d7b06f12db3ebd075ed6443d58ba93243e3631fa1e6f2",
+  "cli": "21c45f51aa44983527d100cc528af1819394c82d53e47dec40a5fb676d74fcfc",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "af56f1c8f22bf1d1866c3292d2af2078f16b754e38b82fabeda6aaffbf616129"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "65ba1f8016c092cc15b3f6c2a849c23508619adeaf62d3b4da630bd1668fbd29",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ecd2f817680eb932003a941db897669c4790b5e58fe6428a0f867ad5dfaab195",
+      "cacheKey": "ab852a3b32c95ec50a0d9489c3454edf8b5acc1229ef56abdceba8ac5560b120",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dd00776a8f14f4809ba6f9b6f5f2c5be5fac102d0ada8a7572124fa8710c65a8",
+      "cacheKey": "29494c0d3eece3496d1c46fbbf95562c0a532b184fad2832e2fca2ace73c56a9",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5fc544bb3e6ddeadf384db8931d7dd2acf308bb3bc7c14308ae72c1f5ebedff3",
+      "cacheKey": "24cfc6558d1396c41673ec9a88d34c4c71963ab0591ef268cd7b54c567aed15e",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "800afa91121c6d45ca145d33d4177e052b24c3dc7b5e6c7b58b266bf9f1f2cba",
+      "cacheKey": "e3a978f8889b5eb60fde6bf3a3f5370a2a3e6ede0b352b6cd4cba46d2ab7448e",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "68b4ec646b50d12e224a5301eab56d889de72c0812bbcef4505b59203938e27b",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c06710d0b8c7d0a85977618b4891bae4f37ff81a1f1646c838e86d930797df8",
+      "cacheKey": "9c565421cf461fd744ff3ed6e7080ce02a8b79dd4b67af81ae3be604f75eb625",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "56dd747954487f486baea70bd4d06a0d7b96668bd4cbe5c186d94f2eac90cc04",
+      "cacheKey": "4fe2d76e466fbd9e41dd77d1ef413f3e80ce3e9d3a9f8003809678fde359ebd0",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "26497d86b41360b8f1056a6e996edfeac0277537e3b2233a81c29b81967cd3fa",
+      "cacheKey": "2841c5a91093c0cb0f3920b68b3d1dbf57b4963d4af13bf24016d66c5111a7c8",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4ceab8cae74cdd1f137e6ea1298d1b393fac9a108663ac3acf2d7276856b8974"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6be2a217a411c82e7a84ecae379a5faa86c35c006aa0d2569e8e0da4b086e832"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4cce2e448a241863bbb6500e20e42e134e98ad0b7515a439da0129aad42a752"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c1cd1fd2d53510e953c3ed58b5c8e2d4fc4deee1bfdc596b7a40c793c76fe72b"
+    }
+  },
+  "frames": {
+    "HANDLERS": {
+      "path": "HANDLERS/frames/2409262-6.png",
+      "png": "5fafe33231bcd79d45a09f718a013c119c5ba34b51ff4a037dab6a8652430677",
+      "observation": "В списке text/plain видны Text Viewer с отметкой по умолчанию и Terminal Editor. Рамка фокуса и галочка у переключателя, ниже переход к другому приложению."
+    },
+    "HANDLER_FALLBACK": {
+      "path": "HANDLER_FALLBACK/frames/2409309-7.png",
+      "png": "1222f2a371a52f56d8bbe9463d7d89088cdf2f498a5236a11137a729d1f63fb3",
+      "observation": "В окне 640×480 первым отмечен Terminal Editor. Русская подпись сохранения занимает две строки в границах рамки. Отмена и Другое приложение видны полностью."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2409354-5.png",
+      "png": "201957c442a7834a1f237d063129abadbc2acd4c54566a0b24ddfec60b52715c",
+      "observation": "Выделение file2.txt с обводкой в режиме значков, рядом folder и file10.txt. В строке состояния один из трёх и 11 Б."
+    }
+  }
+}
