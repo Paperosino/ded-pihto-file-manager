@@ -89,8 +89,8 @@ fn independent_sessions_release_resources_and_preserve_commits() -> Test {
     drop(manager);
     drop(engine);
     drop(host);
-    assert!(!cancelled.try_exists()?, "dropped job modified the namespace");
-    assert!(committed.is_dir(), "successful job was lost");
+    hics_fm_test_fs::assert_absent!(cancelled, "dropped job modified the namespace");
+    assert!(std::fs::symlink_metadata(&committed)?.is_dir(), "successful job was lost");
     let journal = Journal::open_existing(&log, Limits::default())?;
     assert!(!journal.events().is_empty(), "mutation bypassed journal");
     assert_eq!(journal.unresolved().count(), 0);

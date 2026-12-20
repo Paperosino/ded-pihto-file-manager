@@ -1600,6 +1600,7 @@ dependencies = [
  "hics-fm-core",
  "hics-fm-ops",
  "hics-fm-search",
+ "hics-fm-test-fs",
  "hics-fm-vfs",
  "serde_json",
  "tempfile",
