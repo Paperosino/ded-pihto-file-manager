@@ -807,6 +807,24 @@ def failure_excerpt(log: str) -> str:
     return "\n".join(blocks + [log[-2000:]])
 
 
+def report_slow_suites(stdout: str, stderr: str) -> None:
+    """Pair serial Cargo targets with libtest times. Never alter the wall-time gate."""
+    targets = []
+    for line in stderr.splitlines():
+        match = re.fullmatch(r"\s*Running .+ \((?:.*/)?([\w-]+)\)", line)
+        if match:
+            targets.append(match[1])
+        elif match := re.fullmatch(r"\s*Doc-tests ([\w-]+)", line):
+            targets.append("doc-" + match[1])
+    times = re.findall(r"^test result: ok\. .*; finished in (\d+\.\d+)s$", stdout, re.M)
+    if not targets or len(times) != len(targets):
+        print("INFO libtest timings unavailable: ambiguous target count")
+        return
+    ranked = sorted(zip(map(float, times), targets), reverse=True)
+    for seconds, name in ranked[:5]:
+        print(f"INFO libtest {seconds:.2f} s {name}")
+
+
 def measure_suite() -> tuple[int, float] | None:
     """Measure prebuild separately; retain all cargo-test wall time in the budget."""
     command = ["cargo", "test", "--workspace", "--locked", "--offline"]
@@ -839,6 +857,7 @@ def measure_suite() -> tuple[int, float] | None:
         print("--- raw cargo stderr for parser diagnosis ---")
         print(result.stderr)
         return None
+    report_slow_suites(result.stdout, result.stderr)
     print(f"INFO workspace passed={passed} skipped={skipped} failed={failed}")
     if "--ci" in sys.argv and (reason := unexpected_skips(result.stdout, skipped)):
         print(f"FAIL REQ-TEST-032 {reason}")

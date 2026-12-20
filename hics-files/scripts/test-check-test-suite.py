@@ -22,6 +22,19 @@ def result(passed=2, failed=0, ignored=0):
 
 
 class AuditTests(unittest.TestCase):
+    def test_slow_target_diagnostics_require_matching_counts(self):
+        log = " Running tests/a.rs (/private path/a-123)\n  Doc-tests core\n"
+        stream = io.StringIO()
+        with contextlib.redirect_stdout(stream):
+            audit.report_slow_suites(result() + result().replace("0.00", "2.34"), log)
+        self.assertEqual(stream.getvalue().splitlines(),
+                         ["INFO libtest 2.34 s doc-core", "INFO libtest 0.00 s a-123"])
+        stream = io.StringIO()
+        with contextlib.redirect_stdout(stream):
+            audit.report_slow_suites(result(), log)
+        self.assertIn("ambiguous target count", stream.getvalue())
+        self.assertNotIn("a-123", stream.getvalue())
+
     def test_native_smoke_exit_context(self):
         path = Path("smoke_sample.inc")
         self.assertEqual(audit.native_exit_errors(path, "finishSmoke(892);"), [])

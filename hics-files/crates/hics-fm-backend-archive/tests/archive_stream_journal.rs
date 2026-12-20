@@ -85,13 +85,12 @@ fn fill_payload(pattern: Pattern, offset: u64, out: &mut [u8]) {
         Pattern::Periodic => {
             let table = payload_table();
             let period = u64::try_from(table.len()).unwrap_or(1);
-            let mut phase = usize::try_from(offset % period).unwrap_or(0);
-            for byte in out {
-                *byte = table[phase];
-                phase += 1;
-                if phase == table.len() {
-                    phase = 0;
-                }
+            let phase = usize::try_from(offset % period).unwrap_or(0);
+            for chunk in out.chunks_mut(table.len()) {
+                let first = chunk.len().min(table.len() - phase);
+                let (tail, head) = chunk.split_at_mut(first);
+                tail.copy_from_slice(&table[phase..phase + first]);
+                head.copy_from_slice(&table[..head.len()]);
             }
         },
         Pattern::Mixed => {
@@ -112,17 +111,51 @@ impl Crc32Oracle {
         Self { state: 0xffff_ffff }
     }
     fn update(&mut self, input: &[u8]) {
-        for &byte in input {
-            self.state ^= u32::from(byte);
-            for _ in 0..8 {
-                let mask = (self.state & 1).wrapping_neg();
-                self.state = (self.state >> 1) ^ (0xedb8_8320 & mask);
+        // Precompute the eight polynomial steps for each possible low byte.
+        static TABLE: std::sync::LazyLock<[u32; 256]> = std::sync::LazyLock::new(|| {
+            let mut table = [0; 256];
+            for index in 0..=u8::MAX {
+                let mut value = u32::from(index);
+                for _ in 0..8 {
+                    let mask = (value & 1).wrapping_neg();
+                    value = (value >> 1) ^ (0xedb8_8320 & mask);
+                }
+                table[usize::from(index)] = value;
             }
+            table
+        });
+        let table = &*TABLE;
+        for &byte in input {
+            let index = self.state.to_le_bytes()[0] ^ byte;
+            self.state = (self.state >> 8) ^ table[usize::from(index)];
         }
     }
     fn finish(self) -> u32 {
         !self.state
     }
+}
+
+#[test]
+fn fixture_oracles_match_scalar_bytes_and_incremental_crc() {
+    let table = payload_table();
+    let mut bytes = [0; 1025];
+    fill_payload(Pattern::Periodic, 250, &mut bytes);
+    let mut scalar = u32::MAX;
+    for (i, &byte) in bytes.iter().enumerate() {
+        assert_eq!(byte, table[(250 + i) % table.len()], "periodic payload byte {i}");
+        scalar ^= u32::from(byte);
+        for _ in 0..8 {
+            scalar = (scalar >> 1) ^ (0xedb8_8320 & (scalar & 1).wrapping_neg());
+        }
+    }
+    let mut crc = Crc32Oracle::new();
+    for chunk in bytes.chunks(37) {
+        crc.update(chunk);
+    }
+    assert_eq!(crc.finish(), !scalar, "split updates must match the bitwise oracle");
+    let mut known = Crc32Oracle::new();
+    known.update(b"123456789");
+    assert_eq!(known.finish(), 0xcbf4_3926, "ZIP CRC-32 check vector");
 }
 
 fn ensure_payload(actual: &[u8], expected: &[u8], start: u64, label: &str) -> Test {
