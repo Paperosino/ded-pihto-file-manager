@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-958",
+  "spec": "| REQ-SEL-958 | Hover-превью MUST быть выключено по умолчанию. | SHOULD |",
+  "build": "c1fc191f0070ed83d984ec8b9d48594ca6e9f64e",
+  "review": "Самопроверка §32. События через окно Qt, проверка фактических свойств, выделения и отрисованных кадров. Физические устройства ввода не проверялись.",
+  "criteria": [
+    {
+      "condition": "Начальное значение и переключение",
+      "expected": "Не показывать превью без явного включения, сохранять выбор",
+      "observed": "Прочитана отсутствующая конфигурация, затем сохранены и прочитаны true и false. Через секунду без настройки карточки нет, с настройкой показан промах кэша.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HOVER_ACTIONS",
+        "gui:HOVER_PREVIEW",
+        "rust:hics-fm-qt:preferences::tests::hover_default_and_persistence"
+      ],
+      "route": "Список → указатель над file10.txt → действие → проверка модели и окна",
+      "check": "gui:HOVER_ACTIONS + gui:HOVER_PREVIEW + rust:hics-fm-qt:preferences::tests::hover_default_and_persistence"
+    }
+  ]
+}

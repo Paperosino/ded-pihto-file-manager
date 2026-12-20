@@ -17355,18 +17355,39 @@
       "source": "docs/spec/13-interaction.md",
       "line": 172,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/POINTER_AND_HOVER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-012.json",
+        "crates/hics-fm-qt/cpp/smoke_hover.inc",
+        "scripts/gui-smoke.py",
+        "gui:HOVER_ACTIONS",
+        "gui:SELECTION_CONTEXT"
+      ]
     },
     {
       "id": "REQ-SEL-013",
       "source": "docs/spec/13-interaction.md",
       "line": 173,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/POINTER_AND_HOVER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-013.json",
+        "crates/hics-fm-qt/cpp/smoke_hover.inc",
+        "scripts/gui-smoke.py",
+        "gui:HOVER_ACTIONS"
+      ]
     },
     {
       "id": "REQ-SEL-014",
@@ -18611,18 +18632,41 @@
       "source": "docs/spec/13-interaction.md",
       "line": 938,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/POINTER_AND_HOVER.md",
+        "qml/Hics/Files/TextPasteMenu.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-910.json",
+        "crates/hics-fm-qt/cpp/smoke_hover.inc",
+        "scripts/gui-smoke.py",
+        "gui:HOVER_ACTIONS",
+        "script:wayland"
+      ]
     },
     {
       "id": "REQ-SEL-911",
       "source": "docs/spec/13-interaction.md",
       "line": 939,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/POINTER_AND_HOVER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-911.json",
+        "crates/hics-fm-qt/cpp/smoke_hover.inc",
+        "scripts/gui-smoke.py",
+        "gui:HOVER_ACTIONS",
+        "gui:QUICKVIEW"
+      ]
     },
     {
       "id": "REQ-SEL-912",
@@ -18938,9 +18982,20 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1092,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/POINTER_AND_HOVER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-933.json",
+        "crates/hics-fm-qt/cpp/smoke_hover.inc",
+        "scripts/gui-smoke.py",
+        "gui:HOVER_ACTIONS",
+        "gui:RENAME"
+      ]
     },
     {
       "id": "REQ-SEL-934",
@@ -19318,45 +19373,108 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1319,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/POINTER_AND_HOVER.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs",
+        "crates/hics-fm-qt/src/preferences.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-957.json",
+        "crates/hics-fm-qt/cpp/smoke_hover.inc",
+        "scripts/gui-smoke.py",
+        "gui:HOVER_PREVIEW",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::hover_reads_cache_without_generating"
+      ]
     },
     {
       "id": "REQ-SEL-958",
       "source": "docs/spec/13-interaction.md",
       "line": 1320,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/POINTER_AND_HOVER.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs",
+        "crates/hics-fm-qt/src/preferences.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-958.json",
+        "crates/hics-fm-qt/cpp/smoke_hover.inc",
+        "scripts/gui-smoke.py",
+        "gui:HOVER_ACTIONS",
+        "gui:HOVER_PREVIEW",
+        "rust:hics-fm-qt:preferences::tests::hover_default_and_persistence"
+      ]
     },
     {
       "id": "REQ-SEL-959",
       "source": "docs/spec/13-interaction.md",
       "line": 1321,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/POINTER_AND_HOVER.md",
+        "qml/Hics/Files/MetadataTip.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-959.json",
+        "crates/hics-fm-qt/cpp/smoke_hover.inc",
+        "scripts/gui-smoke.py",
+        "gui:HOVER_ACTIONS"
+      ]
     },
     {
       "id": "REQ-SEL-960",
       "source": "docs/spec/13-interaction.md",
       "line": 1335,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/POINTER_AND_HOVER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-960.json",
+        "crates/hics-fm-qt/cpp/smoke_hover.inc",
+        "scripts/gui-smoke.py",
+        "gui:HOVER_ACTIONS"
+      ]
     },
     {
       "id": "REQ-SEL-961",
       "source": "docs/spec/13-interaction.md",
       "line": 1336,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/POINTER_AND_HOVER.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-961.json",
+        "crates/hics-fm-qt/cpp/smoke_hover.inc",
+        "scripts/gui-smoke.py",
+        "gui:HANDLERS",
+        "gui:HOVER_ACTIONS"
+      ]
     },
     {
       "id": "REQ-SEL-962",

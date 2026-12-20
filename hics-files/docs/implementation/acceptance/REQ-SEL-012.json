@@ -1,0 +1,121 @@
+{
+  "id": "REQ-SEL-012",
+  "schema": 2,
+  "sources": "30e5c80c1e4b4f1849aa6f18f9fcab46a1c64dba46646c78c350ca477646a3aa",
+  "requirement": "79622244df4252da314a6de681405349f87b432ebabb07694c267e67c2fa585f",
+  "matrix": "d709d60ce767dd0242e7c657207ef0f30e722fc716e37c64929800becf613e98",
+  "spec": "295731224f90ca2e3792c09ac1223613f876dd58280b0a69656a02a68e5f358b",
+  "status": "PASS",
+  "mode": "development",
+  "base": "622dcdc1911006485fa3fa299bf4211f99c486d4",
+  "binary": "4814435abccd43ae1752e54ef2a5d6584f24662d4752d37f16d5983fac21b70a",
+  "cli": "21c45f51aa44983527d100cc528af1819394c82d53e47dec40a5fb676d74fcfc",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "512fadfe7de5ba13409cfc49461fe23ffb38b4e8d6719aed1b580fdbca269819"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "f8040a7cd87b0daf2c01b09d7c426b34bc38a8c3e824611ec3156b53149355a5",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "88d8492e1ba3f140049ff21cef58cbc74586ccfb4777628869184452ff25b01a",
+      "cacheKey": "edcc5b722f2c3e2b49033e233b0c3381ba1adb8eb206a7af385cab675a72d0ce",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ca44cbd619505e36c2ceafc45ebb2d3db1d3fea22bc18cd8b9ceb873534100e5",
+      "cacheKey": "b39311693fcd535f6cb686a16dc1401abd571af445fb7980021318fb5f377976",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bfe4b467238977dd27709fcd766f43caa881963ca10dd3f16f497ccc76f268f4",
+      "cacheKey": "b680fe159f0de2322fae8a3737018e1a3680cb60ec54d95ae6da31ffee9189f5",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f70c308224c84e1c0834dc1935883a83489a668270ec43443b42ef58cde093e5",
+      "cacheKey": "77913052133c9acbbff22820a67047906b0d66999430d3d0e2d01917c96ebcb0",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "3dda640ec1416850c2ebdf0a7c201ecfe4aae988a3c2ddf5bc73816bf1c2900f",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c06710d0b8c7d0a85977618b4891bae4f37ff81a1f1646c838e86d930797df8",
+      "cacheKey": "7995c3051bee2048f037636548d7801903290ab3aedf01a603c68a1843e0bca5",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2f199804c496d758f1443d00264ffc23b20445bcb2024acc2468daeb01ebfc57",
+      "cacheKey": "59ba7268ff2bd6e974e0a8be8151efe60701b6b4515a8ff1670e47a1c8ff973b",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dc4465273610bc0faee37af6b6b738b3705aeac234311000a48faf20d273f16c",
+      "cacheKey": "5500b660b4fe366a501c629e96d8c06c7185fcb7ae096bc86b87c7aabc609abf",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2bf8479836911939e400b5043762208df1a03f9983f9bccf37ffbf9dcdecb9d5"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ea67e59507f27899a741ff8a0ff84fefe56321bb7991e441b8aad8dc77200887"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a63c8083f706423fb4edbe09d7e19d63ce831dc84b036091b6d9b14beb0aa251"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fce241c219679fe791bd77a6477f85213874adc7b598f0e0258d0001e00f4d38"
+    }
+  },
+  "frames": {
+    "HOVER_ACTIONS": {
+      "path": "HOVER_ACTIONS/frames/2479393-7.png",
+      "png": "c2bd373c23a47a4a86149542cdce1fddc281b381cda3962af9404a2afe923297",
+      "observation": "Строка file2.txt выделена. Подсказка file10.txt расположена выше его строки, справа три отдельные кнопки без перекрытия имени."
+    },
+    "SELECTION_CONTEXT": {
+      "path": "SELECTION_CONTEXT/frames/2479600-48.png",
+      "png": "88a9ab1f2e063bed67bfb16577bc948449353b755680fbe4e9e89d76ae20aaef",
+      "observation": "В фильтре file10, одна видимая карточка и предупреждение о скрытом выборе над действием снятия выделения."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2479698-5.png",
+      "png": "8c950bd7508a1d8fb881c52833466ee1137eba7b8218bfa26d196b6b5d890e16",
+      "observation": "В сетке видны папка и два файла, выделена средняя карточка, уведомление о 32 px находится над строкой состояния."
+    }
+  }
+}

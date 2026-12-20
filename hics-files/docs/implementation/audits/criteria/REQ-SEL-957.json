@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-957",
+  "spec": "| REQ-SEL-957 | Hover-превью MUST NOT блокировать генерацию миниатюр в основном потоке и MUST NOT стартовать генерацию синхронно. | MUST |",
+  "build": "c1fc191f0070ed83d984ec8b9d48594ca6e9f64e",
+  "review": "Самопроверка §32. События через окно Qt, проверка фактических свойств, выделения и отрисованных кадров. Физические устройства ввода не проверялись.",
+  "criteria": [
+    {
+      "condition": "Не запускать генерацию источника при наведении",
+      "expected": "На холодном кэше ноль запусков помощника, на тёплом совпадает растр",
+      "observed": "Реальная BMP-фикстура дала cache_miss и ноль запусков. После обычной генерации повторный запрос вернул то же изображение. Счётчик генераций остался равен единице.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HOVER_PREVIEW",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::hover_reads_cache_without_generating"
+      ],
+      "route": "Список → указатель над file10.txt → действие → проверка модели и окна",
+      "check": "gui:HOVER_PREVIEW + rust:hics-fm-qt:preview::thumbnail_runtime::tests::hover_reads_cache_without_generating"
+    },
+    {
+      "condition": "Не ждать диск в потоке GUI",
+      "expected": "Запрашивать кэш через рабочую очередь с отдельным ключом и отменять отображение",
+      "observed": "На промахе появилась карточка без миниатюры, Escape закрыл её с сохранением единственной выбранной записи file2.txt. Очередь отделяет CacheOnly от Thumbnail, чтение происходит в spawn_blocking.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HOVER_PREVIEW",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::hover_reads_cache_without_generating"
+      ],
+      "route": "Список → указатель над file10.txt → действие → проверка модели и окна",
+      "check": "gui:HOVER_PREVIEW + rust:hics-fm-qt:preview::thumbnail_runtime::tests::hover_reads_cache_without_generating"
+    }
+  ]
+}
