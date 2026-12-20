@@ -140,6 +140,8 @@ pub(crate) fn endpoint(text: &str) -> Result<Url> {
     Ok(url)
 }
 
+mod picker;
+
 fn decode(s: &str) -> Result<String> {
     percent_encoding::percent_decode_str(s)
         .decode_utf8()

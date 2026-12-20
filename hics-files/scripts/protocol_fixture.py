@@ -1,5 +1,6 @@
 """Isolated protocol acceptance. No configured shares, secrets or system mounts."""
 
+from fixture_checks import verify_network_picker
 from fixture_checks import fixture_check
 import json
 import os
@@ -67,6 +68,7 @@ def launch(env, binary, case, port, secret, unlock=None, swap=None):
     else:
         fixture_check(any(v.get("net_list_batches", 0) for v in complete))
         if not env.get("HICS_SMB_RESTART"):
+            verify_network_picker(output, case)
             fixture_check(any(v.get("dir") == "in" and v.get("net_bytes", 0) > 0 for v in complete))
     fixture_check(all(v["net_inflight"] == 0 and 0 <= v["net_op_duration_us"] <= 300_000_000
                for v in complete))

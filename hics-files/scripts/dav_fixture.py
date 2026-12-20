@@ -1,4 +1,5 @@
 """Loopback-only WebDAV acceptance fixture. The client must trust a private test CA."""
+from fixture_checks import verify_network_picker
 from fixture_checks import fixture_check
 import base64
 import hashlib
@@ -326,6 +327,7 @@ def exercise(env, binary, case):
     chosen = 'a.txt' if fixed_length else 'b.txt'
     fixture_check(not pending and files['/docs/Notes/' + chosen] == chosen.encode() + b'\x00\xff')
     if not fixed_length:
+        verify_network_picker(run.stderr, case)
         fixture_check((case / 'frame.picker.png').stat().st_size > 0)
     fixture_check('/docs/Notes/remote-copy.txt', 'not in', files)
     fixture_check(files['/docs/Notes/read%20me.txt'], '==', b'changed independently')

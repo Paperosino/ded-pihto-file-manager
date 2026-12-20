@@ -1,5 +1,6 @@
 """Loopback S3 HTTP contract fixture, not a substitute for MinIO."""
 
+from fixture_checks import verify_network_picker
 from fixture_checks import fixture_check
 import os
 import secrets
@@ -176,6 +177,7 @@ def verify(run, secret, case):
     fixture_check(b"hics-fm-qml:", 'not in', transcript)
     from net_metrics import check_runtime
 
+    verify_network_picker(transcript, case)
     check_runtime(transcript, case, "s3")
     for folder in ("config", "state"):
         for path in (case / folder).rglob("*"):

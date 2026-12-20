@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Real batch rename and undo acceptance with independent raw-byte disk oracle."""
+from fixture_checks import verify_network_picker
 from fixture_checks import fixture_check
 import argparse
 from fixture_checks import expect_equal
@@ -202,6 +203,8 @@ try:
         marker = b'PASS: SFTP leave' if leaving else b'PASS: SFTP trust and quota'
         assert run.returncode == 0 and marker in transcript, transcript[-900:]
         fixture_check(b'hics-fm-qml:' not in transcript and inventory(home) == before)
+        if not leaving:
+            verify_network_picker(transcript, case)
         from net_metrics import check_leave, check_runtime, within_latency_budget
         profile = env.get("HICS_BENCH_PROFILE")
         if profile in ("lan", "wan"):

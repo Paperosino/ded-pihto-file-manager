@@ -82,3 +82,10 @@ def fixture_check(actual, relation=None, expected=True, *, invariant=None):
     if invariant:
         context = f"{invariant} ({context})"
     raise AssertionError(f"{context}: {detail}")
+
+
+def verify_network_picker(transcript, case):
+    """Require the current process to confirm the exact URI and capture the dialog."""
+    fixture_check(transcript.splitlines().count(b"PASS: exact network picker URI"), "==", 1)
+    with (case / "frame.network.png").open("rb") as frame:
+        fixture_check(frame.read(8), "==", b"\x89PNG\r\n\x1a\n")

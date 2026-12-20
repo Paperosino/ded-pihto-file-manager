@@ -59,6 +59,9 @@ mod qobject {
         #[qinvokable]
         fn forget(self: Pin<&mut StorageModel>, address: QString, user: QString);
         #[qinvokable]
+        #[cxx_name = "pickerStep"]
+        fn picker_step(self: Pin<&mut StorageModel>, start: &QString) -> i32;
+        #[qinvokable]
         #[cxx_name = "pickerUri"]
         fn picker_uri(self: &StorageModel, index: i32) -> QString;
         #[qinvokable]
@@ -121,6 +124,7 @@ enum Task {
     SendCamera(String),
     Login(String, String, zeroize::Zeroizing<String>, bool, bool, String, bool),
     Visit(i32),
+    PickerStep(String),
     Transfer(String, i32, String, String),
     Forget(String, String),
 }
@@ -196,6 +200,23 @@ impl qobject::StorageModel {
     fn agent_available(&self) -> bool {
         std::env::var_os("SSH_AUTH_SOCK").is_some_and(|v| !v.is_empty())
     }
+    // 0 reached, 1 awaiting the next committed list, -1 refused.
+    fn picker_step(self: Pin<&mut Self>, start: &QString) -> i32 {
+        if self.picker_uri(-1).is_empty() {
+            return -1;
+        }
+        let Some(browser) = self.rust().browser.as_ref() else { return -1 };
+        let text = start.to_string();
+        match browser.picker_at(&text) {
+            Ok(true) => 0,
+            Ok(false) => {
+                self.remote_task(Task::PickerStep(text));
+                1
+            },
+            Err(_) => -1,
+        }
+    }
+
     fn picker_uri(&self, index: i32) -> QString {
         let state = self.rust();
         if state.busy
@@ -237,7 +258,9 @@ impl qobject::StorageModel {
             return;
         }
         let Some(runtime) = crate::runtime_handle() else { return };
-        if matches!(task, Task::Transfer(..) | Task::Visit(_)) && self.rust().browser.is_none() {
+        if matches!(task, Task::Transfer(..) | Task::Visit(_) | Task::PickerStep(_))
+            && self.rust().browser.is_none()
+        {
             self.set_failure(QString::from("backendUnavailable"));
             return;
         }
@@ -262,7 +285,7 @@ impl qobject::StorageModel {
             let download=matches!(&task,Task::Transfer(action,..) if matches!(action.as_str(),"download"|"importJpeg"));
             let writing=matches!(&task,Task::Transfer(..)|Task::SendCamera(_));
             let measured=matches!(&task,Task::Transfer(action,..) if matches!(action.as_str(),"download"|"upload"|"replace"));
-            let listing=matches!(&task,Task::Login(..)|Task::Visit(_));
+            let listing=matches!(&task,Task::Login(..)|Task::Visit(_)|Task::PickerStep(_));
             let metric=hics_fm_storage::metrics::Scope::new(
                 match &task{
                     Task::Camera(_)|Task::SendCamera(_)=>"mtp",
@@ -342,6 +365,7 @@ impl qobject::StorageModel {
                         hics_fm_storage::native::forget(&url,&user).await?;
                         Ok(serde_json::json!({"notice":"forgotten"}))
                     }
+                    Task::PickerStep(start)=>browser.as_mut().ok_or(StorageError::Changed)?.picker_step(&start).await,
                     Task::Visit(index)=>browser.as_mut().ok_or(StorageError::Changed)?.select(index).await,
                     Task::Transfer(action,index,source,name)=>{
                         let remote=browser.as_mut().ok_or(StorageError::Changed)?;

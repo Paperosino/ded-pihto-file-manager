@@ -16,15 +16,31 @@ Dialog {
     readonly property bool network: !!remoteModel && !localOnly
     readonly property var listing: network && remoteModel.remote ? JSON.parse(remoteModel.remote) : null
     property var remoteRows: []
+    property string pendingStart: ""
+    property bool startFailed: false
+    property int startSteps: 0
+    function advanceStart() {
+        if (!opened || !network || !pendingStart || remoteModel.busy) return
+        const status = remoteModel.failure || startSteps >= 129 ? -1 : remoteModel.pickerStep(pendingStart)
+        if (status === 1 && remoteModel.busy) {
+            ++startSteps
+            return
+        }
+        startFailed = status !== 0
+        pendingStart = ""
+    }
     readonly property int selectionCount: network ? remoteRows.length : picker.selectedCount
     onRemoteModelChanged: if (visible) reject()
     Connections {
         target: dialog.remoteModel
-        function onBusyChanged() { dialog.remoteRows = [] }
+        function onBusyChanged() {
+            dialog.remoteRows = []
+            if (dialog.pendingStart) Qt.callLater(dialog.advanceStart)
+        }
         function onRemoteChanged() { dialog.remoteRows = [] }
     }
     readonly property bool inArchive: picker.location.startsWith("archive://")
-    readonly property string currentUri: network ? (settled && listing ? remoteModel.pickerUri(-1) : "") : inArchive && !localOnly ? picker.location : picker.canonicalLocation(picker.location)
+    readonly property string currentUri: network ? (settled && !startFailed && listing ? remoteModel.pickerUri(-1) : "") : inArchive && !localOnly ? picker.location : picker.canonicalLocation(picker.location)
     property string category: ""
     property string startDirectory: ""
     property string controlPrefix: "picker"
@@ -36,7 +52,7 @@ Dialog {
     readonly property alias destination: picker
     property bool pathEdited: false
     property string previousFolder: ""
-    readonly property bool settled: network ? !remoteModel.busy && !remoteModel.waiting : !picker.busy && !picker.refreshing && !picker.sorting
+    readonly property bool settled: network ? !pendingStart && !remoteModel.busy && !remoteModel.waiting : !picker.busy && !picker.refreshing && !picker.sorting
     signal picked(var uris, string sources)
     function navigate(path, enterContainer = false) {
         if (destinationInput.inputMethodComposing || destinationPaste.confirmationBlocked) return
@@ -124,6 +140,10 @@ Dialog {
         remoteRows = []
         if (network) {
             previousFolder = ""
+            startSteps = 0
+            startFailed = false
+            pendingStart = startDirectory
+            advanceStart()
             cancelButton.forceActiveFocus()
             return
         }
@@ -134,7 +154,10 @@ Dialog {
         destinationInput.text = picker.location
         cancelButton.forceActiveFocus()
     }
-    onAboutToHide: destinationPaste.invalidateScope()
+    onAboutToHide: {
+        pendingStart = ""
+        destinationPaste.invalidateScope()
+    }
     onClosed: { destinationPaste.invalidateScope(); picker.stopWatching(); if (returnFocusItem) returnFocusItem.forceActiveFocus() }
 
     font.family: Theme.fontFamily
@@ -195,7 +218,7 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spaceS
-            ToolbarButton { objectName: dialog.controlPrefix + "UpButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; enabled: dialog.settled && (dialog.network ? !!dialog.listing?.back : picker.location !== "/"); onClicked: { if (dialog.network) dialog.remoteModel.visit(-1); else { dialog.pathEdited = false; picker.clearSelection(); picker.goUp() } } }
+            ToolbarButton { objectName: dialog.controlPrefix + "UpButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; enabled: dialog.settled && (dialog.network ? !!dialog.currentUri && !!dialog.listing?.back : picker.location !== "/"); onClicked: { if (dialog.network) dialog.remoteModel.visit(-1); else { dialog.pathEdited = false; picker.clearSelection(); picker.goUp() } } }
             Label {
                 objectName: dialog.controlPrefix + "DestinationPath"
                 Layout.fillWidth: true
@@ -233,7 +256,7 @@ Dialog {
             ListView {
                 id: moveFolderList
                 objectName: dialog.controlPrefix + "FolderList"
-                model: dialog.network ? (dialog.listing?.items ?? []) : picker
+                model: dialog.network ? (dialog.currentUri ? dialog.listing.items : []) : picker
                 spacing: 2
                 activeFocusOnTab: true
                 enabled: visible
