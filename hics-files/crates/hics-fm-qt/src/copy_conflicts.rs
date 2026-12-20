@@ -8,7 +8,7 @@ impl qobject::CopyJob {
         let token = CancellationToken::new();
         self.as_mut().rust_mut().probe = token.clone();
         self.as_mut().set_conflict_rows(QString::default());
-        let Some(runtime) = crate::RUNTIME.get() else { return };
+        let Some(runtime) = crate::runtime_handle() else { return };
         let sources = sources.to_string();
         let target = target.to_string();
         if sources.is_empty() || target.is_empty() {
@@ -70,7 +70,7 @@ impl qobject::CopyJob {
         let token = CancellationToken::new();
         self.as_mut().rust_mut().detail_probe = token.clone();
         self.as_mut().set_conflict_detail(QString::default());
-        let (Ok(index), Some(runtime)) = (usize::try_from(index), crate::RUNTIME.get()) else {
+        let (Ok(index), Some(runtime)) = (usize::try_from(index), crate::runtime_handle()) else {
             return;
         };
         let qt = self.qt_thread();

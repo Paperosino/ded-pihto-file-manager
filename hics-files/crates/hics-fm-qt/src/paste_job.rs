@@ -117,7 +117,7 @@ impl qobject::PasteJob {
         if *self.busy() || *self.prepared() {
             return;
         }
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.as_mut().set_snapshot(QString::from(&failure(
                 crate::model::message("paste_runtime", &[]).to_string(),
             )));
@@ -170,7 +170,7 @@ impl qobject::PasteJob {
         let Some(target) = self.rust().target.clone() else {
             return;
         };
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             return;
         };
         let serial = self.rust().serial;

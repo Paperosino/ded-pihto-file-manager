@@ -22,7 +22,7 @@ impl qobject::DetailColumns {
         if !owner && !link {
             return;
         }
-        let Some(runtime) = crate::RUNTIME.get() else { return };
+        let Some(runtime) = crate::runtime_handle() else { return };
         let token = CancellationToken::new();
         self.as_mut().rust_mut().cancellation = token.clone();
         let qt = self.qt_thread();

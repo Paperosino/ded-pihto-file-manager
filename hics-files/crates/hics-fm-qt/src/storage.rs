@@ -215,7 +215,7 @@ impl qobject::StorageModel {
         if self.rust().busy || self.rust().waiting {
             return;
         }
-        let Some(runtime) = crate::RUNTIME.get() else { return };
+        let Some(runtime) = crate::runtime_handle() else { return };
         if matches!(task, Task::Transfer(..) | Task::Visit(_)) && self.rust().browser.is_none() {
             self.set_failure(QString::from("backendUnavailable"));
             return;
@@ -230,7 +230,7 @@ impl qobject::StorageModel {
         self.as_mut().set_notice(QString::default());
         let qt = self.qt_thread();
         self.set_busy(true);
-        runtime.spawn(async move {
+        runtime.clone().spawn(async move {
             // Keep the immutable row index with its browser. Never copy a login
             // task, replay a deletion or repeat an uncertain publication.
             let retry=match &task{
@@ -544,7 +544,7 @@ impl qobject::StorageModel {
         if self.rust().busy || self.rust().waiting {
             return;
         }
-        let Some(runtime) = crate::RUNTIME.get() else { return };
+        let Some(runtime) = crate::runtime_handle() else { return };
         self.as_mut().set_nfs_plan(QString::default());
         self.as_mut().set_notice(QString::default());
         let action = action.to_string();

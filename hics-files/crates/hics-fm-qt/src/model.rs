@@ -1454,7 +1454,7 @@ impl qobject::FolderModel {
             self.as_mut().set_volume_free_bytes(QString::default());
             return;
         };
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.as_mut().set_volume_free_bytes(QString::default());
             return;
         };

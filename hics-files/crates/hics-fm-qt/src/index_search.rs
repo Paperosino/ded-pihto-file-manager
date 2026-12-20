@@ -53,12 +53,12 @@ impl Drop for SearchModelRust {
 impl qobject::SearchModel {
     fn recent(mut self: Pin<&mut Self>) {
         self.as_mut().cancel();
-        let Some(runtime) = crate::RUNTIME.get() else { return };
+        let Some(runtime) = crate::runtime_handle() else { return };
         let token = CancellationToken::new();
         self.as_mut().rust_mut().token = token.clone();
         let qt = self.qt_thread();
         self.set_busy(true);
-        runtime.spawn(async move {
+        runtime.clone().spawn(async move {
             let permit = tokio::select! {
                 _=token.cancelled()=>return,
                 Ok(permit)=WORK.acquire()=>permit,
@@ -94,12 +94,12 @@ impl qobject::SearchModel {
         if self.rust().busy {
             return;
         }
-        let Some(runtime) = crate::RUNTIME.get() else { return };
+        let Some(runtime) = crate::runtime_handle() else { return };
         let token = self.rust().token.clone();
         let qt = self.qt_thread();
         let address = uri.to_string();
         self.set_busy(true);
-        runtime.spawn(async move{
+        runtime.clone().spawn(async move{
             // A stalled mount must not consume unbounded worker slots or delay
             // the search index. A running stat retains its permit until it exits.
             static SLOTS:tokio::sync::Semaphore=tokio::sync::Semaphore::const_new(2);
@@ -134,7 +134,7 @@ impl qobject::SearchModel {
             return;
         }
         self.as_mut().cancel();
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             return;
         };
         let token = CancellationToken::new();
@@ -178,7 +178,7 @@ impl qobject::SearchModel {
         if request.as_ref().is_some_and(|(_, q, _)| q.trim().is_empty()) {
             return;
         }
-        let Some(runtime) = crate::RUNTIME.get() else { return };
+        let Some(runtime) = crate::runtime_handle() else { return };
         let token = CancellationToken::new();
         self.as_mut().rust_mut().token = token.clone();
         let qt = self.qt_thread();

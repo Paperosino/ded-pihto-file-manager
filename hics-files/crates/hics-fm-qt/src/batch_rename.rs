@@ -173,7 +173,7 @@ impl qobject::BatchRenameModel {
                 return;
             },
         };
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             return;
         };
         let revision = self.rust().revision;
@@ -237,7 +237,7 @@ impl qobject::BatchRenameModel {
                 return;
             },
         };
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             return;
         };
         let revision = self.rust().revision;
@@ -290,7 +290,7 @@ impl qobject::BatchRenameModel {
     fn restore_undo(mut self: Pin<&mut Self>) {
         let lookup = self.rust().lookup.wrapping_add(1);
         self.as_mut().rust_mut().lookup = lookup;
-        let Some(runtime) = crate::RUNTIME.get() else { return };
+        let Some(runtime) = crate::runtime_handle() else { return };
         let qt = self.qt_thread();
         let revision = self.rust().revision;
         runtime.spawn(async move {
@@ -352,7 +352,7 @@ impl qobject::BatchRenameModel {
         self.as_mut().run(false, true);
     }
     fn run(mut self: Pin<&mut Self>, undo: bool, redo: bool) {
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             return;
         };
         let entries = self.rust().entries.clone();

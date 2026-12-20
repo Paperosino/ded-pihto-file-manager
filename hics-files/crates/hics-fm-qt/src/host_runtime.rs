@@ -1,0 +1,104 @@
+//! Runtime ownership stays with the host. Qt owns only a scoped GUI-thread binding.
+use std::{cell::RefCell, sync::OnceLock, thread};
+use tokio::runtime::{Handle, Runtime};
+
+static GUI_THREAD: OnceLock<thread::ThreadId> = OnceLock::new();
+thread_local! {
+    static ACTIVE: RefCell<Option<Handle>> = const { RefCell::new(None) };
+}
+
+/// Bind the host runtime for the synchronous lifetime of a Qt session.
+///
+/// Returns None without invoking the callback on a different thread or nested
+/// registration. The first caller fixes the process's Qt thread. Only this
+/// thread may bind another runtime after the prior callback returns. Destroy
+/// QML objects and drain operations before returning from the callback.
+pub fn with_runtime<T>(runtime: &Runtime, session: impl FnOnce(&Runtime) -> T) -> Option<T> {
+    let _binding = install_runtime(runtime.handle())?;
+    Some(session(runtime))
+}
+
+struct Binding;
+
+fn install_runtime(handle: &Handle) -> Option<Binding> {
+    let current = thread::current().id();
+    if GUI_THREAD.get_or_init(|| current) != &current {
+        return None;
+    }
+    ACTIVE.with_borrow_mut(|active| {
+        if active.is_some() {
+            return None;
+        }
+        *active = Some(handle.clone());
+        Some(Binding)
+    })
+}
+
+impl Drop for Binding {
+    fn drop(&mut self) {
+        ACTIVE.set(None);
+    }
+}
+
+pub(crate) fn runtime_handle() -> Option<Handle> {
+    ACTIVE.with_borrow(Clone::clone)
+}
+
+/// Called at the entry of every queued CXX-Qt callback, including release builds.
+pub(crate) fn require_gui_thread() {
+    assert_eq!(
+        GUI_THREAD.get(),
+        Some(&thread::current().id()),
+        "UI callback outside application thread"
+    );
+    assert!(ACTIVE.with_borrow(Option::is_some), "UI callback outside host session");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{error::Error, sync::mpsc::TryRecvError};
+    use tokio::runtime::Builder;
+
+    // Keep the process-wide Qt thread invariant in a single test. Two idle
+    // current-thread schedulers make queue ownership observable without sleeps.
+    #[test]
+    fn host_controls_dispatch_and_rebinding() -> Result<(), Box<dyn Error>> {
+        let first = Builder::new_current_thread().build()?;
+        let second = Builder::new_current_thread().build()?;
+        let (tx, rx) = std::sync::mpsc::channel();
+        let ambient = second.enter();
+        assert!(runtime_handle().is_none(), "ambient runtime leaked before binding");
+        let task = with_runtime(&first, |host| {
+            require_gui_thread();
+            assert!(std::ptr::eq(host, &first), "wrong host runtime");
+            assert_eq!(with_runtime(&second, |_| 1), None, "nested registration was accepted");
+            thread::scope(|scope| {
+                scope.spawn(|| {
+                    assert!(runtime_handle().is_none(), "worker inherited the GUI binding");
+                    assert_eq!(with_runtime(&second, |_| 1), None, "worker took the Qt thread");
+                });
+            });
+            runtime_handle().map(|handle| handle.spawn(async move { tx.send(42) }))
+        })
+        .flatten()
+        .ok_or("missing host task")?;
+        assert!(runtime_handle().is_none(), "handle remained available after the callback");
+        drop(ambient);
+        second.block_on(tokio::task::yield_now());
+        assert_eq!(rx.try_recv(), Err(TryRecvError::Empty), "wrong scheduler ran the task");
+        first.block_on(task)??;
+        assert_eq!(rx.try_recv()?, 42, "host task did not run");
+        drop(first);
+
+        let failure = with_runtime(&second, |_| Err::<(), _>("startup"));
+        assert_eq!(failure, Some(Err("startup")), "startup failure was swallowed");
+        assert!(runtime_handle().is_none(), "early return leaked the binding");
+        let rebound =
+            with_runtime(&second, |_| runtime_handle().map(|handle| handle.spawn(async { 17 })))
+                .flatten()
+                .ok_or("second host could not bind")?;
+        assert_eq!(second.block_on(rebound)?, 17, "second host received stale work");
+        Ok(())
+    }
+}

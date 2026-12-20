@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
 
 pub(super) fn start(mut model: Pin<&mut qobject::StorageModel>) {
-    let Some(runtime) = crate::RUNTIME.get() else { return };
+    let Some(runtime) = crate::runtime_handle() else { return };
     model.rust().registry.cancel();
     let cx = OpContext::new(DirGeneration(1));
     let token = cx.cancellation.clone();

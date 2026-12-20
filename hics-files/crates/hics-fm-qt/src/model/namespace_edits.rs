@@ -181,7 +181,7 @@ impl qobject::FolderModel {
                 return;
             },
         };
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.set_creation_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };

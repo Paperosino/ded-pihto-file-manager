@@ -187,7 +187,7 @@ impl qobject::PropertiesModel {
         {
             return;
         }
-        let (Some(uri), Some(runtime)) = (self.rust().uri.clone(), crate::RUNTIME.get()) else {
+        let (Some(uri), Some(runtime)) = (self.rust().uri.clone(), crate::runtime_handle()) else {
             return;
         };
         let mut context = OpContext::new(DirGeneration(self.rust().generation));
@@ -229,7 +229,7 @@ impl qobject::PropertiesModel {
         let Some((parent, entry)) = self.rust().sniff_target.clone() else {
             return;
         };
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.as_mut().set_type_detection_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };
@@ -345,7 +345,7 @@ impl qobject::PropertiesModel {
         if let Ok(name) = hics_fm_core::EntryName::new(bytes.to_vec()) {
             self.as_mut().set_display_name(QString::from(name.display_one_line().as_ref()));
         }
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.set_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };
@@ -656,7 +656,7 @@ impl qobject::PropertiesModel {
         };
         let Some(uri) = self.rust().uri.clone() else { return };
         let Some(expected) = self.rust().inspected_identity else { return };
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.as_mut().set_acl_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };
@@ -746,7 +746,7 @@ impl qobject::PropertiesModel {
             self.as_mut().set_mode_error(QString::default());
             return;
         }
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.as_mut().set_mode_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };

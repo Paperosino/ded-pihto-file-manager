@@ -107,7 +107,7 @@ impl qobject::FileActivation {
             self.set_preparation_error(crate::model::message("action_open", &[&error.to_string()]));
             return;
         }
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.set_preparation_error(crate::model::message("job_runtime", &[]));
             return;
         };

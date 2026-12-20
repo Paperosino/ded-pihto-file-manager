@@ -816,7 +816,7 @@ static SAVED: tokio::sync::Mutex<u64> = tokio::sync::Mutex::const_new(0);
 /// Queue an atomic write of the store.
 /// REQ-VIEW-006: debounce two seconds, with disk I/O on the blocking pool.
 pub fn request_save() {
-    let Some(runtime) = crate::RUNTIME.get() else { return };
+    let Some(runtime) = crate::runtime_handle() else { return };
     let generation = PENDING.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
     runtime.spawn(async move {
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;

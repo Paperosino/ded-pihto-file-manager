@@ -44,7 +44,7 @@ impl qobject::FolderModel {
         }
     }
     pub(super) fn launch_type_ahead(mut self: Pin<&mut Self>, request: TypeAheadRequest) {
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.set_type_ahead_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };

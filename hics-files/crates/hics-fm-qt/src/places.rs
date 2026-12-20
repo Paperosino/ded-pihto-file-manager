@@ -224,7 +224,7 @@ impl qobject::PlacesModel {
         }
         let token = CancellationToken::new();
         self.as_mut().rust_mut().cancellation = Some(token.clone());
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.as_mut().set_error(QString::from("runtime"));
             return;
         };
@@ -272,7 +272,7 @@ impl qobject::PlacesModel {
         if *self.busy() {
             return;
         }
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.as_mut().set_error(QString::from("runtime"));
             return;
         };

@@ -99,7 +99,7 @@ impl qobject::RecoveryModel {
         if *self.busy() {
             return;
         }
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             return;
         };
         self.as_mut().set_error(QString::default());

@@ -1,0 +1,7 @@
+# Additional, library-only pass. The normal workspace Clippy run uses the root policy.
+disallowed-methods = [
+  { path = "tokio::runtime::Runtime::new", reason = "REQ-API-010: the host owns the runtime" },
+  { path = "tokio::runtime::Builder::new_current_thread", reason = "REQ-API-010: the host owns the runtime" },
+  { path = "tokio::runtime::Builder::new_multi_thread", reason = "REQ-API-010: the host owns the runtime" },
+  { path = "tokio::runtime::Builder::build", reason = "REQ-API-010: the host owns the runtime" },
+]

@@ -235,7 +235,7 @@ impl qobject::PreferencesModel {
         self.as_mut().start_presets(Some((name.to_string(), None)));
     }
     fn start_presets(mut self: Pin<&mut Self>, change: Option<(String, Option<String>)>) {
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             return;
         };
         self.as_mut().rust_mut().busy = true;
@@ -334,7 +334,7 @@ impl qobject::PreferencesModel {
     }
 
     fn start(mut self: Pin<&mut Self>, requested: Option<Change>) {
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.as_mut()
                 .finish(Err(Failure::new("runtime", "runtime unavailable")), requested.is_none());
             return;

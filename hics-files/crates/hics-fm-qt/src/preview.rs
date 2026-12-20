@@ -120,7 +120,7 @@ impl qobject::PreviewModel {
             self.set_error_code(QString::from("generation_exhausted"));
             return;
         };
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.set_error_code(QString::from("runtime_unavailable"));
             return;
         };

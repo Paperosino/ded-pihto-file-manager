@@ -85,7 +85,7 @@ impl qobject::FolderModel {
 
     pub fn restore_directory(mut self: Pin<&mut Self>, location: &QString) {
         let (Ok(original), Some(runtime)) =
-            (canonical_location_uri(&location.to_string()), crate::RUNTIME.get())
+            (canonical_location_uri(&location.to_string()), crate::runtime_handle())
         else {
             self.open_directory(location);
             return;
@@ -257,7 +257,7 @@ impl qobject::FolderModel {
         if !uri.local_bytes().starts_with(b"/") {
             return;
         }
-        let Some(runtime) = crate::RUNTIME.get() else { return };
+        let Some(runtime) = crate::runtime_handle() else { return };
         let Some(serial) = self.rust().drop_mime_serial.checked_add(1) else { return };
         self.as_mut().rust_mut().drop_mime_serial = serial;
         self.as_mut().set_drop_mime(QString::default());

@@ -160,7 +160,7 @@ impl qobject::CopyJob {
             return;
         }
         let Some(op) = self.rust().undo_op else { return };
-        let Some(runtime) = crate::RUNTIME.get() else { return };
+        let Some(runtime) = crate::runtime_handle() else { return };
         self.as_mut().set_busy(true);
         self.as_mut().set_can_undo(false);
         let qt = self.qt_thread();
@@ -203,7 +203,7 @@ impl qobject::CopyJob {
         if *self.has_report() || *self.busy() || *self.saving_report() || *self.restoring_report() {
             return;
         }
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             return;
         };
         let serial = self.rust().serial;
@@ -271,7 +271,7 @@ impl qobject::CopyJob {
         let Some(report) = self.rust().last_report.clone() else {
             return;
         };
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             return;
         };
         let serial = self.rust().report_serial;
@@ -358,7 +358,7 @@ impl qobject::CopyJob {
         let Some(pages) = self.rust().report_pages.clone() else {
             return;
         };
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             return;
         };
         let report_serial = self.rust().report_serial;
@@ -457,7 +457,7 @@ impl qobject::CopyJob {
         if *self.busy() {
             return;
         }
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.as_mut().set_snapshot(QString::from(
                 &Report::failure(crate::model::message("job_runtime", &[]).to_string())
                     .encode(true),

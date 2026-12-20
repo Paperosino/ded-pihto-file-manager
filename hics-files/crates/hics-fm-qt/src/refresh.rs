@@ -141,7 +141,7 @@ impl qobject::FolderModel {
         {
             return;
         }
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             return;
         };
         if !self.as_mut().admit_refresh() {

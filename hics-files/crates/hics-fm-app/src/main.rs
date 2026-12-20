@@ -115,8 +115,17 @@ fn run() -> Result<(), Box<dyn Error>> {
         .max_blocking_threads(cpus.clamp(2, 8))
         .enable_all()
         .build()?;
-    hics_fm_qt::install_runtime(runtime.handle().clone())
-        .map_err(|_| "runtime already initialized")?;
+    let mut remaining = std::time::Duration::from_secs(2);
+    let result = hics_fm_qt::with_runtime(&runtime, |host| run_session(host, &mut remaining));
+    // The Qt binding is already gone, including on an early GUI error.
+    runtime.shutdown_timeout(remaining);
+    result.ok_or("Qt session already active or called from another thread")?
+}
+
+fn run_session(
+    runtime: &tokio::runtime::Runtime,
+    remaining: &mut std::time::Duration,
+) -> Result<(), Box<dyn Error>> {
     // Startup may await disk before any GUI object exists; workers own the actual IO.
     if runtime.block_on(hics_fm_qt::initialize_view_state()).is_err() {
         eprintln!(
@@ -134,9 +143,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         },
     };
     // GUI construction and early smoke errors must also drain the runtime.
-    let gui = run_gui(&runtime);
+    let gui = run_gui(runtime);
     let started = std::time::Instant::now();
-    let budget = std::time::Duration::from_secs(2);
+    let budget = *remaining;
     let watch_stopped = match places_watch {
         Some(watch) => runtime
             .block_on(async {
@@ -151,7 +160,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     // Namespace jobs retain priority over preference persistence within the exit budget.
     let views_saved =
         runtime.block_on(hics_fm_qt::flush_view_state(budget.saturating_sub(started.elapsed())));
-    runtime.shutdown_timeout(budget.saturating_sub(started.elapsed()));
+    *remaining = budget.saturating_sub(started.elapsed());
     let status = gui?;
     if status != 0 {
         return Err(format!("GUI exited with status {status}").into());

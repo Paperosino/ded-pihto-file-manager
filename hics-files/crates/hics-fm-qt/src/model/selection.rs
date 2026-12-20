@@ -29,7 +29,7 @@ impl qobject::FolderModel {
             return;
         };
         let requested = path.clone();
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.tree_set_children(&requested, &QString::from("[]"), true);
             return;
         };
@@ -326,7 +326,7 @@ impl qobject::FolderModel {
 
     pub fn select_pattern(mut self: Pin<&mut Self>, pattern: &QString, action: i32, tree: bool) {
         self.as_mut().cancel_pattern();
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.pattern_finished(2);
             return;
         };

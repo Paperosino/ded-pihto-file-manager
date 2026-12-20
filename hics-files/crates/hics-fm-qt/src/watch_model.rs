@@ -51,7 +51,7 @@ impl qobject::FolderModel {
         let token = self.rust().watch_cancellation.clone();
         let serial = self.rust().watch_serial;
         let qt = self.qt_thread();
-        let Some(runtime) = crate::RUNTIME.get() else { return false };
+        let Some(runtime) = crate::runtime_handle() else { return false };
         runtime.spawn(async move {
             tokio::select! {
                 biased;
@@ -111,7 +111,7 @@ impl qobject::FolderModel {
 
             return;
         };
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             return;
         };
         let context = OpContext::new(DirGeneration(self.rust().generation));

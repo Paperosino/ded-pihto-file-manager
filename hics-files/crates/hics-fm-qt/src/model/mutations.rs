@@ -75,7 +75,7 @@ impl qobject::FolderModel {
         let intent = TreeDeleteSelectionIntent::capture(self.as_ref().get_ref(), tree);
         let target_uris = sources.iter().map(|(uri, _, _)| uri.to_string()).collect();
         let candidates = intent.candidates(&target_uris);
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.as_mut().set_trash_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };
@@ -259,7 +259,7 @@ impl qobject::FolderModel {
                 return;
             },
         };
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.as_mut().set_trash_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };
@@ -484,7 +484,7 @@ impl qobject::FolderModel {
             };
             targets.push((source.uri, target, expected));
         }
-        let Some(runtime) = crate::RUNTIME.get() else {
+        let Some(runtime) = crate::runtime_handle() else {
             self.as_mut().set_trash_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
             return;
         };
