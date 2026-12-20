@@ -49,14 +49,51 @@ fn run() -> Result<(), Box<dyn Error>> {
         if args.next().is_some() {
             return Err("usage: hics-fm-app --diagnose".into());
         }
-        // REQ-SEC-084: fixed allowlist only. No environment secrets, no user
-        // paths outside $HOME (the home path itself is rendered as ~) and no
-        // file contents. Keep this report deliberately independent of the
-        // user's configuration and mounted locations.
+        // REQ-SEC-084: fixed allowlist only. Kernel release and filesystem
+        // type names are system metadata; mount entries are reduced to counts
+        // and the home location to ~. No environment secrets, no paths outside
+        // $HOME and no user file contents enter the report.
+        let kernel = std::fs::read_to_string("/proc/sys/kernel/osrelease")
+            .map(|v| v.trim().to_owned())
+            .unwrap_or_else(|_| "unavailable".to_owned());
+        let mut filesystems: Vec<String> = std::fs::read_to_string("/proc/filesystems")
+            .map(|v| {
+                v.lines()
+                    .filter_map(|line| line.split_whitespace().last().map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        filesystems.sort();
+        filesystems.dedup();
+        let mount_count =
+            std::fs::read_to_string("/proc/self/mountinfo").map(|v| v.lines().count()).unwrap_or(0);
+        let mut gpus: Vec<String> = std::fs::read_dir("/sys/class/drm")
+            .map(|entries| {
+                entries
+                    .filter_map(Result::ok)
+                    .filter_map(|entry| {
+                        let name = entry.file_name().to_string_lossy().into_owned();
+                        if !name.starts_with("card") || name.contains('-') {
+                            return None;
+                        }
+                        let vendor =
+                            std::fs::read_to_string(entry.path().join("device/vendor")).ok()?;
+                        let device =
+                            std::fs::read_to_string(entry.path().join("device/device")).ok()?;
+                        Some(format!("{} {}:{}", name, vendor.trim(), device.trim()))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        gpus.sort();
         writeln!(
             io::stdout().lock(),
-            "HICS Files diagnostic\nversion: {}\nkernel: Linux >= 6.18\nhome: ~\nbackends: local, archive, gvfs, storage\nsecrets: excluded\npaths: home-relative only\nfile contents: excluded",
-            env!("CARGO_PKG_VERSION")
+            "HICS Files diagnostic\nversion: {}\nkernel: {}\nhome: ~\nfilesystems: {}\nmounts: {}\nqt: Qt 6 runtime (cxx-qt-lib)\ngpu: {}\nbackends: local, archive, gvfs, storage\nperformance counters: unavailable in this build\nsecrets: excluded\npaths: home-relative only\nfile contents: excluded",
+            env!("CARGO_PKG_VERSION"),
+            kernel,
+            if filesystems.is_empty() { "unavailable".to_owned() } else { filesystems.join(", ") },
+            mount_count,
+            if gpus.is_empty() { "none".to_owned() } else { gpus.join(", ") }
         )?;
         return Ok(());
     }
