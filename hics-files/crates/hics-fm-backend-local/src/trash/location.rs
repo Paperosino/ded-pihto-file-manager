@@ -172,6 +172,26 @@ fn mode_of(path: &Path) -> Result<u32, VfsError> {
     Ok(fs::symlink_metadata(path).map_err(|error| io_error(error, path))?.mode())
 }
 
+/// Open a directory relative to `path` without following a final symlink.
+fn open_private_dir(path: &Path) -> Result<File, VfsError> {
+    OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(path)
+        .map_err(|error| io_error(error, path))
+}
+
+fn private_dir_meta(dir: &File, path: &Path) -> Result<std::fs::Metadata, VfsError> {
+    let meta = dir.metadata().map_err(|error| io_error(error, path))?;
+    if !meta.is_dir() || meta.uid() != current_uid() {
+        return Err(invalid(format!(
+            "trash directory is not owned by the current user: {}",
+            path.display()
+        )));
+    }
+    Ok(meta)
+}
+
 /// Tighten `path` to owner-only permissions when other users can reach it.
 fn make_private(path: &Path) -> Result<(), VfsError> {
     if mode_of(path)? & 0o077 != 0 {
@@ -181,13 +201,63 @@ fn make_private(path: &Path) -> Result<(), VfsError> {
     Ok(())
 }
 
+/// Tighten an already-opened directory to owner-only permissions via its descriptor.
+fn make_private_fd(dir: &File, path: &Path) -> Result<(), VfsError> {
+    let meta = private_dir_meta(dir, path)?;
+    if meta.mode() & 0o077 != 0 {
+        dir.set_permissions(fs::Permissions::from_mode(0o700))
+            .map_err(|error| io_error(error, path))?;
+        let repaired = private_dir_meta(dir, path)?;
+        if repaired.mode() & 0o077 != 0 {
+            return Err(invalid(format!(
+                "cannot make trash directory private: {}",
+                path.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn open_child_dir(parent: &File, name: &str, path: &Path) -> Result<File, VfsError> {
+    let cname = CString::new(name).map_err(|_| invalid("invalid trash directory name"))?;
+    let flags = rustix::fs::OFlags::RDONLY
+        | rustix::fs::OFlags::DIRECTORY
+        | rustix::fs::OFlags::NOFOLLOW
+        | rustix::fs::OFlags::CLOEXEC;
+    match rustix::fs::openat(parent, cname.as_c_str(), flags, rustix::fs::Mode::empty()) {
+        Ok(file) => Ok(file.into()),
+        Err(rustix::io::Errno::NOENT) => {
+            match rustix::fs::mkdirat(
+                parent,
+                cname.as_c_str(),
+                rustix::fs::Mode::from_bits_retain(0o700),
+            ) {
+                Ok(()) | Err(rustix::io::Errno::EXIST) => {},
+                Err(error) => return Err(io_error(std::io::Error::from(error), path)),
+            }
+            rustix::fs::openat(parent, cname.as_c_str(), flags, rustix::fs::Mode::empty())
+                .map(Into::into)
+                .map_err(|error| io_error(std::io::Error::from(error), path))
+        },
+        Err(error) => Err(io_error(std::io::Error::from(error), path)),
+    }
+}
+
+fn ensure_layout_fd(root: &File, root_path: &Path) -> Result<(), VfsError> {
+    for child in ["files", "info"] {
+        let dir_path = root_path.join(child);
+        let dir = open_child_dir(root, child, &dir_path)?;
+        private_dir_meta(&dir, &dir_path)?;
+        make_private_fd(&dir, &dir_path)?;
+    }
+    Ok(())
+}
+
 /// Create `files/` and `info/` for a trash root that already exists.
 ///
-/// Spec: “A trash directory contains two subdirectories, named info and files”
-/// (<https://specifications.freedesktop.org/trash/1.0/#contents-of-a-trash-directory>).
-///
-/// Neither subdirectory may be a symlink: following one would chmod a foreign directory
-/// to `0700` and later rename objects into it.
+/// Each child is created with mkdirat and opened relative to the verified root
+/// descriptor with O_NOFOLLOW; an existing symlink or foreign directory is never
+/// followed or chmodded by path.
 pub fn ensure_layout(root: &Path) -> Result<(), VfsError> {
     for child in ["files", "info"] {
         let dir = root.join(child);
@@ -214,23 +284,15 @@ pub fn ensure_layout(root: &Path) -> Result<(), VfsError> {
 
 /// Create a private trash root (`files/` + `info/` inside it) or tighten an existing one.
 ///
-/// Spec: “When trashing a file, if this directory does not exist for the current user,
-/// the implementation MUST immediately create it, without any warnings or delays for the
-/// user” — for both `$topdir/.Trash/$uid` and `$topdir/.Trash-$uid`.
+/// The directory is opened with O_NOFOLLOW after creation and its type/owner are
+/// checked on the descriptor; the layout is then built relative to that descriptor.
+/// A raced symlink or foreign directory makes creation fail instead of being adopted.
 pub fn create_private_directory(path: &Path) -> Result<(), VfsError> {
-    match fs::symlink_metadata(path) {
-        Ok(meta) if meta.file_type().is_symlink() => {
-            return Err(invalid(format!(
-                "refusing a symbolic link as a trash root: {}",
-                path.display()
-            )));
-        },
-        Ok(meta) if meta.is_dir() => {},
-        Ok(_) => return Err(invalid(format!("trash root is not a directory: {}", path.display()))),
-        Err(_) => fs::create_dir_all(path).map_err(|error| io_error(error, path))?,
-    }
-    make_private(path)?;
-    ensure_layout(path)
+    fs::create_dir_all(path).map_err(|error| io_error(error, path))?;
+    let dir = open_private_dir(path)?;
+    private_dir_meta(&dir, path)?;
+    make_private_fd(&dir, path)?;
+    ensure_layout_fd(&dir, path)
 }
 
 /// Ownership and type checks, factored out so they can be tested without root.
