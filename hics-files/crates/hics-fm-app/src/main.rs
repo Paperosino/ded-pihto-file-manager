@@ -67,6 +67,15 @@ fn run() -> Result<(), Box<dyn Error>> {
         filesystems.dedup();
         let mount_count =
             std::fs::read_to_string("/proc/self/mountinfo").map(|v| v.lines().count()).unwrap_or(0);
+        let rss_pages = std::fs::read_to_string("/proc/self/statm")
+            .ok()
+            .and_then(|v| v.split_whitespace().nth(1).map(str::to_owned))
+            .unwrap_or_else(|| "unavailable".to_owned());
+        let backends = if cfg!(feature = "gvfs") {
+            "local, archive, storage, gvfs"
+        } else {
+            "local, archive, storage"
+        };
         let mut gpus: Vec<String> = std::fs::read_dir("/sys/class/drm")
             .map(|entries| {
                 entries
@@ -88,12 +97,15 @@ fn run() -> Result<(), Box<dyn Error>> {
         gpus.sort();
         writeln!(
             io::stdout().lock(),
-            "HICS Files diagnostic\nversion: {}\nkernel: {}\nhome: ~\nfilesystems: {}\nmounts: {}\nqt: Qt 6 runtime (cxx-qt-lib)\ngpu: {}\nbackends: local, archive, gvfs, storage\nperformance counters: unavailable in this build\nsecrets: excluded\npaths: home-relative only\nfile contents: excluded",
+            "HICS Files diagnostic\nversion: {}\nkernel: {}\nhome: ~\nfilesystems: {}\nmounts: {}\nqt: {}\ngpu: {}\nbackends: {}\nperformance counters: rss pages {}\nsecrets: excluded\npaths: home-relative only\nfile contents: excluded",
             env!("CARGO_PKG_VERSION"),
             kernel,
             if filesystems.is_empty() { "unavailable".to_owned() } else { filesystems.join(", ") },
             mount_count,
-            if gpus.is_empty() { "none".to_owned() } else { gpus.join(", ") }
+            env!("HICS_QT_VERSION"),
+            if gpus.is_empty() { "none".to_owned() } else { gpus.join(", ") },
+            backends,
+            rss_pages
         )?;
         return Ok(());
     }
