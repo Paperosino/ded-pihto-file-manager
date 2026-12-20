@@ -39,19 +39,7 @@ fn publish_shared(cache: &ThumbnailCache, class: SizeClass, png: &[u8], meta: &T
 const DISK_BYTES: u64 = 64 * 1024 * 1024;
 const DISK_ENTRIES: usize = 256;
 static ROOTS: LazyLock<Option<(PathBuf, PathBuf)>> = LazyLock::new(|| {
-    // Unit tests inject private roots explicitly; never write the real user cache.
-    if cfg!(test) {
-        return None;
-    }
-    let base = std::env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .map(PathBuf::from)
-                .filter(|home| home.is_absolute())
-                .map(|home| home.join(".cache"))
-        })?;
+    let base = crate::qt_profile::current()?.search.cache_root();
     Some((base.join("thumbnails"), base.join("hics-fm/thumbs")))
 });
 #[derive(Default)]

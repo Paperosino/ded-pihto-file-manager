@@ -19,22 +19,10 @@ pub(crate) async fn start_important_places_watch() -> io::Result<ImportantPlaces
     important_places_watch::start().await
 }
 
-/// Where the file lives, following the XDG base-directory rules.
-///
-/// `$XDG_CONFIG_HOME` wins when it is absolute, as the specification requires; otherwise
-/// `$HOME/.config` is used.
+/// Only an explicit Qt profile enables persistence.
 #[must_use]
 pub fn views_path() -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .map(PathBuf::from)
-                .filter(|path| path.is_absolute())
-                .map(|home| home.join(".config"))
-        })?;
-    Some(base.join("hics-fm/views.json"))
+    Some(crate::qt_profile::current()?.search.config_root().join("hics-fm/views.json"))
 }
 
 /// Legacy UTF-8 path keys migrate without changing the underlying filesystem path.
@@ -1029,12 +1017,10 @@ mod tests {
     }
 
     #[test]
-    fn the_path_follows_the_xdg_rules() {
-        // The test process may have either variable set; whatever it is, the path must
-        // end in hics-fm/views.json when a configuration directory is available.
-        if let Some(path) = views_path() {
-            assert!(path.ends_with("hics-fm/views.json"), "{path:?}");
-        }
+    fn implicit_environment_cannot_enable_view_persistence() {
+        assert_eq!(views_path(), None);
+        assert!(crate::operations::journal_path().is_err(), "unexpected ambient journal");
+        assert_eq!(crate::preferences::config_path(), None);
     }
 }
 

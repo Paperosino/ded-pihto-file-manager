@@ -15,6 +15,7 @@ without a deprecation cycle.
 
 ## Unreleased
 
+- Qt hosts that need persistent views and operations must call with_profile with a QtProfile. See [process binding](docs/implementation/HOST_RUNTIME.md).
 - Pre-release Rust migration: pass an explicit SearchPaths to persistent search, saved queries and Qt workers. See [profile isolation](docs/implementation/SEARCH_PATHS.md).
 - Added the release deprecation checklist and policy documentation.
 - Before the first release, library callers of search, storage and the disk

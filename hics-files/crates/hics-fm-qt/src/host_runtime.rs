@@ -25,19 +25,35 @@ pub fn with_search_profile<T>(
     paths: Option<SearchPaths>,
     session: impl FnOnce(&Runtime) -> T,
 ) -> Option<T> {
-    let _binding = install_runtime(runtime.handle(), paths)?;
+    let _binding = install_runtime(runtime.handle(), paths, None)?;
+    Some(session(runtime))
+}
+
+/// Register the process-wide Qt profile and bind this GUI runtime.
+/// Returns None on a nested/wrong-thread call or if an earlier session chose
+/// different persistence (including a session without a Qt profile).
+pub fn with_profile<T>(
+    runtime: &Runtime,
+    profile: &crate::QtProfile,
+    session: impl FnOnce(&Runtime) -> T,
+) -> Option<T> {
+    let _binding = install_runtime(runtime.handle(), Some(profile.search.clone()), Some(profile))?;
     Some(session(runtime))
 }
 
 struct Binding;
 
-fn install_runtime(handle: &Handle, paths: Option<SearchPaths>) -> Option<Binding> {
+fn install_runtime(
+    handle: &Handle,
+    paths: Option<SearchPaths>,
+    profile: Option<&crate::QtProfile>,
+) -> Option<Binding> {
     let current = thread::current().id();
     if GUI_THREAD.get_or_init(|| current) != &current {
         return None;
     }
     ACTIVE.with_borrow_mut(|active| {
-        if active.is_some() {
+        if active.is_some() || !crate::qt_profile::bind(profile) {
             return None;
         }
         *active = Some((handle.clone(), paths));

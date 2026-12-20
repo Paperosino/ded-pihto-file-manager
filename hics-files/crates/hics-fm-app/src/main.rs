@@ -118,14 +118,13 @@ fn run() -> Result<(), Box<dyn Error>> {
         .enable_all()
         .build()?;
     let mut remaining = std::time::Duration::from_secs(2);
-    let result = hics_fm_qt::with_search_profile(
-        &runtime,
-        Some(hics_fm_qt::SearchPaths::from_environment()?),
-        |host| run_session(host, &mut remaining),
-    );
+    let result =
+        hics_fm_qt::with_profile(&runtime, &hics_fm_qt::QtProfile::from_environment()?, |host| {
+            run_session(host, &mut remaining)
+        });
     // The Qt binding is already gone, including on an early GUI error.
     runtime.shutdown_timeout(remaining);
-    result.ok_or("Qt session already active or called from another thread")?
+    result.ok_or("Qt session active, different profile or wrong thread")?
 }
 
 fn run_session(
@@ -133,6 +132,9 @@ fn run_session(
     remaining: &mut std::time::Duration,
 ) -> Result<(), Box<dyn Error>> {
     // Startup may await disk before any GUI object exists; workers own the actual IO.
+    runtime.block_on(async {
+        tokio::task::spawn_blocking(hics_fm_qt::cleanup_standalone_bridge).await
+    })?;
     if runtime.block_on(hics_fm_qt::initialize_view_state()).is_err() {
         eprintln!(
             "hics-fm: using in-memory view defaults; preference persistence disabled; original file preserved: {}",

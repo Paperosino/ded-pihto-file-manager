@@ -1216,21 +1216,8 @@ fn escaped_attribute(raw: &[u8]) -> String {
 }
 
 fn read_user_fields(uri: &Uri, id: hics_fm_vfs::LocalIdentity) -> Option<serde_json::Value> {
-    use std::{
-        env,
-        ffi::OsStr,
-        os::unix::ffi::OsStrExt,
-        path::{Path, PathBuf},
-    };
-    let cache = env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .or_else(|| {
-            env::var_os("HOME")
-                .map(PathBuf::from)
-                .filter(|p| p.is_absolute())
-                .map(|p| p.join(".cache"))
-        })?;
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
+    let cache = crate::qt_profile::current()?.search.cache_root();
     let path = Path::new(OsStr::from_bytes(uri.local_bytes()));
     let mut own = hics_fm_meta::own::inspect(
         &cache.join("hics-fm"),

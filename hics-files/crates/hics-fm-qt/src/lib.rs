@@ -28,6 +28,7 @@ mod report_store;
 mod row;
 pub use row::byte_order;
 mod host_runtime;
+mod qt_profile;
 pub mod search_text;
 mod storage;
 mod transfer_estimate;
@@ -35,17 +36,19 @@ mod trash_model;
 mod type_ahead;
 mod view_store;
 pub use hics_fm_search::SearchPaths;
+pub use hics_fm_storage::native::bridge::cleanup as cleanup_standalone_bridge;
 use host_runtime::{require_gui_thread, runtime_handle};
-pub use host_runtime::{with_runtime, with_search_profile};
+pub use host_runtime::{with_profile, with_runtime, with_search_profile};
+pub use qt_profile::QtProfile;
 
 /// Load persistent folder preferences on a blocking worker before creating QML.
 pub async fn initialize_view_state() -> std::io::Result<()> {
-    tokio::task::spawn_blocking(|| {
-        hics_fm_backend_local::initialize_watch_budget();
-        hics_fm_storage::native::bridge::cleanup()
-    })
-    .await
-    .map_err(std::io::Error::other)?;
+    if qt_profile::current().is_none() {
+        return Err(std::io::Error::other("persistent views require an explicit Qt profile"));
+    }
+    tokio::task::spawn_blocking(hics_fm_backend_local::initialize_watch_budget)
+        .await
+        .map_err(std::io::Error::other)?;
     view_store::initialize().await
 }
 

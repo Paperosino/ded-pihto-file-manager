@@ -368,16 +368,9 @@ pub(crate) async fn drain(timeout: Duration) -> bool {
 }
 
 pub(crate) fn journal_path() -> Result<PathBuf, JournalError> {
-    let base = std::env::var_os("XDG_STATE_HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .map(PathBuf::from)
-                .filter(|p| p.is_absolute())
-                .map(|p| p.join(".local/state"))
-        })
-        .ok_or(JournalError::Invalid("absolute HOME required for operation state"))?;
+    let base = crate::qt_profile::current()
+        .ok_or(JournalError::Invalid("operation state requires a host profile"))?
+        .state_root();
     Ok(base.join("hics-fm/undo.jsonl"))
 }
 pub(crate) async fn review(
