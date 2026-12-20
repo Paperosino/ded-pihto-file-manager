@@ -9,6 +9,7 @@ rust-version.workspace = true
 license.workspace = true
 build = "build.rs"
 [dependencies]
+hics-fm-api = { path = "../hics-fm-api" }
 hics-fm-backend-gvfs = { path = "../hics-fm-backend-gvfs", optional = true }
 hics-fm-search = { path = "../hics-fm-search" }
 hics-fm-meta = { path = "../hics-fm-meta" }

@@ -939,6 +939,30 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             for old, new in zip(("file2.txt", "file10.txt"), order):
                 (home / old).rename(home / new)
         command = [str(args.binary.resolve()), "--smoke-test"]
+        if environment.get("HICS_FM_TEST_ACTIONS") == "1":
+            plugin = private / "data/hics-fm/plugins"
+            manifest = """[plugin]
+name="Test action"
+id="test.delay"
+author="Fixture"
+version="1.2"
+api_version="1.0"
+abi=1
+permissions=["spawn:dirname"]
+[[action]]
+id="wait"
+title="Check timeout"
+mime=["text/*","application/*"]
+schemes=["file"]
+program="dirname"
+argv=[{literal="60"}]
+"""
+            for key, version in (("slow","1.0"), ("obsolete","99.0")):
+                folder = plugin / key
+                folder.mkdir(parents=True)
+                (folder / "plugin.toml").write_text(manifest.replace('api_version="1.0"', f'api_version="{version}"'))
+            command = ["bwrap", "--die-with-parent", "--bind", "/", "/", "--dev", "/dev", "--ro-bind",
+                       "/usr/bin/sleep", "/usr/bin/dirname", "--", *command]
         readonly_thumbnails = os.environ.get("HICS_FM_TEST_THUMB_READONLY") == "1"
         if readonly_thumbnails:
             if not gallery_probe or thumbnail_gate:
@@ -963,6 +987,11 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         print(f"--- app stderr (rc={result.returncode}) ---\n{result.stderr}")
     if result.returncode:
         raise SystemExit(f"GUI smoke failed ({result.returncode}):\n{result.stderr}")
+    if environment.get("HICS_FM_TEST_ACTIONS") == "1":
+        fixture_check("PASS extensions selection, focus during timeout and recovery", "in", result.stderr)
+        fixture_check("unsupported api_version", "in", result.stderr)
+        fixture_check(Path(str(output) + ".actions.png").read_bytes().startswith(b"\x89PNG"))
+        print("PASS actions Qt focus and deadline")
     if environment.get("HICS_FM_SMOKE_PICKER") == "1":
         history = json.loads((private / "config/hics-fm/views.json").read_text())["paneSession"]["picker_folders"]
         if "PICKER verified" not in result.stderr or dict(history) != {"images": home.as_uri(), "documents": (home / "folder").as_uri()}:

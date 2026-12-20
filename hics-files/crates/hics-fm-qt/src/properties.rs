@@ -17,6 +17,9 @@ mod qobject {
         fn load_details(self: Pin<&mut DetailColumns>, uri: &QString, owner: bool, link: bool);
         #[qobject]
         #[qml_element]
+        #[qproperty(QString, extensions)]
+        #[qproperty(QString, extension_result, cxx_name = "extensionResult")]
+        #[qproperty(bool, extension_busy, cxx_name = "extensionBusy")]
         #[qproperty(QString, display_name, cxx_name = "displayName")]
         #[qproperty(QString, requested_uri, cxx_name = "requestedUri")]
         #[qproperty(QString, name_bytes, cxx_name = "nameBytes")]
@@ -71,6 +74,9 @@ mod qobject {
         #[qproperty(bool, saving)]
         type PropertiesModel = super::PropertiesModelRust;
         #[qinvokable]
+        #[cxx_name = "extensionRequest"]
+        fn extension_request(self: Pin<&mut PropertiesModel>, index: i32);
+        #[qinvokable]
         fn inspect(self: Pin<&mut PropertiesModel>, uri: &QString, name: &QString);
         #[qinvokable]
         fn cancel(self: Pin<&mut PropertiesModel>);
@@ -102,6 +108,7 @@ mod qobject {
 }
 #[path = "detail_columns.rs"]
 mod details;
+mod extensions;
 use crate::model::{codes, message};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
@@ -117,6 +124,12 @@ use tokio_util::sync::CancellationToken;
 
 #[derive(Default)]
 pub struct PropertiesModelRust {
+    extensions: QString,
+    extension_result: QString,
+    extension_busy: bool,
+    extension_token: CancellationToken,
+    extension_host: hics_fm_api::unstable::actions::ActionHost,
+    extension_session: Option<extensions::Session>,
     display_name: QString,
     requested_uri: QString,
     name_bytes: QString,
@@ -276,6 +289,7 @@ impl qobject::PropertiesModel {
     }
 
     pub fn cancel(mut self: Pin<&mut Self>) {
+        self.as_mut().extension_request(-2);
         self.as_mut().set_measuring(false);
         self.rust().cancellation.cancel();
         self.as_mut().set_busy(false);

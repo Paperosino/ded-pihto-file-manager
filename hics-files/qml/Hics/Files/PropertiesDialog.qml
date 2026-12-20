@@ -1010,6 +1010,17 @@ Dialog {
         implicitHeight: Theme.space4XL + Theme.spaceL
 
         ToolbarButton {
+            id: showExtensions
+            objectName: "showExtensions"
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.space2XL
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, Math.max(0, closeButton.x - x - Theme.spaceS))
+            enabled: !metadata.busy && !metadata.error.length
+            text: qsTr("Extensions")
+            onClicked: extensions.open()
+        }
+        ToolbarButton {
             id: closeButton
 
             anchors.right: parent.right
@@ -1032,6 +1043,7 @@ Dialog {
     onAboutToHide: octalPaste.invalidateScope()
     onClosed: {
         octalPaste.invalidateScope();
+        extensions.close();
         aclEditor.close();
         metadata.cancel();
         if (returnFocusItem)
@@ -1050,5 +1062,152 @@ Dialog {
         hostDialog: dialog
         returnFocusItem: editAclButton
         objectName: "aclEditor"
+    }
+    Dialog {
+        id: extensions
+        objectName: "extensionDialog"
+        readonly property string accessibleName: title
+        readonly property var catalog: metadata.extensions.length ? JSON.parse(metadata.extensions) : ({})
+        readonly property string response: metadata.extensionResult
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(640, parent ? parent.width - Theme.space3XL : 640)
+        height: Math.min(600, parent ? parent.height - Theme.space3XL : 600)
+        padding: Theme.spaceL
+        modal: true
+        closePolicy: Popup.CloseOnEscape
+        title: qsTr("Extensions")
+        onOpened: {
+            metadata.extensionRequest(-1)
+            extensionsClose.forceActiveFocus()
+        }
+        onClosed: {
+            metadata.extensionRequest(-2)
+            showExtensions.forceActiveFocus()
+        }
+        background: Rectangle {
+            radius: Theme.radiusDialog
+            color: Theme.surfaceContainerHigh
+            border.color: Theme.outline
+            border.width: 1
+        }
+        header: Label {
+            text: extensions.title
+            padding: Theme.spaceL
+            color: Theme.mOnSurface
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontHeadline
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.spaceM
+            Label {
+                Layout.fillWidth: true
+                Layout.maximumHeight: extensions.availableHeight / 4
+                clip: true
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                maximumLineCount: 3
+                elide: Text.ElideRight
+                color: Theme.mOnSurface
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontNormal
+                text: metadata.extensionBusy ? qsTr("Working…")
+                    : extensions.response === "timeout" ? qsTr("The extension timed out.")
+                    : extensions.response === "error" ? qsTr("Cannot run the extension.")
+                    //: %1 is the output of the selected extension.
+                    : extensions.response.length ? qsTr("Result: %1").arg(JSON.parse(extensions.response).text.trim())
+                    : extensions.catalog.rows?.length ? qsTr("Allow the listed permissions for one run only.")
+                    : qsTr("No matching actions")
+            }
+            ScrollView {
+                id: actionScroll
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                activeFocusOnTab: true
+                contentWidth: availableWidth
+                ColumnLayout {
+                    width: actionScroll.availableWidth
+                    spacing: Theme.spaceM
+                    Repeater {
+                        model: extensions.catalog.rows || []
+                        delegate: Rectangle {
+                            id: actionCard
+                            required property var modelData
+                            required property int index
+                            Layout.fillWidth: true
+                            implicitHeight: actionDetails.implicitHeight + 2 * Theme.spaceL
+                            radius: Theme.radiusLarge
+                            color: Theme.surfaceContainerLow
+                            ColumnLayout {
+                                id: actionDetails
+                                anchors.fill: parent
+                                anchors.margins: Theme.spaceL
+                                spacing: Theme.spaceS
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontLarger
+                                    color: Theme.mOnSurface
+                                    text: actionCard.modelData.source === "builtin" ? qsTr("File name") : actionCard.modelData.title
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontNormal
+                                    color: Theme.mOnSurface
+                                    readonly property var entry: actionCard.modelData
+                                    readonly property string origin: entry.source === "builtin" ? qsTr("Built-in")
+                                        : entry.source === "system" ? qsTr("System") : qsTr("User")
+                                    //: %1 is the list of requested capabilities.
+                                    readonly property string grants: qsTr("Permissions: %1").arg(entry.permissions.join(", "))
+                                    text: [entry.name, entry.version || qsTr("Version unknown"), entry.author || qsTr("Author unknown"), origin].join(" · ")
+                                        + "\n" + entry.plugin + " · API " + entry.api_version
+                                        + "\n" + grants
+                                }
+                                ToolbarButton {
+                                    objectName: "runExtension" + actionCard.index
+                                    Layout.maximumWidth: actionDetails.width
+                                    wrapText: true
+                                    enabled: !metadata.extensionBusy && !actionCard.modelData.disabled
+                                    text: actionCard.modelData.disabled ? qsTr("Disabled after three failures") : qsTr("Allow once and run")
+                                    onClicked: metadata.extensionRequest(actionCard.index)
+                                }
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: extensions.catalog.issues || []
+                        delegate: Label {
+                            required property string modelData
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontNormal
+                            color: Theme.mOnSurface
+                            //: %1 identifies a rejected extension and the cause.
+                            text: qsTr("Unavailable: %1").arg(modelData)
+                        }
+                    }
+                }
+            }
+        }
+        footer: Item {
+            implicitHeight: Theme.space4XL + Theme.spaceL
+            ToolbarButton {
+                id: extensionsClose
+                objectName: "extensionsClose"
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.spaceL
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Close")
+                onClicked: extensions.close()
+            }
+        }
     }
 }

@@ -2306,6 +2306,73 @@
             <translation>Данные с %1 · %2</translation>
         </message>
         <message>
+            <source>Working…</source>
+            <translation>Выполняется…</translation>
+        </message>
+        <message>
+            <source>The extension timed out.</source>
+            <translation>Время ожидания расширения истекло.</translation>
+        </message>
+        <message>
+            <source>Cannot run the extension.</source>
+            <translation>Не удалось запустить расширение.</translation>
+        </message>
+        <message>
+            <source>Result: %1</source>
+            <extracomment>%1 is the output of the selected extension.</extracomment>
+            <translation>Результат: %1</translation>
+        </message>
+        <message>
+            <source>Allow the listed permissions for one run only.</source>
+            <translation>Разрешения действуют только для одного запуска.</translation>
+        </message>
+        <message>
+            <source>No matching actions</source>
+            <translation>Нет подходящих действий</translation>
+        </message>
+        <message>
+            <source>File name</source>
+            <translation>Имя файла</translation>
+        </message>
+        <message>
+            <source>Built-in</source>
+            <translation>Встроенное</translation>
+        </message>
+        <message>
+            <source>System</source>
+            <translation>Системное</translation>
+        </message>
+        <message>
+            <source>User</source>
+            <translation>Пользовательское</translation>
+        </message>
+        <message>
+            <source>Version unknown</source>
+            <translation>Версия неизвестна</translation>
+        </message>
+        <message>
+            <source>Author unknown</source>
+            <translation>Автор неизвестен</translation>
+        </message>
+        <message>
+            <source>Permissions: %1</source>
+            <extracomment>%1 is the list of requested capabilities.</extracomment>
+            <translation>Разрешения: %1</translation>
+        </message>
+        <message>
+            <source>Disabled after three failures</source>
+            <translation>Отключено после трёх ошибок</translation>
+        </message>
+        <message>
+            <source>Allow once and run</source>
+            <translation>Разрешить один запуск</translation>
+        </message>
+        <message>
+            <source>Unavailable: %1</source>
+            <extracomment>%1 identifies a rejected extension and the cause.</extracomment>
+            <translation>Недоступно: %1</translation>
+        </message>
+        <message>
             <source>Show file layout</source>
             <translation>Показать расположение данных</translation>
         </message>
@@ -2564,6 +2631,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>These are the link's own properties, not its target's.</source>
             <translation>Показаны свойства самой ссылки, а не её цели.</translation>
+        </message>
+        <message>
+            <source>Extensions</source>
+            <translation>Расширения</translation>
         </message>
         <message>
             <source>Close</source>

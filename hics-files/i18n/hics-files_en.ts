@@ -2279,6 +2279,73 @@
             <translation>Data at %1 · %2</translation>
         </message>
         <message>
+            <source>Working…</source>
+            <translation>Working…</translation>
+        </message>
+        <message>
+            <source>The extension timed out.</source>
+            <translation>The extension timed out.</translation>
+        </message>
+        <message>
+            <source>Cannot run the extension.</source>
+            <translation>Cannot run the extension.</translation>
+        </message>
+        <message>
+            <source>Result: %1</source>
+            <extracomment>%1 is the output of the selected extension.</extracomment>
+            <translation>Result: %1</translation>
+        </message>
+        <message>
+            <source>Allow the listed permissions for one run only.</source>
+            <translation>Allow the listed permissions for one run only.</translation>
+        </message>
+        <message>
+            <source>No matching actions</source>
+            <translation>No matching actions</translation>
+        </message>
+        <message>
+            <source>File name</source>
+            <translation>File name</translation>
+        </message>
+        <message>
+            <source>Built-in</source>
+            <translation>Built-in</translation>
+        </message>
+        <message>
+            <source>System</source>
+            <translation>System</translation>
+        </message>
+        <message>
+            <source>User</source>
+            <translation>User</translation>
+        </message>
+        <message>
+            <source>Version unknown</source>
+            <translation>Version unknown</translation>
+        </message>
+        <message>
+            <source>Author unknown</source>
+            <translation>Author unknown</translation>
+        </message>
+        <message>
+            <source>Permissions: %1</source>
+            <extracomment>%1 is the list of requested capabilities.</extracomment>
+            <translation>Permissions: %1</translation>
+        </message>
+        <message>
+            <source>Disabled after three failures</source>
+            <translation>Disabled after three failures</translation>
+        </message>
+        <message>
+            <source>Allow once and run</source>
+            <translation>Allow once and run</translation>
+        </message>
+        <message>
+            <source>Unavailable: %1</source>
+            <extracomment>%1 identifies a rejected extension and the cause.</extracomment>
+            <translation>Unavailable: %1</translation>
+        </message>
+        <message>
             <source>Show file layout</source>
             <translation>Show file layout</translation>
         </message>
@@ -2537,6 +2604,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>These are the link's own properties, not its target's.</source>
             <translation>These are the link's own properties, not its target's.</translation>
+        </message>
+        <message>
+            <source>Extensions</source>
+            <translation>Extensions</translation>
         </message>
         <message>
             <source>Close</source>

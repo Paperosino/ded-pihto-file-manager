@@ -1,5 +1,5 @@
 use crate::{Uri, Usage};
-use hics_fm_api::actions::Catalog;
+use hics_fm_api::unstable::actions::Catalog;
 use std::{
     error::Error,
     ffi::OsString,

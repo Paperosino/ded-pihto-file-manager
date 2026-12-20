@@ -217,3 +217,118 @@ async fn child_environment_and_output_limit() -> Test {
     assert!(large.is_err_and(|e| e.kind() == io::ErrorKind::InvalidData), "unbounded output");
     Ok(())
 }
+
+#[tokio::test]
+async fn builtin_and_user_actions_share_registry_and_permissions() -> Test {
+    let mut c = Catalog::default();
+    c.register("builtin", "builtin", Manifest::parse(BUILTIN));
+    c.register("user", "paths", Manifest::parse(GOOD));
+    c.register("user", "shadow", Manifest::parse(BUILTIN));
+    assert_eq!(c.rejected().len(), 1);
+    let uri = Uri::parse("file:///dir/file.txt")?;
+    let rows = c.matching(&uri, "text/plain");
+    assert_eq!(rows.len(), 2);
+    for entry in rows {
+        assert!(
+            c.invoke_once(entry.plugin, entry.action, &uri, "text/plain", &[])
+                .await
+                .is_err_and(|e| e.kind() == io::ErrorKind::PermissionDenied),
+            "implicit privilege for {}",
+            entry.plugin
+        );
+        assert_eq!(
+            c.invoke_once(entry.plugin, entry.action, &uri, "text/plain", entry.permissions)
+                .await?,
+            b"file.txt\n"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn panic_isolation_disables_only_offender_on_third_failure() -> Test {
+    let c = catalog(GOOD);
+    let uri = Uri::parse("file:///a")?;
+    for n in 1..=3 {
+        let error = c
+            .host
+            .guarded("paths", async {
+                tokio::task::yield_now().await;
+                std::panic::resume_unwind(Box::new("isolated test fault"))
+            })
+            .await;
+        assert!(error.is_err(), "panic escaped containment");
+        assert_eq!(c.matching(&uri, "text/plain")[0].disabled, n == 3);
+    }
+    let ran = std::cell::Cell::new(false);
+    let result = c
+        .host
+        .guarded("paths", async {
+            ran.set(true);
+            Ok(vec![])
+        })
+        .await;
+    assert!(result.is_err() && !ran.get(), "disabled extension executed");
+    let other = c.host.guarded("other", async { Ok(vec![7]) }).await?;
+    assert_eq!(other, [7]);
+    let reloaded = c.host.clone();
+    assert!(reloaded.disabled("paths"), "session lost strike count");
+    Ok(())
+}
+
+#[test]
+fn management_rows_expose_host_origin_and_compatibility_errors() -> Test {
+    let mut c = Catalog::default();
+    let text = GOOD.replace("api_version=", "author=\"Writer\"\nversion=\"2.5\"\napi_version=");
+    c.register("user", "known", Manifest::parse(&text));
+    c.register("user", "obsolete", Manifest::parse(&text.replace("1.0", "9.0")));
+    c.register("user", "fake", Manifest::parse(&text.replace("abi=1", "source=\"system\"\nabi=1")));
+    let uri = Uri::parse("file:///a")?;
+    let rows = c.matching(&uri, "text/plain");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        (rows[0].source, rows[0].author, rows[0].version, rows[0].api_version),
+        ("user", "Writer", "2.5", "1.0")
+    );
+    assert_eq!(rows[0].permissions, ["read:path", "spawn:basename"]);
+    assert_eq!(c.rejected().len(), 2);
+    assert!(
+        c.rejected()[0].contains("obsolete: unsupported api_version"),
+        "missing rejection reason"
+    );
+    Ok(())
+}
+
+#[test]
+fn preview_is_explicit_in_changelog_and_rust_surface() {
+    let changes = include_str!("../../../../CHANGELOG.md");
+    assert!(
+        changes
+            .contains("Experimental extension contracts live in `hics_fm_api::unstable::actions`"),
+        "missing experimental release note"
+    );
+    let host = crate::unstable::actions::ActionHost::default();
+    assert!(!host.disabled("new"), "new host unexpectedly disabled");
+}
+
+#[test]
+fn projection_checks_grants_before_reading_selection() -> Test {
+    struct PathOnly;
+    impl crate::unstable::actions::ActionSelection for PathOnly {
+        fn local_path(&self) -> Option<&[u8]> {
+            Some(b"/isolated/name")
+        }
+        fn encoded_uri(&self) -> &str {
+            unreachable!("unexpected URI disclosure")
+        }
+    }
+    let m = Manifest::parse(GOOD)?;
+    let spec = m.action[0].command(&PathOnly, &m.plugin.permissions, &m.plugin.permissions)?;
+    assert_eq!(spec.args.last(), Some(&OsString::from("/isolated/name")), "wrong path projection");
+    let denied = m.action[0].command(&PathOnly, &m.plugin.permissions, &["spawn:basename".into()]);
+    assert!(
+        matches!(denied, Err(e) if e.kind()==io::ErrorKind::PermissionDenied),
+        "missing path grant"
+    );
+    Ok(())
+}

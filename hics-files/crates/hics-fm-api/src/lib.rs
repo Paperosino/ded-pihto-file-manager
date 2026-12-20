@@ -2,7 +2,14 @@
 //! Cancel handles before draining the operation engine and shutting down the host.
 //! Dropping a handle never blocks a UI thread or rolls back a committed write.
 #![forbid(unsafe_code)]
-pub mod actions;
+mod actions;
+/// Experimental contracts. Types and signatures may change between minor versions.
+pub mod unstable {
+    /// Declarative actions are not part of the stable Rust API.
+    pub mod actions {
+        pub use crate::actions::{ActionHost, ActionSelection, Catalog, MenuEntry};
+    }
+}
 
 use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_ops::{Mutation, OperationEngine, OperationError, Receipt};

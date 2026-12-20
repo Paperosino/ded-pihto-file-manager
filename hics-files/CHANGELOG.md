@@ -15,6 +15,10 @@ without a deprecation cycle.
 
 ## Unreleased
 
+- Experimental extension contracts live in `hics_fm_api::unstable::actions`.
+  This preview has no stable Rust API guarantee. In Properties, review each
+  extension and grant its permissions for one run only.
+
 - Local trash now requires install_data_home before first use. See [host-selected storage](docs/implementation/STORAGE_PATHS.md).
 - Network hosts must install StoragePaths before running persistent operations. See [network paths](docs/implementation/STORAGE_PATHS.md).
 - Qt hosts that need persistent views and operations must call with_profile with a QtProfile. See [process binding](docs/implementation/HOST_RUNTIME.md).

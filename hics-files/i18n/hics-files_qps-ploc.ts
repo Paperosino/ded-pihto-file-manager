@@ -2306,6 +2306,73 @@
             <translation>Ĥíĉš Fíĺéš: Đáţá áţ %1 · %2·····</translation>
         </message>
         <message>
+            <source>Working…</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵóŕķíńĝ…··</translation>
+        </message>
+        <message>
+            <source>The extension timed out.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé éẋţéńšíóń ţíméđ óúţ.········</translation>
+        </message>
+        <message>
+            <source>Cannot run the extension.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ŕúń ţĥé éẋţéńšíóń.········</translation>
+        </message>
+        <message>
+            <source>Result: %1</source>
+            <extracomment>%1 is the output of the selected extension.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšúĺţ: %1···</translation>
+        </message>
+        <message>
+            <source>Allow the listed permissions for one run only.</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺóŵ ţĥé ĺíšţéđ ṕéŕmíššíóńš ƒóŕ óńé ŕúń óńĺý.················</translation>
+        </message>
+        <message>
+            <source>No matching actions</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó máţĉĥíńĝ áĉţíóńš······</translation>
+        </message>
+        <message>
+            <source>File name</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ńámé···</translation>
+        </message>
+        <message>
+            <source>Built-in</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓúíĺţ-íń··</translation>
+        </message>
+        <message>
+            <source>System</source>
+            <translation>Ĥíĉš Fíĺéš: Šýšţém··</translation>
+        </message>
+        <message>
+            <source>User</source>
+            <translation>Ĥíĉš Fíĺéš: Úšéŕ·</translation>
+        </message>
+        <message>
+            <source>Version unknown</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽéŕšíóń úńķńóŵń·····</translation>
+        </message>
+        <message>
+            <source>Author unknown</source>
+            <translation>Ĥíĉš Fíĺéš: Áúţĥóŕ úńķńóŵń····</translation>
+        </message>
+        <message>
+            <source>Permissions: %1</source>
+            <extracomment>%1 is the list of requested capabilities.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ṕéŕmíššíóńš: %1·····</translation>
+        </message>
+        <message>
+            <source>Disabled after three failures</source>
+            <translation>Ĥíĉš Fíĺéš: Đíšáƀĺéđ áƒţéŕ ţĥŕéé ƒáíĺúŕéš··········</translation>
+        </message>
+        <message>
+            <source>Allow once and run</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺóŵ óńĉé áńđ ŕúń······</translation>
+        </message>
+        <message>
+            <source>Unavailable: %1</source>
+            <extracomment>%1 identifies a rejected extension and the cause.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Úńáṽáíĺáƀĺé: %1·····</translation>
+        </message>
+        <message>
             <source>Show file layout</source>
             <translation>Ĥíĉš Fíĺéš: Šĥóŵ ƒíĺé ĺáýóúţ·····</translation>
         </message>
@@ -2564,6 +2631,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>These are the link's own properties, not its target's.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥéšé áŕé ţĥé ĺíńķ'š óŵń ṕŕóṕéŕţíéš, ńóţ íţš ţáŕĝéţ'š.··················</translation>
+        </message>
+        <message>
+            <source>Extensions</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţéńšíóńš···</translation>
         </message>
         <message>
             <source>Close</source>

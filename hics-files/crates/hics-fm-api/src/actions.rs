@@ -30,6 +30,12 @@ struct Plugin {
     id: String,
     name: String,
     api_version: String,
+    #[serde(default)]
+    author: String,
+    #[serde(default)]
+    version: String,
+    #[serde(skip)]
+    source: &'static str,
     abi: u32,
     permissions: Vec<String>,
 }
@@ -131,6 +137,16 @@ pub struct MenuEntry<'a> {
     pub action: &'a str,
     /// Plain text menu caption.
     pub title: &'a str,
+    /// Author as declared, empty if unknown.
+    pub author: &'a str,
+    /// Release version as declared, empty if unknown.
+    pub version: &'a str,
+    /// Origin assigned by the host, never by the manifest.
+    pub source: &'static str,
+    /// Version of the action protocol.
+    pub api_version: &'a str,
+    /// Disabled for this session after three failures.
+    pub disabled: bool,
     /// Requested capabilities, never implicitly granted.
     pub permissions: &'a [String],
 }
@@ -139,6 +155,7 @@ pub struct MenuEntry<'a> {
 #[derive(Default)]
 pub struct Catalog {
     plugins: BTreeMap<String, Manifest>,
+    host: ActionHost,
     rejected: Vec<String>,
 }
 
@@ -163,22 +180,101 @@ fn read_manifest(root: &File, name: &std::ffi::OsStr, system: bool) -> io::Resul
     Ok(text)
 }
 
-impl Catalog {
-    /// Scan installed manifests off the caller's event loop. System IDs take precedence.
-    pub async fn discover() -> io::Result<Self> {
-        tokio::task::spawn_blocking(|| {
-            let mut catalog = Self::default();
-            catalog.scan(Path::new("/usr/lib/hics-fm/plugins"), true)?;
-            let absolute =
-                |key| std::env::var_os(key).map(PathBuf::from).filter(|p| p.is_absolute());
-            if let Some(data) = absolute("XDG_DATA_HOME")
-                .or_else(|| absolute("HOME").map(|h| h.join(".local/share")))
-            {
-                catalog.scan(&data.join("hics-fm/plugins"), false)?;
-            }
+const BUILTIN: &str = r#"
+[plugin]
+id="org.hics.filename"
+name="HICS Files"
+version="1.0"
+author="HICS"
+api_version="1.0"
+abi=1
+permissions=["spawn:basename","read:path"]
+[[action]]
+id="basename"
+title="File name"
+mime=["text/*","image/*","application/*","inode/*","audio/*","video/*"]
+schemes=["file"]
+program="basename"
+argv=[{selection="path"}]
+"#;
+
+/// Session-owned failure counters. Rescanning does not unblock a crashed extension.
+#[derive(Clone, Default)]
+pub struct ActionHost(std::sync::Arc<std::sync::Mutex<BTreeMap<String, u8>>>);
+
+impl ActionHost {
+    fn disabled(&self, id: &str) -> bool {
+        self.0.lock().map_or(true, |counts| counts.get(id).copied().unwrap_or(0) >= 3)
+    }
+
+    async fn guarded(
+        &self,
+        id: &str,
+        work: impl Future<Output = io::Result<Vec<u8>>>,
+    ) -> io::Result<Vec<u8>> {
+        if self.disabled(id) {
+            return Err(io::Error::other("action disabled"));
+        }
+        let mut work = std::pin::pin!(work);
+        let result = std::future::poll_fn(|cx| {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work.as_mut().poll(cx)))
+                .unwrap_or_else(|_| {
+                    std::task::Poll::Ready(Err(io::Error::other("action panicked")))
+                })
+        })
+        .await;
+        if result.is_err() {
+            let mut counts = self.0.lock().map_err(|_| io::Error::other("host unavailable"))?;
+            let n = counts.entry(id.to_owned()).or_default();
+            *n = n.saturating_add(1);
+        }
+        result
+    }
+
+    /// Reload the catalog while retaining this host's failure counters.
+    pub async fn discover(&self) -> io::Result<Catalog> {
+        let host = self.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut catalog = Catalog { host, ..Catalog::default() };
+            catalog.register("builtin", "org.hics.filename", Manifest::parse(BUILTIN));
+            catalog.load_roots()?;
             Ok(catalog)
         })
         .await?
+    }
+}
+
+impl Catalog {
+    /// Scan installed manifests off the caller's event loop. System IDs take precedence.
+    pub async fn discover() -> io::Result<Self> {
+        ActionHost::default().discover().await
+    }
+
+    fn register(
+        &mut self,
+        source: &'static str,
+        name: &str,
+        result: Result<Manifest, &'static str>,
+    ) {
+        match result {
+            Ok(mut m) if !self.plugins.contains_key(&m.plugin.id) => {
+                m.plugin.source = source;
+                self.plugins.insert(m.plugin.id.clone(), m);
+            },
+            Ok(_) => self.rejected.push(format!("{name}: duplicate ID")),
+            Err(reason) => self.rejected.push(format!("{name}: {reason}")),
+        }
+    }
+
+    fn load_roots(&mut self) -> io::Result<()> {
+        self.scan(Path::new("/usr/lib/hics-fm/plugins"), true)?;
+        let absolute = |key| std::env::var_os(key).map(PathBuf::from).filter(|p| p.is_absolute());
+        if let Some(data) =
+            absolute("XDG_DATA_HOME").or_else(|| absolute("HOME").map(|h| h.join(".local/share")))
+        {
+            self.scan(&data.join("hics-fm/plugins"), false)?;
+        }
+        Ok(())
     }
 
     fn scan(&mut self, path: &Path, system: bool) -> io::Result<()> {
@@ -203,13 +299,7 @@ impl Catalog {
             let result = read_manifest(&root, &name, system)
                 .map_err(|_| "unreadable manifest")
                 .and_then(|text| Manifest::parse(&text));
-            match result {
-                Ok(m) if !self.plugins.contains_key(&m.plugin.id) => {
-                    self.plugins.insert(m.plugin.id.clone(), m);
-                },
-                Ok(_) => self.rejected.push(format!("{name:?}: duplicate ID")),
-                Err(reason) => self.rejected.push(format!("{name:?}: {reason}")),
-            }
+            self.register(if system { "system" } else { "user" }, &format!("{name:?}"), result);
         }
         Ok(())
     }
@@ -232,6 +322,11 @@ impl Catalog {
                         action: &a.id,
                         title: &a.title,
                         permissions: &p.permissions,
+                        source: p.source,
+                        version: &p.version,
+                        author: &p.author,
+                        api_version: &p.api_version,
+                        disabled: self.host.disabled(&p.id),
                     });
                 }
             }
@@ -255,7 +350,25 @@ impl Catalog {
             return Err(io::ErrorKind::InvalidInput.into());
         }
         let spec = a.command(uri, &m.plugin.permissions, grants)?;
-        spec.run(DEADLINE).await
+        self.host.guarded(plugin, spec.run(DEADLINE)).await
+    }
+}
+
+/// Immutable view used to build arguments after checking the corresponding grants.
+/// The child receives only owned copies of the permitted fields.
+pub trait ActionSelection {
+    /// Local POSIX path, if applicable.
+    fn local_path(&self) -> Option<&[u8]>;
+    /// Encoded resource identifier.
+    fn encoded_uri(&self) -> &str;
+}
+
+impl ActionSelection for Uri {
+    fn local_path(&self) -> Option<&[u8]> {
+        self.try_local_bytes()
+    }
+    fn encoded_uri(&self) -> &str {
+        self.as_str()
     }
 }
 
@@ -275,7 +388,7 @@ impl Action {
 
     fn command(
         &self,
-        uri: &Uri,
+        uri: &dyn ActionSelection,
         declared: &[String],
         grants: &[String],
     ) -> io::Result<CommandSpec> {
@@ -302,12 +415,12 @@ impl Action {
                 Argument::Selection(Field::Path) => {
                     check("read:path")?;
                     OsString::from_vec(
-                        uri.try_local_bytes().ok_or(io::ErrorKind::InvalidInput)?.to_vec(),
+                        uri.local_path().ok_or(io::ErrorKind::InvalidInput)?.to_vec(),
                     )
                 },
                 Argument::Selection(Field::Uri) => {
                     check("read:uri")?;
-                    OsString::from(uri.as_str())
+                    OsString::from(uri.encoded_uri())
                 },
             };
             total += value.len();

@@ -7940,6 +7940,7 @@ void SmokeProbe::check() {
             return;
         }
         if (metadata->property("busy").toBool() || !dialog->property("opened").toBool()) return;
+#include "smoke_extensions.inc"
         if (m_propertiesStage == 4
             && qEnvironmentVariableIntValue("HICS_FM_TEST_ACL_DEFAULT") == 1
             && !m_aclDefaultDone

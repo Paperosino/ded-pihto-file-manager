@@ -66,7 +66,7 @@ argv=[{{selection="path"}}]
     listing = call("list")
     require(listing.returncode == 0, listing.stderr)
     menu = json.loads(listing.stdout)
-    require(sorted(entry["name"] for entry in menu["actions"]) == ["System", "User"],
+    require(sorted(entry["name"] for entry in menu["actions"]) == ["HICS Files", "System", "User"],
             "system priority or user discovery")
     require("duplicate ID" in listing.stderr, "missing collision report")
     for key in ["shared", "personal"]:
