@@ -275,7 +275,14 @@ pub(super) fn obtain(
         let temp = tempfile::Builder::new().prefix(".catalog-").tempdir_in(base)?;
         fs::set_permissions(temp.path(), fs::Permissions::from_mode(0o700))?;
         fs::File::create_new(temp.path().join(MARK))?;
-        fs::rename(temp.path(), &dir)?;
+        rustix::fs::renameat_with(
+            rustix::fs::CWD,
+            temp.path(),
+            rustix::fs::CWD,
+            &dir,
+            rustix::fs::RenameFlags::NOREPLACE,
+        )
+        .map_err(|error| format!("catalog publication failed: {error}"))?;
         (Index::create_in_dir(&dir, schema())?, params, 0)
     };
     index.tokenizers().register("name_ngram", NgramTokenizer::all_ngrams(1, 3)?);
