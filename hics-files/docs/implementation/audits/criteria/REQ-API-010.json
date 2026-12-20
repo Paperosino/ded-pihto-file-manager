@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "REQ-API-010",
+  "spec": "| REQ-API-010 | Библиотека MUST NOT создавать глобальный tokio runtime; runtime передаётся хостом или создаётся в `FileManager`. | MUST |",
+  "build": "fed66f44c07f532a73b50d72d91d948c7b06cc3f",
+  "review": "Самопроверка в отсутствие DSH team_guard. Статический контроль Clippy, независимые отрицательные примеры и два экземпляра Tokio без ожиданий через sleep. Повторная привязка не означает поддержку пересоздания всего QGuiApplication или отмену системного вызова после shutdown_timeout.",
+  "criteria": [
+    {
+      "condition": "Библиотека не создаёт глобальный Tokio runtime",
+      "expected": "В производственных библиотечных целях запрещено создавать Runtime. В app и cli планировщики принадлежат исполняемому файлу.",
+      "route": "qa/api-010/acceptance.py; qa/api-010/clippy.toml; crates/hics-fm-app/src/main.rs; crates/hics-fm-cli/src/main.rs",
+      "check": "Clippy для библиотек, отрицательные пробы на конструкторы через алиасы",
+      "observed": "Проверены 12 библиотек в default и all-features. Отклонены четыре способа построения runtime, работа с Handle разрешена.",
+      "verdict": "PASS",
+      "probes": [
+        "script:api-010"
+      ]
+    },
+    {
+      "condition": "Хост передаёт runtime, граница Qt не удерживает ссылку после сеанса",
+      "expected": "Вложенная и чужая привязка невозможны. Внешний планировщик не получает задачу хозяина. Повторный запуск после ошибки работает.",
+      "route": "crates/hics-fm-qt/src/host_runtime.rs",
+      "check": "Два независимых планировщика на одном потоке и конкурирующий вызов с другого",
+      "observed": "Пройдена проверка очередей с результатами 42 и 17, ошибки запуска и отсутствия Handle вне callback.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:host_runtime::tests::host_controls_dispatch_and_rebinding"
+      ]
+    },
+    {
+      "condition": "Завершение GUI не пропускает остановку наблюдения, журнал и сохранение представлений",
+      "expected": "Модели получают привязку в активном сеансе. Хост завершает runtime после выхода из callback, включая возврат ошибки run_gui.",
+      "route": "crates/hics-fm-app/src/main.rs; crates/hics-fm-qt/src/view_store.rs; GUI SEARCH STORAGE COPY VIEWS",
+      "check": "Ревью порядка остановки, проверка записи поколения и реальные процессы приложения",
+      "observed": "Проверен порядок watch.shutdown, drain_operations, flush_view_state, снятие привязки и shutdown_timeout с общим бюджетом. Ошибка старта проверяется на границе callback.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:view_store::tests::shutdown_joins_a_published_generation_and_retries_only_failures",
+        "gui:COPY",
+        "gui:STORAGE",
+        "gui:SEARCH",
+        "gui:VIEWS"
+      ]
+    }
+  ]
+}

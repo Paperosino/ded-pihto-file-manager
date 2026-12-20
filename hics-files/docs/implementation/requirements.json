@@ -598,9 +598,17 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 93,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-010.json",
+        "crates/hics-fm-qt/src/host_runtime.rs; crates/hics-fm-app/src/main.rs; crates/hics-fm-cli/src/main.rs",
+        "docs/implementation/HOST_RUNTIME.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-010.json",
+        "qa/api-010/acceptance.py; scripts/visual/run.py SEARCH STORAGE COPY VIEWS",
+        "docs/implementation/acceptance/REQ-API-010.json"
+      ]
     },
     {
       "id": "REQ-API-011",
