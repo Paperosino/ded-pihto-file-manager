@@ -111,8 +111,7 @@ pub fn write(
     {
         let mut file = fs::OpenOptions::new()
             .write(true)
-            .create(true)
-            .truncate(true)
+            .create_new(true)
             .open(&temporary)
             .map_err(|error| io_error(error, &temporary))?;
         file.write_all(body.as_bytes()).map_err(|error| io_error(error, &temporary))?;

@@ -321,9 +321,9 @@ fn ensure_layout_refuses_a_symlinked_root() -> TestResult {
         trash::create_private_directory(&layout.root()).is_err(),
         "creating the root through a symlink must be refused"
     );
-    // `ensure_layout` refuses the children only when they are symlinks themselves; the
-    // root it is handed is the caller's `verify_trash_root` precondition (checked above).
-    assert!(trash::ensure_layout(&layout.root()).is_ok(), "the children are not links themselves");
+    // `ensure_layout` also opens its root with O_NOFOLLOW, so it cannot be used
+    // through a symlinked root even if the caller skipped verify_trash_root.
+    assert!(trash::ensure_layout(&layout.root()).is_err(), "the symlinked root must be refused");
     hics_fm_test_fs::assert_absent!(
         real.join("files/.probe"),
         "nothing may be probed in the linked root"

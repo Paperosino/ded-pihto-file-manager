@@ -239,6 +239,12 @@ fn open_child_dir(parent: &File, name: &str, path: &Path) -> Result<File, VfsErr
                 .map(Into::into)
                 .map_err(|error| io_error(std::io::Error::from(error), path))
         },
+        Err(error) if matches!(error, rustix::io::Errno::LOOP | rustix::io::Errno::NOTDIR) => {
+            Err(invalid(format!(
+                "refusing a symbolic link as a trash subdirectory: {}",
+                path.display()
+            )))
+        },
         Err(error) => Err(io_error(std::io::Error::from(error), path)),
     }
 }
@@ -259,27 +265,9 @@ fn ensure_layout_fd(root: &File, root_path: &Path) -> Result<(), VfsError> {
 /// descriptor with O_NOFOLLOW; an existing symlink or foreign directory is never
 /// followed or chmodded by path.
 pub fn ensure_layout(root: &Path) -> Result<(), VfsError> {
-    for child in ["files", "info"] {
-        let dir = root.join(child);
-        match fs::symlink_metadata(&dir) {
-            Ok(meta) if meta.file_type().is_symlink() => {
-                return Err(invalid(format!(
-                    "refusing a symbolic link as a trash subdirectory: {}",
-                    dir.display()
-                )));
-            },
-            Ok(meta) if meta.is_dir() => {},
-            Ok(_) => {
-                return Err(invalid(format!(
-                    "trash subdirectory is not a directory: {}",
-                    dir.display()
-                )));
-            },
-            Err(_) => fs::create_dir_all(&dir).map_err(|error| io_error(error, &dir))?,
-        }
-        make_private(&dir)?;
-    }
-    Ok(())
+    let dir = open_private_dir(root)?;
+    private_dir_meta(&dir, root)?;
+    ensure_layout_fd(&dir, root)
 }
 
 /// Create a private trash root (`files/` + `info/` inside it) or tighten an existing one.
@@ -288,8 +276,28 @@ pub fn ensure_layout(root: &Path) -> Result<(), VfsError> {
 /// checked on the descriptor; the layout is then built relative to that descriptor.
 /// A raced symlink or foreign directory makes creation fail instead of being adopted.
 pub fn create_private_directory(path: &Path) -> Result<(), VfsError> {
-    fs::create_dir_all(path).map_err(|error| io_error(error, path))?;
-    let dir = open_private_dir(path)?;
+    let parent = path.parent().ok_or_else(|| invalid("trash root has no parent"))?;
+    let name = path.file_name().ok_or_else(|| invalid("trash root has no name"))?;
+    fs::create_dir_all(parent).map_err(|error| io_error(error, parent))?;
+    let parent_dir = open_private_dir(parent)?;
+    private_dir_meta(&parent_dir, parent)?;
+    let cname = CString::new(name.as_bytes()).map_err(|_| invalid("invalid trash root name"))?;
+    match rustix::fs::mkdirat(
+        &parent_dir,
+        cname.as_c_str(),
+        rustix::fs::Mode::from_bits_retain(0o700),
+    ) {
+        Ok(()) | Err(rustix::io::Errno::EXIST) => {},
+        Err(error) => return Err(io_error(std::io::Error::from(error), path)),
+    }
+    let flags = rustix::fs::OFlags::RDONLY
+        | rustix::fs::OFlags::DIRECTORY
+        | rustix::fs::OFlags::NOFOLLOW
+        | rustix::fs::OFlags::CLOEXEC;
+    let dir: File =
+        rustix::fs::openat(&parent_dir, cname.as_c_str(), flags, rustix::fs::Mode::empty())
+            .map(Into::into)
+            .map_err(|error| io_error(std::io::Error::from(error), path))?;
     private_dir_meta(&dir, path)?;
     make_private_fd(&dir, path)?;
     ensure_layout_fd(&dir, path)
@@ -392,28 +400,21 @@ fn mount_candidates(topdir: &Path, uid: u32) -> MountTrashOutcome {
     if fs::symlink_metadata(&shared).is_ok() {
         if topdir_trash_passes(&shared, uid) {
             let root = shared_trash_root(topdir, uid);
-            // An existing `$topdir/.Trash/$uid` that is a symlink, foreign or a file is
-            // not ours to use; the creation below then fails and method (2) follows.
-            let ours_or_absent =
-                verify_trash_root(&root, uid).is_ok() || fs::symlink_metadata(&root).is_err();
-            if ours_or_absent && create_private_directory(&root).is_ok() {
+            // create_private_directory opens O_NOFOLLOW and verifies the descriptor,
+            // so an existing symlink/foreign directory is refused rather than adopted.
+            if create_private_directory(&root).is_ok() {
                 return MountTrashOutcome::Ready(root);
             }
         }
     } else {
         let root = private_trash_root(topdir, uid);
-        if fs::symlink_metadata(&root).is_err() && create_private_directory(&root).is_ok() {
+        if create_private_directory(&root).is_ok() {
             return MountTrashOutcome::Ready(root);
         }
     }
-    // Fallback to method (2). An existing `.Trash-$uid` must be verifiably ours before it
-    // is reused; otherwise it is left alone rather than adopted.
+    // Fallback to method (2); the same descriptor verification governs reuse.
     let root = private_trash_root(topdir, uid);
-    let ours = match fs::symlink_metadata(&root) {
-        Ok(_) => verify_trash_root(&root, uid).is_ok(),
-        Err(_) => true,
-    };
-    if ours && create_private_directory(&root).is_ok() {
+    if create_private_directory(&root).is_ok() {
         return MountTrashOutcome::Ready(root);
     }
     MountTrashOutcome::Unavailable
