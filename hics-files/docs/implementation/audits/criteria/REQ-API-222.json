@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-API-222",
+  "spec": "| REQ-API-222 | ABI плагинов версионирован; несовместимая версия отвергается с сообщением, а не падением | MUST | B10 | плагин с `abi=99` |",
+  "build": "108d2f183b0dc4abbe5ad4606582d588bee7a69d",
+  "review": "Самопроверка по §32 без team_guard. Область действия — декларативные расширения API 1.0 и публичный CLI. Произвольные библиотеки и интеграция в графическое меню не заявлены.",
+  "criteria": [
+    {
+      "condition": "Версия ABI проверяется до допуска к выполнению",
+      "expected": "При ABI 99 сообщить причину отказа и сохранить доступ к совместимому действию",
+      "observed": "ABI 99 отвергнут с сообщением в stderr, действие ABI 1 из того же каталога выполнено. Отдельно отклонена версия API 9.0.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-cli:cli_action_discovery_and_dispatch",
+        "rust:hics-fm-api:actions::tests::incompatible_abi_is_diagnostic"
+      ],
+      "route": "crates/hics-fm-api/src/actions.rs → crates/hics-fm-cli/src/actions.rs",
+      "check": "rust:hics-fm-cli:cli_action_discovery_and_dispatch + rust:hics-fm-api:actions::tests::incompatible_abi_is_diagnostic"
+    }
+  ]
+}

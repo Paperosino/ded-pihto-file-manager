@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-API-122",
+  "spec": "| REQ-API-122 | Расширения выполняются вне процесса приложения, с таймаутом и принудительным завершением | MUST | G-07, §3.4 | плагин, который спит 60 с → менеджер жив, плагин убит |",
+  "build": "108d2f183b0dc4abbe5ad4606582d588bee7a69d",
+  "review": "Самопроверка по §32 без team_guard. Область действия — декларативные расширения API 1.0 и публичный CLI. Произвольные библиотеки и интеграция в графическое меню не заявлены.",
+  "criteria": [
+    {
+      "condition": "Процесс действия ограничен по времени, окружению и объёму ответа",
+      "expected": "Принудительно завершить процесс на 60 с при штатном лимите 2 с, освободить дочерний процесс",
+      "observed": "На отдельном корне CLI вернул таймаут и повторное перечисление прошло. Тест наблюдал сигнал 9 и завершённый wait. Окружение пусто, поток сверх лимита отклонён.",
+      "verdict": "PASS",
+      "probes": [
+        "script:actions",
+        "rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process",
+        "rust:hics-fm-api:actions::tests::child_environment_and_output_limit"
+      ],
+      "route": "crates/hics-fm-api/src/actions.rs → crates/hics-fm-cli/src/actions.rs",
+      "check": "script:actions + rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process + rust:hics-fm-api:actions::tests::child_environment_and_output_limit"
+    }
+  ]
+}

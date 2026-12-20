@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-API-071",
+  "spec": "| REQ-API-071 | Плагин MUST объявлять разрешения (`permissions`), и они MUST проверяться на уровне API (не только декларативно). | SHOULD |",
+  "build": "108d2f183b0dc4abbe5ad4606582d588bee7a69d",
+  "review": "Самопроверка по §32 без team_guard. Область действия — декларативные расширения API 1.0 и публичный CLI. Произвольные библиотеки и интеграция в графическое меню не заявлены.",
+  "criteria": [
+    {
+      "condition": "Пересечение запрошенных и выданных полномочий",
+      "expected": "Для чтения пути и запуска помощника необходимы обе стороны разрешения",
+      "observed": "Проверены четыре отказа при пропуске права в объявлении или выдаче. Полный набор допустил действие.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::declared_and_granted_permissions_are_both_required",
+        "rust:hics-fm-api:actions::tests::grants_do_not_persist"
+      ],
+      "route": "crates/hics-fm-api/src/actions.rs → crates/hics-fm-cli/src/actions.rs",
+      "check": "rust:hics-fm-api:actions::tests::declared_and_granted_permissions_are_both_required + rust:hics-fm-api:actions::tests::grants_do_not_persist"
+    }
+  ]
+}

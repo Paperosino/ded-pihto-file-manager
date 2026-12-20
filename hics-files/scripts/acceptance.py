@@ -560,7 +560,13 @@ def run_stage(argv,log,env):
 
 def stages_for(plans):
     stages=set(s for p in plans.values() for s in p["stages"])
-    return list(contract.COMMON)+sorted(stages-set(contract.COMMON+contract.SCENES))+[
+    # Cargo integration tests for binary crates can relink target/debug/<bin>
+    # with test features. Finish those before sealing the production hashes.
+    binary_tests=sorted(s for s in stages if s.startswith(("rust:hics-fm-cli:", "rust:hics-fm-app:")))
+    sequence=list(contract.COMMON)
+    at=sequence.index("build")
+    sequence[at:at]=binary_tests
+    return sequence+sorted(stages-set(sequence)-set(contract.SCENES))+[
         s for s in contract.SCENES if s in stages]
 
 

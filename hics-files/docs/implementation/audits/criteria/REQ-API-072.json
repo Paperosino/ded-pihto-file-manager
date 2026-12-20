@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-API-072",
+  "spec": "| REQ-API-072 | Внешние плагины MUST загружаться из `$XDG_DATA_HOME/hics-fm/plugins/` и `/usr/lib/hics-fm/plugins/`. | MUST |",
+  "build": "108d2f183b0dc4abbe5ad4606582d588bee7a69d",
+  "review": "Самопроверка по §32 без team_guard. Область действия — декларативные расширения API 1.0 и публичный CLI. Произвольные библиотеки и интеграция в графическое меню не заявлены.",
+  "criteria": [
+    {
+      "condition": "Загрузка из XDG_DATA_HOME/hics-fm/plugins и /usr/lib/hics-fm/plugins",
+      "expected": "Обнаружить и выполнить действия из обоих корней. Защитить системный ID от затенения",
+      "observed": "В отдельном корне System и User дали точный родительский путь. Shadow отклонён, доступный для записи системный каталог отвергнут.",
+      "verdict": "PASS",
+      "probes": [
+        "script:actions",
+        "rust:hics-fm-cli:cli_action_discovery_and_dispatch",
+        "rust:hics-fm-api:actions::tests::scan_is_bounded_and_rejects_links_and_duplicates"
+      ],
+      "route": "crates/hics-fm-api/src/actions.rs → crates/hics-fm-cli/src/actions.rs",
+      "check": "script:actions + rust:hics-fm-cli:cli_action_discovery_and_dispatch + rust:hics-fm-api:actions::tests::scan_is_bounded_and_rejects_links_and_duplicates"
+    }
+  ]
+}

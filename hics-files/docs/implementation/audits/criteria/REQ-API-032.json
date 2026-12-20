@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-API-032",
+  "spec": "| REQ-API-032 | Плагин MUST объявлять, какие MIME/схемы он поддерживает, для фильтрации меню. | MUST |",
+  "build": "108d2f183b0dc4abbe5ad4606582d588bee7a69d",
+  "review": "Самопроверка по §32 без team_guard. Область действия — декларативные расширения API 1.0 и публичный CLI. Произвольные библиотеки и интеграция в графическое меню не заявлены.",
+  "criteria": [
+    {
+      "condition": "Обязательные MIME и схемы каждого действия",
+      "expected": "Отсутствующее поле блокирует регистрацию. Несовпадение блокирует и список, и прямой вызов",
+      "observed": "text/* допустил text/plain. image/png и другая схема отклонены на обоих маршрутах.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::required_manifest_and_version_fields",
+        "rust:hics-fm-api:actions::tests::filters_apply_to_discovery_and_dispatch"
+      ],
+      "route": "crates/hics-fm-api/src/actions.rs → crates/hics-fm-cli/src/actions.rs",
+      "check": "rust:hics-fm-api:actions::tests::required_manifest_and_version_fields + rust:hics-fm-api:actions::tests::filters_apply_to_discovery_and_dispatch"
+    }
+  ]
+}

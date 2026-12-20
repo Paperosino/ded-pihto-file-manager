@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-API-035",
+  "spec": "| REQ-API-035 | Для внешних плагинов MUST быть манифест `plugin.toml` с `api_version`, `name`, `permissions`. | MUST |",
+  "build": "108d2f183b0dc4abbe5ad4606582d588bee7a69d",
+  "review": "Самопроверка по §32 без team_guard. Область действия — декларативные расширения API 1.0 и публичный CLI. Произвольные библиотеки и интеграция в графическое меню не заявлены.",
+  "criteria": [
+    {
+      "condition": "Обязательный plugin.toml с именем, версией и правами",
+      "expected": "Отклонить пропуск любого обязательного поля и некорректный файл",
+      "observed": "Поочерёдно исключены семь полей. Манифесты с подменой ссылкой и превышением лимита отвергнуты.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::required_manifest_and_version_fields",
+        "rust:hics-fm-api:actions::tests::scan_is_bounded_and_rejects_links_and_duplicates"
+      ],
+      "route": "crates/hics-fm-api/src/actions.rs → crates/hics-fm-cli/src/actions.rs",
+      "check": "rust:hics-fm-api:actions::tests::required_manifest_and_version_fields + rust:hics-fm-api:actions::tests::scan_is_bounded_and_rejects_links_and_duplicates"
+    }
+  ]
+}

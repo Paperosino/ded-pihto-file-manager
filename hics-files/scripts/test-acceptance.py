@@ -57,6 +57,18 @@ class Acceptance(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"stale"):
             rules.validate(receipt,{"sources":"e"*64},self.plan)
 
+    def test_binary_tests_precede_production_build(self):
+        target="rust:hics-fm-cli:cli_action_discovery_and_dispatch"
+        plan={"stages":[target,"script:actions","capture"]}
+        stages=cli.stages_for({"one":plan,"two":plan})
+        self.assertEqual(stages.count(target),1)
+        self.assertLess(stages.index(target),stages.index("build"))
+        for stage in ("script:actions","capture"):
+            self.assertLess(stages.index("build"),stages.index(stage))
+        cli.audit_script("script:actions","PASS actions system and XDG resolution\nPASS actions production deadline")
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:actions","PASS actions system and XDG resolution")
+
     def test_planner(self):
         plan=rules.plan("REQ-META-019",self.matrix,["qml/Hics/Files/ToolbarButton.qml"])
         self.assertTrue({"DEFAULT","ACL","VIEWS"}<=set(plan["cases"]))

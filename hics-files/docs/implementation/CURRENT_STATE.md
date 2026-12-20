@@ -4,6 +4,8 @@
 
 ## Текущее состояние, 20 декабря 2026
 
+[Декларативные действия](sessions/20261220T204354Z.md), код 108d2f18. 10 приняты, API-221 partial. 1230 met, 3 partial, 645 unassessed. [Контракт и примеры](ACTIONS.md).
+
 [Диагностика после SWITCH](sessions/20261220T185516Z.md), ed7f3341. Workspace 1206 прошли за 30,4 с, 4 пропуска. Блокировка времени снята. REQ-API-021 остаётся partial.
 
 [FilePicker GVfs FTP](sessions/20261220T184123Z.md), код 30df8041, тесты 273cdb8c. REQ-API-021 partial. SWITCH по времени workspace, 61,3 с при бюджете 60 с.

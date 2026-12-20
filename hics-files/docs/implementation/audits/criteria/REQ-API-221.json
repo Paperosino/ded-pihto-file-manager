@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-API-221",
+  "spec": "| REQ-API-221 | Плагины — отдельные процессы; хост ограничивает время ответа и убивает зависшие | MUST | B10 | плагин-«спящий» убит, UI жив |",
+  "build": "108d2f183b0dc4abbe5ad4606582d588bee7a69d",
+  "review": "Самопроверка по §32 без team_guard. Область действия — декларативные расширения API 1.0 и публичный CLI. Произвольные библиотеки и интеграция в графическое меню не заявлены.",
+  "criteria": [
+    {
+      "condition": "Остановка зависшего дочернего процесса без остановки исполнителя",
+      "expected": "Завершить зависший процесс и продолжить обработку независимой задачи",
+      "observed": "Во время ожидания завершилась независимая задача Tokio. Дочерний процесс собран после SIGKILL.",
+      "verdict": "PASS",
+      "probes": [
+        "script:actions",
+        "rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process"
+      ],
+      "route": "crates/hics-fm-api/src/actions.rs → crates/hics-fm-cli/src/actions.rs",
+      "check": "script:actions + rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process"
+    },
+    {
+      "condition": "Отзывчивость окна приложения во время исполнения действия",
+      "verdict": "BLOCKED",
+      "reason": "Проверена отзывчивость исполнителя Tokio. Требуется отдельный запуск из Qt с проверкой отклика окна во время зависания."
+    }
+  ]
+}

@@ -782,18 +782,36 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 187,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-cli/src/actions.rs",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-031.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "rust:hics-fm-api:actions::tests::argv_preserves_raw_selection_and_literals",
+        "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable"
+      ]
     },
     {
       "id": "REQ-API-032",
       "source": "docs/spec/24-api-for-hics.md",
       "line": 188,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-cli/src/actions.rs",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-032.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "rust:hics-fm-api:actions::tests::required_manifest_and_version_fields",
+        "rust:hics-fm-api:actions::tests::filters_apply_to_discovery_and_dispatch"
+      ]
     },
     {
       "id": "REQ-API-033",
@@ -818,9 +836,18 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 191,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-cli/src/actions.rs",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-035.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "rust:hics-fm-api:actions::tests::required_manifest_and_version_fields",
+        "rust:hics-fm-api:actions::tests::scan_is_bounded_and_rejects_links_and_duplicates"
+      ]
     },
     {
       "id": "REQ-API-040",
@@ -999,36 +1026,74 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 302,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-cli/src/actions.rs",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-070.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "rust:hics-fm-api:actions::tests::grants_do_not_persist",
+        "rust:hics-fm-cli:cli_action_discovery_and_dispatch"
+      ]
     },
     {
       "id": "REQ-API-071",
       "source": "docs/spec/24-api-for-hics.md",
       "line": 303,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-cli/src/actions.rs",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-071.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "rust:hics-fm-api:actions::tests::declared_and_granted_permissions_are_both_required",
+        "rust:hics-fm-api:actions::tests::grants_do_not_persist"
+      ]
     },
     {
       "id": "REQ-API-072",
       "source": "docs/spec/24-api-for-hics.md",
       "line": 304,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-cli/src/actions.rs",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-072.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "script:actions",
+        "rust:hics-fm-cli:cli_action_discovery_and_dispatch",
+        "rust:hics-fm-api:actions::tests::scan_is_bounded_and_rejects_links_and_duplicates"
+      ]
     },
     {
       "id": "REQ-API-073",
       "source": "docs/spec/24-api-for-hics.md",
       "line": 305,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-cli/src/actions.rs",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-073.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable",
+        "rust:hics-fm-api:actions::tests::typed_uri_does_not_grant_path",
+        "rust:hics-fm-api:actions::tests::declared_and_granted_permissions_are_both_required"
+      ]
     },
     {
       "id": "REQ-API-074",
@@ -1053,18 +1118,38 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1125,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-cli/src/actions.rs",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-122.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "script:actions",
+        "rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process",
+        "rust:hics-fm-api:actions::tests::child_environment_and_output_limit"
+      ]
     },
     {
       "id": "REQ-API-123",
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1126,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-cli/src/actions.rs",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-123.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "rust:hics-fm-api:actions::tests::argv_preserves_raw_selection_and_literals",
+        "rust:hics-fm-api:actions::tests::typed_uri_does_not_grant_path",
+        "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable"
+      ]
     },
     {
       "id": "REQ-API-124",
@@ -1104,18 +1189,37 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 999,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-cli/src/actions.rs",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-221.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "script:actions",
+        "rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process"
+      ],
+      "remaining": "Проверена отзывчивость исполнителя Tokio. Требуется отдельный запуск из Qt с проверкой отклика окна во время зависания."
     },
     {
       "id": "REQ-API-222",
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 1000,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-cli/src/actions.rs",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-222.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "rust:hics-fm-cli:cli_action_discovery_and_dispatch",
+        "rust:hics-fm-api:actions::tests::incompatible_abi_is_diagnostic"
+      ]
     },
     {
       "id": "REQ-ARC-001",

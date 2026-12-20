@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-API-031",
+  "spec": "| REQ-API-031 | `CommandSpec` MUST передавать аргументы массивом, MUST NOT использовать shell-интерполяцию. | MUST |",
+  "build": "108d2f183b0dc4abbe5ad4606582d588bee7a69d",
+  "review": "Самопроверка по §32 без team_guard. Область действия — декларативные расширения API 1.0 и публичный CLI. Произвольные библиотеки и интеграция в графическое меню не заявлены.",
+  "criteria": [
+    {
+      "condition": "Аргументы отделены от программы без интерпретатора",
+      "expected": "Сохранить произвольные байты, перевод строки, метасимволы и аргумент с ведущими дефисами",
+      "observed": "printf вернул два отдельных значения без преобразования формата. Путь с байтом FF и $(false) совпал побайтно.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::argv_preserves_raw_selection_and_literals",
+        "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable"
+      ],
+      "route": "crates/hics-fm-api/src/actions.rs → crates/hics-fm-cli/src/actions.rs",
+      "check": "rust:hics-fm-api:actions::tests::argv_preserves_raw_selection_and_literals + rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable"
+    }
+  ]
+}

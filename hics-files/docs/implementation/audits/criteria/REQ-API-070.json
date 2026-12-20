@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-API-070",
+  "spec": "| REQ-API-070 | Плагины MUST по умолчанию быть выключены и требовать явного включения пользователем. | MUST |",
+  "build": "108d2f183b0dc4abbe5ad4606582d588bee7a69d",
+  "review": "Самопроверка по §32 без team_guard. Область действия — декларативные расширения API 1.0 и публичный CLI. Произвольные библиотеки и интеграция в графическое меню не заявлены.",
+  "criteria": [
+    {
+      "condition": "Запрет запуска без явного разового включения",
+      "expected": "Ни обнаружение, ни предыдущий запуск не дают согласия на следующий вызов",
+      "observed": "CLI отказал без --enable-once до и после успешного запуска. API повторно отказал без выдачи прав на том же снимке.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::grants_do_not_persist",
+        "rust:hics-fm-cli:cli_action_discovery_and_dispatch"
+      ],
+      "route": "crates/hics-fm-api/src/actions.rs → crates/hics-fm-cli/src/actions.rs",
+      "check": "rust:hics-fm-api:actions::tests::grants_do_not_persist + rust:hics-fm-cli:cli_action_discovery_and_dispatch"
+    }
+  ]
+}

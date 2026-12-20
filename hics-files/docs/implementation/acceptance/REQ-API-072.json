@@ -1,0 +1,69 @@
+{
+  "id": "REQ-API-072",
+  "schema": 2,
+  "sources": "b781afb852cae74cbb10f6de39a81ca91879e6c168a98577b67cd77b74d8741e",
+  "requirement": "3a6781532dbf8eb9bd77af457c5399b86dc7ce833a143ce9f126d9b60fd42880",
+  "matrix": "16b889487ff41539fd4ead53a2070a8a0cf1d06eb630a39e6d5669f9a55aa5d1",
+  "spec": "c9c03aafdcec7d8d68e2b446f2b9a056c92218ed95da27d92502d859c47cb346",
+  "status": "PASS",
+  "mode": "development",
+  "base": "fae7ecdceacf23bc84d852bb4a46e5de36f70ec7",
+  "binary": "15cef398f84cd2f6aebe59e4f44bae38e27e0cd9054c9fa7f86705852aa7fd9a",
+  "cli": "fe5d05360310a6152a7b3fa7f6e4f97a4ea20d07f05ed2ffbdeb86ea474c6ecf",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c54e286557a7b4785405b5f592bfd5966b1b270e039f03dea2bcdbd6e81f6b00"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "e72a3112ed1ddc0408f6d78b3f7f6d934d180bc705fd529e4750927ac372f302",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a30c35f2ea564963fb6f9d1ee74f4f7aa9698ea0af09dbc5354a4fe458e8c469",
+      "cacheKey": "ced4306d11d0a01ac1ffc85f800e75b59ef4eb14f5bdb1f288cfc7c59dcd18d9",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "da94b7679ff33e2d8427cba4494dbc6a057c722658292d00871878e35a10be56",
+      "cacheKey": "2beb188a0f15bfa16e695d3cbb8dd361f8c9736671b9e9f2d03b4fc4c5867905",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4137396194ae8438e7771924e6b2a1e8cd0eac2e38985f4e773fc681626eb847",
+      "cacheKey": "990fa0ec28af605db4dae56ceb52c79fd300d26510c721b09cec154e8856588b",
+      "reused": false
+    },
+    "rust:hics-fm-api:actions::tests::scan_is_bounded_and_rejects_links_and_duplicates": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ed80484bc7573516f45681036f5afeb80b62842a90759399682974bfaa7c9384",
+      "cacheKey": "05bfbce2e49a2bc38772489acf2cf29e89d2b3a830b157bfacf34f7fd14e03be",
+      "reused": false
+    },
+    "rust:hics-fm-cli:cli_action_discovery_and_dispatch": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "91953c2a7cfa024a3cea39cffa19261ef95bf5b5460715ac54cf9acf7ecd07dd",
+      "cacheKey": "5c3439e8bf36b951f4f5c12458a5b26e8ee8d1c1aac70c4a85177754297ad9ed",
+      "reused": false
+    },
+    "script:actions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8292663362d3928ce97f2ebf00f9c33fcbec933c2b71335b656528bf55f2ad98"
+    }
+  },
+  "frames": {}
+}

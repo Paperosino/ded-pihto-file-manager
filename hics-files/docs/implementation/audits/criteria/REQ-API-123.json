@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-API-123",
+  "spec": "| REQ-API-123 | Пользовательские действия декларативны: `argv`-массив с типизированными плейсхолдерами, без shell-строки | MUST | Thunar `uca.xml`, SpaceFM урок | файл с именем `; rm -rf /` не даёт инъекции |",
+  "build": "108d2f183b0dc4abbe5ad4606582d588bee7a69d",
+  "review": "Самопроверка по §32 без team_guard. Область действия — декларативные расширения API 1.0 и публичный CLI. Произвольные библиотеки и интеграция в графическое меню не заявлены.",
+  "criteria": [
+    {
+      "condition": "Типизированная подстановка значений из TOML в массив argv",
+      "expected": "Не выполнять подставленный текст. Отличать путь, URI и литерал",
+      "observed": "Литерал --%s остался текстом. Путь с метасимволами и не-UTF-8 сохранил байты, URI вернул %20. Недопустимый тип отклонён.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::argv_preserves_raw_selection_and_literals",
+        "rust:hics-fm-api:actions::tests::typed_uri_does_not_grant_path",
+        "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable"
+      ],
+      "route": "crates/hics-fm-api/src/actions.rs → crates/hics-fm-cli/src/actions.rs",
+      "check": "rust:hics-fm-api:actions::tests::argv_preserves_raw_selection_and_literals + rust:hics-fm-api:actions::tests::typed_uri_does_not_grant_path + rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable"
+    }
+  ]
+}

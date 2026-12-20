@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-API-073",
+  "spec": "| REQ-API-073 | Плагин MUST NOT получать доступ к `VfsBackend` напрямую; только через фасад с проверкой разрешений. | MUST |",
+  "build": "108d2f183b0dc4abbe5ad4606582d588bee7a69d",
+  "review": "Самопроверка по §32 без team_guard. Область действия — декларативные расширения API 1.0 и публичный CLI. Произвольные библиотеки и интеграция в графическое меню не заявлены.",
+  "criteria": [
+    {
+      "condition": "Действие получает только разрешённую проекцию выделения",
+      "expected": "Нет аргумента VfsBackend, произвольных исполняемых файлов или разрешения на чтение содержимого",
+      "observed": "Неизвестные права и передача backend отвергнуты. Из разрешённого URI получена только кодированная строка. Запрос пути требует отдельного права.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable",
+        "rust:hics-fm-api:actions::tests::typed_uri_does_not_grant_path",
+        "rust:hics-fm-api:actions::tests::declared_and_granted_permissions_are_both_required"
+      ],
+      "route": "crates/hics-fm-api/src/actions.rs → crates/hics-fm-cli/src/actions.rs",
+      "check": "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable + rust:hics-fm-api:actions::tests::typed_uri_does_not_grant_path + rust:hics-fm-api:actions::tests::declared_and_granted_permissions_are_both_required"
+    }
+  ]
+}
