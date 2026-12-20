@@ -71,8 +71,9 @@ Dialog {
     }
     function ensureFocusAfterModelChange() {
         if (!opened) return
-        const active = Window.window ? Window.window.activeFocusItem : null
-        if (!active || active === panel) {
+        const host = panel.contentItem.Window.window
+        const active = host ? host.activeFocusItem : null
+        if (!active || active === panel.contentItem || active === panel.contentItem.parent) {
             const index = removedIndex >= 0 ? removedIndex : 0
             removedIndex = -1
             focusNeighbourAfterRemoval(index)

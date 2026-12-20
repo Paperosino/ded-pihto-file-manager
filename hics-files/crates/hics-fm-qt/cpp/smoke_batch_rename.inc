@@ -186,8 +186,29 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_BATCH_RENAME") == 1) {
                     button("uploadLocal") || button("createRemoteFolder") || button("downloadDestination") || button("downloadRemote-0")) {
                     qWarning()<<"GVfs read-only page"<<problem<<items.size();fail("GVfs browse");return;
                 }
-                if (!button("remoteItem-0")) return;
-                if (p.stage==8) {press(button("remoteItem-0"));return;}
+                auto* row = button("remoteItem-0");
+                if (!row) return;
+                if (p.stage == 8) {
+                    // The stage barrier can precede the asynchronous listing.
+                    // Wait for this enabled delegate to survive a rendered frame.
+                    static QPointer<QQuickItem> pendingRow;
+                    static quint64 rowFrame = 0;
+                    if (!row->isEnabled() || row->window() != window ||
+                        row->width() < 4 || row->height() < 4) {
+                        pendingRow.clear();
+                        return;
+                    }
+                    if (pendingRow != row) {
+                        pendingRow = row;
+                        rowFrame = p.frame;
+                        window->update();
+                        return;
+                    }
+                    if (p.frame <= rowFrame) { window->update(); return; }
+                    if (!pointer(row, Qt::LeftButton)) { fail("GVfs folder unreachable"); return; }
+                    ++p.stage;
+                    return;
+                }
                 if (child){
                     if(!window->grabWindow().save(m_output+".browse.png")){fail("GVfs listing capture");return;}
                     press(button("remoteBack"));return;

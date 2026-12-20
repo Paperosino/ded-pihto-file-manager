@@ -9,9 +9,14 @@ Dialog {
     id: dialog
     objectName: "searchDialog"
     parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(840, parent.width - Theme.space3XL)
-    height: Math.min(660, parent.height - Theme.space3XL)
+    // The overlay can still have the previous size on the first resize frame.
+    readonly property var hostWindow: parent ? parent.Window.window : null
+    readonly property real hostWidth: hostWindow ? hostWindow.width : (parent ? parent.width : 0)
+    readonly property real hostHeight: hostWindow ? hostWindow.height : (parent ? parent.height : 0)
+    width: Math.max(0, Math.min(840, hostWidth - Theme.space3XL))
+    height: Math.max(0, Math.min(660, hostHeight - Theme.space3XL))
+    x: Math.round((hostWidth - width) / 2)
+    y: Math.round((hostHeight - height) / 2)
     padding: Theme.padXL
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
