@@ -31,6 +31,15 @@
                 press(first);return;
             }
             if(m_propertiesStage==3 && !busy && second && response.contains("file2.txt")){
+                auto* view=find("extensionViewport");
+                if(!view) return;
+                const auto bottom=second->mapToItem(view,QPointF(0,second->height())).y();
+                if(bottom>view->height()){
+                    const auto point=view->mapToScene(QPointF(view->width()/2,view->height()/2));
+                    QWheelEvent wheel(point,point,QPoint(),QPoint(0,-360),Qt::NoButton,Qt::NoModifier,Qt::NoScrollPhase,false);
+                    QCoreApplication::sendEvent(window,&wheel);
+                    return;
+                }
                 press(second);return;
             }
             if(m_propertiesStage==4 && busy){

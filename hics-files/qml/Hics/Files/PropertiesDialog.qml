@@ -1121,6 +1121,7 @@ Dialog {
             }
             ScrollView {
                 id: actionScroll
+                objectName: "extensionViewport"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -1175,6 +1176,16 @@ Dialog {
                                     wrapText: true
                                     enabled: !metadata.extensionBusy && !actionCard.modelData.disabled
                                     text: actionCard.modelData.disabled ? qsTr("Disabled after three failures") : qsTr("Allow once and run")
+                                    onActiveFocusChanged: {
+                                        if (!activeFocus) return
+                                        const view = actionScroll.contentItem
+                                        const top = actionCard.mapToItem(view.contentItem, 0, 0).y
+                                        const bottom = top + actionCard.height
+                                        if (bottom > view.contentY + view.height)
+                                            view.contentY = bottom - view.height
+                                        else if (top < view.contentY)
+                                            view.contentY = top
+                                    }
                                     onClicked: metadata.extensionRequest(actionCard.index)
                                 }
                             }
