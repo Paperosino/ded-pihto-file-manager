@@ -18601,9 +18601,27 @@
       "source": "docs/spec/13-interaction.md",
       "line": 922,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsMenuItem.qml",
+        "qml/Hics/Files/HicsMenu.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/CONTEXT_TRANSFERS.md",
+        "qml/Hics/Files/CopyDialog.qml",
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/link_batch.rs",
+        "crates/hics-fm-qt/src/paste_job.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-907.json",
+        "crates/hics-fm-qt/cpp/smoke_context.inc",
+        "scripts/gui-smoke.py",
+        "gui:MENU_CONTEXT",
+        "gui:PASTE_CONFLICT",
+        "rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created"
+      ]
     },
     {
       "id": "REQ-SEL-908",
@@ -18623,9 +18641,27 @@
       "source": "docs/spec/13-interaction.md",
       "line": 924,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsMenuItem.qml",
+        "qml/Hics/Files/HicsMenu.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/CONTEXT_TRANSFERS.md",
+        "qml/Hics/Files/CopyDialog.qml",
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/link_batch.rs",
+        "crates/hics-fm-qt/src/paste_job.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-909.json",
+        "crates/hics-fm-qt/cpp/smoke_context.inc",
+        "scripts/gui-smoke.py",
+        "gui:PASTE_CONFLICT",
+        "rust:hics-fm-qt:copy_job::tests::copy_batch_preserves_data_and_reports_conflict_and_unsupported_entries",
+        "rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created"
+      ]
     },
     {
       "id": "REQ-SEL-910",
@@ -18785,45 +18821,102 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1004,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsMenuItem.qml",
+        "qml/Hics/Files/HicsMenu.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/CONTEXT_TRANSFERS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-920.json",
+        "crates/hics-fm-qt/cpp/smoke_context.inc",
+        "scripts/gui-smoke.py",
+        "gui:MENU_CONTEXT",
+        "gui:SELECTION_CONTEXT"
+      ]
     },
     {
       "id": "REQ-SEL-921",
       "source": "docs/spec/13-interaction.md",
       "line": 1005,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsMenuItem.qml",
+        "qml/Hics/Files/HicsMenu.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/CONTEXT_TRANSFERS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-921.json",
+        "crates/hics-fm-qt/cpp/smoke_context.inc",
+        "scripts/gui-smoke.py",
+        "gui:MENU_CONTEXT"
+      ]
     },
     {
       "id": "REQ-SEL-922",
       "source": "docs/spec/13-interaction.md",
       "line": 1028,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsMenuItem.qml",
+        "qml/Hics/Files/HicsMenu.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/CONTEXT_TRANSFERS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-922.json",
+        "crates/hics-fm-qt/cpp/smoke_context.inc",
+        "scripts/gui-smoke.py",
+        "gui:MENU_CONTEXT",
+        "gui:SELECTION_CONTEXT"
+      ]
     },
     {
       "id": "REQ-SEL-923",
       "source": "docs/spec/13-interaction.md",
       "line": 1029,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsMenuItem.qml",
+        "qml/Hics/Files/HicsMenu.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/CONTEXT_TRANSFERS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-923.json",
+        "crates/hics-fm-qt/cpp/smoke_context.inc",
+        "scripts/gui-smoke.py",
+        "gui:MENU_CONTEXT"
+      ]
     },
     {
       "id": "REQ-SEL-924",
       "source": "docs/spec/13-interaction.md",
       "line": 1030,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsMenuItem.qml",
+        "qml/Hics/Files/HicsMenu.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/CONTEXT_TRANSFERS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-924.json",
+        "crates/hics-fm-qt/cpp/smoke_context.inc",
+        "scripts/gui-smoke.py",
+        "gui:MENU_CONTEXT"
+      ]
     },
     {
       "id": "REQ-SEL-925",
@@ -19636,9 +19729,25 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1432,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsMenuItem.qml",
+        "qml/Hics/Files/HicsMenu.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/CONTEXT_TRANSFERS.md",
+        "qml/Hics/Files/CopyDialog.qml",
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/link_batch.rs",
+        "crates/hics-fm-qt/src/paste_job.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-973.json",
+        "crates/hics-fm-qt/cpp/smoke_context.inc",
+        "scripts/gui-smoke.py",
+        "gui:PASTE_CONFLICT"
+      ]
     },
     {
       "id": "REQ-SEL-974",
@@ -19658,9 +19767,25 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1434,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsMenuItem.qml",
+        "qml/Hics/Files/HicsMenu.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/CONTEXT_TRANSFERS.md",
+        "qml/Hics/Files/CopyDialog.qml",
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/link_batch.rs",
+        "crates/hics-fm-qt/src/paste_job.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-975.json",
+        "crates/hics-fm-qt/cpp/smoke_context.inc",
+        "scripts/gui-smoke.py",
+        "gui:PASTE_CONFLICT"
+      ]
     },
     {
       "id": "REQ-SEL-976",
@@ -19710,9 +19835,27 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1467,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsMenuItem.qml",
+        "qml/Hics/Files/HicsMenu.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/CONTEXT_TRANSFERS.md",
+        "qml/Hics/Files/CopyDialog.qml",
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/link_batch.rs",
+        "crates/hics-fm-qt/src/paste_job.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-979.json",
+        "crates/hics-fm-qt/cpp/smoke_context.inc",
+        "scripts/gui-smoke.py",
+        "gui:PASTE_CONFLICT",
+        "rust:hics-fm-qt:copy_job::tests::copy_batch_preserves_data_and_reports_conflict_and_unsupported_entries",
+        "rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created"
+      ]
     },
     {
       "id": "REQ-SEL-980",

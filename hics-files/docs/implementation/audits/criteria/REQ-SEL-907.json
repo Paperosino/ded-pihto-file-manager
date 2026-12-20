@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-907",
+  "spec": "| REQ-SEL-907 | «Вставить как» MUST предлагать ровно три режима: переместить, скопировать, ссылка. | MUST |",
+  "build": "bc7286b29bf31ad3610274cfc4070db4f7aa91b5",
+  "review": "Самопроверка §32. Проверены кадры Qt с сокращённым движением. Замеры относятся к локальному стенду, без физического дисплея.",
+  "criteria": [
+    {
+      "condition": "Варианты вставки через меню",
+      "expected": "Ровно перемещение, копирование и ссылка",
+      "observed": "В Weston при открытии подменю проверяется count=3. Каждый из трёх кликов проверен по байтам, идентичности и журналу. Проверка ссылок включает Undo и имя вне UTF-8.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:MENU_CONTEXT",
+        "gui:PASTE_CONFLICT",
+        "rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created"
+      ],
+      "route": "Окно Qt → вставка в локальный каталог → конфликт → Enter → итог на диске",
+      "check": "gui:MENU_CONTEXT + gui:PASTE_CONFLICT + rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created"
+    }
+  ]
+}

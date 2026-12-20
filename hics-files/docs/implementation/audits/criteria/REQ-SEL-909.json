@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-909",
+  "spec": "| REQ-SEL-909 | При вставке в каталог, где уже есть имена, MUST использоваться общий механизм конфликтов, а не собственная логика. | MUST |",
+  "build": "bc7286b29bf31ad3610274cfc4070db4f7aa91b5",
+  "review": "Самопроверка §32. Проверены кадры Qt с сокращённым движением. Замеры относятся к локальному стенду, без физического дисплея.",
+  "criteria": [
+    {
+      "condition": "Конфликт имён при вставке",
+      "expected": "Общее разрешение конфликтов без замены",
+      "observed": "Вставка передаёт снимок каталога в CopyDialog. Проверены совпадение имён, оставшиеся байты и отсутствие записи поверх существующего файла.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:PASTE_CONFLICT",
+        "rust:hics-fm-qt:copy_job::tests::copy_batch_preserves_data_and_reports_conflict_and_unsupported_entries",
+        "rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created"
+      ],
+      "route": "Окно Qt → вставка в локальный каталог → конфликт → Enter → итог на диске",
+      "check": "gui:PASTE_CONFLICT + rust:hics-fm-qt:copy_job::tests::copy_batch_preserves_data_and_reports_conflict_and_unsupported_entries + rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created"
+    }
+  ]
+}
