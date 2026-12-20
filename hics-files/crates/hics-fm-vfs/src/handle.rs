@@ -37,9 +37,7 @@ impl FileHandle {
     }
 
     /// Read at most one MiB per request. A short read can indicate EOF.
-    ///
-    /// REQ-API-013 exception: the returned one-shot future is `Send` but
-    /// deliberately not `Sync`; the single owner awaits it once and drops it.
+    /// Abandoning a pending read cancels its own scope, never sibling requests.
     pub async fn read_at(
         &self,
         offset: u64,
@@ -50,12 +48,14 @@ impl FileHandle {
         if length > 1024 * 1024 || offset.checked_add(u64::from(length)).is_none() {
             return Err(VfsError::InvalidInput("invalid read range".into()));
         }
+        let child = cx.child();
+        let _cancel = child.cancellation.clone().drop_guard();
         let request = {
             let slot = self.0.lock().map_err(|_| VfsError::Worker("file lock poisoned".into()))?;
             slot.as_ref().ok_or_else(|| VfsError::InvalidInput("closed handle".into()))?.read_at(
                 offset,
                 length as usize,
-                cx.child(),
+                child,
             )
         };
         let data = request.await?;

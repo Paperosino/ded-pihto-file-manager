@@ -551,7 +551,7 @@
     {
       "id": "REQ-API-001",
       "source": "docs/spec/04-architecture.md",
-      "line": 325,
+      "line": 326,
       "level": "MUST",
       "status": "unassessed",
       "implementation_evidence": [],
@@ -560,7 +560,7 @@
     {
       "id": "REQ-API-002",
       "source": "docs/spec/04-architecture.md",
-      "line": 326,
+      "line": 327,
       "level": "MUST",
       "status": "unassessed",
       "implementation_evidence": [],
@@ -569,7 +569,7 @@
     {
       "id": "REQ-API-003",
       "source": "docs/spec/04-architecture.md",
-      "line": 327,
+      "line": 328,
       "level": "MUST",
       "status": "unassessed",
       "implementation_evidence": [],
@@ -578,7 +578,7 @@
     {
       "id": "REQ-API-004",
       "source": "docs/spec/04-architecture.md",
-      "line": 328,
+      "line": 329,
       "level": "MUST",
       "status": "unassessed",
       "implementation_evidence": [],
@@ -587,7 +587,7 @@
     {
       "id": "REQ-API-005",
       "source": "docs/spec/04-architecture.md",
-      "line": 329,
+      "line": 330,
       "level": "SHOULD",
       "status": "unassessed",
       "implementation_evidence": [],
@@ -1066,7 +1066,7 @@
     {
       "id": "REQ-ARC-001",
       "source": "docs/spec/04-architecture.md",
-      "line": 354,
+      "line": 355,
       "level": "MUST",
       "status": "unassessed",
       "implementation_evidence": [],
@@ -1075,7 +1075,7 @@
     {
       "id": "REQ-ARC-002",
       "source": "docs/spec/04-architecture.md",
-      "line": 355,
+      "line": 356,
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
@@ -1088,7 +1088,7 @@
     {
       "id": "REQ-ARC-003",
       "source": "docs/spec/04-architecture.md",
-      "line": 356,
+      "line": 357,
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
@@ -1101,7 +1101,7 @@
     {
       "id": "REQ-ARC-004",
       "source": "docs/spec/04-architecture.md",
-      "line": 357,
+      "line": 358,
       "level": "MUST",
       "status": "unassessed",
       "implementation_evidence": [],
@@ -1110,7 +1110,7 @@
     {
       "id": "REQ-ARC-005",
       "source": "docs/spec/04-architecture.md",
-      "line": 358,
+      "line": 359,
       "level": "MUST",
       "status": "unassessed",
       "implementation_evidence": [],
@@ -1119,7 +1119,7 @@
     {
       "id": "REQ-ARC-006",
       "source": "docs/spec/04-architecture.md",
-      "line": 359,
+      "line": 360,
       "level": "MUST",
       "status": "unassessed",
       "implementation_evidence": [],
@@ -1128,7 +1128,7 @@
     {
       "id": "REQ-ARC-020",
       "source": "docs/spec/04-architecture.md",
-      "line": 365,
+      "line": 366,
       "level": "MUST",
       "status": "unassessed",
       "implementation_evidence": [],
@@ -1137,7 +1137,7 @@
     {
       "id": "REQ-ARC-021",
       "source": "docs/spec/04-architecture.md",
-      "line": 366,
+      "line": 367,
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
@@ -1150,7 +1150,7 @@
     {
       "id": "REQ-ARC-022",
       "source": "docs/spec/04-architecture.md",
-      "line": 367,
+      "line": 368,
       "level": "MUST",
       "status": "unassessed",
       "implementation_evidence": [],
@@ -1159,7 +1159,7 @@
     {
       "id": "REQ-ARC-023",
       "source": "docs/spec/04-architecture.md",
-      "line": 368,
+      "line": 369,
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
@@ -1172,7 +1172,7 @@
     {
       "id": "REQ-ARC-024",
       "source": "docs/spec/04-architecture.md",
-      "line": 369,
+      "line": 370,
       "level": "MUST",
       "status": "unassessed",
       "implementation_evidence": [],
@@ -1181,7 +1181,7 @@
     {
       "id": "REQ-ARC-040",
       "source": "docs/spec/04-architecture.md",
-      "line": 456,
+      "line": 457,
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
@@ -1195,7 +1195,7 @@
     {
       "id": "REQ-ARC-041",
       "source": "docs/spec/04-architecture.md",
-      "line": 457,
+      "line": 458,
       "level": "MUST",
       "status": "unassessed",
       "implementation_evidence": [],
@@ -1204,7 +1204,7 @@
     {
       "id": "REQ-ARC-042",
       "source": "docs/spec/04-architecture.md",
-      "line": 458,
+      "line": 459,
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
@@ -1218,7 +1218,7 @@
     {
       "id": "REQ-ARC-043",
       "source": "docs/spec/04-architecture.md",
-      "line": 459,
+      "line": 460,
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
@@ -2431,7 +2431,7 @@
     {
       "id": "REQ-CFG-001",
       "source": "docs/spec/04-architecture.md",
-      "line": 277,
+      "line": 278,
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
@@ -2448,7 +2448,7 @@
     {
       "id": "REQ-CFG-002",
       "source": "docs/spec/04-architecture.md",
-      "line": 278,
+      "line": 279,
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
@@ -2465,7 +2465,7 @@
     {
       "id": "REQ-CFG-003",
       "source": "docs/spec/04-architecture.md",
-      "line": 279,
+      "line": 280,
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
@@ -2480,7 +2480,7 @@
     {
       "id": "REQ-CFG-004",
       "source": "docs/spec/04-architecture.md",
-      "line": 280,
+      "line": 281,
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
@@ -2494,7 +2494,7 @@
     {
       "id": "REQ-CFG-005",
       "source": "docs/spec/04-architecture.md",
-      "line": 281,
+      "line": 282,
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
@@ -2511,7 +2511,7 @@
     {
       "id": "REQ-CFG-006",
       "source": "docs/spec/04-architecture.md",
-      "line": 282,
+      "line": 283,
       "level": "SHOULD",
       "status": "met",
       "implementation_evidence": [
@@ -2526,7 +2526,7 @@
     {
       "id": "REQ-CFG-007",
       "source": "docs/spec/04-architecture.md",
-      "line": 283,
+      "line": 284,
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [

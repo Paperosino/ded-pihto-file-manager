@@ -27,6 +27,7 @@ python3 -B qa/deprecation/acceptance.py
 python3 -B qa/api-010/acceptance.py
 python3 -B qa/api-013/acceptance.py
 python3 -B qa/api-014/acceptance.py
+python3 -B qa/api-015/acceptance.py
 python3 -B scripts/check-requirements.py
 python3 -B scripts/test-requirement-anchors.py
 python3 -B scripts/test-copy-messages.py

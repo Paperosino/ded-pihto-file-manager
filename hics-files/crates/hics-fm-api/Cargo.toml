@@ -1,0 +1,23 @@
+[package]
+name = "hics-fm-api"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+hics-fm-core.workspace = true
+hics-fm-ops.workspace = true
+hics-fm-vfs.workspace = true
+hics-fm-search = { path = "../hics-fm-search" }
+tokio.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+hics-fm-backend-local.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

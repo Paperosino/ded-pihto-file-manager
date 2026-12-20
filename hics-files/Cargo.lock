@@ -1593,6 +1593,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e712f64ec3850b98572bffac52e2c6f282b29fe6c5fa6d42334b30be438d95c1"
 
 [[package]]
+name = "hics-fm-api"
+version = "0.1.0"
+dependencies = [
+ "hics-fm-backend-local",
+ "hics-fm-core",
+ "hics-fm-ops",
+ "hics-fm-search",
+ "hics-fm-vfs",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "hics-fm-app"
 version = "0.1.0"
 dependencies = [

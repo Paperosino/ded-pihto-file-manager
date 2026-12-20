@@ -152,7 +152,7 @@ impl ImportantPlacesWatch {
     /// Cancel observation and await any already-started bounded configuration read.
     pub async fn shutdown(mut self) {
         self.cancellation.cancel();
-        if let Some(task) = self.task.take() {
+        if let Some(task) = self.task.as_mut() {
             let _ = task.await;
         }
     }
@@ -160,6 +160,9 @@ impl ImportantPlacesWatch {
 impl Drop for ImportantPlacesWatch {
     fn drop(&mut self) {
         self.cancellation.cancel();
+        if let Some(task) = self.task.take() {
+            task.abort();
+        }
     }
 }
 async fn prepare(source: Source) -> io::Result<(Observation, io::Result<BTreeSet<String>>)> {
@@ -244,6 +247,31 @@ mod tests {
     use hics_fm_core::{FolderKey, ViewState, ViewStore};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
+
+    #[tokio::test]
+    async fn interrupted_shutdown_aborts_pending_observer() -> io::Result<()> {
+        let (held, released) = tokio::sync::oneshot::channel::<()>();
+        let task = tokio::spawn(async move {
+            let _guard = held;
+            std::future::pending::<()>().await;
+        });
+        let cancellation = CancellationToken::new();
+        let observer =
+            ImportantPlacesWatch { cancellation: cancellation.clone(), task: Some(task) };
+        let mut shutdown = Box::pin(observer.shutdown());
+        let state = std::future::Future::poll(
+            shutdown.as_mut(),
+            &mut std::task::Context::from_waker(std::task::Waker::noop()),
+        );
+        assert!(state.is_pending(), "shutdown did not wait for the pending task");
+        drop(shutdown);
+        assert!(cancellation.is_cancelled(), "observer did not receive cancellation");
+        assert!(
+            tokio::time::timeout(Duration::from_secs(2), released).await?.is_err(),
+            "unexpected observer output"
+        );
+        Ok(())
+    }
 
     #[tokio::test]
     async fn unlinked_config_close_does_not_refresh_replacement() -> io::Result<()> {

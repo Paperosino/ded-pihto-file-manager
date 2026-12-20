@@ -520,7 +520,7 @@ impl DirStream {
     pub async fn close(mut self) -> Result<(), VfsError> {
         self.context.cancellation.cancel();
         self.receiver.close();
-        if let Some(worker) = self.worker.take() {
+        if let Some(worker) = self.worker.as_mut() {
             worker.await.map_err(|e| VfsError::Worker(e.to_string()))?;
         }
         Ok(())
@@ -531,6 +531,11 @@ impl Drop for DirStream {
     fn drop(&mut self) {
         self.context.cancellation.cancel();
         self.receiver.close();
+        // Abort pending async producers. An active blocking syscall instead
+        // observes the token and closed receiver at its next safe boundary.
+        if let Some(worker) = self.worker.take() {
+            worker.abort();
+        }
     }
 }
 

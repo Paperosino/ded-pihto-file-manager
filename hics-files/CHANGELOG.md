@@ -23,3 +23,5 @@ without a deprecation cycle.
   subscriptions and boxed request futures. See [migration notes](docs/implementation/THREAD_SAFETY.md).
 - Qt embedders now use scoped `with_runtime(&runtime, session)` in place of
   `install_runtime(handle)`. See [host ownership](docs/implementation/HOST_RUNTIME.md).
+- Added the headless hics-fm-api facade and scoped directory, watch, operation
+  and name-search handles. See [ownership and cancellation](docs/implementation/HANDLE_LIFETIMES.md).

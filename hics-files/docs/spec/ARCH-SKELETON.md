@@ -21,6 +21,7 @@ hics-files/
     hics-fm-backend-archive/  # прямое чтение ZIP и ZIP64 через CLI. Остальные форматы запланированы
     hics-fm-backend-search/   # виртуальная ФС результатов поиска
     hics-fm-ops/              # движок операций: планировщик, задания, прогресс, undo
+    hics-fm-api/              # фасад хоста, сеансы и отмена
     hics-fm-meta/             # xattr и SQLite-индекс пользовательских полей. MIME и миниатюры пока в других крейтах
     hics-fm-index/            # индексация и поиск (Tantivy + собственный writer)
     hics-fm-config/           # настройки, per-folder view properties, миграции

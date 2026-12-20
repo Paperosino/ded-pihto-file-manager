@@ -727,6 +727,22 @@ fn lower_priority() {
         eprintln!("hics-fm: failed to set idle search I/O: {error}");
     }
 }
+/// Search names on a blocking worker without consulting host settings or
+/// creating, modifying or clearing a persistent index. Honor local exclusions.
+pub fn walk_names(location: &Uri, text: &str, cancel: impl Fn() -> bool) -> Result<String> {
+    if cancel() {
+        return Err(SearchError::Cancelled);
+    }
+    if location.scheme() != hics_fm_core::UriScheme::File || text.trim().starts_with("content:") {
+        return Err(SearchError::Invalid("local name search required"));
+    }
+    let root = Path::new(std::ffi::OsStr::from_bytes(location.local_bytes())).canonicalize()?;
+    if !allowed_root(&root) {
+        return Err(SearchError::Invalid("unsupported search root"));
+    }
+    run(&root, text, None, true, cancel)
+}
+
 /// Run on a dedicated worker. Use a fresh traversal when explicitly requested.
 pub fn search(uri: &str, text: &str, walk_only: bool, cancel: impl Fn() -> bool) -> Result<String> {
     lower_priority();
