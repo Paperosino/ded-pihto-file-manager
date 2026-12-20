@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-API-033",
+  "spec": "| REQ-API-033 | Плагин MUST NOT блокировать UI: `invoke` вызывается в фоне, кроме `Ui`-варианта. | MUST |",
+  "build": "d1462a6107d080f7cd0b7ace9f9c6870091a2dac",
+  "review": "Самопроверка по §32 без team_guard. Проверены декларативные расширения API 1.0, без загрузки стороннего кода в адресное пространство хоста.",
+  "criteria": [
+    {
+      "condition": "Фоновый вызов из свойств",
+      "expected": "При ожидании процесса продолжать обработку клавиатуры",
+      "observed": "Tab изменил фокус до завершения фонового запроса в Tokio.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ],
+      "route": "Свойства → Расширения → crates/hics-fm-qt/src/properties/extensions.rs → crates/hics-fm-api/src/actions.rs",
+      "check": "rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process + gui:EXTENSIONS + gui:PROPERTIES"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-API-001",
+  "spec": "| REQ-API-001 | Встроенные и внешние расширения MUST регистрироваться одним механизмом; у встроенных нет привилегий. | MUST |",
+  "build": "d1462a6107d080f7cd0b7ace9f9c6870091a2dac",
+  "review": "Самопроверка по §32 без team_guard. Проверены декларативные расширения API 1.0, без загрузки стороннего кода в адресное пространство хоста.",
+  "criteria": [
+    {
+      "condition": "Общий механизм регистрации без повышенных прав",
+      "expected": "Применять один фильтр и выдачу прав независимо от источника",
+      "observed": "Встроенное действие и пользовательское доступны в общем каталоге. Без выдачи прав запуск запрещён.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::builtin_and_user_actions_share_registry_and_permissions",
+        "script:actions",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ],
+      "route": "Свойства → Расширения → crates/hics-fm-qt/src/properties/extensions.rs → crates/hics-fm-api/src/actions.rs",
+      "check": "rust:hics-fm-api:actions::tests::builtin_and_user_actions_share_registry_and_permissions + script:actions + gui:EXTENSIONS + gui:PROPERTIES"
+    }
+  ]
+}

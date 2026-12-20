@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-API-060",
+  "spec": "| REQ-API-060 | Публичные крейты MUST помечать экспериментальные API атрибутом `#[doc(hidden)]` или отдельным модулем `unstable`, и MUST NOT обещать их стабильность. | MUST |",
+  "build": "d1462a6107d080f7cd0b7ace9f9c6870091a2dac",
+  "review": "Самопроверка по §32 без team_guard. Проверены декларативные расширения API 1.0, без загрузки стороннего кода в адресное пространство хоста.",
+  "criteria": [
+    {
+      "condition": "Экспериментальные контракты за границей стабильного API",
+      "expected": "Публичный импорт через unstable, без обещания совместимости",
+      "observed": "Используется unstable::actions, исходный модуль закрыт. В документации допускается изменение сигнатур.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::preview_is_explicit_in_changelog_and_rust_surface",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ],
+      "route": "Свойства → Расширения → crates/hics-fm-qt/src/properties/extensions.rs → crates/hics-fm-api/src/actions.rs",
+      "check": "rust:hics-fm-api:actions::tests::preview_is_explicit_in_changelog_and_rust_surface + gui:EXTENSIONS + gui:PROPERTIES"
+    }
+  ]
+}

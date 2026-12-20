@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-API-002",
+  "spec": "| REQ-API-002 | Плагин MUST объявлять `api_version`; несовместимый плагин MUST NOT загружаться, ошибка — в лог и в UI-список плагинов. | MUST |",
+  "build": "d1462a6107d080f7cd0b7ace9f9c6870091a2dac",
+  "review": "Самопроверка по §32 без team_guard. Проверены декларативные расширения API 1.0, без загрузки стороннего кода в адресное пространство хоста.",
+  "criteria": [
+    {
+      "condition": "Обязательная версия и диагностика",
+      "expected": "Не регистрировать несовместимый манифест, вывести отказ в журнал и список",
+      "observed": "Пропуск версии отклонён парсером. Для 99.0 получены stderr и видимая причина отказа рядом с работающим действием.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::required_manifest_and_version_fields",
+        "rust:hics-fm-api:actions::tests::management_rows_expose_host_origin_and_compatibility_errors",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ],
+      "route": "Свойства → Расширения → crates/hics-fm-qt/src/properties/extensions.rs → crates/hics-fm-api/src/actions.rs",
+      "check": "rust:hics-fm-api:actions::tests::required_manifest_and_version_fields + rust:hics-fm-api:actions::tests::management_rows_expose_host_origin_and_compatibility_errors + gui:EXTENSIONS + gui:PROPERTIES"
+    }
+  ]
+}

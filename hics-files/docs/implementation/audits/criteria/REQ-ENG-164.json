@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-164",
+  "spec": "| REQ-ENG-164 | Плагин с `api_version` другого мажора MUST NOT загружаться и MUST отображаться в списке плагинов с причиной. | MUST | [24](24-api-for-hics.md) §6 | тест `plugin_major_mismatch_rejected` |",
+  "build": "d1462a6107d080f7cd0b7ace9f9c6870091a2dac",
+  "review": "Самопроверка по §32 без team_guard. Проверены декларативные расширения API 1.0, без загрузки стороннего кода в адресное пространство хоста.",
+  "criteria": [
+    {
+      "condition": "Отказ другой основной версии с объяснением",
+      "expected": "Исключить API 99 из запуска и сохранить причину в списке",
+      "observed": "В свойствах obsolete отклонён с указанием ожидаемой версии 1.0. Совместимое действие запущено.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::management_rows_expose_host_origin_and_compatibility_errors",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ],
+      "route": "Свойства → Расширения → crates/hics-fm-qt/src/properties/extensions.rs → crates/hics-fm-api/src/actions.rs",
+      "check": "rust:hics-fm-api:actions::tests::management_rows_expose_host_origin_and_compatibility_errors + gui:EXTENSIONS + gui:PROPERTIES"
+    }
+  ]
+}

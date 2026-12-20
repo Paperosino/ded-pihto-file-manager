@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-API-003",
+  "spec": "| REQ-API-003 | Падение плагина MUST NOT ронять приложение: вызовы через `catch_unwind`, отключение после N падений. | MUST |",
+  "build": "d1462a6107d080f7cd0b7ace9f9c6870091a2dac",
+  "review": "Самопроверка по §32 без team_guard. Проверены декларативные расширения API 1.0, без загрузки стороннего кода в адресное пространство хоста.",
+  "criteria": [
+    {
+      "condition": "Изоляция сбоя вызова",
+      "expected": "Перехватить раскрутку стека и сохранить хост работоспособным",
+      "observed": "После искусственного unwind хост вернул ошибку, после третьего отказа заблокирован только источник.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::panic_isolation_disables_only_offender_on_third_failure",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ],
+      "route": "Свойства → Расширения → crates/hics-fm-qt/src/properties/extensions.rs → crates/hics-fm-api/src/actions.rs",
+      "check": "rust:hics-fm-api:actions::tests::panic_isolation_disables_only_offender_on_third_failure + gui:EXTENSIONS + gui:PROPERTIES"
+    }
+  ]
+}

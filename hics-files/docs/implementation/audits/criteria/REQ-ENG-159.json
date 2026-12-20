@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-159",
+  "spec": "| REQ-ENG-159 | Экспериментальное API MUST жить в `unstable` и MUST NOT попадать в changelog как стабильное. | MUST | пользователь не должен строить на нестабильном | `cargo doc`, ревью |",
+  "build": "d1462a6107d080f7cd0b7ace9f9c6870091a2dac",
+  "review": "Самопроверка по §32 без team_guard. Проверены декларативные расширения API 1.0, без загрузки стороннего кода в адресное пространство хоста.",
+  "criteria": [
+    {
+      "condition": "Маркировка preview в rustdoc и журнале изменений",
+      "expected": "Отделить нестабильные типы и в документации, и в релизных заметках",
+      "observed": "cargo doc показывает unstable::actions. CHANGELOG отмечает экспериментальный статус.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::preview_is_explicit_in_changelog_and_rust_surface",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ],
+      "route": "Свойства → Расширения → crates/hics-fm-qt/src/properties/extensions.rs → crates/hics-fm-api/src/actions.rs",
+      "check": "rust:hics-fm-api:actions::tests::preview_is_explicit_in_changelog_and_rust_surface + gui:EXTENSIONS + gui:PROPERTIES"
+    }
+  ]
+}

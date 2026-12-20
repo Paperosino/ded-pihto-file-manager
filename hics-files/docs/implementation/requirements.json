@@ -553,36 +553,90 @@
       "source": "docs/spec/04-architecture.md",
       "line": 326,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-qt/src/properties/extensions.rs",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-001.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-qt/cpp/smoke_extensions.inc",
+        "rust:hics-fm-api:actions::tests::builtin_and_user_actions_share_registry_and_permissions",
+        "script:actions",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ]
     },
     {
       "id": "REQ-API-002",
       "source": "docs/spec/04-architecture.md",
       "line": 327,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-qt/src/properties/extensions.rs",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-002.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-qt/cpp/smoke_extensions.inc",
+        "rust:hics-fm-api:actions::tests::required_manifest_and_version_fields",
+        "rust:hics-fm-api:actions::tests::management_rows_expose_host_origin_and_compatibility_errors",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ]
     },
     {
       "id": "REQ-API-003",
       "source": "docs/spec/04-architecture.md",
       "line": 328,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-qt/src/properties/extensions.rs",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-003.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-qt/cpp/smoke_extensions.inc",
+        "rust:hics-fm-api:actions::tests::panic_isolation_disables_only_offender_on_third_failure",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ]
     },
     {
       "id": "REQ-API-004",
       "source": "docs/spec/04-architecture.md",
       "line": 329,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-qt/src/properties/extensions.rs",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/ACTIONS.md",
+        "crates/hics-fm-api/src/lib.rs",
+        "CHANGELOG.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-004.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-qt/cpp/smoke_extensions.inc",
+        "rust:hics-fm-api:actions::tests::projection_checks_grants_before_reading_selection",
+        "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable",
+        "rust:hics-fm-api:actions::tests::child_environment_and_output_limit",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ]
     },
     {
       "id": "REQ-API-005",
@@ -818,18 +872,42 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 189,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-qt/src/properties/extensions.rs",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-033.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-qt/cpp/smoke_extensions.inc",
+        "rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ]
     },
     {
       "id": "REQ-API-034",
       "source": "docs/spec/24-api-for-hics.md",
       "line": 190,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-qt/src/properties/extensions.rs",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-034.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-qt/cpp/smoke_extensions.inc",
+        "rust:hics-fm-api:actions::tests::panic_isolation_disables_only_offender_on_third_failure",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ]
     },
     {
       "id": "REQ-API-035",
@@ -973,9 +1051,23 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 276,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-qt/src/properties/extensions.rs",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/ACTIONS.md",
+        "crates/hics-fm-api/src/lib.rs",
+        "CHANGELOG.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-060.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-qt/cpp/smoke_extensions.inc",
+        "rust:hics-fm-api:actions::tests::preview_is_explicit_in_changelog_and_rust_surface",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ]
     },
     {
       "id": "REQ-API-061",
@@ -1100,9 +1192,21 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 306,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-qt/src/properties/extensions.rs",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-074.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-qt/cpp/smoke_extensions.inc",
+        "rust:hics-fm-api:actions::tests::management_rows_expose_host_origin_and_compatibility_errors",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ]
     },
     {
       "id": "REQ-API-121",
@@ -1189,19 +1293,22 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 999,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-api/src/actions.rs",
-        "crates/hics-fm-cli/src/actions.rs",
+        "crates/hics-fm-qt/src/properties/extensions.rs",
+        "qml/Hics/Files/PropertiesDialog.qml",
         "docs/implementation/ACTIONS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-221.json",
         "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-qt/cpp/smoke_extensions.inc",
         "script:actions",
-        "rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process"
-      ],
-      "remaining": "Проверена отзывчивость исполнителя Tokio. Требуется отдельный запуск из Qt с проверкой отклика окна во время зависания."
+        "rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ]
     },
     {
       "id": "REQ-API-222",
@@ -4480,9 +4587,23 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1214,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-qt/src/properties/extensions.rs",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/ACTIONS.md",
+        "crates/hics-fm-api/src/lib.rs",
+        "CHANGELOG.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-159.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-qt/cpp/smoke_extensions.inc",
+        "rust:hics-fm-api:actions::tests::preview_is_explicit_in_changelog_and_rust_surface",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ]
     },
     {
       "id": "REQ-ENG-160",
@@ -4531,9 +4652,21 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1251,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-qt/src/properties/extensions.rs",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-164.json",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-qt/cpp/smoke_extensions.inc",
+        "rust:hics-fm-api:actions::tests::management_rows_expose_host_origin_and_compatibility_errors",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ]
     },
     {
       "id": "REQ-ENG-165",

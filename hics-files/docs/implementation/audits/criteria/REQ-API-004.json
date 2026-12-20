@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "REQ-API-004",
+  "spec": "| REQ-API-004 | Плагины MUST NOT получать доступ к `&mut` внутренним структурам; только через публичные трейты. | MUST |",
+  "build": "d1462a6107d080f7cd0b7ace9f9c6870091a2dac",
+  "review": "Самопроверка по §32 без team_guard. Проверены декларативные расширения API 1.0, без загрузки стороннего кода в адресное пространство хоста.",
+  "criteria": [
+    {
+      "condition": "Только неизменяемая проекция выделения",
+      "expected": "Ограничить аргументы публичным ActionSelection и проверять разрешения",
+      "observed": "PathOnly предоставил путь без запроса URI. Без read:path получен отказ. Процессу передаются только собственные аргументы.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::projection_checks_grants_before_reading_selection",
+        "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable",
+        "rust:hics-fm-api:actions::tests::child_environment_and_output_limit",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ],
+      "route": "Свойства → Расширения → crates/hics-fm-qt/src/properties/extensions.rs → crates/hics-fm-api/src/actions.rs",
+      "check": "rust:hics-fm-api:actions::tests::projection_checks_grants_before_reading_selection + rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable + rust:hics-fm-api:actions::tests::child_environment_and_output_limit + gui:EXTENSIONS + gui:PROPERTIES"
+    }
+  ]
+}

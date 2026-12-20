@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-221",
   "spec": "| REQ-API-221 | Плагины — отдельные процессы; хост ограничивает время ответа и убивает зависшие | MUST | B10 | плагин-«спящий» убит, UI жив |",
-  "build": "108d2f183b0dc4abbe5ad4606582d588bee7a69d",
-  "review": "Самопроверка по §32 без team_guard. Область действия — декларативные расширения API 1.0 и публичный CLI. Произвольные библиотеки и интеграция в графическое меню не заявлены.",
+  "build": "d1462a6107d080f7cd0b7ace9f9c6870091a2dac",
+  "review": "Самопроверка по §32 без team_guard. Проверены декларативные расширения API 1.0, без загрузки стороннего кода в адресное пространство хоста.",
   "criteria": [
     {
       "condition": "Остановка зависшего дочернего процесса без остановки исполнителя",
@@ -19,8 +19,17 @@
     },
     {
       "condition": "Отзывчивость окна приложения во время исполнения действия",
-      "verdict": "BLOCKED",
-      "reason": "Проверена отзывчивость исполнителя Tokio. Требуется отдельный запуск из Qt с проверкой отклика окна во время зависания."
+      "expected": "Обработать Tab при активном процессе и показать таймаут",
+      "observed": "Сначала получено file2.txt. При втором вызове фокус переместился до возврата timeout.",
+      "verdict": "PASS",
+      "probes": [
+        "script:actions",
+        "rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process",
+        "gui:EXTENSIONS",
+        "gui:PROPERTIES"
+      ],
+      "route": "Свойства → Расширения → crates/hics-fm-qt/src/properties/extensions.rs → crates/hics-fm-api/src/actions.rs",
+      "check": "script:actions + rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process + gui:EXTENSIONS + gui:PROPERTIES"
     }
   ]
 }
