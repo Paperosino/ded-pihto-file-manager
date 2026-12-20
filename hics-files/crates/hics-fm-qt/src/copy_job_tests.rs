@@ -21,7 +21,9 @@ impl VfsBackend for SpaceProbe {
         _: OpContext,
     ) -> Pin<
         Box<
-            dyn std::future::Future<Output = Result<hics_fm_vfs::FilesystemSpace, VfsError>> + Send,
+            dyn std::future::Future<Output = Result<hics_fm_vfs::FilesystemSpace, VfsError>>
+                + Send
+                + Sync,
         >,
     > {
         if self
@@ -45,8 +47,13 @@ impl VfsBackend for SpaceProbe {
         follow: Follow,
         sync: StatSync,
         context: OpContext,
-    ) -> Pin<Box<dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>> + Send>>
-    {
+    ) -> Pin<
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>>
+                + Send
+                + Sync,
+        >,
+    > {
         LocalBackend.stat(uri, follow, sync, context)
     }
     fn list(
@@ -243,8 +250,13 @@ impl VfsBackend for PreflightGate {
         follow: Follow,
         sync: StatSync,
         context: OpContext,
-    ) -> Pin<Box<dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>> + Send>>
-    {
+    ) -> Pin<
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>>
+                + Send
+                + Sync,
+        >,
+    > {
         self.calls.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(uri.clone());
         if uri != &self.blocked {
             return LocalBackend.stat(uri, follow, sync, context);
@@ -267,7 +279,9 @@ impl VfsBackend for PreflightGate {
         context: OpContext,
     ) -> Pin<
         Box<
-            dyn std::future::Future<Output = Result<hics_fm_vfs::FilesystemSpace, VfsError>> + Send,
+            dyn std::future::Future<Output = Result<hics_fm_vfs::FilesystemSpace, VfsError>>
+                + Send
+                + Sync,
         >,
     > {
         self.space_calls.fetch_add(1, Ordering::SeqCst);
@@ -448,8 +462,13 @@ impl VfsBackend for TransferGate {
         follow: Follow,
         sync: StatSync,
         context: OpContext,
-    ) -> Pin<Box<dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>> + Send>>
-    {
+    ) -> Pin<
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>>
+                + Send
+                + Sync,
+        >,
+    > {
         LocalBackend.stat(uri, follow, sync, context)
     }
     fn copy_file(
@@ -458,8 +477,13 @@ impl VfsBackend for TransferGate {
         to: &Uri,
         options: CopyFileOptions,
         context: OpContext,
-    ) -> Pin<Box<dyn std::future::Future<Output = Result<hics_fm_vfs::CopyReceipt, VfsError>> + Send>>
-    {
+    ) -> Pin<
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::CopyReceipt, VfsError>>
+                + Send
+                + Sync,
+        >,
+    > {
         let from = from.clone();
         let to = to.clone();
         let data = self.data.clone();
@@ -565,8 +589,13 @@ impl VfsBackend for CancelSourceStat {
         follow: Follow,
         sync: StatSync,
         context: OpContext,
-    ) -> Pin<Box<dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>> + Send>>
-    {
+    ) -> Pin<
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>>
+                + Send
+                + Sync,
+        >,
+    > {
         if uri == &self.source {
             self.cancel.cancel();
             Box::pin(async { Err(VfsError::Cancelled) })
@@ -798,8 +827,13 @@ impl VfsBackend for RacingTarget {
         follow: Follow,
         sync: StatSync,
         context: OpContext,
-    ) -> Pin<Box<dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>> + Send>>
-    {
+    ) -> Pin<
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>>
+                + Send
+                + Sync,
+        >,
+    > {
         let uri = uri.clone();
         let target = self.target.clone();
         let once = self.once.clone();

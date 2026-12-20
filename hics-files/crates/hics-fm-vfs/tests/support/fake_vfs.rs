@@ -66,7 +66,7 @@ impl<C: Fn() -> u64> FakeVfs<C> {
         self.partial.map_or(n, |cap| cap.get().min(n))
     }
 }
-type Reply<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>>;
+type Reply<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
 fn check(cx: &OpContext) -> Result<(), VfsError> {
     if cx.cancellation.is_cancelled() {
         return Err(VfsError::Cancelled);

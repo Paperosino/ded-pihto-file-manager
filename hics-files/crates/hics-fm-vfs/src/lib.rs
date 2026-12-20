@@ -1,25 +1,27 @@
 //! Runtime-neutral listing values and a bounded, cancellable async directory stream.
-//! REQ-API-013 exception: public async functions and methods return one-shot
-//! `Send`-not-`Sync` futures. Each future is awaited once by its single owner;
-//! the exception covers the returned future type and any named request alias.
 #![forbid(unsafe_code)]
 
-/// Ordered results for a no-follow observation of sibling entries.
+/// Pin a single-consumer request without requiring its captures to be shared.
 ///
-/// REQ-API-013 exception: this one-shot request future is `Send` but not
-/// `Sync`; the single owner awaits it once and then drops it.
+/// The returned handle can be referenced from multiple threads. Only an
+/// exclusive pinned borrow can poll the inner future. Dropping this handle
+/// drops the future immediately, without spawning a worker or taking a lock.
+pub fn boxed_request<'a, T: 'a>(
+    future: impl Future<Output = Result<T, VfsError>> + Send + 'a,
+) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync + 'a>> {
+    Box::pin(sync_wrapper::SyncFuture::new(future))
+}
+
+/// Ordered results for a no-follow observation of sibling entries.
 pub type StatGroup =
-    Pin<Box<dyn Future<Output = Result<Vec<Result<StatxLike, VfsError>>, VfsError>> + Send>>;
+    Pin<Box<dyn Future<Output = Result<Vec<Result<StatxLike, VfsError>>, VfsError>> + Send + Sync>>;
 /// Kernel-unique mount identity for file observations, distinct from mountinfo row IDs.
 pub const UNIQUE_MOUNT_MASK: u32 = linux_raw_sys::general::STATX_MNT_ID_UNIQUE;
 mod handle;
 pub use handle::{FileHandle, ReadRequest, ReadSource};
 pub mod blocking;
 /// Opening an opaque reader using a backend-owned worker.
-///
-/// REQ-API-013 exception: this one-shot request future is `Send` but not
-/// `Sync`; the single owner awaits it once and then drops it.
-pub type OpenRequest = Pin<Box<dyn Future<Output = Result<FileHandle, VfsError>> + Send>>;
+pub type OpenRequest = Pin<Box<dyn Future<Output = Result<FileHandle, VfsError>> + Send + Sync>>;
 mod registry;
 pub use registry::{BackendRegistry, transfer_uri};
 pub mod mounts;
@@ -556,11 +558,6 @@ pub enum RenameFlags {
 ///     let _ = backend.list(std::path::Path::new("/"), options, cx);
 /// }
 /// ```
-///
-/// REQ-API-013 exception: the public methods of this trait return one-shot
-/// `Pin<Box<dyn Future<...> + Send>>` request futures. Those request types are
-/// `Send` but deliberately not `Sync`; each is awaited once by its single
-/// owner. The exception applies to every such future return in this trait.
 pub trait VfsBackend: Send + Sync + 'static {
     /// Change permissions only for the inspected object and previous mode.
     fn set_mode_checked(
@@ -623,7 +620,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         _directory: &Uri,
         _expected: LocalIdentity,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "sync_directory", scheme: "unknown" })
@@ -639,7 +636,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         _expected: LocalIdentity,
         _source_directories: Vec<LocalIdentity>,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "check_tree_destination", scheme: "unknown" })
@@ -652,7 +649,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         &self,
         _directory: &Uri,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<FilesystemSpace, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<FilesystemSpace, VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "filesystem_space", scheme: "unknown" })
@@ -671,7 +668,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         _to: &Uri,
         _options: CopyFileOptions,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<CopyReceipt, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<CopyReceipt, VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "copy_file", scheme: "unknown" })
@@ -687,7 +684,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         _to: &Uri,
         _flags: RenameFlags,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "rename", scheme: "unknown" })
@@ -700,7 +697,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         _source: &Uri,
         _expected: LocalIdentity,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<TrashReceipt, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<TrashReceipt, VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "trash_checked", scheme: "unknown" })
@@ -714,7 +711,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         _original: &Uri,
         _info: LocalIdentity,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<TrashEntry, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<TrashEntry, VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "resolve_trashed", scheme: "unknown" })
@@ -728,7 +725,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         _target: &Uri,
         _expected: LocalIdentity,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "restore_trash_checked", scheme: "unknown" })
@@ -741,7 +738,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         _entry: TrashEntry,
         _expected: LocalIdentity,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "purge_trash_checked", scheme: "unknown" })
@@ -754,7 +751,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         _uri: &Uri,
         _expected: LocalIdentity,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "unlink_checked", scheme: "unknown" })
@@ -770,7 +767,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         _uri: &Uri,
         _mode: u32,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "mkdir", scheme: "unknown" })
@@ -785,7 +782,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         _to: &Uri,
         _options: SymlinkCopyOptions,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<SymlinkCopyReceipt, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<SymlinkCopyReceipt, VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "copy_symlink", scheme: "unknown" })
@@ -801,7 +798,8 @@ pub trait VfsBackend: Send + Sync + 'static {
         _to: &Uri,
         _options: DirectoryMetadataOptions,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<DirectoryMetadataReceipt, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<DirectoryMetadataReceipt, VfsError>> + Send + Sync>>
+    {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "set_directory_metadata", scheme: "unknown" })
@@ -819,7 +817,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         _expected_source: LocalIdentity,
         _expected_parent: LocalIdentity,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "hard_link", scheme: "unknown" })
@@ -836,7 +834,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         _mode: u32,
         _expected_parent: LocalIdentity,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "mkdir_checked", scheme: "unknown" })
@@ -852,7 +850,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         _mode: u32,
         _expected_parent: LocalIdentity,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "create_file_checked", scheme: "unknown" })
@@ -879,7 +877,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         follow: Follow,
         sync: StatSync,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send>>;
+    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>>;
 
     /// Start asynchronous directory enumeration on an existing runtime.
     fn list(
@@ -922,7 +920,7 @@ pub trait VfsBackend: Send + Sync + 'static {
         _mode: u32,
         _keep_special_bits: bool,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<PermissionChange, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<PermissionChange, VfsError>> + Send + Sync>> {
         Box::pin(async move {
             context.check()?;
             Err(VfsError::Unsupported { op: "set_mode", scheme: "unknown" })
@@ -999,14 +997,13 @@ pub struct TrashEntry {
 }
 
 /// Verified ACL after a descriptor-anchored ACL edit.
-///
-/// REQ-API-013 exception: this one-shot request future is `Send` but not
-/// `Sync`; the single owner awaits it once and then drops it.
-pub type AclRequest = Pin<Box<dyn Future<Output = Result<AclSnapshot, VfsError>> + Send>>;
+pub type AclRequest = Pin<Box<dyn Future<Output = Result<AclSnapshot, VfsError>> + Send + Sync>>;
 
 /// Verified mode and refreshed ACL on the same descriptor.
-///
-/// REQ-API-013 exception: this one-shot request future is `Send` but not
-/// `Sync`; the single owner awaits it once and then drops it.
-pub type PermissionRequest =
-    Pin<Box<dyn Future<Output = Result<(PermissionChange, Option<AclSnapshot>), VfsError>> + Send>>;
+pub type PermissionRequest = Pin<
+    Box<
+        dyn Future<Output = Result<(PermissionChange, Option<AclSnapshot>), VfsError>>
+            + Send
+            + Sync,
+    >,
+>;

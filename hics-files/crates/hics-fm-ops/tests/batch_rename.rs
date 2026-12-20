@@ -21,7 +21,7 @@ use std::{
     time::Duration,
 };
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
-type ResultFuture<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>>;
+type ResultFuture<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
 fn context() -> OpContext {
     OpContext::new(DirGeneration(1))
 }

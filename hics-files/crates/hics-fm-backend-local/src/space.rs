@@ -15,7 +15,7 @@ use std::{
 pub(crate) fn query(
     uri: Uri,
     context: OpContext,
-) -> Pin<Box<dyn Future<Output = Result<FilesystemSpace, VfsError>> + Send>> {
+) -> Pin<Box<dyn Future<Output = Result<FilesystemSpace, VfsError>> + Send + Sync>> {
     let shared =
         context.batch_directory.as_ref().filter(|(dir, _)| dir == &uri).map(|(_, fd)| fd.clone());
     crate::blocking::run(context, move || {

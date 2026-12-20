@@ -14,7 +14,7 @@ use std::{
     sync::Arc,
     time::Duration,
 };
-type ResultFuture<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>>;
+type ResultFuture<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
 fn context() -> OpContext {
     OpContext::new(DirGeneration(1))
 }

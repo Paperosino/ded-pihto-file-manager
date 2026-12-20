@@ -1,7 +1,4 @@
 //! Linux local backend: bounded getdents64 listing and descriptor-relative statx.
-//! REQ-API-013 exception: public async functions and methods return one-shot
-//! `Send`-not-`Sync` futures. Each future is awaited once by its single owner;
-//! the exception covers the returned future type and any named request alias.
 #![deny(rustdoc::broken_intra_doc_links)]
 
 mod acl;
@@ -114,7 +111,8 @@ impl VfsBackend for LocalBackend {
         directory: &Uri,
         expected: hics_fm_vfs::LocalIdentity,
         context: OpContext,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
+    {
         sync_directory::sync(directory.clone(), expected, context)
     }
 
@@ -124,7 +122,8 @@ impl VfsBackend for LocalBackend {
         expected: hics_fm_vfs::LocalIdentity,
         source_directories: Vec<hics_fm_vfs::LocalIdentity>,
         context: OpContext,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
+    {
         ancestry::check(directory.clone(), expected, source_directories, context)
     }
 
@@ -134,7 +133,9 @@ impl VfsBackend for LocalBackend {
         context: OpContext,
     ) -> std::pin::Pin<
         Box<
-            dyn std::future::Future<Output = Result<hics_fm_vfs::FilesystemSpace, VfsError>> + Send,
+            dyn std::future::Future<Output = Result<hics_fm_vfs::FilesystemSpace, VfsError>>
+                + Send
+                + Sync,
         >,
     > {
         space::query(directory.clone(), context)
@@ -147,7 +148,11 @@ impl VfsBackend for LocalBackend {
         options: hics_fm_vfs::CopyFileOptions,
         context: OpContext,
     ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = Result<hics_fm_vfs::CopyReceipt, VfsError>> + Send>,
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::CopyReceipt, VfsError>>
+                + Send
+                + Sync,
+        >,
     > {
         copy::copy(from.clone(), to.clone(), options, context)
     }
@@ -158,7 +163,8 @@ impl VfsBackend for LocalBackend {
         to: &Uri,
         flags: hics_fm_vfs::RenameFlags,
         context: OpContext,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
+    {
         rename::rename(from.clone(), to.clone(), flags, context)
     }
 
@@ -168,7 +174,11 @@ impl VfsBackend for LocalBackend {
         expected: hics_fm_vfs::LocalIdentity,
         context: OpContext,
     ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = Result<hics_fm_vfs::TrashReceipt, VfsError>> + Send>,
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::TrashReceipt, VfsError>>
+                + Send
+                + Sync,
+        >,
     > {
         let source = source.clone();
         blocking::run_mutation(context, move |cx| {
@@ -191,7 +201,11 @@ impl VfsBackend for LocalBackend {
         info: hics_fm_vfs::LocalIdentity,
         context: OpContext,
     ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = Result<hics_fm_vfs::TrashEntry, VfsError>> + Send>,
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::TrashEntry, VfsError>>
+                + Send
+                + Sync,
+        >,
     > {
         let payload = payload.clone();
         let original = original.clone();
@@ -233,7 +247,8 @@ impl VfsBackend for LocalBackend {
         target: &Uri,
         expected: hics_fm_vfs::LocalIdentity,
         context: OpContext,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
+    {
         let target = target.clone();
         blocking::run_mutation(context, move |cx| {
             use std::os::unix::ffi::OsStrExt;
@@ -248,7 +263,8 @@ impl VfsBackend for LocalBackend {
         entry: hics_fm_vfs::TrashEntry,
         expected: hics_fm_vfs::LocalIdentity,
         context: OpContext,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
+    {
         blocking::run_mutation(context, move |cx| {
             cx.check()?;
             trash::purge_checked(&entry, Some(expected))
@@ -260,7 +276,8 @@ impl VfsBackend for LocalBackend {
         uri: &Uri,
         expected: hics_fm_vfs::LocalIdentity,
         context: OpContext,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
+    {
         let uri = uri.clone();
         blocking::run_mutation(context, move |context| remove_checked(&uri, expected, context))
     }
@@ -270,7 +287,8 @@ impl VfsBackend for LocalBackend {
         uri: &Uri,
         mode: u32,
         context: OpContext,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
+    {
         mkdir::create(uri.clone(), mode, context)
     }
 
@@ -283,7 +301,8 @@ impl VfsBackend for LocalBackend {
     ) -> std::pin::Pin<
         Box<
             dyn std::future::Future<Output = Result<hics_fm_vfs::SymlinkCopyReceipt, VfsError>>
-                + Send,
+                + Send
+                + Sync,
         >,
     > {
         symlink_copy::copy(from.clone(), to.clone(), options, context)
@@ -299,7 +318,8 @@ impl VfsBackend for LocalBackend {
         Box<
             dyn std::future::Future<
                     Output = Result<hics_fm_vfs::DirectoryMetadataReceipt, VfsError>,
-                > + Send,
+                > + Send
+                + Sync,
         >,
     > {
         directory_metadata::apply(from.clone(), to.clone(), options, context)
@@ -313,7 +333,11 @@ impl VfsBackend for LocalBackend {
         expected_parent: hics_fm_vfs::LocalIdentity,
         context: OpContext,
     ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = Result<hics_fm_vfs::LocalIdentity, VfsError>> + Send>,
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::LocalIdentity, VfsError>>
+                + Send
+                + Sync,
+        >,
     > {
         hardlink::create(from.clone(), to.clone(), expected_source, expected_parent, context)
     }
@@ -325,7 +349,11 @@ impl VfsBackend for LocalBackend {
         expected_parent: hics_fm_vfs::LocalIdentity,
         context: OpContext,
     ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = Result<hics_fm_vfs::LocalIdentity, VfsError>> + Send>,
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::LocalIdentity, VfsError>>
+                + Send
+                + Sync,
+        >,
     > {
         mkdir::create_checked(uri.clone(), mode, expected_parent, context)
     }
@@ -337,7 +365,11 @@ impl VfsBackend for LocalBackend {
         expected_parent: hics_fm_vfs::LocalIdentity,
         context: OpContext,
     ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = Result<hics_fm_vfs::LocalIdentity, VfsError>> + Send>,
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::LocalIdentity, VfsError>>
+                + Send
+                + Sync,
+        >,
     > {
         create_file::create(uri.clone(), mode, expected_parent, context)
     }
@@ -358,7 +390,11 @@ impl VfsBackend for LocalBackend {
         sync: hics_fm_vfs::StatSync,
         context: OpContext,
     ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>> + Send>,
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>>
+                + Send
+                + Sync,
+        >,
     > {
         metadata::stat(uri.clone(), follow, sync, context)
     }
@@ -372,7 +408,8 @@ impl VfsBackend for LocalBackend {
     ) -> std::pin::Pin<
         Box<
             dyn std::future::Future<Output = Result<hics_fm_vfs::PermissionChange, VfsError>>
-                + Send,
+                + Send
+                + Sync,
         >,
     > {
         permission_edit::set_mode(uri.clone(), mode, keep_special_bits, context)
@@ -701,8 +738,9 @@ impl LocalBackend {
         &self,
         uri: &Uri,
         context: OpContext,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<u64, VfsError>> + Send + '_>>
-    {
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<u64, VfsError>> + Send + Sync + '_>,
+    > {
         let uri = uri.clone();
         Box::pin(async move {
             let mut options = ListOptions::default();
@@ -738,6 +776,7 @@ impl LocalBackend {
         Box<
             dyn std::future::Future<Output = Result<hics_fm_vfs::AclSnapshot, VfsError>>
                 + Send
+                + Sync
                 + '_,
         >,
     > {
@@ -756,7 +795,10 @@ impl LocalBackend {
         context: OpContext,
     ) -> std::pin::Pin<
         Box<
-            dyn std::future::Future<Output = Result<hics_fm_core::SizeTally, VfsError>> + Send + '_,
+            dyn std::future::Future<Output = Result<hics_fm_core::SizeTally, VfsError>>
+                + Send
+                + Sync
+                + '_,
         >,
     > {
         let uri = uri.clone();
@@ -827,8 +869,9 @@ impl LocalBackend {
         &self,
         uri: &Uri,
         context: OpContext,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<PreparedOpen, VfsError>> + Send>>
-    {
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<PreparedOpen, VfsError>> + Send + Sync>,
+    > {
         let uri = uri.clone();
         blocking::run(context, move || prepare::open(&uri))
     }

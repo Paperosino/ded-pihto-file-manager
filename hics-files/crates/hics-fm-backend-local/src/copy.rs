@@ -66,7 +66,8 @@ pub(crate) fn copy(
     to: Uri,
     options: CopyFileOptions,
     context: OpContext,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<CopyReceipt, VfsError>> + Send>> {
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<CopyReceipt, VfsError>> + Send + Sync>>
+{
     Box::pin(async move {
         // REQ-OPS-944: measure before the blocking worker starts, because choosing the mode
         // is an ordinary await and the worker cannot wait on the filesystem it is about to

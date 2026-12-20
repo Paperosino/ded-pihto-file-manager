@@ -19,3 +19,5 @@ without a deprecation cycle.
 - Before the first release, library callers of search, storage and the disk
   fixture helper now receive SearchError, StorageError and FixtureError.
   See [Rust migration notes](docs/implementation/TYPED_ERRORS.md).
+- VFS providers must now implement Send + Sync for stream readers, watch
+  subscriptions and boxed request futures. See [migration notes](docs/implementation/THREAD_SAFETY.md).

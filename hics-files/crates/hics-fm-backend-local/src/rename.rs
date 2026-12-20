@@ -8,7 +8,7 @@ pub(crate) fn rename(
     to: Uri,
     flags: RenameFlags,
     context: OpContext,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>> {
     crate::blocking::run_mutation(context, move |context| {
         let native_flags = match flags {
             RenameFlags::NoReplace | RenameFlags::NoReplaceChecked { .. } => libc::RENAME_NOREPLACE,

@@ -135,7 +135,9 @@ impl Browser {
     }
 
     /// Resolve on idle expiry, disconnect or helper failure.
-    pub fn export_ended(&self) -> impl std::future::Future<Output = ()> + Send + 'static + use<> {
+    pub fn export_ended(
+        &self,
+    ) -> impl std::future::Future<Output = ()> + Send + Sync + 'static + use<> {
         let end = self.bridge.as_ref().map(|bridge| bridge.0.clone());
         async move {
             if let Some(end) = end {

@@ -7,7 +7,7 @@ pub(crate) fn sync(
     uri: Uri,
     expected: LocalIdentity,
     context: OpContext,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>> {
     // Keep the admitted worker owned until fsync returns, including cancellation.
     crate::blocking::run_mutation(context, move |context| {
         let pinned = crate::namespace::open(uri.local_bytes(), &uri)?;

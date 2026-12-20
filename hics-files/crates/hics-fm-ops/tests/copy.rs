@@ -20,7 +20,7 @@ use std::{
     time::Duration,
 };
 type TestResult = Result<(), Box<dyn std::error::Error>>;
-type Request<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>>;
+type Request<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
 fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
     use std::os::unix::ffi::OsStrExt;
     Uri::from_absolute_bytes(path.as_os_str().as_bytes())

@@ -21,7 +21,7 @@ pub(crate) fn check(
     expected: LocalIdentity,
     sources: Vec<LocalIdentity>,
     context: OpContext,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>> {
     let worker_context = context.clone();
     crate::blocking::run(context, move || {
         if sources.is_empty() || sources.len() > 1_000_000 {

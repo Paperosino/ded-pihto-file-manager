@@ -188,7 +188,7 @@ impl Scan {
         Ok(())
     }
 }
-type Job<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>>;
+type Job<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
 fn scan(plan: Plan, context: &OpContext) -> Job<Scan> {
     let cx = context.child();
     let stop = cx.cancellation.clone().drop_guard();
@@ -369,7 +369,8 @@ impl WatchSubscription for Tree {
     }
     fn next_event(
         &mut self,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + '_>> {
+    ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + Sync + '_>>
+    {
         Box::pin(self.receive())
     }
 }

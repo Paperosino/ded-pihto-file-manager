@@ -6,8 +6,8 @@ use super::{
 use hics_fm_vfs::OpContext;
 use std::io::{Read, Seek, SeekFrom};
 
-pub(super) trait Input: Read + Seek + Send {}
-impl<T: Read + Seek + Send> Input for T {}
+pub(super) trait Input: Read + Seek + Send + Sync {}
+impl<T: Read + Seek + Send + Sync> Input for T {}
 
 pub(super) fn read_at(source: &mut dyn Input, offset: u64, len: usize) -> Result<Vec<u8>> {
     source.seek(SeekFrom::Start(offset))?;

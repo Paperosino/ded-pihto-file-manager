@@ -160,7 +160,7 @@ impl VfsBackend for Backend {
         follow: Follow,
         sync: StatSync,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
         LocalBackend.stat(source, follow, sync, context)
     }
     fn list(&self, _: &Uri, _: ListOptions, _: OpContext) -> Result<DirStream, VfsError> {
@@ -171,7 +171,7 @@ impl VfsBackend for Backend {
         _: &Uri,
         _: u32,
         _: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send + Sync>> {
         Box::pin(async { Err(VfsError::Worker("unchecked fallback must never be called".into())) })
     }
     fn mkdir_checked(
@@ -180,7 +180,7 @@ impl VfsBackend for Backend {
         mode: u32,
         expected: LocalIdentity,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<LocalIdentity, VfsError>> + Send + Sync>> {
         let target = target.clone();
         let retained = self.retained.clone();
         let boundary = self.boundary;

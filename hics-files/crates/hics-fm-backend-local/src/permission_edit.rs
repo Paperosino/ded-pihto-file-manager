@@ -96,7 +96,7 @@ pub(crate) fn set_mode(
     mode: u32,
     keep_special_bits: bool,
     context: OpContext,
-) -> Pin<Box<dyn Future<Output = Result<PermissionChange, VfsError>> + Send>> {
+) -> Pin<Box<dyn Future<Output = Result<PermissionChange, VfsError>> + Send + Sync>> {
     crate::blocking::run_mutation(context, move |ctx| change(&uri, mode, keep_special_bits, ctx))
 }
 

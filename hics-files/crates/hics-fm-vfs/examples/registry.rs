@@ -14,7 +14,7 @@ impl VfsBackend for Offline {
         _: Follow,
         _: StatSync,
         cx: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
         Box::pin(async move {
             cx.check()?;
             Err(VfsError::BackendUnavailable { scheme: "sftp".into(), reason: "offline" })

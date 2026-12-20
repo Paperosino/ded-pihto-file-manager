@@ -63,8 +63,9 @@ pub(crate) fn copy(
     to: Uri,
     options: SymlinkCopyOptions,
     context: OpContext,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<SymlinkCopyReceipt, VfsError>> + Send>>
-{
+) -> std::pin::Pin<
+    Box<dyn std::future::Future<Output = Result<SymlinkCopyReceipt, VfsError>> + Send + Sync>,
+> {
     crate::blocking::run_mutation(context, move |context| {
         copy_inner(from, to, options, context, || Ok(()))
     })

@@ -196,7 +196,7 @@ mod archive_copy_tests {
             &'a mut self,
             max_length: u32,
             cx: OpContext,
-        ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + 'a>> {
+        ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + Sync + 'a>> {
             let start = self.position;
             let max = usize::try_from(max_length).unwrap_or(0);
             let end = start.saturating_add(max).min(self.bytes.len());
@@ -215,6 +215,7 @@ mod archive_copy_tests {
             Box<
                 dyn Future<Output = Result<hics_fm_vfs::VerifiedSourceIdentity, VfsError>>
                     + Send
+                    + Sync
                     + 'a,
             >,
         > {
@@ -245,8 +246,9 @@ mod archive_copy_tests {
             _follow: Follow,
             _sync: StatSync,
             cx: OpContext,
-        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<StatxLike, VfsError>> + Send>>
-        {
+        ) -> std::pin::Pin<
+            Box<dyn std::future::Future<Output = Result<StatxLike, VfsError>> + Send + Sync>,
+        > {
             Box::pin(async move {
                 cx.check()?;
                 Err(VfsError::Unsupported { op: "stat", scheme: "archive" })

@@ -23,9 +23,9 @@ impl<T> Drop for Request<T> {
 pub(crate) fn run<T: Send + 'static, F: FnOnce() -> Result<T, VfsError> + Send + 'static>(
     context: OpContext,
     operation: F,
-) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>> {
+) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>> {
     let context = context.child();
-    Box::pin(async move {
+    hics_fm_vfs::boxed_request(async move {
         context.check()?;
         let runtime = tokio::runtime::Handle::try_current().map_err(|_| {
             VfsError::InvalidInput("filesystem request requires a running Tokio runtime".into())
@@ -77,7 +77,7 @@ pub(crate) fn run_mutation<
 >(
     context: OpContext,
     operation: F,
-) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>> {
+) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>> {
     run_mutation_with_slots(context, SLOTS.clone(), operation)
 }
 
@@ -88,9 +88,9 @@ fn run_mutation_with_slots<
     context: OpContext,
     slots: Arc<tokio::sync::Semaphore>,
     operation: F,
-) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>> {
+) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>> {
     let context = context.child();
-    Box::pin(async move {
+    hics_fm_vfs::boxed_request(async move {
         context.check()?;
         let runtime = tokio::runtime::Handle::try_current().map_err(|_| {
             VfsError::InvalidInput("filesystem request requires a running Tokio runtime".into())

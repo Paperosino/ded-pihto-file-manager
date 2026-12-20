@@ -898,7 +898,7 @@ impl StreamRead for OversizedStream {
         &'a mut self,
         _max_length: u32,
         cx: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + 'a>> {
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + Sync + 'a>> {
         Box::pin(async move {
             cx.check()?;
             Ok(vec![0u8; 8])
@@ -907,7 +907,8 @@ impl StreamRead for OversizedStream {
     fn finish<'a>(
         &'a mut self,
         cx: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<VerifiedSourceIdentity, VfsError>> + Send + 'a>> {
+    ) -> Pin<Box<dyn Future<Output = Result<VerifiedSourceIdentity, VfsError>> + Send + Sync + 'a>>
+    {
         Box::pin(async move {
             cx.check()?;
             Err(VfsError::InvalidInput("test stream has no verified identity".into()))

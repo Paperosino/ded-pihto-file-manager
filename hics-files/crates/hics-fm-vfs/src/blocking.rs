@@ -26,19 +26,17 @@ impl<T> Drop for Request<T> {
 ///
 /// Cancellation and the absolute deadline are honored before the closure starts and after it
 /// returns. The closure receives its own child context so it may check progress internally.
-///
-/// REQ-API-013 exception: the returned one-shot request future is `Send` but
-/// deliberately not `Sync`; the single owner awaits it once and drops it.
 pub fn run<T, F>(
     context: OpContext,
     operation: F,
-) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>>
+) -> Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>
 where
     T: Send + 'static,
     F: FnOnce(OpContext) -> Result<T, VfsError> + Send + 'static,
 {
     let context = context.child();
-    Box::pin(async move {
+    // Polling needs exclusive access. Keep support for Send-only worker captures.
+    crate::boxed_request(async move {
         context.check()?;
         let runtime = tokio::runtime::Handle::try_current().map_err(|_| {
             VfsError::InvalidInput("filesystem request requires a running Tokio runtime".into())

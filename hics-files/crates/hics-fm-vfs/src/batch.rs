@@ -151,7 +151,7 @@ mod tests {
             follow: Follow,
             sync: StatSync,
             _context: OpContext,
-        ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send>> {
+        ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
             assert_eq!(follow, Follow::NoFollow);
             assert_eq!(sync, StatSync::Cached);
             let Some(index) = uri

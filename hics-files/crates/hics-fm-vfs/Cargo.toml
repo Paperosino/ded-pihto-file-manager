@@ -6,6 +6,7 @@ repository.workspace = true
 rust-version.workspace = true
 license.workspace = true
 [dependencies]
+sync_wrapper = "=1.0.3"
 linux-raw-sys = "=0.11.0"
 rustix = { version = "=1.1.2", features = ["system", "event"] }
 serde.workspace = true

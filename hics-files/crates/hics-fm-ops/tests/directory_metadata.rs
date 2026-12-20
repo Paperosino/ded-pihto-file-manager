@@ -163,7 +163,7 @@ impl VfsBackend for Backend {
         follow: Follow,
         sync: StatSync,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
         LocalBackend.stat(source, follow, sync, context)
     }
     fn list(&self, _: &Uri, _: ListOptions, _: OpContext) -> Result<DirStream, VfsError> {
@@ -175,7 +175,8 @@ impl VfsBackend for Backend {
         to: &Uri,
         options: DirectoryMetadataOptions,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<DirectoryMetadataReceipt, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<DirectoryMetadataReceipt, VfsError>> + Send + Sync>>
+    {
         let from = from.clone();
         let to = to.clone();
         let boundary = self.boundary;

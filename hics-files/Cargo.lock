@@ -1854,6 +1854,7 @@ dependencies = [
  "linux-raw-sys 0.11.0",
  "rustix 1.1.2",
  "serde",
+ "sync_wrapper",
  "thiserror 2.0.18",
  "tokio",
  "tokio-util",

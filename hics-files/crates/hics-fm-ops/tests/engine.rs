@@ -19,7 +19,7 @@ use std::{
     },
     time::Duration,
 };
-type ResultFuture<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send>>;
+type ResultFuture<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
 fn uri(path: &Path) -> Result<Uri, Box<dyn std::error::Error>> {
     use std::os::unix::ffi::OsStrExt;
     Ok(Uri::from_absolute_bytes(path.as_os_str().as_bytes())?)

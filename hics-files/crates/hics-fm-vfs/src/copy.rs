@@ -245,29 +245,20 @@ impl StreamEvidence {
 /// bounded chunk of the one member opened for this stream. The handle is not cloneable so two
 /// consumers cannot race the same cursor or a shared file cursor. Futures borrow the reader so
 /// tests can wrap and gate a real backend reader.
-///
-/// REQ-API-013 exception: this trait and its returned one-shot request futures
-/// are `Send` but deliberately not `Sync`.
-/// A forward-only stream reader is a single-owner capability; sharing it would
-/// allow two consumers to race the same file cursor. The one-shot ownership is
-/// part of the public contract, so the `Sync` exception is explicit here.
-pub trait StreamRead: Send {
+pub trait StreamRead: Send + Sync {
     /// Consume the next chunk of at most `max_length` bytes. Empty means EOF only.
     fn read_next<'a>(
         &'a mut self,
         max_length: u32,
         cx: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + 'a>>;
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + Sync + 'a>>;
     /// Finish verification against the pinned container. Must precede publication.
     fn finish<'a>(
         &'a mut self,
         cx: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<VerifiedSourceIdentity, VfsError>> + Send + 'a>>;
+    ) -> Pin<Box<dyn Future<Output = Result<VerifiedSourceIdentity, VfsError>> + Send + Sync + 'a>>;
 }
 /// Non-clone owner of one forward-only decoded stream cursor.
-///
-/// REQ-API-013 exception: not `Sync` because it owns the single-owner
-/// `StreamRead` capability. It is `Send` and moves between threads as one value.
 pub struct StreamCursor(Box<dyn StreamRead>);
 impl StreamCursor {
     /// Take ownership of a backend stream reader.
@@ -304,9 +295,6 @@ impl StreamCursor {
 /// stays empty until `finish` succeeds after verifying declared size/CRC policy and the
 /// revalidated container. Reaching the declared byte count in `read_next` never publishes it.
 /// Owned source description carrying one single-owner stream cursor.
-///
-/// REQ-API-013 exception: not `Sync` because it contains `StreamCursor`; it is
-/// `Send` and moves as one owned value.
 pub struct StreamSource {
     /// One-shot forward-only decoded stream; not cloneable and without random access.
     pub reader: StreamCursor,
@@ -318,19 +306,13 @@ pub struct StreamSource {
     pub evidence: StreamEvidence,
 }
 /// Result of opening a read-only non-local stream source.
-///
-/// REQ-API-013 exception: this one-shot request future is `Send` but not
-/// `Sync`; the single owner awaits it once and then drops it.
-pub type StreamSourceRequest = Pin<Box<dyn Future<Output = Result<StreamSource, VfsError>> + Send>>;
+pub type StreamSourceRequest =
+    Pin<Box<dyn Future<Output = Result<StreamSource, VfsError>> + Send + Sync>>;
 /// Destination backend contract for a verified VFS stream.
 ///
 /// This is a separate typed boundary from `VfsBackend::copy_file`: the source is not a local
 /// path and must not be projected onto one. A destination implementation owns the local
 /// staging, publication, metadata and durability pipeline.
-///
-/// REQ-API-013 exception: `copy_file_from_stream` returns a one-shot
-/// `Pin<Box<dyn Future<...> + Send>>` request future. It is `Send` but
-/// deliberately not `Sync`; the single owner awaits it once and drops it.
 pub trait StreamDestination: Send + Sync + 'static {
     /// Copy one verified read-only VFS stream into a local-file destination.
     fn copy_file_from_stream(
@@ -340,7 +322,7 @@ pub trait StreamDestination: Send + Sync + 'static {
         target: &Uri,
         options: CopyFileOptions,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<CopyReceipt, VfsError>> + Send>>;
+    ) -> Pin<Box<dyn Future<Output = Result<CopyReceipt, VfsError>> + Send + Sync>>;
 }
 /// Successful publication of a complete regular file, not an Undo authorization token.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

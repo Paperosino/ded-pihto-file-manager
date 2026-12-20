@@ -249,7 +249,7 @@ impl crate::LocalBackend {
         target: Uri,
         nodes: Vec<RetirementNode>,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<PreparedRetirement, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<PreparedRetirement, VfsError>> + Send + Sync>> {
         crate::blocking::run(context.clone(), move || {
             if nodes.is_empty()
                 || nodes.len() > 100_000
@@ -298,7 +298,7 @@ impl crate::LocalBackend {
         prepared: PreparedRetirement,
         name: Vec<u8>,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<RetirementClaim, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<RetirementClaim, VfsError>> + Send + Sync>> {
         crate::blocking::run_mutation(context, move |context| {
             claim(prepared, name, context, |_| Ok(()))
         })
@@ -685,7 +685,7 @@ impl crate::LocalBackend {
         anchor: RetainedSourceAnchor,
         claim_name: Vec<u8>,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<RetainedSourceRestore, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<RetainedSourceRestore, VfsError>> + Send + Sync>> {
         crate::blocking::run_mutation(context, move |context| {
             restore(source, payload, anchor, claim_name, context, |_| Ok(()))
         })
@@ -700,7 +700,7 @@ impl crate::LocalBackend {
         payload: Uri,
         anchor: RetainedSourceAnchor,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<RetainedSourcePurge, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<RetainedSourcePurge, VfsError>> + Send + Sync>> {
         crate::blocking::run_mutation(context, move |context| {
             purge(source, payload, anchor, context)
         })

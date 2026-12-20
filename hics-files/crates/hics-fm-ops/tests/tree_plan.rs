@@ -262,7 +262,7 @@ impl VfsBackend for Broken {
         _: Follow,
         _: StatSync,
         _: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
         let root = self.root.clone();
         Box::pin(async move { Ok(root) })
     }

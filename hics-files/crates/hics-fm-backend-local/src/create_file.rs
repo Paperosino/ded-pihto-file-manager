@@ -8,7 +8,9 @@ pub(crate) fn create(
     mode: u32,
     expected_parent: LocalIdentity,
     context: OpContext,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<LocalIdentity, VfsError>> + Send>> {
+) -> std::pin::Pin<
+    Box<dyn std::future::Future<Output = Result<LocalIdentity, VfsError>> + Send + Sync>,
+> {
     crate::blocking::run_mutation(context, move |context| {
         if mode & !0o777 != 0 {
             return Err(VfsError::InvalidInput(

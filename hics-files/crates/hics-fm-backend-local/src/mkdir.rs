@@ -7,7 +7,7 @@ pub(crate) fn create(
     uri: Uri,
     mode: u32,
     context: OpContext,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send>> {
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>> {
     crate::blocking::run_mutation(context, move |context| {
         if mode & !0o777 != 0 {
             return Err(VfsError::InvalidInput(
@@ -36,7 +36,11 @@ pub(crate) fn create_checked(
     expected_parent: hics_fm_vfs::LocalIdentity,
     context: OpContext,
 ) -> std::pin::Pin<
-    Box<dyn std::future::Future<Output = Result<hics_fm_vfs::LocalIdentity, VfsError>> + Send>,
+    Box<
+        dyn std::future::Future<Output = Result<hics_fm_vfs::LocalIdentity, VfsError>>
+            + Send
+            + Sync,
+    >,
 > {
     crate::blocking::run_mutation(context, move |context| {
         if mode & !0o777 != 0 {

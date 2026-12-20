@@ -9,7 +9,9 @@ pub(crate) fn create(
     expected_source: LocalIdentity,
     expected_parent: LocalIdentity,
     context: OpContext,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<LocalIdentity, VfsError>> + Send>> {
+) -> std::pin::Pin<
+    Box<dyn std::future::Future<Output = Result<LocalIdentity, VfsError>> + Send + Sync>,
+> {
     crate::blocking::run_mutation(context, move |context| {
         create_inner(from, to, expected_source, expected_parent, context, || Ok(()))
     })

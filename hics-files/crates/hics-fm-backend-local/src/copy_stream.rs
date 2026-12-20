@@ -23,7 +23,8 @@ fn copy_stream(
     to: Uri,
     options: CopyFileOptions,
     context: OpContext,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<CopyReceipt, VfsError>> + Send>> {
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<CopyReceipt, VfsError>> + Send + Sync>>
+{
     Box::pin(async move {
         context.check()?;
         if !from.is_archive() {
@@ -270,8 +271,9 @@ impl StreamDestination for crate::LocalBackend {
         target: &Uri,
         options: CopyFileOptions,
         context: OpContext,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<CopyReceipt, VfsError>> + Send>>
-    {
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<CopyReceipt, VfsError>> + Send + Sync>,
+    > {
         copy_stream(source.clone(), stream, target.clone(), options, context)
     }
 }
@@ -343,7 +345,7 @@ mod stream_tests {
             &'a mut self,
             max_length: u32,
             cx: OpContext,
-        ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + 'a>> {
+        ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + Sync + 'a>> {
             let start = self.position;
             let max = usize::try_from(max_length).unwrap_or(0);
             let end = start.saturating_add(max).min(self.bytes.len());
@@ -358,8 +360,9 @@ mod stream_tests {
         fn finish<'a>(
             &'a mut self,
             cx: OpContext,
-        ) -> Pin<Box<dyn Future<Output = Result<VerifiedSourceIdentity, VfsError>> + Send + 'a>>
-        {
+        ) -> Pin<
+            Box<dyn Future<Output = Result<VerifiedSourceIdentity, VfsError>> + Send + Sync + 'a>,
+        > {
             self.finish_called.store(true, Ordering::SeqCst);
             let visible = std::fs::symlink_metadata(&self.target_path).is_ok();
             self.target_visible_at_finish.store(visible, Ordering::SeqCst);

@@ -72,7 +72,7 @@ pub(crate) fn stat(
     follow: Follow,
     sync: StatSync,
     context: OpContext,
-) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send>> {
+) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
     Box::pin(async move {
         context.check()?;
         let mut context = context;
@@ -96,7 +96,7 @@ pub(crate) fn stat(
 pub(crate) fn access_acl(
     uri: Uri,
     context: OpContext,
-) -> Pin<Box<dyn Future<Output = Result<AclSnapshot, VfsError>> + Send>> {
+) -> Pin<Box<dyn Future<Output = Result<AclSnapshot, VfsError>> + Send + Sync>> {
     crate::blocking::run(context.clone(), move || read_acl(&uri, &context))
 }
 

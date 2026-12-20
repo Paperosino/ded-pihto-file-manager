@@ -42,7 +42,7 @@ pub(crate) fn apply(
     options: DirectoryMetadataOptions,
     context: OpContext,
 ) -> std::pin::Pin<
-    Box<dyn std::future::Future<Output = Result<DirectoryMetadataReceipt, VfsError>> + Send>,
+    Box<dyn std::future::Future<Output = Result<DirectoryMetadataReceipt, VfsError>> + Send + Sync>,
 > {
     crate::blocking::run_mutation(context, move |context| {
         apply_inner(from, to, options, context, || Ok(()))

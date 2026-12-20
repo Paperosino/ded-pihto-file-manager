@@ -200,7 +200,8 @@ impl WatchSubscription for AdaptiveSubscription {
     }
     fn next_event(
         &mut self,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + '_>> {
+    ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + Sync + '_>>
+    {
         Box::pin(async move {
             loop {
                 self.context.check()?;
@@ -321,7 +322,8 @@ impl WatchSubscription for Subscription {
     }
     fn next_event(
         &mut self,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + '_>> {
+    ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + Sync + '_>>
+    {
         Box::pin(async move {
             loop {
                 self.context.check()?;
@@ -581,7 +583,7 @@ mod transition_tests {
         }
         fn next_event(
             &mut self,
-        ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + '_>>
+        ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + Sync + '_>>
         {
             Box::pin(async { Ok(Some(WatchEvent::Rescan { reason: RescanReason::Invalidated })) })
         }

@@ -171,7 +171,7 @@ impl StreamRead for ArchiveStream {
         &'a mut self,
         max_length: u32,
         cx: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + 'a>> {
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + Sync + 'a>> {
         let uri = self.uri.clone();
         Box::pin(async move {
             if let Err(error) = cx.check() {
@@ -197,7 +197,8 @@ impl StreamRead for ArchiveStream {
     fn finish<'a>(
         &'a mut self,
         cx: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<VerifiedSourceIdentity, VfsError>> + Send + 'a>> {
+    ) -> Pin<Box<dyn Future<Output = Result<VerifiedSourceIdentity, VfsError>> + Send + Sync + 'a>>
+    {
         let uri = self.uri.clone();
         Box::pin(async move {
             match self.stream.finish_verification(&cx) {
@@ -279,7 +280,7 @@ impl VfsBackend for ArchiveBackend {
         _follow: Follow,
         _sync: StatSync,
         context: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
         let backend = self.clone();
         let uri = uri.clone();
         hics_fm_vfs::blocking::run(context, move |worker| {

@@ -704,7 +704,7 @@ impl StreamRead for GatedReader {
         &'a mut self,
         max_length: u32,
         cx: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + 'a>> {
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + Sync + 'a>> {
         Box::pin(async move {
             cx.check()?;
             let start = self.delivered;
@@ -735,7 +735,12 @@ impl StreamRead for GatedReader {
         &'a mut self,
         cx: OpContext,
     ) -> Pin<
-        Box<dyn Future<Output = Result<hics_fm_vfs::VerifiedSourceIdentity, VfsError>> + Send + 'a>,
+        Box<
+            dyn Future<Output = Result<hics_fm_vfs::VerifiedSourceIdentity, VfsError>>
+                + Send
+                + Sync
+                + 'a,
+        >,
     > {
         Box::pin(async move {
             cx.check()?;
@@ -813,7 +818,7 @@ impl VfsBackend for InterceptArchive {
         follow: Follow,
         sync: StatSync,
         cx: OpContext,
-    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send>> {
+    ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
         self.inner.stat(uri, follow, sync, cx)
     }
     fn list(&self, uri: &Uri, options: ListOptions, cx: OpContext) -> Result<DirStream, VfsError> {

@@ -43,8 +43,13 @@ impl VfsBackend for GroupProbe {
         follow: Follow,
         sync: StatSync,
         context: OpContext,
-    ) -> Pin<Box<dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>> + Send>>
-    {
+    ) -> Pin<
+        Box<
+            dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>>
+                + Send
+                + Sync,
+        >,
+    > {
         self.singles.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(uri.clone());
         LocalBackend.stat(uri, follow, sync, context)
     }
@@ -62,7 +67,9 @@ impl VfsBackend for GroupProbe {
         context: OpContext,
     ) -> Pin<
         Box<
-            dyn std::future::Future<Output = Result<hics_fm_vfs::FilesystemSpace, VfsError>> + Send,
+            dyn std::future::Future<Output = Result<hics_fm_vfs::FilesystemSpace, VfsError>>
+                + Send
+                + Sync,
         >,
     > {
         LocalBackend.filesystem_space(uri, context)

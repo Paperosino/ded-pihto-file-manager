@@ -12,9 +12,6 @@
 //! saved.scope = "subtree:/work/../private".into();
 //! assert!(saved.location().is_err());
 //! ```
-//! REQ-API-013 exception: public async functions and methods return one-shot
-//! `Send`-not-`Sync` futures. Each future is awaited once by its single owner;
-//! the exception covers the returned future type and any named request alias.
 #[cfg(test)]
 mod acceptance;
 mod background;

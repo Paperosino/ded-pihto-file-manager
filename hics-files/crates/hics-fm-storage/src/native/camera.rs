@@ -50,7 +50,9 @@ pub(super) async fn present(row: Value) -> Result<()> {
 impl Browser {
     /// Notification for this camera generation only. Closing the session
     /// releases the observer without marking a subsequent session stale.
-    pub fn camera_expiry(&self) -> Option<impl Future<Output = bool> + Send + 'static + use<>> {
+    pub fn camera_expiry(
+        &self,
+    ) -> Option<impl Future<Output = bool> + Send + Sync + 'static + use<>> {
         let Transport::Camera(session) = &self.transport else { return None };
         let changed = session.invalidated.clone();
         let stop = session.stop.clone();

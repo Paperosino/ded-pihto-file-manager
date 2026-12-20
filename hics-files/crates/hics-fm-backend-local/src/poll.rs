@@ -99,7 +99,8 @@ impl WatchSubscription for PollSubscription {
     }
     fn next_event(
         &mut self,
-    ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + '_>> {
+    ) -> Pin<Box<dyn Future<Output = Result<Option<WatchEvent>, VfsError>> + Send + Sync + '_>>
+    {
         Box::pin(async move {
             loop {
                 self.context.check()?;
