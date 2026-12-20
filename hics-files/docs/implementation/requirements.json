@@ -631,17 +631,22 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 95,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-search/src/profile.rs; crates/hics-fm-qt/src/host_runtime.rs; docs/implementation/SEARCH_PATHS.md",
-        "crates/hics-fm-qt/src/qt_profile.rs; docs/implementation/HOST_RUNTIME.md"
+        "crates/hics-fm-qt/src/qt_profile.rs; docs/implementation/HOST_RUNTIME.md",
+        "crates/hics-fm-storage/src/profile.rs; docs/implementation/STORAGE_PATHS.md",
+        "docs/implementation/audits/criteria/REQ-API-012.json",
+        "crates/hics-fm-backend-local/src/trash/location.rs; crates/hics-fm-app/src/main.rs; crates/hics-fm-cli/src/commands.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-012.json",
         "crates/hics-fm-search/src/profile.rs; crates/hics-fm-qt/src/host_runtime.rs",
-        "crates/hics-fm-qt/src/qt_profile.rs; crates/hics-fm-qt/src/view_store.rs"
-      ],
-      "remaining": "Перенести сетевые профили, known_hosts, кэш передач и мост, проверить остальные библиотеки и отсутствие неявной записи XDG."
+        "crates/hics-fm-qt/src/qt_profile.rs; crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-storage/src/profile.rs; scripts/test-smb-credits.py; qa/sec-081/acceptance.py",
+        "crates/hics-fm-api/tests/lifetimes.rs; crates/hics-fm-backend-local/tests/trash.rs",
+        "docs/implementation/acceptance/REQ-API-012.json"
+      ]
     },
     {
       "id": "REQ-API-013",
