@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-048",
+  "spec": "| REQ-ARCV-048 | При перезаписи zip MUST копироваться сжатые данные без перекомпрессии. | SHOULD | Замер: удаление 1 записи из архива 1 ГиБ ≤ 3 с `[ТРЕБУЕТ ЗАМЕРА]`. |",
+  "build": "a37672584a3922046eac0b9fb3b5ce21fbae363d",
+  "review": "Самопроверка §32. Независимые декодеры Python, strace и изолированные XDG.",
+  "criteria": [
+    {
+      "condition": "Перенос сжатых данных",
+      "expected": "Без перекомпрессии, удаление за три секунды на 1 ГиБ",
+      "observed": "Сравнение сжатого диапазона Deflate и независимая проверка CRC после замера ZIP Store",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-edit"
+      ],
+      "route": "hics-fm-cli → Перенос сжатых данных",
+      "check": "script:archive-edit"
+    }
+  ]
+}

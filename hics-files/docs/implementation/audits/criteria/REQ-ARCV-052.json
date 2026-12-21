@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-052",
+  "spec": "| REQ-ARCV-052 | Для tar-форматов MUST NOT предлагаться пароль (нет шифрования). | MUST | UI-тест: чекбокс пароля отсутствует. |",
+  "build": "a37672584a3922046eac0b9fb3b5ce21fbae363d",
+  "review": "Самопроверка §32. Независимые декодеры Python, strace и изолированные XDG.",
+  "criteria": [
+    {
+      "condition": "Параметры TAR в CLI",
+      "expected": "Пароль не предлагается",
+      "observed": "В справке доступен TAR без пароля, передача параметра отклоняется",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-edit"
+      ],
+      "route": "hics-fm-cli → Параметры TAR в CLI",
+      "check": "script:archive-edit"
+    },
+    {
+      "condition": "Выбор TAR в графическом диалоге",
+      "verdict": "NOT RUN",
+      "reason": "Проверить отсутствие поля пароля при выборе TAR в графическом диалоге создания после его реализации."
+    }
+  ]
+}

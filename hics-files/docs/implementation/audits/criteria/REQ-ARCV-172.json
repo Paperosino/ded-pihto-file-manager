@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-172",
+  "spec": "| REQ-ARCV-172 | Запись внутрь архива с атомарной заменой | SHOULD | §4/47 | изменить файл в `.zip`, проверить CRC |",
+  "build": "a37672584a3922046eac0b9fb3b5ce21fbae363d",
+  "review": "Самопроверка §32. Независимые декодеры Python, strace и изолированные XDG.",
+  "criteria": [
+    {
+      "condition": "Замена содержимого ZIP",
+      "expected": "Проверяемая атомарная публикация",
+      "observed": "После замены и удаления соседа прочитаны новые байты и независимо проверен CRC",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-edit"
+      ],
+      "route": "hics-fm-cli → Замена содержимого ZIP",
+      "check": "script:archive-edit"
+    }
+  ]
+}

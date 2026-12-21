@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-083",
+  "spec": "| REQ-VFS-083 | `trash://` MUST NOT позволять `write_at`/`create` в `files/`. | MUST | тест: попытка создания → `Unsupported` |",
+  "build": "a37672584a3922046eac0b9fb3b5ce21fbae363d",
+  "review": "Самопроверка §32. Независимые декодеры Python, strace и изолированные XDG.",
+  "criteria": [
+    {
+      "condition": "Запрет записи через trash://",
+      "expected": "Unsupported до разрешения пути",
+      "observed": "Создание, изменение ZIP, копирование и извлечение возвращают vfs.unsupported для двух написаний схемы",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-edit",
+        "rust:hics-fm-vfs:registry::transfer_boundary_rejects_virtual_writes_before_path_resolution"
+      ],
+      "route": "hics-fm-cli → Запрет записи через trash://",
+      "check": "script:archive-edit + rust:hics-fm-vfs:registry::transfer_boundary_rejects_virtual_writes_before_path_resolution"
+    }
+  ]
+}

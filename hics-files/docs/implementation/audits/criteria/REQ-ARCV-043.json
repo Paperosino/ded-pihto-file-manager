@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-043",
+  "spec": "| REQ-ARCV-043 | Пустые каталоги MUST сохраняться при создании архива и восстанавливаться при распаковке. | MUST | Round-trip тест. |",
+  "build": "a37672584a3922046eac0b9fb3b5ce21fbae363d",
+  "review": "Самопроверка §32. Независимые декодеры Python, strace и изолированные XDG.",
+  "criteria": [
+    {
+      "condition": "Пустой каталог",
+      "expected": "Сохранить при создании ZIP и TAR",
+      "observed": "CLI создал оба архива и распаковал каждый в новый каталог, empty существует и пуст",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-edit"
+      ],
+      "route": "hics-fm-cli → Пустой каталог",
+      "check": "script:archive-edit"
+    }
+  ]
+}

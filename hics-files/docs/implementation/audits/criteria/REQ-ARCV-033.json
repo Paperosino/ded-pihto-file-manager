@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-033",
+  "spec": "| REQ-ARCV-033 | Hardlink'и MUST материализовываться как отдельные файлы, а не через `linkat`. | MUST | `strace`: нет `linkat` при распаковке tar с hardlink. |",
+  "build": "a37672584a3922046eac0b9fb3b5ce21fbae363d",
+  "review": "Самопроверка §32. Независимые декодеры Python, strace и изолированные XDG.",
+  "criteria": [
+    {
+      "condition": "Материализация hardlink TAR",
+      "expected": "Разные inode с одинаковыми данными без linkat",
+      "observed": "Проверены байты и samefile, strace не зарегистрировал linkat",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-edit"
+      ],
+      "route": "hics-fm-cli → Материализация hardlink TAR",
+      "check": "script:archive-edit"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-038",
+  "spec": "| REQ-ARCV-038 | При `archive.stay_on_fs = true` запись на другой `st_dev` MUST приводить к удалению созданного и остановке. | SHOULD | Тест с точкой монтирования внутри корня. |",
+  "build": "a37672584a3922046eac0b9fb3b5ce21fbae363d",
+  "review": "Самопроверка §32. Независимые декодеры Python, strace и изолированные XDG.",
+  "criteria": [
+    {
+      "condition": "Запрет перехода на вложенный том",
+      "expected": "Остановить распаковку до записи на него",
+      "observed": "Реальный bind после создания каталога дал EXDEV на записи 2, чужой том пуст, следующий файл не создан",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-edit"
+      ],
+      "route": "hics-fm-cli → Запрет перехода на вложенный том",
+      "check": "script:archive-edit"
+    }
+  ]
+}

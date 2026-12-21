@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-047",
+  "spec": "| REQ-ARCV-047 | Удаление и переименование в zip MUST выполняться через полную перезапись в `<цель>.part` с атомарным `rename`. | MUST | Тест с инъекцией сбоя: исходный архив цел. |",
+  "build": "a37672584a3922046eac0b9fb3b5ce21fbae363d",
+  "review": "Самопроверка §32. Независимые декодеры Python, strace и изолированные XDG.",
+  "criteria": [
+    {
+      "condition": "Переименование и удаление ZIP",
+      "expected": "Атомарная замена, при сбое оригинал цел",
+      "observed": "В обе операции внедрён EIO на renameat2, сравнены исходные байты, старый fd сохраняет исходник при успехе",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-edit"
+      ],
+      "route": "hics-fm-cli → Переименование и удаление ZIP",
+      "check": "script:archive-edit"
+    }
+  ]
+}

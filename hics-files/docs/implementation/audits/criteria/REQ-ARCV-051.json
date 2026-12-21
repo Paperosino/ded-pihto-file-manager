@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-051",
+  "spec": "| REQ-ARCV-051 | Пароль MUST NOT сохраняться на диск и MUST NOT приниматься через аргумент командной строки. | MUST | Поиск по конфигу и логам; `--password` отвергается парсером. |",
+  "build": "a37672584a3922046eac0b9fb3b5ce21fbae363d",
+  "review": "Самопроверка §32. Независимые декодеры Python, strace и изолированные XDG.",
+  "criteria": [
+    {
+      "condition": "Отказ парсера от пароля",
+      "expected": "Оба варианта ключа отклонены без сохранения",
+      "observed": "Проверены stdout, stderr и файлы изолированной среды на маркер при создании, дополнении и распаковке",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-edit"
+      ],
+      "route": "hics-fm-cli → Отказ парсера от пароля",
+      "check": "script:archive-edit"
+    }
+  ]
+}

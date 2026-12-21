@@ -2004,9 +2004,19 @@
       "source": "docs/spec/16-archives.md",
       "line": 789,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_READER.md",
+        "crates/hics-fm-cli/src/archive_edit.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-archive/src/extract.rs",
+        "crates/hics-fm-backend-archive/src/tar_index.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-033.json",
+        "scripts/test-archive-edit.py",
+        "script:archive-edit"
+      ]
     },
     {
       "id": "REQ-ARCV-034",
@@ -2065,9 +2075,19 @@
       "source": "docs/spec/16-archives.md",
       "line": 794,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_READER.md",
+        "crates/hics-fm-cli/src/archive_edit.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-archive/src/extract.rs",
+        "crates/hics-fm-backend-archive/src/tar_index.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-038.json",
+        "scripts/test-archive-edit.py",
+        "script:archive-edit"
+      ]
     },
     {
       "id": "REQ-ARCV-039",
@@ -2122,9 +2142,19 @@
       "source": "docs/spec/16-archives.md",
       "line": 877,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_READER.md",
+        "crates/hics-fm-cli/src/archive_edit.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-archive/src/extract.rs",
+        "crates/hics-fm-backend-archive/src/tar_index.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-043.json",
+        "scripts/test-archive-edit.py",
+        "script:archive-edit"
+      ]
     },
     {
       "id": "REQ-ARCV-044",
@@ -2166,54 +2196,105 @@
       "source": "docs/spec/16-archives.md",
       "line": 993,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_READER.md",
+        "crates/hics-fm-cli/src/archive_edit.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-archive/src/edit/compact.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-047.json",
+        "scripts/test-archive-edit.py",
+        "script:archive-edit"
+      ]
     },
     {
       "id": "REQ-ARCV-048",
       "source": "docs/spec/16-archives.md",
       "line": 994,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_READER.md",
+        "crates/hics-fm-cli/src/archive_edit.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-archive/src/edit/compact.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-048.json",
+        "scripts/test-archive-edit.py",
+        "script:archive-edit"
+      ]
     },
     {
       "id": "REQ-ARCV-049",
       "source": "docs/spec/16-archives.md",
       "line": 995,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_READER.md",
+        "crates/hics-fm-cli/src/archive_edit.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-049.json",
+        "scripts/test-archive-edit.py",
+        "script:archive-edit"
+      ]
     },
     {
       "id": "REQ-ARCV-050",
       "source": "docs/spec/16-archives.md",
       "line": 996,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_READER.md",
+        "crates/hics-fm-cli/src/archive_edit.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-050.json",
+        "scripts/test-archive-edit.py",
+        "script:archive-edit"
+      ]
     },
     {
       "id": "REQ-ARCV-051",
       "source": "docs/spec/16-archives.md",
       "line": 997,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_READER.md",
+        "crates/hics-fm-cli/src/archive_edit.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-051.json",
+        "scripts/test-archive-edit.py",
+        "script:archive-edit"
+      ]
     },
     {
       "id": "REQ-ARCV-052",
       "source": "docs/spec/16-archives.md",
       "line": 998,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_READER.md",
+        "crates/hics-fm-cli/src/archive_edit.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-052.json",
+        "scripts/test-archive-edit.py",
+        "script:archive-edit"
+      ],
+      "remaining": "Проверить отсутствие поля пароля при выборе TAR в графическом диалоге создания после его реализации."
     },
     {
       "id": "REQ-ARCV-053",
@@ -2525,9 +2606,17 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1100,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_READER.md",
+        "crates/hics-fm-cli/src/archive_edit.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-172.json",
+        "scripts/test-archive-edit.py",
+        "script:archive-edit"
+      ]
     },
     {
       "id": "REQ-ARCV-173",
@@ -26970,9 +27059,20 @@
       "source": "docs/spec/06-vfs.md",
       "line": 2004,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_READER.md",
+        "crates/hics-fm-cli/src/archive_edit.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-cli/src/extract.rs",
+        "crates/hics-fm-vfs/src/registry.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-083.json",
+        "scripts/test-archive-edit.py",
+        "script:archive-edit",
+        "rust:hics-fm-vfs:registry::transfer_boundary_rejects_virtual_writes_before_path_resolution"
+      ]
     },
     {
       "id": "REQ-VFS-084",

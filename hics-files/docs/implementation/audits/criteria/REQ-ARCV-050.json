@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-050",
+  "spec": "| REQ-ARCV-050 | Создание архива MUST быть атомарным (`<цель>.part` + `rename`) и MUST удалять `.part` при отмене. | MUST | Тест отмены на 50 %. |",
+  "build": "a37672584a3922046eac0b9fb3b5ce21fbae363d",
+  "review": "Самопроверка §32. Независимые декодеры Python, strace и изолированные XDG.",
+  "criteria": [
+    {
+      "condition": "Атомарное создание",
+      "expected": "Удалить свою часть при отмене, чужие имена сохранить",
+      "observed": "SIGINT после 512 МиБ не оставил итогового TAR или части, существующие ZIP и TAR защищены",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-edit"
+      ],
+      "route": "hics-fm-cli → Атомарное создание",
+      "check": "script:archive-edit"
+    }
+  ]
+}
