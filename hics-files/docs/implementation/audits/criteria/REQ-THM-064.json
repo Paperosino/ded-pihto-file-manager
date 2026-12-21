@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-THM-064",
+  "spec": "| REQ-THM-064 | Бюджет памяти на миниатюры MUST по умолчанию быть 192 МиБ и настраиваться `thumbs.memory_budget_mib`. | MUST | Тест конфигурации; `heaptrack` под нагрузкой. |",
+  "build": "3b8e94af3277ab045a4ccc9f4d0bb714d9345896",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Бюджет памяти миниатюр",
+      "expected": "192 МиБ при отсутствии настроек, поддержан thumbs.memory_budget_mib",
+      "observed": "Обе формы TOML меняют бюджет на 12 МиБ, разрешены 3 из 5000 одновременных резервов по 4 МиБ. Проверен учёт резервов, не RSS процесса.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::schedule::tests::memory_config"
+      ],
+      "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
+      "check": "gui:GALLERY + rust:hics-fm-qt:preview::schedule::tests::memory_config"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-THM-058",
+  "spec": "| REQ-THM-058 | Одновременных генераций MUST быть не более `clamp(ncpu/2, 1, 4)`; тяжёлых — не более 1. | MUST | Счётчик в метрике под нагрузкой. |",
+  "build": "3b8e94af3277ab045a4ccc9f4d0bb714d9345896",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Общий лимит исполнителей",
+      "expected": "Не более половины CPU в диапазоне 1–4, тяжёлый путь один",
+      "observed": "Серии по 100 заявок при 1, 2, 4, 6, 8, 64 CPU и два тяжёлых запроса, проверен счётчик выданных разрешений.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::schedule::tests::admission_limits"
+      ],
+      "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
+      "check": "gui:GALLERY + rust:hics-fm-qt:preview::schedule::tests::admission_limits"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-THM-090",
+  "spec": "| REQ-THM-090 | Циклический симлинк MUST приводить к иконке и fail-файлу, без зависания. | MUST | Тест с `a -> b -> a`. |",
+  "build": "3b8e94af3277ab045a4ccc9f4d0bb714d9345896",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Циклические ссылки",
+      "expected": "Без следования за ссылкой остаются значок и запись отказа",
+      "observed": "Создан цикл из двух ссылок, проверены отказ открытия и URI с размером в fail PNG.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::tests::cyclic_symlink_records_fail_file"
+      ],
+      "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
+      "check": "gui:GALLERY + rust:hics-fm-qt:preview::tests::cyclic_symlink_records_fail_file"
+    }
+  ]
+}

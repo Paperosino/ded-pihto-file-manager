@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-THM-060",
+  "spec": "| REQ-THM-060 | При уходе из каталога запросы `Visible`/`Prefetch` MUST отменяться, тяжёлые генераторы — получать `SIGKILL`. | MUST | Тест: быстрый переход между каталогами не оставляет процессов. |",
+  "build": "3b8e94af3277ab045a4ccc9f4d0bb714d9345896",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Отмена работы ушедшего представления",
+      "expected": "При уходе последнего подписчика процесс остановлен, при наличии другого подписчика продолжается",
+      "observed": "Оба класса запросов отменены после запуска помощника. Проверены ESRCH и доставка результата оставшимся потребителям.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::thumbnail_jobs::tests::last_subscriber_stops_process",
+        "rust:hics-fm-qt:preview::thumbnail_jobs::tests::running_work_survives_cancellation_and_serves_late_subscribers",
+        "rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish"
+      ],
+      "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
+      "check": "gui:GALLERY + rust:hics-fm-qt:preview::thumbnail_jobs::tests::last_subscriber_stops_process + rust:hics-fm-qt:preview::thumbnail_jobs::tests::running_work_survives_cancellation_and_serves_late_subscribers + rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish"
+    }
+  ]
+}

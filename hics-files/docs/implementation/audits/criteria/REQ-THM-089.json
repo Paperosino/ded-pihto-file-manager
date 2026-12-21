@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-THM-089",
+  "spec": "| REQ-THM-089 | После выхода из спящего режима запросы старше 2 × таймаута MUST отбрасываться. | SHOULD | Тест с эмуляцией `CLOCK_MONOTONIC` скачка. |",
+  "build": "3b8e94af3277ab045a4ccc9f4d0bb714d9345896",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Заявка старше двух тайм-аутов после сна",
+      "expected": "Просроченный ответ не публикуется",
+      "observed": "Для каждого режима проверен скачок часов с учётом времени сна и отсечение старого поколения.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::schedule::tests::resume_and_deadlines",
+        "rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish"
+      ],
+      "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
+      "check": "gui:GALLERY + rust:hics-fm-qt:preview::schedule::tests::resume_and_deadlines + rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish"
+    }
+  ]
+}

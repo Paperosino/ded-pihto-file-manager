@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-THM-046",
+  "spec": "| REQ-THM-046 | Каждый генератор MUST иметь отдельный таймаут из таблицы §6 и MUST быть убит по его истечении. | MUST | Параметризованный тест по всем `GeneratorId`. |",
+  "build": "3b8e94af3277ab045a4ccc9f4d0bb714d9345896",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Отдельный лимит генерации и просмотра",
+      "expected": "Для генератора растров 5 с, быстрого просмотра и получения кэшированного изображения 2 с, блокировка ведёт к завершению",
+      "observed": "Проверена таблица режимов, реальный процесс заблокирован на FIFO, после дедлайна PID отсутствует.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::schedule::tests::resume_and_deadlines",
+        "rust:hics-fm-qt:preview::tests::blocked_helper_is_killed_and_reaped_at_deadline"
+      ],
+      "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
+      "check": "gui:GALLERY + rust:hics-fm-qt:preview::schedule::tests::resume_and_deadlines + rust:hics-fm-qt:preview::tests::blocked_helper_is_killed_and_reaped_at_deadline"
+    }
+  ]
+}

@@ -23556,9 +23556,21 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 880,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/THUMBNAIL_SCHEDULING.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/thumbnail_schedule.rs",
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs",
+        "qml/Hics/Files/GalleryView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-046.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::schedule::tests::resume_and_deadlines",
+        "rust:hics-fm-qt:preview::tests::blocked_helper_is_killed_and_reaped_at_deadline"
+      ]
     },
     {
       "id": "REQ-THM-047",
@@ -23698,18 +23710,40 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1214,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/THUMBNAIL_SCHEDULING.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/thumbnail_schedule.rs",
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs",
+        "qml/Hics/Files/GalleryView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-057.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::schedule::tests::weighted_fairness"
+      ]
     },
     {
       "id": "REQ-THM-058",
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1215,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/THUMBNAIL_SCHEDULING.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/thumbnail_schedule.rs",
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs",
+        "qml/Hics/Files/GalleryView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-058.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::schedule::tests::admission_limits"
+      ]
     },
     {
       "id": "REQ-THM-059",
@@ -23729,18 +23763,44 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1217,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/THUMBNAIL_SCHEDULING.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/thumbnail_schedule.rs",
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs",
+        "qml/Hics/Files/GalleryView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-060.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::thumbnail_jobs::tests::last_subscriber_stops_process",
+        "rust:hics-fm-qt:preview::thumbnail_jobs::tests::running_work_survives_cancellation_and_serves_late_subscribers",
+        "rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish"
+      ]
     },
     {
       "id": "REQ-THM-061",
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1218,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/THUMBNAIL_SCHEDULING.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/thumbnail_schedule.rs",
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "crates/hics-fm-search/src/background.rs",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-061.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::schedule::tests::admission_limits"
+      ]
     },
     {
       "id": "REQ-THM-062",
@@ -23779,9 +23839,21 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1310,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/THUMBNAIL_SCHEDULING.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/thumbnail_schedule.rs",
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "crates/hics-fm-qt/src/preferences.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-064.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::schedule::tests::memory_config"
+      ]
     },
     {
       "id": "REQ-THM-065",
@@ -23894,9 +23966,23 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1456,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/THUMBNAIL_SCHEDULING.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/thumbnail_schedule.rs",
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-075.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:QUICKVIEW",
+        "gui:QUICKVIEW_NARROW",
+        "rust:hics-fm-qt:preview::schedule::tests::resume_and_deadlines",
+        "rust:hics-fm-qt:preview::tests::blocked_helper_is_killed_and_reaped_at_deadline"
+      ]
     },
     {
       "id": "REQ-THM-076",
@@ -24068,18 +24154,42 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1536,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/THUMBNAIL_SCHEDULING.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/thumbnail_schedule.rs",
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs",
+        "qml/Hics/Files/GalleryView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-089.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::schedule::tests::resume_and_deadlines",
+        "rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish"
+      ]
     },
     {
       "id": "REQ-THM-090",
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1537,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/THUMBNAIL_SCHEDULING.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/thumbnail_schedule.rs",
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-090.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::tests::cyclic_symlink_records_fail_file"
+      ]
     },
     {
       "id": "REQ-THM-091",
@@ -24123,9 +24233,22 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1586,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/THUMBNAIL_SCHEDULING.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/thumbnail_schedule.rs",
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-094.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::timeout_records_failure",
+        "rust:hics-fm-qt:preview::tests::blocked_helper_is_killed_and_reaped_at_deadline"
+      ]
     },
     {
       "id": "REQ-THM-095",

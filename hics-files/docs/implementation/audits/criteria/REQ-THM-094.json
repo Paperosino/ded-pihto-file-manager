@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-THM-094",
+  "spec": "| REQ-THM-094 | Ни один генератор MUST NOT превышать свой таймаут; при истечении — `SIGKILL` и fail-файл. | MUST | Параметризованный тест по `GeneratorId`. |",
+  "build": "3b8e94af3277ab045a4ccc9f4d0bb714d9345896",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Тайм-аут запущенного растрового генератора",
+      "expected": "Убит и собран процесс, сохранён fail PNG",
+      "observed": "Заблокированный помощник завершён, проверены счётчик запуска, URI из fail PNG и отсутствие PID.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::timeout_records_failure",
+        "rust:hics-fm-qt:preview::tests::blocked_helper_is_killed_and_reaped_at_deadline"
+      ],
+      "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
+      "check": "gui:GALLERY + rust:hics-fm-qt:preview::thumbnail_runtime::tests::timeout_records_failure + rust:hics-fm-qt:preview::tests::blocked_helper_is_killed_and_reaped_at_deadline"
+    }
+  ]
+}
