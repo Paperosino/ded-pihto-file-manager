@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-076",
+  "spec": "| REQ-SEARCH-076 | Отмена поиска MUST срабатывать за ≤ 100 мс. | MUST | тест с искусственной задержкой |",
+  "build": "1e8f7ec3ac2c0a7b99276fabb12a50996c19f783",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Отмена поиска во время обхода и завершения процесса",
+      "expected": "Отклик за 100 мс, без позднего успеха",
+      "observed": "Задержанный на 5 с процесс прерван в пределах 100 мс после первого опроса ожидания, обход прерывается по токену",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:index_worker::tests::cancellation_interrupts_exit_grace",
+        "rust:hics-fm-search:acceptance::cancel_disk_walk",
+        "gui:SEARCH"
+      ],
+      "route": "Поиск → отмена → Отмена поиска во время обхода и завершения процесса",
+      "check": "rust:hics-fm-qt:index_worker::tests::cancellation_interrupts_exit_grace + rust:hics-fm-search:acceptance::cancel_disk_walk + gui:SEARCH"
+    }
+  ]
+}

@@ -17148,9 +17148,18 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 1433,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/index_worker.rs",
+        "crates/hics-fm-search/src/acceptance.rs",
+        "docs/implementation/INDEX_PRIVACY.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-076.json",
+        "rust:hics-fm-qt:index_worker::tests::cancellation_interrupts_exit_grace",
+        "rust:hics-fm-search:acceptance::cancel_disk_walk",
+        "gui:SEARCH"
+      ]
     },
     {
       "id": "REQ-SEARCH-077",
@@ -26404,9 +26413,18 @@
       "source": "docs/spec/06-vfs.md",
       "line": 831,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-storage/src/lib.rs",
+        "crates/hics-fm-storage/src/native.rs",
+        "crates/hics-fm-backend-gvfs/src/lib.rs",
+        "docs/implementation/STORAGE_PATHS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-020.json",
+        "rust:hics-fm-storage:tests::host_case_without_idna",
+        "rust:hics-fm-backend-gvfs:tests::picker_origin_rejects_credentials_and_invalid_authorities"
+      ]
     },
     {
       "id": "REQ-VFS-021",

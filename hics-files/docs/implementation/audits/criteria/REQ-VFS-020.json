@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-020",
+  "spec": "| REQ-VFS-020 | Host в `authority` MUST канонизироваться в lower-case; IDNA-преобразование MUST NOT выполняться. | SHOULD | unit-тест |",
+  "build": "1e8f7ec3ac2c0a7b99276fabb12a50996c19f783",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Регистр host и отсутствие IDNA",
+      "expected": "Нижний регистр ASCII без преобразования национальных доменов",
+      "observed": "Проверены шесть схем, сохранены регистр пути и порт, Unicode и экранированный host отклонены",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-storage:tests::host_case_without_idna",
+        "rust:hics-fm-backend-gvfs:tests::picker_origin_rejects_credentials_and_invalid_authorities"
+      ],
+      "route": "Подключение к серверу → Регистр host и отсутствие IDNA",
+      "check": "rust:hics-fm-storage:tests::host_case_without_idna + rust:hics-fm-backend-gvfs:tests::picker_origin_rejects_credentials_and_invalid_authorities"
+    }
+  ]
+}

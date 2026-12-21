@@ -1,0 +1,130 @@
+{
+  "id": "REQ-SEARCH-076",
+  "schema": 2,
+  "sources": "34600996ed5d3242343950fcbb3b98675975e9423ca616330ba58d79e9a7f703",
+  "requirement": "1eacc4b2fafcce6246520fdd305c4a2c43c90a8d75c6a26cd120b9f6d1d6cffb",
+  "matrix": "f501ce33539dcc5f75e7656c0d874ec92e9140270648e5e21c000c89c0ab43dd",
+  "spec": "41e391d9210b2cf908baacf1b9830c2eaff358db69efd499a4a25f3bf4be59b5",
+  "status": "PASS",
+  "mode": "development",
+  "base": "14819a3814d92518ff71caa131a33ad638723410",
+  "binary": "4389c3e070d2266e2eac4c710be1e06d6616c097b6472f89646328af6feac6d8",
+  "cli": "9a4a6a4cab8de0c7e28ecd22b3d898a8f66db6092dc0c87e303e91c8271f29fe",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dc8aa0ca753b19a32f297929ce57be159b803f627a6b7ec30a4301c0bde6e20f"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "9265652e7cb39663463d086b19cdf9856a06e6b7b12aeec2448460ddb1408335",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "835205416c278c9e761a53990e511753f1652f23795a4575f0e86a16e08b4143",
+      "cacheKey": "7e05146fd52e1d6608b05d124fb890bca40851a48a1a40cf618efeb7044b7a90",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "edaa1fd8636dd9ffcfcb429ed427660f7642fedeeeab57532772470d53e5ba50",
+      "cacheKey": "312e6d4b9b0aac0fc84f86b12f2c9b390685de5b567863925031d7301d88ddb4",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fdd4bea2a1a7f3ff5415dad3cfa2be59fbd48192380b1f0a27c7d40617ccef29",
+      "cacheKey": "363467c6c590fe28cab81828f7102af647349b5bb1fbc03bb50490988ad87d60",
+      "reused": false
+    },
+    "rust:hics-fm-qt:index_worker::tests::cancellation_interrupts_exit_grace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "93e3c9ebe528c2b73fe03f62d2fddea2ea6e6e446bf4ca8eab12abd1d073d028",
+      "cacheKey": "1164c5691ac349f5b7887be9cf60c88b53228cc3345cf7f9258c11bac91eedca",
+      "reused": false
+    },
+    "rust:hics-fm-search:acceptance::cancel_disk_walk": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "96a641710f165ea21f144d687302e89803a18836766c6975406d5e88093c217d",
+      "cacheKey": "b8666cfe95d94b48e10a45bba338e68a8cbab432efcef05fdbfb24a03e284f2d",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74f55c29d9ed791205c388ac383387c5abb7320515ada02f1243e18d0e614454",
+      "cacheKey": "ef9affc67e3819c74dcb0eae134a84905fe2d204eb214aeba5dfa04a24e18378",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "d86c8835ee8986e498e7012afe8e9118ba9fbb935f88a4470d017ca568f82f3a",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "d0c6ec421553211ee1cd74929c81b0c41169447bdbbc0b25e1727a4b7a854b87",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d1a6ba70f6f0e59106057684ea4491480d9f289a2f87e5281b19176803952c65",
+      "cacheKey": "766a2fa2577ca5a2e91876d0bdb658d050916e335a44d0b386b3e4f58efe2d53",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "59e4c56c14c8d55c9e651845b1ae57bf193f7acba7c5a3ebe4d168ad7ba21ee2",
+      "cacheKey": "f5d210507e78f971c2bd4a100828fc5620701d92caae8b70e5aca45bc139dc15",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c49fd35199df276cda6018c5c994bb8d663ec60de48028cf77af26300f6abe0b"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7fb56ac9e05fa46acf883426551a3e808d82243feda53bbed64ebc663ad7612f"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a356de4cf64ba9b2b443c190729aa22913bdf496ccad1f9e7651b9c3cacb76d"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5c51b8ca1f99ca63d2c0a903fe0762c74c1e48b1424fb9c7d27542e8a556107e"
+    }
+  },
+  "frames": {
+    "SEARCH": {
+      "path": "SEARCH/frames/3296590-44.png",
+      "png": "f7bd7ec7d2a6d86f75401442fdfe9dcad5738ffec0dc6ff90861ba87e893670d",
+      "observation": "В узкой панели видны запрос кварт, предупреждение о внешнем поиске и локальная карточка Квартальный.txt. Строка предупреждения не пересекается с рамкой результата."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3296740-6.png",
+      "png": "feced9bbebf21b0c38bc4e48d1c5a655c1761233ecbb673fea432879c7d38a6e",
+      "observation": "В сетке выделен file2.txt, рамка охватывает имя и значок. Справа внизу размер значков 32 px располагается выше строки состояния и не закрывает данные выделения."
+    }
+  }
+}
