@@ -101,9 +101,10 @@ ApplicationWindow {
         const log = trail(activeTab)
         if (!log.items[log.at + delta] || primaryFolder.busy || secondaryActive) return
         const uri = log.items[log.at + delta]
-        const parent = uri.slice(0, uri.lastIndexOf("/")) || "file:///"
+        const parent = primaryFolder.parentLocation(uri)
+        if (!parent || (parent !== primaryFolder.canonicalLocation(primaryFolder.location)
+            && !view.navigateTo(parent))) return
         log.at += delta
-        if (!view.projectionContainsUri(uri)) primaryFolder.openDirectory(parent === "file://" ? "file:///" : parent)
         view.representationLeadAtStage = primaryFolder.selectionLeadUri
         view.representationCursorUri = uri
         Qt.callLater(view.restoreRepresentationCursor)
