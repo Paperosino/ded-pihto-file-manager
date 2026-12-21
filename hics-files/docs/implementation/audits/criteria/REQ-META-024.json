@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "REQ-META-024",
+  "spec": "| Checksum | чтение всего файла + CRC32C / xxh3 | `T3` | только по кнопке | hex-строка + алгоритм; в листинге — никогда | REQ-META-024 | MAY |",
+  "build": "aedda4b2e21d76d3e5e0d7c669929fb654928d1e",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Запуск только по запросу",
+      "expected": "До нажатия нет суммы, после него видны алгоритм и hex",
+      "observed": "Alt+Enter, мышь и Space в узком окне дают CRC32C f41583e3 по независимому битовому эталону",
+      "verdict": "PASS",
+      "probes": [
+        "script:file-inspection",
+        "gui:PROPERTIES"
+      ],
+      "route": "Свойства → Хранение → Вычислить CRC32C",
+      "check": "script:file-inspection + gui:PROPERTIES"
+    },
+    {
+      "condition": "Чтение всего объекта с контролем идентичности",
+      "expected": "Корректные векторы, при отмене или подмене результат не выдаётся",
+      "observed": "Проверены векторы, отмена, симлинк и замена пути",
+      "verdict": "PASS",
+      "probes": [
+        "script:file-inspection",
+        "gui:PROPERTIES",
+        "rust:hics-fm-backend-local:checksum::tests::known_vectors_and_cancelled_read",
+        "rust:hics-fm-backend-local:checksum::tests::replacement_and_symlink_are_rejected"
+      ],
+      "route": "Свойства → Хранение → Вычислить CRC32C",
+      "check": "script:file-inspection + gui:PROPERTIES + rust:hics-fm-backend-local:checksum::tests::known_vectors_and_cancelled_read + rust:hics-fm-backend-local:checksum::tests::replacement_and_symlink_are_rejected"
+    }
+  ]
+}

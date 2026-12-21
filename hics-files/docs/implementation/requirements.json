@@ -10339,9 +10339,20 @@
       "source": "docs/spec/08-metadata.md",
       "line": 137,
       "level": "MAY",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/checksum.rs",
+        "crates/hics-fm-qt/src/properties.rs",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-024.json",
+        "script:file-inspection",
+        "gui:PROPERTIES",
+        "rust:hics-fm-backend-local:checksum::tests::known_vectors_and_cancelled_read",
+        "rust:hics-fm-backend-local:checksum::tests::replacement_and_symlink_are_rejected"
+      ]
     },
     {
       "id": "REQ-META-025",
@@ -11337,9 +11348,18 @@
       "source": "docs/spec/08-metadata.md",
       "line": 956,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-meta/src/opened.rs",
+        "crates/hics-fm-qt/src/activation.rs",
+        "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-073.json",
+        "gui:HANDLERS",
+        "rust:hics-fm-meta:opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds"
+      ],
+      "remaining": "Счётчик хранится в SQLite. Переносимый user.hics.opened из раздела 7 не записывается автоматически."
     },
     {
       "id": "REQ-META-074",
@@ -11609,9 +11629,19 @@
       "source": "docs/spec/08-metadata.md",
       "line": 1336,
       "level": "MAY",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/sys/fiemap.rs",
+        "crates/hics-fm-backend-local/src/inspection.rs",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/CORE_DIAGNOSTICS_AND_PROPERTIES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-093.json",
+        "script:file-inspection",
+        "gui:PROPERTIES",
+        "rust:hics-fm-backend-local:inspection::tests::swapped_leaf_and_symlink_are_not_inspected"
+      ]
     },
     {
       "id": "REQ-META-094",

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "REQ-META-073",
+  "spec": "| REQ-META-073 | Счётчик открытий MUST инкрементироваться не чаще одного раза в 60 с на файл (защита SSD от лишних записей). | SHOULD | тест: 10 открытий подряд → +1 |",
+  "build": "aedda4b2e21d76d3e5e0d7c669929fb654928d1e",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Частота обновления на один объект",
+      "expected": "Десять открытий дают один прирост",
+      "observed": "Проверены жёсткие ссылки, граница 60 с и откат времени",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLERS",
+        "rust:hics-fm-meta:opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds"
+      ],
+      "route": "Открытие → обработчик → частный кэш",
+      "check": "gui:HANDLERS + rust:hics-fm-meta:opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds"
+    },
+    {
+      "condition": "Запуск из интерфейса",
+      "expected": "Счётчик успешного запуска относится к открытому inode",
+      "observed": "В кэше найдена единица с ожидаемыми dev и ino",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLERS"
+      ],
+      "route": "Открытие → обработчик → частный кэш",
+      "check": "gui:HANDLERS"
+    },
+    {
+      "condition": "Счётчик хранится в SQLite. Переносимый user.hics.opened из раздела 7 не записывается автоматически.",
+      "verdict": "NOT RUN",
+      "reason": "Счётчик хранится в SQLite. Переносимый user.hics.opened из раздела 7 не записывается автоматически."
+    }
+  ]
+}

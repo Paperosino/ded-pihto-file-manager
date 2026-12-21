@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "REQ-META-093",
+  "spec": "| REQ-META-093 | В свойствах файла MUST показываться признак «блоки разделены с другими файлами», если `FIEMAP` его отдал. | MAY | ручная проверка на btrfs |",
+  "build": "aedda4b2e21d76d3e5e0d7c669929fb654928d1e",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Флаг SHARED у клона",
+      "expected": "Показать признак совместного использования",
+      "observed": "Клон btrfs, filefrag и текст свойств согласуются",
+      "verdict": "PASS",
+      "probes": [
+        "script:file-inspection",
+        "gui:PROPERTIES"
+      ],
+      "route": "Свойства → Хранение → Общие блоки",
+      "check": "script:file-inspection + gui:PROPERTIES"
+    },
+    {
+      "condition": "Отрицательный контроль без reflink",
+      "expected": "Одинаковые байты без общих блоков не дают признак",
+      "observed": "Независимая копия без SHARED и без отметки в свойствах",
+      "verdict": "PASS",
+      "probes": [
+        "script:file-inspection",
+        "gui:PROPERTIES",
+        "rust:hics-fm-backend-local:inspection::tests::swapped_leaf_and_symlink_are_not_inspected"
+      ],
+      "route": "Свойства → Хранение → Общие блоки",
+      "check": "script:file-inspection + gui:PROPERTIES + rust:hics-fm-backend-local:inspection::tests::swapped_leaf_and_symlink_are_not_inspected"
+    }
+  ]
+}

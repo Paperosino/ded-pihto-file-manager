@@ -1,0 +1,135 @@
+{
+  "id": "REQ-META-024",
+  "schema": 2,
+  "sources": "c70ea6514d461aad9aeee47546bba6d1b643024692df5653aeea2614827e21d7",
+  "requirement": "7f489689f338dc415e43c6441be88482e450259f91c0c18d56c917958293488d",
+  "matrix": "1a335b58ad3e2e9d140664c5bf4863c40285b3d1cbc7e545610244556ed1ad93",
+  "spec": "31eca3bcf76b82c78aa891ff312c4582fe167ea615059e841eaedace2fc74fea",
+  "status": "PASS",
+  "mode": "development",
+  "base": "bde397ba723ef650dd65cb387b1d5abc78393aa0",
+  "binary": "529a6dd691cd16e6c5d3eae72f3a519c57c82ccc2ecf655402ea9d76bf5c0210",
+  "cli": "2feb48c6ccb1ef957c5f9ff3ebf0346896d336310fcf754f0c61857dcb928026",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "07c8d8f7d17223e35a946aafd2964f1f23cbbd999ab0f34804258a1f3460cdb7"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "0d6d1e4e6263b5fca74f1ed43668ca89a1db28ef20610ca9bc355c1bfdbd805b",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "76d42d6e9bd3b32de55f0a88209e56012b9f556257859b96ec64cf23a596a4c8",
+      "cacheKey": "2427b5883f8e28ad81296e92efdafceb7a710ca5e9790b0e4499c45a5c17d742",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "877088651058c36e621f7d95395ab3f721c47e297ec27f25722b9674090145cc",
+      "cacheKey": "6cc7a28dc29068bb5780cd2372341dfbf6cf699bdb0396030d30143e7287e684",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b60c7ecf65805f6f730a5bf71a8637739d44f3df42ba0578b497527e008edcd8",
+      "cacheKey": "e6a2071ae82aab4ae1ba8d0662a50e230363ae0aafa1ce503a2f13ec3f83b30b",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:checksum::tests::known_vectors_and_cancelled_read": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f5f2fac7044c7e6437783c13a49190617fdbd31d351f47f68bc896384477c48e",
+      "cacheKey": "87af95e59523b74e82a7fada61e04c21069ced7aaba10f6fe686780318dfc06f",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:checksum::tests::replacement_and_symlink_are_rejected": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "354d79ffce51ab3b3c2c7f138048fd2b2dc640c1e102d13e882c954fa09e3035",
+      "cacheKey": "6bfd1c970fc9d1ba2a67528f6dfd45cbab6227daf9e4739669376590bd895d72",
+      "reused": false
+    },
+    "script:file-inspection": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f8d1b90ff72e8b5f4cc52cc992f7ad8c4c1d7b36629435ac6bcc4055d5760e57"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "3d3771ea0425a25aa3e66df1f78081305840bf1906a83419542778593754705b",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "1e70dd7cc84c63414d353e6a0aa2053c65c5303b4389319a6f8191ff6ed46138",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "cace360208ab8a6e23252532f0bc52513070dde70629001bff2144705fdadee3",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "005808719c6c8f4622e146ae3a9aaa92120bc84178f82cf0a22982010d1b31d8",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c38e763e69ed521dfce75a06379cb107b4f19d12ae39e2dc1db8e3a3108a414c",
+      "cacheKey": "5292465dca214802165add8547a14b7af21704a4fd66f3085c3bffeb67fd621c",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "27584fbc5f161f286f0b48666319c4f119ff874d522467b120855299a9b338f3"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1628494b95d2091e21fa853f35c294ea4781023963406d9765b1470f177eafba"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4cce2e448a241863bbb6500e20e42e134e98ad0b7515a439da0129aad42a752"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bf94ca1a4715508d72d2e325c9c9d691a748cb8258bee5f21402e112a1b4bf4b"
+    }
+  },
+  "frames": {
+    "PROPERTIES": {
+      "path": "PROPERTIES/frames/620672-17.png",
+      "png": "7f866aa6aa0bfadd22be7948bc98253130413046d57bb87960d0affb2bf844c4",
+      "observation": "В светлом диалоге секция хранения отделена от ACL, расчёт места и итог в пределах карточки, нижняя кнопка закрытия свободна."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/620711-6.png",
+      "png": "6c648910da413c72d55c4784250546391e84ed003ddf0ba20a0aa60eb61dcb5d",
+      "observation": "В сетке выделен только file2.txt. Фокус охватывает плитку, подписи соседей читаются, счётчик показывает один объект из трёх."
+    }
+  }
+}
