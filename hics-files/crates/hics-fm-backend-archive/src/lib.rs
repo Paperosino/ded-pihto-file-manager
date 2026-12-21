@@ -222,7 +222,7 @@ impl Archive {
     }
     /// Use a bounded archive.io_chunk_bytes override for the compressed stream.
     pub fn open_with_chunk(address: Address, chunk: usize) -> Result<Self> {
-        let mut view = Self::open_container(address, chunk, None)?;
+        let mut view = Self::open_container(address, chunk, None, true)?;
         for i in 0..view.address.chain.len() {
             let bytes = view.read_path(&view.address.chain[i].clone())?;
             view.input = Box::new(bytes);
@@ -243,12 +243,17 @@ impl Archive {
                 VfsError::Unsupported { op: "open_stream_source", scheme: "archive" }.into()
             );
         }
-        let view = Self::open_container(address, chunk, Some(cx))?;
+        let view = Self::open_container(address, chunk, Some(cx), false)?;
         cx.check()?;
         view.check()?;
         Ok(view)
     }
-    fn open_container(address: Address, chunk: usize, cx: Option<&OpContext>) -> Result<Self> {
+    fn open_container(
+        address: Address,
+        chunk: usize,
+        cx: Option<&OpContext>,
+        allow_snapshot: bool,
+    ) -> Result<Self> {
         if let Some(cx) = cx {
             cx.check()?;
         }
@@ -267,11 +272,11 @@ impl Archive {
             cx.check()?;
         }
         let mut input: Box<dyn Input> = Box::new(file.try_clone()?);
-        let snapshot = compressed::tar_snapshot(&mut *input, &file, cx)?;
+        let snapshot = compressed::tar_snapshot(&mut *input, &file, cx, allow_snapshot)?;
         let materialized = snapshot.is_some();
         let (records, boundary, truncated) = if let Some(bytes) = snapshot {
-            let len = u64::try_from(bytes.len())?;
-            input = Box::new(Cursor::new(bytes));
+            let len = bytes.metadata()?.len();
+            input = Box::new(bytes);
             let (records, _) = tar_index::load(&mut *input, len, cx)?;
             let (records, boundary) = index::validated(records, len, cx)?;
             (records, boundary, false)
@@ -382,6 +387,21 @@ impl Archive {
     pub fn open_entry(&mut self) -> Result<Cursor<Vec<u8>>> {
         self.read_path(&self.address.inner.clone())
     }
+    /// Stream a verified disk snapshot without allocating the whole member.
+    pub fn write_entry(&mut self, out: &mut impl std::io::Write) -> Result<()> {
+        if !self.snapshot {
+            std::io::copy(&mut self.open_entry()?, out)?;
+            return Ok(());
+        }
+        self.check()?;
+        let mut records = self.records.iter().filter(|r| r.path == self.address.inner);
+        let r = records.next().ok_or(Error::Invalid("archive entry not found"))?;
+        if records.next().is_some() || r.crc.is_some() || r.method != 0 || r.compressed != r.size {
+            return invalid("ambiguous or invalid disk snapshot entry");
+        }
+        Self::stream(&mut *self.input, r, self.boundary, self.chunk, None, out)?;
+        self.check()
+    }
     fn read_path(&mut self, path: &[u8]) -> Result<Cursor<Vec<u8>>> {
         self.check()?;
         let mut matches = self.records.iter().filter(|r| r.path == path);
@@ -402,6 +422,7 @@ impl Archive {
         ctx: Option<&OpContext>,
     ) -> Result<Cursor<Vec<u8>>> {
         let mut bytes = Vec::new();
+        Self::payload_offset(reader, r, boundary)?;
         Self::stream(reader, r, boundary, chunk, ctx, &mut bytes)?;
         Ok(Cursor::new(bytes))
     }
@@ -422,7 +443,7 @@ impl Archive {
         ctx: Option<&OpContext>,
         sink: &mut impl io::Write,
     ) -> Result<()> {
-        let start = Self::payload_offset(reader, r, boundary)?;
+        let start = payload_cursor(reader, r, boundary)?;
         reader.seek(SeekFrom::Start(start))?;
         let mut crc = crc32fast::Hasher::new();
         let mut emit = |bytes: &[u8]| -> Result<()> {

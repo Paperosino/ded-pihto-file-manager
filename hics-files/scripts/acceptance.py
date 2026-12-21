@@ -97,6 +97,9 @@ def audit_script(stage,text):
                           ("zip","tar.gz","tar.zst","tar.bz2","tar.xz","7z","rar4","rar5","solid")])
     elif stage=="script:archive-feature":
         exact_lines(text,["PASS graphical archive disabled","PASS archive feature graph and restored application"])
+    elif stage=="script:archive-large":
+        exact_lines(text,["PASS large snapshot "+suffix for suffix in
+                          ("gz","zst","xz","bz2","7z","rar4","rar5")])
     elif stage=="script:archive-decode":
         exact_lines(text,["PASS list read extract and invalid TAR."+suffix for suffix in
                           ("gz","zst","bz2","xz")]+["PASS solid 7z extraction and truncated input",
@@ -581,6 +584,7 @@ def commands(out,binary,cases,selected,base):
         "script:archive-mount":PY+["qa/archive-mount/run.py",binary.with_name("hics-fm-cli")],
         "script:archive-formats":["bash","qa/archive-formats/run.sh",binary,out/"archive-formats"],
         "script:archive-feature":["bash","qa/archive-formats/feature.sh",binary,out/"archive-feature"],
+        "script:archive-large":PY+["qa/archive-formats/large.py",binary.with_name("hics-fm-cli")],
         "script:archive-decode":PY+["scripts/test-compressed-tar.py",binary.with_name("hics-fm-cli")],
         "script:archive-fixtures":[sys.executable,"-B","crates/hics-fm-testkit/fixtures/archive/corpus.py"],
         "script:archive-extract":["bash","qa/archive-extract/run.sh",str(binary),str(out/"archive-extract")],

@@ -49,7 +49,7 @@ pub(super) fn run(
         if io::stdout().is_terminal() {
             return Err(crate::Usage("redirect binary archive output to a file or pipe").into());
         }
-        io::copy(&mut archive.open_entry()?, &mut out)?;
+        archive.write_entry(&mut out)?;
     } else {
         let entries = archive.list_with_encoding(encoding)?;
         if command == "stat" {

@@ -135,11 +135,15 @@ impl Archive {
         ctx: &OpContext,
     ) -> Result<Self> {
         let root = super::Address::container_root(uri)?;
-        let archive = Self::open_top_level(
+        ctx.check()?;
+        let archive = Self::open_container(
             super::Address::parse(root.as_str(), 2)?,
             super::DEFAULT_CHUNK,
-            ctx,
+            Some(ctx),
+            true,
         )?;
+        archive.check()?;
+        ctx.check()?;
         super::edit::verify_identity(&archive.file, &archive.initial, id)?;
         Ok(archive)
     }
@@ -171,7 +175,7 @@ impl Archive {
                 if r.dir && r.size != 0 {
                     return invalid("directory entry carries data");
                 }
-                if r.size > 64 << 20 || r.compressed > 80 << 20 {
+                if !self.snapshot && (r.size > 64 << 20 || r.compressed > 80 << 20) {
                     return invalid("archive member exceeds snapshot limit");
                 }
                 total = total.checked_add(r.size).ok_or(Error::Invalid("size overflow"))?;

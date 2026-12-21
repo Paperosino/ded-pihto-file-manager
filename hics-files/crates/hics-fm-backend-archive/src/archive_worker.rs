@@ -1,11 +1,42 @@
-//! Run the archive decoders outside the GUI. Only a pinned container and a pipe are
+//! Run the archive decoders outside the GUI. Only a pinned container and an anonymous disk file are
 //! passed. No filesystem paths from the container are opened.
 use super::{Result, invalid};
-use std::io::{self, Read, Write};
+use std::fs::File;
+use std::io::{self, Seek, Write};
+use std::os::{fd::AsFd, unix::fs::FileExt};
 use std::process::{Command, Stdio};
 
 const FLAG: &str = "--internal-hics-archive-snapshot";
-const MAX: u64 = 64 << 20;
+const MAX: u64 = 64 << 30;
+const RESERVE: u64 = 512 << 20;
+
+fn available(file: &File) -> io::Result<u64> {
+    let stat = rustix::fs::fstatvfs(file)?;
+    Ok(stat.f_bavail.saturating_mul(stat.f_frsize).saturating_sub(RESERVE))
+}
+
+struct Disk {
+    file: File,
+    until_check: u64,
+}
+impl Write for Disk {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if self.until_check == 0 {
+            self.until_check = available(&self.file)?.min(16 << 20);
+            if self.until_check == 0 {
+                return Err(io::ErrorKind::StorageFull.into());
+            }
+        }
+        let count = self.file.write(
+            &buf[..buf.len().min(usize::try_from(self.until_check).unwrap_or(usize::MAX))],
+        )?;
+        self.until_check -= count as u64;
+        Ok(count)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
+}
 
 /// Handle the private worker before Qt or the async runtime starts.
 #[must_use]
@@ -16,29 +47,44 @@ pub fn archive_process() -> Option<bool> {
 
 fn decode() -> std::result::Result<(), Box<dyn std::error::Error>> {
     use rustix::process::{Resource, Rlimit, setrlimit};
-    for (resource, n) in [(Resource::Core, 0), (Resource::Cpu, 8), (Resource::As, 512 << 20)] {
+    let source = File::from(io::stdin().as_fd().try_clone_to_owned()?);
+    let file = File::from(io::stdout().as_fd().try_clone_to_owned()?);
+    if !file.metadata()?.is_file() || file.metadata()?.len() != 0 || !source.metadata()?.is_file() {
+        return Err("invalid snapshot descriptors".into());
+    }
+    let len = source.metadata()?.len();
+    let budget =
+        MAX.min(available(&file)?).min(len.saturating_mul(super::MAX_STREAM_COMPRESSION_RATIO));
+    for (resource, n) in [
+        (Resource::Core, 0),
+        (Resource::Cpu, 300),
+        (Resource::As, 512 << 20),
+        (Resource::Fsize, budget),
+    ] {
+        let n = rustix::process::getrlimit(resource).current.unwrap_or(n).min(n);
         setrlimit(resource, Rlimit { current: Some(n), maximum: Some(n) })?;
     }
-    let mut source = Vec::new();
-    let len = io::stdin().lock().take(MAX + 1).read_to_end(&mut source)?;
-    let len = u64::try_from(len)?;
-    if len > MAX {
-        return Err("input limit".into());
-    }
+    let mut out = io::BufWriter::with_capacity(256 * 1024, Disk { file, until_check: 0 });
+    decode_to(source, len, &mut out)?;
+    out.flush()?;
+    Ok(())
+}
+
+fn decode_to(
+    source: File,
+    len: u64,
+    out: &mut impl Write,
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let mut magic = [0; 4];
+    source.read_exact_at(&mut magic, 0)?;
     #[cfg(feature = "archive-rar")]
-    if source.starts_with(b"Rar!") {
-        return decode_rar(source, len);
+    if magic == *b"Rar!" {
+        return decode_rar(source, len, out);
     }
-    if !source.starts_with(b"7z") {
-        let data = super::compressed::expand(&source)?;
-        io::stdout().lock().write_all(&data)?;
-        return Ok(());
+    if !magic.starts_with(b"7z") {
+        return Ok(super::compressed::expand(source, &magic, out)?);
     }
-    let mut reader = sevenz_rust::SevenZReader::new(
-        io::Cursor::new(source),
-        len,
-        sevenz_rust::Password::empty(),
-    )?;
+    let mut reader = sevenz_rust::SevenZReader::new(source, len, sevenz_rust::Password::empty())?;
     // The control reply is shorter than any possible TAR (at least two blocks).
     if reader
         .archive()
@@ -46,14 +92,13 @@ fn decode() -> std::result::Result<(), Box<dyn std::error::Error>> {
         .iter()
         .any(|f| f.num_unpack_sub_streams > 1 && f.get_unpack_size() > 1 << 30)
     {
-        io::stdout().lock().write_all(b"solid-over-limit")?;
+        out.write_all(b"solid-over-limit")?;
         return Ok(());
     }
     if reader.archive().files.len() > super::MAX_TAR_ENTRIES {
         return Err("entry limit".into());
     }
     let mut remaining = MAX.min(len.saturating_mul(super::MAX_STREAM_COMPRESSION_RATIO));
-    let mut tar = tar::Builder::new(Vec::new());
     reader.for_each_entries(|entry, input| {
         use sevenz_rust::Error;
         let name = entry.name.as_bytes();
@@ -77,56 +122,104 @@ fn decode() -> std::result::Result<(), Box<dyn std::error::Error>> {
         header.set_size(entry.size);
         header.set_mode(0o600);
         header.set_cksum();
-        let mut bytes = Vec::new();
-        if u64::try_from(input.take(entry.size + 1).read_to_end(&mut bytes)?).ok()
-            != Some(entry.size)
-            || (entry.has_crc && u64::from(crc32fast::hash(&bytes)) != entry.crc)
-        {
+        out.write_all(header.as_bytes())?;
+        let mut member = Member { out, left: entry.size, crc: crc32fast::Hasher::new() };
+        io::copy(input, &mut member)?;
+        if member.left != 0 || (entry.has_crc && u64::from(member.crc.finalize()) != entry.crc) {
             return Err(Error::other("invalid member data"));
         }
-        tar.append(&header, bytes.as_slice())?;
-        if tar.get_ref().len() > 64 << 20 {
-            return Err(Error::other("snapshot limit"));
-        }
+        pad(out, entry.size)?;
         Ok(true)
     })?;
-    let data = tar.into_inner()?;
-    if data.len() > 64 << 20 {
-        return Err("snapshot limit".into());
-    }
-    io::stdout().lock().write_all(&data)?;
+    out.write_all(&[0; 1024])?;
     Ok(())
 }
 
-pub(super) fn snapshot(file: &std::fs::File) -> Result<Vec<u8>> {
-    let output = Command::new("/proc/self/exe")
+fn pad(out: &mut impl Write, size: u64) -> io::Result<()> {
+    out.write_all(&[0; 512][..usize::try_from((512 - size % 512) % 512).unwrap_or_default()])
+}
+
+struct Member<'a> {
+    out: &'a mut dyn Write,
+    left: u64,
+    crc: crc32fast::Hasher,
+}
+impl Write for Member<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if buf.len() as u64 > self.left {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        let n = self.out.write(buf)?;
+        self.crc.update(&buf[..n]);
+        self.left -= n as u64;
+        Ok(n)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.out.flush()
+    }
+}
+
+pub(super) fn snapshot(file: &File, cx: Option<&super::OpContext>) -> Result<File> {
+    let mut target = tempfile::tempfile_in("/var/tmp")?;
+    if rustix::fs::fstatfs(&target).map_err(io::Error::from)?.f_type == libc::TMPFS_MAGIC
+        || available(&target)? == 0
+    {
+        return invalid("archive snapshot requires disk space in /var/tmp");
+    }
+    let mut child = Command::new("/proc/self/exe")
         .arg(FLAG)
         .env_clear()
         .stdin(file.try_clone()?)
+        .stdout(target.try_clone()?)
         .stderr(Stdio::null())
-        .output()?;
-    if !output.status.success() || output.stdout.len() > 64 << 20 {
-        return invalid("invalid, unsupported or oversized compressed archive");
+        .spawn()?;
+    let status = loop {
+        if let Some(cx) = cx {
+            if let Err(error) = cx.check() {
+                let _ = child.kill();
+                child.wait()?;
+                return Err(error.into());
+            }
+        } else {
+            break child.wait()?;
+        }
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        std::thread::park_timeout(std::time::Duration::from_millis(40));
+    };
+    if !status.success() {
+        return invalid(
+            "invalid, unsupported or oversized compressed archive, or insufficient disk space",
+        );
     }
-    if output.stdout == b"solid-over-limit" {
+    target.rewind()?;
+    let mut reply = [0; 16];
+    if target.metadata()?.len() == 16
+        && target.read_exact_at(&mut reply, 0).is_ok()
+        && reply == *b"solid-over-limit"
+    {
         return Err(hics_fm_vfs::VfsError::Unsupported {
             op: "solid_over_limit",
             scheme: "archive",
         }
         .into());
     }
-    Ok(output.stdout)
+    Ok(target)
 }
 
 #[cfg(feature = "archive-rar")]
-fn decode_rar(source: Vec<u8>, len: u64) -> std::result::Result<(), Box<dyn std::error::Error>> {
-    let mut archive = rar_reader::Archive::new(io::Cursor::new(source))?;
+fn decode_rar(
+    source: File,
+    len: u64,
+    out: &mut impl Write,
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let mut archive = rar_reader::Archive::new(source)?;
     let count = archive.entries().len();
     if count > super::MAX_TAR_ENTRIES {
         return Err("entry limit".into());
     }
     let mut remaining = MAX.min(len.saturating_mul(super::MAX_STREAM_COMPRESSION_RATIO));
-    let mut tar = tar::Builder::new(Vec::new());
     for i in 0..count {
         let entry = &archive.entries()[i];
         let size = entry.size;
@@ -137,27 +230,22 @@ fn decode_rar(source: Vec<u8>, len: u64) -> std::result::Result<(), Box<dyn std:
         super::address::sanitize(entry.name.as_bytes())?;
         let mut header = tar::Header::new_ustar();
         header.set_path(&entry.name)?;
-        let bytes = if entry.is_dir() {
+        let dir = entry.is_dir();
+        if dir {
             header.set_entry_type(tar::EntryType::Directory);
-            Vec::new()
-        } else {
-            archive.extract_to_vec(i)?
-        };
-        if u64::try_from(bytes.len())? != size {
-            return Err("invalid RAR length".into());
         }
         header.set_size(size);
         header.set_mode(0o600);
         header.set_cksum();
-        tar.append(&header, bytes.as_slice())?;
-        if tar.get_ref().len() > 64 << 20 {
-            return Err("snapshot limit".into());
+        out.write_all(header.as_bytes())?;
+        if !dir {
+            let mut member = Member { out, left: size, crc: crc32fast::Hasher::new() };
+            if archive.extract(i, &mut member)? != size || member.left != 0 {
+                return Err("invalid RAR length".into());
+            }
         }
+        pad(out, size)?;
     }
-    let data = tar.into_inner()?;
-    if data.len() > 64 << 20 {
-        return Err("snapshot limit".into());
-    }
-    io::stdout().lock().write_all(&data)?;
+    out.write_all(&[0; 1024])?;
     Ok(())
 }
