@@ -1391,7 +1391,10 @@ Item {
         case 2:
             if (!result.contains("rows")) return;
             if (!result["rows"].toArray().isEmpty() || !result["indexed"].toBool()) { fail("empty index"); return; }
-            if (!result["reused"].toBool()) { fail("startup catalog missing"); return; }
+            if (!result["reused"].isBool() ||
+                result["reused"].toBool() != (qEnvironmentVariableIntValue("HICS_SEARCH_REOPEN") == 1)) {
+                fail("expected fresh catalog on first query and reuse on reopen"); return;
+            }
             if (result["providerIncomplete"].toBool()!=(qEnvironmentVariableIntValue("HICS_SEARCH_REOPEN")==1) ||
                 !root->findChild<QQuickItem*>("searchCoverage") || !root->findChild<QQuickItem*>("searchCoverage")->isVisible()){
                 fail("empty result coverage or optional provider status");return;
