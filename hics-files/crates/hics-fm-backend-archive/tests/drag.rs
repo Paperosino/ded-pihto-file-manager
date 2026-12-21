@@ -67,9 +67,14 @@ fn expired_live_session_survives_sweep_and_orphan_does_not() -> Test {
         File::open(dir)?.set_modified(SystemTime::now() - Duration::from_secs(3700))?;
     }
     drag::sweep(&cache)?;
-    assert!(!stale.exists() && fresh.exists() && link.is_symlink());
+    assert_eq!(
+        stale.symlink_metadata().err().map(|e| e.kind()),
+        Some(std::io::ErrorKind::NotFound)
+    );
+    assert!(fresh.symlink_metadata()?.is_dir(), "fresh export must remain a directory");
+    assert!(link.symlink_metadata()?.is_symlink(), "sweep must preserve symbolic links");
     assert_eq!(fs::read(live.join("entry"))?, b"member");
     drop(offer);
-    assert!(!live.exists());
+    assert_eq!(live.symlink_metadata().err().map(|e| e.kind()), Some(std::io::ErrorKind::NotFound));
     Ok(())
 }
