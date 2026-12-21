@@ -7,8 +7,13 @@ mkdir "$d"
 g++ -shared -fPIC -o "$d/probe.so" qa/folder-state/layout.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test Qt6DBus)
 daemon=$(realpath qa/folder-state/notifications.py)
 modes=(orthodox spatial)
+if [[ ${3:-} == bench ]];then modes=(bench);fi
 if [[ ${3:-} == sleep ]];then modes=(sleep);fi
 if [[ ${3:-} == notifications ]];then modes=(open undo replaced);fi
+if [[ ${3:-} == slow ]];then
+    modes=(undo)
+    g++ -shared -fPIC -o "$d/slow.so" qa/folder-state/slow-statfs.cpp -ldl
+fi
 for mode in "${modes[@]}";do
     base="$d/$mode"
     mkdir -p "$base"/{home/{A,B,C},run,config,data,cache,state}
@@ -16,6 +21,17 @@ for mode in "${modes[@]}";do
     touch "$base/home/B/second" "$base/home/C/third"
     cd "$base/home"
     flags=()
+    deadline=40
+    if [[ $mode == bench ]];then
+        deadline=310
+        flags+=(COPY_BENCH=1)
+        python3 - <<'BENCH'
+from pathlib import Path
+for i in range(5000):
+    name="first" if not i else f"item-{i}"
+    (Path("A")/name).write_bytes(i.to_bytes(4,"big")*1024)
+BENCH
+    fi
     launch=(env LD_PRELOAD="$d/probe.so" "$binary")
     if [[ $mode == undo ]];then
         for i in {1..400};do printf 'payload %d' "$i" >"A/item-$i";done
@@ -28,8 +44,12 @@ for mode in "${modes[@]}";do
     fi
     if [[ $mode == replaced ]];then flags+=(REPLACE_UNDO=1);fi
     if [[ $mode == open || $mode == undo || $mode == replaced ]];then launch=(python3 -B "$daemon" "$d/probe.so" "$binary");fi
+    if [[ ${3:-} == slow ]];then
+        flags+=(SLOW_DESTINATION="$PWD/B")
+        launch=(python3 -B "$daemon" "$d/slow.so:$d/probe.so" "$binary")
+    fi
     if [[ $mode == spatial ]];then flags+=(SPATIAL_TEST=1);fi
-    timeout 40 env -i HOME="$PWD" XDG_CONFIG_HOME="$base/config" XDG_CACHE_HOME="$base/cache" \
+    timeout "$deadline" env -i HOME="$PWD" XDG_CONFIG_HOME="$base/config" XDG_CACHE_HOME="$base/cache" \
       XDG_DATA_HOME="$base/data" XDG_STATE_HOME="$base/state" XDG_RUNTIME_DIR="$base/run" TMPDIR="$base/run" \
       PATH=/usr/bin LANG=ru_RU.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
       FIXTURE="$base" "${flags[@]}" dbus-run-session -- "${launch[@]}"
@@ -51,6 +71,16 @@ CHECK
         cmp A/first B/retained
         printf foreign | cmp - B/first
         echo "PASS refused Undo after destination replacement"
+    elif [[ $mode == bench ]];then
+        python3 - <<'BENCH'
+from pathlib import Path
+for i in range(5000):
+    name="first" if not i else f"item-{i}"
+    for directory in ("A","B"):
+        if (Path(directory)/name).read_bytes()!=i.to_bytes(4,"big")*1024:
+            raise SystemExit(f"unexpected contents in {directory}/{name}")
+print("PASS 5000 × 4096 bytes verified")
+BENCH
     elif [[ $mode != spatial ]];then
         for entry in A/*;do cmp "$entry" "B/${entry#A/}";done
     else

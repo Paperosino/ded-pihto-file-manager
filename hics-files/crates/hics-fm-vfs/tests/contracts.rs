@@ -324,3 +324,24 @@ fn c48_backend_without_group_support_declines_before_scheduling() -> Test {
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn c50_rmdir_checked_refuses_unsupported_and_cancelled_requests() -> Test {
+    let path = Uri::from_absolute_bytes(b"/folder")?;
+    let fs = FakeVfs::new(42, || 7, 5);
+    let id =
+        LocalIdentity { device_major: 0, device_minor: 1, inode: 1, mount_id: None, birth: None };
+    let failure = fs.rmdir_checked(&path, id, cx()).await.err();
+    assert!(
+        matches!(failure, Some(VfsError::Unsupported { op: "rmdir_checked", .. })),
+        "FakeVfs seed 42 should refuse rmdir_checked, got error {failure:?}"
+    );
+    let cancelled = cx();
+    cancelled.cancellation.cancel();
+    let outcome = fs.rmdir_checked(&path, id, cancelled).await;
+    assert!(
+        matches!(outcome, Err(VfsError::Cancelled)),
+        "cancelled rmdir of {path:?} returned {outcome:?}"
+    );
+    Ok(())
+}

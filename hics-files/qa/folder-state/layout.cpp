@@ -1,3 +1,4 @@
+#include <QElapsedTimer>
 #include <QDir>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -22,7 +23,7 @@ static QQuickItem *visibleItem(QQuickItem *root, const char *name) {
 
 static void run() {
     auto *timer = new QTimer(qApp);
-    QTimer::singleShot(30000, qApp, [] { std::_Exit(99); });
+    QTimer::singleShot(qEnvironmentVariableIsSet("COPY_BENCH") ? 300000 : 30000, qApp, [] { std::_Exit(99); });
     QObject::connect(timer, &QTimer::timeout, timer, [] {
         static int step = 0;
         const auto dir = qEnvironmentVariable("FIXTURE");
@@ -91,6 +92,9 @@ static void run() {
             } else {
                 auto *s = find("folderModelSecondary");
                 auto *editor = find("keyEditor");
+                const bool bench = qEnvironmentVariableIsSet("COPY_BENCH");
+                static QElapsedTimer elapsed;
+                static std::unique_ptr<QSignalSpy> samples;
                 const bool sleep = qEnvironmentVariableIsSet("SLEEP_TEST");
                 static std::unique_ptr<QSignalSpy> checkpoint;
                 static int held = 0;
@@ -135,7 +139,7 @@ static void run() {
                     if (s->property("busy").toBool() || path != home+"/A" ||
                         s->property("location").toString()!=home+"/B") return;
                     v->forceActiveFocus();
-                    if (sleep || qEnvironmentVariableIsSet("LARGE_UNDO")) check(QMetaObject::invokeMethod(m,"selectAll"));
+                    if (bench || sleep || qEnvironmentVariableIsSet("LARGE_UNDO")) check(QMetaObject::invokeMethod(m,"selectAll"));
                     else check(QMetaObject::invokeMethod(m,"selectRow",Q_ARG(int,0),Q_ARG(int,0)));
                     break;
                 case 5:
@@ -145,9 +149,36 @@ static void run() {
                 case 6:
                     if (!find("copyDialog")->property("opened").toBool()) return;
                     frame("copy");
+                    if (bench) {
+                        samples = std::make_unique<QSignalSpy>(job,SIGNAL(snapshotChanged()));
+                        check(samples->isValid());
+                        elapsed.start();
+                    }
                     if (!click("copyStart")) return;
                     break;
                 case 7:
+                    if (qEnvironmentVariableIsSet("SLOW_DESTINATION")) {
+                        static int previous = 0;
+                        static bool intermediate = false;
+                        const int copied = report()["copied"].toInt();
+                        check(copied >= previous && copied <= 401);
+                        if (copied > 0 && copied < 401) intermediate = true;
+                        previous = copied;
+                        if (!job->property("busy").toBool()) {
+                            check(intermediate && copied == 401);
+                            fprintf(stderr,"PASS monotonic progress on slow destination\n");
+                        }
+                    }
+                    if (bench) {
+                        if (job->property("busy").toBool()) return;
+                        check(report()["copied"].toInt()==5000 && job->property("canUndo").toBool());
+                        check(samples->size()>=2);
+                        fprintf(stderr,"MEASURE copy 5000 files wall_ms=%lld snapshots=%lld\n",
+                            static_cast<long long>(elapsed.elapsed()),static_cast<long long>(samples->size()));
+                        samples.reset();
+                        qApp->quit();
+                        break;
+                    }
                     if (sleep) {
                         if (report()["copied"].toInt() < 1) return;
                         check(job->property("busy").toBool());
@@ -245,6 +276,6 @@ static void run() {
             return;
         }
     });
-    timer->start(300);
+    timer->start(qEnvironmentVariableIsSet("COPY_BENCH") ? 20 : 300);
 }
 Q_COREAPP_STARTUP_FUNCTION(run)
