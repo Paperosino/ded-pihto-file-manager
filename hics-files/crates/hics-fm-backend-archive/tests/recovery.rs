@@ -26,19 +26,28 @@ fn thirty_percent_cut_salvages_only_complete_members() -> Test {
         let root = format!("archive://{}!/", tmp.path().display());
         let open = |suffix: &str| Archive::open(Address::parse(&format!("{root}{suffix}"), 2)?);
         std::fs::write(tmp.path(), &bytes)?;
-        assert!(open("")?.list()?.iter().all(|e| !e.truncated));
+        assert!(
+            open("")?.list()?.iter().all(|e| !e.truncated),
+            "intact {method:?} archive marked truncated"
+        );
         bytes.truncate(bytes.len() * 7 / 10);
         std::fs::write(tmp.path(), &bytes)?;
         let rows = open("")?.list()?;
         assert_eq!(rows.len(), 7);
-        assert!(rows.iter().all(|e| e.truncated));
+        assert!(
+            rows.iter().all(|e| e.truncated),
+            "missing TRUNCATED on recovered {method:?} entry"
+        );
         for i in 0..7 {
             assert_eq!(open(&format!("item{i}"))?.open_entry()?.into_inner(), payload);
         }
-        assert!(open("item7")?.open_entry().is_err());
+        assert!(
+            open("item7")?.open_entry().is_err(),
+            "incomplete {method:?} member became readable"
+        );
         bytes[14] ^= 1;
         std::fs::write(tmp.path(), &bytes)?;
-        assert!(open("item0")?.open_entry().is_err());
+        assert!(open("item0")?.open_entry().is_err(), "invalid {method:?} CRC accepted");
     }
     Ok(())
 }
@@ -69,6 +78,6 @@ fn damaged_headers_cannot_shadow_or_escape_salvaged_entries() -> Test {
     bytes[at - 16] ^= 1;
     bytes[at..at + 5].copy_from_slice(b"safe2");
     std::fs::write(tmp.path(), &bytes)?;
-    assert!(open().is_err());
+    assert!(open().is_err(), "duplicate local names must stop recovery");
     Ok(())
 }
