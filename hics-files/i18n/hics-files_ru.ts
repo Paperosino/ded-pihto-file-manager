@@ -1976,6 +1976,26 @@
             <translation>Доступность</translation>
         </message>
         <message>
+            <source>Color scheme</source>
+            <translation>Цветовая схема</translation>
+        </message>
+        <message>
+            <source>System</source>
+            <translation>Системная</translation>
+        </message>
+        <message>
+            <source>Light</source>
+            <translation>Светлая</translation>
+        </message>
+        <message>
+            <source>Dark</source>
+            <translation>Тёмная</translation>
+        </message>
+        <message>
+            <source>Compact rows</source>
+            <translation>Компактные строки</translation>
+        </message>
+        <message>
             <source>Reduce motion</source>
             <translation>Уменьшить движение</translation>
         </message>

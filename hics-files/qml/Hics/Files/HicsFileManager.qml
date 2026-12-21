@@ -1533,6 +1533,35 @@ ApplicationWindow {
                                 objectName: "accessibilityMenu"
                                 title: qsTr("Accessibility")
                                 enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                HicsMenu {
+                                    objectName: "colorSchemeMenu"
+                                    title: qsTr("Color scheme")
+                                    Repeater {
+                                        model: [qsTr("System"), qsTr("Light"), qsTr("Dark")]
+                                        delegate: HicsMenuItem {
+                                            required property int index
+                                            required property string modelData
+                                            objectName: "colorScheme" + index
+                                            text: modelData
+                                            checkable: true
+                                            checked: Theme.themeMode === index
+                                            onTriggered: {
+                                                hicsPreferences.requestThemeMode(index)
+                                                checked = Qt.binding(() => Theme.themeMode === index)
+                                            }
+                                        }
+                                    }
+                                }
+                                HicsMenuItem {
+                                    objectName: "compactRowsAction"
+                                    text: qsTr("Compact rows")
+                                    checkable: true
+                                    checked: Theme.compactRows
+                                    onTriggered: {
+                                        hicsPreferences.requestCompactRows(!Theme.compactRows)
+                                        checked = Qt.binding(() => Theme.compactRows)
+                                    }
+                                }
                                 HicsMenuItem {
                                     objectName: "reduceMotionAction"
                                     text: qsTr("Reduce motion")

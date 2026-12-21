@@ -24,7 +24,7 @@ Item {
     /// Column widths, remembered per folder (REQ-VIEW-031). 0 means "the default".
     property var widths: [0, 0, 0, 0]
     /// Gap between columns; the rows use the same number (REQ-VIEW-031).
-    property int columnGap: Theme.medium
+    property int columnGap: Theme.rowInset
     /// Width of the resize handle between Size and Modified. It is part of the Size column,
     /// not an extra slot: the rows have no handle, so a handle with its own width would
     /// push every column after Size outwards (REQ-VIEW-031).
@@ -75,8 +75,8 @@ Item {
         Item {
             id: row
             anchors.fill: parent
-            anchors.leftMargin: Theme.medium
-            anchors.rightMargin: Theme.medium
+            anchors.leftMargin: Theme.rowInset
+            anchors.rightMargin: Theme.rowInset
             readonly property real gap: header.columnGap
             // Same mirroring rule as the rows: the header never flips.
             readonly property bool rtl: Qt.application.layoutDirection === Qt.RightToLeft

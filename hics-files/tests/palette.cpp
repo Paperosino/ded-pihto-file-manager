@@ -33,6 +33,14 @@ int main(int argc, char** argv) {
     };
     if (!missingAtStart && !write(scheme("123456"))) return 11;
     QElapsedTimer lastWrite;
+    // A conflicting preview in config must not replace the state snapshot.
+    const auto config = temporary.path() + "/config";
+    qputenv("XDG_CONFIG_HOME", config.toUtf8());
+    if (!QDir().mkpath(config + "/hics")) return 38;
+    QFile preview(config + "/hics/scheme.json");
+    const auto previewBytes = scheme("00bbcc");
+    if (!preview.open(QIODevice::WriteOnly) || preview.write(previewBytes) != previewBytes.size()) return 39;
+    preview.close();
     HicsPalette palette;
     int stage = missingAtStart ? -1 : 0;
     QObject::connect(&palette, &HicsPalette::coloursChanged, &app, [&] {

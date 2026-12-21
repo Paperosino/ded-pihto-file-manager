@@ -52,8 +52,8 @@ Rectangle {
     Item {
         visible: !row.controller.icons
         anchors.fill: parent
-        anchors.leftMargin: Theme.medium
-        anchors.rightMargin: Theme.medium
+        anchors.leftMargin: Theme.rowInset
+        anchors.rightMargin: Theme.rowInset
         // The same gap the header uses, from the same place (REQ-VIEW-031).
         readonly property real gap: row.controller.columnGap
         readonly property bool rtl: Qt.application.layoutDirection === Qt.RightToLeft
@@ -402,7 +402,7 @@ Rectangle {
             if (!row.canHover || row.controller.icons) return
             // Freeze the side at reveal. Never place a new target under a resting pointer.
             row.toolsOnLeft = pointer.point.position.x >= strip.trailingX - Theme.small
-            if (!row.toolsOnLeft || pointer.point.position.x > strip.width + Theme.medium)
+            if (!row.toolsOnLeft || pointer.point.position.x > strip.width + Theme.rowInset)
                 row.toolsReady = true
         }
     }
@@ -419,8 +419,8 @@ Rectangle {
         width: edge * (row.isDirectory ? 2 : 3)
         height: edge
         anchors.verticalCenter: parent.verticalCenter
-        readonly property real trailingX: Math.max(0, Math.min(row.width, row.controller.width) - width - Theme.medium)
-        x: row.toolsOnLeft ? Theme.medium : trailingX
+        readonly property real trailingX: Math.max(0, Math.min(row.width, row.controller.width) - width - Theme.rowInset)
+        x: row.toolsOnLeft ? Theme.rowInset : trailingX
         sourceComponent: Rectangle {
             objectName: "hoverStrip"
             color: row.isSelected ? Theme.primaryContainer : Theme.surfaceContainerHigh

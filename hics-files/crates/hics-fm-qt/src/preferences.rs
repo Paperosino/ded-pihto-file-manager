@@ -27,6 +27,8 @@ mod qobject {
         #[qproperty(i32, ui_scale, cxx_name = "uiScale", READ, NOTIFY)]
         #[qproperty(bool, reduce_motion, cxx_name = "reduceMotion", READ, NOTIFY)]
         #[qproperty(bool, high_contrast, cxx_name = "highContrast", READ, NOTIFY)]
+        #[qproperty(bool, compact_rows, cxx_name = "compactRows", READ, NOTIFY)]
+        #[qproperty(i32, theme_mode, cxx_name = "themeMode", READ, NOTIFY)]
         #[qproperty(bool, ready, READ, NOTIFY)]
         #[qproperty(bool, busy, READ, NOTIFY)]
         #[qproperty(QString, error, READ, NOTIFY)]
@@ -90,6 +92,12 @@ mod qobject {
         #[qinvokable]
         #[cxx_name = "requestHighContrast"]
         fn request_high_contrast(self: Pin<&mut PreferencesModel>, enabled: bool);
+        #[qinvokable]
+        #[cxx_name = "requestCompactRows"]
+        fn request_compact_rows(self: Pin<&mut PreferencesModel>, enabled: bool);
+        #[qinvokable]
+        #[cxx_name = "requestThemeMode"]
+        fn request_theme_mode(self: Pin<&mut PreferencesModel>, enabled: i32);
     }
     impl cxx_qt::Threading for PreferencesModel {}
 }
@@ -117,6 +125,8 @@ pub struct PreferencesModelRust {
     ui_scale: i32,
     reduce_motion: bool,
     high_contrast: bool,
+    compact_rows: bool,
+    theme_mode: i32,
     ready: bool,
     busy: bool,
     error: QString,
@@ -138,6 +148,8 @@ impl Default for PreferencesModelRust {
             ui_scale: 100,
             reduce_motion: false,
             high_contrast: false,
+            compact_rows: false,
+            theme_mode: 0,
             ready: false,
             busy: false,
             error: QString::default(),
@@ -158,6 +170,8 @@ enum Change {
     UiScale(i32),
     ReduceMotion(bool),
     HighContrast(bool),
+    CompactRows(bool),
+    ThemeMode(i32),
 }
 impl Change {
     fn setting(self) -> (&'static str, &'static str, toml_edit::Item) {
@@ -172,6 +186,8 @@ impl Change {
             Self::UiScale(percent) => ("a11y", "ui_scale", value(i64::from(percent))),
             Self::ReduceMotion(enabled) => ("a11y", "reduce_motion", value(enabled)),
             Self::HighContrast(enabled) => ("a11y", "high_contrast", value(enabled)),
+            Self::CompactRows(enabled) => ("a11y", "compact_rows", value(enabled)),
+            Self::ThemeMode(enabled) => ("a11y", "theme_mode", value(i64::from(enabled))),
         }
     }
 }
@@ -348,6 +364,20 @@ impl qobject::PreferencesModel {
         self.as_mut().start(Some(Change::HighContrast(enabled)));
     }
 
+    fn request_compact_rows(mut self: Pin<&mut Self>, enabled: bool) {
+        if *self.busy() || !*self.ready() {
+            return;
+        }
+        self.as_mut().start(Some(Change::CompactRows(enabled)));
+    }
+
+    fn request_theme_mode(mut self: Pin<&mut Self>, enabled: i32) {
+        if !(0..=2).contains(&enabled) || *self.busy() || !*self.ready() {
+            return;
+        }
+        self.as_mut().start(Some(Change::ThemeMode(enabled)));
+    }
+
     fn start(mut self: Pin<&mut Self>, requested: Option<Change>) {
         let Some(runtime) = crate::runtime_handle() else {
             self.as_mut()
@@ -388,6 +418,8 @@ impl qobject::PreferencesModel {
                     ui_scale,
                     reduce_motion,
                     high_contrast,
+                    compact_rows,
+                    theme_mode,
                 ),
                 bindings,
             )) => {
@@ -407,6 +439,8 @@ impl qobject::PreferencesModel {
                 self.as_mut().rust_mut().ui_scale = ui_scale;
                 self.as_mut().rust_mut().reduce_motion = reduce_motion;
                 self.as_mut().rust_mut().high_contrast = high_contrast;
+                self.as_mut().rust_mut().compact_rows = compact_rows;
+                self.as_mut().rust_mut().theme_mode = theme_mode;
                 self.as_mut().rust_mut().error = QString::default();
                 self.as_mut().rust_mut().details = QString::default();
             },
@@ -421,6 +455,8 @@ impl qobject::PreferencesModel {
                     self.as_mut().rust_mut().ui_scale = 100;
                     self.as_mut().rust_mut().reduce_motion = false;
                     self.as_mut().rust_mut().high_contrast = false;
+                    self.as_mut().rust_mut().compact_rows = false;
+                    self.as_mut().rust_mut().theme_mode = 0;
                 }
                 self.as_mut().rust_mut().error = QString::from(error.code);
                 self.as_mut().rust_mut().details = QString::from(&error.details);
@@ -435,6 +471,8 @@ impl qobject::PreferencesModel {
         self.as_mut().ui_scale_changed();
         self.as_mut().reduce_motion_changed();
         self.as_mut().high_contrast_changed();
+        self.as_mut().compact_rows_changed();
+        self.as_mut().theme_mode_changed();
         self.as_mut().error_changed();
         self.as_mut().details_changed();
         self.as_mut().ready_changed();
@@ -612,7 +650,10 @@ fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
                 "a11y.ui_scale must be a percentage from 100 to 200 in 25 % steps",
             ));
         }
-        for key in ["reduce_motion", "high_contrast"] {
+        if table.get("theme_mode").is_some_and(|v| !matches!(v.as_integer(), Some(0..=2))) {
+            return Err(Failure::new("invalid", "a11y.theme_mode must be 0..2"));
+        }
+        for key in ["reduce_motion", "high_contrast", "compact_rows"] {
             if table.get(key).is_some_and(|item| item.as_bool().is_none()) {
                 return Err(Failure::new("invalid", format!("a11y.{key} must be a boolean")));
             }
@@ -679,12 +720,15 @@ impl SizeUnits {
     }
 }
 
-type Policies = (bool, bool, bool, i32, Option<SizeUnits>, i32, bool, bool);
+type Policies = (bool, bool, bool, i32, Option<SizeUnits>, i32, bool, bool, bool, i32);
 type LoadedConfig = (Policies, Option<String>);
 
 fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
     let Some(bytes) = read(path)? else {
-        return Ok(((false, false, true, 1200, None, 100, false, false), Some("{}".into())));
+        return Ok((
+            (false, false, true, 1200, None, 100, false, false, false, 0),
+            Some("{}".into()),
+        ));
     };
     let document = decode(&bytes).map_err(|error| {
         if error.code == "version" {
@@ -760,6 +804,13 @@ fn policies(document: &DocumentMut) -> Policies {
         a11y.and_then(|table| table.get("high_contrast"))
             .and_then(toml_edit::Item::as_bool)
             .unwrap_or(false),
+        a11y.and_then(|table| table.get("compact_rows"))
+            .and_then(toml_edit::Item::as_bool)
+            .unwrap_or(false),
+        a11y.and_then(|table| table.get("theme_mode"))
+            .and_then(toml_edit::Item::as_integer)
+            .and_then(|v| i32::try_from(v).ok())
+            .unwrap_or(0),
     )
 }
 
@@ -830,7 +881,7 @@ fn preserve_unknown(old: &DocumentMut, repaired: &mut DocumentMut) {
         ("search", &["respect_gitignore", "index"]),
         ("view", &["size_units", "single_click_open", "hover_preview"]),
         ("interaction", &["autoscroll_max_px_s", "rename_select_basename_only"]),
-        ("a11y", &["ui_scale", "reduce_motion", "high_contrast"]),
+        ("a11y", &["ui_scale", "reduce_motion", "high_contrast", "compact_rows", "theme_mode"]),
         ("thumbs", &["cache_limit_mib"]),
         ("kbd", &["disabled", "bindings"]),
     ];
@@ -1198,7 +1249,7 @@ mod tests {
         );
         assert_eq!(
             load_policies(&path).map_err(|failure| failure.details)?,
-            (false, false, true, 1200, None, 100, false, false)
+            (false, false, true, 1200, None, 100, false, false, false, 0)
         );
         fs::write(
             &path,
@@ -1207,16 +1258,16 @@ mod tests {
         assert_eq!(
             save_setting(&path, Change::RenameSelection(false))
                 .map_err(|failure| failure.details)?,
-            (true, false, false, 1200, None, 100, false, false)
+            (true, false, false, 1200, None, 100, false, false, false, 0)
         );
         assert_eq!(
             load_policies(&path).map_err(|failure| failure.details)?,
-            (true, false, false, 1200, None, 100, false, false)
+            (true, false, false, 1200, None, 100, false, false, false, 0)
         );
         save(&path, false).map_err(|failure| failure.details)?;
         assert_eq!(
             load_policies(&path).map_err(|failure| failure.details)?,
-            (false, false, false, 1200, None, 100, false, false)
+            (false, false, false, 1200, None, 100, false, false, false, 0)
         );
         let text = fs::read_to_string(&path)?;
         assert!(text.contains("# selection"), "rename policy write lost selection comment");
@@ -1243,7 +1294,7 @@ mod tests {
             save(&path, true).map_err(|e| e.details)?;
             assert_eq!(
                 load_policies(&path).map_err(|e| e.details)?,
-                (true, false, true, 1200, Some(unit), 100, false, false)
+                (true, false, true, 1200, Some(unit), 100, false, false, false, 0)
             );
             let text = fs::read_to_string(&path)?;
             assert!(
@@ -1344,6 +1395,23 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn display_policy_roundtrip_and_validation() -> TestResult {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("settings.toml");
+        for mode in [1, 2, 0] {
+            save_setting(&path, Change::ThemeMode(mode)).map_err(|e| e.details)?;
+            save_setting(&path, Change::CompactRows(true)).map_err(|e| e.details)?;
+            let settings = load_policies(&path).map_err(|e| e.details)?;
+            assert!(settings.8);
+            assert_eq!(settings.9, mode);
+        }
+        for bad in ["theme_mode=-1", "theme_mode=3", "theme_mode=true", "compact_rows=1"] {
+            std::fs::write(&path, format!("version=1\n[a11y]\n{bad}\n"))?;
+            assert!(load_policies(&path).is_err());
+        }
+        Ok(())
+    }
     #[test]
     fn hover_default_and_persistence() -> TestResult {
         let temp = tempfile::tempdir()?;

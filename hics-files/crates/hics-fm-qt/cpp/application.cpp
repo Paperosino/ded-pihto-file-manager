@@ -50,7 +50,7 @@
 #include <QGuiApplication>
 #include "palette.h"
 #include "format.h"
-#include "palette_roles.h"
+#include "palette_display.h"
 #include <QQmlExpression>
 #include <QColor>
 #include <QHash>
@@ -6544,6 +6544,7 @@ void SmokeProbe::check() {
         std::fprintf(stderr, "sparse: logical=%lld allocated=%lld\n", logical, allocated);
         m_sparseChecked = true;
     }
+#include "smoke_display.inc"
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEWS") == 1 && m_viewStage < 4) {
         auto* view = root->findChild<QObject*>("folderView");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
@@ -9292,8 +9293,22 @@ void SmokeProbe::check() {
     if (!m_grab) { finishSmoke(4); return; }
     if (!root->property("fontsReady").toBool()) { finishSmoke(7); return; }
     auto defaults = hicsFallbackColours();
-    if (m_focusRowStage == 6 && qEnvironmentVariableIsSet("HICS_FM_SMOKE_THEME_FOCUS"))
+    if (m_focusRowStage == 6 && qEnvironmentVariableIsSet("HICS_FM_SMOKE_THEME_FOCUS")) {
         defaults.insert("primary", "#90cef4");
+        defaults.insert("outline", "#efdfe2");
+        defaults.insert("outlineVariant", "#efdfe2");
+    } else if (qEnvironmentVariableIsSet("HICS_FM_TEST_DISPLAY")) {
+        const auto expected = QJsonDocument::fromJson(qgetenv("HICS_FM_EXPECT_DISPLAY")).object().toVariantMap();
+        if (expected.keys() != defaults.keys()) { finishSmoke(965); return; }
+        defaults = expected;
+    } else {
+        const bool light = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Light;
+        defaults = builtinDisplay(light);
+        if (qEnvironmentVariableIntValue("HICS_FM_HIGH_CONTRAST") == 1) {
+            for (auto role : {"onSurface", "onSurfaceVariant", "outline", "outlineVariant"})
+                defaults.insert(role, light ? "#000000" : "#ffffff");
+        }
+    }
     for (auto it = defaults.cbegin(); it != defaults.cend(); ++it) {
         auto alias = it.key(); alias[0] = alias[0].toUpper();
         QQmlExpression canonical(qmlContext(root), root, "Theme." + it.key());

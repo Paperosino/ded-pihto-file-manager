@@ -1125,7 +1125,7 @@ Dialog {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
-                activeFocusOnTab: true
+                activeFocusOnTab: enabled && contentHeight > availableHeight
                 contentWidth: availableWidth
                 ColumnLayout {
                     width: actionScroll.availableWidth

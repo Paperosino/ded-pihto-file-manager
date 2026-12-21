@@ -812,7 +812,7 @@ FocusScope {
     readonly property int modifiedColumnWidth: columnWidths[2] > 0 ? columnWidths[2] : 140
     readonly property int typeColumnWidth: columnWidths[3] > 0 ? columnWidths[3] : 150
     /// Gap between the columns of the header and of every row.
-    readonly property int columnGap: Theme.medium
+    readonly property int columnGap: Theme.rowInset
     /// Bumped by the model when the folder's stored widths should be re-read.
     property int reloadTick: 0
     onReloadTickChanged: reloadColumnWidths()
@@ -932,7 +932,7 @@ FocusScope {
     readonly property int targetWidth: showTargets ? 260 : 0
     readonly property real fixedColumnsWidth: sizeColumnWidth + modifiedColumnWidth
         + ownerWidth + targetWidth + (showOwners ? columnGap : 0) + (showTargets ? columnGap : 0)
-        + typeColumnWidth + rowIconWidth + 4 * columnGap + 2 * Theme.medium
+        + typeColumnWidth + rowIconWidth + 4 * columnGap + 2 * Theme.rowInset
     // Distribute the extra space once. Independent RowLayouts can otherwise
     // allocate different slack to a label and its header while resizing.
     readonly property real detailsNameWidth: Math.max(nameColumnWidth, Math.floor(width - fixedColumnsWidth))

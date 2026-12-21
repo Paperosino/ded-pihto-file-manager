@@ -12,6 +12,9 @@ from __future__ import annotations
 import json
 import re
 import sys
+import subprocess
+import tempfile
+import shlex
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -94,6 +97,16 @@ def main():
     light=parse_light(dark)
     check_theme("dark",dark,failures)
     check_theme("light",light,failures)
+    # Exercise production C++ separately from the Python luminance oracle.
+    with tempfile.TemporaryDirectory() as work:
+        binary = Path(work) / "display-palette"
+        flags = subprocess.check_output(["pkg-config", "--cflags", "--libs", "Qt6Gui"], text=True)
+        subprocess.run(["c++", "-std=c++23", "-fPIC", "-Icrates/hics-fm-qt/cpp",
+                        "tests/display_palette.cpp", *shlex.split(flags), "-o", binary], cwd=ROOT, check=True)
+        actual = json.loads(subprocess.check_output([binary]))
+        for label, roles in actual.items():
+            check_theme("runtime-" + label, roles, failures)
+    subprocess.run(["bash", "scripts/test-palette.sh"], cwd=ROOT, check=True)
     for line in failures: print("FAIL",line)
     print("FAIL" if failures else "PASS", "QA-03 contrast (all Theme roles, dark+light)")
     return 1 if failures else 0

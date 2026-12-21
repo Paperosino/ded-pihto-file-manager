@@ -859,6 +859,19 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         journal_before = journal_path.read_bytes()
     if os.environ.get("HICS_FM_SMOKE_VERBOSE") == "1":
         print("probe flags:", {k: v for k, v in environment.items() if k.startswith("HICS_FM_SMOKE_")})
+    display_test = environment.get("HICS_FM_TEST_DISPLAY")
+    if display_test:
+        import runpy
+        oracle = runpy.run_path(str(Path(__file__).with_name("check-contrast.py")))
+        colours = oracle["parse_dark"]()[0]
+        if display_test == "light":
+            colours = oracle["parse_light"](colours)
+        for role in ("onSurface", "onSurfaceVariant", "outline", "outlineVariant"):
+            colours[role] = "#000000" if display_test == "light" else "#ffffff"
+        environment["HICS_FM_EXPECT_DISPLAY"] = json.dumps(colours)
+        policy = private / "config/hics-fm/config.toml"
+        policy.parent.mkdir(parents=True, exist_ok=True)
+        policy.write_text("version = 1\n[a11y]\nreduce_motion = true\n")
     broken_views = os.environ.get("HICS_FM_SMOKE_VIEWSTATE_CORRUPT") == "1"
     if environment.get("HICS_FM_TEST_HOVER") == "2":
         policy = private / "config/hics-fm/config.toml"
@@ -1313,6 +1326,13 @@ argv=[{literal="60"}]
         fixture_check(moved.name, "not in", os.listdir(home))
         for name, data in payloads.items():
             expect_equal((home / name).read_bytes(), data, case="split preserved sibling")
+    if display_test:
+        import tomllib
+        settings = tomllib.loads(policy.read_text())["a11y"]
+        expected_mode = {"light": 1, "dark": 2}[display_test]
+        if "PASS live display" not in result.stderr or settings.get("theme_mode") != expected_mode or not all(
+                settings.get(k) is True for k in ("high_contrast", "reduce_motion", "compact_rows")):
+            raise SystemExit(f"Display policy failed: {settings} {result.stderr}")
     if "hics-fm-qml:" in result.stderr:
         raise SystemExit(f"QML warnings in GUI smoke:\n{result.stderr}")
     if not output.exists() or output.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":

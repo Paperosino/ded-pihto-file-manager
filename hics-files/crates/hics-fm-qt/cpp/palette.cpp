@@ -1,5 +1,5 @@
 #include "palette.h"
-#include "palette_roles.h"
+#include "palette_display.h"
 #include <QDebug>
 #include <QScopeGuard>
 #include <fcntl.h>
@@ -16,13 +16,13 @@ namespace {
 QVariantMap readPalette(const QString& path) {
     // Opening a FIFO as a QFile would block a worker forever.
     const int fd = ::open(QFile::encodeName(path).constData(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-    if (fd < 0) return hicsFallbackColours();
+    if (fd < 0) return {{"fallback", true}};
     const auto closeFd = qScopeGuard([fd] { ::close(fd); });
     struct stat info{};
-    if (::fstat(fd, &info) || !S_ISREG(info.st_mode)) return hicsFallbackColours();
+    if (::fstat(fd, &info) || !S_ISREG(info.st_mode)) return {{"fallback", true}};
     QFile file;
     constexpr qint64 limit = 128 * 1024;
-    if (!file.open(fd, QIODevice::ReadOnly)) return hicsFallbackColours();
+    if (!file.open(fd, QIODevice::ReadOnly)) return {{"fallback", true}};
     const auto bytes = file.read(limit + 1);
     if (file.error() != QFileDevice::NoError || bytes.size() > limit || bytes.size() != info.st_size) return {};
     QJsonParseError error;
@@ -35,7 +35,7 @@ QVariantMap readPalette(const QString& path) {
             && !values.contains("surface") && !values.contains("primary");
     };
     if (compact(object) || (!document.object().contains("colours") && compact(document.object())))
-        return fallback;
+        return {{"fallback", true}};
     static const QRegularExpression hex(QStringLiteral("^[0-9a-fA-F]{6}$"));
     QVariantMap result;
     // A truncated schema is not an atomic complete theme; retain the previous one.
@@ -68,8 +68,11 @@ HicsPalette::HicsPalette(QObject* parent) : QObject(parent) {
         m_reading = false;
         if (m_debounce.isActive()) { m_dirty = false; return; }
         if (m_dirty) { m_dirty = false; reload(); return; }
-        const auto next = m_read.result();
-        if (!next.isEmpty() && next != m_colours) { m_colours = next; emit coloursChanged(); }
+        auto next = m_read.result();
+        if (next.isEmpty()) return;
+        const bool saved = !next.contains("fallback");
+        if (!saved) next = hicsFallbackColours();
+        if (saved != m_saved || next != m_colours) { m_saved = saved; m_colours = next; emit coloursChanged(); }
     });
     if (!m_path.isEmpty()) reload();
 }
@@ -88,4 +91,8 @@ void HicsPalette::reload() {
     m_files.addPath(directory);
     if (QFileInfo::exists(m_path) && !m_files.files().contains(m_path)) m_files.addPath(m_path);
     m_read.setFuture(QtConcurrent::run([path = m_path] { return readPalette(path); }));
+}
+
+QVariantMap HicsPalette::display(int mode, bool light, bool high) const {
+    return displayPalette(m_saved ? m_colours : QVariantMap{}, mode, light, high);
 }

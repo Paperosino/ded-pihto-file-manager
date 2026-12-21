@@ -91,7 +91,9 @@ QtObject {
     readonly property list<int> iconSizes: [16, 24, 32, 48, 64]
     // Lowest rows keep the mouse target minimum (24 px); icon zoom values stay stable
     // because view_store persists icon pixels, not scaled pixels.
-    readonly property list<int> rowHeights: [44, 44, 48, 52, 64]
+    readonly property bool compactRows: typeof hicsPreferences !== "undefined" && hicsPreferences && hicsPreferences.compactRows
+    readonly property int rowInset: compactRows ? small : medium
+    readonly property list<int> rowHeights: compactRows ? [36, 36, 40, 44, 56] : [44, 44, 48, 52, 64]
     // Gallery supporting pane policy shared by adaptive composition.
     readonly property int galleryMetadataBreakpoint: 760
     readonly property int galleryMetadataWidth: 280
@@ -102,7 +104,14 @@ QtObject {
     // Material 3 modal-dialog container shape, shared by dialog surfaces.
     readonly property int radiusDialog: 28
 
-    function role(name, fallback) { return hicsPalette.colours[name] || fallback }
+    readonly property int themeMode: typeof hicsPreferences !== "undefined" && hicsPreferences ? hicsPreferences.themeMode : 0
+    readonly property var displayRoles: {
+        // Read the notified snapshot even on removal or atomic replacement.
+        const snapshot = hicsPalette.colours
+        if (typeof hicsPalette.display !== "function") return snapshot
+        return hicsPalette.display(themeMode, Qt.styleHints.colorScheme === Qt.ColorScheme.Light, highContrast)
+    }
+    function role(name, fallback) { return displayRoles[name] || fallback }
     property alias primary_paletteKeyColor: themeRoot.mPrimary_paletteKeyColor
     readonly property color mPrimary_paletteKeyColor: role("primary_paletteKeyColor", "#a8627b")
     property alias secondary_paletteKeyColor: themeRoot.mSecondary_paletteKeyColor
@@ -150,7 +159,7 @@ QtObject {
     // The palette adapter supplies the saved scheme role; built-in fallback is #8f7e82.
     readonly property color mOutlineVariant: role("outlineVariant", "#8f7e82")
     property alias shadow: themeRoot.mShadow
-    readonly property color blobShadow: Qt.alpha(themeRoot.mShadow, 0.35)
+    readonly property color blobShadow: Qt.alpha(themeRoot.mShadow, highContrast ? 0.55 : 0.35)
     readonly property color mShadow: role("shadow", "#000000")
     property alias scrim: themeRoot.mScrim
     readonly property color mScrim: role("scrim", "#000000")

@@ -1976,6 +1976,26 @@
             <translation>Ĥíĉš Fíĺéš: Áĉĉéššíƀíĺíţý····</translation>
         </message>
         <message>
+            <source>Color scheme</source>
+            <translation>⟦Color scheme ···⟧</translation>
+        </message>
+        <message>
+            <source>System</source>
+            <translation>⟦System ···⟧</translation>
+        </message>
+        <message>
+            <source>Light</source>
+            <translation>⟦Light ···⟧</translation>
+        </message>
+        <message>
+            <source>Dark</source>
+            <translation>⟦Dark ···⟧</translation>
+        </message>
+        <message>
+            <source>Compact rows</source>
+            <translation>⟦Compact rows ···⟧</translation>
+        </message>
+        <message>
             <source>Reduce motion</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéđúĉé móţíóń····</translation>
         </message>

@@ -2334,7 +2334,9 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     )
     palette_cpp = read_text(root / "crates/hics-fm-qt/cpp/palette.cpp")
     palette_tests = read_text(root / "tests/palette.cpp")
-    theme_role_ok = "hicsPalette.colours[name] || fallback" in theme_text
+    theme_role_ok = all(part in theme_text for part in (
+        "const snapshot = hicsPalette.colours", "return hicsPalette.display(themeMode,",
+        "displayRoles[name] || fallback"))
     palette_complete_loop = (
         "fallback.cbegin()" in palette_cpp and "!object.contains(it.key())" in palette_cpp
     )
@@ -2347,7 +2349,7 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     report.check(
         "REQ-A11Y-032", "external-scheme-contract",
         external_scheme_ok,
-        "product accepts a complete external scheme: Theme.role reads hicsPalette.colours, palette.cpp requires every fallback role and composes '#'+6hex, palette test checks 74 roles; fixture has exact Theme role names",
+        "product accepts a complete external scheme: Theme.role reads the notified hicsPalette display roles, palette.cpp requires every fallback role and composes '#'+6hex, palette test checks 74 roles; fixture has exact Theme role names",
         f"fixtureRoles={fixture_roles_ok} ThemeRole={theme_role_ok} "
         f"paletteCompleteLoop={palette_complete_loop} palettePrefixed={palette_prefixed} "
         f"paletteTest74={palette_test_74}",

@@ -10,6 +10,7 @@ class HicsPalette final : public QObject {
 public:
     explicit HicsPalette(QObject* parent = nullptr);
     QVariantMap colours() const { return m_colours; }
+    Q_INVOKABLE QVariantMap display(int mode, bool light, bool high) const;
 signals:
     void coloursChanged();
 private:
@@ -20,5 +21,6 @@ private:
     QFutureWatcher<QVariantMap> m_read;
     QTimer m_debounce;
     bool m_reading = false;
+    bool m_saved = false;
     bool m_dirty = false;
 };
