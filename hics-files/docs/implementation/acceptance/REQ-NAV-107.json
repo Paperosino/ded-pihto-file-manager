@@ -1,0 +1,116 @@
+{
+  "id": "REQ-NAV-107",
+  "schema": 2,
+  "sources": "a40dc92499d41423cc673bd8d4d278e0d23ebbee46f211652551fcb5c35e07ea",
+  "requirement": "dc797cf9f158278cf5f551de8f36bad8f87fa1238ccff32d366fa59c6acf5fd3",
+  "matrix": "ddf434647d91834ea2e81bf8d1d668081f3bda9d7fb8828db97eeb2e2e240ae5",
+  "spec": "c8d577c2f29383aa61bd8b3aeb301fd9237ecc68618c660c76ef7371db71eb4e",
+  "status": "PASS",
+  "mode": "development",
+  "base": "8e7ebb460e57e8546f0b963381037a820583045a",
+  "binary": "6b59caf97adc003d1260f1dc82d01d33cf1623741e0d9000fe4b74d148222640",
+  "cli": "e959c4b15f27074e9b841377646c6bc6e86ce8d3eeef6680438beae9c1f19e11",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cbe3c62600d7a98a7defa2ce264d53776ec8bb9f317073fede388774f337ff24"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "a174327816777c071dfc7d51560f9374cc9272b230d8d2a2265b7aba353bef1f",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ccb20fe9e8eb59c60f779d9947a57d44f04ead405fa7522cdd80a0fcf50dc0f0",
+      "cacheKey": "fac6bd54d99b15309415136e701496b36bf00965c69eee09f7fc1beb2a87d7cc",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6bbc8993317b5bd65a1e79f528f75ad867392b57ee5d61d717463a2bd20de9f9",
+      "cacheKey": "33f7d8253facc911333a933e5c1f8bd61a72a6eca9c02fdadb4794e7960fc4df",
+      "reused": true
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "af5842d8e7a5cdc99727981012d6e50f640579e82faa42591154aeaba537590b",
+      "cacheKey": "b736749b816d4b87ae4b5f5caae28eeab273a042fcda0815a687a7d7b434b80b",
+      "reused": true
+    },
+    "script:layout": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f603fd97a634399a31849f43f136d7cb2e50c493ee85f910ab7f2eae5cb26c4b"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "f03580a2e1f924f6278bd2e28e3d1a385b2624bf490ecabba2c1836f1c7daa30",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "8c8bcfd4f36b2c6dcfb5ab7f1cd1b99fa7680abc9997d43879f32ab5c85d78c8",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "775ab668454062f42fc567452889b75d51494f0405728aaf44d41d3f85a2336c",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "a6bb8e4b55dd1d15d2040989622f86cd865504b5546fd036160f04f62fd6839e",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6eb23c0f8ab6989d9bf8fb13cafd922e4d506cde6e6074a9189c016b796c56b5",
+      "cacheKey": "607dfaa8fa7b27547b6b37e3919e8433f5ab223c0a5463e98879dc18abc79f2c",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3f3cfbc88ab989acd11790da241798e5ea85e5b0c26fd53f47af6ca9a75360a5"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "841d5af488598ebef0935d2ec9528a104ac202870930393bfd030f6bdecadc1f"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e6da5f160681fb826d5439ea320d2efbd2187745c943d6e1e728d20e9613e4b"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5dece90e032ef8a7261073b68bf1c6f315c317a49c331c4c7ca4c76a03345c6d"
+    }
+  },
+  "frames": {
+    "VIEWS": {
+      "path": "VIEWS/frames/328022-5.png",
+      "png": "48cb4e923ed85bf440e86fe88a9959ca1e9d238afa20ccde3210e3ab247a6935",
+      "observation": "В режиме значков file2.txt обведён рамкой, имя и тип внутри плитки. Подсказка 32 px справа выше итогов выделения."
+    }
+  }
+}

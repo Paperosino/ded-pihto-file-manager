@@ -7463,9 +7463,18 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 123,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/cpp/desktop_progress.cpp",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-081.json",
+        "script:completion",
+        "gui:COPY"
+      ],
+      "remaining": "Распространить действия на другие обратимые операции. Подтвердить длинный сценарий прогресса на 1024 файлах."
     },
     {
       "id": "REQ-INT-082",
@@ -7498,9 +7507,20 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 131,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/cpp/desktop_progress.cpp",
+        "crates/hics-fm-ops/src/engine.rs",
+        "qml/Hics/Files/SearchDialog.qml",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-100.json",
+        "script:suspend",
+        "gui:COPY"
+      ],
+      "remaining": "Проверить остальные фоновые задачи и завершение барьера до физического сна."
     },
     {
       "id": "REQ-INT-101",
@@ -7526,9 +7546,16 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 133,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-qt/src/operations.rs",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-102.json",
+        "script:termination"
+      ]
     },
     {
       "id": "REQ-INT-103",
@@ -12321,9 +12348,19 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1052,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/KeyEditor.qml",
+        "crates/hics-fm-qt/src/preferences/keyboard.rs",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-NAV-104.json",
+        "script:layout",
+        "gui:SPLIT",
+        "gui:KEYBOARD"
+      ]
     },
     {
       "id": "REQ-NAV-105",
@@ -12368,9 +12405,18 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1055,
       "level": "MAY",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-NAV-107.json",
+        "script:layout",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-NAV-108",
