@@ -150,6 +150,23 @@ impl Archive {
 
     /// Validate the complete root selection without creating a destination.
     pub fn plan(self, options: ExtractionOptions, ctx: &OpContext) -> Result<Extraction> {
+        self.plan_inner(options, ctx, None)
+    }
+    /// Verify every legacy ZIP member before starting extraction.
+    pub fn plan_with_password(
+        self,
+        options: ExtractionOptions,
+        ctx: &OpContext,
+        password: &[u8],
+    ) -> Result<Extraction> {
+        self.plan_inner(options, ctx, Some(password))
+    }
+    fn plan_inner(
+        mut self,
+        options: ExtractionOptions,
+        ctx: &OpContext,
+        password: Option<&[u8]>,
+    ) -> Result<Extraction> {
         ctx.check()?;
         self.check()?;
         if !self.address.inner.is_empty() {
@@ -166,7 +183,7 @@ impl Archive {
                 if r.special {
                     return invalid("links and special ZIP entries are not extracted");
                 }
-                if r.flags & 1 != 0 {
+                if r.flags & 1 != 0 && password.is_none() {
                     return invalid("encrypted ZIP entry unsupported");
                 }
                 if !matches!(r.method, 0 | 8) {
@@ -175,7 +192,10 @@ impl Archive {
                 if r.dir && r.size != 0 {
                     return invalid("directory entry carries data");
                 }
-                if !self.snapshot && (r.size > 64 << 20 || r.compressed > 80 << 20) {
+                if !self.snapshot
+                    && password.is_none()
+                    && (r.size > 64 << 20 || r.compressed > 80 << 20)
+                {
                     return invalid("archive member exceeds snapshot limit");
                 }
                 total = total.checked_add(r.size).ok_or(Error::Invalid("size overflow"))?;
@@ -205,6 +225,10 @@ impl Archive {
             return invalid("compression ratio reaches 100:1; review before using --confirm-ratio");
         }
         self.check()?;
+        if let Some(password) = password {
+            self.verify_legacy(password, ctx)?;
+            self.check()?;
+        }
         Ok(Extraction { archive: self, steps: plan.steps, total, warning })
     }
 }

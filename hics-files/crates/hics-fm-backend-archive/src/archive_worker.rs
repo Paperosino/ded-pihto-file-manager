@@ -15,8 +15,15 @@ fn available(file: &File) -> io::Result<u64> {
     Ok(stat.f_bavail.saturating_mul(stat.f_frsize).saturating_sub(RESERVE))
 }
 
-struct Disk {
-    file: File,
+pub(super) fn private_disk() -> io::Result<Disk> {
+    let file = tempfile::tempfile_in("/var/tmp")?;
+    if rustix::fs::fstatfs(&file)?.f_type == libc::TMPFS_MAGIC || available(&file)? == 0 {
+        return Err(io::ErrorKind::StorageFull.into());
+    }
+    Ok(Disk { file, until_check: 0 })
+}
+pub(super) struct Disk {
+    pub(super) file: File,
     until_check: u64,
 }
 impl Write for Disk {

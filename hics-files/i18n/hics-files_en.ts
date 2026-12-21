@@ -6715,6 +6715,22 @@ Details: %2</translation>
     <context>
         <name>ExtractionPanel</name>
         <message>
+            <source>Wrong password or damaged archive. ZipCrypto provides weak protection.</source>
+            <translation>Wrong password or damaged archive. ZipCrypto provides weak protection.</translation>
+        </message>
+        <message>
+            <source>ZipCrypto provides weak protection. Enter the archive password.</source>
+            <translation>ZipCrypto provides weak protection. Enter the archive password.</translation>
+        </message>
+        <message>
+            <source>Extract</source>
+            <translation>Extract</translation>
+        </message>
+        <message>
+            <source>Archive password</source>
+            <translation>Archive password</translation>
+        </message>
+        <message>
             <source>Extract to temporary folder (no FUSE)</source>
             <translation>Extract to temporary folder (no FUSE)</translation>
         </message>

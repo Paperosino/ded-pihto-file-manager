@@ -34,7 +34,12 @@ impl qobject::FolderModel {
             });
         });
     }
-    pub fn start_extraction(mut self: Pin<&mut Self>, snapshot: &QString, temporary: bool) -> bool {
+    pub fn start_extraction(
+        mut self: Pin<&mut Self>,
+        snapshot: &QString,
+        temporary: bool,
+        password: &QString,
+    ) -> bool {
         if self.rust().archive_job.is_some() {
             return false;
         }
@@ -57,6 +62,7 @@ impl qobject::FolderModel {
         let ctx = OpContext::new(DirGeneration(self.rust().generation));
         self.as_mut().rust_mut().archive_job = Some(ctx.cancellation.clone());
         let qt = self.qt_thread();
+        let password = zeroize::Zeroizing::new(password.to_string());
         let job = async move {
             let report = Arc::new(std::sync::Mutex::new(Report::default()));
             let token = ctx.cancellation.clone();
@@ -67,12 +73,30 @@ impl qobject::FolderModel {
                     tokio::task::spawn_blocking(move || -> ResultBox<_> {
                         let archive = Archive::selected_container(&source, &id, &child)?;
                         let damaged = archive.truncated();
+                        let plan = if archive.legacy_password_required() {
+                            if password.is_empty() {
+                                return Err(hics_fm_backend_archive::Error::Invalid(
+                                    "legacy password required",
+                                )
+                                .into());
+                            }
+                            archive.plan_with_password(
+                                ExtractionOptions::default(),
+                                &child,
+                                password.as_bytes(),
+                            )?
+                        } else if password.is_empty() {
+                            archive.plan(ExtractionOptions::default(), &child)?
+                        } else {
+                            return Err("archive encryption changed".into());
+                        };
+                        drop(password);
                         let target = if temporary {
                             hics_fm_ops::OperationEngine::temporary_extraction_target()?
                         } else {
                             target
                         };
-                        Ok((archive.plan(ExtractionOptions::default(), &child)?, damaged, target))
+                        Ok((plan, damaged, target))
                     })
                     .await??;
                 if temporary {
@@ -134,6 +158,24 @@ impl qobject::FolderModel {
             let phase = match result {
                 Ok(true) => "complete",
                 Ok(false) => "occupied",
+                Err(ref e)
+                    if matches!(
+                        e.downcast_ref::<hics_fm_backend_archive::Error>(),
+                        Some(hics_fm_backend_archive::Error::Invalid("legacy password required"))
+                    ) =>
+                {
+                    "password"
+                },
+                Err(ref e)
+                    if matches!(
+                        e.downcast_ref::<hics_fm_backend_archive::Error>(),
+                        Some(hics_fm_backend_archive::Error::Invalid(
+                            "password or integrity check failed"
+                        ))
+                    ) =>
+                {
+                    "retry"
+                },
                 Err(ref e)
                     if matches!(
                         e.downcast_ref::<hics_fm_ops::OperationError>(),

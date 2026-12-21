@@ -92,6 +92,32 @@ static void run() {
           }
           return;
         }
+        if (mode == "legacy") {
+          if (stage == 5 && label == "Распаковка завершена.") {
+            if (findItem(panel, "archivePassword"))
+              std::exit(53);
+            QCoreApplication::quit();
+            return;
+          }
+          auto *field = findItem(panel, "archivePassword");
+          if (!field || !field->hasActiveFocus() || stage > 4)
+            return;
+          if (!label.contains("ZipCrypto слабо защищает") ||
+              (stage == 4 && !label.startsWith("Неверный пароль")) ||
+              QFile::exists("/work/home/bundle") ||
+              field->property("echoMode").toInt() != 2 ||
+              !field->property("text").toString().isEmpty())
+            std::exit(51);
+          save(stage == 3 ? "challenge" : "retry");
+          for (char key : QByteArray(stage == 3 ? "wrong" : "example"))
+            QTest::keyClick(w, key);
+          if (stage == 3)
+            QTest::keyClick(w, Qt::Key_Return);
+          else if (!click("archiveUnlock"))
+            std::exit(52);
+          ++stage;
+          return;
+        }
         if (mode == "navigation") {
           if (stage == 3 && (findItem(w->contentItem(), "extractHereAction") ||
                              label.split(" ").value(1).toInt() < 150))

@@ -121,6 +121,8 @@ def audit_script(stage,text):
         exact_lines(text,["PASS ZIP structure encodings and limits",
                           "PASS encrypted ZIP solid 7z RAR and TAR",
                           "PASS ISO SquashFS AppImage and deb"])
+    elif stage=="script:archive-legacy":
+        exact_lines(text,["PASS weak ZIP warning, unpublished retry, verified payload"])
     elif stage=="script:archive-temporary":
         exact_lines(text,["PASS no FUSE temporary extraction and navigation"])
     elif stage=="script:archive-extract":
@@ -607,6 +609,7 @@ def commands(out,binary,cases,selected,base):
         "script:archive-large":PY+["qa/archive-formats/large.py",binary.with_name("hics-fm-cli")],
         "script:archive-decode":PY+["scripts/test-compressed-tar.py",binary.with_name("hics-fm-cli")],
         "script:archive-fixtures":[sys.executable,"-B","crates/hics-fm-testkit/fixtures/archive/corpus.py"],
+        "script:archive-legacy":["bash","qa/archive-extract/legacy.sh",binary,out/"legacy"],
         "script:archive-temporary":["bash","qa/archive-extract/temporary.sh",binary,out/"temporary"],
         "script:archive-extract":["bash","qa/archive-extract/run.sh",str(binary),str(out/"archive-extract")],
         "script:archive-create":["bash","qa/archive-create/run.sh",str(binary),str(out/"archive-create")],

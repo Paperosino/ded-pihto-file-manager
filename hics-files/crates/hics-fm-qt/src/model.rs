@@ -188,6 +188,7 @@ pub(crate) mod qobject {
             self: Pin<&mut FolderModel>,
             snapshot: &QString,
             temporary: bool,
+            password: &QString,
         ) -> bool;
         #[qinvokable]
         #[cxx_name = "undoExtraction"]

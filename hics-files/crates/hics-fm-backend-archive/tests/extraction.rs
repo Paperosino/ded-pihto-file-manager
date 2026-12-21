@@ -62,3 +62,40 @@ fn replacing_a_created_directory_never_redirects_the_next_write() -> Test {
     }
     Ok(())
 }
+
+#[test]
+fn legacy_zip_preflight_checks_all_members_before_publication() -> Test {
+    use std::process::{Command, Stdio};
+    let root = tempfile::tempdir()?;
+    let dir = root.path();
+    let data = b"abcdef".repeat(12);
+    fs::write(dir.join("small"), b"xyz")?;
+    fs::write(dir.join("second"), &data)?;
+    let mut make = Command::new("7z")
+        .current_dir(dir)
+        .args(["a", "-tzip", "-mem=ZipCrypto", "-p", "input.zip", "small", "second"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()?;
+    make.stdin.take().ok_or("stdin")?.write_all(b"example\nexample\n")?;
+    assert!(make.wait()?.success());
+    let input = dir.join("input.zip");
+    let open = || Archive::open(Address::parse(&format!("archive://{}!/", input.display()), 2)?);
+    let ctx = OpContext::new(DirGeneration(1));
+    assert!(open()?.legacy_password_required());
+    assert!(open()?.plan(ExtractionOptions::default(), &ctx).is_err());
+    let verify =
+        |password: &[u8]| open()?.plan_with_password(ExtractionOptions::default(), &ctx, password);
+    assert!(verify(b"wrong").is_err());
+    let output = tempfile::tempdir_in(dir)?;
+    fs::set_permissions(output.path(), fs::Permissions::from_mode(0o700))?;
+    verify(b"example")?.write(&File::open(output.path())?, &ctx, |_| Ok(()))?;
+    assert_eq!(fs::read(output.path().join("small"))?, b"xyz");
+    assert_eq!(fs::read(output.path().join("second"))?, data);
+    let mut bytes = fs::read(&input)?;
+    let central = bytes.windows(4).position(|x| x == b"PK\x01\x02").ok_or("central directory")?;
+    bytes[central - 1] ^= 1;
+    fs::write(&input, bytes)?;
+    assert!(verify(b"example").is_err());
+    Ok(())
+}

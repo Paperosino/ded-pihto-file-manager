@@ -8,6 +8,7 @@ pub use archive_worker::archive_process;
 pub mod drag;
 pub mod edit;
 mod extract;
+mod protected;
 pub use extract::{Extraction, ExtractionOptions, Step};
 use hics_fm_vfs::{OpContext, VfsError};
 mod index;
@@ -488,6 +489,10 @@ fn payload_cursor(reader: &mut dyn Input, r: &Record, boundary: u64) -> Result<u
     if r.flags & 1 != 0 {
         return invalid("encrypted ZIP entry unsupported");
     }
+    local_payload(reader, r, boundary)
+}
+
+fn local_payload(reader: &mut dyn Input, r: &Record, boundary: u64) -> Result<u64> {
     let start = if r.crc.is_none() {
         r.offset
     } else {

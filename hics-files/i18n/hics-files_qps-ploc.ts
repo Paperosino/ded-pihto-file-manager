@@ -6760,6 +6760,22 @@ Details: %2</source>
     <context>
         <name>ExtractionPanel</name>
         <message>
+            <source>Wrong password or damaged archive. ZipCrypto provides weak protection.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵŕóńĝ ṕáššŵóŕđ óŕ đámáĝéđ áŕĉĥíṽé. ŽíṕĈŕýṕţó ṕŕóṽíđéš ŵéáķ ṕŕóţéĉţíóń.························</translation>
+        </message>
+        <message>
+            <source>ZipCrypto provides weak protection. Enter the archive password.</source>
+            <translation>Ĥíĉš Fíĺéš: ŽíṕĈŕýṕţó ṕŕóṽíđéš ŵéáķ ṕŕóţéĉţíóń. Éńţéŕ ţĥé áŕĉĥíṽé ṕáššŵóŕđ.······················</translation>
+        </message>
+        <message>
+            <source>Extract</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţ··</translation>
+        </message>
+        <message>
+            <source>Archive password</source>
+            <translation>Ĥíĉš Fíĺéš: Áŕĉĥíṽé ṕáššŵóŕđ·····</translation>
+        </message>
+        <message>
             <source>Extract to temporary folder (no FUSE)</source>
             <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţ ţó ţémṕóŕáŕý ƒóĺđéŕ (ńó ƑÚŠÉ)············</translation>
         </message>
