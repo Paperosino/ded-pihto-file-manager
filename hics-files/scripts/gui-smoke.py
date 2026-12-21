@@ -507,8 +507,10 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         environment["HICS_FM_EXPECT_OWNER"] = f"{owner}:{group}"
         environment["HICS_FM_EXPECT_MODIFIED"] = str(stat.st_mtime_ns)
         if environment.get("HICS_FM_SMOKE_PARTIAL_USAGE") == "1":
-            (home / folder_name / "unavailable").mkdir(mode=0)
+            (home / folder_name / "sub" / "unavailable").mkdir(mode=0)
         usage = sum(item.lstat().st_blocks * 512 for item in (home / folder_name).iterdir())
+        if environment.get("HICS_FM_SMOKE_PARTIAL_USAGE") == "1":
+            usage += (home / folder_name / "sub" / "unavailable").lstat().st_blocks * 512
         fixture_check(payload.stat().st_blocks, '>', 0)
         environment["HICS_FM_EXPECT_USAGE"] = str(usage)
     live_times = args.live_times or environment.get("HICS_FM_SMOKE_LIVE_TIMES") == "1"
