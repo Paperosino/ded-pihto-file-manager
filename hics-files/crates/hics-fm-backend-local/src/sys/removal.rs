@@ -5,13 +5,24 @@ use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, StatSync, VfsError};
 use std::{fs::File, io, os::fd::AsRawFd};
 
 pub(crate) fn denied(error: io::Error, pin: &File, uri: &Uri) -> VfsError {
-    if error.raw_os_error() == Some(libc::EPERM)
-        && super::stat_at(pin.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
-            .is_ok_and(|s| immutable(s.attributes, s.attributes_mask))
-    {
-        return VfsError::Immutable { uri: uri.clone() };
+    if error.raw_os_error() == Some(libc::EPERM) {
+        if let Ok(s) = super::stat_at(pin.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh) {
+            if let Err(protected) = preflight(s.attributes, s.attributes_mask, uri) {
+                return protected;
+            }
+        }
     }
     VfsError::from_io(error, uri)
+}
+
+pub(crate) fn preflight(attributes: u64, mask: u64, uri: &Uri) -> Result<(), VfsError> {
+    if immutable(attributes, mask) {
+        return Err(VfsError::Immutable { uri: uri.clone() });
+    }
+    if attributes & mask & libc::STATX_ATTR_APPEND as u64 != 0 {
+        return Err(VfsError::AppendOnly { uri: uri.clone() });
+    }
+    Ok(())
 }
 
 fn immutable(attributes: u64, mask: u64) -> bool {
@@ -61,6 +72,7 @@ fn remove_one(
         if !required.matches_observation(actual) || current.kind == EntryKind::Unknown {
             return Err(VfsError::SourceChanged { uri: uri.clone() });
         }
+        preflight(current.attributes, current.attributes_mask, uri)?;
         required = actual;
         if (current.kind == EntryKind::Directory) != directory {
             return Err(VfsError::from_io(

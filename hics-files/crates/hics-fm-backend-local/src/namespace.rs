@@ -5,10 +5,7 @@ use std::{
     ffi::{CStr, CString, OsStr},
     fs::{File, OpenOptions},
     io,
-    os::{
-        fd::AsRawFd,
-        unix::{ffi::OsStrExt, fs::OpenOptionsExt},
-    },
+    os::unix::{ffi::OsStrExt, fs::OpenOptionsExt},
 };
 
 pub(crate) fn split(uri: &Uri) -> Result<(&[u8], CString), VfsError> {
@@ -25,6 +22,9 @@ pub(crate) fn split(uri: &Uri) -> Result<(&[u8], CString), VfsError> {
 }
 
 pub(crate) fn open(parent: &[u8], uri: &Uri) -> Result<File, VfsError> {
+    if !parent.starts_with(b"/") {
+        return Err(VfsError::InvalidInput("absolute namespace parent required".into()));
+    }
     OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC)
@@ -38,7 +38,135 @@ pub(crate) fn opened(
     flags: i32,
     mode: libc::mode_t,
 ) -> io::Result<File> {
-    // The unsafe call lives in `sys`, where every syscall is confined (REQ-ENG-006).
-    let owned = crate::sys::open_at(parent.as_raw_fd(), name, flags, mode)?;
-    Ok(File::from(owned))
+    use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+    retry_resolution(|| {
+        openat2(
+            parent,
+            name,
+            OFlags::from_bits_retain(u32::from_ne_bytes((flags | libc::O_CLOEXEC).to_ne_bytes())),
+            Mode::from_raw_mode(mode),
+            ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS,
+        )
+    })
+    .map(File::from)
+    .map_err(io::Error::from)
+}
+
+pub(crate) fn retry_resolution<T>(
+    mut resolve: impl FnMut() -> rustix::io::Result<T>,
+) -> rustix::io::Result<T> {
+    let mut retries = 0;
+    loop {
+        match resolve() {
+            Err(rustix::io::Errno::AGAIN) if retries < 3 => retries += 1,
+            result => return result,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{fs, os::unix::fs::symlink};
+
+    #[test]
+    fn namespace_is_anchored_and_rejects_escape() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let base = root.path().join("base");
+        fs::create_dir(&base)?;
+        fs::write(root.path().join("secret"), b"outside")?;
+        symlink("../secret", base.join("escape"))?;
+        fs::write(base.join("file"), b"original")?;
+        let uri = Uri::from_absolute_bytes(base.as_os_str().as_bytes())?;
+        assert!(matches!(open(b".", &uri), Err(VfsError::InvalidInput(_))));
+        let dir = open(uri.local_bytes(), &uri)?;
+        for name in [c"escape", c"../secret", c"/etc/passwd"] {
+            assert_eq!(
+                opened(&dir, name, libc::O_RDONLY, 0).err().and_then(|e| e.raw_os_error()),
+                Some(libc::EXDEV)
+            );
+        }
+        fs::rename(&base, root.path().join("old"))?;
+        fs::create_dir(&base)?;
+        fs::write(base.join("file"), b"replacement")?;
+        assert_eq!(std::io::read_to_string(opened(&dir, c"file", libc::O_RDONLY, 0)?)?, "original");
+        Ok(())
+    }
+
+    #[test]
+    fn resolution_retries_only_again_three_times() {
+        use rustix::io::Errno;
+        for (error, limit) in [(Errno::AGAIN, 4), (Errno::ACCESS, 1), (Errno::XDEV, 1)] {
+            let mut n = 0;
+            let result: rustix::io::Result<()> = retry_resolution(|| {
+                n += 1;
+                Err(error)
+            });
+            assert_eq!(result, Err(error));
+            assert_eq!(n, limit);
+        }
+        let mut n = 0;
+        assert_eq!(
+            retry_resolution(|| {
+                n += 1;
+                if n < 4 { Err(Errno::AGAIN) } else { Ok(n) }
+            }),
+            Ok(4)
+        );
+    }
+
+    #[test]
+    fn uri_boundary_rejects_implicit_paths() -> Result<(), Box<dyn std::error::Error>> {
+        for input in ["relative", "../file", "/tmp/file", "file:relative", "file://host/path"] {
+            assert!(Uri::parse(input).is_err());
+        }
+        assert!(Uri::from_absolute_bytes(b"relative").is_err());
+        let uri = Uri::from_absolute_bytes(b"/dir/a#%\xff")?;
+        assert_eq!(Uri::parse(uri.as_str())?, uri);
+        let (parent, leaf) = split(&uri)?;
+        assert_eq!(parent, b"/dir");
+        assert_eq!(leaf.to_bytes(), b"a#%\xff");
+        Ok(())
+    }
+
+    #[test]
+    fn protected_flags_are_masked_and_distinct() -> Result<(), Box<dyn std::error::Error>> {
+        let uri = Uri::parse("file:///object")?;
+        for (flag, code) in [
+            (libc::STATX_ATTR_IMMUTABLE, "vfs.immutable"),
+            (libc::STATX_ATTR_APPEND, "vfs.append_only"),
+        ] {
+            let flag = u64::try_from(flag)?;
+            let check = crate::sys::removal::preflight;
+            check(0, flag, &uri)?;
+            check(flag, 0, &uri)?;
+            assert_eq!(check(flag, flag, &uri).err().map(|e| e.code()), Some(code));
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn local_capabilities_exclude_replace() {
+    use hics_fm_vfs::{Capability as C, VfsBackend};
+    let caps = crate::LocalBackend.capabilities();
+    for op in [C::RenameNoReplace, C::CopyXattrs, C::SparseCopy] {
+        assert!(caps.contains(&op));
+    }
+    assert!(!caps.contains(&C::AtomicReplace));
+}
+
+#[tokio::test]
+async fn local_refuses_archive_stream_before_lookup() -> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::{Capability, OpContext, VfsBackend};
+    assert!(!crate::LocalBackend.capabilities().contains(&Capability::Stream));
+    for path in [b"/missing".as_slice(), b"/raw-\xff", b"/"] {
+        let uri = Uri::from_absolute_bytes(path)?;
+        let cx = OpContext::new(hics_fm_core::DirGeneration(1));
+        assert!(matches!(
+            crate::LocalBackend.open_stream_source(&uri, cx).await,
+            Err(VfsError::Unsupported { .. })
+        ));
+    }
+    Ok(())
 }

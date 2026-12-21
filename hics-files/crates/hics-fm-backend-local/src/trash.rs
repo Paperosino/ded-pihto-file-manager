@@ -681,6 +681,14 @@ fn trash_impl(
         {
             return Err(VfsError::SourceChanged { uri });
         }
+        let stat = crate::sys::stat_at(
+            pin.as_raw_fd(),
+            b"",
+            hics_fm_vfs::Follow::NoFollow,
+            hics_fm_vfs::StatSync::Refresh,
+        )
+        .map_err(|e| VfsError::from_io(e, &uri))?;
+        crate::sys::removal::preflight(stat.attributes, stat.attributes_mask, &uri)?;
         Some((parent, name, pin, identity))
     } else {
         None

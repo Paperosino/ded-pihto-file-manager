@@ -1323,6 +1323,7 @@ fn describe_trash_error(error: &VfsError) -> QString {
         VfsError::Published { uri, source } => {
             message(codes::TRASH_COPY_RETAINED, &[uri.as_str(), &source.to_string()])
         },
+        VfsError::AppendOnly { .. } => message("trash_append_only", &[]),
         VfsError::Immutable { .. } => message("trash_immutable", &[]),
         VfsError::PermissionDenied { .. } => message(codes::TRASH_PERMISSION, &[]),
         VfsError::NotFound { .. } => message(codes::TRASH_MISSING, &[]),

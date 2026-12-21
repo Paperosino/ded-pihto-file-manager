@@ -46,12 +46,17 @@ pub(crate) fn check(
             if !seen.insert(location) {
                 return Err(VfsError::InvalidInput("destination ancestry cycle".into()));
             }
-            let parent = crate::namespace::opened(
+            let parent = rustix::fs::openat(
                 &current,
                 c"..",
-                libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW,
-                0,
+                rustix::fs::OFlags::PATH
+                    | rustix::fs::OFlags::DIRECTORY
+                    | rustix::fs::OFlags::NOFOLLOW
+                    | rustix::fs::OFlags::CLOEXEC,
+                rustix::fs::Mode::empty(),
             )
+            .map(std::fs::File::from)
+            .map_err(std::io::Error::from)
             .map_err(|e| VfsError::from_io(e, &directory))?;
             let parent_id = identity(&parent, &directory)?;
             if location == (key(parent_id), parent_id.mount_id) {

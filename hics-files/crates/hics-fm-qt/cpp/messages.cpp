@@ -37,6 +37,7 @@ QString hics_message(const QString& code, const QString& arguments)
 {
     const QString key = code;
     static constexpr struct {const char* code; const char* source;} plain[] = {
+        {"trash_append_only", QT_TRANSLATE_NOOP("hics", "This object is append-only and cannot be removed.")},
         {"trash_immutable", QT_TRANSLATE_NOOP("hics", "The immutable flag prevents removing this object.")},
         {"invalid_entry_name", QT_TRANSLATE_NOOP("hics", "A name cannot be empty, be “.” or “..”, or contain / or NUL.")},
         {"rename_permission", QT_TRANSLATE_NOOP("hics", "You do not have permission to rename items in this folder.")},

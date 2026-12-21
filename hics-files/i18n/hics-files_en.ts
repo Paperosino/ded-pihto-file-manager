@@ -4401,6 +4401,10 @@ Last observed location: %2
             <translation>The filesystem is read-only.</translation>
         </message>
         <message>
+            <source>This object is append-only and cannot be removed.</source>
+            <translation>This object is append-only and cannot be removed.</translation>
+        </message>
+        <message>
             <source>The immutable flag prevents removing this object.</source>
             <translation>The immutable flag prevents removing this object.</translation>
         </message>

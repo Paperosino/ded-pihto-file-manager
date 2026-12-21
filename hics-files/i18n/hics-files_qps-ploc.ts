@@ -4433,6 +4433,10 @@ Last observed location: %2
             <translation>Ĥíĉš Fíĺéš: Ţĥé ƒíĺéšýšţém íš ŕéáđ-óńĺý.·········</translation>
         </message>
         <message>
+            <source>This object is append-only and cannot be removed.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš óƀĵéĉţ íš áṕṕéńđ-óńĺý áńđ ĉáńńóţ ƀé ŕémóṽéđ.·················</translation>
+        </message>
+        <message>
             <source>The immutable flag prevents removing this object.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥé ímmúţáƀĺé ƒĺáĝ ṕŕéṽéńţš ŕémóṽíńĝ ţĥíš óƀĵéĉţ.·················</translation>
         </message>

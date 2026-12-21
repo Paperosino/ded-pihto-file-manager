@@ -213,6 +213,11 @@ impl StreamRead for ArchiveStream {
 }
 
 impl VfsBackend for ArchiveBackend {
+    fn capabilities(&self) -> &'static [hics_fm_vfs::Capability] {
+        use hics_fm_vfs::Capability as C;
+        &[C::Stat, C::List, C::Read, C::Stream]
+    }
+
     fn open_read(&self, uri: &Uri, cx: OpContext) -> hics_fm_vfs::OpenRequest {
         let backend = self.clone();
         let uri = uri.clone();
@@ -532,6 +537,81 @@ mod tests {
             }
         }
         out
+    }
+
+    #[tokio::test]
+    async fn archive_caps_and_refusals_agree() -> Result<(), Box<dyn std::error::Error>> {
+        use hics_fm_vfs::{Capability as C, RenameFlags};
+        let backend = ArchiveBackend::new();
+        assert_eq!(backend.capabilities(), &[C::Stat, C::List, C::Read, C::Stream]);
+        use hics_fm_vfs::{
+            AclKind, CopyFileOptions, DirectoryMetadataOptions, LocalIdentity, SymlinkCopyOptions,
+            TrashEntry, WatchMode,
+        };
+        let id = LocalIdentity {
+            device_major: 0,
+            device_minor: 1,
+            inode: 1,
+            mount_id: None,
+            birth: None,
+        };
+        let copy = CopyFileOptions::private_data();
+        let mut stat = super::empty_stat(EntryKind::Directory, None, None);
+        stat.local_identity = Some(id);
+        let dir = DirectoryMetadataOptions::from_source(&stat, id, copy)?;
+        stat.kind = EntryKind::Symlink;
+        let link = SymlinkCopyOptions::from_source(&stat, id, copy)?;
+        assert!(backend.watcher().is_none());
+        assert!(backend.stat_siblings(&[], StatSync::Refresh, 1, context()).is_none());
+        for path in [b"/missing".as_slice(), b"/raw-\xff", b"/"] {
+            let a = Uri::from_absolute_bytes(path)?;
+            let b = Uri::from_absolute_bytes(b"/other")?;
+            let entry = TrashEntry {
+                name: "item".into(),
+                original: "/missing".into(),
+                deletion_date: String::new(),
+                info_path: "/absent/info".into(),
+                object_path: "/absent/files".into(),
+                info_identity: (1, 1),
+            };
+            macro_rules! refused {
+                ($request:expr) => {
+                    assert!(
+                        matches!($request.await, Err(VfsError::Unsupported { .. })),
+                        "{}",
+                        stringify!($request)
+                    );
+                };
+            }
+            refused!(backend.observe(&a, WatchMode::Shallow, context()));
+            refused!(backend.rename(&a, &b, RenameFlags::NoReplace, context()));
+            refused!(backend.rename(
+                &a,
+                &b,
+                RenameFlags::NoReplaceChecked { expected_source: id },
+                context()
+            ));
+            refused!(backend.set_mode(&a, 0o600, false, context()));
+            refused!(backend.set_mode_checked(&a, id, 0o600, 0o400, false, context()));
+            refused!(backend.set_acl_checked(&a, id, AclKind::Access, vec![], vec![], context()));
+            refused!(backend.sync_directory(&a, id, context()));
+            refused!(backend.check_tree_destination(&a, id, vec![id], context()));
+            refused!(backend.filesystem_space(&a, context()));
+            refused!(backend.copy_file(&a, &b, copy, context()));
+            refused!(backend.trash_checked(&a, id, context()));
+            refused!(backend.resolve_trashed(&a, &b, id, context()));
+            refused!(backend.restore_trash_checked(entry.clone(), &b, id, context()));
+            refused!(backend.purge_trash_checked(entry, id, context()));
+            refused!(backend.rmdir_checked(&a, id, context()));
+            refused!(backend.unlink_checked(&a, id, context()));
+            refused!(backend.mkdir(&a, 0o700, context()));
+            refused!(backend.mkdir_checked(&a, 0o700, id, context()));
+            refused!(backend.create_file_checked(&a, 0o600, id, context()));
+            refused!(backend.copy_symlink(&a, &b, link, context()));
+            refused!(backend.set_directory_metadata(&a, &b, dir, context()));
+            refused!(backend.hard_link(&a, &b, id, id, context()));
+        }
+        Ok(())
     }
 
     fn context() -> OpContext {

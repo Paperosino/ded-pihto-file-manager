@@ -106,10 +106,16 @@ pub enum VfsError {
         /// Requested location.
         uri: Uri,
     },
-    /// The filesystem explicitly reported the immutable flag after EPERM.
+    /// The filesystem explicitly reported the immutable flag during a mutation check.
     #[error("vfs.immutable uri={uri}")]
     Immutable {
         /// Requested location.
+        uri: Uri,
+    },
+    /// The kernel reports an append-only inode.
+    #[error("vfs.append_only uri={uri}")]
+    AppendOnly {
+        /// Protected location.
         uri: Uri,
     },
     /// Filesystem access was denied.
@@ -185,6 +191,7 @@ impl VfsError {
             Self::Protocol { .. } => "vfs.protocol",
             Self::NotFound { .. } => "vfs.not_found",
             Self::Immutable { .. } => "vfs.immutable",
+            Self::AppendOnly { .. } => "vfs.append_only",
             Self::PermissionDenied { .. } => "vfs.permission_denied",
             Self::Unsupported { .. } => "vfs.unsupported",
             Self::Io { .. } => "vfs.io",
@@ -579,6 +586,59 @@ pub enum RenameFlags {
     },
 }
 
+/// Backend operations, independent of permissions on a particular mount.
+/// Absence means the backend does not advertise this operation through VFS.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum Capability {
+    /// Inspect an entry.
+    Stat,
+    /// Enumerate a directory.
+    List,
+    /// Open content for reading.
+    Read,
+    /// Open a verified archive stream.
+    Stream,
+    /// Observe changes.
+    Watch,
+    /// Edit permissions.
+    Mode,
+    /// Edit access control lists.
+    Acl,
+    /// Synchronize directory entries.
+    DirectorySync,
+    /// Check ancestry.
+    TreeCheck,
+    /// Inspect space.
+    Space,
+    /// Copy regular files.
+    Copy,
+    /// Rename without replacing an entry.
+    RenameNoReplace,
+    /// Move to trash and operate on receipts.
+    Trash,
+    /// Remove empty directories.
+    RemoveEmpty,
+    /// Remove non-directory entries.
+    Unlink,
+    /// Create directories.
+    Mkdir,
+    /// Copy symbolic links.
+    SymlinkCopy,
+    /// Apply directory metadata.
+    DirectoryMetadata,
+    /// Create hard links.
+    HardLink,
+    /// Create regular files.
+    Create,
+    /// Copy extended attributes when supported by the filesystem.
+    CopyXattrs,
+    /// Preserve sparse extents when supported by the filesystem.
+    SparseCopy,
+    /// Replace an existing object atomically.
+    AtomicReplace,
+}
+
 /// Initial VFS contract for the listing vertical slice. Further operations extend this trait.
 ///
 /// A backend receives a URI, never an ambient filesystem path.
@@ -590,6 +650,11 @@ pub enum RenameFlags {
 /// }
 /// ```
 pub trait VfsBackend: Send + Sync + 'static {
+    /// Static upper bound, not a permission check. Listing and stat are required.
+    fn capabilities(&self) -> &'static [Capability] {
+        &[Capability::Stat, Capability::List]
+    }
+
     /// Change permissions only for the inspected object and previous mode.
     fn set_mode_checked(
         &self,

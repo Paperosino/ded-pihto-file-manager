@@ -4433,6 +4433,10 @@ Last observed location: %2
             <translation>Файловая система доступна только для чтения.</translation>
         </message>
         <message>
+            <source>This object is append-only and cannot be removed.</source>
+            <translation>Объект доступен только для дописывания. Удаление невозможно.</translation>
+        </message>
+        <message>
             <source>The immutable flag prevents removing this object.</source>
             <translation>Удаление невозможно. Для объекта установлен атрибут неизменяемости.</translation>
         </message>

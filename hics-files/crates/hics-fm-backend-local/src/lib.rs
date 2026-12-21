@@ -80,6 +80,33 @@ use tokio::sync::mpsc;
 pub struct LocalBackend;
 
 impl VfsBackend for LocalBackend {
+    fn capabilities(&self) -> &'static [hics_fm_vfs::Capability] {
+        use hics_fm_vfs::Capability as C;
+        &[
+            C::Stat,
+            C::List,
+            C::Read,
+            C::Watch,
+            C::Mode,
+            C::Acl,
+            C::DirectorySync,
+            C::TreeCheck,
+            C::Space,
+            C::Copy,
+            C::RenameNoReplace,
+            C::Trash,
+            C::RemoveEmpty,
+            C::Unlink,
+            C::Mkdir,
+            C::SymlinkCopy,
+            C::DirectoryMetadata,
+            C::HardLink,
+            C::Create,
+            C::CopyXattrs,
+            C::SparseCopy,
+        ]
+    }
+
     fn set_mode_checked(
         &self,
         uri: &Uri,
@@ -671,13 +698,18 @@ fn list_directory(
             path.get(*prefix..).ok_or_else(|| VfsError::SourceChanged { uri: uri.clone() })?;
         let suffix = suffix.strip_prefix(b"/").unwrap_or(suffix);
         let relative = if suffix.is_empty() { b".".as_slice() } else { suffix };
-        match openat2(
-            root.as_ref(),
-            OsStr::from_bytes(relative),
-            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
-            Mode::empty(),
-            ResolveFlags::BENEATH | ResolveFlags::NO_XDEV | ResolveFlags::NO_SYMLINKS,
-        ) {
+        match namespace::retry_resolution(|| {
+            openat2(
+                root.as_ref(),
+                OsStr::from_bytes(relative),
+                OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+                Mode::empty(),
+                ResolveFlags::BENEATH
+                    | ResolveFlags::NO_XDEV
+                    | ResolveFlags::NO_SYMLINKS
+                    | ResolveFlags::NO_MAGICLINKS,
+            )
+        }) {
             Ok(fd) => std::fs::File::from(fd),
 
             Err(e) => return Err(VfsError::from_io(e.into(), uri)),

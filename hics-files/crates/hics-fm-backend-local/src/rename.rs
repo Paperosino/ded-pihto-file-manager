@@ -57,8 +57,9 @@ pub(crate) fn rename(
                 hics_fm_vfs::Follow::NoFollow,
                 hics_fm_vfs::StatSync::Refresh,
             )
-            .map_err(|error| VfsError::from_io(error, &from))?
-            .local_identity;
+            .map_err(|error| VfsError::from_io(error, &from))?;
+            crate::sys::removal::preflight(observed.attributes, observed.attributes_mask, &from)?;
+            let observed = observed.local_identity;
             if !observed.is_some_and(|actual| expected_source.matches_observation(actual)) {
                 return Err(VfsError::SourceChanged { uri: from.clone() });
             }
