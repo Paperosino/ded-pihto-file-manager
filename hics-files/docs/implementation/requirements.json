@@ -11241,9 +11241,22 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1054,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FILE_DROP.md",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-NAV-106.json",
+        "crates/hics-fm-qt/cpp/smoke_drop.inc",
+        "scripts/gui-smoke.py",
+        "gui:DROP_PATH"
+      ]
     },
     {
       "id": "REQ-NAV-107",
@@ -11268,9 +11281,22 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1057,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FILE_DROP.md",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-NAV-109.json",
+        "crates/hics-fm-qt/cpp/smoke_drop.inc",
+        "scripts/gui-smoke.py",
+        "gui:DROP_PATH"
+      ]
     },
     {
       "id": "REQ-NET-001",
@@ -18118,9 +18144,23 @@
       "source": "docs/spec/13-interaction.md",
       "line": 656,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FILE_DROP.md",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-qt/cpp/format.cpp",
+        "qml/Hics/Files/PlacesSidebar.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-061.json",
+        "crates/hics-fm-qt/cpp/smoke_drop.inc",
+        "scripts/gui-smoke.py",
+        "gui:DROP_PLACE"
+      ]
     },
     {
       "id": "REQ-SEL-062",
@@ -18158,18 +18198,46 @@
       "source": "docs/spec/13-interaction.md",
       "line": 687,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FILE_DROP.md",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-065.json",
+        "crates/hics-fm-qt/cpp/smoke_drop.inc",
+        "scripts/gui-smoke.py",
+        "gui:DROP_COPY",
+        "gui:DROP_MOVE",
+        "gui:DROP_LINK"
+      ]
     },
     {
       "id": "REQ-SEL-066",
       "source": "docs/spec/13-interaction.md",
       "line": 688,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FILE_DROP.md",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-066.json",
+        "crates/hics-fm-qt/cpp/smoke_drop.inc",
+        "scripts/gui-smoke.py",
+        "gui:DROP_READONLY"
+      ]
     },
     {
       "id": "REQ-SEL-067",
@@ -18202,27 +18270,72 @@
       "source": "docs/spec/13-interaction.md",
       "line": 691,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FILE_DROP.md",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-069.json",
+        "crates/hics-fm-qt/cpp/smoke_drop.inc",
+        "scripts/gui-smoke.py",
+        "gui:DROP_FALLBACK"
+      ]
     },
     {
       "id": "REQ-SEL-070",
       "source": "docs/spec/13-interaction.md",
       "line": 711,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FILE_DROP.md",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-070.json",
+        "crates/hics-fm-qt/cpp/smoke_drop.inc",
+        "scripts/gui-smoke.py",
+        "gui:DROP_COPY",
+        "gui:DROP_MOVE",
+        "gui:DROP_LINK",
+        "gui:DROP_READONLY",
+        "gui:DROP_PATH"
+      ]
     },
     {
       "id": "REQ-SEL-071",
       "source": "docs/spec/13-interaction.md",
       "line": 712,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FILE_DROP.md",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-071.json",
+        "crates/hics-fm-qt/cpp/smoke_drop.inc",
+        "scripts/gui-smoke.py",
+        "gui:DROP_COPY",
+        "gui:DROP_LINK",
+        "gui:DROP_PATH"
+      ]
     },
     {
       "id": "REQ-SEL-072",
@@ -18330,9 +18443,24 @@
       "source": "docs/spec/13-interaction.md",
       "line": 789,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FILE_DROP.md",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-081.json",
+        "crates/hics-fm-qt/cpp/smoke_drop.inc",
+        "scripts/gui-smoke.py",
+        "gui:DROP_CUT",
+        "gui:DROP_GNOME",
+        "rust:hics-fm-qt:model::navigation::drop_tests::inconsistent_cut_must_never_move_another_uri"
+      ]
     },
     {
       "id": "REQ-SEL-082",
@@ -18365,9 +18493,22 @@
       "source": "docs/spec/13-interaction.md",
       "line": 806,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FILE_DROP.md",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-084.json",
+        "crates/hics-fm-qt/cpp/smoke_drop.inc",
+        "scripts/gui-smoke.py",
+        "gui:DROP_BUSY"
+      ]
     },
     {
       "id": "REQ-SEL-085",

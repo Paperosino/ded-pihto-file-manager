@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-065",
+  "spec": "| REQ-SEL-065 | `Ctrl` MUST принудительно выбирать `Copy`, `Shift` — `Move`, `Ctrl+Shift` — `Symlink`. | MUST |",
+  "build": "517f27a9caecaf398c5f4ac9b6e6d9645aa953ca",
+  "review": "Самопроверка §32. События Qt с изолированной файловой системой, отдельные прогоны Weston. Без проверки физических устройств.",
+  "criteria": [
+    {
+      "condition": "Сочетания Ctrl, Shift и Ctrl+Shift",
+      "expected": "Копия, перенос и символическая ссылка соответственно",
+      "observed": "События с модификаторами доставлены в Qt. Для копии исходник остался, для переноса исчез. У ссылки проверены тип, путь и байты.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DROP_COPY",
+        "gui:DROP_MOVE",
+        "gui:DROP_LINK"
+      ],
+      "route": "Окно Qt → вход в цель → подсказка → сброс → проверка файловой системы",
+      "check": "gui:DROP_COPY + gui:DROP_MOVE + gui:DROP_LINK"
+    }
+  ]
+}

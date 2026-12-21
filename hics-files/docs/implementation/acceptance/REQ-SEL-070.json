@@ -1,0 +1,136 @@
+{
+  "id": "REQ-SEL-070",
+  "schema": 2,
+  "sources": "3e075269268b0c34a7f009840a31cfe63e5165fc9dc01fffa7e6a040adf408bd",
+  "requirement": "97bb7c12a914864818a7a7d0aa57b4a2aa00ed702e3ba7027c4d6e3601a8468c",
+  "matrix": "d47328ede4994d6f350af58540094e0f45bdd54673fab3574cbe0a679a9e9d27",
+  "spec": "0ddba985f69e8b7d1d2f907e760f180238832d8f0440ab631f00299e8749370a",
+  "status": "PASS",
+  "mode": "development",
+  "base": "2f2cddc1836d4767b45910b7022a65b4d9e1e684",
+  "binary": "f53a421127054cfc0beebeca5edd028128357e662366d922dc1836a5c2ee787e",
+  "cli": "21c45f51aa44983527d100cc528af1819394c82d53e47dec40a5fb676d74fcfc",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fd702e3782813919cc741466390363eb930f2cc0c6049cd1a9fb6aa827c194e2"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "2b31fe5491600dda4bf51b26206c71061947943079a74fd65cf8c0fb452bbf90",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "54284ad090ee1efb5b77454ce272a83d350c646e1b8363afab08a0da9662a1f4",
+      "cacheKey": "58ef7d55762d3f30e8b4ebc838490216ddbf3cce783e9c240ebd14e3673c101e",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4e3eebba7e85e170cba1a35df779b2d31e9b720741c0723622e40c1155918cea",
+      "cacheKey": "ebdb537e61ff1bae42fc357797d22e45e0788cade55eee8ed505cd54e331b3e9",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c421ad725b99de77e1cb64800ef3de8d66cfec6d2d50f1da927b0941dddb7963",
+      "cacheKey": "a673134f293fbf8eb2835fe062601bdbfa1b85ae19b17c0f1cf15b39eee84850",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d68f9f658e4b2144fffd4ada9e511fb852970a08718ae65824c6ead69b2577ba",
+      "cacheKey": "cfbf19085c5c9a0bde47a1ef2d5925508c53478401a37937e24cc4d356b3c9cc",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "fe621069310c694e4a236b95f9e27b9810633c1598d5e4589031d114caff12d3",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c06710d0b8c7d0a85977618b4891bae4f37ff81a1f1646c838e86d930797df8",
+      "cacheKey": "a323e5ace963d80a7a5cce7ac7a4f51152a135fb0486c5bf0b1c09c9c3b50fe7",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cf120c6fa007fe9cbcd1a572da01be9b43594a0d0b124da27cac12f2b7c86ff2",
+      "cacheKey": "6e899030a6fc03c1ab3f80f34310910b194d7b389065f7d36dc087987cfe09f5",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "119e2e8807a9e975545a0fa6c722d2dadd09e184a8854bff46089ca0b7449658",
+      "cacheKey": "47fce93d0e77dc070e57972bb33f4227f3a513c043e4ff84f3e5a2acac74071b",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "83f05006edf7082a916d2c1b23f82ec3bb549141081583d391c7980d902188c4"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f1664c9bee0eb165ce686d17ed74a57b2e42956472c33a82715359b28f420e00"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7685c220b42bec28eadc5a6a36ffeff448b76041adc86625f743a76abc94392c"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2332b1d4b30ceefbb7cb101d4d5eb55c7832dd9245ff62fa38d44b59498d9056"
+    }
+  },
+  "frames": {
+    "DROP_COPY": {
+      "path": "DROP_COPY/frames/2539186-10.png",
+      "png": "223b9da2c625dfceda48187a1a68283e0093036e4027fd2773438d2380c340d8",
+      "observation": "В окне копирования видны 11 Б и один успех, длинный путь ограничен шириной поля."
+    },
+    "DROP_LINK": {
+      "path": "DROP_LINK/frames/2539359-9.png",
+      "png": "20b71409a7b887970d96ace3989f12c7cd9e8cbdb5e53238cdc4c79b9b393f4c",
+      "observation": "В диалоге Ссылка видны назначение и нулевой объём. Сводка использует общий текст копирования."
+    },
+    "DROP_MOVE": {
+      "path": "DROP_MOVE/frames/2539402-8.png",
+      "png": "2817dc90402e45fd0ed8ef05c5738ae12847243802613074c48328f1d4bff74e",
+      "observation": "Уведомление о перемещении не перекрывает drop.txt и рамку фокуса folder."
+    },
+    "DROP_PATH": {
+      "path": "DROP_PATH/frames/2539440-8.png",
+      "png": "8c7783b657f319d665f8f46afc3aefd5e26098d2dcae9127e7b25b209dc5bf7d",
+      "observation": "После переноса file2.txt осталось две строки, сообщение об отмене расположено над отчётом."
+    },
+    "DROP_READONLY": {
+      "path": "DROP_READONLY/frames/2539523-5.png",
+      "png": "860dd64d9a5945694f5470f380afc857ad71affe284963d079a9a89fa1dc4af7",
+      "observation": "Знак запрета и красная подпись Папка только для чтения отделены от нижней строки."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2539559-5.png",
+      "png": "b8f027571c0ee47bc09b74a372dfe4aabfca6c087ba88b0b43e24bcab0849ca2",
+      "observation": "В сетке выделен file2.txt, подпись размера значков справа не задевает карточки."
+    }
+  }
+}
