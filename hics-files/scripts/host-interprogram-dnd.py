@@ -73,16 +73,28 @@ try:
     sx = pbox['at'][0] + pbox['size'][0] + 40
     if sx + 320 > mon['x'] + mon['width']:
         sx = max(mon['x'] + 40, pbox['at'][0] - 360)
-    sy = max(mon['y'] + 40, min(pbox['at'][1] + 40, mon['y'] + mon['height'] - 200))
-    eval_lua(f'hl.dispatch(hl.dsp.window.move({{window="address:{saddr}", x={sx}, y={sy}, relative=false}}))')
-    time.sleep(.25)
-    cs = {c['address']: c for c in clients()}
-    p, s = cs[paddr], cs[saddr]
-    deadline = time.monotonic()+3
-    while not (out/'state.json').exists() and time.monotonic() < deadline: time.sleep(.05)
+    # Align the GTK drawing area with the actual Qt row before grabbing.
+    # libinput acceleration during DnD makes relative Y distance unreliable.
+    deadline = time.monotonic() + 3
+    while not (out/'state.json').exists() and time.monotonic() < deadline:
+        time.sleep(.05)
     state = json.loads((out/'state.json').read_text())
-    sx = int(s['at'][0] + s['size'][0]/2); sy = int(s['at'][1] + s['size'][1]*0.65)
-    px = int(p['at'][0] + state['rowX']); py = int(p['at'][1] + state['rowY'])
+    sy = int(pbox['at'][1] + state['rowY'] - 104)
+    eval_lua(f'hl.dispatch(hl.dsp.window.move({{window="address:{saddr}", x={sx}, y={sy}, relative=false}}))')
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        cs = {c['address']: c for c in clients()}
+        p, s = cs[paddr], cs[saddr]
+        state = json.loads((out/'state.json').read_text())
+        px = int(p['at'][0] + state['rowX'])
+        py = int(p['at'][1] + state['rowY'])
+        if s['at'] == [sx,sy] and 48 <= py-sy <= s['size'][1]-12:
+            break
+        time.sleep(.025)
+    else:
+        raise SystemExit('GTK surface did not align with target row')
+    sx = int(s['at'][0] + s['size'][0]/2)
+    sy = py
     (out/'coords.json').write_text(json.dumps(dict(source=s['at'], product=p['at'], row=[state['rowX'], state['rowY']], drag=[sx,sy,px,py]), indent=2))
     spec = importlib.util.spec_from_file_location('ptr', root/'scripts/host-uinput-pointer.py')
     ptrmod = importlib.util.module_from_spec(spec); spec.loader.exec_module(ptrmod)
@@ -100,13 +112,13 @@ try:
         while not (out/'drag-begin').exists() and time.monotonic() < deadline:
             time.sleep(.02)
         if not (out/'drag-begin').exists(): raise SystemExit('GTK drag did not begin')
-        dx, dy = px - (sx + 30), py - sy
-        steps = max(abs(dx), abs(dy), 1)
-        for i in range(steps):
-            pointer.move(1 if dx > 0 else -1 if dx < 0 else 0,
-                         1 if dy > 0 else -1 if dy < 0 else 0)
-            if dx: dx -= 1 if dx > 0 else -1
-            if dy: dy -= 1 if dy > 0 else -1
+        dx = px - (sx + 30)
+        for i in range(abs(dx)):
+            pointer.move(1 if dx > 0 else -1, 0)
+            if i % 8 == 0:
+                state = json.loads((out/'state.json').read_text())
+                if state.get('dropUri', '').endswith('/folder'):
+                    break
             time.sleep(.003)
         deadline = time.monotonic()+2
         while time.monotonic() < deadline:
