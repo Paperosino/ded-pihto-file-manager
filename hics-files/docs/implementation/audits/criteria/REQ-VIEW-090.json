@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "REQ-VIEW-090",
+  "spec": "| REQ-VIEW-090 | Группировка MUST быть независима от сортировки (`GroupSpec::By(field)` и `SameAsSort`). | MUST |",
+  "build": "4d4258b4a1148d6ea88e515e359e4365b4a019c8",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Независимый критерий и следование сортировке",
+      "expected": "Выбор расширения сохраняется при смене направления, режим 1 следует полю",
+      "observed": "Переключены отдельный критерий, режим по полю и отключение группировки, выполнен round trip состояния",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:row::grouping::tests::size_order_inside_types",
+        "rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS"
+      ],
+      "route": "Меню сортировки → Группировать по → Независимый критерий и следование сортировке",
+      "check": "rust:hics-fm-qt:row::grouping::tests::size_order_inside_types + rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field + gui:DISPLAY_LIGHT + gui:DISPLAY_DARK + gui:VIEWS"
+    }
+  ]
+}

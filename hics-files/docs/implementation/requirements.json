@@ -28636,18 +28636,42 @@
       "source": "docs/spec/12-views.md",
       "line": 279,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/row/grouping.rs",
+        "crates/hics-fm-qt/src/model/ordering.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FOLDER_GROUPS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-090.json",
+        "rust:hics-fm-qt:row::grouping::tests::size_order_inside_types",
+        "rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-VIEW-091",
       "source": "docs/spec/12-views.md",
       "line": 280,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/row/grouping.rs",
+        "crates/hics-fm-qt/src/model/ordering.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FOLDER_GROUPS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-091.json",
+        "rust:hics-fm-qt:row::grouping::tests::size_order_inside_types",
+        "rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-VIEW-092",
@@ -28704,9 +28728,21 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1032,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/row/grouping.rs",
+        "crates/hics-fm-qt/src/model/ordering.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FOLDER_GROUPS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-103.json",
+        "rust:hics-fm-qt:row::grouping::tests::size_order_inside_types",
+        "rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-VIEW-104",

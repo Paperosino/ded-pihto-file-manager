@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "REQ-VIEW-103",
+  "spec": "| REQ-VIEW-103 | Группировка задаётся отдельным критерием, независимым от сортировки; внутри группы действует вторичный ключ сортировки | MUST | Dolphin bug 416134 | сорт по размеру + группа по типу → внутри группы порядок по размеру |",
+  "build": "4d4258b4a1148d6ea88e515e359e4365b4a019c8",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Сортировка по размеру в группах по расширению",
+      "expected": "Регистр расширения не разбивает группы, направление меняет только внутренний порядок",
+      "observed": "Проверены смешанные PNG и TXT, сохранение выделенной строки при смене критерия",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:row::grouping::tests::size_order_inside_types",
+        "rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS"
+      ],
+      "route": "Меню сортировки → Группировать по → Сортировка по размеру в группах по расширению",
+      "check": "rust:hics-fm-qt:row::grouping::tests::size_order_inside_types + rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field + gui:DISPLAY_LIGHT + gui:DISPLAY_DARK + gui:VIEWS"
+    }
+  ]
+}
