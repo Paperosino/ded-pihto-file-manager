@@ -1403,12 +1403,12 @@ mod tests {
             save_setting(&path, Change::ThemeMode(mode)).map_err(|e| e.details)?;
             save_setting(&path, Change::CompactRows(true)).map_err(|e| e.details)?;
             let settings = load_policies(&path).map_err(|e| e.details)?;
-            assert!(settings.8);
-            assert_eq!(settings.9, mode);
+            assert!(settings.8, "compact rows lost after saving mode {mode}");
+            assert_eq!(settings.9, mode, "theme lost after writing compact rows");
         }
         for bad in ["theme_mode=-1", "theme_mode=3", "theme_mode=true", "compact_rows=1"] {
             std::fs::write(&path, format!("version=1\n[a11y]\n{bad}\n"))?;
-            assert!(load_policies(&path).is_err());
+            assert!(load_policies(&path).is_err(), "accepted invalid setting {bad}");
         }
         Ok(())
     }
