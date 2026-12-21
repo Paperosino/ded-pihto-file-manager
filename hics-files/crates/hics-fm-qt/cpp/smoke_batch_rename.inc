@@ -1352,7 +1352,9 @@ Item {
         }
         switch (p.stage) {
         case 0:
-            if (search->property("revision").toUInt()==0) return;
+            // Only a reopened profile has an enrolled index to reconcile before the first query.
+            if (qEnvironmentVariableIntValue("HICS_SEARCH_REOPEN") == 1 &&
+                search->property("revision").toUInt() == 0) return;
             if (!pointer(root->findChild<QQuickItem*>("globalSearchButton"), Qt::LeftButton)) { fail("search button"); return; }
             ++p.stage; return;
         case 1:

@@ -83,6 +83,7 @@ fn track_blob_sources() {
 fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=cpp/smoke_result.h");
     println!("cargo:rerun-if-changed=cpp/smoke_places.inc");
+    println!("cargo:rerun-if-changed=cpp/smoke_batch_rename.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_extensions.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_handlers.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_manager.inc");
