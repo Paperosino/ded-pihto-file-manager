@@ -84,6 +84,7 @@ impl qobject::FolderModel {
             let state = hics_fm_core::ViewState {
                 sort_field: self.rust().sort_field,
                 secondary_sort: self.rust().secondary_sort,
+                group_field: self.rust().group_field,
                 sort_descending: self.rust().sort_descending,
                 show_hidden: self.rust().show_hidden,
                 ..store.resolve(&key)

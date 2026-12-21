@@ -1578,6 +1578,34 @@
             <translation>Modified</translation>
         </message>
         <message>
+            <source>Group by</source>
+            <translation>Group by</translation>
+        </message>
+        <message>
+            <source>No grouping</source>
+            <translation>No grouping</translation>
+        </message>
+        <message>
+            <source>Same as sort</source>
+            <translation>Same as sort</translation>
+        </message>
+        <message>
+            <source>File extension</source>
+            <translation>File extension</translation>
+        </message>
+        <message>
+            <source>First letter</source>
+            <translation>First letter</translation>
+        </message>
+        <message>
+            <source>Size range</source>
+            <translation>Size range</translation>
+        </message>
+        <message>
+            <source>Modified day (UTC)</source>
+            <translation>Modified day (UTC)</translation>
+        </message>
+        <message>
             <source>Folders first</source>
             <translation>Folders first</translation>
         </message>

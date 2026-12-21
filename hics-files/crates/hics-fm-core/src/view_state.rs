@@ -44,6 +44,8 @@ pub struct ViewState {
     pub sort_field: i32,
     /// Signed one-based secondary field, negative for descending, zero for none.
     pub secondary_sort: i32,
+    /// Group criterion, independent of both sort keys. Zero disables grouping.
+    pub group_field: i32,
     /// Whether the sort is descending.
     pub sort_descending: bool,
     /// Whether hidden entries are shown.
@@ -92,6 +94,7 @@ impl Default for ViewState {
             // REQ-META-009. Explicit per-folder and global choices win.
             sort_field: 2,
             secondary_sort: 0,
+            group_field: 0,
             sort_descending: false,
             show_hidden: false,
             scroll: None,
@@ -168,6 +171,7 @@ impl ViewState {
         if overrides.contains(Overrides::SORT) {
             self.sort_field = folder.sort_field;
             self.secondary_sort = folder.secondary_sort;
+            self.group_field = folder.group_field;
             self.sort_descending = folder.sort_descending;
         }
         if overrides.contains(Overrides::HIDDEN) {
@@ -192,6 +196,7 @@ impl ViewState {
             bits = bits.union(Overrides::ZOOM);
         }
         if self.sort_field != global.sort_field
+            || self.group_field != global.group_field
             || self.secondary_sort != global.secondary_sort
             || self.sort_descending != global.sort_descending
         {
@@ -212,6 +217,7 @@ impl ViewState {
         self.mode != other.mode
             || self.zoom != other.zoom
             || self.sort_field != other.sort_field
+            || self.group_field != other.group_field
             || self.secondary_sort != other.secondary_sort
             || self.sort_descending != other.sort_descending
             || self.show_hidden != other.show_hidden

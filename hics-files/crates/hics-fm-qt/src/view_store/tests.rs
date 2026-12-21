@@ -78,6 +78,7 @@ fn sample() -> Vec<(String, ViewState)> {
                 zoom: 48,
                 sort_field: 2,
                 secondary_sort: -2,
+                group_field: 2,
                 sort_descending: true,
                 show_hidden: true,
                 scroll: Some((EntryId(11), -64)),

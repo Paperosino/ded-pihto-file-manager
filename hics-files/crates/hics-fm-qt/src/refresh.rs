@@ -168,6 +168,7 @@ impl qobject::FolderModel {
         let entry_serial = self.rust().entry_serial;
         let hidden = self.rust().show_hidden;
         let sort = EntrySort {
+            group: self.rust().group_field,
             secondary: crate::model::secondary_key(self.rust().secondary_sort),
             field: decode_sort_field(self.rust().sort_field).unwrap_or_default(),
             descending: self.rust().sort_descending,

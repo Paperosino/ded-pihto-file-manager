@@ -97,6 +97,7 @@ impl qobject::FolderModel {
         let descending = self.rust().sort_descending;
         let field = decode_sort_field(self.rust().sort_field).unwrap_or_default();
         let sort = EntrySort {
+            group: self.rust().group_field,
             secondary: secondary_key(self.rust().secondary_sort),
             field,
             descending,

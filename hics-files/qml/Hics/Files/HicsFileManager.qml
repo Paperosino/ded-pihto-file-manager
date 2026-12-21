@@ -972,7 +972,7 @@ ApplicationWindow {
         if (uri.length && !folder.busy) properties.showFor(uri, folder.rowName(activeFileView.currentIndex))
     }
     readonly property bool focusNavigationAllowed: !activeFileView.newFolderEditing && !window.anyModalOpen
-        && !selectionMenu.visible && !viewMenu.chainOpen && !sortMenu.visible && !openMenu.visible
+        && !selectionMenu.visible && !viewMenu.chainOpen && !sortMenu.chainOpen && !openMenu.visible
         && !activeFileView.contextMenuVisible && !activeFileView.typeAheadComposing && !address.inputMethodComposing
     function focusAddress() {
         address.forceActiveFocus(Qt.ShortcutFocusReason)
@@ -1748,6 +1748,29 @@ ApplicationWindow {
                         MenuItem { objectName: "sortAllocated"; text: qsTr("On disk"); checkable: true; checked: folder.sortField === 3; onTriggered: { activeFileView.forceActiveFocus(); folder.sortBy(3, folder.sortDescending) } }
                         MenuItem { text: qsTr("Modified"); checkable: true; checked: folder.sortField === 2; onTriggered: { activeFileView.forceActiveFocus(); folder.sortBy(2, folder.sortDescending) } }
                         MenuSeparator {}
+                        HicsMenu {
+                            title: qsTr("Group by")
+                            objectName: "groupByMenu"
+                            component GroupChoice: HicsMenuItem {
+                                required property int criterion
+                                objectName: "groupBy-" + criterion
+                                choice: true
+                                checkable: true
+                                checked: folder.groupField === criterion
+                                enabled: !folder.busy && !folder.sorting
+                                onTriggered: {
+                                    activeFileView.forceActiveFocus()
+                                    folder.groupBy(criterion)
+                                    checked = Qt.binding(() => folder.groupField === criterion)
+                                }
+                            }
+                            GroupChoice { criterion: 0; text: qsTr("No grouping") }
+                            GroupChoice { criterion: 1; text: qsTr("Same as sort") }
+                            GroupChoice { criterion: 2; text: qsTr("File extension") }
+                            GroupChoice { criterion: 3; text: qsTr("First letter") }
+                            GroupChoice { criterion: 4; text: qsTr("Size range") }
+                            GroupChoice { criterion: 5; text: qsTr("Modified day (UTC)") }
+                        }
                         MenuItem { objectName: "foldersFirstAction"; text: qsTr("Folders first"); checkable: true; checked: !folder.mixDirectories; onTriggered: { activeFileView.forceActiveFocus(); folder.setFoldersFirst(folder.mixDirectories) } }
                     }
                 }

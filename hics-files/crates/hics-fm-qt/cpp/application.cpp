@@ -5731,7 +5731,7 @@ void SmokeProbe::check() {
         default: break;
         }
     }
-    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SORT") == 1 && m_groupSortStage < 5) {
+    if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_SORT") == 1 && m_groupSortStage < 7) {
         if (model->property("sorting").toBool()) return;
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
         auto* view = root->findChild<QObject*>("folderView");
@@ -5746,6 +5746,21 @@ void SmokeProbe::check() {
             m_groupSortIndex = projection->index(1,0);
             m_groupSortStage = 1;
             QMetaObject::invokeMethod(action,"triggered");
+            return;
+        }
+        if (m_groupSortStage >= 5) {
+            const int expected = m_groupSortStage == 5 ? 2 : 0;
+            auto* item = root->findChild<QObject*>(QStringLiteral("groupBy-%1").arg(expected));
+            if (!item || !item->property("checked").toBool()
+                || model->property("groupField").toInt() != expected
+                || !m_groupSortIndex.isValid() || !m_groupSortIndex.data(selectedRole).toBool()
+                || m_groupSortIndex.row()!=1 || view->property("currentIndex").toInt()!=1) {
+                finishSmoke(98); return;
+            }
+            if (++m_groupSortStage == 6) {
+                auto* off = root->findChild<QObject*>("groupBy-0");
+                if (!off || !QMetaObject::invokeMethod(off,"triggered")) finishSmoke(99);
+            }
             return;
         }
         const bool mixed = m_groupSortStage < 3;
@@ -5772,6 +5787,11 @@ void SmokeProbe::check() {
             QMetaObject::invokeMethod(model,"sortBy",Q_ARG(int,0),Q_ARG(bool,true)); return;
         case 3: QMetaObject::invokeMethod(action,"triggered"); return;
         case 4: QMetaObject::invokeMethod(model,"sortBy",Q_ARG(int,0),Q_ARG(bool,false)); return;
+        case 5: {
+            auto* group = root->findChild<QObject*>("groupBy-2");
+            if (!group || !QMetaObject::invokeMethod(group,"triggered")) finishSmoke(99);
+            return;
+        }
         default: break;
         }
     }

@@ -212,6 +212,10 @@ fn parse_state(text: &str) -> io::Result<ViewState> {
     field!("sortField", state.sort_field);
     field!("sortDescending", state.sort_descending);
     field!("secondarySort", state.secondary_sort);
+    field!("groupField", state.group_field);
+    if !(0..=5).contains(&state.group_field) {
+        state.group_field = 0;
+    }
     if !(-4..=4).contains(&state.secondary_sort)
         || state.secondary_sort.abs() - 1 == state.sort_field
     {
@@ -259,7 +263,7 @@ fn state_value(state: &ViewState, bits: Option<u16>) -> io::Result<JsonObject> {
     // Only known, bounded typed values pass through Value.
     let mut value = serde_json::json!({
         "mode": mode_name(state.mode), "zoom": state.zoom,
-        "sortField": state.sort_field, "secondarySort": state.secondary_sort, "sortDescending": state.sort_descending,
+        "sortField": state.sort_field, "secondarySort": state.secondary_sort,"groupField": state.group_field, "sortDescending": state.sort_descending,
         "showHidden": state.show_hidden, "widths": state.column_widths,
         "scroll": state.scroll.map(|(id, offset)| (id.0, offset)), "used": state.used
     });

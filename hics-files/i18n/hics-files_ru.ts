@@ -1591,6 +1591,34 @@
             <translation>Изменён</translation>
         </message>
         <message>
+            <source>Group by</source>
+            <translation>Группировать по</translation>
+        </message>
+        <message>
+            <source>No grouping</source>
+            <translation>Без группировки</translation>
+        </message>
+        <message>
+            <source>Same as sort</source>
+            <translation>Как при сортировке</translation>
+        </message>
+        <message>
+            <source>File extension</source>
+            <translation>Расширение файла</translation>
+        </message>
+        <message>
+            <source>First letter</source>
+            <translation>Первая буква</translation>
+        </message>
+        <message>
+            <source>Size range</source>
+            <translation>Диапазон размеров</translation>
+        </message>
+        <message>
+            <source>Modified day (UTC)</source>
+            <translation>День изменения (UTC)</translation>
+        </message>
+        <message>
             <source>Folders first</source>
             <translation>Папки сначала</translation>
         </message>

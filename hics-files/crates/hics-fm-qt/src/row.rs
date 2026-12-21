@@ -6,7 +6,7 @@
 //! because the model source had grown past the size the engineering guidelines call a
 //! review defect.
 use hics_fm_backend_local::{LocalBackend, linux::observed_identity};
-use hics_fm_core::{EntryName, EntrySort, SortEntry, SortField, Uri};
+use hics_fm_core::{EntryName, SortEntry, SortField, Uri};
 use hics_fm_vfs::{DirEntry, EntryKind, Follow, OpContext, StatSync, VfsError, statx_batch};
 use std::sync::Arc;
 
@@ -310,6 +310,8 @@ pub fn byte_order() -> bool {
             .is_some_and(|v| v == "C" || v == "POSIX")
     })
 }
+mod grouping;
+pub(crate) use grouping::EntrySort;
 pub(crate) fn compare_entries(
     sort: EntrySort,
     left: &DirEntry,
@@ -325,7 +327,7 @@ pub(crate) fn compare_entries(
             id: entry.id,
         }
     }
-    sort.compare_with(key(left), key(right), compare_names)
+    sort.compare(key(left), key(right))
 }
 
 pub(crate) fn compare_names(a: &[u8], b: &[u8]) -> std::cmp::Ordering {

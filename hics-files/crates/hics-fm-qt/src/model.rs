@@ -108,6 +108,7 @@ pub(crate) mod qobject {
         #[qproperty(QString, type_ahead_match, cxx_name = "typeAheadMatch")]
         #[qproperty(QString, type_ahead_error, cxx_name = "typeAheadError")]
         #[qproperty(bool, sort_descending, cxx_name = "sortDescending")]
+        #[qproperty(i32, group_field, cxx_name = "groupField")]
         #[qproperty(i32, secondary_sort, cxx_name = "secondarySort")]
         #[qproperty(i32, sort_field, cxx_name = "sortField")]
         #[qproperty(bool, mix_directories, cxx_name = "mixDirectories")]
@@ -564,6 +565,9 @@ pub(crate) mod qobject {
         #[cxx_name = "addSortKey"]
         fn add_sort_key(self: Pin<&mut FolderModel>, field: i32);
         #[qinvokable]
+        #[cxx_name = "groupBy"]
+        fn group_by(self: Pin<&mut FolderModel>, group: i32);
+        #[qinvokable]
         #[cxx_name = "sortBy"]
         fn sort_by(self: Pin<&mut FolderModel>, field: i32, descending: bool);
         #[qinvokable]
@@ -660,9 +664,7 @@ pub(crate) mod qobject {
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use hics_fm_backend_local::LocalBackend;
-use hics_fm_core::{
-    DirGeneration, EntryId, EntryName, EntrySort, NavigationHistory, Selection, Uri,
-};
+use hics_fm_core::{DirGeneration, EntryId, EntryName, NavigationHistory, Selection, Uri};
 use hics_fm_vfs::{DirEntry, EntryKind, ListOptions, OpContext, StatSync, VfsBackend, VfsError};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -889,6 +891,7 @@ pub struct FolderModelRust {
     sort_descending: bool,
     sort_field: i32,
     secondary_sort: i32,
+    group_field: i32,
     mix_directories: bool,
     sort_cancellation: CancellationToken,
     show_hidden: bool,
@@ -1015,7 +1018,7 @@ pub(crate) mod escape_flags {
 }
 
 pub(crate) use crate::row::{
-    compare_entries, decode_sort_field, enrich_sort_metadata, make_row, sort_indices,
+    EntrySort, compare_entries, decode_sort_field, enrich_sort_metadata, make_row, sort_indices,
 };
 
 #[path = "model/collection.rs"]
