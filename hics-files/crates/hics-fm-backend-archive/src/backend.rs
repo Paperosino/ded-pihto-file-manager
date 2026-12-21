@@ -561,8 +561,11 @@ mod tests {
         let dir = DirectoryMetadataOptions::from_source(&stat, id, copy)?;
         stat.kind = EntryKind::Symlink;
         let link = SymlinkCopyOptions::from_source(&stat, id, copy)?;
-        assert!(backend.watcher().is_none());
-        assert!(backend.stat_siblings(&[], StatSync::Refresh, 1, context()).is_none());
+        assert!(backend.watcher().is_none(), "archive unexpectedly offers a watcher");
+        assert!(
+            backend.stat_siblings(&[], StatSync::Refresh, 1, context()).is_none(),
+            "archive unexpectedly offers grouped stat"
+        );
         for path in [b"/missing".as_slice(), b"/raw-\xff", b"/"] {
             let a = Uri::from_absolute_bytes(path)?;
             let b = Uri::from_absolute_bytes(b"/other")?;

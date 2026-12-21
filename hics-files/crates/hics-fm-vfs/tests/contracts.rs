@@ -350,12 +350,18 @@ async fn c50_rmdir_checked_refuses_unsupported_and_cancelled_requests() -> Test 
 async fn c51_default_capabilities_do_not_promise_rename() -> Test {
     use hics_fm_vfs::{Capability, RenameFlags};
     let fs = FakeVfs::new(42, || 7, 5);
-    assert!(!fs.capabilities().contains(&Capability::RenameNoReplace));
+    assert!(
+        !fs.capabilities().contains(&Capability::RenameNoReplace),
+        "default implementation advertises rename"
+    );
     let a = Uri::from_absolute_bytes(b"/absent")?;
     let b = Uri::from_absolute_bytes(b"/target")?;
-    assert!(matches!(
-        fs.rename(&a, &b, RenameFlags::NoReplace, cx()).await,
-        Err(VfsError::Unsupported { .. })
-    ));
+    assert!(
+        matches!(
+            fs.rename(&a, &b, RenameFlags::NoReplace, cx()).await,
+            Err(VfsError::Unsupported { .. })
+        ),
+        "unavailable rename accessed the filesystem"
+    );
     Ok(())
 }

@@ -78,7 +78,10 @@ mod tests {
         symlink("../secret", base.join("escape"))?;
         fs::write(base.join("file"), b"original")?;
         let uri = Uri::from_absolute_bytes(base.as_os_str().as_bytes())?;
-        assert!(matches!(open(b".", &uri), Err(VfsError::InvalidInput(_))));
+        assert!(
+            matches!(open(b".", &uri), Err(VfsError::InvalidInput(_))),
+            "relative parent resolved against cwd"
+        );
         let dir = open(uri.local_bytes(), &uri)?;
         for name in [c"escape", c"../secret", c"/etc/passwd"] {
             assert_eq!(
@@ -118,9 +121,12 @@ mod tests {
     #[test]
     fn uri_boundary_rejects_implicit_paths() -> Result<(), Box<dyn std::error::Error>> {
         for input in ["relative", "../file", "/tmp/file", "file:relative", "file://host/path"] {
-            assert!(Uri::parse(input).is_err());
+            assert!(Uri::parse(input).is_err(), "accepted implicit path {input}");
         }
-        assert!(Uri::from_absolute_bytes(b"relative").is_err());
+        assert!(
+            Uri::from_absolute_bytes(b"relative").is_err(),
+            "relative bytes accepted as absolute"
+        );
         let uri = Uri::from_absolute_bytes(b"/dir/a#%\xff")?;
         assert_eq!(Uri::parse(uri.as_str())?, uri);
         let (parent, leaf) = split(&uri)?;
@@ -151,22 +157,28 @@ fn local_capabilities_exclude_replace() {
     use hics_fm_vfs::{Capability as C, VfsBackend};
     let caps = crate::LocalBackend.capabilities();
     for op in [C::RenameNoReplace, C::CopyXattrs, C::SparseCopy] {
-        assert!(caps.contains(&op));
+        assert!(caps.contains(&op), "local backend missing {op:?}");
     }
-    assert!(!caps.contains(&C::AtomicReplace));
+    assert!(!caps.contains(&C::AtomicReplace), "local backend incorrectly advertises replacement");
 }
 
 #[tokio::test]
 async fn local_refuses_archive_stream_before_lookup() -> Result<(), Box<dyn std::error::Error>> {
     use hics_fm_vfs::{Capability, OpContext, VfsBackend};
-    assert!(!crate::LocalBackend.capabilities().contains(&Capability::Stream));
+    assert!(
+        !crate::LocalBackend.capabilities().contains(&Capability::Stream),
+        "local backend unexpectedly advertises archive streaming"
+    );
     for path in [b"/missing".as_slice(), b"/raw-\xff", b"/"] {
         let uri = Uri::from_absolute_bytes(path)?;
         let cx = OpContext::new(hics_fm_core::DirGeneration(1));
-        assert!(matches!(
-            crate::LocalBackend.open_stream_source(&uri, cx).await,
-            Err(VfsError::Unsupported { .. })
-        ));
+        assert!(
+            matches!(
+                crate::LocalBackend.open_stream_source(&uri, cx).await,
+                Err(VfsError::Unsupported { .. })
+            ),
+            "unavailable stream looked up {uri:?}"
+        );
     }
     Ok(())
 }
