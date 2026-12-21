@@ -297,8 +297,8 @@ Rectangle {
                     z: 4
                     host: sidebar.Window.window
                     ownerView: host?.activeFileView || null
-                    folderUri: destination.model.uri
-                    enabled: destination.model.available && folderUri.startsWith("file:///") && !sidebar.draggedId.length
+                    folderUri: folder ? folder.canonicalLocation(destination.model.uri) : ""
+                    enabled: destination.model.available && folderUri.length > 0 && !sidebar.draggedId.length
                 }
                 Item {
                     id: dragPoint
