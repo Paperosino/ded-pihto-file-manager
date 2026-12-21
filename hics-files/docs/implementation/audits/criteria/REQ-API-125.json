@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "REQ-API-125",
+  "spec": "| REQ-API-125 | CLI-компаньон `hics-fm` для операций, выбора и открытия в запущенном инстансе | MUST | G-13, `lf -remote` | `hics-fm --op copy a b`, `hics-fm --open /etc` |",
+  "build": "c51da66065a9fd1562b8da2f24d0fd26cbc23d95",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Команды файловых операций",
+      "expected": "Выполнены копирование, перемещение и переименование",
+      "observed": "Сверены байты и inode, dry-run, частичный результат и корзина",
+      "verdict": "PASS",
+      "probes": [
+        "script:cli-history",
+        "gui:FILE_MANAGER"
+      ],
+      "route": "hics-fm → CLI → OperationEngine или org.hics.Files → окно",
+      "check": "script:cli-history + gui:FILE_MANAGER"
+    },
+    {
+      "condition": "Открытие папки и выделение в работающем окне",
+      "expected": "Передать ShowFolders и ShowItems владельцу приложения",
+      "observed": "Проверены смена каталога, два выделенных файла, сохранение числа вкладок и отказ при отсутствии владельца",
+      "verdict": "PASS",
+      "probes": [
+        "gui:FILE_MANAGER",
+        "rust:hics-fm-cli:desktop_rejects_bad_requests_and_missing_bus"
+      ],
+      "route": "hics-fm → CLI → OperationEngine или org.hics.Files → окно",
+      "check": "gui:FILE_MANAGER + rust:hics-fm-cli:desktop_rejects_bad_requests_and_missing_bus"
+    },
+    {
+      "condition": "Ограничения аргументов",
+      "expected": "Ошибки при неверном URI, превышении количества и недоступной шине",
+      "observed": "Проверены относительный путь, нелокальный адрес, лимиты 5/50 и коды 2/3",
+      "verdict": "PASS",
+      "probes": [
+        "gui:FILE_MANAGER",
+        "rust:hics-fm-cli:desktop_rejects_bad_requests_and_missing_bus"
+      ],
+      "route": "hics-fm → CLI → OperationEngine или org.hics.Files → окно",
+      "check": "gui:FILE_MANAGER + rust:hics-fm-cli:desktop_rejects_bad_requests_and_missing_bus"
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "id": "REQ-OBS-291",
+  "schema": 2,
+  "sources": "b83ad7f7d566d9e82de337314ff45a3a71d4486c172ad8c286253eddebef072e",
+  "requirement": "4cb5add9c302a19121c96cab3a69e24be341333ca5f1af207767e2318017485a",
+  "matrix": "ebf461840861d0faf4e7d0207eab20ed36fee2cf1ec78c848b5317328ec6ffa5",
+  "spec": "92b7d55d13be2b075959e47acf1d2804b1b1d07ad204ab38d9918d194920d448",
+  "status": "PASS",
+  "mode": "development",
+  "base": "9c30a1bb17b5ef30066a4a81e7d1deeebd7b65a3",
+  "binary": "d3bc83595b9c71b760f645b02920b999427bf6e0b9322ff757fefb1901e51f81",
+  "cli": "7127dd0123c0479fe1c8351b5dd854537db443a0afe37f6bfa14a0519496d25b",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bb3cf06c0f8f482c309bc7cdf2925c48cf6c82edca8d8bb3bdef42065af24529"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "46ac6f19c64fbd1e0efb3a1e0fce37b8d4ee1b064a20a3fddf3f709a9915c36e",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a83ddd4e44ce267d0b91764c46545d8e37c2918e83bd4f1b1f5d360ea822e205",
+      "cacheKey": "d1f8e08161b686c039e38fb1506e81f44c1dc0e875133936f0a77d68ddefb7de",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fe49e8b4e27bc393a7be5055128c8b3c017850ef097bf8450e2c64db2da9dcde",
+      "cacheKey": "0a21262fe8f416aeda0a82c7457fd84800e9ee35d6f269dc69ce2eb6eb309d53",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2a0df22f95281c4ac14a699d0615bf1158f70abe84893617879d195efc2346e0",
+      "cacheKey": "f96a5cb81dbef277312ba397002a9053e015be4556abe62b071ce99aa03b9b68",
+      "reused": false
+    },
+    "rust:hics-fm-cli:export_is_read_only_even_with_incomplete_tail": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "da42bc25ec15366e507e1b0ce50c107e882836d228c4c4a99a829fb40dcd6835",
+      "cacheKey": "981d94fe5cd5dc4689877df900bd803109f0ebb6227deb2f80432f080eaaf1b6",
+      "reused": false
+    },
+    "rust:hics-fm-ops:actual_mutations_have_durable_begin_steps_commit_and_conflict_abort": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7749c218905b063d1f6322d3f5e2596b2d2a87f8d417622aecf76f62dafdf9e4",
+      "cacheKey": "751ae1ecbfb3b31a8b92b1607c5a2ecd26bc4876db2975a974161822b24ec4bb",
+      "reused": false
+    },
+    "script:cli-history": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "017ba3dc8b1b4c89f5d81ce0cbd683e1bcf61437b56a67e1c9e9a285753af5be"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "fb2b035ffc02afec3982078fff00c0c8af6b450ab2a4e6e5f72beb465fcc36dd",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "7de11ac6885d7e63da3902813b338489e66fc7c386cf7b305b116e88591e8342",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "692efcc66c9f5fea087a8c89fa766a17f131fd7333f60781dc2481d21a586e45",
+      "cacheKey": "a3748fc6dc5914f07230cc932cfc2a72a4052b421cabeacbf5700720669a5af9",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "217b7c12108bc1ffbebb279c9de7b2ebf5263c761b266aa56d70aca171b8a7e5",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cb6b6c3929d03009c06fab180579cf2b0a9f150bf4da970bbe9c9f372bbc931c",
+      "cacheKey": "d18735c193f133d68d9217c6d80e3a675b8aa019510f118b7ac135bfde63a88d",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ea29d033fa4d7874654cc431388d7a2f25dd95902a918a99c5ccca98c2cbb670"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e7f7009fd3911e0cd5693e35f57d3e6fbcfc25f4b99b4001c327dcf1b59040d0"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "570c79b09d73a36fb199762c8a316ebb792862fb50817c979d79091c3b9cf098"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e71421ef6e07e27cacfcf45068b82d508e5762cd6c2b94093661f9bdd15b5549"
+    }
+  },
+  "frames": {
+    "RECOVERY": {
+      "path": "RECOVERY/frames/850525-26.png",
+      "png": "7d229e8c0d511cab5e91b5648cd91fb5b1b1423124a12ca75369be1c8b94695b",
+      "observation": "Под полем must-not-exist видна красная надпись о необходимости восстановления журнала. Поле не перекрывает кнопки, список расположен ниже."
+    }
+  }
+}

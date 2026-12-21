@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "REQ-OBS-291",
+  "spec": "| REQ-OBS-291 | Каждая операция имеет `op_id`; журнал доступен пользователю и машиночитаемо экспортируется | MUST | B12 | `hics-fm --journal --json` |",
+  "build": "c51da66065a9fd1562b8da2f24d0fd26cbc23d95",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Постоянные идентификаторы операций",
+      "expected": "Квитанции и журнал совпадают по op_id",
+      "observed": "После копирования, rename, move и trash сверены ULID, фазы и количество записей по исходному JSONL",
+      "verdict": "PASS",
+      "probes": [
+        "script:cli-history",
+        "rust:hics-fm-ops:actual_mutations_have_durable_begin_steps_commit_and_conflict_abort"
+      ],
+      "route": "hics-fm --journal --json → inspect_history → Journal::open_snapshot",
+      "check": "script:cli-history + rust:hics-fm-ops:actual_mutations_have_durable_begin_steps_commit_and_conflict_abort"
+    },
+    {
+      "condition": "Машиночитаемая история",
+      "expected": "Видны завершённые и ожидающие операции без изменения записей",
+      "observed": "Проверены вывод JSON, pending, занятая блокировка, отсутствие файла, целая повреждённая строка и сохранение хвоста",
+      "verdict": "PASS",
+      "probes": [
+        "script:cli-history",
+        "rust:hics-fm-cli:export_is_read_only_even_with_incomplete_tail",
+        "gui:RECOVERY"
+      ],
+      "route": "hics-fm --journal --json → inspect_history → Journal::open_snapshot",
+      "check": "script:cli-history + rust:hics-fm-cli:export_is_read_only_even_with_incomplete_tail + gui:RECOVERY"
+    }
+  ]
+}

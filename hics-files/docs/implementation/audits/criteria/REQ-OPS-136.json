@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "REQ-OPS-136",
+  "spec": "| REQ-OPS-136 | Undo для rename/move/create/trash, журнал переживает перезапуск | MUST | KIO undo | перезапуск → undo последнего move |",
+  "build": "c51da66065a9fd1562b8da2f24d0fd26cbc23d95",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Перезапуск после перемещения и корзины",
+      "expected": "Проверить идентичность перед отменой",
+      "observed": "Проверки повторного открытия, конфликта и замены родителя",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-ops:move_inverse_is_guarded_across_restart_conflict_and_parent_swap",
+        "rust:hics-fm-ops:trash_undo_verifies_both_names_across_restart",
+        "gui:MOVE"
+      ],
+      "route": "OperationEngine → журнал → обратная операция",
+      "check": "rust:hics-fm-ops:move_inverse_is_guarded_across_restart_conflict_and_parent_swap + rust:hics-fm-ops:trash_undo_verifies_both_names_across_restart + gui:MOVE"
+    },
+    {
+      "condition": "Групповое переименование",
+      "expected": "Единая обратная операция",
+      "observed": "Цикл из трёх переименований с исходными байтами имён",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-ops:real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo",
+        "gui:MOVE"
+      ],
+      "route": "OperationEngine → журнал → обратная операция",
+      "check": "rust:hics-fm-ops:real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo + gui:MOVE"
+    },
+    {
+      "condition": "Не подтверждена единая отмена создания нового файла и папки после перезапуска.",
+      "verdict": "NOT RUN",
+      "reason": "Не подтверждена единая отмена создания нового файла и папки после перезапуска."
+    }
+  ]
+}

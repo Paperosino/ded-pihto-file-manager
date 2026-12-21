@@ -1140,9 +1140,21 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 240,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-cli/src/lib.rs",
+        "crates/hics-fm-cli/src/commands.rs",
+        "crates/hics-fm-cli/src/companion.rs",
+        "crates/hics-fm-cli/src/desktop.rs",
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "docs/implementation/JOURNAL.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-041.json",
+        "gui:FILE_MANAGER"
+      ],
+      "remaining": "Адреса других схем не передаются в соответствующие бэкенды."
     },
     {
       "id": "REQ-API-042",
@@ -1541,9 +1553,21 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1128,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-cli/src/lib.rs",
+        "crates/hics-fm-cli/src/commands.rs",
+        "crates/hics-fm-cli/src/companion.rs",
+        "crates/hics-fm-cli/src/desktop.rs",
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "docs/implementation/JOURNAL.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-125.json",
+        "script:cli-history",
+        "gui:FILE_MANAGER",
+        "rust:hics-fm-cli:desktop_rejects_bad_requests_and_missing_bus"
+      ]
     },
     {
       "id": "REQ-API-126",
@@ -14265,18 +14289,40 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 1003,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-cli/src/lib.rs",
+        "crates/hics-fm-cli/src/commands.rs",
+        "crates/hics-fm-cli/src/companion.rs",
+        "crates/hics-fm-ops/src/recovery.rs",
+        "docs/implementation/JOURNAL.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-OBS-291.json",
+        "script:cli-history",
+        "rust:hics-fm-ops:actual_mutations_have_durable_begin_steps_commit_and_conflict_abort",
+        "rust:hics-fm-cli:export_is_read_only_even_with_incomplete_tail",
+        "gui:RECOVERY"
+      ]
     },
     {
       "id": "REQ-OBS-292",
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 1004,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-cli/src/lib.rs",
+        "crates/hics-fm-cli/src/commands.rs",
+        "crates/hics-fm-cli/src/companion.rs",
+        "crates/hics-fm-vfs/src/lib.rs",
+        "docs/implementation/JOURNAL.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-OBS-292.json",
+        "script:cli-history"
+      ],
+      "remaining": "Полная матрица локализованных причин и подсказок для всех ошибок VFS ещё не подтверждена."
     },
     {
       "id": "REQ-OPS-001",
@@ -15397,9 +15443,20 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1070,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-ops/src/engine.rs",
+        "crates/hics-fm-ops/src/journal.rs",
+        "docs/implementation/JOURNAL.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-OPS-136.json",
+        "rust:hics-fm-ops:move_inverse_is_guarded_across_restart_conflict_and_parent_swap",
+        "rust:hics-fm-ops:trash_undo_verifies_both_names_across_restart",
+        "gui:MOVE",
+        "rust:hics-fm-ops:real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo"
+      ],
+      "remaining": "Не подтверждена единая отмена создания нового файла и папки после перезапуска."
     },
     {
       "id": "REQ-OPS-137",
@@ -28471,9 +28528,19 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1090,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-cli/src/lib.rs",
+        "crates/hics-fm-cli/src/commands.rs",
+        "crates/hics-fm-cli/src/companion.rs",
+        "crates/hics-fm-vfs/src/lib.rs",
+        "docs/implementation/JOURNAL.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-103.json",
+        "script:cli-history"
+      ],
+      "remaining": "Полная матрица локализованных причин и подсказок для всех ошибок VFS ещё не подтверждена."
     },
     {
       "id": "REQ-VFS-104",
