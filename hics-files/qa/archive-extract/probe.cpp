@@ -44,6 +44,22 @@ static void run() {
         if (m->property("selectedCount").toInt() && click("selectionButton"))
           ++stage;
       } else if (stage == 2) {
+        if (mode == "temporary") {
+          auto *action = findItem(w->contentItem(), "extractTemporaryAction");
+          if (!action || !m->property("fuseUnavailable").toBool())
+            return;
+          for (auto *parent = action; parent; parent = parent->parentItem())
+            if (parent->opacity() < 0.999)
+              return;
+          if (QFile::exists("/dev/fuse") ||
+              !action->property("text").toString().contains("без FUSE"))
+            std::exit(41);
+          if (!w->grabWindow().save(qEnvironmentVariable("D") + "/menu.png"))
+            std::exit(42);
+          if (click("extractTemporaryAction"))
+            ++stage;
+          return;
+        }
         if (click("extractHereAction"))
           ++stage;
       } else {
@@ -60,6 +76,22 @@ static void run() {
                                     ".png"))
             std::exit(30);
         };
+        if (mode == "temporary") {
+          if (stage == 3 && label == "Распаковка завершена.") {
+            if (findItem(w->contentItem(), "extractTemporaryAction"))
+              return;
+            save("ready");
+            if (click("openTemporaryExtraction"))
+              ++stage;
+          } else if (stage == 4 && m->property("location").toString().startsWith("/var/tmp/hics-extract-")) {
+            if (m->property("totalCount").toInt() != 2)
+              std::exit(43);
+            save("opened");
+            ++stage;
+            QCoreApplication::quit();
+          }
+          return;
+        }
         if (mode == "navigation") {
           if (stage == 3 && (findItem(w->contentItem(), "extractHereAction") ||
                              label.split(" ").value(1).toInt() < 150))

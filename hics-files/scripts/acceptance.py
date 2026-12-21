@@ -100,6 +100,12 @@ def audit_script(stage,text):
     elif stage=="script:cab":
         exact_lines(text,["PASS graphical archive cab","PASS isolated CAB list read extract",
                           "PASS native priority and truncated CAB"])
+    elif stage=="script:index-frames":
+        values=re.findall(r"^frames=(\d+) visited=(\d+) p99_ns=(\d+) max_ns=(\d+)$",text,re.M)
+        require(len(values)==1,"missing index frame sample")
+        frames,visited,p99,maximum=map(int,values[0])
+        require(frames>=100 and visited>=10000 and 0<p99<=16700000 and p99<=maximum,
+                "indexing frame budget exceeded")
     elif stage=="script:index-scope":
         require("PASS incremental checkpoint intervals" in text and
                 "PASS: UPower pause, explicit selection, disable, purge, resume and shutdown" in text,
@@ -115,6 +121,8 @@ def audit_script(stage,text):
         exact_lines(text,["PASS ZIP structure encodings and limits",
                           "PASS encrypted ZIP solid 7z RAR and TAR",
                           "PASS ISO SquashFS AppImage and deb"])
+    elif stage=="script:archive-temporary":
+        exact_lines(text,["PASS no FUSE temporary extraction and navigation"])
     elif stage=="script:archive-extract":
         exact_lines(text,["PASS graphical extraction "+mode for mode in ("damaged","cancel","navigation")])
     elif stage=="script:archive-create":
@@ -592,10 +600,12 @@ def commands(out,binary,cases,selected,base):
         "script:archive-formats":["bash","qa/archive-formats/run.sh",binary,out/"archive-formats"],
         "script:archive-feature":["bash","qa/archive-formats/feature.sh",binary,out/"archive-feature"],
         "script:cab":PY+["qa/archive-formats/cab.py",binary,out/"cab"],
+        "script:index-frames":["bash","qa/index-frames/run.sh",binary,out/"index-frames"],
         "script:index-scope":["bash","scripts/check-index-scope.sh"],
         "script:archive-large":PY+["qa/archive-formats/large.py",binary.with_name("hics-fm-cli")],
         "script:archive-decode":PY+["scripts/test-compressed-tar.py",binary.with_name("hics-fm-cli")],
         "script:archive-fixtures":[sys.executable,"-B","crates/hics-fm-testkit/fixtures/archive/corpus.py"],
+        "script:archive-temporary":["bash","qa/archive-extract/temporary.sh",binary,out/"temporary"],
         "script:archive-extract":["bash","qa/archive-extract/run.sh",str(binary),str(out/"archive-extract")],
         "script:archive-create":["bash","qa/archive-create/run.sh",str(binary),str(out/"archive-create")],
         "script:archive-interrupt":PY+["qa/archive-undo/interrupt.py",binary.with_name("hics-fm-cli")],

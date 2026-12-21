@@ -6760,6 +6760,18 @@ Details: %2</source>
     <context>
         <name>ExtractionPanel</name>
         <message>
+            <source>Extract to temporary folder (no FUSE)</source>
+            <translation>Распаковать во временную папку (без FUSE)</translation>
+        </message>
+        <message>
+            <source>Extract to temporary folder</source>
+            <translation>Распаковать во временную папку</translation>
+        </message>
+        <message>
+            <source>Open temporary folder</source>
+            <translation>Открыть временную папку</translation>
+        </message>
+        <message>
             <source>Check the operation journal before retrying extraction.</source>
             <translation>Перед повторной распаковкой проверьте журнал операций.</translation>
         </message>

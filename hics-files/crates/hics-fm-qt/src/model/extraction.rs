@@ -16,7 +16,25 @@ struct Report {
 }
 
 impl qobject::FolderModel {
-    pub fn start_extraction(mut self: Pin<&mut Self>, snapshot: &QString) -> bool {
+    pub fn check_fuse(self: Pin<&mut Self>) {
+        let Some(runtime) = crate::runtime_handle() else { return };
+        let qt = self.qt_thread();
+        runtime.spawn_blocking(move || {
+            use std::os::unix::fs::{FileTypeExt, OpenOptionsExt};
+            let available = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW)
+                .open("/dev/fuse")
+                .and_then(|f| f.metadata())
+                .is_ok_and(|m| m.file_type().is_char_device());
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                model.as_mut().set_fuse_unavailable(!available);
+            });
+        });
+    }
+    pub fn start_extraction(mut self: Pin<&mut Self>, snapshot: &QString, temporary: bool) -> bool {
         if self.rust().archive_job.is_some() {
             return false;
         }
@@ -28,7 +46,7 @@ impl qobject::FolderModel {
         let source = item.uri.clone();
         let Some(stem) = path.file_stem() else { return false };
         let destination = path.with_file_name(stem);
-        if destination == path {
+        if !temporary && destination == path {
             return false;
         }
         let Ok(target) = Uri::from_absolute_bytes(std::os::unix::ffi::OsStrExt::as_bytes(
@@ -42,14 +60,24 @@ impl qobject::FolderModel {
         let job = async move {
             let report = Arc::new(std::sync::Mutex::new(Report::default()));
             let token = ctx.cancellation.clone();
+            let mut temporary_uri = None;
             let work = async {
                 let child = ctx.child();
-                let (plan, damaged) = tokio::task::spawn_blocking(move || -> ResultBox<_> {
-                    let archive = Archive::selected_container(&source, &id, &child)?;
-                    let damaged = archive.truncated();
-                    Ok((archive.plan(ExtractionOptions::default(), &child)?, damaged))
-                })
-                .await??;
+                let (plan, damaged, target) =
+                    tokio::task::spawn_blocking(move || -> ResultBox<_> {
+                        let archive = Archive::selected_container(&source, &id, &child)?;
+                        let damaged = archive.truncated();
+                        let target = if temporary {
+                            hics_fm_ops::OperationEngine::temporary_extraction_target()?
+                        } else {
+                            target
+                        };
+                        Ok((archive.plan(ExtractionOptions::default(), &child)?, damaged, target))
+                    })
+                    .await??;
+                if temporary {
+                    temporary_uri = Some(target.to_string());
+                }
                 let total = plan.count();
                 {
                     let mut r = report.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -117,7 +145,7 @@ impl qobject::FolderModel {
                 Err(_) if token.is_cancelled() => "cancelled",
                 Err(_) => "failed",
             };
-            let update=json!({"phase":phase,"total":r.total,"processed":r.processed,"failed":r.failed,"damaged":r.damaged,"details":r.details,"op":if matches!(phase,"complete"|"uncertain"){None}else{r.stage.as_ref()}}).to_string();
+            let update=json!({"phase":phase,"temporary":temporary_uri.filter(|_|phase=="complete"),"total":r.total,"processed":r.processed,"failed":r.failed,"damaged":r.damaged,"details":r.details,"op":if matches!(phase,"complete"|"uncertain"){None}else{r.stage.as_ref()}}).to_string();
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 model.as_mut().rust_mut().archive_job = None;

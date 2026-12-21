@@ -1559,6 +1559,13 @@ ApplicationWindow {
                             enabled: extraction.available && !tarDialog.running && !window.folder.busy && !window.folder.volumeReadOnly && window.activeFileView.selectionCount === 1
                             onTriggered: registry.dispatch("extractHere")
                         }
+                        HicsMenuItem {
+                            objectName: "extractTemporaryAction"
+                            text: extraction.temporaryTitle
+                            symbol: "folder_zip"
+                            enabled: extraction.available && !tarDialog.running && !window.folder.busy && window.activeFileView.selectionCount === 1
+                            onTriggered: registry.dispatch("extractTemporary")
+                        }
                         MenuItem { text: qsTr("Deselect"); enabled: activeFileView.retainedSelectionCount > 0; onTriggered: registry.dispatch("clear") }
                     }
                 }
@@ -2668,7 +2675,11 @@ ApplicationWindow {
                 }
             }
         }
-        ExtractionPanel { id: extraction; owner: primaryFolder }
+        ExtractionPanel {
+            id: extraction
+            owner: primaryFolder
+            onNavigate: uri => window.activeFileView.navigateTo(uri)
+        }
         ToolbarButton {
             objectName: "copyRestore"
             Layout.fillWidth: true
@@ -3248,6 +3259,7 @@ ApplicationWindow {
             action("openWith", qsTr("Open with…"), "open_in_new", ["Ctrl+Shift+O"], needsSelection, () => activeFileView.contextOpenRequested(activeFileView.currentIndex, true)),
             action("openOtherPane", qsTr("Open in other pane"), "view_column", ["Ctrl+Alt+Enter"], needsSelection, () => window.openInOtherPane()),
             action("createTar", qsTr("Create TAR archive…"), "folder_zip", [], tarDialog.running || extraction.running ? unavailable : needsSelection, () => Qt.callLater(() => tarDialog.prepare())),
+            action("extractTemporary", extraction.temporaryTitle, "folder_zip", [], tarDialog.running || !extraction.available ? unavailable : activeFileView.selectionCount !== 1 ? selection : needsSelection, () => extraction.start(window.activeFileView.selectionSourcesJson(), true)),
             action("extractHere", qsTr("Extract beside archive"), "folder_zip", ["Ctrl+Shift+E"], tarDialog.running || !extraction.available ? unavailable : activeFileView.selectionCount !== 1 ? selection : needsSelection, () => extraction.start(window.activeFileView.selectionSourcesJson())),
             action("openNewWindow", qsTr("Open in new window"), "open_in_new", ["Ctrl+Shift+Enter"], needsSelection, () => window.openInNewWindow()),
             action("openNewTab", qsTr("Open in new tab"), "add", ["Ctrl+Enter"], needsSelection, () => window.openSelectedInNewTab()),

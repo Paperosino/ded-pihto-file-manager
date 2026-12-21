@@ -6760,6 +6760,18 @@ Details: %2</source>
     <context>
         <name>ExtractionPanel</name>
         <message>
+            <source>Extract to temporary folder (no FUSE)</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţ ţó ţémṕóŕáŕý ƒóĺđéŕ (ńó ƑÚŠÉ)············</translation>
+        </message>
+        <message>
+            <source>Extract to temporary folder</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţ ţó ţémṕóŕáŕý ƒóĺđéŕ·········</translation>
+        </message>
+        <message>
+            <source>Open temporary folder</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń ţémṕóŕáŕý ƒóĺđéŕ·······</translation>
+        </message>
+        <message>
             <source>Check the operation journal before retrying extraction.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé óṕéŕáţíóń ĵóúŕńáĺ ƀéƒóŕé ŕéţŕýíńĝ éẋţŕáĉţíóń.···················</translation>
         </message>

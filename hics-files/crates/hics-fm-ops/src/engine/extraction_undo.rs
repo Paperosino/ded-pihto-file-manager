@@ -53,6 +53,26 @@ fn lookup(journal: &Journal, op: OpId) -> Option<Stage> {
 }
 
 impl OperationEngine {
+    /// Pick an unpublished destination. stage_extraction creates the 0700 directory,
+    /// pins its parent and publishes without overwriting an existing name.
+    pub fn temporary_extraction_target() -> StageResult<Uri> {
+        use std::os::unix::fs::MetadataExt;
+        let base = "/var/tmp";
+        let info = std::fs::symlink_metadata(base)?;
+        if !info.is_dir()
+            || (info.uid() != 0 && info.uid() != rustix::process::geteuid().as_raw())
+            || info.mode() & 0o1000 == 0
+            || rustix::fs::statfs(base)?.f_type == libc::TMPFS_MAGIC
+        {
+            return Err("unavailable private extraction storage".into());
+        }
+        let mut bytes = [0; 16];
+        getrandom::fill(&mut bytes).map_err(|_| "random source unavailable")?;
+        Ok(Uri::from_absolute_bytes(
+            format!("{base}/hics-extract-{:032x}", u128::from_le_bytes(bytes)).as_bytes(),
+        )?)
+    }
+
     /// Move an interrupted extraction, including the verified partial results,
     /// to the ordinary trash. Never descend or permanently delete members.
     pub async fn undo_extraction(

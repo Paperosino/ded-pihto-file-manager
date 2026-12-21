@@ -15,10 +15,13 @@ ColumnLayout {
     visible: !!report.phase
     Layout.fillWidth: true
     spacing: Theme.small
-    function start(snapshot) {
+    signal navigate(string uri)
+    readonly property string temporaryTitle: owner.fuseUnavailable ? qsTr("Extract to temporary folder (no FUSE)") : qsTr("Extract to temporary folder")
+    Component.onCompleted: owner.checkFuse()
+    function start(snapshot, temporary) {
         if (!available) return
         expanded = false
-        report = {phase: owner.startExtraction(snapshot) ? "running" : "failed"}
+        report = {phase: owner.startExtraction(snapshot, !!temporary) ? "running" : "failed"}
     }
     Connections {
         target: panel.owner
@@ -48,6 +51,13 @@ ColumnLayout {
                 default: return ""
                 }
             }
+        }
+        ToolbarButton {
+            objectName: "openTemporaryExtraction"
+            visible: !!panel.report.temporary
+            text: qsTr("Open temporary folder")
+            symbol: "folder_open"
+            onClicked: panel.navigate(panel.report.temporary)
         }
         ToolbarButton {
             objectName: "extractStop"

@@ -6715,6 +6715,18 @@ Details: %2</translation>
     <context>
         <name>ExtractionPanel</name>
         <message>
+            <source>Extract to temporary folder (no FUSE)</source>
+            <translation>Extract to temporary folder (no FUSE)</translation>
+        </message>
+        <message>
+            <source>Extract to temporary folder</source>
+            <translation>Extract to temporary folder</translation>
+        </message>
+        <message>
+            <source>Open temporary folder</source>
+            <translation>Open temporary folder</translation>
+        </message>
+        <message>
             <source>Check the operation journal before retrying extraction.</source>
             <translation>Check the operation journal before retrying extraction.</translation>
         </message>

@@ -124,6 +124,7 @@ pub(crate) mod qobject {
         /// Available bytes on the current volume as a decimal u128 string; empty when the
         /// backend cannot report it (REQ-VIEW-114: shown only when available).
         #[qproperty(i32, archive_encoding, cxx_name = "archiveEncoding")]
+        #[qproperty(bool, fuse_unavailable, cxx_name = "fuseUnavailable")]
         #[qproperty(bool, archive_ambiguous, cxx_name = "archiveAmbiguous")]
         #[qproperty(bool, archive_truncated, cxx_name = "archiveTruncated")]
         #[qproperty(bool, volume_read_only, cxx_name = "volumeReadOnly")]
@@ -179,8 +180,15 @@ pub(crate) mod qobject {
         #[cxx_name = "stopArchive"]
         fn stop_archive(self: Pin<&mut FolderModel>);
         #[qinvokable]
+        #[cxx_name = "checkFuse"]
+        fn check_fuse(self: Pin<&mut FolderModel>);
+        #[qinvokable]
         #[cxx_name = "startExtraction"]
-        fn start_extraction(self: Pin<&mut FolderModel>, snapshot: &QString) -> bool;
+        fn start_extraction(
+            self: Pin<&mut FolderModel>,
+            snapshot: &QString,
+            temporary: bool,
+        ) -> bool;
         #[qinvokable]
         #[cxx_name = "undoExtraction"]
         fn undo_extraction(self: Pin<&mut FolderModel>, op: &QString) -> bool;
@@ -958,6 +966,7 @@ pub struct FolderModelRust {
     selected_size_bytes: QString,
     tree_selected_size_bytes: QString,
     archive_encoding: i32,
+    fuse_unavailable: bool,
     archive_ambiguous: bool,
     archive_truncated: bool,
     volume_read_only: bool,
