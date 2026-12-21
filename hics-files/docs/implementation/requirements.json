@@ -18169,18 +18169,40 @@
       "source": "docs/spec/20-security.md",
       "line": 130,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/sys/native.rs",
+        "crates/hics-fm-backend-local/src/namespace.rs",
+        "crates/hics-fm-backend-local/src/metadata.rs",
+        "crates/hics-fm-backend-local/src/watch/recursive.rs",
+        "docs/implementation/VFS_MIGRATION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-020.json",
+        "rust:hics-fm-backend-local:namespace::shared_opener_refuses_implicit_cwd_and_parent_escape",
+        "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
+      ],
+      "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     },
     {
       "id": "REQ-SEC-021",
       "source": "docs/spec/20-security.md",
       "line": 131,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/sys/native.rs",
+        "crates/hics-fm-backend-local/src/namespace.rs",
+        "crates/hics-fm-backend-local/src/metadata.rs",
+        "crates/hics-fm-backend-local/src/watch/recursive.rs",
+        "docs/implementation/VFS_MIGRATION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-021.json",
+        "rust:hics-fm-backend-local:namespace::shared_opener_refuses_implicit_cwd_and_parent_escape",
+        "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
+      ],
+      "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     },
     {
       "id": "REQ-SEC-022",
@@ -18237,9 +18259,21 @@
       "source": "docs/spec/20-security.md",
       "line": 136,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/ancestry.rs",
+        "crates/hics-fm-backend-local/src/rename.rs",
+        "crates/hics-fm-ops/src/tree_plan.rs",
+        "docs/implementation/VFS_MIGRATION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-026.json",
+        "rust:hics-fm-backend-local:rejects_self_descendants_and_symlink_aliases_without_mutation",
+        "rust:hics-fm-ops:real_tree_orders_steps_preserves_raw_names_and_groups_hardlinks_without_following_links",
+        "gui:MOVE",
+        "rust:hics-fm-backend-local:move_into_aliased_descendant_refused_before_rename",
+        "rust:hics-fm-backend-local:rejects_replaced_parent_invalid_budget_and_cancel"
+      ]
     },
     {
       "id": "REQ-SEC-027",
@@ -26922,9 +26956,19 @@
       "source": "docs/spec/06-vfs.md",
       "line": 675,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "docs/implementation/VFS_MIGRATION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-005.json",
+        "rust:hics-fm-vfs:listing_contract::stalled_first_batch_cancels_worker_and_closes_channel",
+        "rust:hics-fm-vfs:listing_contract::first_budget_disarms_after_batch_and_cancel_has_priority",
+        "rust:hics-fm-backend-local:missing_directory_and_expired_deadline_are_errors",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-VFS-006",
@@ -27281,9 +27325,20 @@
       "source": "docs/spec/06-vfs.md",
       "line": 1284,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/sys/native.rs",
+        "crates/hics-fm-backend-local/src/namespace.rs",
+        "crates/hics-fm-backend-local/src/metadata.rs",
+        "crates/hics-fm-backend-local/src/watch/recursive.rs",
+        "docs/implementation/VFS_MIGRATION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-032.json",
+        "rust:hics-fm-backend-local:namespace::shared_opener_refuses_implicit_cwd_and_parent_escape",
+        "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
+      ],
+      "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     },
     {
       "id": "REQ-VFS-033",
@@ -28132,9 +28187,22 @@
       "source": "docs/spec/06-vfs.md",
       "line": 2000,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-backend-archive/src/backend.rs",
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "docs/implementation/VFS_MIGRATION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-079.json",
+        "rust:hics-fm-vfs:listing_contract::override_wins_over_label_and_join_preserves_bytes",
+        "gui:SEARCH",
+        "rust:hics-fm-backend-archive:backend::tests::list_stream_marks_the_final_batch_complete",
+        "rust:hics-fm-backend-local:listing_preserves_bytes_symlinks_and_generation",
+        "gui:ARCHIVE_FOLDER"
+      ]
     },
     {
       "id": "REQ-VFS-080",

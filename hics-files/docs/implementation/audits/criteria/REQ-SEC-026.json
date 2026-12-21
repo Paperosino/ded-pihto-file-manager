@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-026",
+  "spec": "| REQ-SEC-026 | При копировании/перемещении MUST проверяться, что цель не является потомком источника (по `(dev,ino)` каждого уровня, а не по строкам). | MUST |",
+  "build": "9e2a422facd87acd236cd29735e22448739d06dc",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Проверка цели копирования по идентичности",
+      "expected": "Запрет себя и потомков через алиас",
+      "observed": "Реальный обход отверг потомка и симлинк, разрешил соседний каталог",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:rejects_self_descendants_and_symlink_aliases_without_mutation",
+        "rust:hics-fm-ops:real_tree_orders_steps_preserves_raw_names_and_groups_hardlinks_without_following_links",
+        "gui:MOVE"
+      ],
+      "route": "План дерева и перемещение → ancestry::walk",
+      "check": "rust:hics-fm-backend-local:rejects_self_descendants_and_symlink_aliases_without_mutation + rust:hics-fm-ops:real_tree_orders_steps_preserves_raw_names_and_groups_hardlinks_without_following_links + gui:MOVE"
+    },
+    {
+      "condition": "Перемещение каталога",
+      "expected": "Типизированный отказ до rename, сосед допустим",
+      "observed": "Три отказа без изменения дерева, успешная квитанция для соседнего имени",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:move_into_aliased_descendant_refused_before_rename",
+        "rust:hics-fm-backend-local:rejects_replaced_parent_invalid_budget_and_cancel",
+        "gui:MOVE"
+      ],
+      "route": "План дерева и перемещение → ancestry::walk",
+      "check": "rust:hics-fm-backend-local:move_into_aliased_descendant_refused_before_rename + rust:hics-fm-backend-local:rejects_replaced_parent_invalid_budget_and_cancel + gui:MOVE"
+    }
+  ]
+}

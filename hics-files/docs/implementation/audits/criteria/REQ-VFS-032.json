@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-032",
+  "spec": "| REQ-VFS-032 | Все операции внутри тома MUST быть fd-relative; абсолютный путь допустим только при входе в том. | MUST | `strace`-аудит: нет `open(\"/…\")` после первого |",
+  "build": "9e2a422facd87acd236cd29735e22448739d06dc",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Дочернее имя привязано к дескриптору",
+      "expected": "Исключён CWD и выход к родителю",
+      "observed": "Отказ при отсутствии родителя для точки, EXDEV для .., совпадение inode у корректного открытия",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::shared_opener_refuses_implicit_cwd_and_parent_escape"
+      ],
+      "route": "Метаданные и наблюдение → sys::open_at → namespace::opened",
+      "check": "rust:hics-fm-backend-local:namespace::shared_opener_refuses_implicit_cwd_and_parent_escape"
+    },
+    {
+      "condition": "Отказ при выходе через ссылку",
+      "expected": "Не читать внешний объект",
+      "observed": "Ядро отклонило ссылку и абсолютный дочерний путь, замена пути не перенаправила чтение",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
+      ],
+      "route": "Метаданные и наблюдение → sys::open_at → namespace::opened",
+      "check": "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
+    },
+    {
+      "condition": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды.",
+      "verdict": "NOT RUN",
+      "reason": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
+    }
+  ]
+}

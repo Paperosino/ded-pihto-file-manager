@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-079",
+  "spec": "| REQ-VFS-079 | `RawDirEntry::uri_override` MUST поддерживаться всеми бэкендами; при `None` адрес выводится через `join`. | MUST | unit-тест на `search://` |",
+  "build": "9e2a422facd87acd236cd29735e22448739d06dc",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Виртуальная строка и локальное имя",
+      "expected": "Адрес объекта важнее имени, без него локальный join",
+      "observed": "search:// с явным адресом разрешается, без него отклонён. Байты не-UTF-8 сохранены",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:listing_contract::override_wins_over_label_and_join_preserves_bytes",
+        "gui:SEARCH"
+      ],
+      "route": "DirEntry → resolve_uri → FolderModel",
+      "check": "rust:hics-fm-vfs:listing_contract::override_wins_over_label_and_join_preserves_bytes + gui:SEARCH"
+    },
+    {
+      "condition": "Архив и обычный листинг",
+      "expected": "Дочерние адреса доступны модели",
+      "observed": "У записей реального TAR адреса совпадают с ожидаемыми, локальные имена и ссылки сохранены",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-archive:backend::tests::list_stream_marks_the_final_batch_complete",
+        "rust:hics-fm-backend-local:listing_preserves_bytes_symlinks_and_generation",
+        "gui:ARCHIVE_FOLDER"
+      ],
+      "route": "DirEntry → resolve_uri → FolderModel",
+      "check": "rust:hics-fm-backend-archive:backend::tests::list_stream_marks_the_final_batch_complete + rust:hics-fm-backend-local:listing_preserves_bytes_symlinks_and_generation + gui:ARCHIVE_FOLDER"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-005",
+  "spec": "| REQ-VFS-005 | `list` MUST отдавать первый батч не позже `cx.first_byte`; иначе `Timeout` и закрытие ресурсов. | MUST | тест с искусственно медленным бэкендом (`hics-fm-testkit`) |",
+  "build": "9e2a422facd87acd236cd29735e22448739d06dc",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Задержка до первой порции",
+      "expected": "Timeout, завершение передачи без отмены родителя",
+      "observed": "Остановленный производитель получил отмену и закрытие канала, close дождался выхода, родитель активен",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:listing_contract::stalled_first_batch_cancels_worker_and_closes_channel"
+      ],
+      "route": "VfsBackend::list → DirStream::next",
+      "check": "rust:hics-fm-vfs:listing_contract::stalled_first_batch_cancels_worker_and_closes_channel"
+    },
+    {
+      "condition": "После первого ответа",
+      "expected": "Таймер снят, явная отмена приоритетна",
+      "observed": "Проверены снятие первого срока и одновременная отмена с истёкшим сроком",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:listing_contract::first_budget_disarms_after_batch_and_cancel_has_priority",
+        "rust:hics-fm-backend-local:missing_directory_and_expired_deadline_are_errors",
+        "gui:VIEWS"
+      ],
+      "route": "VfsBackend::list → DirStream::next",
+      "check": "rust:hics-fm-vfs:listing_contract::first_budget_disarms_after_batch_and_cancel_has_priority + rust:hics-fm-backend-local:missing_directory_and_expired_deadline_are_errors + gui:VIEWS"
+    }
+  ]
+}
