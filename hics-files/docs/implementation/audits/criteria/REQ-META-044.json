@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-META-044",
+  "spec": "| REQ-META-044 | Для ФС, определённых как сетевые (`nfs`, `nfs4`, `cifs`, `smb3`, `9p`, `fuse.sshfs`), `statx` в листинге MUST идти с ограничением параллелизма ≤ 8 и с `DONT_SYNC` по умолчанию. | MUST | тест с задержкой в фейковом бэкенде (`hics-fm-testkit`) |",
+  "build": "d4e655284ae8208384a5c7e5b63c104485037db8",
+  "review": "Самопроверка §32. Частное пространство монтирования и трассировка системных вызовов.",
+  "criteria": [
+    {
+      "condition": "Сетевые запросы листинга",
+      "expected": "До восьми одновременных запросов, по умолчанию DONT_SYNC",
+      "observed": "Шесть сетевых типов распознаны, девятый запрос при занятых слотах отменён, конкурентный тест ограничил пик",
+      "verdict": "PASS",
+      "probes": [
+        "script:volume-table",
+        "rust:hics-fm-backend-local:listing_volume::tests::filesystems",
+        "rust:hics-fm-backend-local:listing_volume::tests::concurrent_budget"
+      ],
+      "route": "Локальный backend → таблица монтирований и листинг → Сетевые запросы листинга",
+      "check": "script:volume-table + rust:hics-fm-backend-local:listing_volume::tests::filesystems + rust:hics-fm-backend-local:listing_volume::tests::concurrent_budget"
+    }
+  ]
+}

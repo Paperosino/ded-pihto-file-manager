@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-203",
+  "spec": "| REQ-VFS-203 | Кэш таблицы монтирований инвалидируется по `inotify`/`udisks2`, а не перечитывается на операцию | MUST | B1 | `strace`: нет `openat` mountinfo в цикле |",
+  "build": "d4e655284ae8208384a5c7e5b63c104485037db8",
+  "review": "Самопроверка §32. Частное пространство монтирования и трассировка системных вызовов.",
+  "criteria": [
+    {
+      "condition": "Повторное использование таблицы",
+      "expected": "События обновляют поколение без чтения на каждую операцию",
+      "observed": "В стабильном цикле нет openat mountinfo, после серии событий снимок обновлён",
+      "verdict": "PASS",
+      "probes": [
+        "script:volume-table",
+        "rust:hics-fm-qt:mount_signals::tests::bus_event"
+      ],
+      "route": "Локальный backend → таблица монтирований и листинг → Повторное использование таблицы",
+      "check": "script:volume-table + rust:hics-fm-qt:mount_signals::tests::bus_event"
+    }
+  ]
+}

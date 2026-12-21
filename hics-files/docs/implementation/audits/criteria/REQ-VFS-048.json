@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-048",
+  "spec": "| REQ-VFS-048 | Псевдо-ФС MUST скрываться по `fstype`, а прямой URI к ним MUST оставаться рабочим. | MUST | тест: `file:///proc/self/status` открывается |",
+  "build": "d4e655284ae8208384a5c7e5b63c104485037db8",
+  "review": "Самопроверка §32. Частное пространство монтирования и трассировка системных вызовов.",
+  "criteria": [
+    {
+      "condition": "Видимость псевдо-ФС",
+      "expected": "Скрыть при обнаружении, сохранить прямой доступ",
+      "observed": "proc классифицирован как скрытый, LocalBackend выполнил stat по URI, status прочитан",
+      "verdict": "PASS",
+      "probes": [
+        "script:volume-table",
+        "gui:STORAGE",
+        "rust:hics-fm-storage:shares::tests::only_explicit_network_mounts_and_no_peer_data"
+      ],
+      "route": "Локальный backend → таблица монтирований и листинг → Видимость псевдо-ФС",
+      "check": "script:volume-table + gui:STORAGE + rust:hics-fm-storage:shares::tests::only_explicit_network_mounts_and_no_peer_data"
+    }
+  ]
+}

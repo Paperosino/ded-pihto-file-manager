@@ -10173,9 +10173,27 @@
       "source": "docs/spec/08-metadata.md",
       "line": 383,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/mounts/volume.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/listing_volume.rs",
+        "crates/hics-fm-backend-local/src/volume.rs",
+        "crates/hics-fm-backend-local/src/sys/mount_table.rs",
+        "crates/hics-fm-qt/src/mount_signals.rs",
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-storage/src/shares.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-040.json",
+        "scripts/test-volume-table.sh",
+        "crates/hics-fm-backend-local/examples/volume_check.rs",
+        "crates/hics-fm-backend-local/tests/listing.rs",
+        "script:volume-table",
+        "rust:hics-fm-backend-local:volume::remount_and_expiry_prevent_stale_probe_hits"
+      ]
     },
     {
       "id": "REQ-META-041",
@@ -10230,18 +10248,54 @@
       "source": "docs/spec/08-metadata.md",
       "line": 417,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/mounts/volume.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/listing_volume.rs",
+        "crates/hics-fm-backend-local/src/volume.rs",
+        "crates/hics-fm-backend-local/src/sys/mount_table.rs",
+        "crates/hics-fm-qt/src/mount_signals.rs",
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-storage/src/shares.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-043.json",
+        "scripts/test-volume-table.sh",
+        "crates/hics-fm-backend-local/examples/volume_check.rs",
+        "crates/hics-fm-backend-local/tests/listing.rs",
+        "script:volume-table"
+      ]
     },
     {
       "id": "REQ-META-044",
       "source": "docs/spec/08-metadata.md",
       "line": 447,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/mounts/volume.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/listing_volume.rs",
+        "crates/hics-fm-backend-local/src/volume.rs",
+        "crates/hics-fm-backend-local/src/sys/mount_table.rs",
+        "crates/hics-fm-qt/src/mount_signals.rs",
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-storage/src/shares.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-044.json",
+        "scripts/test-volume-table.sh",
+        "crates/hics-fm-backend-local/examples/volume_check.rs",
+        "crates/hics-fm-backend-local/tests/listing.rs",
+        "script:volume-table",
+        "rust:hics-fm-backend-local:listing_volume::tests::filesystems",
+        "rust:hics-fm-backend-local:listing_volume::tests::concurrent_budget"
+      ]
     },
     {
       "id": "REQ-META-045",
@@ -25896,9 +25950,27 @@
       "source": "docs/spec/06-vfs.md",
       "line": 1287,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/mounts/volume.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/listing_volume.rs",
+        "crates/hics-fm-backend-local/src/volume.rs",
+        "crates/hics-fm-backend-local/src/sys/mount_table.rs",
+        "crates/hics-fm-qt/src/mount_signals.rs",
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-storage/src/shares.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-035.json",
+        "scripts/test-volume-table.sh",
+        "crates/hics-fm-backend-local/examples/volume_check.rs",
+        "crates/hics-fm-backend-local/tests/listing.rs",
+        "script:volume-table",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-VFS-036",
@@ -25939,9 +26011,27 @@
       "source": "docs/spec/06-vfs.md",
       "line": 1290,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/mounts/volume.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/listing_volume.rs",
+        "crates/hics-fm-backend-local/src/volume.rs",
+        "crates/hics-fm-backend-local/src/sys/mount_table.rs",
+        "crates/hics-fm-qt/src/mount_signals.rs",
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-storage/src/shares.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-038.json",
+        "scripts/test-volume-table.sh",
+        "crates/hics-fm-backend-local/examples/volume_check.rs",
+        "crates/hics-fm-backend-local/tests/listing.rs",
+        "script:volume-table",
+        "rust:hics-fm-backend-local:listing_volume::tests::filesystems"
+      ]
     },
     {
       "id": "REQ-VFS-039",
@@ -26013,9 +26103,26 @@
       "source": "docs/spec/06-vfs.md",
       "line": 1459,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/mounts/volume.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/listing_volume.rs",
+        "crates/hics-fm-backend-local/src/volume.rs",
+        "crates/hics-fm-backend-local/src/sys/mount_table.rs",
+        "crates/hics-fm-qt/src/mount_signals.rs",
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-storage/src/shares.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-044.json",
+        "scripts/test-volume-table.sh",
+        "crates/hics-fm-backend-local/examples/volume_check.rs",
+        "crates/hics-fm-backend-local/tests/listing.rs",
+        "script:volume-table"
+      ]
     },
     {
       "id": "REQ-VFS-045",
@@ -26035,27 +26142,82 @@
       "source": "docs/spec/06-vfs.md",
       "line": 1461,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/mounts/volume.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/listing_volume.rs",
+        "crates/hics-fm-backend-local/src/volume.rs",
+        "crates/hics-fm-backend-local/src/sys/mount_table.rs",
+        "crates/hics-fm-qt/src/mount_signals.rs",
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-storage/src/shares.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-046.json",
+        "scripts/test-volume-table.sh",
+        "crates/hics-fm-backend-local/examples/volume_check.rs",
+        "crates/hics-fm-backend-local/tests/listing.rs",
+        "script:volume-table",
+        "rust:hics-fm-qt:mount_signals::tests::bus_event"
+      ]
     },
     {
       "id": "REQ-VFS-047",
       "source": "docs/spec/06-vfs.md",
       "line": 1462,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/mounts/volume.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/listing_volume.rs",
+        "crates/hics-fm-backend-local/src/volume.rs",
+        "crates/hics-fm-backend-local/src/sys/mount_table.rs",
+        "crates/hics-fm-qt/src/mount_signals.rs",
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-storage/src/shares.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-047.json",
+        "scripts/test-volume-table.sh",
+        "crates/hics-fm-backend-local/examples/volume_check.rs",
+        "crates/hics-fm-backend-local/tests/listing.rs",
+        "script:volume-table",
+        "gui:STORAGE"
+      ]
     },
     {
       "id": "REQ-VFS-048",
       "source": "docs/spec/06-vfs.md",
       "line": 1463,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/mounts/volume.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/listing_volume.rs",
+        "crates/hics-fm-backend-local/src/volume.rs",
+        "crates/hics-fm-backend-local/src/sys/mount_table.rs",
+        "crates/hics-fm-qt/src/mount_signals.rs",
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-storage/src/shares.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-048.json",
+        "scripts/test-volume-table.sh",
+        "crates/hics-fm-backend-local/examples/volume_check.rs",
+        "crates/hics-fm-backend-local/tests/listing.rs",
+        "script:volume-table",
+        "gui:STORAGE",
+        "rust:hics-fm-storage:shares::tests::only_explicit_network_mounts_and_no_peer_data"
+      ]
     },
     {
       "id": "REQ-VFS-049",
@@ -26751,9 +26913,27 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 981,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/mounts/volume.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/listing_volume.rs",
+        "crates/hics-fm-backend-local/src/volume.rs",
+        "crates/hics-fm-backend-local/src/sys/mount_table.rs",
+        "crates/hics-fm-qt/src/mount_signals.rs",
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-storage/src/shares.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-203.json",
+        "scripts/test-volume-table.sh",
+        "crates/hics-fm-backend-local/examples/volume_check.rs",
+        "crates/hics-fm-backend-local/tests/listing.rs",
+        "script:volume-table",
+        "rust:hics-fm-qt:mount_signals::tests::bus_event"
+      ]
     },
     {
       "id": "REQ-VFS-204",

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-044",
+  "spec": "| REQ-VFS-044 | Таблица монтирований MUST читаться через `listmount(2)`/`statmount(2)` и MUST NOT читаться на каждую операцию; при недоступности — fallback на `/proc/self/mountinfo`. | MUST | тест: 10 000 операций → 1 чтение; `strace` показывает `listmount`, не `open(\"/proc/self/mountinfo\")` |",
+  "build": "d4e655284ae8208384a5c7e5b63c104485037db8",
+  "review": "Самопроверка §32. Частное пространство монтирования и трассировка системных вызовов.",
+  "criteria": [
+    {
+      "condition": "Нативное перечисление и отказ",
+      "expected": "Один снимок на 10000 обращений, целостный резервный путь",
+      "observed": "strace различает нативное чтение и открытие mountinfo при отказах listmount и второй записи statmount",
+      "verdict": "PASS",
+      "probes": [
+        "script:volume-table"
+      ],
+      "route": "Локальный backend → таблица монтирований и листинг → Нативное перечисление и отказ",
+      "check": "script:volume-table"
+    }
+  ]
+}

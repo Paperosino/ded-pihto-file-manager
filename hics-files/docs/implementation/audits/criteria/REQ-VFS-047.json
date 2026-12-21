@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-047",
+  "spec": "| REQ-VFS-047 | `VolumeId` MUST быть устойчивым к перемонтированию (не производным от `mnt_id`). | MUST | тест: umount+mount → тот же `VolumeId` |",
+  "build": "d4e655284ae8208384a5c7e5b63c104485037db8",
+  "review": "Самопроверка §32. Частное пространство монтирования и трассировка системных вызовов.",
+  "criteria": [
+    {
+      "condition": "Идентичность после повторного подключения",
+      "expected": "VolumeId не зависит от номера монтирования",
+      "observed": "Повторный bind сменил уникальное поколение при сохранении VolumeId",
+      "verdict": "PASS",
+      "probes": [
+        "script:volume-table",
+        "gui:STORAGE"
+      ],
+      "route": "Локальный backend → таблица монтирований и листинг → Идентичность после повторного подключения",
+      "check": "script:volume-table + gui:STORAGE"
+    }
+  ]
+}

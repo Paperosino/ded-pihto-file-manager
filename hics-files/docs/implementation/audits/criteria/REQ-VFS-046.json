@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-046",
+  "spec": "| REQ-VFS-046 | Инвалидация MUST происходить по inotify на mountinfo и по сигналам udisks2, с дебаунсом 100 ms. | MUST | интеграционный тест с `mount -t tmpfs` |",
+  "build": "d4e655284ae8208384a5c7e5b63c104485037db8",
+  "review": "Самопроверка §32. Частное пространство монтирования и трассировка системных вызовов.",
+  "criteria": [
+    {
+      "condition": "Объединение уведомлений",
+      "expected": "Наблюдение ядра и UDisks2 с задержкой от 100 мс",
+      "observed": "Установлен inotify, частная шина передала сигнал, серия из ста событий объединена, реальный bind замечен",
+      "verdict": "PASS",
+      "probes": [
+        "script:volume-table",
+        "rust:hics-fm-qt:mount_signals::tests::bus_event"
+      ],
+      "route": "Локальный backend → таблица монтирований и листинг → Объединение уведомлений",
+      "check": "script:volume-table + rust:hics-fm-qt:mount_signals::tests::bus_event"
+    }
+  ]
+}

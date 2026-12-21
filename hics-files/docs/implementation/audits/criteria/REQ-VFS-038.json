@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-038",
+  "spec": "| REQ-VFS-038 | Тип ФС MUST определяться по `f_type` из `fstatfs`, а при `Unknown` — по `fstype` из mountinfo. | MUST | тест на 6 ФС в `hics-fm-testkit` |",
+  "build": "d4e655284ae8208384a5c7e5b63c104485037db8",
+  "review": "Самопроверка §32. Частное пространство монтирования и трассировка системных вызовов.",
+  "criteria": [
+    {
+      "condition": "Тип открытой ФС",
+      "expected": "fstatfs и резервный поиск по монтированию",
+      "observed": "Проверены девять magic, неизвестный FUSE и совпадение обоих путей на proc",
+      "verdict": "PASS",
+      "probes": [
+        "script:volume-table",
+        "rust:hics-fm-backend-local:listing_volume::tests::filesystems"
+      ],
+      "route": "Локальный backend → таблица монтирований и листинг → Тип открытой ФС",
+      "check": "script:volume-table + rust:hics-fm-backend-local:listing_volume::tests::filesystems"
+    }
+  ]
+}

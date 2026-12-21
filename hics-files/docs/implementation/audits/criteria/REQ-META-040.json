@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-META-040",
+  "spec": "| REQ-META-040 | Ключ «тома» в кэшах MUST быть `(mnt_id, st_dev, fs_type, root_path)`, а не `st_dev`. | MUST | тест с bind-mount: два URI не смешиваются |",
+  "build": "d4e655284ae8208384a5c7e5b63c104485037db8",
+  "review": "Самопроверка §32. Частное пространство монтирования и трассировка системных вызовов.",
+  "criteria": [
+    {
+      "condition": "Ключ кэша проб",
+      "expected": "Разделить корни и поколения одного устройства",
+      "observed": "Реальный bind и исходный каталог имеют разные ключи, после размонтирования возвращён прежний ключ",
+      "verdict": "PASS",
+      "probes": [
+        "script:volume-table",
+        "rust:hics-fm-backend-local:volume::remount_and_expiry_prevent_stale_probe_hits"
+      ],
+      "route": "Локальный backend → таблица монтирований и листинг → Ключ кэша проб",
+      "check": "script:volume-table + rust:hics-fm-backend-local:volume::remount_and_expiry_prevent_stale_probe_hits"
+    }
+  ]
+}
