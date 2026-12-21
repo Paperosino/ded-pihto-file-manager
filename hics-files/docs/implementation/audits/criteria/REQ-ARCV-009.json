@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-009",
+  "spec": "| REQ-ARCV-009 | libarchive MUST использоваться только как fallback и только в изолированном процессе. | MUST | Тест: `strace -f` показывает отдельный процесс с bwrap при открытии `.cab`. |",
+  "build": "b1e1f72a8e0f1738409a3aeb0d31330546a2bd70",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "CAB через изолированный libarchive после отказа нативного чтения",
+      "expected": "Отдельный bwrap, seccomp и Landlock до запуска bsdtar. Никакого fallback для нативного TAR",
+      "observed": "Трассы strace по процессам и содержимое CAB проверены при открытии, чтении и извлечении. Для повреждённого заголовка и TAR с префиксом MSCF вызова нет",
+      "verdict": "PASS",
+      "probes": [
+        "script:cab"
+      ],
+      "route": "Окно → CAB → архивный процесс → bwrap",
+      "check": "script:cab"
+    }
+  ]
+}

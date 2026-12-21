@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-213",
+  "spec": "| REQ-SEARCH-213 | Индексация ограничена явно выбранными корнями; класс `ionice` понижен; пауза на батарее | MUST | B6 | проверка конфига и поведения |",
+  "build": "b1e1f72a8e0f1738409a3aeb0d31330546a2bd70",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Только выбранный корень, низкий приоритет диска и пауза на батарее",
+      "expected": "Нет неявного HOME, устаревшие задачи не подменяют корень. Приоритет I/O idle, UPower приостанавливает обход",
+      "observed": "После отключения корня индекс не расширился. После очистки потребовался явный поиск. Восстановление на питании от сети и I/O class 3 проверены",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-search:durable::explicit_scope_survives_disconnect_without_widening",
+        "rust:hics-fm-search:acceptance::effective_index_worker_priority",
+        "script:index-scope"
+      ],
+      "route": "Поиск → индексатор → UPower",
+      "check": "rust:hics-fm-search:durable::explicit_scope_survives_disconnect_without_widening + rust:hics-fm-search:acceptance::effective_index_worker_priority + script:index-scope"
+    }
+  ]
+}

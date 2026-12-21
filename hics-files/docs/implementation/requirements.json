@@ -1909,9 +1909,17 @@
       "source": "docs/spec/16-archives.md",
       "line": 308,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/cab.rs",
+        "crates/hics-fm-backend-archive/src/compressed.rs",
+        "crates/hics-fm-backend-archive/src/archive_worker.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-009.json",
+        "script:cab"
+      ]
     },
     {
       "id": "REQ-ARCV-010",
@@ -2816,9 +2824,18 @@
       "source": "docs/spec/16-archives.md",
       "line": 1159,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/model/extraction.rs",
+        "crates/hics-fm-ops/src/engine/extraction_undo.rs",
+        "qml/Hics/Files/ExtractionPanel.qml",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-065.json",
+        "script:archive-temporary",
+        "script:archive-extract"
+      ]
     },
     {
       "id": "REQ-ARCV-066",
@@ -17453,9 +17470,16 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 1434,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-qt/src/index_worker.rs",
+        "crates/hics-fm-search/src/lib.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-077.json",
+        "script:index-frames"
+      ]
     },
     {
       "id": "REQ-SEARCH-078",
@@ -17805,9 +17829,18 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 991,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-search/src/background.rs",
+        "crates/hics-fm-search/src/recovery.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-213.json",
+        "rust:hics-fm-search:durable::explicit_scope_survives_disconnect_without_widening",
+        "rust:hics-fm-search:acceptance::effective_index_worker_priority",
+        "script:index-scope"
+      ]
     },
     {
       "id": "REQ-SEARCH-214",
