@@ -1,0 +1,46 @@
+{
+  "before": {
+    "case": "F5/5000x4096/debug/offscreen/software/v1",
+    "wall_ms": 174757,
+    "snapshots": 1940,
+    "fsync": {
+      "directory": {
+        "calls": 5084,
+        "ns": 39380481961,
+        "errors": 0
+      },
+      "journal": {
+        "calls": 10001,
+        "ns": 84037221847,
+        "errors": 0
+      },
+      "other": {
+        "calls": 5085,
+        "ns": 40472144546,
+        "errors": 0
+      }
+    }
+  },
+  "after": {
+    "case": "F5/5000x4096/debug/offscreen/software/v1",
+    "wall_ms": 218666,
+    "snapshots": 2428,
+    "fsync": {
+      "directory": {
+        "calls": 5084,
+        "ns": 51780874157,
+        "errors": 0
+      },
+      "journal": {
+        "calls": 10001,
+        "ns": 106447561497,
+        "errors": 0
+      },
+      "other": {
+        "calls": 5085,
+        "ns": 50919085713,
+        "errors": 0
+      }
+    }
+  }
+}

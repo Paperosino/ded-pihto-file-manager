@@ -595,3 +595,50 @@ fn copy_slot_reclamation_requires_exact_ordered_job_history()
     assert_eq!(reopened.events().len(), 6, "two complete triplets must survive");
     Ok(())
 }
+
+#[test]
+fn copy_validation_keeps_interleaved_evidence_and_bounds_adjacent_reads()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("undo.jsonl");
+    let mut journal = Journal::open(&path, Limits::default())?;
+    let step = |op| {
+        Event::new(
+            op,
+            EventKind::StepDone {
+                observed: None,
+                step: 0,
+                created: Some("file:///hics-test/target.bin".into()),
+                tmp: None,
+                unsafe_direct: false,
+            },
+        )
+    };
+    let first = OpId::new()?;
+    journal.append(copy_begin(first)?)?;
+    for _ in 0..32 {
+        let op = OpId::new()?;
+        let begin = copy_begin(op)?;
+        assert!(journal.validation_history(&begin).is_empty(), "fresh id has no prior events");
+        journal.append(begin)?;
+        assert!(journal.append(copy_begin(op)?).is_err(), "reused id cannot bypass validation");
+        let applied = step(op)?;
+        assert_eq!(journal.validation_history(&applied).len(), 1, "adjacent step needs Begin");
+        journal.append(applied)?;
+        let commit = copy_commit(op, None)?;
+        assert_eq!(
+            journal.validation_history(&commit).len(),
+            2,
+            "adjacent commit needs both events"
+        );
+        journal.append(commit)?;
+    }
+    let late = step(first)?;
+    assert_eq!(journal.validation_history(&late).len(), 97, "interleaving must keep full history");
+    journal.append(late)?;
+    journal.append(copy_commit(first, None)?)?;
+    drop(journal);
+    let reopened = Journal::open_existing(&path, Limits::default())?;
+    assert_eq!(reopened.events().len(), 99, "all operations replay after interleaving");
+    Ok(())
+}

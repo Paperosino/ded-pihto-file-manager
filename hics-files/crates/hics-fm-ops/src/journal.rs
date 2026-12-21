@@ -901,8 +901,39 @@ impl Journal {
         self.accept(event);
         Ok(())
     }
+    // Each accepted Begin owns a unique live id. A plain copy cannot also
+    // be a rename batch or a source retirement. For its adjacent Step/Commit,
+    // the suffix from Begin contains every event for this id. Never narrow
+    // cross-operation retirement lookups or assume adjacency on replay.
+    fn validation_history(&self, event: &Event) -> &[Event] {
+        let all = self.events.as_slice();
+        if event.v != 1 || event.retirement.is_some() {
+            return all;
+        }
+        let count = match event.kind {
+            EventKind::Begin { kind: MutationKind::CopyFile, .. }
+                if !self.states.contains_key(&event.op) =>
+            {
+                return &[];
+            },
+            EventKind::StepDone { .. } => 1,
+            EventKind::Commit { .. } => 2,
+            _ => return all,
+        };
+        let tail = &all[all.len().saturating_sub(count)..];
+        if tail.len() == count
+            && tail.iter().all(|e| e.op == event.op && e.v == 1)
+            && matches!(tail[0].kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
+        {
+            tail
+        } else {
+            all
+        }
+    }
+
     fn validate(&self, event: &Event) -> Result<(), JournalError> {
-        validation::copy_and_archive_event_valid(&self.events, event)?;
+        let history = self.validation_history(event);
+        validation::copy_and_archive_event_valid(history, event)?;
         if event.permission_modes.is_some_and(|bits| bits.iter().any(|b| *b > 0o7777)) {
             return Err(JournalError::Invalid("invalid permission bits"));
         }
@@ -999,12 +1030,11 @@ impl Journal {
         {
             return Err(JournalError::Capacity);
         }
-        let batch = self
-            .events
+        let batch = history
             .iter()
             .find(|e| e.op == event.op && matches!(e.kind, EventKind::BatchBegin { .. }));
         let ready =
-            self.events.iter().any(|e| e.op == event.op && matches!(e.kind, EventKind::BatchReady));
+            history.iter().any(|e| e.op == event.op && matches!(e.kind, EventKind::BatchReady));
         if batch.is_some() && matches!(event.kind, EventKind::Abort { .. }) {
             return Err(JournalError::Invalid("batch requires typed verified rollback or review"));
         }
@@ -1027,8 +1057,7 @@ impl Journal {
                 }
             }
         }
-        if !crate::journal_retirement::retirement_event_valid(&self.events, event)
-            || event.op.0.is_nil()
+        if !crate::journal_retirement::retirement_event_valid(history, event) || event.op.0.is_nil()
         {
             return Err(JournalError::Invalid(
                 "unknown version, invalid retirement intent or nil ID",

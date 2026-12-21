@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""F-01 GUI timing. Only compare matching, verified 5000-file runs."""
+import argparse
+import json
+from pathlib import Path
+import re
+from statistics import median
+import subprocess
+import tempfile
+
+from perf_gate import ROOT, environment
+
+CASE = "F5/5000x4096/debug/offscreen/software/v1"
+
+
+def parse(log):
+    def one(pattern):
+        found = re.findall("^" + pattern + "$", log, re.M)
+        if len(found) != 1:
+            raise ValueError(f"missing or ambiguous evidence: {pattern}")
+        return found[0]
+
+    one("PASS 5000 × 4096 bytes verified")
+    one("MEASURE copy windows=79 items=5000")
+    ms, frames = one(r"MEASURE copy 5000 files wall_ms=([1-9][0-9]*) snapshots=([1-9][0-9]*)")
+    return {"wall_ms": int(ms), "snapshots": int(frames)}
+
+
+def checked(report):
+    if report["case"] != CASE or len(report["samples"]) != 3:
+        raise ValueError("expected three F5 samples")
+    env = report["environment"]
+    if env["dirty"] is not False or not re.fullmatch("[0-9a-f]{40}", env["sha"]):
+        raise ValueError("need a clean Git revision")
+    for row in report["samples"]:
+        for key in ("wall_ms", "snapshots"):
+            if type(row[key]) is not int or row[key] <= 0:
+                raise ValueError(f"invalid {key}")
+    return median(row["wall_ms"] for row in report["samples"])
+
+
+def compare(old, new):
+    before, after = checked(old), checked(new)
+    for key in ("cpu", "disk", "fs", "kernel", "qt", "rust"):
+        if not old["environment"][key] or old["environment"][key] != new["environment"][key]:
+            raise ValueError(f"incomparable runner: {key}")
+    return after * 10 > before * 11
+
+
+def table(reports):
+    lines = ["| Git | F5 samples (ms) | Median (ms) | ≤250 ms |",
+             "|---|---|---:|---|"]
+    for report in reports:
+        ms = checked(report)
+        values = ", ".join(str(s["wall_ms"]) for s in report["samples"])
+        lines.append(f"| {report['environment']['sha'][:12]} | {values} | {ms} | {'PASS' if ms <= 250 else 'FAIL'} |")
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("binary", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--reference", type=Path, help="clean reference checkout (hics-files)")
+    args = parser.parse_args()
+    if args.reference and args.baseline:
+        parser.error("reference collection cannot compare itself")
+    if environment(tempfile.gettempdir())["fs"] in {"tmpfs","ramfs"}:
+        parser.error("disk-backed TMPDIR required")
+    args.output.mkdir(parents=True, exist_ok=False)
+    report = {"case": CASE, "environment": environment(tempfile.gettempdir()), "samples": []}
+    if args.reference:
+        env = report["environment"]
+        env["sha"] = subprocess.check_output(["git","rev-parse","HEAD"], cwd=args.reference, text=True).strip()
+        env["dirty"] = bool(subprocess.check_output(["git","status","--porcelain"], cwd=args.reference))
+    for i in range(3):
+        with tempfile.TemporaryDirectory(prefix="f01-") as root:
+            with (args.output / f"{i}.log").open("w+") as log:
+                subprocess.run(["bash", "qa/folder-state/layout.sh", args.binary.resolve(),
+                                Path(root) / "probe", "bench"], cwd=ROOT, check=True,
+                               stdout=log, stderr=subprocess.STDOUT, timeout=360)
+                log.seek(0)
+                report["samples"].append(parse(log.read()))
+    checked(report)
+    (args.output / "f01.json").write_text(json.dumps(report, indent=2) + "\n")
+    reports = [report]
+    if args.baseline:
+        reports.insert(0, json.loads(args.baseline.read_text()))
+    (args.output / "f01.md").write_text(table(reports))
+    if args.baseline and compare(*reports):
+        raise SystemExit("F5 median regression >10%")
+
+
+if __name__ == "__main__":
+    main()

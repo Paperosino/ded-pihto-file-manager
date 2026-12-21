@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Exercise F5 evidence and exact median regression boundary."""
+import copy
+import unittest
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+import copy_perf
+from copy_perf import CASE, compare, parse, table
+from copy_profile import profile, markdown
+
+LOG = """MEASURE copy windows=79 items=5000
+MEASURE copy 5000 files wall_ms=100 snapshots=7
+PASS 5000 × 4096 bytes verified
+"""
+
+
+class Gate(unittest.TestCase):
+    def setUp(self):
+        env = dict(cpu="cpu", disk="disk", fs="fs", qt="qt", kernel="kernel",
+                   rust="rust", sha="a"*40, dirty=False)
+        self.old = dict(case=CASE, environment=env, samples=[parse(LOG) for _ in range(3)])
+        self.new = copy.deepcopy(self.old)
+
+    def test_exact_threshold_and_failed_budget(self):
+        self.new["samples"][0]["wall_ms"] = 1500
+        self.new["samples"][1]["wall_ms"] = 110
+        self.assertFalse(compare(self.old, self.new))
+        self.new["samples"][1]["wall_ms"] = 111
+        self.assertTrue(compare(self.old, self.new))
+        self.new["samples"][2]["wall_ms"] = 400
+        self.assertIn("400 | FAIL", table([self.new]))
+
+    def test_incomplete_or_incomparable(self):
+        for log in (LOG*2, LOG.split("PASS")[0], LOG.replace("79", "0"),
+                    LOG.replace("snapshots=7", "snapshots=0")):
+            with self.assertRaises(ValueError):
+                parse(log)
+        for key, value in (("disk","other"), ("dirty",True), ("sha","")):
+            report = copy.deepcopy(self.old)
+            report["environment"][key] = value
+            with self.assertRaises(ValueError):
+                compare(self.old, report)
+        self.new["samples"].pop()
+        with self.assertRaises(ValueError):
+            compare(self.old, self.new)
+
+    def test_profile(self):
+        full = LOG + "".join(f"SYNC {name} calls=1 ns=123 errors=0\n"
+                             for name in ("directory", "journal", "other"))
+        self.assertEqual(profile(full)["fsync"]["journal"]["ns"], 123)
+        for log in (LOG, full.replace("errors=0", "errors=1"), full.replace("other","journal")):
+            with self.assertRaises(ValueError):
+                profile(log)
+
+    def test_cli_writes_both_artifacts_before_regression_exit(self):
+        def simulate(args, **kwargs):
+            self.assertEqual(args[-1], "bench")
+            kwargs["stdout"].write(LOG.replace("wall_ms=100", "wall_ms=111"))
+
+        with TemporaryDirectory() as tmp:
+            baseline = Path(tmp) / "base.json"
+            baseline.write_text(json.dumps(self.old))
+            out = Path(tmp) / "current"
+            argv = ["copy_perf.py", "test-binary", str(out), "--baseline", str(baseline)]
+            with (patch("sys.argv", argv),
+                  patch.object(copy_perf, "environment", return_value=self.new["environment"]),
+                  patch.object(copy_perf.subprocess, "run", side_effect=simulate) as run,
+                  self.assertRaisesRegex(SystemExit, "regression >10%")):
+                copy_perf.main()
+            self.assertEqual(run.call_count, 3)
+            self.assertIn("111 | PASS", (out / "f01.md").read_text())
+            self.assertEqual(json.loads((out / "f01.json").read_text())["samples"][2]["wall_ms"], 111)
+
+    def test_published_profiles(self):
+        data = Path(__file__).resolve().parents[1] / "docs/implementation/benchmarks/f01"
+        reports = json.loads((data / "profile.json").read_text())
+        self.assertEqual(list(reports), ["before", "after"])
+        for name in reports:
+            self.assertEqual(reports[name], profile((data / f"{name}.log").read_text()))
+        self.assertEqual(markdown(reports), (data / "profile.md").read_text())
+
+if __name__ == "__main__":
+    if not unittest.main(exit=False).result.wasSuccessful():
+        raise SystemExit(1)
+    print("PASS F01 median threshold and verified profiles")

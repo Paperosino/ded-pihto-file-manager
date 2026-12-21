@@ -9,6 +9,10 @@ daemon=$(realpath qa/folder-state/notifications.py)
 modes=(orthodox spatial)
 if [[ ${3:-} == grouped ]];then modes=(undo);fi
 if [[ ${3:-} == bench ]];then modes=(bench);fi
+if [[ ${3:-} == profile ]];then
+    modes=(bench)
+    g++ -std=c++20 -Wall -Wextra -Werror -shared -fPIC -o "$d/sync.so" qa/folder-state/sync-profile.cpp -ldl
+fi
 if [[ ${3:-} == sleep ]];then modes=(sleep);fi
 if [[ ${3:-} == notifications ]];then modes=(open undo replaced);fi
 if [[ ${3:-} == slow ]];then
@@ -34,6 +38,7 @@ for i in range(5000):
 BENCH
     fi
     launch=(env LD_PRELOAD="$d/probe.so" "$binary")
+    if [[ ${3:-} == profile ]];then launch=(env LD_PRELOAD="$d/sync.so:$d/probe.so" "$binary");fi
     if [[ $mode == undo ]];then
         for i in {1..400};do printf 'payload %d' "$i" >"A/item-$i";done
         flags+=(LARGE_UNDO=1)

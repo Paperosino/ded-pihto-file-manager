@@ -18,6 +18,7 @@ cargo clippy --workspace --all-targets --all-features --offline --locked -- -D w
 cargo test --locked --offline -p hics-fm-vfs --example registry
 cargo test --locked --offline -p hics-fm-vfs --doc
 python3 -B scripts/test-perf-gate.py
+python3 -B scripts/test-copy-perf.py
 python3 -B scripts/perf_gate.py --validate
 python3 -B scripts/test-check-test-suite.py
 python3 -B scripts/test-release-ticket.py
