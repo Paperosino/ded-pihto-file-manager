@@ -93,13 +93,22 @@ static void run() {
           return;
         }
         if (mode == "legacy") {
-          if (stage == 5 && label == "Распаковка завершена.") {
+          if (stage == 6 && label == "Распаковка завершена.") {
             if (findItem(panel, "archivePassword"))
               std::exit(53);
             QCoreApplication::quit();
             return;
           }
           auto *field = findItem(panel, "archivePassword");
+          if (stage == 5) {
+            if (!field || field->property("length").toInt() != 7)
+              std::exit(52);
+            auto *button = findItem(panel, "archiveUnlock");
+            if (!button || !button->isEnabled() || button->width() < 1)
+              return;
+            if (click("archiveUnlock")) ++stage;
+            return;
+          }
           if (!field || !field->hasActiveFocus() || stage > 4)
             return;
           if (!label.contains("ZipCrypto слабо защищает") ||
@@ -113,8 +122,7 @@ static void run() {
             QTest::keyClick(w, key);
           if (stage == 3)
             QTest::keyClick(w, Qt::Key_Return);
-          else if (!click("archiveUnlock"))
-            std::exit(52);
+
           ++stage;
           return;
         }
