@@ -1,0 +1,164 @@
+{
+  "id": "REQ-PERF-202",
+  "schema": 2,
+  "sources": "c42cb497906102c95bbeb473948f1b83423e829370735d18344029cf549a30dc",
+  "requirement": "302db83ac498e09c14378a14638bcf9b3b25bff9e651cc6c004bd89acec8375e",
+  "matrix": "4cc75d3655d7d388721a08a98f29b70fbbb58f569c9e24767121d5ed316c0dea",
+  "spec": "b4865e0cd47c0cc20bc5769d2319a4facf27c5ff303fcccf89d62f628dd9b5ee",
+  "status": "PASS",
+  "mode": "development",
+  "base": "cdeb8403d0c46fde5a9c23599d7e879b1b4bf742",
+  "binary": "f4804d7267c31d0b531084ce2d19b076134f74514b556c892c0086df163204c2",
+  "cli": "1e93ba08e4266f864c753cc4b986a7af67be9c10b83b6e3fbee4c05e5450a224",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "021efcfbdba6e1f1cb89d8b72ddb38bc003fbf111625c883f4b90b1f2604f58a"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "1a5b73a6fa5a3af345c9189ffa5339efcb669da3b7a07d7089127b75853cf6dc",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d6325f6883b65b9c82fcfcb7844fd62c3554d9d26cd13729d154c05b84dcd81a",
+      "cacheKey": "807e6c35ac9da6c84ca57bef546f0f6db47b59af1dcff27c9bff8e2a88d9af9b",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "823e13e33c5682b3de84cdf5523b21b29c0087a88a860182cced97ec96aa5c4b",
+      "cacheKey": "2fd3b839a98452c8a02fece6e12f6ba4a03c0cb8c0d530d5246e7bccf6631b6d",
+      "reused": true
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "66d59a7eec839cd33a3f6082cdfc7d4c66663012535668bb3a56d21aa81a9140",
+      "cacheKey": "72a6131cb8ef132a16bb080adf653d18f403dd1c529b6e2281d33f1d5fb5eb1b",
+      "reused": true
+    },
+    "rust:hics-fm-qt:copy_job::tests::groups::fallback_keeps_order_conflicts_and_single_publication": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4e7bd9edb4758cdee7bdfedb2819bef2f0e150b9ea91bf81ae0e339e439c6bcc",
+      "cacheKey": "29474092c6418b82e2554843fbef975ef27fbdfdf7fc7a2d64d775cc7cbe97b6",
+      "reused": true
+    },
+    "rust:hics-fm-qt:copy_job::tests::groups::local_window_falls_back_on_conflict_and_undo_preserves_existing_file": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4bdc7496034503ac6a637b4271524857b67bb902a0fd75dbe9c85b09b9150b39",
+      "cacheKey": "dd2f31ac995c3ae43ca98f73eca8894550f9192e7371307e5367bdcedd282a5e",
+      "reused": true
+    },
+    "rust:hics-fm-qt:copy_job::tests::groups::source_swap_is_never_retried_as_a_failed_accelerator": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9c7d69575e81b794f87803b393b3b558495a338fade34a46d3abfebb42fb8278",
+      "cacheKey": "73dc451308db5eabbb0201efa601a972c5f2a8e19fa217f21065e8999fb92587",
+      "reused": true
+    },
+    "rust:hics-fm-qt:copy_job::tests::groups::window_stops_on_replaced_second_source_without_replaying_prefix": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "11c91a3c89176863a2debf21dbc4323b5685377a0d5b9b7b6122be549976be6f",
+      "cacheKey": "9fd172e3023a6a11666fafbb50451643be267bfcc9b2973685f06e847cdf2b16",
+      "reused": true
+    },
+    "script:grouped-copy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9bd93630fb4be21ae44be8c92bf8630197bd7f50b8f7328ec076cf17cf3073d8"
+    },
+    "script:long-cancel": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d58746bdc144e1c94efa4cda64054cd1aff89ae4ed0126908a97a9bb9db0b330"
+    },
+    "script:long-pause": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "18573813158841f0825b79d6446786929770676a4c6f4d47300356b5388785ea"
+    },
+    "script:slow-copy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "11fb4d367fea9e3bc01c6725d021ccd9b3909e90fe9d330f00133803334d636d"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "e86c4e8e3b4e44f284270a39527667df610bfad8bbb4a36ae1d0079dc3a41f9d",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "4e8b6f6429c51dd569d545ca87b54d34b11caf9a3cc9550bd137880990ffbd82",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2937087b79bf4ae9412875c67d7895b1c5264321dfafc5ba9fda3453515890a3",
+      "cacheKey": "b787156af328f7776787e7276ffcb40c522c5c4d99f889816d29a800c8b191be",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "7b621f7905a521cffe53338483450e1462dd3c5a45679c9b876bc2faa8912fcd",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3461952733950abbf0fef11762bb9e00b64682928395834387979781346af9a7",
+      "cacheKey": "3535d97250ecc9748a40fb70b323dc75b88bf6b3c536789226d9d19f56ca963a",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "85fc3a8fb660242060079121cc37caeb11847b51d8d00145ba25599637ab2d66"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "aa23fb7a39023325e0d63024b765606f5be78c987f2aeedeca81a3f2c83c5162"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e6da5f160681fb826d5439ea320d2efbd2187745c943d6e1e728d20e9613e4b"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9f03806bf957c9a5486b6bbdd2c1e876d30dd84acba201f6e369e6a8eb2cff9e"
+    }
+  },
+  "frames": {
+    "COPY": {
+      "path": "COPY/frames/458314-19.png",
+      "png": "0db77526b8fb976ef921ae391cadc237580134defea5d6e2e2be7ae25fe3e4ab",
+      "observation": "В списке подсвечены три строки, рамка фокуса на folder. Внизу видны 3 из 3 и 21 Б. Правый край следующей колонки обрезан границей прокручиваемой таблицы."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/458369-6.png",
+      "png": "576b34d69b895ace8a5ec04eba8623a1171365e2992b0306217f182fc176ea41",
+      "observation": "Рамка вокруг file2.txt охватывает значок и обе подписи. Подсказка 32 px справа внизу не перекрывает строку состояния с одним выделенным файлом."
+    }
+  }
+}

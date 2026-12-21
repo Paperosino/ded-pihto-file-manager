@@ -15929,20 +15929,25 @@
       "source": "docs/spec/19-performance.md",
       "line": 376,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
+        "crates/hics-fm-qt/src/copy_dispatch.rs",
         "crates/hics-fm-qt/src/copy_batch.rs",
-        "crates/hics-fm-qt/src/copy_window.rs",
-        "crates/hics-fm-backend-local/src/copy.rs",
-        "docs/implementation/COPY.md",
-        "docs/implementation/JOURNAL.md"
+        "crates/hics-fm-ops/src/engine/copy_window.rs",
+        "crates/hics-fm-backend-local/src/batch_access.rs",
+        "crates/hics-fm-ops/src/journal/retention.rs",
+        "docs/implementation/COPY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-011.json",
+        "gui:COPY",
+        "script:grouped-copy",
+        "gui:VIEWS",
         "script:slow-copy",
-        "gui:COPY"
-      ],
-      "remaining": "Нужен единый путь передачи данных для всех условий §5.4. Группируются метаданные и дескриптор каталога."
+        "rust:hics-fm-qt:copy_job::tests::groups::local_window_falls_back_on_conflict_and_undo_preserves_existing_file",
+        "rust:hics-fm-ops:journal::tests::copy_slot_reclamation_requires_exact_ordered_job_history",
+        "rust:hics-fm-ops:journal::tests::copy_history_rotation_preserves_exact_suffix_and_refuses_external_edits"
+      ]
     },
     {
       "id": "REQ-PERF-012",
@@ -16113,21 +16118,28 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 974,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
+        "crates/hics-fm-qt/src/copy_dispatch.rs",
         "crates/hics-fm-qt/src/copy_batch.rs",
-        "crates/hics-fm-qt/src/copy_window.rs",
-        "crates/hics-fm-backend-local/src/copy.rs",
-        "docs/implementation/COPY.md",
-        "crates/hics-fm-qt/src/copy_group_tests.rs",
-        "docs/implementation/JOURNAL.md"
+        "crates/hics-fm-ops/src/engine/copy_window.rs",
+        "crates/hics-fm-backend-local/src/batch_access.rs",
+        "crates/hics-fm-ops/src/journal/retention.rs",
+        "docs/implementation/COPY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-202.json",
+        "gui:COPY",
+        "script:grouped-copy",
+        "gui:VIEWS",
         "script:slow-copy",
-        "gui:COPY"
-      ],
-      "remaining": "Не доказана полная матрица конфликтов и отказов, включая прерывание пакетной передачи после публикации части файлов."
+        "rust:hics-fm-qt:copy_job::tests::groups::local_window_falls_back_on_conflict_and_undo_preserves_existing_file",
+        "rust:hics-fm-qt:copy_job::tests::groups::window_stops_on_replaced_second_source_without_replaying_prefix",
+        "rust:hics-fm-qt:copy_job::tests::groups::source_swap_is_never_retried_as_a_failed_accelerator",
+        "rust:hics-fm-qt:copy_job::tests::groups::fallback_keeps_order_conflicts_and_single_publication",
+        "script:long-pause",
+        "script:long-cancel"
+      ]
     },
     {
       "id": "REQ-PERF-203",

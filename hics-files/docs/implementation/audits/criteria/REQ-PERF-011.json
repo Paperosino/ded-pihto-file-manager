@@ -2,25 +2,56 @@
   "version": 1,
   "id": "REQ-PERF-011",
   "spec": "| REQ-PERF-011 | Батч-путь копирования MUST включаться автоматически по §5.4 из [07](07-file-operations.md), без настройки пользователем. | MUST |",
-  "build": "d0a2d0ddaf8d3c8f471c70aa72569b7e52447fa0",
+  "build": "a80b1b38f19af045f7111a93a68b99e7e3c4c1d7",
   "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
   "criteria": [
     {
-      "condition": "Автоматический выбор без изменения настроек",
-      "expected": "На медленном томе выполнить безопасный путь",
-      "observed": "Проверка допуска выполнена на дескрипторе назначения, нет ручного выбора ускорения.",
+      "condition": "Автоматический допуск без настройки",
+      "expected": "401 обычный локальный файл образует семь окон до 64",
+      "observed": "Счётчики движка 7/401. Подтверждена отмена всей группы с сохранением оригиналов.",
       "verdict": "PASS",
       "probes": [
-        "script:slow-copy",
-        "gui:COPY"
+        "gui:COPY",
+        "script:grouped-copy"
       ],
-      "route": "Локальная копия через F5 и отчёт",
-      "check": "script:slow-copy + gui:COPY"
+      "route": "Две панели → выделить файлы → F5 → уведомление → подтверждение Undo",
+      "check": "gui:COPY + script:grouped-copy"
     },
     {
-      "condition": "Нужен единый путь передачи данных для всех условий §5.4. Группируются метаданные и дескриптор каталога.",
-      "verdict": "NOT RUN",
-      "reason": "Нужен единый путь передачи данных для всех условий §5.4. Группируются метаданные и дескриптор каталога."
+      "condition": "Отказ при ответе fstatfs свыше 5 мс",
+      "expected": "Пофайловая передача с монотонным прогрессом и одной отменой",
+      "observed": "Внедрена задержка 12 мс. В окнах ноль файлов, Undo убрал 401 копию.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:VIEWS",
+        "script:slow-copy"
+      ],
+      "route": "Две панели → выделить файлы → F5 → уведомление → подтверждение Undo",
+      "check": "gui:VIEWS + script:slow-copy"
+    },
+    {
+      "condition": "Конфликт в хвосте",
+      "expected": "Занятое имя не заменяется, Undo сохраняет чужой файл",
+      "observed": "Из 70 обработаны 69 копий и один пропуск. После отмены остался только исходный конфликт.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:copy_job::tests::groups::local_window_falls_back_on_conflict_and_undo_preserves_existing_file"
+      ],
+      "route": "Две панели → выделить файлы → F5 → уведомление → подтверждение Undo",
+      "check": "rust:hics-fm-qt:copy_job::tests::groups::local_window_falls_back_on_conflict_and_undo_preserves_existing_file"
+    },
+    {
+      "condition": "Границы ротации",
+      "expected": "Ротация доступна только для точной истории текущего задания",
+      "observed": "Проверены порядок ID, сохранение суффикса и отказ при внешнем изменении.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-ops:journal::tests::copy_slot_reclamation_requires_exact_ordered_job_history",
+        "rust:hics-fm-ops:journal::tests::copy_history_rotation_preserves_exact_suffix_and_refuses_external_edits"
+      ],
+      "route": "Две панели → выделить файлы → F5 → уведомление → подтверждение Undo",
+      "check": "rust:hics-fm-ops:journal::tests::copy_slot_reclamation_requires_exact_ordered_job_history + rust:hics-fm-ops:journal::tests::copy_history_rotation_preserves_exact_suffix_and_refuses_external_edits"
     }
-  ]
+  ],
+  "criteria_change": "Прежние условия автоматического выбора и передачи по §5.4 разделены на фактическую передачу 401 файла семью окнами, медленную ФС, конфликт и ротацию истории."
 }
