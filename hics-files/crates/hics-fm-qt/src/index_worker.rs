@@ -87,6 +87,9 @@ pub(super) async fn run(
     mut publish: impl FnMut(String) -> bool,
 ) -> bool {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    if request.as_ref().is_some_and(|(_, q, _)| q.len() > 4096) {
+        return publish(r#"{"invalidQuery":true,"rows":[]}"#.to_owned());
+    }
     let Ok(data) = serde_json::to_vec(&request) else { return false };
     if data.len() > REQUEST || token.is_cancelled() {
         return false;

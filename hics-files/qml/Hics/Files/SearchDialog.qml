@@ -99,6 +99,13 @@ Dialog {
         }
     }
     Timer { id: debounce; objectName: "searchDebounce"; interval: 300; onTriggered: dialog.submit() }
+    Connections {
+        target: search
+        function onSnapshotChanged() {
+            results.currentIndex = 0
+            results.positionViewAtBeginning()
+        }
+    }
     Timer { id: spinnerDelay; objectName: "searchDelay"; interval: 200; running: search.busy; onTriggered: if (search.busy) progress.visible = true }
     Connections { target: search; function onBusyChanged() { if (!search.busy) progress.visible = false } }
     background: Rectangle { radius: Theme.radiusLarge; color: Theme.surfaceContainerHigh; border.color: Theme.outline }
@@ -125,6 +132,7 @@ Dialog {
         TextField {
             id: input
             objectName: "searchQuery"
+            maximumLength: 1048576
             ContextMenu.menu: TextPasteMenu { editor: input; policy: searchPaste }
             Layout.fillWidth: true
             implicitHeight: Theme.rowHeights[4]
@@ -199,17 +207,42 @@ Dialog {
             wrapMode: Text.Wrap
             Accessible.role: Accessible.AlertMessage
         }
+        Label {
+            objectName: "searchCoverage"
+            Layout.fillWidth: true
+            visible: !dialog.recentMode && !!text
+            color: dialog.report.providerIncomplete ? Theme.error : Theme.onSurfaceVariant
+            font.family: Theme.fontFamily
+            wrapMode: Text.Wrap
+            text: dialog.report.providerIncomplete ? qsTr("External search incomplete. Local results are available.")
+                : dialog.report.indexed ? (dialog.report.content ? qsTr("Indexed document text only. Skipped files are not searched.") : qsTr("Indexed names only. File contents are not searched."))
+                : ""
+        }
+        RowLayout {
+            visible: !dialog.recentMode && dialog.report.pages > 1
+            Layout.fillWidth: true
+            ToolbarButton { objectName: "searchPrevPage"; text: qsTr("Previous page"); compact: true; symbol: "chevron_left"; enabled: dialog.report.page > 0; onClicked: search.page(dialog.report.page - 1) }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                color: Theme.onSurfaceVariant
+                text: parent.visible ? Format.number(dialog.report.page + 1) + " / " + Format.number(dialog.report.pages) : ""
+            }
+            ToolbarButton { objectName: "searchNextPage"; text: qsTr("Next page"); compact: true; symbol: "chevron_right"; enabled: dialog.report.page + 1 < dialog.report.pages; onClicked: search.page(dialog.report.page + 1) }
+        }
         Label { id: progress; objectName: "searchActivity"; visible: false; text: dialog.recentMode ? qsTr("Loading…") : dialog.walk ? qsTr("Searching folders…") : qsTr("Searching the index…"); color: Theme.onSurfaceVariant }
         Label {
             Layout.fillWidth: true
-            visible: !!dialog.report.scanIncomplete
+            visible: !!dialog.report.scanIncomplete || !!dialog.report.rootUnavailable || !!dialog.report.invalidQuery
             objectName: "searchIncomplete"
-            text: dialog.report.excluded ? qsTr("This folder is excluded from search.")
+            text: dialog.report.rootUnavailable ? qsTr("Search folder is missing or disabled.")
+                : dialog.report.invalidQuery ? qsTr("The query exceeds 4096 bytes.")
+                : dialog.report.excluded ? qsTr("This folder is excluded from search.")
                 : dialog.report.denied > 0 && !dialog.report.limited && dialog.report.errors === dialog.report.denied
                     //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                     ? qsTr("Search incomplete. Access denied for %Ln items.", "", Number(dialog.report.denied) || 0)
                 //: %Ln counts examined entries. Numbered values give search statistics.
-                : dialog.report.limited ? qsTr("Search limit reached. Checked %Ln entries, found %1, errors: %2.", "", Number(dialog.report.visited) || 0).arg(Format.number(results.count)).arg(Format.number(dialog.report.errors))
+                : dialog.report.limited ? qsTr("Search limit reached. Checked %Ln entries, found %1, errors: %2.", "", Number(dialog.report.visited) || 0).arg(Format.number(dialog.report.totalRows || results.count)).arg(Format.number(dialog.report.errors))
                 //: %Ln counts examined entries. Numbered values give search statistics.
                 : qsTr("Search incomplete. Checked %Ln entries, errors: %1.", "", Number(dialog.report.visited) || 0).arg(Format.number(dialog.report.errors))
             color: Theme.error
@@ -253,7 +286,7 @@ Dialog {
                     //: %1 is the matched name, %2 the parent folder.
                     Accessible.name: Format.pair(qsTr("%1 — %2"), modelData.name, modelData.folder)
                     readonly property string origin: dialog.recentMode ? qsTr("Recent files")
-                        : dialog.report.indexed ? qsTr("Index") : qsTr("Folder scan")
+                        : modelData.provider || (dialog.report.indexed ? qsTr("Index") : qsTr("Folder scan"))
                     //: %1 is the result label preceding the reveal action.
                     Accessible.description: qsTr("%1 · Show in folder").arg(origin)
                     onClicked: dialog.pick(modelData)
@@ -269,7 +302,50 @@ Dialog {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: Theme.spaceXS
-                            Label { Layout.fillWidth: true; text: hit.modelData.name; color: Theme.onSurface; textFormat: Text.PlainText; elide: Text.ElideMiddle; font.family: Theme.fontFamily }
+                            TextEdit {
+                                id: nameLabel
+                                objectName: "searchMatch"
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                readOnly: true
+                                enabled: false
+                                clip: true
+                                color: Theme.onSurface
+                                text: hit.modelData.name
+                                textFormat: TextEdit.PlainText
+                                font.family: Theme.fontFamily
+                                Repeater {
+                                    model: nameLabel.contentWidth > 0 && nameLabel.length > 0 ? (hit.modelData.ranges || []) : []
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        objectName: "searchHighlight"
+                                        readonly property rect first: nameLabel.positionToRectangle(Math.min(nameLabel.length, modelData[0]))
+                                        readonly property rect last: nameLabel.positionToRectangle(Math.min(nameLabel.length, modelData[1]))
+                                        x: Math.min(first.x, last.x)
+                                        y: first.y
+                                        width: Math.abs(last.x - first.x)
+                                        height: first.height
+                                        radius: Theme.spaceXS
+                                        color: Theme.primary
+                                        opacity: 0.18
+                                    }
+                                }
+                            }
+                            Label {
+                                objectName: "scoreBreakdown"
+                                Layout.fillWidth: true
+                                visible: !!hit.modelData.scoreParts
+                                readonly property var parts: hit.modelData.scoreParts
+                                text: !parts ? "" : hit.modelData.provider
+                                    //: %1 is the provider position.
+                                    ? qsTr("Provider rank %1").arg(hit.modelData.providerRank)
+                                    //: %1 is the name match, %2 the content score, %3 the recency boost and %4 the total score.
+                                    : qsTr("Name %1 · Text %2 · Recency %3 · Total %4").arg(parts.nameMatch).arg(parts.bm25_content.toFixed(2)).arg(parts.boost_recency).arg(parts.total.toFixed(2))
+                                color: Theme.onSurfaceVariant
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSmall
+                                wrapMode: Text.Wrap
+                            }
                             Label {
                                 Layout.fillWidth: true
                                 visible: !!hit.modelData.snippet
@@ -318,7 +394,7 @@ Dialog {
             EmptyState {
                 objectName: "searchEmptyState"
                 anchors.fill: parent
-                visible: !!dialog.report.rows && !dialog.report.scanIncomplete && !results.count && !search.busy
+                visible: !!dialog.report.rows && !dialog.report.rootUnavailable && !dialog.report.invalidQuery && !dialog.report.scanIncomplete && !results.count && !search.busy
                 reason: dialog.recentMode ? (input.text.trim() ? qsTr("No matching files.") : qsTr("No recent files.")) : dialog.report.needsIndex ? qsTr("Enable indexing in settings to search file contents.") : dialog.report.failed ? qsTr("Search is unavailable.") : (dialog.walk || dialog.report.indexed === false) ? qsTr("No matching files.") : qsTr("No matches in the index.")
                 primaryText: dialog.recentMode ? qsTr("Try again") : dialog.fullText ? qsTr("Search by name") : dialog.walk ? qsTr("Try again") : qsTr("Search without the index")
                 primarySymbol: "search"

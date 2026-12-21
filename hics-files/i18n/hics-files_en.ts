@@ -4794,6 +4794,44 @@ Details: %2</translation>
             <source>Enable indexing in settings to search file contents.</source>
             <translation>Enable indexing in settings to search file contents.</translation>
         </message>
+        <message>
+            <source>External search incomplete. Local results are available.</source>
+            <translation>External search incomplete. Local results are available.</translation>
+        </message>
+        <message>
+            <source>Indexed document text only. Skipped files are not searched.</source>
+            <translation>Indexed document text only. Skipped files are not searched.</translation>
+        </message>
+        <message>
+            <source>Indexed names only. File contents are not searched.</source>
+            <translation>Indexed names only. File contents are not searched.</translation>
+        </message>
+        <message>
+            <source>Previous page</source>
+            <translation>Previous page</translation>
+        </message>
+        <message>
+            <source>Next page</source>
+            <translation>Next page</translation>
+        </message>
+        <message>
+            <source>Search folder is missing or disabled.</source>
+            <translation>Search folder is missing or disabled.</translation>
+        </message>
+        <message>
+            <source>The query exceeds 4096 bytes.</source>
+            <translation>The query exceeds 4096 bytes.</translation>
+        </message>
+        <message>
+            <source>Provider rank %1</source>
+            <extracomment>%1 is the provider position.</extracomment>
+            <translation>Provider rank %1</translation>
+        </message>
+        <message>
+            <source>Name %1 · Text %2 · Recency %3 · Total %4</source>
+            <extracomment>%1 is the name match, %2 the content score, %3 the recency boost and %4 the total score.</extracomment>
+            <translation>Name %1 · Text %2 · Recency %3 · Total %4</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>

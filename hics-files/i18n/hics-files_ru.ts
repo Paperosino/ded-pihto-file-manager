@@ -4831,6 +4831,44 @@ Details: %2</source>
             <source>Enable indexing in settings to search file contents.</source>
             <translation>Для поиска по содержимому включите индексацию в настройках.</translation>
         </message>
+        <message>
+            <source>External search incomplete. Local results are available.</source>
+            <translation>Внешний поиск неполный. Локальные результаты доступны.</translation>
+        </message>
+        <message>
+            <source>Indexed document text only. Skipped files are not searched.</source>
+            <translation>Только текст из индекса. Пропущенные файлы не участвуют в поиске.</translation>
+        </message>
+        <message>
+            <source>Indexed names only. File contents are not searched.</source>
+            <translation>Поиск по именам в индексе. Содержимое файлов не проверяется.</translation>
+        </message>
+        <message>
+            <source>Previous page</source>
+            <translation>Предыдущая страница</translation>
+        </message>
+        <message>
+            <source>Next page</source>
+            <translation>Следующая страница</translation>
+        </message>
+        <message>
+            <source>Search folder is missing or disabled.</source>
+            <translation>Папка поиска недоступна или отключена.</translation>
+        </message>
+        <message>
+            <source>The query exceeds 4096 bytes.</source>
+            <translation>Запрос превышает 4096 байт.</translation>
+        </message>
+        <message>
+            <source>Provider rank %1</source>
+            <extracomment>%1 is the provider position.</extracomment>
+            <translation>Позиция у провайдера %1</translation>
+        </message>
+        <message>
+            <source>Name %1 · Text %2 · Recency %3 · Total %4</source>
+            <extracomment>%1 is the name match, %2 the content score, %3 the recency boost and %4 the total score.</extracomment>
+            <translation>Имя %1 · Текст %2 · Свежесть %3 · Итог %4</translation>
+        </message>
     </context>
     <context>
         <name>StorageDialog</name>

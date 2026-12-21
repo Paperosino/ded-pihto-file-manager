@@ -1977,59 +1977,59 @@
         </message>
         <message>
             <source>Color scheme</source>
-            <translation>⟦Color scheme ···⟧</translation>
+            <translation>Ĥíĉš Fíĺéš: Ĉóĺóŕ šĉĥémé····</translation>
         </message>
         <message>
             <source>System</source>
-            <translation>⟦System ···⟧</translation>
+            <translation>Ĥíĉš Fíĺéš: Šýšţém··</translation>
         </message>
         <message>
             <source>Light</source>
-            <translation>⟦Light ···⟧</translation>
+            <translation>Ĥíĉš Fíĺéš: Ĺíĝĥţ·</translation>
         </message>
         <message>
             <source>Dark</source>
-            <translation>⟦Dark ···⟧</translation>
+            <translation>Ĥíĉš Fíĺéš: Đáŕķ·</translation>
         </message>
         <message>
             <source>Compact rows</source>
-            <translation>⟦Compact rows ···⟧</translation>
+            <translation>Ĥíĉš Fíĺéš: Ĉómṕáĉţ ŕóŵš····</translation>
         </message>
         <message>
             <source>Duplicate tab</source>
-            <translation>⟦Duplicate tab ···⟧</translation>
+            <translation>Ĥíĉš Fíĺéš: Đúṕĺíĉáţé ţáƀ····</translation>
         </message>
         <message>
             <source>Close tabs to the left</source>
-            <translation>⟦Close tabs to the left ···⟧</translation>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé ţáƀš ţó ţĥé ĺéƒţ·······</translation>
         </message>
         <message>
             <source>Close tabs to the right</source>
-            <translation>⟦Close tabs to the right ···⟧</translation>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé ţáƀš ţó ţĥé ŕíĝĥţ········</translation>
         </message>
         <message>
             <source>Move tab left</source>
-            <translation>⟦Move tab left ···⟧</translation>
+            <translation>Ĥíĉš Fíĺéš: Móṽé ţáƀ ĺéƒţ····</translation>
         </message>
         <message>
             <source>Move tab right</source>
-            <translation>⟦Move tab right ···⟧</translation>
+            <translation>Ĥíĉš Fíĺéš: Móṽé ţáƀ ŕíĝĥţ····</translation>
         </message>
         <message>
             <source>Tabs can only be moved within this window.</source>
-            <translation>⟦Tabs can only be moved within this window. ···⟧</translation>
+            <translation>Ĥíĉš Fíĺéš: Ţáƀš ĉáń óńĺý ƀé móṽéđ ŵíţĥíń ţĥíš ŵíńđóŵ.··············</translation>
         </message>
         <message>
             <source>Tab actions</source>
-            <translation>⟦Tab actions ···⟧</translation>
+            <translation>Ĥíĉš Fíĺéš: Ţáƀ áĉţíóńš···</translation>
         </message>
         <message>
             <source>Open folders on drag</source>
-            <translation>⟦Open folders on drag ···⟧</translation>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń ƒóĺđéŕš óń đŕáĝ·······</translation>
         </message>
         <message>
             <source>%1 ms</source>
-            <translation>⟦%1 ms ···⟧</translation>
+            <translation>Ĥíĉš Fíĺéš: %1 mš·</translation>
         </message>
         <message>
             <source>Reduce motion</source>
@@ -4830,6 +4830,44 @@ Details: %2</source>
         <message>
             <source>Enable indexing in settings to search file contents.</source>
             <translation>Ĥíĉš Fíĺéš: Éńáƀĺé íńđéẋíńĝ íń šéţţíńĝš ţó šéáŕĉĥ ƒíĺé ĉóńţéńţš.··················</translation>
+        </message>
+        <message>
+            <source>External search incomplete. Local results are available.</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţéŕńáĺ šéáŕĉĥ íńĉómṕĺéţé. Ĺóĉáĺ ŕéšúĺţš áŕé áṽáíĺáƀĺé.···················</translation>
+        </message>
+        <message>
+            <source>Indexed document text only. Skipped files are not searched.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńđéẋéđ đóĉúméńţ ţéẋţ óńĺý. Šķíṕṕéđ ƒíĺéš áŕé ńóţ šéáŕĉĥéđ.····················</translation>
+        </message>
+        <message>
+            <source>Indexed names only. File contents are not searched.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńđéẋéđ ńáméš óńĺý. Ƒíĺé ĉóńţéńţš áŕé ńóţ šéáŕĉĥéđ.·················</translation>
+        </message>
+        <message>
+            <source>Previous page</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš ṕáĝé····</translation>
+        </message>
+        <message>
+            <source>Next page</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéẋţ ṕáĝé···</translation>
+        </message>
+        <message>
+            <source>Search folder is missing or disabled.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéáŕĉĥ ƒóĺđéŕ íš míššíńĝ óŕ đíšáƀĺéđ.············</translation>
+        </message>
+        <message>
+            <source>The query exceeds 4096 bytes.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé qúéŕý éẋĉééđš 4096 ƀýţéš.··········</translation>
+        </message>
+        <message>
+            <source>Provider rank %1</source>
+            <extracomment>%1 is the provider position.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕóṽíđéŕ ŕáńķ %1·····</translation>
+        </message>
+        <message>
+            <source>Name %1 · Text %2 · Recency %3 · Total %4</source>
+            <extracomment>%1 is the name match, %2 the content score, %3 the recency boost and %4 the total score.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ńámé %1 · Ţéẋţ %2 · Ŕéĉéńĉý %3 · Ţóţáĺ %4··············</translation>
         </message>
     </context>
     <context>

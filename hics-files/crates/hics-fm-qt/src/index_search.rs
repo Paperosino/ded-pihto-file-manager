@@ -26,6 +26,8 @@ mod qobject {
         #[qinvokable]
         fn run(self: Pin<&mut SearchModel>, root: QString, text: QString, walk: bool);
         #[qinvokable]
+        fn page(self: Pin<&mut SearchModel>, index: i32);
+        #[qinvokable]
         fn clear_catalog(self: Pin<&mut SearchModel>);
         #[qinvokable]
         fn cancel(self: Pin<&mut SearchModel>);
@@ -43,6 +45,7 @@ pub struct SearchModelRust {
     revision: u32,
     suspended: bool,
     snapshot: QString,
+    pages: Vec<String>,
     token: CancellationToken,
 }
 impl Drop for SearchModelRust {
@@ -124,8 +127,16 @@ impl qobject::SearchModel {
         });
     }
 
+    fn page(mut self: Pin<&mut Self>, index: i32) {
+        let Some(data) = usize::try_from(index).ok().and_then(|i| self.rust().pages.get(i)) else {
+            return;
+        };
+        let snapshot = QString::from(data);
+        self.as_mut().set_snapshot(snapshot);
+    }
     fn cancel(mut self: Pin<&mut Self>) {
         self.rust().token.cancel();
+        self.as_mut().rust_mut().pages.clear();
         self.as_mut().set_snapshot(QString::default());
         self.set_busy(false);
     }
@@ -176,7 +187,7 @@ impl qobject::SearchModel {
     }
     fn start(mut self: Pin<&mut Self>, request: Option<(String, String, bool)>) {
         self.as_mut().cancel();
-        if request.as_ref().is_some_and(|(_, q, _)| q.trim().is_empty()) {
+        if request.as_ref().is_some_and(|(_, q, _)| q.is_empty()) {
             return;
         }
         let Some(paths) = crate::host_runtime::search_paths() else {
@@ -201,13 +212,15 @@ impl qobject::SearchModel {
                 let updates = qt.clone();
                 let success = crate::index_worker::run(&paths, Some(request), &token, |snapshot| {
                     let current = token.clone();
+                    let pages = paginate(snapshot);
                     updates
                         .queue(move |mut model| {
                             crate::require_gui_thread();
                             if current.is_cancelled() {
                                 return;
                             }
-                            model.as_mut().set_snapshot(QString::from(&snapshot));
+                            model.as_mut().rust_mut().pages = pages;
+                            model.as_mut().page(0);
                             if !current.is_cancelled() {
                                 model.set_busy(false);
                             }
@@ -243,4 +256,41 @@ impl qobject::SearchModel {
 
 pub(crate) async fn drained(timeout: std::time::Duration) -> bool {
     matches!(tokio::time::timeout(timeout, WORK.acquire()).await, Ok(Ok(_)))
+}
+
+fn paginate(snapshot: String) -> Vec<String> {
+    let Ok(mut report) = serde_json::from_str::<serde_json::Value>(&snapshot) else {
+        return vec![snapshot];
+    };
+    let Some(rows) = report["rows"].as_array_mut() else { return vec![snapshot] };
+    rows.truncate(hics_fm_core::DEFAULT_LIMIT);
+    let mut rows = std::mem::take(rows).into_iter();
+    let count = rows.len();
+    let pages = count.div_ceil(1000).max(1);
+    report["totalRows"] = count.into();
+    report["pages"] = pages.into();
+    (0..pages)
+        .map(|page| {
+            report["page"] = page.into();
+            report["rows"] = serde_json::Value::Array(rows.by_ref().take(1000).collect());
+            report.to_string()
+        })
+        .collect()
+}
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn bounded_pages() -> Result<(), serde_json::Error> {
+        let rows: Vec<_> = (0..100_000).collect();
+        let pages = super::paginate(serde_json::json!({"rows":rows}).to_string());
+        assert_eq!(pages.len(), 10);
+        for (i, p) in pages.iter().enumerate() {
+            let v: serde_json::Value = serde_json::from_str(p)?;
+            assert_eq!(v["page"], i);
+            assert_eq!(v["totalRows"], 10000);
+            assert_eq!(v["rows"][0], i * 1000);
+            assert_eq!(v["rows"][999], i * 1000 + 999);
+        }
+        Ok(())
+    }
 }

@@ -386,7 +386,7 @@ try:
         views = private['config'] / 'hics-fm/views.json'
         if views.exists():
             views.unlink()
-        env.update(HICS_SEARCH_REOPEN='1', HICS_FM_SMOKE_OUTPUT=str(case / 'warm'))
+        env.update(HICS_SEARCH_REOPEN='1', HICS_FM_SEARCH_PROVIDER='nautilus', HICS_FM_SMOKE_OUTPUT=str(case / 'warm'))
         warm = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, timeout=42, check=False)
         (case / 'warm.log').write_bytes(warm.stderr)
         assert warm.returncode == 0 and b'PASS: search and reveal' in warm.stderr, warm.stderr[-2500:]

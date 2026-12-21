@@ -15,6 +15,8 @@
 #[cfg(test)]
 mod acceptance;
 mod background;
+mod presentation;
+mod provider;
 mod recent;
 pub mod saved;
 pub use recent::{recent, recent_target};
@@ -609,7 +611,7 @@ fn run(
         ranked.sort_by(|(a, p, ..), (b, q, ..)| {
             b.total_cmp(a).then_with(|| result_key(p).cmp(&result_key(q)))
         });
-        for (_, path, expected, key) in ranked {
+        for (score, path, expected, key) in ranked {
             if cancel() {
                 return Err("cancelled".into());
             }
@@ -627,6 +629,7 @@ fn run(
                     continue;
                 };
                 let mut row = hit(p, &m)?;
+                presentation::explain(&mut row, "", Some(score))?;
                 if rows.len() < 20 {
                     if let Some(text) = content::read_verified(cache, file, relative, &m, &cancel)?
                     {
@@ -657,10 +660,21 @@ fn run(
         scan.errors += hidden;
     }
     if !full {
+        let term = if negative.is_empty() && bytes.is_none() { needle.as_str() } else { "" };
+        for (_, row) in &mut rows {
+            if cancel() {
+                return Err(SearchError::Cancelled);
+            }
+            presentation::explain(row, term, None)?;
+        }
         rows.sort_by(|(a, _), (b, _)| result_key(a).cmp(&result_key(b)));
     }
     let rows: Vec<_> = rows.into_iter().map(|(_, row)| row).collect();
-    Ok(json!({"rows":rows,"partial":base.is_none() || scan.incomplete(),"scanIncomplete":scan.incomplete(),"errors":scan.errors,"skipped":scan.skipped,"denied":scan.denied,"visited":scan.entries,"limited":scan.limited,"excluded":scan.excluded,"indexed":base.is_some(),"reused":reused,"refreshed":refreshed,"resumed":resumed,"content":full}).to_string())
+    let mut report = json!({"rows":rows,"partial":base.is_none() || scan.incomplete(),"scanIncomplete":scan.incomplete(),"errors":scan.errors,"skipped":scan.skipped,"denied":scan.denied,"visited":scan.entries,"limited":scan.limited,"excluded":scan.excluded,"indexed":base.is_some(),"reused":reused,"refreshed":refreshed,"resumed":resumed,"content":full});
+    if !full && base.is_some() && negative.is_empty() && bytes.is_none() {
+        provider::supplement(root, text, &mut report, &cancel);
+    }
+    Ok(report.to_string())
 }
 /// Publish an initial result and refresh the active catalog off the UI thread.
 /// Closing the owner or replacing its request cancels the subscription.
@@ -676,7 +690,11 @@ pub fn follow(
         if cancel() {
             return Ok(());
         }
-        let result = search(paths, uri, text, walk, &cancel)?;
+        let result = if text.len() > 4096 {
+            json!({"invalidQuery":true,"rows":[]}).to_string()
+        } else {
+            search(paths, uri, text, walk, &cancel)?
+        };
         #[derive(serde::Deserialize, Default)]
         #[serde(default)]
         struct State {
@@ -745,7 +763,13 @@ pub fn search(
 ) -> Result<String> {
     lower_priority();
     let location = Uri::parse(uri)?;
-    let root = Path::new(std::ffi::OsStr::from_bytes(location.local_bytes())).canonicalize()?;
+    let raw = Path::new(std::ffi::OsStr::from_bytes(location.local_bytes()));
+    let Ok(root) = raw.canonicalize() else {
+        return Ok(json!({"rootUnavailable":true,"rows":[],"partial":true}).to_string());
+    };
+    if !root.is_dir() || !indexing_allowed(&root).unwrap_or(false) {
+        return Ok(json!({"rootUnavailable":true,"rows":[],"partial":true,"excluded":true,"scanIncomplete":true}).to_string());
+    }
     if !allowed_root(&root) {
         return Err("unsupported search root".into());
     }
@@ -1089,7 +1113,10 @@ mod tests {
         fs::write(root.join(".gitignore"), "ignored/\nsub/\n")?;
         assert_eq!(query("кв", true)?["rows"], json!([]));
         fs::write(root.join(".gitignore"), "ignored/\n")?;
-        assert_eq!(query("кв", true)?["rows"], a["rows"]);
+        let restored = query("кв", true)?;
+        assert_eq!(restored["rows"], query("кв", false)?["rows"]);
+        assert_eq!(restored["rows"][0]["uri"], a["rows"][0]["uri"]);
+        assert_eq!(restored["rows"][0]["ranges"], json!([[0, 2]]));
         for i in 0..1000 {
             fs::write(root.join(format!("sub/series-{i:04}")), b"")?;
         }

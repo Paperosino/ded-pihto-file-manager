@@ -1310,9 +1310,23 @@ Item {
                 }
                 auto feedback = notice ? notice->property("text").toString() : QString();
                 feedback.remove(QChar(0x00a0)).remove(QChar(0x202f)).remove(' ').remove(',');
-                if (!result["limited"].toBool() || result["rows"].toArray().size()!=10000 ||
+                if (!result["limited"].toBool() || result["rows"].toArray().size()!=1000 ||
+                    result["pages"].toInt()!=10 || result["totalRows"].toInt()!=10000 ||
                     !notice || !notice->isVisible() || !feedback.contains("10000") ||
                     !empty || empty->isVisible()) { fail("limit feedback"); return; }
+                if(p.stage==2){
+                    if(!pointer(root->findChild<QQuickItem*>("searchNextPage"),Qt::LeftButton)){fail("next results page");return;}
+                    p.stage=4;return;
+                }
+                if(p.stage==4){
+                    if(result["page"].toInt()!=1 || !result["rows"].toArray().first().toObject()["name"].toString().startsWith("01000")){
+                        fail("wrong result page");return;
+                    }
+                    if(!pointer(root->findChild<QQuickItem*>("searchPrevPage"),Qt::LeftButton)){fail("previous results page");return;}
+                    p.stage=5;return;
+                }
+                if(result["page"].toInt()!=0){fail("first page not restored");return;}
+                query->forceActiveFocus();
                 if (!window->grabWindow().save(m_output + ".limit.png")) { fail("limit frame"); return; }
                 p.stage=3;
                 input("content:keep"); key(Qt::Key_Return); return;
@@ -1334,6 +1348,22 @@ Item {
         case 1:
             if (!popup->property("opened").toBool() || !query->hasActiveFocus()) return;
             if (qEnvironmentVariableIntValue("HICS_SEARCH_REOPEN")==1) window->setWidth(660);
+            if(!QMetaObject::invokeMethod(search,"run",Q_ARG(QString,QUrl::fromLocalFile(home).toString()),
+                Q_ARG(QString,QString(1024*1024,'x')),Q_ARG(bool,false))) {fail("large request");return;}
+            p.stage=80;return;
+        case 80:
+            if(!result.contains("rows"))return;
+            if(!result["invalidQuery"].toBool()){fail("large request accepted");return;}
+            if(!QMetaObject::invokeMethod(search,"run",Q_ARG(QString,QUrl::fromLocalFile(home+"/missing-root").toString()),
+                Q_ARG(QString,QStringLiteral("txt")),Q_ARG(bool,false))) {fail("missing folder probe");return;}
+            p.stage=81;return;
+        case 81:
+            if(!result.contains("rows"))return;
+            if(!result["rootUnavailable"].toBool() || !result["rows"].toArray().isEmpty() ||
+               !root->findChild<QQuickItem*>("searchIncomplete") || !root->findChild<QQuickItem*>("searchIncomplete")->isVisible()){
+                fail("missing root warning");return;
+            }
+            p.stage=1;
             input("never-present");
             {
                 auto* debounce = root->findChild<QObject*>("searchDebounce");
@@ -1350,6 +1380,10 @@ Item {
             if (!result.contains("rows")) return;
             if (!result["rows"].toArray().isEmpty() || !result["indexed"].toBool()) { fail("empty index"); return; }
             if (!result["reused"].toBool()) { fail("startup catalog missing"); return; }
+            if (result["providerIncomplete"].toBool()!=(qEnvironmentVariableIntValue("HICS_SEARCH_REOPEN")==1) ||
+                !root->findChild<QQuickItem*>("searchCoverage") || !root->findChild<QQuickItem*>("searchCoverage")->isVisible()){
+                fail("empty result coverage or optional provider status");return;
+            }
             input("\\xff"); p.stage=20; return;
         case 20:
             if (!result.contains("rows")) return;
@@ -1384,6 +1418,19 @@ Item {
                 auto* results = root->findChild<QQuickItem*>("searchResults");
                 auto* row = results ? results->property("currentItem").value<QQuickItem*>() : nullptr;
                 if (!row) return;
+                auto* score=row->findChild<QQuickItem*>("scoreBreakdown");
+                auto* coverage=root->findChild<QQuickItem*>("searchCoverage");
+                auto* nameLabel=row->findChild<QQuickItem*>("searchMatch");
+                const auto hit=result["rows"].toArray().first().toObject();
+                bool marked=false;
+                if(nameLabel) for(auto* item:nameLabel->childItems())
+                    if(item->objectName()=="searchHighlight" && item->width()>0 && item->height()>0) marked=true;
+                if(!marked || !score || !score->isVisible() || !coverage || !coverage->isVisible()
+                    || hit["ranges"].toArray()!=QJsonArray{QJsonArray{2,7}}
+                    || hit["scoreParts"].toObject()["total"].toDouble()!=1.0){
+                    qWarning()<<"score probe"<<marked<<score<<coverage<<hit["ranges"]<<hit["scoreParts"];
+                    fail("missing score, coverage or match bounds");return;
+                }
                 auto* origin = row->findChild<QQuickItem*>("searchOrigin");
                 if (!origin || !origin->isVisible() || origin->property("text").toString().isEmpty()
                     || origin->property("text") != row->property("origin")) {fail("result origin");return;}

@@ -647,3 +647,28 @@ fn marker_restricts_existing_index_and_nested_search_even_when_dangling() -> Res
     );
     Ok(())
 }
+
+#[test]
+fn unavailable_root_hides_old_index() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path().join("tree");
+    let paths = SearchPaths::new(dir.path().join("config"), dir.path().join("cache"))?;
+    fs::create_dir(&root)?;
+    fs::write(root.join("found.txt"), b"doc")?;
+    let uri = Uri::from_absolute_bytes(root.as_os_str().as_bytes())?;
+    let read = || -> Result<Json> {
+        Ok(serde_json::from_str(&search(&paths, uri.as_str(), "found", false, || false)?)?)
+    };
+    let first = read()?;
+    assert_eq!(first["indexed"], true);
+    assert_eq!(first["rows"].as_array().map(Vec::len), Some(1));
+    fs::write(root.join(".hics-noindex"), b"")?;
+    let disabled = read()?;
+    assert_eq!(disabled["rootUnavailable"], true);
+    assert_eq!(disabled["rows"], json!([]));
+    fs::rename(&root, dir.path().join("gone"))?;
+    let gone = read()?;
+    assert_eq!(gone["rootUnavailable"], true);
+    assert_eq!(gone["rows"], json!([]));
+    Ok(())
+}
