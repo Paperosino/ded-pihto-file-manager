@@ -244,14 +244,57 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: Theme.small
         spacing: 4
-        MaterialIcon {
-            // REQ-META-027: the icon follows the MIME type, from the same table the
-            // type column uses.
-            symbol: row.iconSymbol
-            color: Theme.primary
-            font.pixelSize: row.controller.iconSize
+        Item {
             Layout.alignment: Qt.AlignHCenter
             Layout.fillHeight: true
+            Layout.preferredWidth: row.controller.iconSize
+            Layout.preferredHeight: row.controller.iconSize
+            MaterialIcon {
+                anchors.centerIn: parent
+                symbol: row.iconSymbol
+                color: Theme.primary
+                font.pixelSize: row.controller.iconSize
+                visible: !gridThumb.item?.ready
+            }
+            Loader {
+                id: gridThumb
+                anchors.fill: parent
+                readonly property var viewport: row.GridView.view
+                active: row.controller.icons && row.visible && !!viewport && row.index >= 0
+                    && row.y + row.height > viewport.contentY && row.y < viewport.contentY + viewport.height
+                    && row.kindId === "file" && row.entryUri.startsWith("file:")
+                    && /[.](png|jpe?g|gif|bmp|webp)$/i.test(row.entryUri)
+                sourceComponent: Component {
+                    Item {
+                        id: cellPreview
+                        readonly property bool ready: picture.status === Image.Ready
+                        // Reused delegates must drop old pixels even for edits at the same URI.
+                        readonly property string generation: JSON.stringify([row.entryUri, row.sizeBytes,
+                            row.modified, row.modifiedNsec])
+                        property bool initialized: false
+                        onGenerationChanged: if (initialized) {
+                            cached.cancel()
+                            settle.restart()
+                        }
+                        Component.onCompleted: { initialized = true; settle.start() }
+                        Component.onDestruction: if (cached) cached.cancel()
+                        PreviewModel { id: cached }
+                        Timer {
+                            id: settle
+                            interval: 80
+                            onTriggered: cached.inspectCached(row.entryUri)
+                        }
+                        ViewportImage {
+                            id: picture
+                            objectName: "gridCachedThumbnail"
+                            anchors.fill: parent
+                            inViewport: gridThumb.active
+                            thumbnailSource: cached.imageSource
+                            Accessible.ignored: true
+                        }
+                    }
+                }
+            }
         }
         Label {
             id: captionLabel

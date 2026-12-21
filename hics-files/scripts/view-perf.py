@@ -11,7 +11,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(binary, probe, home, count, seconds, target=None):
+def run(binary, probe, home, count, seconds, target=None, grid=None):
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(HOME=str(home), PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=tmp, TMPDIR=tmp,
                    QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
@@ -19,6 +19,8 @@ def run(binary, probe, home, count, seconds, target=None):
         for name in ("DATA", "CACHE", "CONFIG", "STATE"):
             env[f"XDG_{name}_HOME"] = f"{tmp}/{name}"
         env["XDG_CACHE_HOME"] = str(home.parent / "cache")
+        if grid:
+            env["BENCH_GRID"] = str(grid)
         if target:
             env["BENCH_TARGET"] = target.as_uri()
         env["BENCH_START"] = str(time.monotonic_ns())
@@ -28,7 +30,7 @@ def run(binary, probe, home, count, seconds, target=None):
         if (row["rows"] != count or row["rss_kib"] <= 0 or row["final_kib"] <= 0
                 or not 0 < row["swap_ms"] <= row["ready_ms"]):
             raise ValueError(row)
-        if count == 100000:
+        if grid or count == 100000:
             if (not row["recycled"] or row["frames"] < 30 or row["p99_ms"] <= 0
                     or row["scroll_ms"] < seconds*1000 or row["high"] - row["low"] < 1000):
                 raise ValueError(row)

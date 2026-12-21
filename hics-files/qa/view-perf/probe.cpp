@@ -40,6 +40,10 @@ class Observer final : public QObject {
     int initial = 0, peak = 0, minIndex = INT_MAX, maxIndex = -1;
     QHash<QObject*,int> seen;
     bool recycled = false;
+    const bool grid = qEnvironmentVariableIsSet("BENCH_GRID");
+    bool switched = false;
+    int hits = 0;
+    qint64 nextMove = 0;
 
     bool eventFilter(QObject *obj, QEvent *event) override {
         if (!window && event->type() == QEvent::Show && (window = qobject_cast<QQuickWindow*>(obj))) {
@@ -54,7 +58,13 @@ class Observer final : public QObject {
     void frame(qint64 t) {
         if (!first) first = t;
         if (!view) {
-            for (auto item : window->findChildren<QQuickItem*>("listViewport"))
+            if (grid && !switched && window->isActive() && window->findChild<QQuickItem*>("listViewport")) {
+                switched = true;
+                QTest::keyClick(window.data(), Qt::Key_1, Qt::ControlModifier);
+                window->update();
+                return;
+            }
+            for (auto item : window->findChildren<QQuickItem*>(grid ? "gridViewport" : "listViewport"))
                 if (item->isVisible()) { view = item; break; }
         }
         if (!view || view->property("count").toInt() != (!target.isEmpty() && !tab ? 0 : rows)) {
@@ -84,7 +94,7 @@ class Observer final : public QObject {
         if (!ready) {
             ready = t;
             initial = rss();
-            if (rows < 100000) {
+            if (!grid && rows < 100000) {
                 tab = now();
                 if (target.isEmpty()) {
                     QTest::keyClick(window.data(), Qt::Key_T, Qt::ControlModifier);
@@ -110,16 +120,33 @@ class Observer final : public QObject {
                 ++frames;
             }
             last = t;
-            if (scrolling && frames%120 == 0) peak = qMax(peak,rss());
+            if (scrolling && (grid || frames%120 == 0)) peak = qMax(peak,rss());
             const qint64 elapsed = t-scrolling;
             if (scrolling && elapsed >= qgetenv("BENCH_SECONDS").toLongLong()*1000000000LL) {
                 finish(t);
                 return;
             }
+            if (grid) {
+                if (t < nextMove) { window->update(); return; }
+                // Dwell on each page long enough to exercise actual cache lookups.
+                nextMove = t + 300000000;
+                int loaded = 0;
+                for (auto child : content->childItems()) {
+                    if (!child->isVisible() || child->y() < -content->y() ||
+                        child->y()+child->height() > -content->y()+view->height()) continue;
+                    auto image = child->findChild<QQuickItem*>("gridCachedThumbnail");
+                    if (image && image->isVisible() && image->property("status").toInt()==1) ++loaded;
+                }
+                if (loaded > 0) {
+                    if (scrolling && !hits) window->grabWindow().save(qEnvironmentVariable("BENCH_GRID"));
+                    if (scrolling) ++hits;
+                }
+            }
             const double range = view->property("contentHeight").toDouble()-view->height();
-            const auto step = (++moves)%2000;
+            const int steps = grid ? 160 : 1000;
+            const auto step = (++moves)%(2*steps);
             view->setProperty("contentY", view->property("originY").toDouble() +
-                              range * qMin(step,2000-step)/1000.);
+                              range * qMin(step,2*steps-step)/steps);
         }
         window->update();
     }
@@ -133,6 +160,7 @@ class Observer final : public QObject {
             {"peak_sample_kib",peak},{"recycled",recycled},{"low",minIndex},{"high",maxIndex},
             {"frames",frames},{"warm_kib",warmed},{"scroll_ms",scrolling ? (t-scrolling)/1e6 : 0},
             {"p99_ms",bucket/100.}};
+        if (grid) report.insert("loadedPages",hits);
         fprintf(stdout,"%s\n",QJsonDocument(report).toJson(QJsonDocument::Compact).constData());
         fflush(stdout);
         QCoreApplication::quit();

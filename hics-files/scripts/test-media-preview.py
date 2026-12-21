@@ -36,7 +36,7 @@ def pdf():
     return buf
 
 
-def decode(path):
+def decode(path, rejected=False):
     helper = Path(sys.argv[1]).resolve().with_name("hics-fm-media")
     args = ["bwrap","--unshare-all","--die-with-parent","--new-session",
             "--ro-bind","/usr","/usr","--ro-bind-try","/lib","/lib","--ro-bind-try","/lib64","/lib64",
@@ -44,6 +44,10 @@ def decode(path):
             "--clearenv","--setenv","HICS_FM_PREVIEW_BWRAP","1","--","/helper","--thumbnail-source"]
     with path.open("rb") as source:
         run = subprocess.run(args, stdin=source, capture_output=True, timeout=8)
+    if rejected:
+        check(run.returncode == 1 and run.stdout.split(b"\n", 1) ==
+              [b"S:bwrap+seccomp+landlock", b"E:invalid_media\n"], run.stdout[:90])
+        return
     check(run.returncode==0,(path,run.returncode,run.stdout[:64],run.stderr[:300]))
     level, dims, kind, png = run.stdout.split(b"\n",3)
     check(level==b"S:bwrap+seccomp+landlock" and kind==b"P" and len(png)<524288,(level,kind))
@@ -51,28 +55,6 @@ def decode(path):
     check(im.format=="PNG" and max(im.size)<=256,im.size)
     return im.convert("RGB"), dims, run.stderr
 
-
-def nef():
-    # Uncompressed Nikon TIFF/EP, 45 MP Bayer plane, without any preview IFD.
-    import struct
-    pack = lambda fmt,*vals: struct.pack("<"+fmt,*vals)
-    w,h=8256,5504
-    tags={256:(4,w),257:(4,h),258:(3,16),259:(3,1),262:(3,32803),
-          271:(2,b"NIKON CORPORATION\0"),272:(2,b"NIKON D850\0"),
-          273:(4,4096),277:(3,1),278:(4,h),279:(4,2*w*h),284:(3,1),
-          33421:(3,pack("HH",2,2)),33422:(1,bytes([0,1,1,2]))}
-    header=bytearray(b"II*\0"+pack("IH",8,len(tags)))
-    extra=bytearray()
-    for tag,(kind,val) in sorted(tags.items()):
-        if isinstance(val,int):
-            val=pack("H" if kind==3 else "I",val)
-        header.extend(pack("HHI",tag,kind,len(val)//{1:1,2:1,3:2,4:4}[kind]))
-        if len(val)>4:
-            header.extend(pack("I",1024+len(extra)))
-            extra.extend(val)
-        else:
-            header.extend(val.ljust(4,b"\0"))
-    return (header.ljust(1024,b"\0")+extra).ljust(4096,b"\0")
 
 def run_cases(root):
     p = root/"a.pdf"
@@ -85,19 +67,11 @@ def run_cases(root):
     print("PDF",elapsed,"s",resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,"KiB",dpi,"dpi")
     print("PASS PDF500")
 
-    raw = root/"camera.nef"
-    with raw.open("wb") as stream:
-        stream.write(nef())
-        row = b"\x00\x08"*8256
-        for _ in range(5504):
-            stream.write(row)
-    im,dims,_ = decode(raw)
-    print("RAW",dims,resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,"KiB")
-    check(dims==b"D:4128:2752" and im.width>im.height,dims)
-    print("PASS NEF")
-
     def ff(*args):
         subprocess.run(["ffmpeg","-nostdin","-v","error",*args],cwd=root,check=True,timeout=15)
+    import runpy
+    corpus = Path(__file__).resolve().parents[1] / "crates/hics-fm-testkit/fixtures/thumbs/corpus.py"
+    runpy.run_path(str(corpus))["media_cases"](root, decode, check, ff)
 
     def video(name, duration, color, *args):
         ff("-f","lavfi","-i",f"color={color}:s=320x180:d={duration}:r=25",
@@ -118,7 +92,6 @@ def run_cases(root):
     print("PQ",pq,"SDR",sdr)
     check(.35<=pq<=.65 and abs(pq-sdr)>.03,pq)
     print("PASS PQ")
-    ff("-f","lavfi","-i","sine=frequency=440:duration=1","tone.mp3")
     Image.new("RGB",(120,120),"lime").save(root/"cover.jpg")
     ff("-i","tone.mp3","-i","cover.jpg","-map","0:a","-map","1","-c","copy",
        "-disposition:v","attached_pic","covered.mp3")

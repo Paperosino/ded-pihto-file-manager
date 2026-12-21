@@ -92,6 +92,17 @@ def audit_script(stage,text):
                           "PASS barrier 65 published=64 pending=0", "PASS barrier 408 published=401 pending=0",
                           "INJECT journal sync 65 EIO", "PASS sync failure stopped after 63 confirmed copies",
                           "PASS barrier eio published=64 pending=0"])
+    elif stage=="script:thumbnail-grid":
+        rows = text.splitlines()
+        require(len(rows) == 2 and rows[-1] == "PASS grid 5000 cached images after warmup",
+                "missing live grid traversal")
+        sample = json.loads(rows[0])
+        require(sample["rows"] == 5000 and sample["recycled"] and sample["low"] == 0
+                and sample["high"] == 4999 and sample["loadedPages"] >= 100
+                and sample["scroll_ms"] >= 60000 and sample["warm_kib"] > 0
+                and 0 < sample["peak_sample_kib"] <= sample["warm_kib"] + 20480
+                and 0 < sample["final_kib"] <= sample["warm_kib"] + 20480,
+                "grid warm RSS or cache coverage")
     elif stage=="script:view-budgets":
         exact_lines(text,["PASS 11 release CPU and thumbnail JSON series"])
     elif stage=="script:view-perf":
@@ -449,7 +460,7 @@ def audit_script(stage,text):
         require(len(samples)==1 and 0<int(samples[0])<=2000000,"invalid cache p99")
     elif stage=="script:media-preview":
         require([line for line in text.splitlines() if line.startswith("PASS ")] == [
-            "PASS PDF500", "PASS NEF", "PASS rotation", "PASS PQ", "PASS APIC",
+            "PASS PDF500", "PASS NEF", "PASS HEIC", "PASS locked PDF", "PASS rotation", "PASS PQ", "PASS APIC",
             "PASS viewport"], "incomplete media or viewport measurements")
     elif stage=="script:preview-raster":
         require([line for line in text.splitlines() if line.startswith("PASS ")] == [
@@ -645,6 +656,7 @@ def commands(out,binary,cases,selected,base):
         "script:layout":["bash","qa/folder-state/layout.sh",binary,out/"layout"],
         "script:file-inspection":["bash","qa/file-inspection/run.sh",binary,out/"file-inspection"],
         "script:copy-barriers":["bash","qa/folder-state/layout.sh",binary,out/"copy-barriers","barriers"],
+        "script:thumbnail-grid":PY+["scripts/test-thumbnail-grid.py",binary],
         "script:view-budgets":PY+["scripts/test-view-budgets.py"],
         "script:view-perf":PY+["scripts/view-perf.py",binary,"--quick"],
         "script:copy-perf":PY+["scripts/test-copy-perf.py"],
