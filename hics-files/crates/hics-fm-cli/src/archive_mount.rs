@@ -300,10 +300,19 @@ mod tests {
     #[test]
     fn sharing_requires_both_explicit_opt_in_and_exact_system_directive() {
         for text in ["", "# user_allow_other", "user_allow_other=1", "user_allow_other extra"] {
-            assert!(super::sharing(true, text).is_err());
+            assert!(
+                super::sharing(true, text).is_err(),
+                "accepted invalid fuse.conf directive {text:?}"
+            );
         }
         let enabled = "  user_allow_other # administrator choice";
-        assert!(matches!(super::sharing(false, enabled), Ok(false)));
-        assert!(matches!(super::sharing(true, enabled), Ok(true)));
+        assert!(
+            matches!(super::sharing(false, enabled), Ok(false)),
+            "sharing enabled without explicit request"
+        );
+        assert!(
+            matches!(super::sharing(true, enabled), Ok(true)),
+            "sharing rejected despite both permissions"
+        );
     }
 }
