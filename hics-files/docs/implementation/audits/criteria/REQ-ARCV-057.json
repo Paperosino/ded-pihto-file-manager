@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-057",
+  "spec": "| REQ-ARCV-057 | DnD из архива MUST извлекать во временный каталог и ограничивать объём 2 ГиБ. | MUST | Тест: перетаскивание 100 файлов; проверка `text/uri-list`. |",
+  "build": "20befa8f6b8272c6a90acd61a0ceab627179abbd",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Выделить 100 файлов ZIP, отдельно проверить TAR размером 2 ГиБ плюс байт",
+      "expected": "text/uri-list содержит извлечённые файлы в пределах общего лимита",
+      "observed": "Сверены 100 содержимых и пути. Разреженный TAR отклонён с ошибкой суммарного лимита, каталог пуст",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-drag",
+        "gui:VIEWS",
+        "rust:hics-fm-backend-archive:aggregate_overflow_rolls_back_first_member"
+      ],
+      "route": "Основное окно → представление каталога → Выделить 100 файлов ZIP, отдельно проверить TAR размером 2 ГиБ плюс байт",
+      "check": "script:archive-drag + gui:VIEWS + rust:hics-fm-backend-archive:aggregate_overflow_rolls_back_first_member"
+    }
+  ]
+}

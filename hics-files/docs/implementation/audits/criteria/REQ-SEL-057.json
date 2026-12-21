@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-057",
+  "spec": "| REQ-SEL-057 | Временный каталог DnD MUST удаляться после завершения сессии DnD любым исходом. | MUST |",
+  "build": "20befa8f6b8272c6a90acd61a0ceab627179abbd",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Завершить жест над членами архива с принятием и отменой",
+      "expected": "Удалить каталог после возврата QDrag и при сбое подготовки",
+      "observed": "После моделирования CopyAction и IgnoreAction каталог отсутствует в обоих профилях. При превышении лимита откатился и первый файл",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-drag",
+        "gui:VIEWS",
+        "rust:hics-fm-backend-archive:aggregate_overflow_rolls_back_first_member"
+      ],
+      "route": "Основное окно → представление каталога → Завершить жест над членами архива с принятием и отменой",
+      "check": "script:archive-drag + gui:VIEWS + rust:hics-fm-backend-archive:aggregate_overflow_rolls_back_first_member"
+    }
+  ]
+}

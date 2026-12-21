@@ -2549,18 +2549,45 @@
       "source": "docs/spec/16-archives.md",
       "line": 1073,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/drag.rs",
+        "crates/hics-fm-qt/cpp/format.cpp",
+        "crates/hics-fm-qt/src/clipboard.rs",
+        "qa/archive-drag/probe.cpp",
+        "qa/archive-drag/run.sh",
+        "docs/implementation/ARCHIVE_EXPORTS.md",
+        "crates/hics-fm-backend-archive/tests/drag.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-057.json",
+        "script:archive-drag",
+        "gui:VIEWS",
+        "rust:hics-fm-backend-archive:aggregate_overflow_rolls_back_first_member"
+      ]
     },
     {
       "id": "REQ-ARCV-058",
       "source": "docs/spec/16-archives.md",
       "line": 1074,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/drag.rs",
+        "crates/hics-fm-qt/cpp/format.cpp",
+        "crates/hics-fm-qt/src/clipboard.rs",
+        "qa/archive-drag/probe.cpp",
+        "qa/archive-drag/run.sh",
+        "docs/implementation/ARCHIVE_EXPORTS.md",
+        "crates/hics-fm-backend-archive/tests/drag.rs",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-058.json",
+        "script:archive-drag",
+        "gui:VIEWS",
+        "rust:hics-fm-backend-archive:expired_live_session_survives_sweep_and_orphan_does_not"
+      ]
     },
     {
       "id": "REQ-ARCV-059",
@@ -19247,18 +19274,42 @@
       "source": "docs/spec/13-interaction.md",
       "line": 629,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/drag.rs",
+        "crates/hics-fm-qt/cpp/format.cpp",
+        "crates/hics-fm-qt/src/clipboard.rs",
+        "qa/archive-drag/probe.cpp",
+        "qa/archive-drag/run.sh",
+        "docs/implementation/ARCHIVE_EXPORTS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-056.json",
+        "script:archive-drag",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-SEL-057",
       "source": "docs/spec/13-interaction.md",
       "line": 630,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/drag.rs",
+        "crates/hics-fm-qt/cpp/format.cpp",
+        "crates/hics-fm-qt/src/clipboard.rs",
+        "qa/archive-drag/probe.cpp",
+        "qa/archive-drag/run.sh",
+        "docs/implementation/ARCHIVE_EXPORTS.md",
+        "crates/hics-fm-backend-archive/tests/drag.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-057.json",
+        "script:archive-drag",
+        "gui:VIEWS",
+        "rust:hics-fm-backend-archive:aggregate_overflow_rolls_back_first_member"
+      ]
     },
     {
       "id": "REQ-SEL-058",

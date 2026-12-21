@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-058",
+  "spec": "| REQ-ARCV-058 | Временные каталоги DnD и «открыть во внешнем» MUST чиститься по TTL и при старте. | MUST | Тест: после перезапуска каталоги старше TTL удалены. |",
+  "build": "20befa8f6b8272c6a90acd61a0ceab627179abbd",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Открыть участника через диалог выбора приложения, состарить копию и запустить новый процесс",
+      "expected": "Удалить просроченные каталоги обоих маршрутов, сохранить активный и свежий",
+      "observed": "Проверены chooser и байты копии, новый процесс убрал два просроченных каталога. Rust проверил блокировку, TTL и симлинк",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-drag",
+        "gui:VIEWS",
+        "rust:hics-fm-backend-archive:expired_live_session_survives_sweep_and_orphan_does_not"
+      ],
+      "route": "Основное окно → представление каталога → Открыть участника через диалог выбора приложения, состарить копию и запустить новый процесс",
+      "check": "script:archive-drag + gui:VIEWS + rust:hics-fm-backend-archive:expired_live_session_survives_sweep_and_orphan_does_not"
+    }
+  ]
+}
