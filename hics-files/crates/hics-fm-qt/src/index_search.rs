@@ -11,6 +11,7 @@ mod qobject {
         #[qml_element]
         #[qproperty(bool, busy)]
         #[qproperty(u32, revision)]
+        #[qproperty(QString, usage)]
         #[qproperty(QString, snapshot)]
         type SearchModel = super::SearchModelRust;
         #[qinvokable]
@@ -28,6 +29,8 @@ mod qobject {
         #[qinvokable]
         fn page(self: Pin<&mut SearchModel>, index: i32);
         #[qinvokable]
+        fn inspect_usage(self: Pin<&mut SearchModel>);
+        #[qinvokable]
         fn clear_catalog(self: Pin<&mut SearchModel>);
         #[qinvokable]
         fn cancel(self: Pin<&mut SearchModel>);
@@ -44,6 +47,7 @@ pub struct SearchModelRust {
     busy: bool,
     revision: u32,
     suspended: bool,
+    usage: QString,
     snapshot: QString,
     pages: Vec<String>,
     token: CancellationToken,
@@ -173,6 +177,26 @@ impl qobject::SearchModel {
             if !ok && !token.is_cancelled() {
                 eprintln!("hics-fm: background indexing unavailable");
             }
+        });
+    }
+    fn inspect_usage(mut self: Pin<&mut Self>) {
+        if self.usage().to_string() == "pending" {
+            return;
+        }
+        let (Some(paths), Some(runtime)) =
+            (crate::host_runtime::search_paths(), crate::runtime_handle())
+        else {
+            self.set_usage(QString::from("error"));
+            return;
+        };
+        let qt = self.qt_thread();
+        self.as_mut().set_usage(QString::from("pending"));
+        runtime.spawn_blocking(move || {
+            let json = hics_fm_search::index_usage(&paths).unwrap_or_else(|_| "error".into());
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                model.as_mut().set_usage(QString::from(&json));
+            });
         });
     }
     fn clear_catalog(mut self: Pin<&mut Self>) {

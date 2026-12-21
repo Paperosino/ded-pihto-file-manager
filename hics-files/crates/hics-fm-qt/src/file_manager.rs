@@ -22,6 +22,13 @@ pub(crate) fn receiver() -> Option<mpsc::Receiver<String>> {
 }
 
 struct Endpoint(mpsc::Sender<String>);
+struct Manager(Endpoint);
+
+impl Manager {
+    fn dispatch(&self, kind: &str, uris: Vec<String>, token: String) -> zbus::fdo::Result<()> {
+        self.0.dispatch(kind, uris, token)
+    }
+}
 include!(concat!(env!("OUT_DIR"), "/file_manager.rs"));
 
 impl Endpoint {
@@ -114,6 +121,7 @@ impl Startup {
 async fn register(start: &Startup, tx: mpsc::Sender<String>) -> zbus::Result<DesktopOwner> {
     let bus = Connection::session().await?;
     bus.object_server().at(OWN_PATH, Endpoint(tx.clone())).await?;
+    bus.object_server().at(OWN_PATH, Manager(Endpoint(tx.clone()))).await?;
     bus.object_server().at(PATH, Endpoint(tx)).await?;
     let flags = RequestNameFlags::DoNotQueue.into();
     match bus.request_name_with_flags(OWN, flags).await {
@@ -152,7 +160,13 @@ pub async fn desktop_owner() -> DesktopOwner {
     };
     let (tx, rx) = mpsc::channel(16);
     if !start.uris.is_empty()
-        && Endpoint(tx.clone()).dispatch(start.method(), start.uris.clone(), String::new()).is_err()
+        && Endpoint(tx.clone())
+            .dispatch(
+                start.method(),
+                start.uris.clone(),
+                std::env::var("XDG_ACTIVATION_TOKEN").unwrap_or_default(),
+            )
+            .is_err()
     {
         return DesktopOwner::Rejected;
     }

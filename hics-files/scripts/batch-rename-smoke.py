@@ -391,6 +391,8 @@ try:
         (case / 'warm.log').write_bytes(warm.stderr)
         assert warm.returncode == 0 and b'PASS: search and reveal' in warm.stderr, warm.stderr[-2500:]
         assert b'hics-fm-qml:' not in warm.stderr and inventory(home) == before, warm.stderr
+        fixture_check(b'PASS index usage by root' in warm.stderr, invariant='index usage was not displayed')
+        fixture_check((case/'warm.usage.png').stat().st_size>0, invariant='missing index settings capture')
         fixture_check(not list(cache.iterdir()), invariant='delete index left files behind')
         print('PASS: name and content search, two processes, reveal, exclusion and deletion')
         result['status'] = 'passed'

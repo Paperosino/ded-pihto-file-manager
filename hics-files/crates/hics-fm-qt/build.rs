@@ -154,7 +154,7 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
 /// the installed SDK. Pass the same include roots to C++ and moc.
 fn menu_private_includes() -> Result<Vec<std::path::PathBuf>, Box<dyn std::error::Error>> {
     let mut includes = Vec::new();
-    for module in ["Core", "Gui", "Qml", "QmlModels", "Quick", "QuickTemplates2"] {
+    for module in ["Core", "Gui", "Qml", "QmlModels", "Quick", "QuickTemplates2", "WaylandClient"] {
         let package = format!("Qt6{module}");
         let qt = pkg_config::Config::new()
             .cargo_metadata(false)
@@ -175,6 +175,13 @@ fn menu_private_includes() -> Result<Vec<std::path::PathBuf>, Box<dyn std::error
         }
         // Private TextInput headers include qplatformdefs.h from the SDK's
         // platform spec, supplied transitively by Qt6Platform in pkg-config.
+        if module == "WaylandClient" {
+            includes.push(
+                std::path::PathBuf::from(pkg_config::get_variable(&package, "includedir")?)
+                    .join("QtWaylandGlobal")
+                    .join(&qt.version),
+            );
+        }
         includes.extend(qt.include_paths);
         includes.push(root);
         includes.push(private_root);
@@ -249,6 +256,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut preview_build = Ok(());
     let builder = cxx_qt_build::CxxQtBuilder::library(cxx_qt_build::Interface::default())
         .qt_module("Quick")
+        .qt_module("WaylandClient")
         .qt_module("QuickTemplates2")
         .qt_module("Concurrent")
         .qt_module("DBus")

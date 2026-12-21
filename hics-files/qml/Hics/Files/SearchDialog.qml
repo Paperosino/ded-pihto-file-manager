@@ -24,6 +24,7 @@ Dialog {
     property Item owner
     property string folderUri: ""
     property bool walk: false
+    property bool usageVisible: false
     property bool byContent: false
     readonly property bool fullText: !recentMode && (byContent || input.text.trim().startsWith("content:"))
     property bool everywhere: false
@@ -86,7 +87,7 @@ Dialog {
         reveal(view, hit)
     }
     onOpened: { input.forceActiveFocus(); input.selectAll(); if (recentMode) search.recent(); else restart() }
-    onAboutToHide: { debounce.stop(); search.cancel(); searchPaste.invalidateScope() }
+    onAboutToHide: { usageVisible = false; debounce.stop(); search.cancel(); searchPaste.invalidateScope() }
     Component.onCompleted: search.idle()
     onClosed: {
         searchPaste.invalidateScope()
@@ -127,6 +128,18 @@ Dialog {
             MaterialIcon { symbol: dialog.recentMode ? "history" : "search"; color: Theme.primary }
             Label { text: dialog.recentMode ? qsTr("Recent files") : qsTr("Find files"); font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.onSurface; Layout.fillWidth: true }
             ToolbarButton {
+                objectName: "inspectIndex"
+                visible: !dialog.recentMode
+                checked: dialog.usageVisible
+                text: qsTr("Index settings")
+                symbol: "info"
+                compact: true
+                onClicked: {
+                    dialog.usageVisible = !dialog.usageVisible
+                    if (dialog.usageVisible) search.inspect_usage()
+                }
+            }
+            ToolbarButton {
                 objectName: "clearCatalog"
                 visible: !dialog.recentMode
                 text: qsTr("Delete index")
@@ -135,10 +148,42 @@ Dialog {
                 onClicked: {
                     input.clear()
                     debounce.stop()
+                    dialog.usageVisible = false
                     search.clear_catalog()
                 }
             }
             ToolbarButton { text: qsTr("Close"); symbol: "close"; compact: true; onClicked: dialog.close() }
+        }
+        Rectangle {
+            visible: dialog.usageVisible
+            Layout.fillWidth: true
+            implicitHeight: Math.min(dialog.height / 4, usageText.implicitHeight + 2 * Theme.spaceM)
+            radius: Theme.medium
+            color: Theme.surfaceContainer
+            ScrollView {
+                anchors.fill: parent
+                anchors.margins: Theme.spaceM
+                clip: true
+                contentWidth: availableWidth
+                Label {
+                    id: usageText
+                    objectName: "indexUsage"
+                    width: parent.width
+                    color: Theme.onSurface
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontNormal
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WrapAnywhere
+                    text: {
+                        if (!dialog.usageVisible || !search.usage || search.usage === "pending") return qsTr("Measuring index…")
+                        if (search.usage === "error") return qsTr("Index unavailable. Try again after indexing finishes.")
+                        const rows = JSON.parse(search.usage)
+                        const sizes = rows.map(r => r.root + "  ·  " + Format.dataSizeText(r.bytes))
+                        const amounts = sizes.length ? sizes.join("\n") : qsTr("No index stored.")
+                            return [amounts, qsTr("Exclude a folder with .hics-noindex. To disable all indexing, set search.index.enabled = false in config.toml.")].join("\n")
+                    }
+                }
+            }
         }
         TextField {
             id: input

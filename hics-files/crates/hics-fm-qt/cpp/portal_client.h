@@ -27,6 +27,7 @@ class PortalClient : public QObject {
 public:
     explicit PortalClient(QObject* parent = nullptr);
     ~PortalClient() override;
+    Q_INVOKABLE void presentDesktopRequest(QObject *target, const QString &token);
     bool portalBusy() const { return m_busy; }
     QString portalError() const { return m_error; }
     bool start_portal(int descriptor, bool ask, bool writable, bool localFallback);

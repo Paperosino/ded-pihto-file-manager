@@ -71,6 +71,11 @@ def run(command, environment, home, output):
             require({m.get("name"): [arg.get("type") for arg in m.findall("arg")]
                      for m in methods.findall("method")} ==
                     {name: ["as", "s"] for name in ("ShowItems", "ShowFolders", "ShowItemProperties")}, xml)
+        interface = ET.fromstring(xml).find("interface[@name='org.hics.Files.Manager1']")
+        require(interface is not None and
+                {m.get("name"): [arg.get("type") for arg in m.findall("arg")]
+                 for m in interface.findall("method")} ==
+                {name: ["as", "s"] for name in ("ShowItems", "ShowFolders", "ShowItemProperties")},xml)
         call("ShowItems", ["bad"], False)
         initial = submit("ShowItems", files + files + [child.as_uri()])
         require(initial["windows"] and set(initial["selected"]) == set(files) and len(initial["tabs"]) == 2, initial)

@@ -148,3 +148,18 @@ fn implicit_environment_cannot_enable_view_persistence() {
     assert!(crate::operations::journal_path().is_err(), "unexpected ambient journal");
     assert_eq!(crate::preferences::config_path(), None);
 }
+
+#[test]
+fn history_directory_is_private() -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempfile::tempdir()?;
+    let dir = tmp.path().join("hics-fm");
+    fs::create_dir(&dir)?;
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o755))?;
+    secure_history_parent(&dir)?;
+    assert_eq!(dir.metadata()?.permissions().mode() & 0o777, 0o700);
+    fs::remove_dir(&dir)?;
+    std::os::unix::fs::symlink(tmp.path(), &dir)?;
+    assert!(secure_history_parent(&dir).is_err(), "followed a replaced history directory");
+    Ok(())
+}

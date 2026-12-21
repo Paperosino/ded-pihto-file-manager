@@ -169,3 +169,26 @@ void PortalClient::send_open(const QDBusMessage& message, quint64 serial) {
     });
 }
 }
+
+#include <QWindow>
+#include <QtWaylandClient/private/qwaylandwindow_p.h>
+
+// Hand the caller's single-use token to the shell surface. Never request a
+// fresh token from an unrelated input event in this process.
+void hics::PortalClient::presentDesktopRequest(QObject *target, const QString &token) {
+    auto *window = qobject_cast<QWindow *>(target);
+    if (!window) return;
+    if (token.isEmpty() || token.size() > 4096 || token.trimmed().isEmpty()) {
+        window->alert(3000);
+        return;
+    }
+    if (window->visibility() == QWindow::Minimized) window->showNormal();
+    else if (!window->isVisible()) window->show();
+    auto *native = dynamic_cast<QtWaylandClient::QWaylandWindow *>(window->handle());
+    if (!native || !native->wlSurface()) {
+        window->alert(3000);
+        return;
+    }
+    native->setXdgActivationToken(token);
+    window->requestActivate();
+}

@@ -672,3 +672,38 @@ fn unavailable_root_hides_old_index() -> Result<()> {
     assert_eq!(gone["rows"], json!([]));
     Ok(())
 }
+
+#[test]
+fn usage_and_purge_owned_staging() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let paths = SearchPaths::new(tmp.path().join("config"), tmp.path().join("cache"))?;
+    let cache = private_cache(&paths)?;
+    let mut expected = Vec::new();
+    for (name, slot, text) in
+        [("alpha", "catalog-v3", "needle"), ("beta", "text-v3", "content:needle")]
+    {
+        let root = tmp.path().join(name);
+        fs::create_dir(&root)?;
+        fs::write(root.join("needle.txt"), "needle")?;
+        query(&root, Some(&cache), text)?;
+        let mut bytes = 0;
+        for entry in fs::read_dir(cache.join(slot))? {
+            bytes += entry?.metadata()?.len();
+        }
+        expected.push(json!({"root":root,"bytes":bytes.to_string()}));
+    }
+    let report: Json = serde_json::from_str(&index_usage(&paths)?)?;
+    assert_eq!(report, json!(expected));
+    let interrupted = cache.join(".catalog-interrupted");
+    let foreign = cache.join(".catalog-unrelated");
+    fs::create_dir(&interrupted)?;
+    fs::create_dir(&foreign)?;
+    fs::write(interrupted.join(".hics-index"), [])?;
+    fs::write(interrupted.join("index-wal"), "records")?;
+    fs::write(cache.join("text-v3/segment.tmp"), "private")?;
+    clear_index(&paths)?;
+    assert_eq!(index_usage(&paths)?, "[]");
+    assert_eq!(fs::read_dir(&cache)?.count(), 1);
+    assert!(foreign.is_dir(), "unmarked directory was removed");
+    Ok(())
+}

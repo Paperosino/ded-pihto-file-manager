@@ -78,7 +78,7 @@ mod view_state;
 
 pub use history::NavigationHistory;
 pub use name::{EntryName, NameError};
-pub use name_text::{NameTextError, needs_text_escaping};
+pub use name_text::{NameTextError, log_name, needs_text_escaping};
 pub use selection::Selection;
 pub use sort::{EntrySort, NameSort, SortEntry, SortField, natural_compare};
 pub use type_ahead::{

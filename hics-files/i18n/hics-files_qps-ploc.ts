@@ -4897,6 +4897,26 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Éẋţéŕńáĺ šéáŕĉĥ íńĉómṕĺéţé. Ĺóĉáĺ ŕéšúĺţš áŕé áṽáíĺáƀĺé.···················</translation>
         </message>
         <message>
+            <source>Index settings</source>
+            <translation>Ĥíĉš Fíĺéš: Íńđéẋ šéţţíńĝš····</translation>
+        </message>
+        <message>
+            <source>Measuring index…</source>
+            <translation>Ĥíĉš Fíĺéš: Méášúŕíńĝ íńđéẋ…·····</translation>
+        </message>
+        <message>
+            <source>Index unavailable. Try again after indexing finishes.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńđéẋ úńáṽáíĺáƀĺé. Ţŕý áĝáíń áƒţéŕ íńđéẋíńĝ ƒíńíšĥéš.··················</translation>
+        </message>
+        <message>
+            <source>No index stored.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó íńđéẋ šţóŕéđ.·····</translation>
+        </message>
+        <message>
+            <source>Exclude a folder with .hics-noindex. To disable all indexing, set search.index.enabled = false in config.toml.</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋĉĺúđé á ƒóĺđéŕ ŵíţĥ .ĥíĉš-ńóíńđéẋ. Ţó đíšáƀĺé áĺĺ íńđéẋíńĝ, šéţ šéáŕĉĥ.íńđéẋ.éńáƀĺéđ = ƒáĺšé íń ĉóńƒíĝ.ţómĺ.······································</translation>
+        </message>
+        <message>
             <source>Indexed document text only. Skipped files are not searched.</source>
             <translation>Ĥíĉš Fíĺéš: Íńđéẋéđ đóĉúméńţ ţéẋţ óńĺý. Šķíṕṕéđ ƒíĺéš áŕé ńóţ šéáŕĉĥéđ.····················</translation>
         </message>

@@ -4860,6 +4860,26 @@ Details: %2</translation>
             <translation>External search incomplete. Local results are available.</translation>
         </message>
         <message>
+            <source>Index settings</source>
+            <translation>Index settings</translation>
+        </message>
+        <message>
+            <source>Measuring index…</source>
+            <translation>Measuring index…</translation>
+        </message>
+        <message>
+            <source>Index unavailable. Try again after indexing finishes.</source>
+            <translation>Index unavailable. Try again after indexing finishes.</translation>
+        </message>
+        <message>
+            <source>No index stored.</source>
+            <translation>No index stored.</translation>
+        </message>
+        <message>
+            <source>Exclude a folder with .hics-noindex. To disable all indexing, set search.index.enabled = false in config.toml.</source>
+            <translation>Exclude a folder with .hics-noindex. To disable all indexing, set search.index.enabled = false in config.toml.</translation>
+        </message>
+        <message>
             <source>Indexed document text only. Skipped files are not searched.</source>
             <translation>Indexed document text only. Skipped files are not searched.</translation>
         </message>

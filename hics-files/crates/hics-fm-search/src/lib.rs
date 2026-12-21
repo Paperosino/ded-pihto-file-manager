@@ -728,6 +728,37 @@ pub fn clear_index(paths: &SearchPaths) -> Result<()> {
     let _guard = durable::exclusive(&cache)?;
     durable::purge(&cache)
 }
+/// Logical bytes per root across the two published Tantivy catalogs.
+/// Called on a blocking worker, without resolving or mounting catalogued paths.
+pub fn index_usage(paths: &SearchPaths) -> Result<String> {
+    let cache = private_cache(paths)?;
+    let _guard = durable::exclusive(&cache)?;
+    let mut usage = std::collections::BTreeMap::<PathBuf, u64>::new();
+    for (name, full) in [("catalog-v3", false), ("text-v3", true)] {
+        let slot = cache.join(name);
+        if !slot.try_exists()? {
+            continue;
+        }
+        let total = usage.entry(durable::stored_root(&cache, full)?).or_default();
+        for entry in fs::read_dir(slot)? {
+            let item = entry?;
+            if !item.file_type()?.is_file() {
+                return Err("unexpected catalog member".into());
+            }
+            *total = total.saturating_add(item.metadata()?.len());
+        }
+    }
+    let rows: Vec<_> = usage
+        .into_iter()
+        .map(|(root, size)| {
+            json!({
+                "root":hics_fm_core::log_name(root.as_os_str().as_bytes()),
+                "bytes":size.to_string()
+            })
+        })
+        .collect();
+    Ok(json!(rows).to_string())
+}
 fn lower_priority() {
     let (cpu, io) = hics_fm_backend_local::linux::lower_worker_priority();
     if let Err(error) = cpu {

@@ -65,6 +65,25 @@ fn save_at(
     write_at(path, entries, global, overrides, None)
 }
 
+fn secure_history_parent(dir: &std::path::Path) -> io::Result<()> {
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+    if dir.file_name() != Some(std::ffi::OsStr::new("hics-fm")) {
+        return Ok(());
+    }
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+        .open(dir)?;
+    let meta = file.metadata()?;
+    if meta.uid() != hics_fm_backend_local::linux::effective_uid() {
+        return Err(invalid("foreign history directory"));
+    }
+    if meta.mode() & 0o777 != 0o700 {
+        file.set_permissions(fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
+}
+
 fn write_at(
     path: &std::path::Path,
     entries: &[(String, ViewState)],
@@ -95,7 +114,9 @@ fn write_at(
         return Err(invalid("view configuration exceeds byte budget"));
     }
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().recursive(true).mode(0o700).create(parent)?;
+        secure_history_parent(parent)?;
     }
     let parent = path.parent().ok_or_else(|| io::Error::other("missing view-state parent"))?;
     let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
@@ -796,6 +817,9 @@ fn read_store_at(
 ) -> io::Result<RuntimeStore> {
     let mut runtime = RuntimeStore::with_places(protected);
     let Some(path) = path else { return Ok(runtime) };
+    if let Some(parent) = path.parent().filter(|p| p.exists()) {
+        secure_history_parent(parent)?;
+    }
     let Some(body) = read_bounded(&path, VIEWS_BUDGET)? else { return Ok(runtime) };
     let document = decode_document(&body)?;
     import_document(&mut runtime, &document)?;

@@ -31,9 +31,8 @@ Dialog {
         function onClosed() { router.inspected = "" }
     }
     function acceptRequest(message) {
-        if (host.visibility === Window.Minimized) host.showNormal()
-        else if (!host.visible) host.show()
-        host.requestActivate()
+        launcher.presentDesktopRequest(host, message.startup || "")
+        delete message.startup
         if (banner.reviewOp === "desktop") banner.visible = false
         request = message
         notice = ""

@@ -52,7 +52,40 @@ def visible_menu(node, depth=0):
     return any(visible_menu(node.get_child_at_index(i),depth+1) for i in range(node.get_child_count()))
 
 
-def run(root, rtl):
+def activation(env, home, trace):
+    import re
+    def packets():
+        return re.findall(r'xdg_activation_v1[#@]\d+\.activate\("([^"]*)"', trace.read_text(errors='replace'))
+
+    def call(method, token, own=False):
+        name = "org.hics.Files" if own else "org.freedesktop.FileManager1"
+        path = "/org/hics/Files" if own else "/org/freedesktop/FileManager1"
+        interface = name + ".Manager1" if own else name
+        target = home if method == 'ShowFolders' else home/'file001.txt'
+        subprocess.run(["gdbus","call","--session","--dest",name,"--object-path",path,
+                        "--method",interface+"."+method,repr([target.as_uri()]),token],
+                       env=env,check=True,timeout=5)
+
+    # Qt may already have activated the initial window. Compare only requests
+    # after the 121-row table is reachable. Never include the trace in CI logs.
+    expected = packets()
+    for method,token,own in [('ShowFolders','fixture-folders',False),('ShowItems','fixture-items',True)]:
+        call(method,token,own)
+        expected.append(token)
+        until(lambda: packets()==expected)
+    call('ShowItems','')
+    subprocess.run([sys.argv[1],'--select',str(home/'file002.txt')],
+                   env=dict(env,XDG_ACTIVATION_TOKEN='fixture-cli',QT_QPA_PLATFORM='wayland',
+                            WAYLAND_DISPLAY='wayland-0'),check=True,timeout=8)
+    expected.append('fixture-cli')
+    until(lambda: packets()==expected)
+    call('ShowItemProperties','fixture-properties')
+    expected.append('fixture-properties')
+    until(lambda: packets()==expected)
+    print("PASS Wayland activation methods, forwarded CLI and tokenless request",flush=True)
+
+
+def run(root, rtl, check_activation=False):
     home = root/'home'
     for name in ('home', 'run', 'config', 'data', 'cache', 'state'):
         (root/name).mkdir(mode=0o700)
@@ -73,12 +106,20 @@ def run(root, rtl):
                      LIBGL_ALWAYS_SOFTWARE='1', LD_LIBRARY_PATH=str(deps/'root/usr/lib')))
         stack.callback(stop,lab)
         until(lambda: (root/'run/wayland-0').is_socket())
-        app = subprocess.Popen([sys.argv[1]], env=dict(env, QT_ACCESSIBILITY='1', QT_LINUX_ACCESSIBILITY_ALWAYS_ON='1',
+        trace = root/'protocol'
+        output = stack.enter_context(trace.open('wb')) if check_activation else None
+        if check_activation:
+            env["WAYLAND_DEBUG"] = "client"
+        app = subprocess.Popen([sys.argv[1]], stderr=output, env=dict(env, QT_ACCESSIBILITY='1', QT_LINUX_ACCESSIBILITY_ALWAYS_ON='1',
             WAYLAND_DISPLAY='wayland-0', QT_QPA_PLATFORM='wayland', QT_QUICK_BACKEND='software',
             HICS_FM_FORCE_RTL=str(rtl), HICS_FM_UI_LANGUAGE='en'))
         stack.callback(stop,app)
         desktop = Atspi.get_desktop(0)
         table = until(lambda: find(desktop))
+        if check_activation:
+            del env["WAYLAND_DEBUG"]
+            activation(env, home, trace)
+            return
         for i,name in enumerate(names):
             row = table.get_child_at_index(i)
             actual = row.get_name().strip('\u2068\u2069')
@@ -114,3 +155,6 @@ def run(root, rtl):
 for direction in (0,1):
     with tempfile.TemporaryDirectory() as tmp:
         run(Path(tmp),direction)
+
+with tempfile.TemporaryDirectory() as tmp:
+    run(Path(tmp),0,check_activation=True)

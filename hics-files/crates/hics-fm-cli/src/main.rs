@@ -122,7 +122,11 @@ fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            let _ = writeln!(io::stderr().lock(), "hics-fm-cli: {error}");
+            let _ = writeln!(
+                io::stderr().lock(),
+                "hics-fm-cli: {}",
+                hics_fm_core::log_name(error.to_string().as_bytes())
+            );
             ExitCode::from(
                 if error.is::<Usage>()
                     || error.is::<std::num::ParseIntError>()

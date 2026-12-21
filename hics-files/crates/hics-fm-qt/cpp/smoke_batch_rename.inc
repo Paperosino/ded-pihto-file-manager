@@ -1532,8 +1532,21 @@ Item {
             p.stage=12; return;
         case 8:
             if (!popup->property("opened").toBool()) return;
+            if (!pointer(root->findChild<QQuickItem*>("inspectIndex"),Qt::LeftButton)) { fail("inspect index"); return; }
+            p.stage=41; return;
+        case 41: {
+            auto* usage=root->findChild<QQuickItem*>("indexUsage");
+            auto data=QJsonDocument::fromJson(search->property("usage").toString().toUtf8()).array();
+            if (!usage || !usage->isVisible() || data.isEmpty() || usage->height()<=0) return;
+            if (data.first().toObject()["bytes"].toString().toLongLong()<=0 ||
+                !usage->property("text").toString().contains(home)) { fail("index usage root"); return; }
+            if (!window->grabWindow().save(m_output+".usage.png")) {fail("index usage capture");return;}
+            qInfo("PASS index usage by root");
+            p.stage=42;return;
+        }
+        case 42:
             if (!pointer(root->findChild<QQuickItem*>("clearCatalog"),Qt::LeftButton)) { fail("clear catalog"); return; }
-            ++p.stage; return;
+            p.stage=9; return;
         case 9:
             if (!result["cleared"].toBool()) return;
             p.stage=12; return;

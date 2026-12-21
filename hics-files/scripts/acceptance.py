@@ -88,7 +88,8 @@ def audit_script(stage,text):
                           "PASS wayland hyprland policy clipboard+primary",
                           "PASS wayland acceptance complete"])
     elif stage=="script:virtual-rows":
-        exact_lines(text,["PASS first swap before entry statx","PASS virtual insertion ranges",
+        exact_lines(text,["PASS Wayland activation methods, forwarded CLI and tokenless request",
+                          "PASS first swap before entry statx","PASS virtual insertion ranges",
                           "PASS open expand","PASS open click",
                           *(f"PASS {check} {rtl}" for rtl in (0,1)
                             for check in ("AT-SPI order","offscreen focus","menu selection"))])

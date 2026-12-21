@@ -170,6 +170,17 @@ fn reopen(
 }
 
 pub(super) fn purge(base: &Path) -> Result<()> {
+    // A crash before publication can leave a private staging directory.
+    // Never infer ownership from a prefix alone.
+    for entry in fs::read_dir(base)? {
+        let entry = entry?;
+        if entry.file_name().as_encoded_bytes().starts_with(b".catalog-")
+            && entry.file_type()?.is_dir()
+            && owned(&entry.path())
+        {
+            remove_slot(&entry.path())?;
+        }
+    }
     for slot in ["catalog-v3", "text-v3"] {
         remove_slot(&base.join(slot))?;
     }
@@ -661,6 +672,19 @@ impl Changes {
 
 /// Only resume explicit content indexing for an already enrolled local root.
 pub(super) fn previous_root(base: &Path, full: bool) -> Result<PathBuf> {
+    let record = root_record(base, full)?;
+    let root = PathBuf::from(std::ffi::OsString::from_vec(record.root));
+    if !root.is_absolute()
+        || root.canonicalize()? != root
+        || !allowed_root(&root)
+        || mount_id(&root) != Some(record.mount)
+    {
+        return Err("unavailable root".into());
+    }
+    Ok(root)
+}
+
+fn root_record(base: &Path, full: bool) -> Result<Record> {
     let slot = base.join(if full { "text-v3" } else { "catalog-v3" });
     if !slot.symlink_metadata()?.is_dir() || !owned(&slot) {
         return Err("missing slot".into());
@@ -671,13 +695,13 @@ pub(super) fn previous_root(base: &Path, full: bool) -> Result<PathBuf> {
     if record.content != full {
         return Err("wrong slot".into());
     }
-    let root = PathBuf::from(std::ffi::OsString::from_vec(record.root));
-    if !root.is_absolute()
-        || root.canonicalize()? != root
-        || !allowed_root(&root)
-        || mount_id(&root) != Some(record.mount)
-    {
-        return Err("unavailable root".into());
+    Ok(record)
+}
+
+pub(super) fn stored_root(base: &Path, full: bool) -> Result<PathBuf> {
+    let root = PathBuf::from(std::ffi::OsString::from_vec(root_record(base, full)?.root));
+    if !root.is_absolute() {
+        return Err("invalid stored root".into());
     }
     Ok(root)
 }

@@ -49,6 +49,8 @@ pub fn generate() -> Result<(), Box<dyn Error>> {
             r#"
         #[zbus::interface(name="org.freedesktop.FileManager1")]
         impl Endpoint {{ {methods} }}
+        #[zbus::interface(name="org.hics.Files.Manager1")]
+        impl Manager {{ {methods} }}
     "#
         ),
     )?;
