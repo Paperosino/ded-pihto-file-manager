@@ -49,7 +49,7 @@ ApplicationWindow {
         activeFileView.forceActiveFocus()
     }
     function switchTab(index) {
-        if (index < 0 || index >= tabLocations.length || index === activeTab) return
+        if (primaryFolder.busy || previewReturnTab >= 0 || index < 0 || index >= tabLocations.length || index === activeTab) return
         activeTab = index
         primaryFolder.openDirectory(tabLocations[index])
         activeFileView.forceActiveFocus()
@@ -82,15 +82,69 @@ ApplicationWindow {
         if (window.narrowPlaces) { placesDrawer.open(); narrowPlacesSidebar.addCurrent() }
         else { window.placesVisible = true; widePlaces.addCurrent() }
     }
-    function closeTab() {
-        if (tabLocations.length <= 1) return
-        const next = tabLocations.slice()
-        next.splice(activeTab, 1)
-        const index = Math.max(0, Math.min(activeTab, next.length - 1))
-        tabLocations = next
-        activeTab = index
-        primaryFolder.openDirectory(tabLocations[index])
-        activeFileView.forceActiveFocus()
+    // Per-tab cursor trails are parallel to locations. Identical paths are distinct tabs.
+    property var jumpLists: []
+    function trail(index) {
+        while (jumpLists.length <= index) jumpLists.push({ items: [], at: -1 })
+        return jumpLists[index]
+    }
+    function rememberJump(uri) {
+        if (!uri || previewReturnTab >= 0 || primaryFolder.busy || primaryFolder.refreshing) return
+        const log = trail(activeTab)
+        if (log.items[log.at] === uri) return
+        log.items.splice(log.at + 1)
+        log.items.push(uri)
+        if (log.items.length > 128) log.items.shift()
+        log.at = log.items.length - 1
+    }
+    function revisit(delta) {
+        const log = trail(activeTab)
+        if (!log.items[log.at + delta] || primaryFolder.busy || secondaryActive) return
+        const uri = log.items[log.at + delta]
+        const parent = uri.slice(0, uri.lastIndexOf("/")) || "file:///"
+        log.at += delta
+        if (!view.projectionContainsUri(uri)) primaryFolder.openDirectory(parent === "file://" ? "file:///" : parent)
+        view.representationLeadAtStage = primaryFolder.selectionLeadUri
+        view.representationCursorUri = uri
+        Qt.callLater(view.restoreRepresentationCursor)
+    }
+    function arrangeTabs(operation, index, to = -1) {
+        if (primaryFolder.busy || previewReturnTab >= 0 || index < 0 || index >= tabLocations.length) return
+        trail(tabLocations.length - 1)
+        const entries = tabLocations.map((uri, i) => ({ uri, log: jumpLists[i], current: i === activeTab }))
+        const previous = entries[activeTab]
+        if (operation === "close") {
+            if (entries.length === 1) { if (splitOpen) toggleSplit(); else window.close(); return }
+            entries.splice(index, 1)
+        } else if (operation === "left") entries.splice(0, index)
+        else if (operation === "right") entries.splice(index + 1)
+        else if (operation === "duplicate") {
+            const source = entries[index]
+            previous.current = false
+            entries.splice(index + 1, 0, {uri: source.uri, current: true,
+                log: {items: source.log.items.slice(), at: source.log.at}})
+        } else if (operation === "move" && to >= 0 && to < entries.length && index !== to)
+            entries.splice(to, 0, entries.splice(index, 1)[0])
+        else return
+        const current = entries.findIndex(entry => entry.current)
+        const next = current >= 0 ? current : operation === "left" ? 0 : Math.min(index, entries.length - 1)
+        jumpLists = entries.map(entry => entry.log)
+        activeTab = next
+        tabLocations = entries.map(entry => entry.uri)
+        if (entries[next].uri !== previous.uri) primaryFolder.openDirectory(entries[next].uri)
+        view.forceActiveFocus()
+    }
+    function closeTab() { arrangeTabs("close", activeTab) }
+    HicsMenu {
+        id: tabMenu
+        objectName: "locationTabMenu"
+        property int row: -1
+        HicsMenuItem { objectName: "duplicateLocationTab"; text: qsTr("Duplicate tab"); onTriggered: window.arrangeTabs("duplicate", tabMenu.row) }
+        HicsMenuItem { text: qsTr("Close tabs to the left"); enabled: tabMenu.row > 0; onTriggered: window.arrangeTabs("left", tabMenu.row) }
+        HicsMenuItem { text: qsTr("Close tabs to the right"); enabled: tabMenu.row + 1 < window.tabLocations.length; onTriggered: window.arrangeTabs("right", tabMenu.row) }
+        HicsMenuItem { text: qsTr("Move tab left"); enabled: tabMenu.row > 0; onTriggered: window.arrangeTabs("move", tabMenu.row, tabMenu.row - 1) }
+        HicsMenuItem { text: qsTr("Move tab right"); enabled: tabMenu.row + 1 < window.tabLocations.length; onTriggered: window.arrangeTabs("move", tabMenu.row, tabMenu.row + 1) }
+        HicsMenuItem { text: qsTr("Close"); onTriggered: window.arrangeTabs("close", tabMenu.row) }
     }
     function nextTab() {
         if (tabLocations.length > 1) switchTab((activeTab + 1) % tabLocations.length)
@@ -1491,6 +1545,24 @@ ApplicationWindow {
                                     }
                                 }
                             }
+                            HicsMenu {
+                                title: qsTr("Open folders on drag")
+                                Repeater {
+                                    model: [600, 700, 800, 900]
+                                    delegate: HicsMenuItem {
+                                        required property int modelData
+                                        //: %1 is a delay in milliseconds. Keep the unit separate.
+                                        text: qsTr("%1 ms").arg(modelData)
+                                        checkable: true
+                                        checked: hicsPreferences.dragOpenFolderMs === modelData
+                                        enabled: hicsPreferences.ready && !hicsPreferences.busy
+                                        onTriggered: {
+                                            hicsPreferences.requestDragOpenFolderMs(modelData)
+                                            checked = Qt.binding(() => hicsPreferences.dragOpenFolderMs === modelData)
+                                        }
+                                    }
+                                }
+                            }
                             HicsMenuItem {
                                 objectName: "singleClickOpenAction"
                                 text: qsTr("Open files and folders with one click")
@@ -1913,6 +1985,19 @@ ApplicationWindow {
             directoryModel: window.activeFolder
             returnFocusItem: window.activeFileView
         }
+        Label {
+            id: tabNotice
+            objectName: "tabDragExplanation"
+            visible: false
+            Layout.fillWidth: true
+            padding: Theme.spaceS
+            wrapMode: Text.Wrap
+            color: Theme.onSecondaryContainer
+            background: Rectangle { radius: Theme.radiusMedium; color: Theme.secondaryContainer }
+            text: qsTr("Tabs can only be moved within this window.")
+            function show() { visible = true; hideTabNotice.restart() }
+            Timer { id: hideTabNotice; interval: 4500; onTriggered: tabNotice.visible = false }
+        }
         TabBar {
             id: tabBar
             background: Rectangle { radius: Theme.radiusMedium; color: Theme.surfaceContainerLow }
@@ -1949,7 +2034,39 @@ ApplicationWindow {
                     required property int index
                     implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                     text: String(modelData).replace(/^file:\/\//, "").split("/").filter(Boolean).slice(-1)[0] || qsTr("Home")
+                    objectName: "locationTab" + index
                     onClicked: window.switchTab(index)
+                    function showMenu() {
+                        tabMenu.row = index
+                        tabMenu.popup(locationTab, 0, height)
+                    }
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
+                            showMenu()
+                            event.accepted = true
+                        }
+                    }
+                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: locationTab.showMenu() }
+                    TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: window.arrangeTabs("close", locationTab.index) }
+                    DragHandler {
+                        id: tabDrag
+                        target: null
+                        acceptedButtons: Qt.LeftButton
+                        property bool cancelled: false
+                        onCanceled: cancelled = true
+                        onActiveChanged: {
+                            if (active) { cancelled = false; return }
+                            if (cancelled) return
+                            const point = locationTab.mapToItem(tabBar, centroid.position)
+                            const last = window.tabLocations.length - 1
+                            const over = Math.max(0, Math.min(last, Math.floor(point.x * (last + 1) / tabBar.width)))
+                            if (point.y < 0 || point.y > tabBar.height || point.x < 0 || point.x > tabBar.width)
+                                tabNotice.show()
+                            const dest = tabBar.mirrored ? last - over : over
+                            const from = locationTab.index
+                            Qt.callLater(() => window.arrangeTabs("move", from, dest))
+                        }
+                    }
                 }
             }
         }
@@ -2798,6 +2915,7 @@ ApplicationWindow {
             action("openNewWindow", qsTr("Open in new window"), "open_in_new", ["Ctrl+Shift+Enter"], needsSelection, () => window.openInNewWindow()),
             action("openNewTab", qsTr("Open in new tab"), "add", ["Ctrl+Enter"], needsSelection, () => window.openSelectedInNewTab()),
             action("newTab", qsTr("Open in new tab"), "add", ["Ctrl+T"], busy, () => window.openNewTab(activeFileView.activeLocation)),
+            action("tabMenu", qsTr("Tab actions"), "more_horiz", [], busy, () => { tabMenu.row = window.activeTab; tabMenu.popup() }),
             action("closeTab", qsTr("Close"), "close", ["Ctrl+W"], busy, () => window.closeTab()),
             action("nextTab", qsTranslate("GalleryView", "Next"), "chevron_right", ["Ctrl+Tab"], busy, () => window.nextTab()),
             action("previousTab", qsTranslate("GalleryView", "Previous"), "chevron_left", ["Ctrl+Shift+Tab"], busy, () => window.previousTab()),

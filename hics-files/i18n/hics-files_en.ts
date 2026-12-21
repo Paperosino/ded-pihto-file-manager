@@ -1972,6 +1972,42 @@
             <translation>Compact rows</translation>
         </message>
         <message>
+            <source>Duplicate tab</source>
+            <translation>Duplicate tab</translation>
+        </message>
+        <message>
+            <source>Close tabs to the left</source>
+            <translation>Close tabs to the left</translation>
+        </message>
+        <message>
+            <source>Close tabs to the right</source>
+            <translation>Close tabs to the right</translation>
+        </message>
+        <message>
+            <source>Move tab left</source>
+            <translation>Move tab left</translation>
+        </message>
+        <message>
+            <source>Move tab right</source>
+            <translation>Move tab right</translation>
+        </message>
+        <message>
+            <source>Tabs can only be moved within this window.</source>
+            <translation>Tabs can only be moved within this window.</translation>
+        </message>
+        <message>
+            <source>Tab actions</source>
+            <translation>Tab actions</translation>
+        </message>
+        <message>
+            <source>Open folders on drag</source>
+            <translation>Open folders on drag</translation>
+        </message>
+        <message>
+            <source>%1 ms</source>
+            <translation>%1 ms</translation>
+        </message>
+        <message>
             <source>Reduce motion</source>
             <translation>Reduce motion</translation>
         </message>

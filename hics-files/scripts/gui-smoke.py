@@ -262,6 +262,16 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         raise SystemExit("raw destination uses an existing directory; mkdir editing has its own fixture")
     folder_name = os.fsdecode(b"folder-\xff\n") if raw_destination else "folder"
     (home / folder_name).mkdir()
+    navigation = os.environ.get("HICS_FM_TEST_NAVIGATION")
+    if navigation in ("1", "2", "6"):
+        deep = home / folder_name / "a/b"
+        deep.mkdir(parents=True)
+        (deep / "leaf").write_bytes(b"keep")
+        config_file = private / "config/hics-fm/config.toml"
+        config_file.parent.mkdir(parents=True, exist_ok=True)
+        delay = 600 if navigation == "1" else 900
+        if navigation != "6":
+            config_file.write_text(f"version=1\n[interaction]\ndrag_open_folder_ms={delay}\n")
     drop_fixture = os.environ.get("HICS_FM_TEST_DROP")
     if drop_fixture:
         (home / folder_name / "drop.txt").write_bytes(b"second file")
@@ -1030,6 +1040,15 @@ argv=[{literal="60"}]
         expect_equal(drop_bookmarks.read_text(), drop_data, case=args.output.name)
     if result.returncode:
         raise SystemExit(f"GUI smoke failed ({result.returncode}):\n{result.stderr}")
+    if navigation:
+        fixture_check(f"PASS navigation fixture {navigation}", "in", result.stderr)
+        if navigation in ("1", "2", "6"):
+            expected = {"leaf": b"keep"}
+            if navigation in ("1","6"):
+                expected["file2.txt"] = b"second file"
+            expect_equal({f.name: f.read_bytes() for f in deep.iterdir()}, expected, case="spring target")
+            expect_equal((home/"file2.txt").read_bytes(), b"second file", case="spring original")
+            fixture_check(Path(str(output)+".hold.png").is_file(), invariant="hold frame missing")
     if environment.get("HICS_FM_TEST_HANDLERS")=="1":
         handler_fixture.verify(private,home,result.stderr)
     if environment.get("HICS_FM_TEST_ACTIONS") == "1":

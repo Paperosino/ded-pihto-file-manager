@@ -385,6 +385,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "treeExpand"]
         fn tree_expand(self: &FolderModel, path: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "treeHover"]
+        fn tree_hover(self: &FolderModel, path: &QString, expand: bool) -> bool;
         /// Collapse a directory row in tree mode.
         #[qinvokable]
         #[cxx_name = "treeCollapse"]

@@ -832,6 +832,7 @@ void SmokeProbe::check() {
 #include "smoke_manager.inc"
 #include "smoke_hover.inc"
 #include "smoke_context.inc"
+#include "smoke_navigation.inc"
 #include "smoke_drop.inc"
 #include "smoke_palette.inc"
 #include "smoke_session.inc"

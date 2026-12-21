@@ -1870,11 +1870,16 @@ FocusScope {
         cancelRepresentationCursor()
         if (!activeDirectoryModel.count || activeDirectoryModel.busy || switching) return
         clearTypeAhead()
+        const jumpOwner = root.Window.window
+        if (jumpOwner && jumpOwner.vimMode && !jumpOwner.secondaryActive && currentIndex >= 0)
+            jumpOwner.rememberJump(activeDirectoryModel.rowUri(currentIndex))
         if (modifiers & Qt.ShiftModifier) activeDirectoryModel.anchorRange(cursorRow)
         currentIndex = currentIndex < 0 && !(modifiers & Qt.ShiftModifier) ? 0 : Math.max(0, Math.min(activeDirectoryModel.count - 1, target))
         if (!(modifiers & Qt.ControlModifier) || (modifiers & Qt.ShiftModifier))
             activeDirectoryModel.selectRow(currentIndex, selectionModifiers(modifiers))
         else activeDirectoryModel.moveSelectionCursor(currentIndex)
+        if (jumpOwner && jumpOwner.vimMode && !jumpOwner.secondaryActive)
+            jumpOwner.rememberJump(activeDirectoryModel.rowUri(currentIndex))
         if (loader.item) loader.item.positionViewAtIndex(currentIndex, ListView.Contain)
     }
     function containVisibleCursorAfterShrink(viewport, previousHeight) {
@@ -2068,7 +2073,7 @@ FocusScope {
         host: root.Window.window
         ownerView: root
         viewport: loader.item
-        enabled: root.bandAvailable && !root.newFolderEditing && !root.externalModalOpen && !root.contextMenuShowing
+        enabled: (root.bandAvailable || !!root.readyTreeItem) && !root.newFolderEditing && !root.externalModalOpen && !root.contextMenuShowing
     }
     Label {
         objectName: "dropMimeLabel"
@@ -2455,6 +2460,11 @@ FocusScope {
     function vimKey(event) {
         const owner = root.Window.window
         if (!owner || !owner.vimMode || externalModalOpen || contextMenuShowing || band || newFolderEditing) return false
+        if (event.modifiers === Qt.ControlModifier && (event.key === Qt.Key_O || event.key === Qt.Key_I)
+            && !typeInput.inputMethodComposing && !typeInput.text.length && !owner.secondaryActive) {
+            owner.revisit(event.key === Qt.Key_O ? -1 : 1)
+            return true
+        }
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier | Qt.GroupSwitchModifier)) {
             resetVimPrefix()
             return false

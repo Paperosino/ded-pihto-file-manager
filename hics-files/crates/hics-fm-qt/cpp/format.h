@@ -9,6 +9,7 @@
 #include <QString>
 #include <QVariantList>
 #include <QTimer>
+#include <chrono>
 
 /// Locale-aware formatting shared by QML views (REQ-I18N-011/012/013).
 ///
@@ -24,6 +25,10 @@ public:
     /// Offer an immutable local URI snapshot to the platform's copy-only data device.
     Q_INVOKABLE bool dragFiles(const QStringList& entries, const QColor& surface, const QColor& ink);
     Q_INVOKABLE void observeDragWindow(QObject* window);
+    Q_INVOKABLE double dragClockMs() const {
+        using namespace std::chrono;
+        return duration<double, std::milli>(steady_clock::now().time_since_epoch()).count();
+    }
     Q_INVOKABLE int dragModifiers() const { return m_dragModifiers; }
     explicit FormatHelper(QObject* parent = nullptr);
     void setDateLocale(const QLocale& locale) { m_dateLocale = locale; }

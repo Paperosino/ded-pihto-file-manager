@@ -1996,6 +1996,42 @@
             <translation>Компактные строки</translation>
         </message>
         <message>
+            <source>Duplicate tab</source>
+            <translation>Дублировать вкладку</translation>
+        </message>
+        <message>
+            <source>Close tabs to the left</source>
+            <translation>Закрыть вкладки слева</translation>
+        </message>
+        <message>
+            <source>Close tabs to the right</source>
+            <translation>Закрыть вкладки справа</translation>
+        </message>
+        <message>
+            <source>Move tab left</source>
+            <translation>Переместить вкладку влево</translation>
+        </message>
+        <message>
+            <source>Move tab right</source>
+            <translation>Переместить вкладку вправо</translation>
+        </message>
+        <message>
+            <source>Tabs can only be moved within this window.</source>
+            <translation>Вкладки можно перемещать только внутри этого окна.</translation>
+        </message>
+        <message>
+            <source>Tab actions</source>
+            <translation>Действия с вкладкой</translation>
+        </message>
+        <message>
+            <source>Open folders on drag</source>
+            <translation>Раскрытие при перетаскивании</translation>
+        </message>
+        <message>
+            <source>%1 ms</source>
+            <translation>%1 мс</translation>
+        </message>
+        <message>
             <source>Reduce motion</source>
             <translation>Уменьшить движение</translation>
         </message>

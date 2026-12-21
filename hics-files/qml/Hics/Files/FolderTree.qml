@@ -72,13 +72,31 @@ ListView {
         const position = item ? item.mapToItem(null, 0, item.height) : mapToItem(null, 0, 0)
         requestContext(index, position.x, position.y)
     }
+    property var transientBranches: []
+    property string waitingUri: ""
+    property real waitProgress: 0
+    function springOpen(index) {
+        const node = rows[index]
+        if (!node || !node.directory || node.expanded || !interactionEnabled) return
+        transientBranches.push(node.uri)
+        if (directoryModel.treeHover(node.uri, true)) listingNeeded(node.uri)
+        refresh()
+    }
+    function finishSpring() {
+        waitingUri = ""
+        if (!transientBranches.length) return
+        for (let i = transientBranches.length - 1; i >= 0; --i)
+            directoryModel.treeHover(transientBranches[i], false)
+        transientBranches = []
+        refresh()
+    }
     function refresh() {
         restoring = true
         const previousIndex = indexOfUri(currentUri)
         try { rows = JSON.parse(directoryModel.treeRowsJson()) } catch (error) { rows = [] }
         let requested = false
         for (const row of rows) {
-            if (row.directory && row.expanded && !row.loading && !row.empty && !row.failed && directoryModel.treeExpand(row.uri)) {
+            if (row.directory && row.expanded && !row.loading && !row.empty && !row.failed && directoryModel.treeHover(row.uri, true)) {
                 requested = true
                 listingNeeded(row.uri)
             }
@@ -316,7 +334,31 @@ ListView {
                 RowLayout {
                     anchors.fill: parent
                     spacing: Theme.spaceS
-                    MaterialIcon { symbol: treeRow.modelData.directory ? "folder" : "draft"; color: Theme.primary; font.pixelSize: Theme.scaled(18) }
+                    MaterialIcon {
+                        symbol: treeRow.modelData.directory ? "folder" : "draft"
+                        color: Theme.primary
+                        font.pixelSize: Theme.scaled(18)
+                        Canvas {
+                            objectName: "folderHoldProgress"
+                            anchors.centerIn: parent
+                            width: Theme.scaled(30)
+                            height: width
+                            visible: treeView.waitingUri === treeRow.modelData.uri
+                            property real fraction: visible ? treeView.waitProgress : 0
+                            onFractionChanged: if (visible) requestPaint()
+                            onVisibleChanged: if (visible) requestPaint()
+                            onPaint: {
+                                const ctx = getContext("2d")
+                                ctx.clearRect(0, 0, width, height)
+                                ctx.lineWidth = Theme.focusStrokeWidth
+                                ctx.strokeStyle = Theme.primary
+                                ctx.beginPath()
+                                ctx.arc(width / 2, height / 2, width / 2 - ctx.lineWidth, -Math.PI / 2,
+                                    (2 * fraction - 0.5) * Math.PI)
+                                ctx.stroke()
+                            }
+                        }
+                    }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0

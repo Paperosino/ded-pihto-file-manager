@@ -268,6 +268,21 @@ impl qobject::FolderModel {
         fetch
     }
 
+    /// Transient drag expansion never enters the persistent view state.
+    pub fn tree_hover(&self, path: &QString, expand: bool) -> bool {
+        let Ok(uri) = Uri::parse(&path.to_string()) else { return false };
+        if crate::model::local_uri_bytes(&uri).is_err() {
+            return false;
+        }
+        let mut tree = tree_state(self.rust());
+        if expand {
+            tree.begin_expand(&uri)
+        } else {
+            tree.collapse(&uri);
+            false
+        }
+    }
+
     /// Close a directory row in the tree.
     pub fn tree_collapse(&self, path: &QString) {
         if let Ok(uri) = Uri::parse(&path.to_string()) {

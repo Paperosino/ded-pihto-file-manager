@@ -89,6 +89,7 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
     println!("cargo:rerun-if-changed=cpp/smoke_hover.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_context.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_drop.inc");
+    println!("cargo:rerun-if-changed=cpp/smoke_navigation.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_display.inc");
     println!("cargo:rerun-if-changed=cpp/palette_display.h");
     println!("cargo:rerun-if-changed=cpp/preview_decode.cpp");

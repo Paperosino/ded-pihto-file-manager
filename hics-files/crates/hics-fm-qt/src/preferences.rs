@@ -29,6 +29,7 @@ mod qobject {
         #[qproperty(bool, high_contrast, cxx_name = "highContrast", READ, NOTIFY)]
         #[qproperty(bool, compact_rows, cxx_name = "compactRows", READ, NOTIFY)]
         #[qproperty(i32, theme_mode, cxx_name = "themeMode", READ, NOTIFY)]
+        #[qproperty(i32, drag_open_folder_ms, cxx_name = "dragOpenFolderMs", READ, NOTIFY)]
         #[qproperty(bool, ready, READ, NOTIFY)]
         #[qproperty(bool, busy, READ, NOTIFY)]
         #[qproperty(QString, error, READ, NOTIFY)]
@@ -73,6 +74,9 @@ mod qobject {
         #[qinvokable]
         #[cxx_name = "requestScrollLimit"]
         fn request_scroll_limit(self: Pin<&mut PreferencesModel>, pixels: i32);
+        #[qinvokable]
+        #[cxx_name = "requestDragOpenFolderMs"]
+        fn request_drag_open_folder_ms(self: Pin<&mut PreferencesModel>, ms: i32);
         #[qinvokable]
         #[cxx_name = "requestSingleClickOpen"]
         fn request_single_click_open(self: Pin<&mut PreferencesModel>, enabled: bool);
@@ -127,6 +131,7 @@ pub struct PreferencesModelRust {
     high_contrast: bool,
     compact_rows: bool,
     theme_mode: i32,
+    drag_open_folder_ms: i32,
     ready: bool,
     busy: bool,
     error: QString,
@@ -150,6 +155,7 @@ impl Default for PreferencesModelRust {
             high_contrast: false,
             compact_rows: false,
             theme_mode: 0,
+            drag_open_folder_ms: 700,
             ready: false,
             busy: false,
             error: QString::default(),
@@ -164,6 +170,7 @@ impl Default for PreferencesModelRust {
 enum Change {
     SizeUnits(SizeUnits),
     ScrollLimit(i32),
+    DragOpen(i32),
     SingleClick(bool),
     HoverPreview(bool),
     RenameSelection(bool),
@@ -177,6 +184,7 @@ impl Change {
     fn setting(self) -> (&'static str, &'static str, toml_edit::Item) {
         match self {
             Self::SizeUnits(units) => ("view", "size_units", value(units.name())),
+            Self::DragOpen(ms) => ("interaction", "drag_open_folder_ms", value(i64::from(ms))),
             Self::ScrollLimit(n) => ("interaction", "autoscroll_max_px_s", value(i64::from(n))),
             Self::SingleClick(enabled) => ("view", "single_click_open", value(enabled)),
             Self::HoverPreview(enabled) => ("view", "hover_preview", value(enabled)),
@@ -316,6 +324,12 @@ impl qobject::PreferencesModel {
         }
     }
 
+    fn request_drag_open_folder_ms(mut self: Pin<&mut Self>, ms: i32) {
+        if !*self.busy() && *self.ready() && (600..=900).contains(&ms) {
+            self.as_mut().start(Some(Change::DragOpen(ms)));
+        }
+    }
+
     fn request_scroll_limit(mut self: Pin<&mut Self>, pixels: i32) {
         if !*self.busy() && *self.ready() && (40..=2000).contains(&pixels) {
             self.as_mut().start(Some(Change::ScrollLimit(pixels)));
@@ -420,6 +434,7 @@ impl qobject::PreferencesModel {
                     high_contrast,
                     compact_rows,
                     theme_mode,
+                    drag_open_folder_ms,
                 ),
                 bindings,
             )) => {
@@ -441,6 +456,7 @@ impl qobject::PreferencesModel {
                 self.as_mut().rust_mut().high_contrast = high_contrast;
                 self.as_mut().rust_mut().compact_rows = compact_rows;
                 self.as_mut().rust_mut().theme_mode = theme_mode;
+                self.as_mut().rust_mut().drag_open_folder_ms = drag_open_folder_ms;
                 self.as_mut().rust_mut().error = QString::default();
                 self.as_mut().rust_mut().details = QString::default();
             },
@@ -457,6 +473,7 @@ impl qobject::PreferencesModel {
                     self.as_mut().rust_mut().high_contrast = false;
                     self.as_mut().rust_mut().compact_rows = false;
                     self.as_mut().rust_mut().theme_mode = 0;
+                    self.as_mut().rust_mut().drag_open_folder_ms = 700;
                 }
                 self.as_mut().rust_mut().error = QString::from(error.code);
                 self.as_mut().rust_mut().details = QString::from(&error.details);
@@ -473,6 +490,7 @@ impl qobject::PreferencesModel {
         self.as_mut().high_contrast_changed();
         self.as_mut().compact_rows_changed();
         self.as_mut().theme_mode_changed();
+        self.as_mut().drag_open_folder_ms_changed();
         self.as_mut().error_changed();
         self.as_mut().details_changed();
         self.as_mut().ready_changed();
@@ -631,6 +649,15 @@ fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
                 "interaction.autoscroll_max_px_s must be 40..2000",
             ));
         }
+        if table
+            .get("drag_open_folder_ms")
+            .is_some_and(|item| !matches!(item.as_integer(), Some(600..=900)))
+        {
+            return Err(Failure::new(
+                "invalid",
+                "interaction.drag_open_folder_ms must be 600..900",
+            ));
+        }
         if table.get("rename_select_basename_only").is_some_and(|item| item.as_bool().is_none()) {
             return Err(Failure::new(
                 "invalid",
@@ -720,13 +747,13 @@ impl SizeUnits {
     }
 }
 
-type Policies = (bool, bool, bool, i32, Option<SizeUnits>, i32, bool, bool, bool, i32);
+type Policies = (bool, bool, bool, i32, Option<SizeUnits>, i32, bool, bool, bool, i32, i32);
 type LoadedConfig = (Policies, Option<String>);
 
 fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
     let Some(bytes) = read(path)? else {
         return Ok((
-            (false, false, true, 1200, None, 100, false, false, false, 0),
+            (false, false, true, 1200, None, 100, false, false, false, 0, 700),
             Some("{}".into()),
         ));
     };
@@ -811,6 +838,12 @@ fn policies(document: &DocumentMut) -> Policies {
             .and_then(toml_edit::Item::as_integer)
             .and_then(|v| i32::try_from(v).ok())
             .unwrap_or(0),
+        document
+            .get("interaction")
+            .and_then(|t| t.get("drag_open_folder_ms"))
+            .and_then(toml_edit::Item::as_integer)
+            .and_then(|n| i32::try_from(n).ok())
+            .unwrap_or(700),
     )
 }
 
@@ -880,7 +913,10 @@ fn preserve_unknown(old: &DocumentMut, repaired: &mut DocumentMut) {
         ("ops", &["copy", "rename_presets"]),
         ("search", &["respect_gitignore", "index"]),
         ("view", &["size_units", "single_click_open", "hover_preview"]),
-        ("interaction", &["autoscroll_max_px_s", "rename_select_basename_only"]),
+        (
+            "interaction",
+            &["autoscroll_max_px_s", "rename_select_basename_only", "drag_open_folder_ms"],
+        ),
         ("a11y", &["ui_scale", "reduce_motion", "high_contrast", "compact_rows", "theme_mode"]),
         ("thumbs", &["cache_limit_mib"]),
         ("kbd", &["disabled", "bindings"]),
@@ -1249,7 +1285,7 @@ mod tests {
         );
         assert_eq!(
             load_policies(&path).map_err(|failure| failure.details)?,
-            (false, false, true, 1200, None, 100, false, false, false, 0)
+            (false, false, true, 1200, None, 100, false, false, false, 0, 700)
         );
         fs::write(
             &path,
@@ -1258,16 +1294,16 @@ mod tests {
         assert_eq!(
             save_setting(&path, Change::RenameSelection(false))
                 .map_err(|failure| failure.details)?,
-            (true, false, false, 1200, None, 100, false, false, false, 0)
+            (true, false, false, 1200, None, 100, false, false, false, 0, 700)
         );
         assert_eq!(
             load_policies(&path).map_err(|failure| failure.details)?,
-            (true, false, false, 1200, None, 100, false, false, false, 0)
+            (true, false, false, 1200, None, 100, false, false, false, 0, 700)
         );
         save(&path, false).map_err(|failure| failure.details)?;
         assert_eq!(
             load_policies(&path).map_err(|failure| failure.details)?,
-            (false, false, false, 1200, None, 100, false, false, false, 0)
+            (false, false, false, 1200, None, 100, false, false, false, 0, 700)
         );
         let text = fs::read_to_string(&path)?;
         assert!(text.contains("# selection"), "rename policy write lost selection comment");
@@ -1294,7 +1330,7 @@ mod tests {
             save(&path, true).map_err(|e| e.details)?;
             assert_eq!(
                 load_policies(&path).map_err(|e| e.details)?,
-                (true, false, true, 1200, Some(unit), 100, false, false, false, 0)
+                (true, false, true, 1200, Some(unit), 100, false, false, false, 0, 700)
             );
             let text = fs::read_to_string(&path)?;
             assert!(
@@ -1395,34 +1431,7 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn display_policy_roundtrip_and_validation() -> TestResult {
-        let temp = tempfile::tempdir()?;
-        let path = temp.path().join("settings.toml");
-        for mode in [1, 2, 0] {
-            save_setting(&path, Change::ThemeMode(mode)).map_err(|e| e.details)?;
-            save_setting(&path, Change::CompactRows(true)).map_err(|e| e.details)?;
-            let settings = load_policies(&path).map_err(|e| e.details)?;
-            assert!(settings.8, "compact rows lost after saving mode {mode}");
-            assert_eq!(settings.9, mode, "theme lost after writing compact rows");
-        }
-        for bad in ["theme_mode=-1", "theme_mode=3", "theme_mode=true", "compact_rows=1"] {
-            std::fs::write(&path, format!("version=1\n[a11y]\n{bad}\n"))?;
-            assert!(load_policies(&path).is_err(), "accepted invalid setting {bad}");
-        }
-        Ok(())
-    }
-    #[test]
-    fn hover_default_and_persistence() -> TestResult {
-        let temp = tempfile::tempdir()?;
-        let path = temp.path().join("settings.toml");
-        assert!(!load_policies(&path).map_err(|e| e.details)?.1, "hover must default off");
-        save_setting(&path, Change::HoverPreview(true)).map_err(|e| e.details)?;
-        assert!(load_policies(&path).map_err(|e| e.details)?.1, "saved hover policy lost");
-        save_setting(&path, Change::HoverPreview(false)).map_err(|e| e.details)?;
-        assert!(!load_policies(&path).map_err(|e| e.details)?.1, "hover must turn off");
-        Ok(())
-    }
+    include!("preferences_display_tests.rs");
     #[test]
     fn setting_growth_cannot_publish_a_config_that_exceeds_the_read_limit() -> TestResult {
         let root = tempfile::tempdir()?;

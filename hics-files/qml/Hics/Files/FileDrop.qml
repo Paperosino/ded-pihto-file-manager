@@ -38,7 +38,48 @@ DropArea {
         invalidated = true
         rejectTarget(qsTr("The destination is unavailable."))
     }
+    readonly property var tree: viewport && ownerView ? ownerView.readyTreeItem : null
+    function stopHold() {
+        hold.stop()
+        if (tree) tree.waitingUri = ""
+    }
+    function leaveTree() {
+        stopHold()
+        if (tree) tree.finishSpring()
+    }
+    Timer {
+        id: hold
+        interval: 16
+        repeat: true
+        property double started: 0
+        onTriggered: {
+            const list = target.tree
+            const row = list?.rows[target.rowIndex]
+            if (!list || !target.containsDrag || !row || row.uri !== target.destination
+                || row.expanded || row.sourceSnapshot !== target.identity
+                || list.indexAt(target.pointer.x + list.contentX, target.pointer.y + list.contentY) !== target.rowIndex) {
+                target.stopHold()
+                return
+            }
+            const elapsed = Format.dragClockMs() - started
+            list.waitProgress = Math.min(1, elapsed / hicsPreferences.dragOpenFolderMs)
+            if (list.waitProgress >= 1) {
+                target.stopHold()
+                list.springOpen(target.rowIndex)
+            }
+        }
+    }
+    Shortcut {
+        sequence: "Escape"
+        enabled: target.containsDrag && !!target.tree
+        onActivated: {
+            target.invalidated = true
+            target.leaveTree()
+            target.clearTarget()
+        }
+    }
     function clearTarget() {
+        stopHold()
         if (host && host.dropReceiver === target) host.inspectDrop(null, "")
         destination = ""
         identity = ""
@@ -58,7 +99,15 @@ DropArea {
         if (!snapshot) {
             invalidated = true
             rejectTarget(readOnly ? qsTr("Read-only folder") : qsTr("The destination is unavailable."))
-        } else capture = snapshot
+        } else {
+            capture = snapshot
+            if (tree && rowIndex >= 0 && !tree.rows[rowIndex]?.expanded) {
+                tree.waitingUri = destination
+                tree.waitProgress = 0
+                hold.started = Format.dragClockMs()
+                hold.start()
+            }
+        }
     }
     function recursiveTarget(uri) {
         const sources = host.draggingUris
@@ -97,14 +146,15 @@ DropArea {
             index = viewport.indexAt(event.x + viewport.contentX, event.y + viewport.contentY)
             if (index >= 0) {
                 const row = viewport.itemAtIndex(index)
-                if (!row || !folder.isDirectoryRow(index)) {
+                const node = tree ? tree.rows[index] : null
+                if (!row || !(tree ? node?.directory : folder.isDirectoryRow(index))) {
                     rejectTarget(qsTr("Drop files on a folder."))
                     return
                 }
                 const pos = row.mapToItem(target, 0, 0)
                 rect = Qt.rect(pos.x, pos.y, row.width, row.height)
-                key = folder.rowIdentity(index)
-                uri = folder.rowUri(index)
+                key = tree ? node.sourceSnapshot : folder.rowIdentity(index)
+                uri = tree ? node.uri : folder.rowUri(index)
             } else uri = folder.canonicalLocation(folder.location)
         }
         if (!uri || (index >= 0 && !key) || recursiveTarget(uri)) {
@@ -133,8 +183,8 @@ DropArea {
         locate(drag)
     }
     onPositionChanged: drag => locate(drag)
-    onExited: clearTarget()
-    onEnabledChanged: if (!enabled) clearTarget()
+    onExited: { leaveTree(); clearTarget() }
+    onEnabledChanged: if (!enabled) { leaveTree(); clearTarget() }
     onDropped: drop => {
         const previous = destination
         const pinned = identity
@@ -159,6 +209,7 @@ DropArea {
                 host.commitDrop(ownerView, sources, destination, rowIndex, identity, mode, capture)
             }
         }
+        leaveTree()
         lastReason = reason
         if (reason) ownerView.transferProblem(reason)
         clearTarget()
