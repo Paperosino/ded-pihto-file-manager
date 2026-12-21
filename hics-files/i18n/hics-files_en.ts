@@ -796,6 +796,18 @@
     <context>
         <name>FileView</name>
         <message>
+            <source>Folders</source>
+            <translation>Folders</translation>
+        </message>
+        <message>
+            <source>No extension</source>
+            <translation>No extension</translation>
+        </message>
+        <message>
+            <source>Not available</source>
+            <translation>Not available</translation>
+        </message>
+        <message>
             <source>on disk</source>
             <translation>on disk</translation>
         </message>
@@ -1213,6 +1225,14 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Modified month (UTC)</source>
+            <translation>Modified month (UTC)</translation>
+        </message>
+        <message>
+            <source>Modified year (UTC)</source>
+            <translation>Modified year (UTC)</translation>
+        </message>
         <message>
             <source>Unpack this file before opening it.</source>
             <translation>Unpack this file before opening it.</translation>

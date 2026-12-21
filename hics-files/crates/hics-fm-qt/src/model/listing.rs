@@ -205,6 +205,24 @@ impl qobject::FolderModel {
                                 return;
                             }
                             model.as_mut().observe_selection_parent();
+                            if !model.rust().loading_projection
+                                && model.rust().filter.needle().is_empty()
+                            {
+                                let saved = model.rust().uri.as_ref().and_then(|current| {
+                                    let (path, important) = folder_state_key(current);
+                                    let key = hics_fm_core::FolderKey { path: &path, important };
+                                    crate::view_store::store(|store| {
+                                        store.resolve(&key).saved_filter
+                                    })
+                                });
+                                if let Some((text, kind, case_sensitive)) = saved {
+                                    model.as_mut().set_filter(
+                                        &QString::from(text),
+                                        kind,
+                                        case_sensitive,
+                                    );
+                                }
+                            }
                             model.as_mut().set_busy(false);
                             if model.rust().generation != generation {
                                 return;

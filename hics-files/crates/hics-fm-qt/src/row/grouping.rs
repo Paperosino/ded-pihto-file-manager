@@ -46,8 +46,8 @@ fn bucket(size: u64) -> usize {
     [1, 1000, 1_000_000, 1_000_000_000].partition_point(|limit| size >= *limit)
 }
 impl EntrySort {
-    pub(super) fn compare(self, a: SortEntry<'_>, b: SortEntry<'_>) -> Ordering {
-        let group = match (self.group, self.field) {
+    fn group_cmp(self, a: SortEntry<'_>, b: SortEntry<'_>) -> Ordering {
+        match (self.group, self.field) {
             (1, SortField::Name) | (3, _) => initial(a.name).cmp(&initial(b.name)),
             (1, SortField::Size) | (4, _) => a.size.map(bucket).cmp(&b.size.map(bucket)),
             (1, SortField::Allocated) => a.allocated.map(bucket).cmp(&b.allocated.map(bucket)),
@@ -62,9 +62,12 @@ impl EntrySort {
                     ax.iter().map(u8::to_ascii_lowercase).cmp(bx.iter().map(u8::to_ascii_lowercase))
                 })
             },
+            (6 | 7, _) => period(a, self.group).cmp(&period(b, self.group)),
             _ => Ordering::Equal,
-        };
-        group.then_with(|| {
+        }
+    }
+    pub(super) fn compare(self, a: SortEntry<'_>, b: SortEntry<'_>) -> Ordering {
+        self.group_cmp(a, b).then_with(|| {
             hics_fm_core::EntrySort {
                 field: self.field,
                 secondary: self.secondary,
@@ -75,9 +78,100 @@ impl EntrySort {
         })
     }
 }
+fn period(entry: SortEntry<'_>, group: i32) -> Option<(i32, u32)> {
+    use chrono::Datelike;
+    let date = chrono::DateTime::from_timestamp(entry.modified?.0, 0)?;
+    Some((date.year(), if group == 6 { date.month() } else { 0 }))
+}
+
+impl EntrySort {
+    pub(crate) fn summary(
+        self,
+        entries: &[super::DirEntry],
+        indices: &[usize],
+        row: usize,
+    ) -> Option<String> {
+        let at = |i: usize| entries.get(i).map(super::key);
+        let current = at(*indices.get(row)?)?;
+        let same = |i: &usize| at(*i).is_some_and(|entry| self.group_cmp(entry, current).is_eq());
+        // Equal keys form one contiguous range. No per-frame directory traversal.
+        let first = indices[..row].partition_point(|i| !same(i));
+        let end = row + indices[row..].partition_point(same);
+        let mut kind = "text";
+        let value = match (self.group, self.field) {
+            (1, SortField::Name) | (3, _) => initial(current.name).map(|c| {
+                if c.is_control() { c.escape_default().to_string() } else { c.to_string() }
+            }),
+            (2, _) => {
+                let (file, suffix) = extension(current);
+                if !file {
+                    kind = "folders";
+                    None
+                } else if suffix.is_empty() {
+                    kind = "none";
+                    None
+                } else {
+                    super::EntryName::new(suffix.to_ascii_lowercase())
+                        .ok()
+                        .map(|n| n.display_one_line().into_owned())
+                }
+            },
+            (1, SortField::Size | SortField::Allocated) | (4, _) => {
+                kind = "size";
+                let n = if self.group == 1 && self.field == SortField::Allocated {
+                    current.allocated
+                } else {
+                    current.size
+                };
+                n.map(|v| bucket(v).to_string())
+            },
+            (1, SortField::Modified) | (5..=7, _) => {
+                let fmt = match self.group {
+                    6 => "%Y-%m",
+                    7 => "%Y",
+                    _ => "%Y-%m-%d",
+                };
+                current
+                    .modified
+                    .and_then(|t| chrono::DateTime::from_timestamp(t.0, 0))
+                    .map(|d| d.format(fmt).to_string())
+            },
+            _ => return None,
+        };
+        Some(serde_json::json!({"kind":kind,"label":value,"count":end-first}).to_string())
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn calendar_boundaries_and_filtered_counts() -> Result<(), Box<dyn std::error::Error>> {
+        let mut entries = Vec::new();
+        for sec in [-1, 0, 1, 2678400] {
+            let mut item = super::super::DirEntry::new(
+                hics_fm_core::EntryId(1),
+                super::super::EntryName::new(b"a".to_vec())?,
+                super::super::EntryKind::File,
+            );
+            item.modified = Some(hics_fm_vfs::Timestamp { sec, nsec: 0 });
+            entries.push(item);
+        }
+        for (group, row, title, n) in
+            [(5, 0, "1969-12-31", 1), (6, 2, "1970-01", 2), (6, 3, "1970-02", 1), (7, 1, "1970", 3)]
+        {
+            let sort = EntrySort { group, ..EntrySort::default() };
+            let info: serde_json::Value = serde_json::from_str(
+                &sort.summary(&entries, &[0, 1, 2, 3], row).ok_or("summary")?,
+            )?;
+            assert_eq!(info["count"], n);
+            assert_eq!(info["label"], title);
+            let filtered: serde_json::Value =
+                serde_json::from_str(&sort.summary(&entries, &[row], 0).ok_or("filtered")?)?;
+            assert_eq!(filtered["count"], 1);
+            assert_eq!(sort.summary(&entries, &[], 0), None);
+        }
+        Ok(())
+    }
     #[test]
     fn size_order_inside_types() {
         let mut rows =

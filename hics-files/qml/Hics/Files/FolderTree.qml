@@ -34,6 +34,67 @@ ListView {
     keyNavigationEnabled: false
     model: rows
     ScrollBar.vertical: ScrollBar {}
+    // Use the published tree projection only. Indexing the directory model here
+    // would also hit hidden descendants or root rows with unrelated identities.
+    acceptedButtons: Qt.NoButton
+    DragHandler {
+        id: treeBand
+        target: null
+        enabled: treeView.interactionEnabled && !treeView.directoryModel.busy
+        acceptedDevices: PointerDevice.Mouse
+        acceptedButtons: Qt.LeftButton
+        acceptedModifiers: Qt.NoModifier
+        property int generation: -1
+        property int lastHit: -1
+        property point start
+        property point end
+        function updateRange() {
+            if (!active || generation !== treeView.treeProjectionRevision || !treeView.count) return
+            const pt = treeView.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y)
+            end = Qt.point(Math.max(0, Math.min(treeView.width, pt.x)), Math.max(0, Math.min(treeView.height, pt.y)))
+            const y = Math.min(treeView.originY + treeView.contentHeight - 1, treeView.contentY + end.y)
+            const hit = treeView.indexAt(treeView.width / 2, y)
+            if (hit < 0 || hit === lastHit) return
+            lastHit = hit
+            const row = treeView.rows[hit]
+            treeView.directoryModel.treeSelectUri(row.uri, 2)
+            treeView.currentUri = row.uri
+            treeView.currentIndex = hit
+        }
+        onActiveChanged: {
+            generation = -1
+            if (!active) return
+            start = treeView.mapFromItem(null, centroid.scenePressPosition.x, centroid.scenePressPosition.y)
+            const hit = treeView.indexAt(start.x + treeView.contentX, start.y + treeView.contentY)
+            if (hit < 0) return
+            generation = treeView.treeProjectionRevision
+            lastHit = hit
+            end = start
+            treeView.forceActiveFocus()
+            treeView.directoryModel.treeSelectUri(treeView.rows[hit].uri, 0)
+            treeView.currentUri = treeView.rows[hit].uri
+            treeView.currentIndex = hit
+            treeView.interacted()
+            updateRange()
+        }
+        onCentroidChanged: if (centroid.pressedButtons & Qt.LeftButton) updateRange()
+    }
+    Rectangle {
+        objectName: "treeSelectionBand"
+        parent: treeView
+        visible: treeBand.active && treeBand.generation === treeView.treeProjectionRevision
+        x: Math.min(treeBand.start.x, treeBand.end.x)
+        y: Math.min(treeBand.start.y, treeBand.end.y)
+        width: Math.abs(treeBand.end.x - treeBand.start.x)
+        height: Math.abs(treeBand.end.y - treeBand.start.y)
+        color: Theme.primaryContainer
+        opacity: 0.35
+        radius: Theme.radiusSmall
+        border.color: Theme.primary
+        border.width: 1
+        z: 5
+    }
+
 
     function indexOfUri(uri) {
         for (let i = 0; i < rows.length; ++i) if (rows[i].uri === uri) return i

@@ -1785,6 +1785,8 @@ ApplicationWindow {
                             GroupChoice { criterion: 3; text: qsTr("First letter") }
                             GroupChoice { criterion: 4; text: qsTr("Size range") }
                             GroupChoice { criterion: 5; text: qsTr("Modified day (UTC)") }
+                            GroupChoice { criterion: 6; text: qsTr("Modified month (UTC)") }
+                            GroupChoice { criterion: 7; text: qsTr("Modified year (UTC)") }
                         }
                         HicsMenuItem { objectName: "foldersFirstAction"; text: qsTr("Folders first"); checkable: true; checked: !folder.mixDirectories; onTriggered: { activeFileView.forceActiveFocus(); folder.setFoldersFirst(folder.mixDirectories) } }
                     }

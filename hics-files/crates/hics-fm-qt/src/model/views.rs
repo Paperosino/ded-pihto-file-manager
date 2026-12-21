@@ -1,5 +1,16 @@
 use super::*;
 impl qobject::FolderModel {
+    pub fn group_summary(&self, row: i32) -> QString {
+        let state = self.rust();
+        let Ok(index) = usize::try_from(row) else { return QString::default() };
+        let order = EntrySort {
+            group: state.group_field,
+            field: decode_sort_field(state.sort_field).unwrap_or_default(),
+            ..EntrySort::default()
+        };
+        QString::from(order.summary(&state.entries, &state.visible, index).unwrap_or_default())
+    }
+
     /// Two visibility bits, owner first. Reading a location never saves it.
     pub fn detail_columns(&self) -> i32 {
         let Some(uri) = self.rust().uri.as_ref() else { return 0 };

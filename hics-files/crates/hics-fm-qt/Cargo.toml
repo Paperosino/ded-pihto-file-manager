@@ -9,6 +9,7 @@ rust-version.workspace = true
 license.workspace = true
 build = "build.rs"
 [dependencies]
+chrono = { version = "=0.4.46", default-features = false, features = ["std"] }
 rustix = { version = "=1.1.2", features = ["fs", "process", "time"] }
 zbus = { version = "=5.5.0", default-features = false, features = ["tokio"] }
 gio = { version = "=0.20.12", features = ["v2_66"] }

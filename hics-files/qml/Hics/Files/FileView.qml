@@ -1282,7 +1282,7 @@ FocusScope {
     /// of committing the band (REQ-SEL-037).
     property bool bandCancelled: false
     /// Height reserved for the Details header.
-    readonly property real headerOffset: mode === "list" && listHeader ? listHeader.height : 0
+    readonly property real headerOffset: mode === "list" && listHeader ? listHeader.height + groupStrip.height : 0
     function beginBand(startX, startY, modifiers) {
         const viewport = loader.item
         if (!viewport || !bandAvailable || newFolderEditing || activeDirectoryModel.busy) return false
@@ -2036,6 +2036,77 @@ FocusScope {
             if (estimated > 0) listHeader.setColumnWidth(index, estimated)
         }
     }
+    Rectangle {
+        id: groupStrip
+        objectName: "folderGroupHeader"
+        anchors.top: listHeader.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        color: Theme.surfaceContainerHigh
+        radius: Theme.radiusMedium
+        visible: root.mode === "list" && root.directoryModel.groupField > 0 && root.directoryModel.count > 0
+        height: visible ? groupLabel.implicitHeight + 2 * Theme.spaceS : 0
+        readonly property var viewport: visible && loader.item ? loader.item.viewport : null
+        property int revision: 0
+        Connections {
+            target: groupStrip.visible ? root.directoryModel : null
+            function onSortApplied() { ++groupStrip.revision }
+            function onRefreshApplied() { ++groupStrip.revision }
+            function onFilterStateChanged() { ++groupStrip.revision }
+            function onCountChanged() { ++groupStrip.revision }
+        }
+        readonly property int firstRow: {
+            if (!viewport || !viewport.count) return -1
+            const x = viewport.contentX + viewport.width / 2
+            const y = Math.max(viewport.originY, viewport.contentY)
+            const at = viewport.indexAt(x, y)
+            return at >= 0 ? at : Math.max(0, viewport.indexAt(x, y + 3))
+        }
+        readonly property var info: {
+            if (firstRow < 0 || !root.directoryModel.groupField) return null
+            const revisionAtRead = revision
+            return JSON.parse(root.directoryModel.groupSummary(firstRow) || "null")
+        }
+        function title(data) {
+            if (!data) return ""
+            if (data.kind === "folders") return qsTr("Folders")
+            if (data.kind === "none") return qsTr("No extension")
+            if (data.label === null) return qsTr("Not available")
+            if (data.kind !== "size") return data.label
+            const bounds = ["0","1","1000","1000000","1000000000"]
+            const bucket = Number(data.label)
+            if (bucket === 0) return Format.dataSizeText("0")
+            const low = Format.dataSizeText(bounds[bucket])
+            if (bucket === 4) return "≥ " + low
+            return low + " – < " + Format.dataSizeText(bounds[bucket + 1])
+        }
+        Label {
+            id: groupLabel
+            objectName: "folderGroupTitle"
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.right: groupCount.left
+            anchors.margins: Theme.spaceM
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            text: groupStrip.title(groupStrip.info)
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSmall
+            color: Theme.onSurface
+            Accessible.name: text + " · " + groupCount.text
+        }
+        Label {
+            id: groupCount
+            objectName: "folderGroupCount"
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.spaceM
+            anchors.verticalCenter: parent.verticalCenter
+            text: groupStrip.info ? Format.number(groupStrip.info.count) : ""
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSmall
+            color: Theme.onSurface
+        }
+    }
     /// REQ-A11Y-011: the tree's accessible container. Details publishes itself as the
     /// Table through `listHost` and the icon grid as the List through `gridHost`; the tree
     /// is a bare `ListView`, and `Accessible.role` on a `ListView` would replace its row
@@ -2065,7 +2136,7 @@ FocusScope {
         objectName: "activeViewLoader"
         anchors.fill: parent
         anchors.topMargin: (root.newFolderEditing && !root.renamingEntry ? creationEditor.height + Theme.small : 0)
-            + (listHeader.visible ? listHeader.height : 0)
+            + root.headerOffset
         enabled: !root.newFolderEditing || root.renamingEntry
         sourceComponent: root.galleryActive ? galleryViewComponent : (root.columnsActive ? columnsViewComponent : (root.treeActive ? tree : (root.iconsActive ? grid : list)))
         onLoaded: {

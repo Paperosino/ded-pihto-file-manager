@@ -55,6 +55,8 @@ pub struct ViewState {
     /// Identity plus offset rather than a pixel row: after a sort or a filter the same
     /// pixel offset points at a different file, while the identity still names one.
     pub scroll: Option<(EntryId, i32)>,
+    /// Explicitly saved directory filter (needle, mode, case sensitivity). Never inherited.
+    pub saved_filter: Option<(String, i32, bool)>,
     /// Column widths in pixels, in column order; 0 means "the default for that column"
     /// (REQ-VIEW-031).
     pub column_widths: [u16; COLUMN_COUNT],
@@ -100,6 +102,7 @@ impl Default for ViewState {
             sort_descending: false,
             show_hidden: false,
             scroll: None,
+            saved_filter: None,
             column_widths: [0; COLUMN_COUNT],
             detail_columns: [false; 2],
             used: 0,
@@ -186,6 +189,7 @@ impl ViewState {
         }
         // Scroll is always the folder's own: the global has no meaningful scroll.
         self.scroll = folder.scroll;
+        self.saved_filter.clone_from(&folder.saved_filter);
         self
     }
 
@@ -227,6 +231,7 @@ impl ViewState {
             || self.secondary_sort != other.secondary_sort
             || self.sort_descending != other.sort_descending
             || self.show_hidden != other.show_hidden
+            || self.saved_filter != other.saved_filter
             || self.scroll != other.scroll
             || self.detail_columns != other.detail_columns
             || self.column_widths != other.column_widths
@@ -372,6 +377,7 @@ impl ViewStore {
         }
         // A different folder: the remembered scroll does not apply.
         state.scroll = None;
+        state.saved_filter = None;
         state.used = now;
         state
     }

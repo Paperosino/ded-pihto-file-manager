@@ -462,6 +462,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "rowName"]
         fn row_name(self: &FolderModel, row: i32) -> QString;
+        #[qinvokable]
+        #[cxx_name = "groupSummary"]
+        fn group_summary(self: &FolderModel, row: i32) -> QString;
         /// Which layer an Escape press dismisses (REQ-KBD-013), given the caller's state.
         ///
         /// The interface owns the flags — it knows which panel is open — and this answers

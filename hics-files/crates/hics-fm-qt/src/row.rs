@@ -312,21 +312,21 @@ pub fn byte_order() -> bool {
 }
 mod grouping;
 pub(crate) use grouping::EntrySort;
+fn key(entry: &DirEntry) -> SortEntry<'_> {
+    SortEntry {
+        name: entry.name.as_bytes(),
+        directory: entry.kind == EntryKind::Directory,
+        size: entry.size,
+        allocated: entry.allocated.filter(|_| entry.kind == EntryKind::File),
+        modified: entry.modified.map(|time| (time.sec, time.nsec)),
+        id: entry.id,
+    }
+}
 pub(crate) fn compare_entries(
     sort: EntrySort,
     left: &DirEntry,
     right: &DirEntry,
 ) -> std::cmp::Ordering {
-    fn key(entry: &DirEntry) -> SortEntry<'_> {
-        SortEntry {
-            name: entry.name.as_bytes(),
-            directory: entry.kind == EntryKind::Directory,
-            size: entry.size,
-            allocated: entry.allocated.filter(|_| entry.kind == EntryKind::File),
-            modified: entry.modified.map(|time| (time.sec, time.nsec)),
-            id: entry.id,
-        }
-    }
     sort.compare(key(left), key(right))
 }
 

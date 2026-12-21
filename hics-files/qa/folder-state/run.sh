@@ -5,10 +5,11 @@ binary=$(realpath "$1")
 base=$(realpath -m "$2")
 umask 077
 mkdir "$base"
-for fixture in columns tabs; do
+for fixture in columns tabs filters; do
     profile="$base/$fixture"
     mkdir -p "$profile"/{home/A,home/B,run,config}
     touch "$profile"/home/{A,B}/name.txt
+    if [[ "$fixture" == filters ]]; then touch "$profile"/home/{A,B}/other.TXT; fi
     g++ -shared -fPIC -o "$profile/probe.so" "qa/folder-state/$fixture.cpp" $(pkg-config --cflags --libs Qt6Quick)
     (
         cd "$profile/home"

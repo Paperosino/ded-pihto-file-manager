@@ -213,7 +213,7 @@ fn parse_state(text: &str) -> io::Result<ViewState> {
     field!("sortDescending", state.sort_descending);
     field!("secondarySort", state.secondary_sort);
     field!("groupField", state.group_field);
-    if !(0..=5).contains(&state.group_field) {
+    if !(0..=7).contains(&state.group_field) {
         state.group_field = 0;
     }
     if !(-4..=4).contains(&state.secondary_sort)
@@ -224,6 +224,12 @@ fn parse_state(text: &str) -> io::Result<ViewState> {
     field!("showHidden", state.show_hidden);
     field!("widths", state.column_widths);
     field!("detailColumns", state.detail_columns);
+    field!("savedFilter", state.saved_filter);
+    if state.saved_filter.as_ref().is_some_and(|(text, mode, _)| {
+        text.is_empty() || text.len() > 4096 || !(0..=3).contains(mode)
+    }) {
+        state.saved_filter = None;
+    }
     field!("used", state.used);
     let mut scroll: Option<(u64, i32)> = None;
     field!("scroll", scroll);
@@ -265,7 +271,7 @@ fn state_value(state: &ViewState, bits: Option<u16>) -> io::Result<JsonObject> {
     let mut value = serde_json::json!({
         "mode": mode_name(state.mode), "zoom": state.zoom,
         "sortField": state.sort_field, "secondarySort": state.secondary_sort,"groupField": state.group_field, "sortDescending": state.sort_descending,
-        "showHidden": state.show_hidden, "widths": state.column_widths,"detailColumns":state.detail_columns,
+        "showHidden": state.show_hidden, "widths": state.column_widths,"detailColumns":state.detail_columns,"savedFilter":state.saved_filter,
         "scroll": state.scroll.map(|(id, offset)| (id.0, offset)), "used": state.used
     });
     if let Some(bits) = bits {
@@ -292,6 +298,7 @@ const STATE_KEYS: &[&str] = &[
     "secondarySort",
     "groupField",
     "detailColumns",
+    "savedFilter",
     "showHidden",
     "widths",
     "scroll",

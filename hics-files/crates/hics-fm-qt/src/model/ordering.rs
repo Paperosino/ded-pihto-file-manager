@@ -226,7 +226,7 @@ impl qobject::FolderModel {
         self.request_sort(field, descending, !enabled, secondary, group);
     }
     pub fn group_by(self: Pin<&mut Self>, group: i32) {
-        if !(0..=5).contains(&group) {
+        if !(0..=7).contains(&group) {
             return;
         }
         let s = self.rust();

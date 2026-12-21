@@ -807,6 +807,18 @@
     <context>
         <name>FileView</name>
         <message>
+            <source>Folders</source>
+            <translation>Папки</translation>
+        </message>
+        <message>
+            <source>No extension</source>
+            <translation>Без расширения</translation>
+        </message>
+        <message>
+            <source>Not available</source>
+            <translation>Нет данных</translation>
+        </message>
+        <message>
             <source>on disk</source>
             <translation>размер на диске</translation>
         </message>
@@ -1226,6 +1238,14 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Modified month (UTC)</source>
+            <translation>Месяц изменения (UTC)</translation>
+        </message>
+        <message>
+            <source>Modified year (UTC)</source>
+            <translation>Год изменения (UTC)</translation>
+        </message>
         <message>
             <source>Unpack this file before opening it.</source>
             <translation>Перед открытием файл нужно распаковать.</translation>

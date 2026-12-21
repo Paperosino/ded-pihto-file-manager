@@ -223,6 +223,24 @@ impl qobject::FolderModel {
             "columns" => ViewMode::Columns,
             _ => return,
         };
+        if !global && !*self.busy() && !self.rust().projecting && self.filter_error().is_empty() {
+            let (path, important) = folder_state_key(uri);
+            let key = hics_fm_core::FolderKey { path: &path, important };
+            let text = self.rust().filter.needle();
+            let kind = match self.rust().filter.mode() {
+                hics_fm_core::MatchMode::Plain => 0,
+                hics_fm_core::MatchMode::Glob => 1,
+                hics_fm_core::MatchMode::Regex => 2,
+                hics_fm_core::MatchMode::Fuzzy => 3,
+            };
+            let saved = (!text.is_empty() && text.len() <= 4096)
+                .then(|| (text.to_owned(), kind, self.rust().filter_case_sensitive));
+            crate::view_store::store(|store| {
+                let mut state = store.resolve(&key);
+                state.saved_filter = saved;
+                store.remember_if_changed(&key, &state)
+            });
+        }
         crate::view_store::mode_preference(uri, Some((mode, global)));
     }
     pub fn canonical_location(&self, path: &QString) -> QString {
