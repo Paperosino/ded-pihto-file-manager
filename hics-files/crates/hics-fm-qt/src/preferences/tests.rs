@@ -266,7 +266,7 @@ fn non_regular_configs_are_refused_without_waiting_for_a_fifo_writer() -> TestRe
     Ok(())
 }
 
-include!("preferences_display_tests.rs");
+include!("../preferences_display_tests.rs");
 #[test]
 fn setting_growth_cannot_publish_a_config_that_exceeds_the_read_limit() -> TestResult {
     let root = tempfile::tempdir()?;
