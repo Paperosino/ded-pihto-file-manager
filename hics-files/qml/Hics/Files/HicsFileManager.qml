@@ -1738,15 +1738,15 @@ ApplicationWindow {
                         palette.highlightedText: Theme.mOnSurface
                         font.family: Theme.fontFamily
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
-                        MenuItem {
+                        HicsMenuItem {
                             text: folder.sortDescending ? qsTr("Ascending") : qsTr("Descending")
                             onTriggered: { activeFileView.forceActiveFocus(); folder.toggleSort() }
                         }
                         MenuSeparator {}
-                        MenuItem { text: qsTr("Name"); checkable: true; checked: folder.sortField === 0; onTriggered: { activeFileView.forceActiveFocus(); folder.sortBy(0, folder.sortDescending) } }
-                        MenuItem { text: qsTr("Size"); checkable: true; checked: folder.sortField === 1; onTriggered: { activeFileView.forceActiveFocus(); folder.sortBy(1, folder.sortDescending) } }
-                        MenuItem { objectName: "sortAllocated"; text: qsTr("On disk"); checkable: true; checked: folder.sortField === 3; onTriggered: { activeFileView.forceActiveFocus(); folder.sortBy(3, folder.sortDescending) } }
-                        MenuItem { text: qsTr("Modified"); checkable: true; checked: folder.sortField === 2; onTriggered: { activeFileView.forceActiveFocus(); folder.sortBy(2, folder.sortDescending) } }
+                        HicsMenuItem { text: qsTr("Name"); checkable: true; checked: folder.sortField === 0; onTriggered: { activeFileView.forceActiveFocus(); folder.sortBy(0, folder.sortDescending) } }
+                        HicsMenuItem { text: qsTr("Size"); checkable: true; checked: folder.sortField === 1; onTriggered: { activeFileView.forceActiveFocus(); folder.sortBy(1, folder.sortDescending) } }
+                        HicsMenuItem { objectName: "sortAllocated"; text: qsTr("On disk"); checkable: true; checked: folder.sortField === 3; onTriggered: { activeFileView.forceActiveFocus(); folder.sortBy(3, folder.sortDescending) } }
+                        HicsMenuItem { text: qsTr("Modified"); checkable: true; checked: folder.sortField === 2; onTriggered: { activeFileView.forceActiveFocus(); folder.sortBy(2, folder.sortDescending) } }
                         MenuSeparator {}
                         HicsMenu {
                             title: qsTr("Group by")
@@ -1771,7 +1771,7 @@ ApplicationWindow {
                             GroupChoice { criterion: 4; text: qsTr("Size range") }
                             GroupChoice { criterion: 5; text: qsTr("Modified day (UTC)") }
                         }
-                        MenuItem { objectName: "foldersFirstAction"; text: qsTr("Folders first"); checkable: true; checked: !folder.mixDirectories; onTriggered: { activeFileView.forceActiveFocus(); folder.setFoldersFirst(folder.mixDirectories) } }
+                        HicsMenuItem { objectName: "foldersFirstAction"; text: qsTr("Folders first"); checkable: true; checked: !folder.mixDirectories; onTriggered: { activeFileView.forceActiveFocus(); folder.setFoldersFirst(folder.mixDirectories) } }
                     }
                 }
                     ToolbarButton {
