@@ -659,18 +659,27 @@ ApplicationWindow {
         onClosed: window.openPendingCopyReport()
     }
     property var draggingUris: null
+    property string dragSnapshot: ""
+    function offerDownload(url) {
+        if (window.anyModalOpen) return
+        downloadOffer.webUrl = url
+        window.announceOpened(qsTr("Download in browser"), false)
+    }
     property var dropReceiver: null
     function inspectDrop(receiver, uri) {
         dropReceiver = receiver
-        pasteJob.inspectDrop(uri)
+        pasteJob.inspectDrop(uri, receiver ? receiver.offered : "", dragSnapshot)
     }
-    function commitDrop(owner, sources, uri, row, identity, mode, capture) {
+    function commitDrop(owner, sources, uri, row, identity, mode, capture, observed) {
         if (placesDrawer.visible) placesDrawer.close()
         if (dropQueue.length >= 8 || !capture) return
         const request = ++dropSerial
         lastDropGate = ({explicit:true, sourceBytes:sources.length, destination:uri, mode})
         dropQueue = dropQueue.concat([{request, uri, mode, capture, frozen: null}])
-        pasteJob.freezeDrop(request, sources)
+        if (observed) {
+            dropQueue[dropQueue.length - 1].frozen = observed
+            Qt.callLater(drainDrops)
+        } else pasteJob.freezeDrop(request, sources)
     }
     property int dropSerial: 0
     property var dropQueue: []
@@ -683,6 +692,13 @@ ApplicationWindow {
         dropQueue = dropQueue.slice(1)
         if (!head.frozen) {
             trashErrorBanner.show(qsTr("The destination is unavailable."))
+            Qt.callLater(drainDrops)
+            return
+        }
+        if (head.mode === "trash") {
+            if (head.model && !head.model.busy && !head.model.trashing)
+                head.model.trashTreeSources(head.frozen)
+            else trashErrorBanner.show(qsTr("The destination is unavailable."))
             Qt.callLater(drainDrops)
             return
         }
@@ -757,8 +773,8 @@ ApplicationWindow {
                 Qt.callLater(window.drainDrops)
             }
         }
-        onDropChecked: (uri, capture, readOnly) => {
-            if (window.dropReceiver) window.dropReceiver.checked(uri, capture, readOnly)
+        onDropChecked: (uri, capture, readOnly, sources, same) => {
+            if (window.dropReceiver) window.dropReceiver.checked(uri, capture, readOnly, sources, same)
         }
         onPreparedForRead: {
             if (!window.pasteView || window.pasteView.activeLocation !== window.pasteLocation) { window.cancelPasteRead(); return }
@@ -1338,7 +1354,6 @@ ApplicationWindow {
                                         ownerView: window.activeFileView
                                         folderUri: segment.index ? primaryFolder.ancestorLocation(pathBar.location, segment.index)
                                             : primaryFolder.canonicalLocation(pathBar.location)
-                                        preferMove: true
                                     }
                                     height: segment.height
                                     width: Math.min(implicitWidth, Math.max(Theme.touchTargetSize, Theme.scaled(40), crumbs.width * 0.6))
@@ -1875,7 +1890,46 @@ ApplicationWindow {
                     //: %1 identifies the affected pane.
                     qsTr("Copy to other panel: %1").arg(window.otherFileView ? window.otherFileView.activeLocation : ""); symbol: "file_copy"; compact: true; visible: window.splitOpen; enabled: activeFileView.selectionCount > 0 && !folder.busy && window.otherFileView && !window.otherFileView.activeDirectoryModel.busy && window.otherFileView.activeDirectoryModel.location.length > 0 && !window.anyModalOpen; onClicked: window.sendToOtherPanel() }
                 ToolbarButton { objectName: "propertiesButton"; text: qsTr("Properties"); symbol: "info"; compact: true; enabled: (activeFileView.treeActive ? activeFileView.treeCurrentUri.length > 0 : activeFileView.currentIndex >= 0 && activeFileView.currentIndex < folder.count) && !folder.busy; onClicked: window.showProperties() }
-                ToolbarButton { objectName: "trashButton"; text: qsTr("Trash"); symbol: "delete"; compact: true; onClicked: trashPanel.open() }
+                ToolbarButton {
+                    id: trashTarget
+                    objectName: "trashButton"
+                    text: qsTr("Trash")
+                    symbol: "delete"
+                    compact: true
+                    onClicked: trashPanel.open()
+                    DropArea {
+                        anchors.fill: parent
+                        keys: ["text/uri-list"]
+                        enabled: !window.anyModalOpen && window.dropQueue.length < 8
+                        onEntered: drag => {
+                            drag.accepted = !!(drag.supportedActions & Qt.CopyAction)
+                                && !drag.formats.includes("application/x-hics-archive-lease")
+                        }
+                        onDropped: drop => {
+                            drop.accepted = false
+                            const model = window.activeFileView.activeDirectoryModel
+                            const files = pasteJob.dropList(drop.getDataAsString("text/uri-list"))
+                            if (!files || !model || model.busy || model.trashing
+                                || !(drop.supportedActions & Qt.CopyAction)
+                                || drop.formats.includes("application/x-hics-archive-lease")) return
+                            const pinned = window.dragSnapshot
+                            if (pinned && JSON.stringify(JSON.parse(pinned).map(item => item.uri)) !== files) return
+                            const request = ++window.dropSerial
+                            window.dropQueue = window.dropQueue.concat([{request, model, mode: "trash", frozen: pinned || null}])
+                            drop.accept(Qt.CopyAction)
+                            if (pinned) Qt.callLater(window.drainDrops)
+                            else pasteJob.freezeDrop(request, files)
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            visible: parent.containsDrag
+                            color: "transparent"
+                            radius: Theme.radiusMedium
+                            border.color: Theme.focusRingColor
+                            border.width: 2
+                        }
+                    }
+                }
                 ToolbarButton { objectName: "recoveryButton"; text: qsTr("Operation journal"); symbol: "history"; compact: true; onClicked: recoveryDialog.open() }
                 ToolbarButton { text: qsTr("Refresh"); symbol: "refresh"; compact: true; onClicked: registry.dispatch("refresh") }
             }
@@ -2380,6 +2434,50 @@ ApplicationWindow {
                     symbol: "refresh"
                     enabled: !hicsPreferences.busy
                     onClicked: hicsPreferences.initialize()
+                }
+            }
+        }
+        Rectangle {
+            id: downloadOffer
+            objectName: "webDownloadOffer"
+            property string webUrl: ""
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.medium
+            Layout.rightMargin: Theme.medium
+            implicitHeight: downloadActions.implicitHeight + Theme.spaceM * 2
+            color: Theme.primaryContainer
+            radius: Theme.radiusMedium
+            visible: downloadOffer.webUrl.length > 0
+            RowLayout {
+                id: downloadActions
+                anchors.fill: parent
+                anchors.margins: Theme.spaceM
+                Label {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    elide: Text.ElideMiddle
+                    textFormat: Text.PlainText
+                    color: Theme.onPrimaryContainer
+                    text: Format.webHost(downloadOffer.webUrl)
+                }
+                ToolbarButton {
+                    objectName: "openWebDownload"
+                    text: qsTr("Download in browser")
+                    symbol: "download"
+                    contentColor: Theme.onPrimaryContainer
+                    onClicked: {
+                        const url = downloadOffer.webUrl
+                        downloadOffer.webUrl = ""
+                        if (!Format.openWebDrop(url))
+                            trashErrorBanner.show(qsTr("Could not open the browser."))
+                    }
+                }
+                ToolbarButton {
+                    text: qsTr("Close")
+                    symbol: "close"
+                    compact: true
+                    contentColor: Theme.onPrimaryContainer
+                    onClicked: downloadOffer.webUrl = ""
                 }
             }
         }

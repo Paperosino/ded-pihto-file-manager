@@ -314,19 +314,20 @@ FocusScope {
         cancelPendingOpen()
         const snapshot = selected ? directoryModel.selectedUrisJson() : ""
         const urls = selected ? (snapshot ? JSON.parse(snapshot) : []) : [uri]
-        offerFileDrag(uri, urls)
+        offerFileDrag(uri, urls, selected ? directoryModel.selectedSourcesJson() : directoryModel.sourcesSnapshotForRows(JSON.stringify([index])))
     }
-    function offerFileDrag(uri, urls) {
+    function offerFileDrag(uri, urls, pinned = "") {
         const owner = root.Window.window
         if (!owner || owner.draggingUris) return
         // Both panes share the native drag lifetime. This set only vetoes
         // unsafe hover targets. The actual drop payload is always revalidated.
         owner.draggingUris = new Set(urls)
+        owner.dragSnapshot = pinned
         try {
             if (!owner.draggingUris.has(uri) || !Format.dragFiles(urls, Theme.primaryContainer, Theme.onPrimaryContainer))
                 transferProblem(qsTr("Cannot drag this selection. Try fewer files."))
         } finally {
-            if (owner) owner.draggingUris = null
+            if (owner) { owner.draggingUris = null; owner.dragSnapshot = "" }
         }
     }
     signal pasteRequested()

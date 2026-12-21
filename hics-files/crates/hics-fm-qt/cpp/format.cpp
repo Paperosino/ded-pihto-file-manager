@@ -483,6 +483,40 @@ void FormatHelper::prepareExternalMember(const QString& uri, QJSValue ready)
     }));
 }
 
+#include <QDesktopServices>
+
+// A URL is never passed to a local operation. Reject credentials, ambiguous
+// multi-item offers and mixed lists, and check again at the actual click.
+QString FormatHelper::webDrop(const QString& raw) const
+{
+    if (raw.size() > 8192 || raw.contains(QChar::ReplacementCharacter)) return {};
+    QString result;
+    for (const auto& line : raw.split('\n')) {
+        auto value = line;
+        if (value.endsWith('\r')) value.chop(1);
+        if (value.isEmpty() || value.startsWith('#')) continue;
+        if (!result.isEmpty() || value.contains('\r') || value.contains(QChar::Null)) return {};
+        const auto url = QUrl::fromEncoded(value.toUtf8(), QUrl::StrictMode);
+        if (!url.isValid() || (url.scheme() != "https" && url.scheme() != "http")
+            || url.host().isEmpty() || url.authority().contains('@')) return {};
+        result = QString::fromLatin1(url.toEncoded());
+    }
+    return result;
+}
+
+QString FormatHelper::webHost(const QString& raw) const
+{
+    const auto url = QUrl::fromEncoded(webDrop(raw).toLatin1());
+    return url.adjusted(QUrl::RemovePath | QUrl::RemoveQuery | QUrl::RemoveFragment)
+        .toString(QUrl::FullyEncoded);
+}
+
+bool FormatHelper::openWebDrop(const QString& raw) const
+{
+    const auto safe = webDrop(raw);
+    return !safe.isEmpty() && QDesktopServices::openUrl(QUrl::fromEncoded(safe.toLatin1()));
+}
+
 bool FormatHelper::dragFiles(const QStringList& entries, const QColor& surface, const QColor& ink)
 {
     auto* window = QGuiApplication::focusWindow();

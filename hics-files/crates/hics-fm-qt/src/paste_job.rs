@@ -15,7 +15,15 @@ mod qobject {
         type PasteJob = super::PasteJobRust;
         #[qinvokable]
         #[cxx_name = "inspectDrop"]
-        fn inspect_drop(self: Pin<&mut PasteJob>, target: &QString);
+        fn inspect_drop(
+            self: Pin<&mut PasteJob>,
+            target: &QString,
+            raw: &QString,
+            pinned: &QString,
+        );
+        #[qinvokable]
+        #[cxx_name = "dropList"]
+        fn drop_list(self: &PasteJob, raw: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "beginDrop"]
         fn begin_drop(
@@ -47,7 +55,14 @@ mod qobject {
         fn drop_frozen(self: Pin<&mut PasteJob>, request: i32, frozen: &QString);
         #[qsignal]
         #[cxx_name = "dropChecked"]
-        fn drop_checked(self: Pin<&mut PasteJob>, uri: &QString, capture: &QString, readonly: bool);
+        fn drop_checked(
+            self: Pin<&mut PasteJob>,
+            uri: &QString,
+            capture: &QString,
+            readonly: bool,
+            sources: &QString,
+            same: bool,
+        );
         #[qsignal]
         #[cxx_name = "preparedForRead"]
         fn prepared_for_read(self: Pin<&mut PasteJob>);
@@ -151,8 +166,68 @@ fn cut_batch_completed(
 ) -> bool {
     total > 0 && committed == total && failed == 0 && warnings == 0 && !cancelled
 }
+fn offered_files(raw: &str) -> Option<Vec<Uri>> {
+    use hics_fm_core::{FileClipboardOffer, parse_file_clipboard};
+    if raw.contains(char::REPLACEMENT_CHARACTER) {
+        return None;
+    }
+    let files = parse_file_clipboard(FileClipboardOffer {
+        uri_list: Some(raw.as_bytes()),
+        ..Default::default()
+    })
+    .ok()?;
+    if files.uris.iter().any(|u| u.local_bytes().len() <= 1) {
+        return None;
+    }
+    Some(files.uris)
+}
+
+async fn inspect_members(
+    raw: &str,
+    pinned: &str,
+    capture: &str,
+    cx: &OpContext,
+) -> Option<(String, bool)> {
+    let uris = offered_files(raw)?;
+    let target = copy_sources::decode(capture).ok()?.first()?.expected?;
+    let entries = if pinned.is_empty() {
+        let mut entries = Vec::new();
+        for uri in uris {
+            entries.push(observe(uri, cx, false).await.ok()?);
+        }
+        entries
+    } else {
+        let entries = copy_sources::decode(pinned).ok()?;
+        if entries.len() != uris.len() || !entries.iter().map(|s| &s.uri).eq(uris.iter()) {
+            return None;
+        }
+        entries
+    };
+    let same = !entries.is_empty()
+        && entries.iter().all(|source| {
+            source.expected.is_some_and(|id| {
+                id.device_major == target.device_major
+                    && id.device_minor == target.device_minor
+                    && id.mount_id.zip(target.mount_id).is_none_or(|(a, b)| a == b)
+            })
+        });
+    Some((copy_sources::encode(&entries).ok()?, same))
+}
+
 impl qobject::PasteJob {
-    pub fn inspect_drop(mut self: Pin<&mut Self>, target: &QString) {
+    pub fn drop_list(&self, raw: &QString) -> QString {
+        let Some(files) = offered_files(&raw.to_string()) else { return QString::default() };
+        let urls: Vec<_> = files.iter().map(Uri::as_str).collect();
+        QString::from(&serde_json::to_string(&urls).unwrap_or_default())
+    }
+    pub fn inspect_drop(
+        mut self: Pin<&mut Self>,
+        target: &QString,
+        raw: &QString,
+        pinned: &QString,
+    ) {
+        let raw = raw.to_string();
+        let pinned = pinned.to_string();
         self.rust().drop_probe.cancel();
         let token = CancellationToken::new();
         self.as_mut().rust_mut().drop_probe = token.clone();
@@ -168,10 +243,18 @@ impl qobject::PasteJob {
             context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
             let (capture, readonly) =
                 inspect_destination(&text, &context).await.unwrap_or_default();
+            let (sources, same) =
+                inspect_members(&raw, &pinned, &capture, &context).await.unwrap_or_default();
             let _ = qt.queue(move |job| {
                 crate::require_gui_thread();
                 if !token.is_cancelled() {
-                    job.drop_checked(&QString::from(&text), &QString::from(&capture), readonly);
+                    job.drop_checked(
+                        &QString::from(&text),
+                        &QString::from(&capture),
+                        readonly,
+                        &QString::from(&sources),
+                        same,
+                    );
                 }
             });
         });

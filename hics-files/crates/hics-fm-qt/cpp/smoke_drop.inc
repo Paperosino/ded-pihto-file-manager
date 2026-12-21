@@ -59,7 +59,7 @@
             QCoreApplication::sendEvent(window,&move);
             ++m_activationStage; later(); return;
         }
-        const bool moving=mode==2 || mode==4 || mode==10 || crumb;
+        const bool moving=mode==2 || mode==4 || mode==10 || crumb || place || mode==9;
         if(m_activationStage==2) {
             if(area->property("pending").toBool()) { later(); return; }
             const auto effect=area->property("mode").toString();

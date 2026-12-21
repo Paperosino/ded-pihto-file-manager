@@ -1239,6 +1239,14 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Could not open the browser.</source>
+            <translation>Не удалось открыть браузер.</translation>
+        </message>
+        <message>
+            <source>Download in browser</source>
+            <translation>Скачать в браузере</translation>
+        </message>
+        <message>
             <source>Modified month (UTC)</source>
             <translation>Месяц изменения (UTC)</translation>
         </message>

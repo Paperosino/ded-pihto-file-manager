@@ -25,6 +25,9 @@ class FormatHelper : public QObject
 public:
     /// Offer an immutable local URI snapshot to the platform's copy-only data device.
     Q_INVOKABLE void prepareExternalMember(const QString& uri, QJSValue ready);
+    Q_INVOKABLE QString webDrop(const QString& raw) const;
+    Q_INVOKABLE QString webHost(const QString& raw) const;
+    Q_INVOKABLE bool openWebDrop(const QString& raw) const;
     Q_INVOKABLE bool dragFiles(const QStringList& entries, const QColor& surface, const QColor& ink);
     Q_INVOKABLE void observeDragWindow(QObject* window);
     Q_INVOKABLE double dragClockMs() const {

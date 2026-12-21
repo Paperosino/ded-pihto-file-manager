@@ -11,7 +11,10 @@ DropArea {
     required property var ownerView
     property var viewport: null
     property string folderUri: ""
-    property bool preferMove: false
+    property string offered: ""
+    property string observed: ""
+    property bool sameDevice: false
+    property int allowedActions: 0
     keys: ["text/uri-list"]
     readonly property var folder: ownerView?.activeDirectoryModel || null
     property string destination: ""
@@ -84,6 +87,8 @@ DropArea {
         destination = ""
         identity = ""
         capture = ""
+        observed = ""
+        sameDevice = false
         reason = ""
         mode = ""
         pending = false
@@ -93,7 +98,7 @@ DropArea {
         clearTarget()
         reason = message
     }
-    function checked(uri, snapshot, readOnly) {
+    function checked(uri, snapshot, readOnly, sources, same) {
         if (uri !== destination || !pending) return
         pending = false
         if (!snapshot) {
@@ -101,6 +106,9 @@ DropArea {
             rejectTarget(readOnly ? qsTr("Read-only folder") : qsTr("The destination is unavailable."))
         } else {
             capture = snapshot
+            observed = sources
+            sameDevice = same
+            mode = effect(allowedActions)
             if (tree && rowIndex >= 0 && !tree.rows[rowIndex]?.expanded) {
                 tree.waitingUri = destination
                 tree.waitProgress = 0
@@ -116,15 +124,14 @@ DropArea {
             if (sources.has(path)) return true
         return false
     }
-    function effect(event) {
+    function effect(actions) {
         const ctrl = !!(Format.dragModifiers() & Qt.ControlModifier)
         const shift = !!(Format.dragModifiers() & Qt.ShiftModifier)
         const local = !!host.draggingUris
-        const actions = event.supportedActions
         if (ctrl && shift && (local || (actions & Qt.LinkAction))) return "link"
         if (ctrl) return "copy"
         if (cut) return "move"
-        return (preferMove || shift) && (local || (actions & Qt.MoveAction)) ? "move" : "copy"
+        return (sameDevice || shift) && (local || (actions & Qt.MoveAction)) ? "move" : "copy"
     }
     function locate(event) {
         pointer = Qt.point(event.x, event.y)
@@ -170,12 +177,14 @@ DropArea {
             host.inspectDrop(target, uri)
         }
         bounds = rect
-        mode = effect(event)
+        allowedActions = event.supportedActions
+        mode = effect(allowedActions)
         event.action = Qt.CopyAction
     }
     onEntered: drag => {
         if (drag.formats.indexOf("application/x-hics-archive-lease") >= 0) { drag.accepted = false; return }
         invalidated = false
+        offered = drag.getDataAsString("text/uri-list")
         cut = !host.draggingUris && ((drag.formats.indexOf("application/x-kde-cutselection") >= 0
             && /^1(\r?\n)?$/.test(drag.getDataAsString("application/x-kde-cutselection")))
             || (drag.formats.indexOf("x-special/gnome-copied-files") >= 0
@@ -187,6 +196,14 @@ DropArea {
     onExited: { leaveTree(); clearTarget() }
     onEnabledChanged: if (!enabled) { leaveTree(); clearTarget() }
     onDropped: drop => {
+        const web = Format.webDrop(drop.getDataAsString("text/uri-list"))
+        if (web.length && web === Format.webDrop(offered)) {
+            drop.accepted = false
+            leaveTree()
+            clearTarget()
+            host.offerDownload(web)
+            return
+        }
         const previous = destination
         const pinned = identity
         const shown = mode
@@ -203,11 +220,11 @@ DropArea {
                 ? drop.getDataAsString("application/x-kde-cutselection") || "invalid" : ""
             const sources = raw ? folder.dropSources(raw, destination, gnome, kde, cut) : ""
             lastSources = sources || ""
-            if (!sources) reason = qsTr("Cannot copy this file list here. Use local files and a different folder.")
+            if (!sources || offered !== raw || (host.dragSnapshot && !observed)) reason = qsTr("Cannot copy this file list here. Use local files and a different folder.")
             else {
                 drop.accept(Qt.CopyAction)
                 folder.probeDropMime(sources)
-                host.commitDrop(ownerView, sources, destination, rowIndex, identity, mode, capture)
+                host.commitDrop(ownerView, sources, destination, rowIndex, identity, mode, capture, observed)
             }
         }
         leaveTree()
