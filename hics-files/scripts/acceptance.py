@@ -92,6 +92,13 @@ def audit_script(stage,text):
                           "PASS barrier 65 published=64 pending=0", "PASS barrier 408 published=401 pending=0",
                           "INJECT journal sync 65 EIO", "PASS sync failure stopped after 63 confirmed copies",
                           "PASS barrier eio published=64 pending=0"])
+    elif stage=="script:preview-textures":
+        lines = text.splitlines()
+        require(len(lines)==4 and lines[:2]==["PASS delegate image routes",
+                "PASS bounded lifetime, stale release and retained pixels"]
+                and lines[-1]=="PASS parallel texture budget", "incomplete provider checks")
+        sample = re.fullmatch(r"requestTexture calls=8192 max_ns=(\d+)",lines[2])
+        require(sample and 0 < int(sample[1]) <= 1000000, "texture callback exceeded 1 ms")
     elif stage=="script:thumbnail-grid":
         rows = text.splitlines()
         require(len(rows) == 2 and rows[-1] == "PASS grid 5000 cached images after warmup",
@@ -656,6 +663,7 @@ def commands(out,binary,cases,selected,base):
         "script:layout":["bash","qa/folder-state/layout.sh",binary,out/"layout"],
         "script:file-inspection":["bash","qa/file-inspection/run.sh",binary,out/"file-inspection"],
         "script:copy-barriers":["bash","qa/folder-state/layout.sh",binary,out/"copy-barriers","barriers"],
+        "script:preview-textures":PY+["qa/preview-textures/acceptance.py"],
         "script:thumbnail-grid":PY+["scripts/test-thumbnail-grid.py",binary],
         "script:view-budgets":PY+["scripts/test-view-budgets.py"],
         "script:view-perf":PY+["scripts/view-perf.py",binary,"--quick"],

@@ -135,7 +135,13 @@ class Observer final : public QObject {
                     if (!child->isVisible() || child->y() < -content->y() ||
                         child->y()+child->height() > -content->y()+view->height()) continue;
                     auto image = child->findChild<QQuickItem*>("gridCachedThumbnail");
-                    if (image && image->isVisible() && image->property("status").toInt()==1) ++loaded;
+                    if (image && image->isVisible() && image->property("status").toInt()==1) {
+                        const auto url = image->property("source").toUrl();
+                        if (url.scheme() != "image" || url.host() != "hics" ||
+                            !url.path().mid(1).toULongLong() || !image->property("asynchronous").toBool())
+                            qFatal("unexpected grid texture route");
+                        ++loaded;
+                    }
                 }
                 if (loaded > 0) {
                     if (scrolling && !hits) window->grabWindow().save(qEnvironmentVariable("BENCH_GRID"));

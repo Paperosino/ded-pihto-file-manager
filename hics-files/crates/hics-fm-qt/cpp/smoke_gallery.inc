@@ -52,8 +52,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_GALLERY") == 1 && !m_galleryDone
     auto decoded = [](QObject* object) {
         if (!object) return QImage();
         const auto uri=object->property("imageSource").toString();
-        if (!uri.startsWith("data:image/png;base64,")) return QImage();
-        return QImage::fromData(QByteArray::fromBase64(uri.mid(22).toLatin1()), "PNG");
+        if (!uri.startsWith("image://hics/")) return QImage();
+        return preview_pixels(uri.mid(13));
     };
     auto colorIs = [](const QImage& image, const QColor& expected) {
         if (image.isNull()) return false;

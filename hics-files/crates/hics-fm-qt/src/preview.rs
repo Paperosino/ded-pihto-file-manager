@@ -6,6 +6,11 @@ mod qobject {
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
     }
+    unsafe extern "C++" {
+        include!("preview_texture.h");
+        fn publish_preview(source: &QString) -> u64;
+        fn release_preview(id: u64);
+    }
     extern "RustQt" {
         #[qobject]
         #[qml_element]
@@ -78,8 +83,16 @@ impl PreviewMode {
     }
 }
 
+struct TextureTicket(u64);
+impl Drop for TextureTicket {
+    fn drop(&mut self) {
+        qobject::release_preview(self.0);
+    }
+}
+
 #[derive(Default)]
 pub struct PreviewModelRust {
+    texture: Option<TextureTicket>,
     lease: Option<schedule::Lease>,
     busy: bool,
     kind: QString,
@@ -113,6 +126,7 @@ impl qobject::PreviewModel {
         self.as_mut().set_busy(false);
         self.as_mut().set_text(QString::default());
         self.as_mut().set_image_source(QString::default());
+        self.as_mut().rust_mut().texture = None;
         self.as_mut().set_kind(QString::default());
         self.as_mut().set_error_code(QString::default());
         self.as_mut().set_isolation(QString::default());
@@ -135,13 +149,7 @@ impl qobject::PreviewModel {
     }
     fn inspect_mode(mut self: Pin<&mut Self>, uri: &QString, mode: PreviewMode) {
         self.as_mut().cancel();
-        // Clear the old payload before publishing the new name/URI. A queued old reply
-        // can never relabel an old image as the newly selected object.
-        self.as_mut().set_text(QString::default());
-        self.as_mut().set_image_source(QString::default());
-        self.as_mut().set_error_code(QString::default());
-        self.as_mut().set_kind(QString::default());
-        self.as_mut().set_truncated(false);
+        // cancel() already cleared the old payload before publishing this URI.
         self.as_mut().set_requested_uri(uri.clone());
         let parsed = match Uri::parse(&uri.to_string()) {
             Ok(uri) => uri,
@@ -202,6 +210,34 @@ impl qobject::PreviewModel {
                 _ = cancellation.cancelled() => return,
                 outcome = tokio::time::timeout_at(deadline.into(), job) => outcome.unwrap_or(Err("timeout")),
             };
+            // Decode only the normalized sandbox output, outside the GUI thread.
+            // Dropping an obsolete callback also drops its unpublished ticket.
+            let mut result = result;
+            let mut ticket = None;
+            if mode != PreviewMode::Prefetch {
+                if let Ok((reply, _)) = &mut result {
+                    if let Ok(Prepared::Image(data) | Prepared::EnlargedThumbnail(data)) = &mut reply.prepared {
+                        let encoded = std::mem::take(data);
+                        let publish = tokio::task::spawn_blocking(move || {
+                            let id = qobject::publish_preview(&QString::from(&encoded));
+                            if id == 0 { None } else { Some(TextureTicket(id)) }
+                        });
+                        tokio::select! {
+                            _ = cancellation.cancelled() => return,
+                            outcome = tokio::time::timeout_at(deadline.into(), publish) => {
+                                match outcome {
+                                    Ok(Ok(Some(owner))) => {
+                                        *data = format!("image://hics/{}", owner.0);
+                                        ticket = Some(owner);
+                                    },
+                                    Err(_) => reply.prepared = Err("timeout"),
+                                    _ => reply.prepared = Err("decode_failed"),
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if !accept_reply(generation, model.rust().generation, &cancellation) {
@@ -215,6 +251,7 @@ impl qobject::PreviewModel {
                     return;
                 }
                 let result = result.and_then(|(reply,lease)| {
+                    model.as_mut().rust_mut().texture = ticket;
                     model.as_mut().rust_mut().lease = lease;
                     model.as_mut().set_isolation(QString::from(&reply.isolation));
                     reply.prepared

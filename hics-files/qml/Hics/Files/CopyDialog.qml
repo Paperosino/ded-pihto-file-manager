@@ -270,6 +270,7 @@ Dialog {
                                     Image {
                                         id: picture
                                         visible: source.toString().length > 0
+                                        cache: false
                                         source: thumb.imageSource
                                         Layout.preferredWidth: Theme.scaled(64)
                                         Layout.preferredHeight: Theme.scaled(64)

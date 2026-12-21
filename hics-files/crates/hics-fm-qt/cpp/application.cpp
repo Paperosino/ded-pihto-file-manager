@@ -40,6 +40,7 @@
 #include <QSGRendererInterface>
 #include <QUrl>
 #include "application.h"
+#include "preview_texture.h"
 #include "gl_setup.h"
 #include "blob_raster.h"
 #include "messages.h"
@@ -392,6 +393,7 @@ void watch_shutdown(QQmlApplicationEngine& engine, qint32 fd) {
 void load_ui(QQmlApplicationEngine& engine) {
     extern void installVirtualRows();
     installVirtualRows();
+    engine.addImageProvider(QStringLiteral("hics"), new PreviewTextures);
     // REQ-UX-023/REQ-UX-025: X11 (including XWayland's xcb platform) is not a
     // supported product platform. The launcher refuses it before QPA selection;
     // this post-construction guard covers direct load_ui callers.
