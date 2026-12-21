@@ -259,6 +259,12 @@ pub(crate) mod qobject {
         #[cxx_name = "primaryFolderUri"]
         fn primary_folder_uri(self: &FolderModel) -> QString;
         #[qinvokable]
+        #[cxx_name = "savedTabs"]
+        fn saved_tabs(self: &FolderModel) -> QString;
+        #[qinvokable]
+        #[cxx_name = "rememberTabs"]
+        fn remember_tabs(self: &FolderModel, tabs: &QString);
+        #[qinvokable]
         #[cxx_name = "rememberPrimary"]
         fn remember_primary(self: &FolderModel);
         #[qinvokable]
@@ -424,6 +430,12 @@ pub(crate) mod qobject {
         #[cxx_name = "treeExpandedPathsJson"]
         fn tree_expanded_paths_json(self: &FolderModel) -> QString;
         /// The folder's remembered column widths, JSON, for the header (REQ-VIEW-031).
+        #[qinvokable]
+        #[cxx_name = "detailColumns"]
+        fn detail_columns(self: &FolderModel) -> i32;
+        #[qinvokable]
+        #[cxx_name = "rememberColumns"]
+        fn remember_columns(self: &FolderModel, owner: bool, target: bool);
         #[qinvokable]
         #[cxx_name = "columnWidthsJson"]
         fn column_widths_json(self: &FolderModel) -> QString;

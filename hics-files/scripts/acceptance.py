@@ -87,6 +87,9 @@ def audit_script(stage,text):
                           "PASS wayland app filename paste route",
                           "PASS wayland hyprland policy clipboard+primary",
                           "PASS wayland acceptance complete"])
+    elif stage=="script:folder-state":
+        exact_lines(text,[f"PASS folder-state {fixture} {phase}" for fixture in ("columns","tabs")
+                          for phase in ("initial","restored")])
     elif stage=="script:virtual-rows":
         exact_lines(text,["PASS Wayland activation methods, forwarded CLI and tokenless request",
                           "PASS first swap before entry statx","PASS virtual insertion ranges",
@@ -537,6 +540,7 @@ def commands(out,binary,cases,selected,base):
         "script:long-cancel":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-cancel.png","--mode","cancel"],
         "script:progress":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"progress.png","--mode","progress"],
         "script:wayland":PY+["scripts/test-wayland.py","--binary",binary,"--output",out/"wayland"],
+        "script:folder-state":["bash","qa/folder-state/run.sh",str(binary),str(out/"folder-state")],
         "script:virtual-rows":["bash","scripts/test-virtual-rows.sh",str(binary)],
         "script:accessible-rows":["bash","scripts/test-accessible-rows.sh",str(binary),str(out/"accessible-rows")],
         "script:command-palette":["bash","scripts/test-command-palette.sh",str(binary),str(out/"command-palette"),"functional"],

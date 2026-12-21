@@ -223,6 +223,7 @@ fn parse_state(text: &str) -> io::Result<ViewState> {
     }
     field!("showHidden", state.show_hidden);
     field!("widths", state.column_widths);
+    field!("detailColumns", state.detail_columns);
     field!("used", state.used);
     let mut scroll: Option<(u64, i32)> = None;
     field!("scroll", scroll);
@@ -264,7 +265,7 @@ fn state_value(state: &ViewState, bits: Option<u16>) -> io::Result<JsonObject> {
     let mut value = serde_json::json!({
         "mode": mode_name(state.mode), "zoom": state.zoom,
         "sortField": state.sort_field, "secondarySort": state.secondary_sort,"groupField": state.group_field, "sortDescending": state.sort_descending,
-        "showHidden": state.show_hidden, "widths": state.column_widths,
+        "showHidden": state.show_hidden, "widths": state.column_widths,"detailColumns":state.detail_columns,
         "scroll": state.scroll.map(|(id, offset)| (id.0, offset)), "used": state.used
     });
     if let Some(bits) = bits {
@@ -289,6 +290,8 @@ const STATE_KEYS: &[&str] = &[
     "sortField",
     "sortDescending",
     "secondarySort",
+    "groupField",
+    "detailColumns",
     "showHidden",
     "widths",
     "scroll",
@@ -541,6 +544,8 @@ struct Session {
     window: Option<WindowGeometry>,
     #[serde(skip_serializing_if = "String::is_empty")]
     primary: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tabs: Option<(usize, Vec<String>)>,
     split: String,
     use_modes: bool,
     trees: std::collections::BTreeMap<String, Vec<String>>,
@@ -558,6 +563,7 @@ impl Session {
         });
         self.picker_folders.truncate(PICKER_LIMIT);
         self.window = self.window.filter(|geometry| geometry.valid());
+        self.tabs = self.tabs.take().and_then(valid_tabs);
         self.primary = canonical_folder_key(&self.primary).unwrap_or_default();
         self.split = canonical_folder_key(&self.split).unwrap_or_default();
         self.trees.retain(|root, nodes| {
@@ -620,6 +626,38 @@ pub(crate) fn remember_picker_folder(category: &str, uri: &hics_fm_core::Uri) {
         .session
         .record_picker(category, uri.as_str())
     {
+        request_save();
+    }
+}
+
+// Keep duplicate tabs and their exact order. Reject a corrupt set as a unit
+// so dropping an invalid URI cannot silently change the selected index.
+fn valid_tabs((active, mut paths): (usize, Vec<String>)) -> Option<(usize, Vec<String>)> {
+    if paths.len() < 2 || paths.len() > 128 || active >= paths.len() {
+        return None;
+    }
+    let mut budget = 128_usize * 1024;
+    for path in &mut paths {
+        *path = canonical_folder_key(path)?;
+        budget = budget.checked_sub(path.len())?;
+    }
+    Some((active, paths))
+}
+
+pub(crate) fn tabs_json() -> String {
+    let state = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    serde_json::to_string(&state.session.tabs).unwrap_or_default()
+}
+
+pub(crate) fn remember_tabs(text: &str) {
+    if text.len() > 256 * 1024 {
+        return;
+    }
+    let Ok((active, paths)) = serde_json::from_str::<(usize, Vec<String>)>(text) else { return };
+    let tabs = valid_tabs((active, paths));
+    let mut state = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if state.session.tabs != tabs {
+        state.session.tabs = tabs;
         request_save();
     }
 }

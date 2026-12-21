@@ -79,6 +79,7 @@ fn sample() -> Vec<(String, ViewState)> {
                 sort_field: 2,
                 secondary_sort: -2,
                 group_field: 2,
+                detail_columns: [true, false],
                 sort_descending: true,
                 show_hidden: true,
                 scroll: Some((EntryId(11), -64)),
@@ -119,6 +120,8 @@ fn a_round_trip_preserves_every_field() -> io::Result<()> {
     assert_eq!(state.zoom, 48);
     assert_eq!(state.sort_field, 2);
     assert_eq!(state.secondary_sort, -2);
+    assert_eq!(state.group_field, 2);
+    assert_eq!(state.detail_columns, [true, false]);
     assert!(state.sort_descending, "decoded view lost descending order");
     assert!(state.show_hidden, "decoded view lost show-hidden flag");
     assert_eq!(state.scroll, Some((EntryId(11), -64)));
@@ -163,4 +166,15 @@ fn history_directory_is_private() -> io::Result<()> {
     std::os::unix::fs::symlink(tmp.path(), &dir)?;
     assert!(secure_history_parent(&dir).is_err(), "followed a replaced history directory");
     Ok(())
+}
+
+#[test]
+fn restored_tabs_keep_duplicates_and_reject_invalid_sets() {
+    let a = "file:///a".to_owned();
+    let b = "file:///b".to_owned();
+    let tabs = (2, vec![a.clone(), b, a.clone()]);
+    assert_eq!(valid_tabs(tabs.clone()), Some(tabs));
+    assert_eq!(valid_tabs((2, vec![a.clone(), a.clone()])), None);
+    assert_eq!(valid_tabs((0, vec![a.clone(), "relative".to_owned()])), None);
+    assert_eq!(valid_tabs((0, vec![a; 129])), None);
 }

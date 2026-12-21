@@ -20,6 +20,14 @@ ApplicationWindow {
     property bool splitOpen: false
     property var tabLocations: []
     property int activeTab: 0
+    property bool tabSessionReady: false
+    function persistTabs() {
+        if (!tabSessionReady || previewReturnTab >= 0 || primaryFolder.busy
+            || primaryFolder.error.length || !primaryFolder.location.length) return
+        primaryFolder.rememberTabs(JSON.stringify([activeTab, tabLocations]))
+    }
+    onTabLocationsChanged: Qt.callLater(persistTabs)
+    onActiveTabChanged: Qt.callLater(persistTabs)
     // A folder opens in the background. A file has a temporary preview tab
     // whose lifetime follows the existing safe viewer, never an external launch.
     property int previewReturnTab: -1
@@ -891,6 +899,12 @@ ApplicationWindow {
         }
     }
     function startInitialViews() {
+        const saved = !primaryFolder.busy && !primaryFolder.location.length
+            ? JSON.parse(primaryFolder.savedTabs() || "null") : null
+        if (saved) {
+            tabLocations = saved[1]
+            activeTab = saved[0]
+        }
         primaryFolder.startInitialListing()
         secondaryLocation = primaryFolder.splitFolder()
         if (secondaryLocation.length) {
@@ -898,7 +912,8 @@ ApplicationWindow {
             splitOpen = true
         }
         syncWatchActivity()
-        tabLocations = [primaryFolder.location]
+        if (!saved) tabLocations = [primaryFolder.location]
+        tabSessionReady = true
     }
     function operationCounts(total, processed, failed) {
         //: %Ln counts processed entries, %1 skipped entries, %2 failures.
@@ -1183,7 +1198,7 @@ ApplicationWindow {
     FolderModel {
         id: primaryFolder
         objectName: "folderModel"
-        onBusyChanged: if (!busy && !error.length) { rememberPrimary(); refreshVolumeSpace() }
+        onBusyChanged: if (!busy && !error.length) { rememberPrimary(); Qt.callLater(window.persistTabs); refreshVolumeSpace() }
         function startInitialListing() {
             if (busy || location.length) return
             const restored = primaryFolderUri()
@@ -1541,7 +1556,7 @@ ApplicationWindow {
                                 enabled: activeFileView.mode === "list"
                                 checkable: true
                                 checked: activeFileView.showOwners
-                                onTriggered: activeFileView.showOwners = checked
+                                onTriggered: activeFileView.toggleDetailColumn(1)
                             }
                             HicsMenuItem {
                                 objectName: "targetColumnAction"
@@ -1550,7 +1565,7 @@ ApplicationWindow {
                                 enabled: activeFileView.mode === "list"
                                 checkable: true
                                 checked: activeFileView.showTargets
-                                onTriggered: activeFileView.showTargets = checked
+                                onTriggered: activeFileView.toggleDetailColumn(2)
                             }
                             MenuSeparator {}
                             HicsMenu {
@@ -3011,8 +3026,8 @@ ApplicationWindow {
             action("sizeUnitsSi", qsTr("Decimal (SI)"), "view_list", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestSizeUnits("si")),
             action("sizeUnitsIec", qsTr("Binary (IEC)"), "view_list", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestSizeUnits("iec")),
             action("sizeUnitsBytes", qsTr("Exact bytes"), "view_list", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestSizeUnits("bytes")),
-            action("ownerColumn", qsTr("Owner column"), "person", [], "", () => { activeFileView.showOwners = !activeFileView.showOwners }),
-            action("targetColumn", qsTr("Link target column"), "link", [], "", () => { activeFileView.showTargets = !activeFileView.showTargets }),
+            action("ownerColumn", qsTr("Owner column"), "person", [], "", () => { activeFileView.toggleDetailColumn(1) }),
+            action("targetColumn", qsTr("Link target column"), "link", [], "", () => { activeFileView.toggleDetailColumn(2) }),
             action("sizeUnits", qsTr("File size units"), "view_list", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestSizeUnits(Format.sizeUnitName() === "si" ? "iec" : Format.sizeUnitName() === "iec" ? "bytes" : "si")),
             //: %1 is a pixel measurement. Keep the unit separate.
             action("scrollLimit400", qsTr("%1 px/s").arg(400), "arrow_downward", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestScrollLimit(400)),

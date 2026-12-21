@@ -1,5 +1,26 @@
 use super::*;
 impl qobject::FolderModel {
+    /// Two visibility bits, owner first. Reading a location never saves it.
+    pub fn detail_columns(&self) -> i32 {
+        let Some(uri) = self.rust().uri.as_ref() else { return 0 };
+        let (path, important) = folder_state_key(uri);
+        let key = hics_fm_core::FolderKey { path: &path, important };
+        let [owner, target] = crate::view_store::store(|store| store.resolve(&key).detail_columns);
+        i32::from(owner) | (i32::from(target) << 1)
+    }
+    /// Store the choice only on explicit user action, preserving widths and sort.
+    pub fn remember_columns(&self, owner: bool, target: bool) {
+        let Some(uri) = self.rust().uri.as_ref() else { return };
+        let (path, important) = folder_state_key(uri);
+        let key = hics_fm_core::FolderKey { path: &path, important };
+        if crate::view_store::store(|store| {
+            let mut state = store.resolve(&key);
+            state.detail_columns = [owner, target];
+            store.remember_if_changed(&key, &state)
+        }) {
+            crate::view_store::request_save();
+        }
+    }
     /// The current folder's remembered column widths as a JSON array.
     pub fn column_widths_json(&self) -> QString {
         let Some(uri) = self.rust().uri.as_ref() else { return QString::default() };

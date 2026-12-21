@@ -139,6 +139,14 @@ impl qobject::FolderModel {
         QString::from(crate::view_store::primary_folder().as_str())
     }
 
+    pub fn saved_tabs(&self) -> QString {
+        QString::from(crate::view_store::tabs_json())
+    }
+    pub fn remember_tabs(&self, tabs: &QString) {
+        if !*self.busy() && self.error().is_empty() {
+            crate::view_store::remember_tabs(&tabs.to_string());
+        }
+    }
     pub fn remember_primary(&self) {
         if *self.busy() || !self.error().is_empty() {
             return;

@@ -51,7 +51,7 @@ FocusScope {
         columnsHistoryIndex = visits.length - 1
     }
     onActiveLocationChanged: { resetVim(); cancelPendingOpen(false); recordColumnsLocation() }
-    onActiveDirectoryModelChanged: { filterCursorAnchor = null; cancelBand(); cancelPendingOpen(false) }
+    onActiveDirectoryModelChanged: { reloadColumnWidths(); filterCursorAnchor = null; cancelBand(); cancelPendingOpen(false) }
     function navigateHistory(delta) {
         cancelRepresentationCursor()
         cancelBand()
@@ -830,6 +830,7 @@ FocusScope {
             parsed = [0, 0, 0, 0]
         }
         columnWidths = parsed
+        detailMask = activeDirectoryModel ? activeDirectoryModel.detailColumns() : 0
     }
     /// The active view mode (REQ-VIEW-040, spec §14: Ctrl+1 icons, Ctrl+2 details,
     /// Ctrl+4 tree). A single mode value rather than a flag per view: with a flag per view
@@ -925,8 +926,14 @@ FocusScope {
     }
     readonly property int rowIconWidth: Math.ceil(rowIconMetrics.advanceWidth)
     // Preserve every requested column on narrow panes; only the viewport shrinks.
-    property bool showOwners: false
-    property bool showTargets: false
+    property int detailMask: 0
+    readonly property bool showOwners: (detailMask & 1) !== 0
+    readonly property bool showTargets: (detailMask & 2) !== 0
+    function toggleDetailColumn(bit) {
+        if (!activeDirectoryModel || activeDirectoryModel.busy) return
+        detailMask ^= bit
+        activeDirectoryModel.rememberColumns(showOwners, showTargets)
+    }
     property int detailRevision: 0
     readonly property int ownerWidth: showOwners ? 156 : 0
     readonly property int targetWidth: showTargets ? 260 : 0
