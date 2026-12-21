@@ -24,6 +24,6 @@ with tempfile.TemporaryDirectory() as tmp:
     flags = subprocess.check_output(["pkg-config", "--cflags", "--libs", "Qt6Quick"], text=True)
     subprocess.run(["c++", "-O2", "-fPIC", "-std=c++20", "-pthread", "-I",
                     root / "crates/hics-fm-qt/cpp", Path(__file__).with_name("probe.cpp"),
-                    "-o", binary, *flags.split()], check=True)
+                    root / "crates/hics-fm-qt/cpp/preview_texture.cpp", "-o", binary, *flags.split()], check=True)
     subprocess.run([binary], check=True, timeout=30, cwd=tmp,
                    env=dict(os.environ, HOME=tmp, XDG_RUNTIME_DIR=tmp, QT_QPA_PLATFORM="offscreen"))

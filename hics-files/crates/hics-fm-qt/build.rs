@@ -327,6 +327,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .include("cpp")
                 .file("cpp/folder_model_shim.cpp")
                 .file("cpp/application.cpp")
+                .file("cpp/preview_texture.cpp")
                 .file("cpp/virtual_rows.cpp")
                 .file("cpp/menu_control.cpp")
                 .file("cpp/passive_tap_observer.cpp")
