@@ -8,6 +8,7 @@ on:
       - 'hics-files/scripts/*perf*'
       - 'hics-files/qa/view-perf/**'
       - 'hics-files/scripts/test-view-budgets.py'
+      - 'hics-files/scripts/*view-memory.py'
       - "hics-files/crates/hics-fm-ops/**"
       - "hics-files/crates/hics-fm-backend-local/**"
       - "hics-files/qa/folder-state/**"
@@ -131,6 +132,7 @@ jobs:
       - run: |
           mkdir -p "$TMPDIR"
           cargo build --locked --offline --release -p hics-fm-app
+          python3 -B scripts/test-view-memory.py
           python3 -B scripts/test-view-budgets.py
           python3 -B scripts/view-perf.py "$CARGO_TARGET_DIR/release/hics-fm-app" --message-format json > "$RUNNER_TEMP/directory.json"
       - uses: actions/upload-artifact@v4

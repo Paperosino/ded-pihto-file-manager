@@ -16,14 +16,19 @@ use crate::model::qobject;
 /// Locks cover memory lookup/swap only, never database or source-file I/O.
 #[derive(Debug)]
 pub(crate) struct CachedMime {
-    fingerprint: String,
-    mime: String,
-    type_description: String,
-    symbol: &'static str,
+    fingerprint: MimeFingerprint,
+    description: Arc<MimeDescription>,
     #[cfg(test)]
     origin: std::thread::ThreadId,
 }
-pub(crate) type MimeRows = std::sync::RwLock<std::collections::BTreeMap<String, CachedMime>>;
+
+#[derive(Debug)]
+struct MimeDescription {
+    mime: String,
+    type_description: String,
+    symbol: &'static str,
+}
+pub(crate) type MimeRows = std::sync::RwLock<std::collections::BTreeMap<Box<str>, CachedMime>>;
 pub(crate) fn cached_mime(uri: &Uri, entry: &DirEntry, mimes: &MimeRows) -> Option<String> {
     let key = entry.resolve_uri(uri).ok()?;
     mimes
@@ -31,11 +36,25 @@ pub(crate) fn cached_mime(uri: &Uri, entry: &DirEntry, mimes: &MimeRows) -> Opti
         .ok()?
         .get(key.as_str())
         .filter(|row| row.fingerprint == mime_fingerprint(entry))
-        .map(|row| row.mime.clone())
+        .map(|row| row.description.mime.clone())
 }
 
-fn mime_fingerprint(entry: &DirEntry) -> String {
-    format!("{:?}", (entry.kind, entry.local_identity, entry.size, entry.modified))
+// Keep equality exact: a hash collision must never revive an obsolete observation.
+#[derive(Debug, PartialEq, Eq)]
+struct MimeFingerprint {
+    kind: EntryKind,
+    identity: Option<hics_fm_vfs::LocalIdentity>,
+    size: Option<u64>,
+    modified: Option<hics_fm_vfs::Timestamp>,
+}
+
+fn mime_fingerprint(entry: &DirEntry) -> MimeFingerprint {
+    MimeFingerprint {
+        kind: entry.kind,
+        identity: entry.local_identity,
+        size: entry.size,
+        modified: entry.modified,
+    }
 }
 
 pub(crate) fn sniff_entry(
@@ -163,32 +182,29 @@ pub(crate) fn collect_mimes(
     uri: &Uri,
     entries: &[DirEntry],
     context: &OpContext,
-) -> Result<std::collections::BTreeMap<String, CachedMime>, VfsError> {
+) -> Result<std::collections::BTreeMap<Box<str>, CachedMime>, VfsError> {
     let mut values = std::collections::BTreeMap::new();
     // Per-collection cache: no stale locale/database descriptions survive refresh.
     let mut descriptions = std::collections::BTreeMap::new();
     for entry in entries {
         context.check()?;
         let mime = sniff_entry(uri, entry, context)?;
-        let (type_description, symbol) = descriptions
-            .entry(mime.clone())
-            .or_insert_with(|| {
-                let key = cxx_qt_lib::QString::from(mime.as_str());
-                (
-                    qobject::hics_mime_description(&key).to_string(),
-                    themed_symbol(&mime, &qobject::mime_theme_key(&key).to_string()),
-                )
+        let description = descriptions.entry(mime).or_insert_with_key(|mime| {
+            let key = cxx_qt_lib::QString::from(mime.as_str());
+            Arc::new(MimeDescription {
+                mime: mime.to_owned(),
+                type_description: qobject::hics_mime_description(&key).to_string(),
+                symbol: themed_symbol(mime, &qobject::mime_theme_key(&key).to_string()),
             })
-            .clone();
+        });
         let uri =
             entry.resolve_uri(uri).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
         values.insert(
-            uri.to_string(),
+            Box::from(uri.as_str()),
             CachedMime {
                 fingerprint: mime_fingerprint(entry),
-                mime,
-                type_description,
-                symbol,
+                // PERF: scripts/view-perf.py, 100k rows. Share only within this collection.
+                description: Arc::clone(description),
                 #[cfg(test)]
                 origin: std::thread::current().id(),
             },
@@ -229,9 +245,13 @@ pub(crate) fn make_row(
     let (mime, type_description, symbol) = mimes
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .get(&key)
+        .get(key.as_str())
         .filter(|cached| cached.fingerprint == mime_fingerprint(entry))
-        .map(|cached| (cached.mime.clone(), cached.type_description.clone(), Some(cached.symbol)))
+        .map(|cached| {
+            let info = &cached.description;
+            // PERF: scripts/view-perf.py. The CXX row owns these strings.
+            (info.mime.clone(), info.type_description.clone(), Some(info.symbol))
+        })
         .unwrap_or_default();
     Ok(qobject::UiRow {
         name: hics_fm_core::isolate_name(&display),
@@ -251,7 +271,6 @@ pub(crate) fn make_row(
             .map(|malformed| malformed.hex)
             .unwrap_or_default(),
         // REQ-META-025: the type comes from the shared database by name, with no syscall.
-        mime: mime.clone(),
         type_description,
         // REQ-META-027: the icon follows the type, so an image never shows a document glyph.
         icon: match entry.kind {
@@ -270,6 +289,7 @@ pub(crate) fn make_row(
             }),
         }
         .to_owned(),
+        mime,
         // REQ-META-002: the type column names symlinks and special files as what they
         // are, rather than folding them into "File".
         kind_id: match entry.kind {
@@ -467,6 +487,47 @@ mod mime_worker_tests {
         Ok(())
     }
 
+    #[test]
+    fn mime_observations_share_descriptions_but_not_identities()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+        let ctx = OpContext::new(hics_fm_core::DirGeneration(1));
+        let mut files = Vec::new();
+        for name in ["first.txt", "second.txt", "third.png"] {
+            let path = root.path().join(name);
+            std::fs::write(&path, "payload")?;
+            files.push(snapshot(&path)?);
+        }
+        let data = collect_mimes(&uri, &files, &ctx)?;
+        let mut rows = data.values();
+        let a = rows.next().ok_or("first")?;
+        let b = rows.next().ok_or("second")?;
+        let c = rows.next().ok_or("third")?;
+        assert!(Arc::ptr_eq(&a.description, &b.description), "duplicate MIME payload");
+        assert!(!Arc::ptr_eq(&a.description, &c.description), "mixed MIME types");
+        assert_ne!(a.fingerprint, b.fingerprint);
+        let fresh = collect_mimes(&uri, &files, &ctx)?;
+        assert!(
+            !Arc::ptr_eq(&a.description, &fresh.values().next().ok_or("refresh")?.description),
+            "stale snapshot"
+        );
+        let cache = MimeRows::new(data);
+        let original = files.first().ok_or("entry")?;
+        assert_eq!(cached_mime(&uri, original, &cache).as_deref(), Some("text/plain"));
+        for field in 0..4 {
+            let mut altered = original.clone();
+            match field {
+                0 => altered.kind = EntryKind::Directory,
+                1 => altered.local_identity = None,
+                2 => altered.size = None,
+                _ => altered.modified = None,
+            }
+            assert_eq!(cached_mime(&uri, &altered, &cache), None);
+        }
+        Ok(())
+    }
+
     fn snapshot(path: &std::path::Path) -> Result<DirEntry, Box<dyn std::error::Error>> {
         let file = std::fs::File::open(path)?;
         let metadata = file.metadata()?;
@@ -508,7 +569,7 @@ mod mime_worker_tests {
                 std::thread::current().id(),
                 "collection must not sniff on caller/UI executor"
             );
-            assert_eq!(observation.mime, "text/plain");
+            assert_eq!(observation.description.mime, "text/plain");
         }
         assert_eq!(make_row(&uri, entries.first().ok_or("entry")?, &cache)?.mime, "text/plain");
         // Same inode/size/mtime must not make an old content type permanent.

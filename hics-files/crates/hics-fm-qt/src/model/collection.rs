@@ -224,7 +224,10 @@ async fn collect_once(
         context.check()?;
         let mut cache = mime_rows.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         context.check()?;
-        *cache = values;
+        let previous = std::mem::replace(&mut *cache, values);
+        drop(cache);
+        // Destruction of a large snapshot must not block readers of the next one.
+        drop(previous);
         Ok(entries)
     })
     .await
