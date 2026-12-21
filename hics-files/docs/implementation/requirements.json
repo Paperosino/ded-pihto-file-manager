@@ -8106,9 +8106,18 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 343,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/TABS_AND_SPRING.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-038.json",
+        "crates/hics-fm-qt/cpp/smoke_navigation.inc",
+        "scripts/gui-smoke.py",
+        "gui:TAB_JUMPS"
+      ]
     },
     {
       "id": "REQ-KBD-039",
@@ -11335,9 +11344,20 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1050,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/TABS_AND_SPRING.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-NAV-102.json",
+        "crates/hics-fm-qt/cpp/smoke_navigation.inc",
+        "scripts/gui-smoke.py",
+        "gui:TAB_COMMANDS",
+        "gui:TAB_DRAG",
+        "gui:TAB_JUMPS"
+      ]
     },
     {
       "id": "REQ-NAV-103",
@@ -14413,9 +14433,26 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1078,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/TABS_AND_SPRING.md",
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FolderTree.qml",
+        "crates/hics-fm-qt/src/model/tree.rs",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/cpp/format.h"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-OPS-144.json",
+        "crates/hics-fm-qt/cpp/smoke_navigation.inc",
+        "scripts/gui-smoke.py",
+        "gui:SPRING_DEFAULT",
+        "gui:SPRING_DROP",
+        "gui:SPRING_ESCAPE",
+        "rust:hics-fm-qt:preferences::tests::drag_open_interval"
+      ]
     },
     {
       "id": "REQ-OPS-145",
@@ -18136,9 +18173,18 @@
       "source": "docs/spec/13-interaction.md",
       "line": 557,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/TABS_AND_SPRING.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-050.json",
+        "crates/hics-fm-qt/cpp/smoke_navigation.inc",
+        "scripts/gui-smoke.py",
+        "gui:TAB_DRAG"
+      ]
     },
     {
       "id": "REQ-SEL-051",
@@ -18489,36 +18535,97 @@
       "source": "docs/spec/13-interaction.md",
       "line": 730,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/TABS_AND_SPRING.md",
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FolderTree.qml",
+        "crates/hics-fm-qt/src/model/tree.rs",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/cpp/format.h"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-073.json",
+        "crates/hics-fm-qt/cpp/smoke_navigation.inc",
+        "scripts/gui-smoke.py",
+        "gui:SPRING_DROP",
+        "gui:SPRING_ESCAPE",
+        "gui:SPRING_DEFAULT",
+        "rust:hics-fm-qt:preferences::tests::drag_open_interval"
+      ]
     },
     {
       "id": "REQ-SEL-074",
       "source": "docs/spec/13-interaction.md",
       "line": 731,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/TABS_AND_SPRING.md",
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FolderTree.qml",
+        "crates/hics-fm-qt/src/model/tree.rs",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/cpp/format.h"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-074.json",
+        "crates/hics-fm-qt/cpp/smoke_navigation.inc",
+        "scripts/gui-smoke.py",
+        "gui:SPRING_DROP",
+        "gui:SPRING_ESCAPE"
+      ]
     },
     {
       "id": "REQ-SEL-075",
       "source": "docs/spec/13-interaction.md",
       "line": 732,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/TABS_AND_SPRING.md",
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FolderTree.qml",
+        "crates/hics-fm-qt/src/model/tree.rs",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/cpp/format.h"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-075.json",
+        "crates/hics-fm-qt/cpp/smoke_navigation.inc",
+        "scripts/gui-smoke.py",
+        "gui:SPRING_DROP",
+        "gui:SPRING_DEFAULT"
+      ]
     },
     {
       "id": "REQ-SEL-076",
       "source": "docs/spec/13-interaction.md",
       "line": 733,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/TABS_AND_SPRING.md",
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FolderTree.qml",
+        "crates/hics-fm-qt/src/model/tree.rs",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/cpp/format.h"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-076.json",
+        "crates/hics-fm-qt/cpp/smoke_navigation.inc",
+        "scripts/gui-smoke.py",
+        "gui:SPRING_ESCAPE"
+      ]
     },
     {
       "id": "REQ-SEL-077",
@@ -18748,9 +18855,18 @@
       "source": "docs/spec/13-interaction.md",
       "line": 866,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/TABS_AND_SPRING.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-093.json",
+        "crates/hics-fm-qt/cpp/smoke_navigation.inc",
+        "scripts/gui-smoke.py",
+        "gui:TAB_DRAG"
+      ]
     },
     {
       "id": "REQ-SEL-094",
@@ -26490,9 +26606,18 @@
       "source": "docs/spec/12-views.md",
       "line": 234,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/TABS_AND_SPRING.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-071.json",
+        "crates/hics-fm-qt/cpp/smoke_navigation.inc",
+        "scripts/gui-smoke.py",
+        "gui:TAB_JUMPS"
+      ]
     },
     {
       "id": "REQ-VIEW-080",

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-073",
+  "spec": "| REQ-SEL-073 | Задержка hold-to-open MUST быть в диапазоне 600–900 мс и MUST быть настраиваемой. | MUST |",
+  "build": "182b1f9de0aa86c64df0040bedaa5a89e1de1550",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. Нативный отрыв между окнами вне блока.",
+  "criteria": [
+    {
+      "condition": "Порог ожидания",
+      "expected": "Допустимы 600–900 мс",
+      "observed": "В реальной конфигурации проверены крайние значения и 700 мс без файла. Rust отверг 599 и 901.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:SPRING_DROP",
+        "gui:SPRING_ESCAPE",
+        "gui:SPRING_DEFAULT",
+        "rust:hics-fm-qt:preferences::tests::drag_open_interval"
+      ],
+      "route": "Окно Qt → действия вкладок или дерево → состояние модели и проверка результата",
+      "check": "gui:SPRING_DROP + gui:SPRING_ESCAPE + gui:SPRING_DEFAULT + rust:hics-fm-qt:preferences::tests::drag_open_interval"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-OPS-144",
+  "spec": "| REQ-OPS-144 | Spring-loaded folders: задержка над каталогом при drag раскрывает его временно; задержка настраиваема, по умолчанию 700 мс согласно [13 §6.7](13-interaction.md) (600–900 мс) | SHOULD | §3.3 | перетаскивать файл через 3 уровня, не отпуская кнопку |",
+  "build": "182b1f9de0aa86c64df0040bedaa5a89e1de1550",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. Нативный отрыв между окнами вне блока.",
+  "criteria": [
+    {
+      "condition": "Временное раскрытие трёх уровней",
+      "expected": "Без отпускания пройти folder, a, b, по умолчанию 700 мс",
+      "observed": "Проверены события одного перетаскивания и содержимое конечной папки. В исходном прогоне без настроек наблюдались 724, 739 и 722 мс с учётом чтения и отрисовки.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:SPRING_DEFAULT",
+        "gui:SPRING_DROP",
+        "gui:SPRING_ESCAPE",
+        "rust:hics-fm-qt:preferences::tests::drag_open_interval"
+      ],
+      "route": "Окно Qt → действия вкладок или дерево → состояние модели и проверка результата",
+      "check": "gui:SPRING_DEFAULT + gui:SPRING_DROP + gui:SPRING_ESCAPE + rust:hics-fm-qt:preferences::tests::drag_open_interval"
+    }
+  ]
+}

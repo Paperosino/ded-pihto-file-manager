@@ -1,0 +1,126 @@
+{
+  "id": "REQ-NAV-102",
+  "schema": 2,
+  "sources": "78895e3f73e9b57650a5ae48941e3d92267a6213e60f04b06346d4c6cec09cc3",
+  "requirement": "dde0964faec47b7958b8b1aadf6ec7e19438214eb0c87dfc71fb042c61668569",
+  "matrix": "f3e383a5d0c807c7a23e8a1246523dc092252c494f8882de9007c580f4af7141",
+  "spec": "e8aaa55020c33489829d6c024c5409c9208cca33fa3a04b1233aac68c9393ce1",
+  "status": "PASS",
+  "mode": "development",
+  "base": "33d8152bbded3723894bebe2df437c3f6be2d13b",
+  "binary": "faac932f455ef9a95c40738eef9dfa118f31b52c4db7dbf3e2d0ceddd4dce651",
+  "cli": "21c45f51aa44983527d100cc528af1819394c82d53e47dec40a5fb676d74fcfc",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f7fe25579aa0544332647c97690a3dd5c2aa4cade306728a76f93740b1d0e5ad"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "f4e646481a12f11ce088d8f6e038bbe8efbeb6ed456a0db7b603e16bce4f7706",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "593395da3e2fe008d1b039d9287bcf9f0087d324fc2bef0051f26d83a137b6cd",
+      "cacheKey": "84b912957f4cc801a6eb803783395fc9e6a0ce107b54ab3cb0f269cdc6f22f53",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "760b8265cec81b2b23870b9914bd216368d172f16011587b0eca615a39c09438",
+      "cacheKey": "a8233956939899662c6c21811da20ec375b9504f9ae180530102e2be967db99a",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2f7e05041ca745078022797284643d9c0a8481d3838a80b638e4aa8211514369",
+      "cacheKey": "c1d6f7262b767473bfa89a05f80f92d97b6ed7c232a9413393d748009062c9f8",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d68f9f658e4b2144fffd4ada9e511fb852970a08718ae65824c6ead69b2577ba",
+      "cacheKey": "495972762c15020645fdda6f482e8e1f01c01bf515a5bd80a8bb7d3eaf7137fc",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "46ab4e20cd185158849cf351e03ebfa3cf78c007ec6b13370fd3f50b6cdf57e7",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e28209ef33fed63413ede8ecf1a4008877b26ff6667dba4c3949f365bbf45801",
+      "cacheKey": "a1573b0e9deb896a780cceb014238eab412cecfcc19a13357a6c749ac39e85f4",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cf120c6fa007fe9cbcd1a572da01be9b43594a0d0b124da27cac12f2b7c86ff2",
+      "cacheKey": "1c46e1d8679e7b7c07ea491359c4963662cb18d786b55d194b8f028d737e3dcc",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0e9f00dcd6d6bfc474480a5af06734c6b830d12f831dde8d6ebd57b08321738a",
+      "cacheKey": "fc313bcbd46f557e7596adcae6063da44575ed7cfdba4d53ebef327aa720158e",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fb5787a3ce784e4c404370cd58c315c5fecb866ba208395a252bf68e65abb573"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a761234f47f9c7be749bfe312c717b4ab5e1e8c778624c633150f3b51ebd9303"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6c9086c2dcc41b00e3eb384e5a2f56dae97ae408f5a32e9b5c6b92a8f0aa8c27"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f0868f561aad3d18d44de8bd225677840dc42b7257aa5d65f76049e0ca703af5"
+    }
+  },
+  "frames": {
+    "TAB_COMMANDS": {
+      "path": "TAB_COMMANDS/frames/2593762-11.png",
+      "png": "2115631978e26f6d0c6aff978e8fc730f1d81869ba6b001b1efd3d864b554cd3",
+      "observation": "Под третьей из пяти вкладок видны шесть подписей меню. Команды перемещения и закрытия соседей помещаются в скруглённую поверхность."
+    },
+    "TAB_DRAG": {
+      "path": "TAB_DRAG/frames/2593804-8.png",
+      "png": "538d114bd9145deca506e8ad741f931c4489d5c23a700dbdc60a77c550e2c2e4",
+      "observation": "Над двумя вкладками видна полная строка пояснения, первая вкладка выделена, строка списка не перекрыта."
+    },
+    "TAB_JUMPS": {
+      "path": "TAB_JUMPS/frames/2593845-7.png",
+      "png": "b34a2ff21c71e996532c6ea9756b5870e460137be089aca05222e8784c2e2c79",
+      "observation": "Активна правая вкладка home, контур file10.txt и индикатор Vim над строкой состояния видны одновременно."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2593884-5.png",
+      "png": "284a59fe88abb7f2f68b794e28ccfb9ae1f573f4aa20040613aef09d88335272",
+      "observation": "После смены вида сетка содержит три элемента, выделение file2.txt и индикатор размера значков не перекрываются."
+    }
+  }
+}
