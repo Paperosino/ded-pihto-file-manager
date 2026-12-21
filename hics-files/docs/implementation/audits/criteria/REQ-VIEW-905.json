@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-VIEW-905",
+  "spec": "| REQ-VIEW-905 | Совпадения MUST подсвечиваться в имени. | SHOULD |",
+  "build": "132be3146b853b7f1f705e59a658850d702c86ae",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Отфильтровать строки по txt",
+      "expected": "Совпадение отмечено в имени с сохранением написания",
+      "observed": "Проверена разметка делегата и диапазоны Unicode",
+      "verdict": "PASS",
+      "probes": [
+        "gui:ARCHIVE_FOLDER",
+        "gui:FILTER",
+        "rust:hics-fm-core:filter::highlight_ranges_preserve_spelling"
+      ],
+      "route": "Список файлов → Qt → Отфильтровать строки по txt",
+      "check": "gui:ARCHIVE_FOLDER + gui:FILTER + rust:hics-fm-core:filter::highlight_ranges_preserve_spelling"
+    }
+  ]
+}

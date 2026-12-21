@@ -1,0 +1,121 @@
+{
+  "id": "REQ-SEARCH-010",
+  "schema": 2,
+  "sources": "97f4718df57ee879ee2d80cadc67fb86100af939ea63f745501d9d665d80cb5e",
+  "requirement": "26108a2ccbb9e1b7b1a62c7e3b017030c0f35a0541300d0ab02bc3d86811ae6a",
+  "matrix": "33055c45339e86549e46afbf06b8e8aeb2c84cdfef60f80582c567bd2cc73304",
+  "spec": "b5e656949e65da22b199c7715b733edc6433f79123ae2f86bb4d954526c13ad4",
+  "status": "PASS",
+  "mode": "development",
+  "base": "f5e867be89c21b1228389b86e3d70d4ff3ae6b8c",
+  "binary": "1b4dd4166b4cbae979b1d343f324baa16adee7064006a15d400f24c2ab1c5b21",
+  "cli": "765bda221d4514c5a555ea29b155898d4bf0b85f743addb0752fbfe655306273",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "13cb1113cb1bcdebc8c00dab80d43937f9e14bf7b8f4a661da1a6baed0bf21b9"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "50f81d8af6a9882280d2441a5ef7e19bc6fc79cc3bf2da7519e70ed7bc6ad5b2",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "54d2b82492128493381af5eb2eb30bf3f3cde492a317bcc42be3a8a4e8f3e3e9",
+      "cacheKey": "67f901270ce23eb26314520d564fb3cddcb44ec0c7f47fb3cea7e14f75bbf84b",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8006f787b322255628ea27271ce394168dcb2ce4e6a8d40669d9d79cfa459b21",
+      "cacheKey": "6c16cf862a841895c69bc845b474e2ac0c91cd9c074281cb2be15d8005263e49",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "93d100641621104b2beeaf7a9c4811e7a4c66173107f4c664ff1764cb683424d",
+      "cacheKey": "09d096d23efc56b42368224b51ebabb2655f3e138e29759f5cd99d4b41e51348",
+      "reused": false
+    },
+    "script:projection-latency": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ed0da5970d28a45066ad14cce12ae4cebaefb146bd69f9c468e2fbb164586e8c"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74f55c29d9ed791205c388ac383387c5abb7320515ada02f1243e18d0e614454",
+      "cacheKey": "a2f3e42ed9e2a1a63cbb69500648b9103cc128e9e6f0a1fd2b53ce3832677c48",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "d940578d92c8d199a2849acba5fd780e9a80f1bdfd485dd03dfca3c49b7f098e",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e28209ef33fed63413ede8ecf1a4008877b26ff6667dba4c3949f365bbf45801",
+      "cacheKey": "6984c79561e5a06b3d7e6bc285b0dc5e4642c11fb28d92a35cf20544c2ebdca9",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d1a6ba70f6f0e59106057684ea4491480d9f289a2f87e5281b19176803952c65",
+      "cacheKey": "c1774611b23bb1fcbae47b0db68f60849a21a632414e57eff0deb134f4bdd675",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0d3b29ab6ce90ace1c138598e4cafef7b20689ca4bf4252d55cad2c0375f096d",
+      "cacheKey": "455d37c0cd5c55096373f98d9210197405ab0f4e71da46aae55a5b16fca6e62e",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "278a7d6648d4c1e5123ae0381d744229a6b6186f5cadd63fe0cd4f34c297482e"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "648b76e200f4ed5fa4a93d285480fb9c4ce1955b6bc970198fc0eb9996479353"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0395805cfbdf22a05e66bf27388770e8a6ddd862f4c9adfb7043b9964c73493d"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ada3e98b3052f94e38354e02f430d5d56314225a07e89850469801ce72368f6f"
+    }
+  },
+  "frames": {
+    "FILTER": {
+      "path": "FILTER/frames/3176643-3.png",
+      "png": "02aafac94dd41040efd5cdbcfb6a3e8bd3f1104340e143766f1d2169841ffe34",
+      "observation": "Рамка ввода полностью видна, длинное название режима сокращено. Край дополнительного столбца частично виден справа."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3176804-5.png",
+      "png": "60ce56d957e3f7bb9ed316bb2c8b8b8b7a6ca5b53e5a0ca926df970a997656d2",
+      "observation": "После смены вида выделена средняя карточка file2.txt, подпись размера 32 px не перекрывает её."
+    }
+  }
+}

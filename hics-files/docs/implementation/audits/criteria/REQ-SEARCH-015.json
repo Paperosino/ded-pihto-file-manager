@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-015",
+  "spec": "| REQ-SEARCH-015 | Поиск MUST укладываться в 16 мс на 100 000 записей на нажатие (один кадр). | MUST | `criterion`, p99 |",
+  "build": "132be3146b853b7f1f705e59a658850d702c86ae",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Поиск по набору в видимых 100 тысячах имён",
+      "expected": "p99 поиска не более 16 мс",
+      "observed": "100 разных запросов, отдельно проверены Unicode и идентичность",
+      "verdict": "PASS",
+      "probes": [
+        "script:projection-latency",
+        "gui:TYPEAHEAD",
+        "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity"
+      ],
+      "route": "Список файлов → Qt → Поиск по набору в видимых 100 тысячах имён",
+      "check": "script:projection-latency + gui:TYPEAHEAD + rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity"
+    }
+  ]
+}

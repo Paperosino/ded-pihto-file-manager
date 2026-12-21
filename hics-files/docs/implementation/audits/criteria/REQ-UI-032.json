@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-UI-032",
+  "spec": "| REQ-UI-032 | Anchor и lead MUST обновляться по правилам платформы (§4 в [13](13-interaction.md)). | MUST |",
+  "build": "132be3146b853b7f1f705e59a658850d702c86ae",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Изменить курсор и расширить диапазон",
+      "expected": "Якорь сохраняется при Shift, курсор перемещается",
+      "observed": "Проверены диапазон в архиве и объединение с предыдущей выборкой",
+      "verdict": "PASS",
+      "probes": [
+        "gui:SELECTION_CONTEXT",
+        "gui:ARCHIVE_FOLDER",
+        "rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor",
+        "rust:hics-fm-core:selection::tests::modifiers_preserve_anchor_and_union_ranges"
+      ],
+      "route": "Список файлов → Qt → Изменить курсор и расширить диапазон",
+      "check": "gui:SELECTION_CONTEXT + gui:ARCHIVE_FOLDER + rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor + rust:hics-fm-core:selection::tests::modifiers_preserve_anchor_and_union_ranges"
+    }
+  ]
+}

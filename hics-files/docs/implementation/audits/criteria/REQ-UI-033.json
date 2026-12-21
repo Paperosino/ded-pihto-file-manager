@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-UI-033",
+  "spec": "| REQ-UI-033 | В QML выделение доступно как роль `IsSelected` и как `SelectionController` с методами. | MUST |",
+  "build": "132be3146b853b7f1f705e59a658850d702c86ae",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Получить выделение из QML",
+      "expected": "Доступны роль isSelected и методы контроллера",
+      "observed": "Проба проверяет контроллер активной модели и диапазон в списке",
+      "verdict": "PASS",
+      "probes": [
+        "gui:ARCHIVE_FOLDER",
+        "gui:VIEWS",
+        "gui:SELECTION_CONTEXT"
+      ],
+      "route": "Список файлов → Qt → Получить выделение из QML",
+      "check": "gui:ARCHIVE_FOLDER + gui:VIEWS + gui:SELECTION_CONTEXT"
+    }
+  ]
+}

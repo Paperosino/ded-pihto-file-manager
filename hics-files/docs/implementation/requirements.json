@@ -2174,9 +2174,22 @@
       "source": "docs/spec/16-archives.md",
       "line": 879,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/FOLDER_PROJECTION.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "qml/Hics/Files/FileDelegate.qml",
+        "crates/hics-fm-qt/src/type_ahead.rs",
+        "crates/hics-fm-core/src/filter.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-045.json",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_archive_folder.inc",
+        "gui:ARCHIVE_FOLDER"
+      ]
     },
     {
       "id": "REQ-ARCV-046",
@@ -2301,18 +2314,44 @@
       "source": "docs/spec/16-archives.md",
       "line": 1069,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/FOLDER_PROJECTION.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "qml/Hics/Files/FileDelegate.qml",
+        "crates/hics-fm-qt/src/type_ahead.rs",
+        "crates/hics-fm-core/src/filter.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-053.json",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_archive_folder.inc",
+        "gui:ARCHIVE_FOLDER"
+      ]
     },
     {
       "id": "REQ-ARCV-054",
       "source": "docs/spec/16-archives.md",
       "line": 1070,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/FOLDER_PROJECTION.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "qml/Hics/Files/FileDelegate.qml",
+        "crates/hics-fm-qt/src/type_ahead.rs",
+        "crates/hics-fm-core/src/filter.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-054.json",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_archive_folder.inc",
+        "gui:ARCHIVE_FOLDER"
+      ]
     },
     {
       "id": "REQ-ARCV-055",
@@ -15894,9 +15933,23 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 371,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/FOLDER_PROJECTION.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/model/ordering.rs",
+        "qml/Hics/Files/FileDelegate.qml",
+        "crates/hics-fm-qt/src/type_ahead.rs",
+        "crates/hics-fm-core/src/filter.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-010.json",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_archive_folder.inc",
+        "script:projection-latency",
+        "gui:FILTER"
+      ]
     },
     {
       "id": "REQ-SEARCH-011",
@@ -15954,9 +16007,24 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 374,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/FOLDER_PROJECTION.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/model/ordering.rs",
+        "qml/Hics/Files/FileDelegate.qml",
+        "crates/hics-fm-qt/src/type_ahead.rs",
+        "crates/hics-fm-core/src/filter.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-013.json",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_archive_folder.inc",
+        "script:projection-latency",
+        "gui:FILTER",
+        "rust:hics-fm-qt:model::ordering::projection_tests::off_thread_projection"
+      ]
     },
     {
       "id": "REQ-SEARCH-014",
@@ -15995,9 +16063,24 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 448,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/FOLDER_PROJECTION.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/model/ordering.rs",
+        "qml/Hics/Files/FileDelegate.qml",
+        "crates/hics-fm-qt/src/type_ahead.rs",
+        "crates/hics-fm-core/src/filter.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-015.json",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_archive_folder.inc",
+        "script:projection-latency",
+        "gui:TYPEAHEAD",
+        "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity"
+      ]
     },
     {
       "id": "REQ-SEARCH-016",
@@ -25064,9 +25147,23 @@
       "source": "docs/spec/11-ui-architecture.md",
       "line": 231,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/FOLDER_PROJECTION.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/model/ordering.rs",
+        "qml/Hics/Files/FileDelegate.qml",
+        "crates/hics-fm-qt/src/type_ahead.rs",
+        "crates/hics-fm-core/src/filter.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UI-021.json",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_archive_folder.inc",
+        "script:projection-latency",
+        "gui:FILTER"
+      ]
     },
     {
       "id": "REQ-UI-022",
@@ -25169,18 +25266,49 @@
       "source": "docs/spec/11-ui-architecture.md",
       "line": 261,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/FOLDER_PROJECTION.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "qml/Hics/Files/FileDelegate.qml",
+        "crates/hics-fm-qt/src/type_ahead.rs",
+        "crates/hics-fm-core/src/filter.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UI-032.json",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_archive_folder.inc",
+        "gui:SELECTION_CONTEXT",
+        "gui:ARCHIVE_FOLDER",
+        "rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor",
+        "rust:hics-fm-core:selection::tests::modifiers_preserve_anchor_and_union_ranges"
+      ]
     },
     {
       "id": "REQ-UI-033",
       "source": "docs/spec/11-ui-architecture.md",
       "line": 262,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/FOLDER_PROJECTION.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "qml/Hics/Files/FileDelegate.qml",
+        "crates/hics-fm-qt/src/type_ahead.rs",
+        "crates/hics-fm-core/src/filter.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UI-033.json",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_archive_folder.inc",
+        "gui:ARCHIVE_FOLDER",
+        "gui:VIEWS",
+        "gui:SELECTION_CONTEXT"
+      ]
     },
     {
       "id": "REQ-UI-034",
@@ -28533,9 +28661,24 @@
       "source": "docs/spec/12-views.md",
       "line": 294,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/FOLDER_PROJECTION.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/model/ordering.rs",
+        "qml/Hics/Files/FileDelegate.qml",
+        "crates/hics-fm-qt/src/type_ahead.rs",
+        "crates/hics-fm-core/src/filter.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-905.json",
+        "scripts/gui-smoke.py",
+        "crates/hics-fm-qt/cpp/smoke_archive_folder.inc",
+        "gui:ARCHIVE_FOLDER",
+        "gui:FILTER",
+        "rust:hics-fm-core:filter::highlight_ranges_preserve_spelling"
+      ]
     },
     {
       "id": "REQ-VIEW-910",

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-013",
+  "spec": "| REQ-SEARCH-013 | Пересчёт > 200 000 записей MUST выполняться в фоне, UI MUST NOT блокироваться. | SHOULD | тест на 500k синтетических записей |",
+  "build": "132be3146b853b7f1f705e59a658850d702c86ae",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Отменённая и действующая проекции на 500 тысячах строк",
+      "expected": "Цикл получает управление до завершения расчёта",
+      "observed": "Проверены отмена и единственная оставшаяся строка 499999",
+      "verdict": "PASS",
+      "probes": [
+        "script:projection-latency",
+        "gui:FILTER",
+        "rust:hics-fm-qt:model::ordering::projection_tests::off_thread_projection"
+      ],
+      "route": "Список файлов → Qt → Отменённая и действующая проекции на 500 тысячах строк",
+      "check": "script:projection-latency + gui:FILTER + rust:hics-fm-qt:model::ordering::projection_tests::off_thread_projection"
+    }
+  ]
+}

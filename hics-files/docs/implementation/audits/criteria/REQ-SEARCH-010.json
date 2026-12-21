@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-010",
+  "spec": "| REQ-SEARCH-010 | Пересчёт MUST укладываться в 50 мс на 100 000 записей (p95). | MUST | `criterion` на 100k записях |",
+  "build": "132be3146b853b7f1f705e59a658850d702c86ae",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "100 запросов по 100 тысячам имён",
+      "expected": "p95 пересчёта до 50 мс",
+      "observed": "Release-замер проекции с проверкой числа кандидатов и результата",
+      "verdict": "PASS",
+      "probes": [
+        "script:projection-latency",
+        "gui:FILTER"
+      ],
+      "route": "Список файлов → Qt → 100 запросов по 100 тысячам имён",
+      "check": "script:projection-latency + gui:FILTER"
+    }
+  ]
+}
