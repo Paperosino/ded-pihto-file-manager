@@ -14970,9 +14970,26 @@
       "source": "docs/spec/07-file-operations.md",
       "line": 199,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-ops/src/engine/copy_batch_undo.rs",
+        "crates/hics-fm-ops/src/journal_copy_batch.rs",
+        "crates/hics-fm-backend-local/src/sys/removal.rs",
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "qml/Hics/Files/CopyReportDialog.qml",
+        "docs/implementation/JOURNAL.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-OPS-082.json",
+        "gui:COPY",
+        "script:completion",
+        "script:long-pause",
+        "script:slow-copy",
+        "rust:hics-fm-ops:engine::copy_batch_undo::large_tests::multipart_copy_undo_reopens_and_removes_only_created_files",
+        "rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_is_postorder",
+        "rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_refuses_replaced_link",
+        "rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_preserves_unrecorded_arrivals"
+      ]
     },
     {
       "id": "REQ-OPS-083",
@@ -15257,9 +15274,20 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1066,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/copy_window.rs",
+        "crates/hics-fm-backend-local/src/copy.rs",
+        "docs/implementation/COPY.md",
+        "docs/implementation/JOURNAL.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-OPS-132.json",
+        "script:slow-copy",
+        "gui:COPY"
+      ],
+      "remaining": "Нет вызова движка на пачку с бюджетом 120 мс. Не подтверждены все варианты FAT, NTFS и обрыва монтирования."
     },
     {
       "id": "REQ-OPS-133",
@@ -15304,9 +15332,20 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1069,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/copy_window.rs",
+        "crates/hics-fm-backend-local/src/copy.rs",
+        "docs/implementation/COPY.md",
+        "qml/Hics/Files/CopyDialog.qml",
+        "docs/implementation/JOURNAL.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-OPS-135.json",
+        "gui:COPY"
+      ],
+      "remaining": "Для копирования недостаёт общей политики замены и слияния с восстановлением. Нужна проверка применения на 100 конфликтах."
     },
     {
       "id": "REQ-OPS-136",
@@ -15890,9 +15929,20 @@
       "source": "docs/spec/19-performance.md",
       "line": 376,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/copy_window.rs",
+        "crates/hics-fm-backend-local/src/copy.rs",
+        "docs/implementation/COPY.md",
+        "docs/implementation/JOURNAL.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PERF-011.json",
+        "script:slow-copy",
+        "gui:COPY"
+      ],
+      "remaining": "Нужен единый путь передачи данных для всех условий §5.4. Группируются метаданные и дескриптор каталога."
     },
     {
       "id": "REQ-PERF-012",
@@ -15987,9 +16037,22 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1144,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/copy_window.rs",
+        "crates/hics-fm-backend-local/src/copy.rs",
+        "docs/implementation/COPY.md",
+        "qa/folder-state/layout.cpp",
+        "qa/folder-state/layout.sh",
+        "docs/implementation/JOURNAL.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PERF-172.json",
+        "script:long-pause",
+        "gui:COPY"
+      ],
+      "remaining": "5000 файлов по 4096 байт через UI за 250 мс"
     },
     {
       "id": "REQ-PERF-173",
@@ -16050,9 +16113,21 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 974,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/copy_window.rs",
+        "crates/hics-fm-backend-local/src/copy.rs",
+        "docs/implementation/COPY.md",
+        "crates/hics-fm-qt/src/copy_group_tests.rs",
+        "docs/implementation/JOURNAL.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PERF-202.json",
+        "script:slow-copy",
+        "gui:COPY"
+      ],
+      "remaining": "Не доказана полная матрица конфликтов и отказов, включая прерывание пакетной передачи после публикации части файлов."
     },
     {
       "id": "REQ-PERF-203",

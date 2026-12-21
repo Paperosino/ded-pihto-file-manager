@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "REQ-OPS-082",
+  "spec": "| REQ-OPS-082 | Undo копирования MUST удалять скопированное (с подтверждением при большом объёме). | MUST |",
+  "build": "d0a2d0ddaf8d3c8f471c70aa72569b7e52447fa0",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Удаление созданных копий после подтверждения большого объёма",
+      "expected": "Пока нет подтверждения, все копии доступны. После подтверждения сохраняются оригиналы и соседние файлы",
+      "observed": "401 цель проверена до клика и после. Отказ при замене цели виден в отчёте.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:COPY",
+        "script:completion",
+        "script:long-pause",
+        "script:slow-copy"
+      ],
+      "route": "Отчёт о копировании → подтверждение отмены → проверка файлов на диске",
+      "check": "gui:COPY + script:completion + script:long-pause + script:slow-copy"
+    },
+    {
+      "condition": "Целостность группы и восстановление",
+      "expected": "Префикс не разрешает удаление, после запуска восстанавливаются все объекты",
+      "observed": "512 записей. Проверены обрыв, пропуск начала и удаление после повторного открытия.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:COPY",
+        "rust:hics-fm-ops:engine::copy_batch_undo::large_tests::multipart_copy_undo_reopens_and_removes_only_created_files"
+      ],
+      "route": "Отчёт о копировании → подтверждение отмены → проверка файлов на диске",
+      "check": "gui:COPY + rust:hics-fm-ops:engine::copy_batch_undo::large_tests::multipart_copy_undo_reopens_and_removes_only_created_files"
+    },
+    {
+      "condition": "Отмена копирования каталога",
+      "expected": "Убирать только зафиксированные объекты снизу вверх, сохранять чужие данные",
+      "observed": "Два уровня, файл и ссылка. Проверены подмена, появление нового объекта и сохранность цели ссылки.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:COPY",
+        "rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_is_postorder",
+        "rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_refuses_replaced_link",
+        "rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_preserves_unrecorded_arrivals"
+      ],
+      "route": "Отчёт о копировании → подтверждение отмены → проверка файлов на диске",
+      "check": "gui:COPY + rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_is_postorder + rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_refuses_replaced_link + rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_preserves_unrecorded_arrivals"
+    }
+  ]
+}
