@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-114",
+  "spec": "| REQ-SEARCH-114 | Грамматика запроса документирована: поля, операторы, диапазоны дат и размеров; ошибка разбора — с позицией | MUST | §4/59 | набор тестов грамматики |",
+  "build": "b8930051cb4cee25f9c4a294d844e2c855c9740e",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Фильтр по полям, диапазонам дат и размеров, ошибка после многобайтного префикса",
+      "expected": "Документировать грамматику, точные позиции ошибок, проверить даты и поля",
+      "observed": "Проверены ранние даты, возраст 10 лет, границы интервалов, исключение расширения и точный UTF-8 диапазон несуществующей даты после эмодзи",
+      "verdict": "PASS",
+      "probes": [
+        "gui:FILTER",
+        "rust:hics-fm-core:query::tests::calendar_diagnostics_mark_the_exact_utf8_value",
+        "rust:hics-fm-core:filter::range_tests::date_ranges_preserve_epoch_and_age_units",
+        "rust:hics-fm-core:filter::range_tests::negative_extension_does_not_exclude_a_name_substring",
+        "rust:hics-fm-core:filter::range_tests::a_size_range_selects_inside_it",
+        "rust:hics-fm-core:filter::query_error_span_tests::a_span_error_keeps_the_previous_result"
+      ],
+      "route": "Основное окно → представление каталога → Фильтр по полям, диапазонам дат и размеров, ошибка после многобайтного префикса",
+      "check": "gui:FILTER + rust:hics-fm-core:query::tests::calendar_diagnostics_mark_the_exact_utf8_value + rust:hics-fm-core:filter::range_tests::date_ranges_preserve_epoch_and_age_units + rust:hics-fm-core:filter::range_tests::negative_extension_does_not_exclude_a_name_substring + rust:hics-fm-core:filter::range_tests::a_size_range_selects_inside_it + rust:hics-fm-core:filter::query_error_span_tests::a_span_error_keeps_the_previous_result"
+    }
+  ]
+}

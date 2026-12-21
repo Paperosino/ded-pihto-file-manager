@@ -17000,9 +17000,19 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 1238,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/QUERY_AND_PASTE.md",
+        "qa/paste-focus/run.sh",
+        "qa/paste-focus/saved.cpp",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-064.json",
+        "script:paste-focus",
+        "gui:SEARCH"
+      ]
     },
     {
       "id": "REQ-SEARCH-065",
@@ -17464,18 +17474,40 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1109,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "docs/implementation/QUERY_AND_PASTE.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-113.json",
+        "qa/paste-focus/saved.cpp"
+      ],
+      "remaining": "Представить запрос в обычной вкладке с историей навигации и проверить сохранение и повторное открытие."
     },
     {
       "id": "REQ-SEARCH-114",
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1110,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/QUERY_AND_PASTE.md",
+        "crates/hics-fm-core/src/query.rs",
+        "crates/hics-fm-core/src/filter.rs",
+        "crates/hics-fm-qt/src/model/ordering.rs",
+        "qml/Hics/Files/FilterBar.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-114.json",
+        "gui:FILTER",
+        "rust:hics-fm-core:query::tests::calendar_diagnostics_mark_the_exact_utf8_value",
+        "rust:hics-fm-core:filter::range_tests::date_ranges_preserve_epoch_and_age_units",
+        "rust:hics-fm-core:filter::range_tests::negative_extension_does_not_exclude_a_name_substring",
+        "rust:hics-fm-core:filter::range_tests::a_size_range_selects_inside_it",
+        "rust:hics-fm-core:filter::query_error_span_tests::a_span_error_keeps_the_previous_result"
+      ]
     },
     {
       "id": "REQ-SEARCH-115",
@@ -18909,9 +18941,23 @@
       "source": "docs/spec/13-interaction.md",
       "line": 423,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/QUERY_AND_PASTE.md",
+        "qa/paste-focus/run.sh",
+        "qml/Hics/Files/FileView.qml",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "qa/paste-focus/probe.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-032.json",
+        "script:paste-focus",
+        "gui:VIEWS",
+        "gui:DROP_MOVE",
+        "gui:DROP_COPY"
+      ]
     },
     {
       "id": "REQ-SEL-033",

@@ -1,0 +1,121 @@
+{
+  "id": "REQ-SEARCH-064",
+  "schema": 2,
+  "sources": "8a6d48a32ee9ac99d0d30c724b8e8844a296b2bcbc2c6a3f61e6ae63f8b54972",
+  "requirement": "ac6a97e9ec71fde3e35bb8c4f1add955f527bd4a98fc64d9db69a56b8b179265",
+  "matrix": "c91c24f39add36aa8d48971424f21a81fe84cf61e72a4cfad9b1f90b1f54f92e",
+  "spec": "80571472fa83259ffe3614762a32c5ff3e6681830e63d9c3fbb6bf98c0fc40a0",
+  "status": "PASS",
+  "mode": "development",
+  "base": "ac34606c68503f429275c5e53cdcc819e5ff502b",
+  "binary": "cd9256b00bcba54fe43d1d750636826d816ec4da4d05a12eff9d5b1d0526afd8",
+  "cli": "9511980dd2d5a2a1a53a4e29a1c49cb28d1d86ebcc87eff316a926b8907ee0da",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5d5f5023d7e23c9cb0dfe0594dea406a9f3d39570dd68e90f6115c5975c77f07"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "91593231407d0d565f3fa139b2499c955d2c4c20c7b6cdc7c41f670a84f15905",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1be8ec90e55dc43c78d2b2b0b9667a8af34704b9a75a0fbeea60026046e65e58",
+      "cacheKey": "38a45389beedd0cd5033e29e7b044b47148209d4080b7e81e842807a4a80430c",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8debefa4bba7422a2bed5b42c97a8fda4413de9b64431c487fdbb7748ae73778",
+      "cacheKey": "39a16e6615f2214b8506012967c28facd149c4f52a6120a1264dfdd91b2b5069",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0fba3344239e7bf14330b60788f594895ea991c79d6e0f6af32f3fc475e6fc00",
+      "cacheKey": "6658c8972d6fcab2005451ddc78d4be1a4b3b910f86cb7f1048f7b562860eee9",
+      "reused": false
+    },
+    "script:paste-focus": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a9290053c0aa6114b6f8f82f00f62119ae496f90b98770ba2538d35f1c299ea"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74f55c29d9ed791205c388ac383387c5abb7320515ada02f1243e18d0e614454",
+      "cacheKey": "6ca6027d8d5c379a8733a8182605b51389f62cee5680b913b32abd144f27946c",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "3006d8af9b4ccc7430718482ba9e4f7e48eae5a32bfeb2333fb8e8c2e4fb5081",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "479fe827d4cd4fbafa71d51cc5b88cf69fe6e70eaa4ff1cdb848a1a956f5a1c3",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d1a6ba70f6f0e59106057684ea4491480d9f289a2f87e5281b19176803952c65",
+      "cacheKey": "eb60490a4fe60a24312c122661f59ac7fe5544106f4338772db0357debe65181",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "931828aa5d7f25f6765dc6f97aac71e8d509dd5a346036090e97d57005ba7ca7",
+      "cacheKey": "edd2890117daedb830deb994613ceb38e65211c324ff4057cd21bb7805c48a8e",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "035f0b16cf34b64f9accf07370eed3d4f2249a42af2a3849ca3d2245575ee905"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9b121bc16d64ebd819c113040d26e2f0d414863eb9a39e93529083beadd0041f"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "570c79b09d73a36fb199762c8a316ebb792862fb50817c979d79091c3b9cf098"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2a9a0637a287261e3b991b8d03a6302489ec1fa38e97f906272828c0a92c356a"
+    }
+  },
+  "frames": {
+    "SEARCH": {
+      "path": "SEARCH/frames/3664248-45.png",
+      "png": "c1ce56bd1a1af90916be1a4dff58c6d8d5f4e8af21896f3576368fdc4a2bcd8a",
+      "observation": "В узкой компоновке предупреждение о неполном внешнем поиске над карточкой. В saved/smart.png видны заголовок My results и единственная строка needle #1.txt."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3664398-6.png",
+      "png": "307bfb8ef47a65892b73cedf1aa33db261e2477d0c61aeaafaebcaf63e6ffa8a",
+      "observation": "В сетке светлой темы рамка выбранного file2.txt охватывает имя и значок и не пересекается с соседними объектами."
+    }
+  }
+}
