@@ -9,7 +9,7 @@ NAME = "org.freedesktop.FileManager1"
 OWN = "org.hics.Files"
 
 
-def run(command, environment, home, output):
+def run(command, environment, home, output, cli):
     def marker(suffix):
         return Path(str(output) + "." + suffix)
 
@@ -61,6 +61,7 @@ def run(command, environment, home, output):
         address = bus.stdout.readline().strip()
         require(address.startswith("unix:"), address)
         environment["DBUS_SESSION_BUS_ADDRESS"] = address
+        require(invoke(cli, "--open", str(home), check=False).returncode == 3, "missing owner accepted")
         app = subprocess.Popen(command, env=environment, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, text=True)
         wait(lambda s: not s["busy"] and s["location"] == str(home))
@@ -81,6 +82,16 @@ def run(command, environment, home, output):
         require(initial["windows"] and set(initial["selected"]) == set(files) and len(initial["tabs"]) == 2, initial)
         marker("next").touch()
         wait(lambda s: s["selected"] == [child.as_uri()])
+        # Observe the actual primary window, not just a successful bus reply.
+        serial = wait(lambda s: not s["busy"])["serial"]
+        invoke(cli, "--open", str(home))
+        state = wait(lambda s: s["serial"] == serial + 1 and not s["busy"] and s["location"] == str(home))
+        serial = state["serial"]
+        invoke(cli, "--select", files[0], str(home / "file2.txt"))
+        state = wait(lambda s: s["serial"] == serial + 1 and not s["busy"] and set(s["selected"]) == set(files))
+        require(len(state["tabs"]) == 2, state)
+        for option, values in [("--open", ["relative"]), ("--select", files * 26), ("--open", [str(home)] * 6)]:
+            require(invoke(cli, option, *values, check=False).returncode == 2, option)
         state = submit("ShowItems", files)
         require(set(state["selected"]) == set(files) and len(state["tabs"]) == 2, state)
         state = submit("ShowItems", [(home / "missing").as_uri()])

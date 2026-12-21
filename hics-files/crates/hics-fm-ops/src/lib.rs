@@ -33,8 +33,9 @@ pub use engine::{
 
 mod recovery;
 pub use recovery::{
-    CopyWarningEntry, RecoveryEntry, RecoveryReport, acknowledge_reviewed, inspect_recovery_file,
-    recovery_entries, warning_entries,
+    CopyWarningEntry, HistoryRow, JournalHistory, RecoveryEntry, RecoveryReport,
+    acknowledge_reviewed, inspect_history, inspect_recovery_file, recovery_entries,
+    warning_entries,
 };
 
 mod copy_policy;

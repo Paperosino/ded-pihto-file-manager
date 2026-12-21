@@ -1040,7 +1040,7 @@ argv=[{literal="60"}]
             result = keyboard_fixture.run(command, environment, private, output)
         elif environment.get("HICS_FM_TEST_MANAGER") == "1":
             import manager_fixture
-            result = manager_fixture.run(command, environment, home, output)
+            result = manager_fixture.run(command, environment, home, output, args.cli_binary.resolve())
         else:
             result = subprocess.run(
                 command, env=environment,

@@ -163,3 +163,76 @@ fn cli_does_not_echo_rejected_credentials() -> Result<(), Box<dyn std::error::Er
     }
     Ok(())
 }
+
+fn history(root: &std::path::Path) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_hics-fm"));
+    cmd.env("XDG_STATE_HOME", root).args(["--journal", "--json"]);
+    cmd
+}
+
+#[test]
+fn export_is_read_only_even_with_incomplete_tail() -> Result<(), Box<dyn std::error::Error>> {
+    use std::io::Write;
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("hics-fm/undo.jsonl");
+    let missing = history(root.path()).output()?;
+    assert!(!missing.status.success() && !path.exists(), "inspection created a missing journal");
+    let op = OpId::new()?;
+    fs::create_dir(root.path().join("hics-fm"))?;
+    let mut writer = Journal::open(&path, Limits::default())?;
+    writer.append(Event::new(
+        op,
+        EventKind::Begin {
+            symlink: None,
+            directory_metadata: None,
+            hardlink: None,
+            mkdir: None,
+            create_file: None,
+            copy: None,
+            observed: None,
+            kind: MutationKind::Mkdir,
+            source: None,
+            target: "file:///secret-name".into(),
+        },
+    )?)?;
+    let busy = history(root.path()).output()?;
+    assert!(!busy.status.success() && busy.stdout.is_empty(), "export ignored writer lock");
+    drop(writer);
+    let offset = fs::metadata(&path)?.len();
+    fs::OpenOptions::new().append(true).open(&path)?.write_all(b"{broken")?;
+    let before = fs::read(&path)?;
+    let result = history(root.path()).output()?;
+    assert!(result.status.success(), "failed to inspect intact prefix: {:?}", result.stderr);
+    let data: serde_json::Value = serde_json::from_slice(&result.stdout)?;
+    assert_eq!(data["operations"][0]["op_id"], op.to_string());
+    assert_eq!(data["operations"][0]["state"], "pending");
+    assert_eq!(data["torn_tail_offset"], offset);
+    assert!(!data.to_string().contains("secret-name"), "summary leaked target name");
+    assert_eq!(fs::read(&path)?, before);
+    fs::OpenOptions::new().append(true).open(&path)?.write_all(b"\n")?;
+    let invalid = history(root.path()).output()?;
+    assert!(
+        !invalid.status.success() && invalid.stdout.is_empty(),
+        "complete malformed record accepted"
+    );
+    Ok(())
+}
+
+#[test]
+fn desktop_rejects_bad_requests_and_missing_bus() -> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    for (flag, value, code) in [
+        ("--open", "relative", 2),
+        ("--select", "file://host/a", 2),
+        ("--open", "/", 3),
+        ("--journal", "--ack-reviewed", 2),
+    ] {
+        let result = Command::new(env!("CARGO_BIN_EXE_hics-fm-cli"))
+            .env("DBUS_SESSION_BUS_ADDRESS", format!("unix:path={}/missing", root.path().display()))
+            .args([flag, value])
+            .output()?;
+        assert_eq!(result.status.code(), Some(code), "unexpected outcome for {flag} {value}");
+        assert!(result.stdout.is_empty(), "failure returned success payload");
+    }
+    Ok(())
+}

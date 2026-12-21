@@ -249,3 +249,73 @@ pub fn warning_entries(journal: &Journal) -> Vec<CopyWarningEntry> {
         })
         .collect()
 }
+
+/// Validated summary of the current segment. Never includes names, URIs or payload bytes.
+#[derive(Debug, Serialize)]
+pub struct JournalHistory {
+    /// Operations in first appearance order.
+    pub operations: Vec<HistoryRow>,
+    /// An incomplete last line is excluded and never repaired by inspection.
+    pub torn_tail_offset: Option<usize>,
+}
+
+/// One operation, including batch headers and interrupted operations.
+#[derive(Debug, Serialize)]
+pub struct HistoryRow {
+    /// Stable identifier used in receipts.
+    pub op_id: OpId,
+    /// Machine-readable mutation class.
+    pub kind: &'static str,
+    /// Validated final state of the operation in this snapshot.
+    pub state: Option<State>,
+    /// Copy groups are correlation records, not independent mutations.
+    /// True only when the complete group has been recorded.
+    pub group_complete: Option<bool>,
+    /// Timestamp of the first retained record.
+    pub first: String,
+    /// Timestamp of the last retained record.
+    pub last: String,
+    /// Number of records, not a count of affected files.
+    pub events: usize,
+}
+
+/// Inspect under a shared nonblocking lock and release it before writing output.
+pub fn inspect_history(path: &std::path::Path) -> Result<JournalHistory, JournalError> {
+    let journal = Journal::open_snapshot(path, crate::Limits::default())?;
+    let mut positions = BTreeMap::<OpId, usize>::new();
+    let mut operations = Vec::<HistoryRow>::new();
+    for event in journal.events() {
+        if let Some(&index) = positions.get(&event.op) {
+            let row = &mut operations[index];
+            if let EventKind::CopyPart { index, count, .. } = &event.kind {
+                row.group_complete = Some(index.checked_add(1) == Some(*count));
+            }
+            row.events += 1;
+            row.last.clone_from(&event.ts);
+            continue;
+        }
+        let kind = match &event.kind {
+            EventKind::Begin { kind, .. } => kind.report_name(),
+            EventKind::BatchBegin { .. } => "batch-rename",
+            EventKind::CopyPart { .. } | EventKind::CopyBatch { .. } => "batch-copy",
+            _ => return Err(JournalError::Corrupt(0)),
+        };
+        let state = journal.state(event.op);
+        let group_complete = match &event.kind {
+            EventKind::CopyPart { index, count, .. } => Some(index.checked_add(1) == Some(*count)),
+            EventKind::CopyBatch { .. } => Some(true),
+            _ => None,
+        };
+        positions.insert(event.op, operations.len());
+        operations.push(HistoryRow {
+            op_id: event.op,
+            kind,
+            state,
+            group_complete,
+            first: event.ts.clone(),
+            last: event.ts.clone(),
+            events: 1,
+        });
+    }
+    Ok(JournalHistory { operations, torn_tail_offset: journal.tail_offset() })
+}

@@ -65,10 +65,34 @@ with tempfile.TemporaryDirectory() as tmp:
     trash = call("--op", "delete", moved, "--trash")
     fixture_check(not moved.exists() and (root / "DATA/Trash/files" / moved.name).read_bytes() == b"one")
     history = [json.loads(row) for row in journal.read_text().splitlines()]
+    before = journal.read_bytes()
+    exported, = call("--journal")
+    by_id = {row["op_id"]: row for row in exported["operations"]}
+    expect_equal(journal.read_bytes(), before, case="read-only export")
+    expect_equal(set(by_id), {r["op"] for r in history}, case="journal operation coverage")
     for rows in (batch, rename, move, trash):
         op, = [r["op"] for r in rows if r["event"] == "committed"]
         phases = [row["k"] for row in history if row["op"] == op]
+        expect_equal(by_id[op]["events"], len(phases), case="event count")
+        expect_equal(by_id[op]["state"], "committed", case="completed operation")
         assert len(op) == 26 and phases[0] == "op.begin" and phases[-1] == "op.commit", phases
+    partial_dir = root / "partial"
+    partial_dir.mkdir()
+    inputs = [partial_dir / f"item-{i}" for i in range(10)]
+    for i, source in enumerate(inputs):
+        if i != 4:
+            source.write_bytes(bytes([i]))
+    mixed = call("--op", "copy", *inputs, dst, expected=1)
+    failure, = [r for r in mixed if r["event"] == "refused"]
+    expect_equal((failure["index"], failure["source"], failure["code"]),
+                 (5, inputs[4].as_uri(), "vfs.not_found"), case="missing source identity")
+    expect_equal((mixed[-1]["successful"], mixed[-1]["incomplete"]), (9, 1), case="partial counts")
+    for row in (r for r in mixed if r["event"] == "committed"):
+        i = row["index"] - 1
+        expect_equal(row["source"], inputs[i].as_uri(), case="receipt source")
+        expect_equal((dst / inputs[i].name).read_bytes(), bytes([i]), case="destination bytes")
+    fixture_check(not (dst / inputs[4].name).exists())
+    print("PASS journal export matches independent disk records")
     print("PASS dry-run, all four exit codes, partial batch, symlink, raw bytes and shared journal")
     for args, code in [((), 0), (("--walk",), 1)]:
         result, = call("--search", "needle", "--path", src, *args, expected=code)

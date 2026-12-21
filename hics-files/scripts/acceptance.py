@@ -64,6 +64,9 @@ def audit_script(stage,text):
             "PASS release versioned workspace and unstable opt-in",
             "PASS release workflow candidate binding",
         ])
+    elif stage=="script:cli-history":
+        exact_lines(text,["PASS journal export matches independent disk records",
+                          "PASS dry-run, all four exit codes, partial batch, symlink, raw bytes and shared journal"])
     elif stage=="script:actions":
         exact_lines(text,["PASS actions system and XDG resolution",
                           "PASS actions production deadline"])
@@ -624,6 +627,7 @@ def commands(out,binary,cases,selected,base):
         "copy-order":PY+["scripts/test-copy-metadata-order.py",binary.with_name("hics-fm-cli")],
         "mime-lazy":PY+["scripts/test-mime-lazy.py","--binary",binary],
         "script:release-policy":PY+["qa/release/acceptance.py"],
+        "script:cli-history":PY+["scripts/test-headless-cli.py",binary.with_name("hics-fm-cli")],
         "script:actions":PY+["qa/actions/acceptance.py",binary.with_name("hics-fm-cli")],
         "script:ux009-network":PY+["scripts/test-ux009-network.py","--binary",binary],
         "script:interprogram":PY+["scripts/test-interprogram.py","--binary",binary,"--output",out/"interprogram"],

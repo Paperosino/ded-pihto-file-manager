@@ -118,8 +118,9 @@ def probes(key, matrix, strict=True):
 
 def plan(key, matrix, paths, strict=True):
     names=probes(key,matrix,strict)
-    cases={n[4:] for n in names if n.startswith("gui:")}
     names.update({
+        "REQ-OBS-291": ("script:cli-history",),
+        "REQ-API-125": ("gui:FILE_MANAGER","script:cli-history"),
         "REQ-UX-009": ("script:ux009-network",),
         "REQ-OPS-133": ("script:progress",),
         "REQ-META-024": ("script:file-inspection",),
@@ -133,6 +134,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-META-101": ("script:interprogram",),
         "REQ-UX-023": ("script:wayland",),
     }.get(key,()))
+    cases={n[4:] for n in names if n.startswith("gui:")}
     if key == "REQ-META-073":
         cases.add("HANDLERS")
     if key in OWNER:

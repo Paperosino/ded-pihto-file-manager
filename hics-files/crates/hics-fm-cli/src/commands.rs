@@ -249,7 +249,11 @@ async fn files(
         let mutation = match plan {
             Ok(m) => m,
             Err(e) => {
-                emit(json!({"event":"refused","reason":e.to_string()}))?;
+                let code =
+                    e.downcast_ref::<VfsError>().map_or("operation.preflight", VfsError::code);
+                emit(
+                    json!({"event":"refused","source":source.as_str(),"index":index+1,"code":code,"reason":e.to_string()}),
+                )?;
                 continue;
             },
         };
@@ -258,16 +262,27 @@ async fn files(
                 Ok(receipt) => {
                     *changed = true;
                     emit(
-                        json!({"event":"committed","op":receipt.op.to_string(),"target":receipt.target.as_str(),"bytes":receipt.copied.map(|r|r.logical_bytes)}),
+                        json!({"event":"committed","source":source.as_str(),"index":index+1,"op":receipt.op.to_string(),"target":receipt.target.as_str(),"bytes":receipt.copied.map(|r|r.logical_bytes)}),
                     )?;
                 },
                 Err(OperationError::Uncertain { op, detail }) => {
                     *changed = true;
-                    emit(json!({"event":"uncertain","op":op.to_string(),"reason":detail}))?;
+                    emit(
+                        json!({"event":"uncertain","index":index+1,"source":source.as_str(),"op":op.to_string(),"code":"operation.uncertain","reason":detail}),
+                    )?;
                     break;
                 },
                 Err(e) => {
-                    emit(json!({"event":"refused","reason":e.to_string()}))?;
+                    let code = match &e {
+                        OperationError::Backend(error) => error.code(),
+                        OperationError::Journal(_) => "operation.journal",
+                        OperationError::Busy => "operation.busy",
+                        OperationError::RecoveryRequired => "operation.recovery_required",
+                        _ => "operation.failed",
+                    };
+                    emit(
+                        json!({"event":"refused","source":source.as_str(),"index":index+1,"code":code,"reason":e.to_string()}),
+                    )?;
                     continue;
                 },
             }
@@ -278,7 +293,9 @@ async fn files(
                 },
                 _ => None,
             };
-            emit(json!({"event":"planned","source":source.as_str(),"target":destination}))?;
+            emit(
+                json!({"event":"planned","index":index+1,"source":source.as_str(),"target":destination}),
+            )?;
         }
         done += 1;
     }
