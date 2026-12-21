@@ -94,7 +94,7 @@ impl qobject::FolderModel {
         let lower = name.to_string().to_ascii_lowercase();
         [
             ".zip", ".tar", ".tar.gz", ".tgz", ".tar.zst", ".tzst", ".tar.bz2", ".tbz2", ".tar.xz",
-            ".txz", ".7z", ".rar",
+            ".txz", ".7z", ".rar", ".cab",
         ]
         .iter()
         .any(|suffix| lower.ends_with(suffix))

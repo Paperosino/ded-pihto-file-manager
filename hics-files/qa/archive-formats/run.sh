@@ -11,11 +11,13 @@ cd "$base/src"
 echo first > first.txt
 echo second > second.txt
 modes=(zip tar.gz tar.zst tar.bz2 tar.xz 7z rar4 rar5 solid)
+if [[ ${3:-} == cab ]]; then modes=(cab); fi
 if [[ ${3:-} == disabled ]]; then modes=(disabled); fi
 for mode in "${modes[@]}"; do
     mkdir "$base/$mode"
     target="$base/$mode/test.$mode"
     case "$mode" in
+        cab) gcab -c "$target" first.txt second.txt ;;
         solid)
             truncate -s 1073741824 a
             echo x > b

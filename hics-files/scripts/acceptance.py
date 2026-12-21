@@ -97,6 +97,9 @@ def audit_script(stage,text):
                           ("zip","tar.gz","tar.zst","tar.bz2","tar.xz","7z","rar4","rar5","solid")])
     elif stage=="script:archive-feature":
         exact_lines(text,["PASS graphical archive disabled","PASS archive feature graph and restored application"])
+    elif stage=="script:cab":
+        exact_lines(text,["PASS graphical archive cab","PASS isolated CAB list read extract",
+                          "PASS native priority and truncated CAB"])
     elif stage=="script:index-scope":
         require("PASS incremental checkpoint intervals" in text and
                 "PASS: UPower pause, explicit selection, disable, purge, resume and shutdown" in text,
@@ -588,6 +591,7 @@ def commands(out,binary,cases,selected,base):
         "script:archive-mount":PY+["qa/archive-mount/run.py",binary.with_name("hics-fm-cli")],
         "script:archive-formats":["bash","qa/archive-formats/run.sh",binary,out/"archive-formats"],
         "script:archive-feature":["bash","qa/archive-formats/feature.sh",binary,out/"archive-feature"],
+        "script:cab":PY+["qa/archive-formats/cab.py",binary,out/"cab"],
         "script:index-scope":["bash","scripts/check-index-scope.sh"],
         "script:archive-large":PY+["qa/archive-formats/large.py",binary.with_name("hics-fm-cli")],
         "script:archive-decode":PY+["scripts/test-compressed-tar.py",binary.with_name("hics-fm-cli")],

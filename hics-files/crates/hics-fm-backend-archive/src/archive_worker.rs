@@ -77,6 +77,9 @@ fn decode_to(
 ) -> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut magic = [0; 4];
     source.read_exact_at(&mut magic, 0)?;
+    if magic == *b"MSCF" {
+        return Ok(super::cab::transcode(source, len, out)?);
+    }
     #[cfg(feature = "archive-rar")]
     if magic == *b"Rar!" {
         return decode_rar(source, len, out);

@@ -2,6 +2,7 @@
 mod address;
 mod archive_worker;
 mod backend;
+mod cab;
 mod compressed;
 pub use archive_worker::archive_process;
 pub mod drag;

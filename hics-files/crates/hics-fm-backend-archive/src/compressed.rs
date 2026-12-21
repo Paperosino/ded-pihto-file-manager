@@ -14,12 +14,26 @@ pub(super) fn tar_snapshot(
     }
     let signature = super::read_at(input, 0, 4)?;
     input.seek(SeekFrom::Start(0))?;
+    if signature == *b"MSCF" {
+        // A USTAR member may start with MSCF.
+        // Never reinterpret a valid native archive or a rejected native TAR.
+        if length >= 512 && super::read_at(input, 257, 5)? == b"ustar" {
+            return Ok(None);
+        }
+        match super::index::load(input, cx) {
+            Ok(_) => return Ok(None),
+            Err(Error::Invalid("not a ZIP archive")) => {},
+            Err(error) => return Err(error),
+        }
+        input.seek(SeekFrom::Start(0))?;
+    }
     let rar = signature == *b"Rar!";
     if rar && !cfg!(feature = "archive-rar") {
         return Err(super::VfsError::Unsupported { op: "read_rar", scheme: "archive" }.into());
     }
     let seven = signature == [55, 122, 188, 175];
     if !signature.starts_with(b"BZh")
+        && signature != *b"MSCF"
         && signature != [253, 55, 122, 88]
         && !seven
         && !rar
