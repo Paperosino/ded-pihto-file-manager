@@ -4,6 +4,8 @@
 
 ## Текущее состояние, 21 декабря 2026
 
+[Форматы архивов](sessions/20261221T140731Z.md) — 1499 met, 8 partial, 371 unassessed. Чтение TAR.GZ/BZ2/XZ/ZST, 7z, опционального RAR через отдельный процесс, ограниченный снимок до 64 МиБ. [Границы поддержки](ARCHIVE_OPERATIONS.md).
+
 [Распаковка и создание TAR](sessions/20261221T133532Z.md) — 1493 met, 8 partial, 377 unassessed. Фоновая очередь, отчёт, отмена и откат опубликованного результата через корзину. См. [ARCHIVE_OPERATIONS](ARCHIVE_OPERATIONS.md).
 
 [Повреждённые ZIP и кодировки](sessions/20261221T130120Z.md) — 1487 met, 9 partial, 382 unassessed. Восстановление LFH, предупреждение и смена подписи без повторного открытия. Ограничения в [ARCHIVE_RECOVERY](ARCHIVE_RECOVERY.md).

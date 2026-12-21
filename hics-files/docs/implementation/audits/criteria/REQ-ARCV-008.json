@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-008",
+  "spec": "| REQ-ARCV-008 | zip, tar (+сжатые варианты), 7z MUST читаться чистыми Rust-крейтами. | MUST | `Cargo.toml`: наличие `zip`, `tar`, `sevenz-rust`; отсутствие `libarchive` в обязательных зависимостях. |",
+  "build": "5a8dc552eaa0cc3afff227a94197e85804a3db9b",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Открыть архивы разных типов без внешних программ",
+      "expected": "Декодирование на Rust без обязательного libarchive",
+      "observed": "Дерево содержит zip, tar, sevenz-rust и Rust-декодеры gzip, bzip2, xz, zstd. CLI с пустым PATH сверяет байты, GUI показывает содержимое.",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-formats",
+        "script:archive-decode",
+        "script:archive-feature"
+      ],
+      "route": "Основное окно → представление каталога → Открыть архивы разных типов без внешних программ",
+      "check": "script:archive-formats + script:archive-decode + script:archive-feature"
+    }
+  ]
+}

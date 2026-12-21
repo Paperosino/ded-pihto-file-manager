@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-011",
+  "spec": "| REQ-ARCV-011 | RAR MUST быть опциональной фичей сборки (`archive-rar`), отключаемой из-за лицензии UnRAR. | SHOULD | Сборка без фичи компилируется; UI показывает «формат не поддерживается». |",
+  "build": "5a8dc552eaa0cc3afff227a94197e85804a3db9b",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Собрать приложение без archive-rar и открыть test.rar",
+      "expected": "Локализованное сообщение о неподдерживаемом формате",
+      "observed": "Сборка native-sftp,gvfs без default не содержит rar-reader. Enter показывает видимую надпись об отсутствии поддержки RAR. С включённой опцией открыты оба варианта.",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-formats",
+        "script:archive-feature"
+      ],
+      "route": "Основное окно → представление каталога → Собрать приложение без archive-rar и открыть test.rar",
+      "check": "script:archive-formats + script:archive-feature"
+    }
+  ]
+}

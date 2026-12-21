@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-010",
+  "spec": "| REQ-ARCV-010 | RAR MUST поддерживаться только на чтение. | MUST | Отсутствие записи RAR в UI; тест на попытку создания → `Unsupported`. |",
+  "build": "5a8dc552eaa0cc3afff227a94197e85804a3db9b",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Открыть RAR и попытаться записать через CLI",
+      "expected": "В GUI только чтение, создание и изменение возвращают Unsupported",
+      "observed": "В обоих RAR виден first.txt и предупреждение о чтении. create и add возвращают vfs.unsupported, старое содержимое неизменно, новая цель отсутствует.",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-formats",
+        "script:archive-decode"
+      ],
+      "route": "Основное окно → представление каталога → Открыть RAR и попытаться записать через CLI",
+      "check": "script:archive-formats + script:archive-decode"
+    }
+  ]
+}

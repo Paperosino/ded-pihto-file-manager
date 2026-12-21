@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-171",
+  "spec": "| REQ-ARCV-171 | Архивы открываются как каталог (чтение) без внешних утилит | MUST | §4/46 | открыть `.zip`, `.tar.zst`, `.7z` |",
+  "build": "5a8dc552eaa0cc3afff227a94197e85804a3db9b",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Выделить архив и нажать Enter",
+      "expected": "ZIP, TAR.ZST и 7z открываются как папки",
+      "observed": "Обе строки и URI внутри каждого контейнера совпали, показан индикатор только чтения. Отдельная CLI-проверка с пустым PATH.",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-formats",
+        "script:archive-decode"
+      ],
+      "route": "Основное окно → представление каталога → Выделить архив и нажать Enter",
+      "check": "script:archive-formats + script:archive-decode"
+    }
+  ]
+}

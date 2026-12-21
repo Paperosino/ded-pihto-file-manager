@@ -1,0 +1,60 @@
+{
+  "id": "REQ-ARCV-010",
+  "schema": 2,
+  "sources": "b0d1422f0f4167f44c22aed05c887e37afdaeba8d97f67cb0e5cc9a38583b4aa",
+  "requirement": "e158b6ad5ec91eefd778a6657b447cbb07a6c932e284fbba0d63e40a3eaf5894",
+  "matrix": "401de4291a5dcb95871b84f4faa69111716725414aa24a726e284220376ae150",
+  "spec": "939d2c2d9250a6df3d14670342a20a4e6c178359c1738b3c3b91e3e076c32eab",
+  "status": "PASS",
+  "mode": "development",
+  "base": "ca8dd4641a21e9293cef7b31fa44e589a908d7f1",
+  "binary": "ed43a632bf149c25a6473038f882b7902c74b248cf02cf0fa65b01f0e5e73535",
+  "cli": "f07adc197825d2ee7c56add7beb0604867b9b248d154c0fa05c42755f1941c98",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a2a55981d5ac4e48f79772a3002477e6a1505de1cec9ed10402237e8b6c7f079"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "7feca23e89be9a437812024c737bb99eda56b05ac0e6fcc9dae15587f2c33155",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ff35d8a3b59fe0aaab6dc738d7b6ccb5f3739c5409ddddec92f7563cb0ce3b81",
+      "cacheKey": "ff5278e7f60452ee296db0c4714c96f3c109ab57ec1e58a1ad408698281d2a1b",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cf8cb67158b42353d9abaddaf369150ec8877583ea9497f0e740e69e8aecce39",
+      "cacheKey": "4c0e4a55b53abcad45221c2ee201349773245f0be44afb138f0e13ef796e6692",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d084b4f564d74ca5f2cfabe6567490bd25f3a6a69035b3b42b6bdbeb18196cb6",
+      "cacheKey": "f860fecdf8fc9c442e81f9f5d5db3f56f29c79ea23b2c752e819271512ca60c0",
+      "reused": false
+    },
+    "script:archive-decode": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4596146cead053c106baea0cc0668e735fc0591bd089485027fb78f6d11a0be"
+    },
+    "script:archive-formats": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9ab495b8248487a55bbe0c70a8a364f861ac21e5ce5442b1f5017506a170cd12"
+    }
+  },
+  "frames": {}
+}

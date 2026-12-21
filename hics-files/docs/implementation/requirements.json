@@ -1888,9 +1888,21 @@
       "source": "docs/spec/16-archives.md",
       "line": 307,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_OPERATIONS.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-backend-archive/Cargo.toml",
+        "crates/hics-fm-backend-archive/src/archive_worker.rs",
+        "crates/hics-fm-backend-archive/src/compressed.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-008.json",
+        "script:archive-formats",
+        "script:archive-decode",
+        "script:archive-feature"
+      ]
     },
     {
       "id": "REQ-ARCV-009",
@@ -1906,18 +1918,43 @@
       "source": "docs/spec/16-archives.md",
       "line": 309,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_OPERATIONS.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-backend-archive/Cargo.toml",
+        "crates/hics-fm-backend-archive/src/archive_worker.rs",
+        "crates/hics-fm-backend-archive/src/compressed.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-010.json",
+        "script:archive-formats",
+        "script:archive-decode"
+      ]
     },
     {
       "id": "REQ-ARCV-011",
       "source": "docs/spec/16-archives.md",
       "line": 310,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_OPERATIONS.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-backend-archive/Cargo.toml",
+        "crates/hics-fm-backend-archive/src/archive_worker.rs",
+        "crates/hics-fm-backend-archive/src/compressed.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-app/Cargo.toml",
+        "crates/hics-fm-qt/src/model/listing.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-011.json",
+        "script:archive-formats",
+        "script:archive-feature"
+      ]
     },
     {
       "id": "REQ-ARCV-012",
@@ -2873,9 +2910,20 @@
       "source": "docs/spec/16-archives.md",
       "line": 1252,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_OPERATIONS.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-backend-archive/Cargo.toml",
+        "crates/hics-fm-backend-archive/src/archive_worker.rs",
+        "crates/hics-fm-backend-archive/src/compressed.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-qt/src/model/listing.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-075.json",
+        "script:archive-formats"
+      ]
     },
     {
       "id": "REQ-ARCV-076",
@@ -2941,9 +2989,20 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1099,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_OPERATIONS.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-backend-archive/Cargo.toml",
+        "crates/hics-fm-backend-archive/src/archive_worker.rs",
+        "crates/hics-fm-backend-archive/src/compressed.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-171.json",
+        "script:archive-formats",
+        "script:archive-decode"
+      ]
     },
     {
       "id": "REQ-ARCV-172",
@@ -2967,9 +3026,21 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1101,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_OPERATIONS.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-backend-archive/Cargo.toml",
+        "crates/hics-fm-backend-archive/src/archive_worker.rs",
+        "crates/hics-fm-backend-archive/src/compressed.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-173.json",
+        "script:archive-formats",
+        "script:archive-decode",
+        "script:archive-feature"
+      ]
     },
     {
       "id": "REQ-ASY-001",

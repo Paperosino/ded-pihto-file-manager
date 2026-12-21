@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-173",
+  "spec": "| REQ-ARCV-173 | RAR читается свободным декодером; `unrar` (несвободная лицензия) не является обязательной зависимостью | MUST NOT | §3.12 | `cargo tree` без `unrar` |",
+  "build": "5a8dc552eaa0cc3afff227a94197e85804a3db9b",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Проверить чтение RAR4 и RAR5 и дерево зависимостей",
+      "expected": "Свободный декодер без unrar",
+      "observed": "Обе записи прочитаны с известным содержимым. В cargo tree найден BSD-2-Clause rar-reader, нет unrar и unrar-sys.",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-formats",
+        "script:archive-decode",
+        "script:archive-feature"
+      ],
+      "route": "Основное окно → представление каталога → Проверить чтение RAR4 и RAR5 и дерево зависимостей",
+      "check": "script:archive-formats + script:archive-decode + script:archive-feature"
+    }
+  ]
+}
