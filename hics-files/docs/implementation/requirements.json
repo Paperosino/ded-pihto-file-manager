@@ -19062,9 +19062,17 @@
       "source": "docs/spec/13-interaction.md",
       "line": 503,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FolderTree.qml",
+        "qa/group-views/tree.cpp",
+        "docs/implementation/FOLDER_GROUPS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-044.json",
+        "script:group-views",
+        "gui:TREE"
+      ]
     },
     {
       "id": "REQ-SEL-045",
@@ -28706,9 +28714,18 @@
       "source": "docs/spec/12-views.md",
       "line": 281,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/row/grouping.rs",
+        "qml/Hics/Files/FileView.qml",
+        "docs/implementation/FOLDER_GROUPS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-092.json",
+        "script:group-views",
+        "gui:VIEWS",
+        "rust:hics-fm-qt:row::grouping::tests::calendar_boundaries_and_filtered_counts"
+      ]
     },
     {
       "id": "REQ-VIEW-093",
@@ -28845,16 +28862,19 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1037,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-core/src/view_state.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
         "docs/implementation/FOLDER_SESSION.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VIEW-108.json",
-        "docs/implementation/FOLDER_SESSION.md"
-      ],
-      "remaining": "Восстанавливать фильтр с режимом и регистром, проверить все поля вместе после запуска."
+        "script:folder-state",
+        "gui:FILTER",
+        "gui:HEADER"
+      ]
     },
     {
       "id": "REQ-VIEW-109",

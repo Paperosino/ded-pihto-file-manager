@@ -1,0 +1,126 @@
+{
+  "id": "REQ-VIEW-108",
+  "schema": 2,
+  "sources": "830e861d041c00545b397550efc84e28dc5541479cfdc06571335e577c7ce9d8",
+  "requirement": "da8aadb4ac3020cf2f0e00c3937e489d80ff9f71136fa896ef78b21a2003375b",
+  "matrix": "87b5a5fcb193c1638bc9f447fe085ac76b04ce5b16d8c765663c0ae0afc521a9",
+  "spec": "11c886f08968fc88e0eb3699e58dcff6cbeaa273a3a0e40dbd6ccf6917ba4924",
+  "status": "PASS",
+  "mode": "development",
+  "base": "d92ed00599a7cf715a1efc5ba43dd5e6428bb6e2",
+  "binary": "9568b04e5a675d534bd4515782ae1ae4b24ff7121fbe261fba512103a11821bc",
+  "cli": "ecc2f5d49aaddefa4ac3124571855a86ca0baaac78fb437b1d966712476172bf",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f3b725e06f2ef4ea54b3fb8b34da33da005ea447f0d72714f8df8ad547f4cab6"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "ffd51067413c35b5645954ec151eecafa5d90f1461728cb8b9a5949d6c459a3d",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5213f37fcf1f3ad6f95d8ffac0cfdfeb731d043b27c9df97aaa133d4ae75aa37",
+      "cacheKey": "a4aebce0d6d762b7016eac1c19660f77f92560db942a4f2035edcf25a1a4468c",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "48aa4db08800f481405c8f49972d0d7e8343b5fb34508e1d0d57eaa0d211010f",
+      "cacheKey": "744dca6a8c84a920fffa33255adbc472cef0d8285485553c7cbf114c3e375403",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6f470580caef8305b1ba4a822566947022e69710ae110a05e3c7779de8fb5ac8",
+      "cacheKey": "8e44b570efa93c466a5351a96776ec9fdcb9b25f1db2de015372e7a890d78bfb",
+      "reused": false
+    },
+    "script:folder-state": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b9f073c9337cef4864de21e7e5320b2fac8f88354cc3d6e48add418e67451172"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74f55c29d9ed791205c388ac383387c5abb7320515ada02f1243e18d0e614454",
+      "cacheKey": "0c7c119fa853c088eb93d76b4d3df3ea06bcc7afa471b6054926857dddaa1fae",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "3be3f9818f2d7199f327fd89f50db1759cd0ba85e9225c198fd1ef3fc07e7f24",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "52dd426025026137b05d628bf58f541faa9b61fb5d3d523170a61acd7d7f579c",
+      "cacheKey": "60acbd7f9d68bd534a9943f2fb0c03ddced77aa4e5aa58add7ed97fb9a0441de",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d1a6ba70f6f0e59106057684ea4491480d9f289a2f87e5281b19176803952c65",
+      "cacheKey": "84c3a04d4998a8b57ca13d155126a7de48c978357f20c2b2edd5b6acb076f8c2",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "af6c297518c19163a3121c5c80d4f246357a53c1b5fcb6bed1579fd84881fd30",
+      "cacheKey": "458c6fac91991258a86dba510f0814a898b30e3d62bc9a11aa1482d0416c4afe",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "45a3c1bf9bcd8c4b46564f20e9c80696264de46e1e171961aabd5a94283c0598"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e5c309f7a5058a32709fbe3c44fa21d78d04105a6420e07c2e1d9051c59d45e9"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4cce2e448a241863bbb6500e20e42e134e98ad0b7515a439da0129aad42a752"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "08a93f11c843a09ba277188ab966cd7ceb7ddda31fb65a0e31c23e0658b165da"
+    }
+  },
+  "frames": {
+    "FILTER": {
+      "path": "FILTER/frames/3477186-4.png",
+      "png": "a7122f13fc4ac4ea4bc415d990c4184b3ac9a86dbbe66aa310775461d029ad12",
+      "observation": "В светлой теме поле с рамкой фокуса не выходит за панель. Дополнительный кадр после запуска показывает маску *.txt и один результат из двух."
+    },
+    "HEADER": {
+      "path": "HEADER/frames/3477225-8.png",
+      "png": "5cbb92ac8bcd6f3c473a4e1f4dcf64d51c8791b792cbf69ccc8c15fd638df9e8",
+      "observation": "Размер и дата разделены, стрелки видимы. В паре дополнительных кадров названия png и txt и счётчики 40 и 50 остаются под заголовком колонок."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3477303-6.png",
+      "png": "e966f75e59bce5817d0b3f685badf438d5cd3308a4c3fc0fd3b6ccd9e30056c6",
+      "observation": "В сетке рамка file2.txt охватывает значок и обе строки текста. Подсказка масштаба выше строки состояния."
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-VIEW-092",
+  "spec": "| REQ-VIEW-092 | Заголовки групп MUST быть sticky и показывать количество элементов. | SHOULD |",
+  "build": "d6674703738fcf712c9b43d060e9a423c53e223f",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Закрепленный заголовок и счетчик",
+      "expected": "Заголовок сохраняет положение, число зависит от текущей группы",
+      "observed": "При прокрутке от PNG к TXT 40 сменилось на 50, верх полосы остался на 228, список начинается под ней",
+      "verdict": "PASS",
+      "probes": [
+        "script:group-views",
+        "gui:VIEWS",
+        "rust:hics-fm-qt:row::grouping::tests::calendar_boundaries_and_filtered_counts"
+      ],
+      "route": "Основное окно → представление каталога → Закрепленный заголовок и счетчик",
+      "check": "script:group-views + gui:VIEWS + rust:hics-fm-qt:row::grouping::tests::calendar_boundaries_and_filtered_counts"
+    }
+  ]
+}
