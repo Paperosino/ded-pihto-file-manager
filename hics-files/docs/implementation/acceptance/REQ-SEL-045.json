@@ -1,0 +1,121 @@
+{
+  "id": "REQ-SEL-045",
+  "schema": 2,
+  "sources": "49c469386a14fbc09a32d7c9ee29f2c41df5f5cd592971bbd5e5a125826b7124",
+  "requirement": "a38a340a723547842b2f8eda8d4b1d152a7dbbb8fce4bfe8ed32b3da7526e6dd",
+  "matrix": "49de346bea4b949a7baed42b2f11deaec73da120342f46dad0c884ad8d320ac0",
+  "spec": "1c331b05788e48ad4b62340c46819d38ac4edbad4db2a43e9ab56f4404c1615a",
+  "status": "PASS",
+  "mode": "development",
+  "base": "be9aae590ecb20d1ea3f56c5a92976099c1678a5",
+  "binary": "87c69e241618657f3e7098d5650929a25df34dc4e55708408a0a6bb797e0ac8a",
+  "cli": "ecc2f5d49aaddefa4ac3124571855a86ca0baaac78fb437b1d966712476172bf",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "461b43fbd525b70facffd3586f5287f5c19bfeda1351dd6c98ee39976fd6fd90"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "007a22d8d397be195e3aec70b14e7b926f8d4f5409eaef2c43bda9f50016d8f2",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f5bff87591244e38fbb6e93aed1b4275d344017b92fde6f4d095207671beac34",
+      "cacheKey": "b6c7daa8a3c7951d5e93c352391b55132065d38f56879d343d84c13bca1c3e97",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "71467728560307749570427ee213dfc7f0a0e01b25b205148a3cd22aef1844ad",
+      "cacheKey": "46b9791a5fc2947c82ced104bb50b7bcffa45e8500c01ed1a6a49a11fcb079d4",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "20294998b1e3de9a6fb6d94001f04fa12f88a0ee20bae4789ff998d4958883ae",
+      "cacheKey": "a4fbb8d3d3b3d3c6cd38bf259276aed6d08fc8eb6652093af880c1c9c52c1395",
+      "reused": false
+    },
+    "script:drag-views": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9b336983a6d509963c25111db4d5fe1fef044740ce4d4fc821969897151b08e1"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74f55c29d9ed791205c388ac383387c5abb7320515ada02f1243e18d0e614454",
+      "cacheKey": "63976aee23bb999ba4e3c441453830d8d69069c5dcd983f28af1c2cd233b3d2f",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "689cc37a1a340e997fe0d41732aca7a4a069e15cbe1bec905b5cfe85434fc058",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "d57a3b0a2ce20511a1e4419a27f27add53ab2f874ae1268f6b937b606708644c",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d1a6ba70f6f0e59106057684ea4491480d9f289a2f87e5281b19176803952c65",
+      "cacheKey": "996c6c74f2000d5e48a0c87f36dbe52b792aad5997b8ab362fb3b57430b90220",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "af6c297518c19163a3121c5c80d4f246357a53c1b5fcb6bed1579fd84881fd30",
+      "cacheKey": "15e63b6e050a796257b634b980fb9349679a6d1798e740254f479a9170a6f79a",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a36be0df748a7ff58b052182dcb0cf7f909884a075263c9190a2cf71987d64e1"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7319499ee3807a190f4f6cd518b9699b8713a3a25baacd54053d7a887af90029"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74f8daf3b2bf493f4806958172c102b4731fcdc2f5d66e87f6d7318800c19a1c"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a5eb2188bac3683bce13291ea8c7f41ef1e14c627f5f4a0c692e20421045c7a2"
+    }
+  },
+  "frames": {
+    "COLUMNS": {
+      "path": "COLUMNS/frames/3517216-33.png",
+      "png": "bf985c793e6dd8814b655eb425e26981c20a9da8e652741296f2d0558ef9ba40",
+      "observation": "Финальный кадр показывает возврат к списку с выделенной folder. В отдельном drag-views/columns/band.png рамка и три выделенные строки находятся в правой колонке, слева нет заливки диапазона."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3517635-6.png",
+      "png": "b60264d3665b20b2ccd61a7f750a2eeabf1d65d86ae090d5863ad88df68af4c1",
+      "observation": "В сетке выделен file2.txt, рамка охватывает значок и обе строки, соседний file10.txt остаётся за пределами рамки."
+    }
+  }
+}

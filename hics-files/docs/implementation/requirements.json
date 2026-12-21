@@ -19079,9 +19079,18 @@
       "source": "docs/spec/13-interaction.md",
       "line": 504,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/ColumnsView.qml",
+        "qa/drag-views/probe.cpp",
+        "qa/drag-views/run.sh",
+        "docs/implementation/DRAG_VIEWS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-045.json",
+        "script:drag-views",
+        "gui:COLUMNS"
+      ]
     },
     {
       "id": "REQ-SEL-046",
@@ -19269,9 +19278,20 @@
       "source": "docs/spec/13-interaction.md",
       "line": 632,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/SearchDialog.qml",
+        "qml/Hics/Files/FileView.qml",
+        "crates/hics-fm-qt/cpp/format.cpp",
+        "qa/drag-views/probe.cpp",
+        "qa/drag-views/run.sh",
+        "docs/implementation/DRAG_VIEWS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-059.json",
+        "script:drag-views",
+        "gui:SEARCH"
+      ]
     },
     {
       "id": "REQ-SEL-060",

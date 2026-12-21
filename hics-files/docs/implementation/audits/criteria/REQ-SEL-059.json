@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-059",
+  "spec": "| REQ-SEL-059 | При перетаскивании результата поиска MUST предлагаться URI реального файла. | MUST |",
+  "build": "996d609c5a2a14824173f821d3be0d29bff26ab8",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Перетащить найденный needle #1.txt мышью",
+      "expected": "В text/uri-list один реальный локальный URI с точным кодированием имени",
+      "observed": "На границе QDrag::exec список URL совпал с QUrl::fromLocalFile для контрольного файла, получатель вернул IgnoreAction",
+      "verdict": "PASS",
+      "probes": [
+        "script:drag-views",
+        "gui:SEARCH"
+      ],
+      "route": "Основное окно → представление каталога → Перетащить найденный needle #1.txt мышью",
+      "check": "script:drag-views + gui:SEARCH"
+    }
+  ]
+}
