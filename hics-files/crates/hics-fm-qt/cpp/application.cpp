@@ -5760,6 +5760,9 @@ void SmokeProbe::check() {
             if (++m_groupSortStage == 6) {
                 auto* off = root->findChild<QObject*>("groupBy-0");
                 if (!off || !QMetaObject::invokeMethod(off,"triggered")) finishSmoke(99);
+            } else {
+                // No further sort completion will arrive after the restore.
+                QMetaObject::invokeMethod(this, &SmokeProbe::check, Qt::QueuedConnection);
             }
             return;
         }
