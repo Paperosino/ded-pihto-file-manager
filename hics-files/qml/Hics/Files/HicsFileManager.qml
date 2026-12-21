@@ -232,7 +232,7 @@ ApplicationWindow {
     property bool restoringSplit: false
     /// Any modal anywhere in the window, for the panels' popup suppression.
     property bool pickerOpen: false
-    readonly property bool otherModalOpen: desktop.visible || pickerOpen || commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || appChooser.visible || riskDialog.visible
+    readonly property bool otherModalOpen: keyEditor.visible || desktop.visible || pickerOpen || commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || appChooser.visible || riskDialog.visible
         || recoveryDialog.visible || copyDialog.visible || copyReport.visible || batchRenameDialog.visible || searchDialog.visible || storageDialog.visible
         || permanentDelete.visible || trashPanel.visible || moveDialog.visible
         || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen
@@ -1370,15 +1370,16 @@ ApplicationWindow {
                             if (visible) {
                                 pendingPanel = panel
                                 close()
-                            } else Qt.callLater(() => commandPalette.showFor(window.activeFileView, panel === "help"))
+                            } else Qt.callLater(() => panel === "keyboardEdit" ? keyEditor.open() : commandPalette.showFor(window.activeFileView, panel === "help"))
                         }
                         onClosed: {
                             const panel = pendingPanel
                             pendingPanel = ""
-                            if (panel) Qt.callLater(() => commandPalette.showFor(window.activeFileView, panel === "help"))
+                            if (panel) Qt.callLater(() => panel === "keyboardEdit" ? keyEditor.open() : commandPalette.showFor(window.activeFileView, panel === "help"))
                         }
                         MenuItem { objectName: "commandPaletteAction"; text: qsTr("Command palette…"); onTriggered: selectionMenu.launch("commands") }
                         MenuItem { objectName: "shortcutHelpAction"; text: qsTr("Keyboard shortcuts"); onTriggered: selectionMenu.launch("help") }
+                        MenuItem { objectName: "editShortcutAction"; text: qsTr("Edit shortcuts"); onTriggered: selectionMenu.launch("keyboardEdit") }
                         objectName: "selectionMenu"
                         palette.window: Theme.surfaceContainerHigh
                         palette.windowText: Theme.mOnSurface
@@ -2559,25 +2560,23 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+-"; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("zoomOut") }
     Shortcut { sequence: "Ctrl+0"; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("zoomReset") }
     // REQ-KBD-046: Ctrl+Shift+E is reserved for archive extraction; split uses Ctrl+Alt+E.
-    Shortcut { sequence: "Ctrl+Alt+E"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: registry.dispatch("split") }
+    Shortcut { sequences: window.keysFor("split", ["Ctrl+Alt+E"]); enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: registry.dispatch("split") }
     Shortcut { sequence: "Ctrl+H"; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen && !folder.sorting && !folder.refreshing; onActivated: registry.dispatch("hidden") }
-    Shortcut { sequence: "Ctrl+Shift+L"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.sorting && !folder.refreshing; onActivated: registry.dispatch("sort") }
-    Shortcut { sequence: "Ctrl+1"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("icons") }
-    Shortcut { sequence: "Ctrl+3"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("columns") }
-    Shortcut { sequence: "Ctrl+5"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("gallery") }
-    Shortcut { sequence: "Ctrl+4"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("tree") }
-    Shortcut { sequence: "Ctrl+2"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("list") }
+    Shortcut { sequences: window.keysFor("sort", ["Ctrl+Shift+L"]); enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.sorting && !folder.refreshing; onActivated: registry.dispatch("sort") }
+    Shortcut { sequences: window.keysFor("icons", ["Ctrl+1"]); enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("icons") }
+    Shortcut { sequences: window.keysFor("columns", ["Ctrl+3"]); enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("columns") }
+    Shortcut { sequences: window.keysFor("gallery", ["Ctrl+5"]); enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("gallery") }
+    Shortcut { sequences: window.keysFor("tree", ["Ctrl+4"]); enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("tree") }
+    Shortcut { sequences: window.keysFor("list", ["Ctrl+2"]); enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("list") }
     Shortcut { sequence: "Alt+Return"; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen; onActivated: window.showProperties() }
     Shortcut { sequence: "Alt+Left"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: activeFileView.navigateBack() }
     Shortcut { sequence: "Alt+Right"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: activeFileView.navigateForward() }
     Shortcut { sequence: "Alt+Up"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !widePlaces.navigationItem.activeFocus && !narrowPlacesSidebar.navigationItem.activeFocus; onActivated: activeFileView.navigateUp() }
-    Shortcut { sequence: "Ctrl+L"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: registry.dispatch("address") }
-    Shortcut { sequence: "F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: registry.dispatch("focusNext") }
-    Shortcut { sequence: "Ctrl+Alt+PgDown"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: registry.dispatch("focusNext") }
-    Shortcut { sequence: "Shift+F6"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: registry.dispatch("focusPrevious") }
-    Shortcut { sequence: "Ctrl+Alt+PgUp"; enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: registry.dispatch("focusPrevious") }
-    Shortcut { sequence: "Ctrl+F"; enabled: !window.anyModalOpen && !activeFileView.newFolderEditing; onActivated: registry.dispatch("filter") }
-    Shortcut { sequence: "Ctrl+Shift+F"; enabled: !window.anyModalOpen && !activeFileView.newFolderEditing; onActivated: registry.dispatch("search") }
+    Shortcut { sequences: window.keysFor("address", ["Ctrl+L"]); enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: registry.dispatch("address") }
+    Shortcut { sequences: window.keysFor("focusNext", ["F6", "Ctrl+Alt+PgDown"]); enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: registry.dispatch("focusNext") }
+    Shortcut { sequences: window.keysFor("focusPrevious", ["Shift+F6", "Ctrl+Alt+PgUp"]); enabled: !activeFileView.newFolderEditing && window.focusNavigationAllowed; onActivated: registry.dispatch("focusPrevious") }
+    Shortcut { sequences: window.keysFor("filter", ["Ctrl+F"]); enabled: !window.anyModalOpen && !activeFileView.newFolderEditing; onActivated: registry.dispatch("filter") }
+    Shortcut { sequences: window.keysFor("search", ["Ctrl+Shift+F"]); enabled: !window.anyModalOpen && !activeFileView.newFolderEditing; onActivated: registry.dispatch("search") }
     StorageDialog {
         id: storageDialog
         onNavigate: uri => { if (owner && owner.visible) owner.navigateTo(uri) }
@@ -2605,7 +2604,7 @@ ApplicationWindow {
         }
     }
     Shortcut {
-        sequence: "Ctrl+Shift+S"
+        sequences: window.keysFor("pattern", ["Ctrl+Shift+S"])
         autoRepeat: false
         enabled: !window.anyModalOpen && window.activeFileView.activeFocus && !window.activeFileView.newFolderEditing && !window.activeFileView.typeAheadComposing && !address.inputMethodComposing
         onActivated: registry.dispatch("pattern")
@@ -2837,20 +2836,20 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Z"; autoRepeat: false; enabled: batchRenameModel.canUndo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("undo") }
     Shortcut { sequence: "Ctrl+Shift+Z"; autoRepeat: false; enabled: batchRenameModel.canRedo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("redo") }
     Shortcut { sequence: "Ctrl+Y"; autoRepeat: false; enabled: batchRenameModel.canRedo && !batchRenameModel.busy && !batchUndoBar.blocked && (activeFileView.activeFocus || batchUndoBar.actionFocused) && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("redo") }
-    Shortcut { sequence: "Ctrl+Shift+R"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount > 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("batchRename") }
+    Shortcut { sequences: window.keysFor("batchRename", ["Ctrl+Shift+R"]); autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount > 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("batchRename") }
     Shortcut { sequence: "Ctrl+Shift+V"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && activeFileView.pasteEnabled && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: activeFileView.pasteIntoSelectedFolder() }
     Shortcut { sequence: "Ctrl+Shift+Enter"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("openNewWindow") }
     Shortcut { sequence: "Ctrl+Alt+Enter"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("openOtherPane") }
-    Shortcut { sequences: ["Shift+F4", "Ctrl+Alt+T"]; autoRepeat: false; enabled: activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("showTerminal") }
+    Shortcut { sequences: window.keysFor("view.terminal", ["Shift+F4", "Ctrl+Alt+T"]); autoRepeat: false; enabled: activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("showTerminal") }
     Shortcut { sequence: "Ctrl+Enter"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("openNewTab") }
     // REQ-KBD-046: the action registry advertises these chords; they own the same
     // window scope as the other view commands and are disabled while a modal or editor owns input.
-    Shortcut { sequence: "Ctrl+T"; autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("newTab") }
-    Shortcut { sequence: "Ctrl+W"; autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("closeTab") }
-    Shortcut { sequence: "Ctrl+Tab"; autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("nextTab") }
-    Shortcut { sequence: "Ctrl+Shift+Tab"; autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("previousTab") }
-    Shortcut { sequence: "Ctrl+Shift+O"; autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount > 0 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("openWith") }
-    Shortcut { sequences: ["F2", "Ctrl+Alt+R"]; autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount > 0 && !activeFileView.typeAheadComposing; onActivated: registry.dispatch("rename") }
+    Shortcut { sequences: window.keysFor("newTab", ["Ctrl+T"]); autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("newTab") }
+    Shortcut { sequences: window.keysFor("closeTab", ["Ctrl+W"]); autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("closeTab") }
+    Shortcut { sequences: window.keysFor("nextTab", ["Ctrl+Tab"]); autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("nextTab") }
+    Shortcut { sequences: window.keysFor("previousTab", ["Ctrl+Shift+Tab"]); autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("previousTab") }
+    Shortcut { sequences: window.keysFor("openWith", ["Ctrl+Shift+O"]); autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount > 0 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("openWith") }
+    Shortcut { sequences: window.keysFor("view.rename", ["F2", "Ctrl+Alt+R"]); autoRepeat: false; enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount > 0 && !activeFileView.typeAheadComposing; onActivated: registry.dispatch("rename") }
     // Shared by menu/toolbar, keyboard routes and the palette. Keep callbacks late-bound
     // to the current pane, and re-check availability when a command is dispatched.
     property bool beforeFullScreenMaximized: false
@@ -2864,7 +2863,7 @@ ApplicationWindow {
         }
     }
     Shortcut {
-        sequences: window.fullscreenKeys
+        sequences: window.keysFor("fullscreen", window.fullscreenKeys)
         autoRepeat: false
         enabled: window.focusNavigationAllowed
         onActivated: registry.dispatch("fullscreen")
@@ -2878,10 +2877,12 @@ ApplicationWindow {
         readonly property string busy: folder.busy || folder.creatingDirectory ? unavailable : ""
         readonly property string needsSelection: busy || (activeFileView.selectionCount ? "" : selection)
         function action(code, title, symbol, keys, reason, run) {
-            return { code, title, symbol, keys, reason, run }
+            const binding = window.bindingNames[code] || ""
+            return { code, title, symbol, keys: binding ? window.keysFor(binding, keys) : keys, defaults: keys, binding, reason, run }
         }
         readonly property var actions: [
             action("fullscreen", window.visibility === Window.FullScreen ? qsTr("Exit full screen") : qsTr("Full screen"), "fullscreen", window.fullscreenKeys, "", () => window.toggleFullScreen()),
+            action("keyboardEdit", qsTr("Edit shortcuts"), "edit", [], "", () => Qt.callLater(() => keyEditor.open())),
             action("vim", window.vimMode ? qsTr("Disable Vim mode") : qsTr("Enable Vim mode"), "edit", [], "", () => window.toggleVim()),
             action("help", qsTr("Keyboard shortcuts"), "info", ["F1", "Ctrl+?"], "", () => Qt.callLater(() => commandPalette.showFor(window.activeFileView, true))),
             action("palette", qsTr("Command palette…"), "search", ["Ctrl+Shift+P", "Ctrl+K"], "", () => commandPalette.showFor(window.activeFocusItem)),
@@ -2908,8 +2909,8 @@ ApplicationWindow {
             action("columns", qsTr("Columns"), "view_column", ["Ctrl+3"], "", () => activeFileView.setMode("columns")),
             action("tree", qsTr("Tree"), "account_tree", ["Ctrl+4"], "", () => activeFileView.setMode("tree")),
             action("gallery", qsTr("Gallery"), "gallery_thumbnail", ["Ctrl+5"], "", () => activeFileView.setMode("gallery")),
-            action("newFolder", qsTr("Create folder"), "create_new_folder", window.keysFor("view.new_folder", ["Ctrl+Shift+N", "F7"]), busy, () => activeFileView.beginNewFolder()),
-            action("newFile", qsTr("Create file"), "note_add", window.keysFor("view.new_file", ["Ctrl+Shift+M"]), busy, () => activeFileView.beginNewFile()),
+            action("newFolder", qsTr("Create folder"), "create_new_folder", ["Ctrl+Shift+N", "F7"], busy, () => activeFileView.beginNewFolder()),
+            action("newFile", qsTr("Create file"), "note_add", ["Ctrl+Shift+M"], busy, () => activeFileView.beginNewFile()),
             action("open", qsTr("Open"), "open_in_new", ["Enter"], needsSelection, () => activeFileView.activate(activeFileView.currentIndex)),
             action("quickView", qsTr("Quick view"), "visibility", ["Space"], needsSelection, () => activeFileView.quickViewRequested(activeFileView.currentIndex)),
             action("openWith", qsTr("Open with…"), "open_in_new", ["Ctrl+Shift+O"], needsSelection, () => activeFileView.contextOpenRequested(activeFileView.currentIndex, true)),
@@ -3011,26 +3012,38 @@ ApplicationWindow {
         }
     }
     Shortcut {
-        sequences: ["F1", "Ctrl+?"]
+        sequences: window.keysFor("help", ["F1", "Ctrl+?"])
         autoRepeat: false
         enabled: !window.anyModalOpen && !activeFileView.contextMenuShowing && !activeFileView.typeAheadComposing
         onActivated: registry.dispatch("help")
     }
     Shortcut {
-        sequences: ["Ctrl+Shift+P", "Ctrl+K"]
+        sequences: window.keysFor("palette.open", ["Ctrl+Shift+P", "Ctrl+K"])
         autoRepeat: false
         enabled: !window.anyModalOpen && !activeFileView.contextMenuShowing
             && !address.inputMethodComposing && !activeFileView.typeAheadComposing
         onActivated: registry.dispatch("palette")
     }
+    readonly property var bindingNames: {"fullscreen": "fullscreen", "help": "help", "palette": "palette.open", "address": "address", "addBookmark": "addBookmark", "split": "split", "filter": "filter", "search": "search", "refresh": "refresh", "places": "places", "sort": "sort", "icons": "icons", "list": "list", "columns": "columns", "tree": "tree", "gallery": "gallery", "openWith": "openWith", "showTerminal": "view.terminal", "batchRename": "batchRename", "rename": "view.rename", "newTab": "newTab", "closeTab": "closeTab", "nextTab": "nextTab", "previousTab": "previousTab", "pattern": "pattern", "focusNext": "focusNext", "focusPrevious": "focusPrevious", "newFile": "view.new_file", "newFolder": "view.new_folder"}
+    KeyEditor {
+        id: keyEditor
+        entries: registry.actions
+        current: window.configuredKeys
+    }
+    Connections {
+        target: hicsPreferences
+        function onReadyChanged() {
+            if (hicsPreferences.ready) Qt.callLater(() => Format.checkDesktopKeys(keyEditor.sheetRows()))
+        }
+    }
     readonly property var configuredKeys: JSON.parse(hicsPreferences.bindingsJson)
     function keysFor(action, defaults) {
         const keys = configuredKeys[action]
-        return keys === undefined ? defaults : Format.portableKeys(keys, defaults)
+        return keys === undefined ? keyEditor.schemeKeys(configuredKeys._scheme, action, defaults) : Format.portableKeys(keys, defaults)
     }
     Shortcut { sequences: window.keysFor("view.new_file", ["Ctrl+Shift+M"]); autoRepeat: false; enabled: activeFileView.paneActive && activeFileView.activeFocus && !activeFileView.newFolderEditing && !activeFileView.contextMenuShowing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("newFile") }
     Shortcut { sequences: window.keysFor("view.new_folder", ["Ctrl+Shift+N", "F7"]); autoRepeat: false; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("newFolder") }
-    Shortcut { sequences: window.placesKeys; autoRepeat: false; enabled: window.focusNavigationAllowed; onActivated: registry.dispatch("places") }
-    Shortcut { sequence: "Ctrl+D"; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && placesModel.ready && !placesModel.busy; onActivated: registry.dispatch("addBookmark") }
-    Shortcut { sequences: window.refreshKeys; autoRepeat: false; enabled: window.focusNavigationAllowed; onActivated: registry.dispatch("refresh") }
+    Shortcut { sequences: window.keysFor("places", window.placesKeys); autoRepeat: false; enabled: window.focusNavigationAllowed; onActivated: registry.dispatch("places") }
+    Shortcut { sequences: window.keysFor("addBookmark", ["Ctrl+D"]); enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && placesModel.ready && !placesModel.busy; onActivated: registry.dispatch("addBookmark") }
+    Shortcut { sequences: window.keysFor("refresh", window.refreshKeys); autoRepeat: false; enabled: window.focusNavigationAllowed; onActivated: registry.dispatch("refresh") }
 }

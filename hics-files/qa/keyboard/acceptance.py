@@ -1903,10 +1903,15 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
             "view", "secondaryLoader", "widePlaces.navigationItem", "address",
             "filterBar", "item.visible", "item.enabled", "reverse ? -1 : 1",
         ))
-    f6_guard = bool(
-        re.search(r'Shortcut\s*\{\s*sequence:\s*"F6"', core)
-        and re.search(r'sequence:\s*"Shift\+F6"', core)
-        and "focusNavigationAllowed" in core
+    # Verify both the live binding's default and its actual command.
+    f6_guard = all(
+        any(f'window.keysFor("{action}", ["{key}", "{alternative}"])' in line
+            and "focusNavigationAllowed" in line and f'registry.dispatch("{action}")' in line
+            for line in core.splitlines() if "Shortcut {" in line)
+        for action,key,alternative in [
+            ("focusNext", "F6", "Ctrl+Alt+PgDown"),
+            ("focusPrevious", "Shift+F6", "Ctrl+Alt+PgUp"),
+        ]
     )
     theme_text = sources.get("Theme.qml", "")
     row_heights_match = re.search(
@@ -2106,9 +2111,13 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     # --- REQ-A11Y-015: disabled items excluded from focus --------------------
     literal_disabled_focusable = []
     for name, text in sources.items():
-        for match, _oi, _ci, block in iter_typed_blocks(text, INTERACTIVE_TYPES):
-            if re.search(r"\bfocusPolicy\s*:\s*Qt\.(?:StrongFocus|TabFocus|WheelFocus)", block) \
-                    and re.search(r"(?<![\w.])enabled\s*:\s*false\b", block):
+        for match, _oi, _ci, block in iter_typed_blocks(text, INTERACTIVE_TYPES + ("TextEdit",)):
+            # A disabled text preview nested in a focusable row is a separate control.
+            own = block
+            for _, _, _, child in iter_typed_blocks(block[block.index("{")+1:], INTERACTIVE_TYPES + ("TextEdit",)):
+                own = own.replace(child, "")
+            if re.search(r"\bfocusPolicy\s*:\s*Qt\.(?:StrongFocus|TabFocus|WheelFocus)", own) \
+                    and re.search(r"(?<![\w.])enabled\s*:\s*false\b", own):
                 literal_disabled_focusable.append(f"{name}:{line_of(text, match.start())}")
     report.check(
         "REQ-A11Y-015", "qt-disabled-controls-excluded",

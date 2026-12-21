@@ -102,10 +102,22 @@ mod qobject {
         #[qinvokable]
         #[cxx_name = "requestThemeMode"]
         fn request_theme_mode(self: Pin<&mut PreferencesModel>, enabled: i32);
+        #[qinvokable]
+        #[cxx_name = "keyboardRequest"]
+        fn keyboard_request(self: Pin<&mut PreferencesModel>, operation: QString, data: QString);
+        #[qsignal]
+        #[cxx_name = "keyboardFinished"]
+        fn keyboard_finished(
+            self: Pin<&mut PreferencesModel>,
+            operation: QString,
+            ok: bool,
+            result: QString,
+        );
     }
     impl cxx_qt::Threading for PreferencesModel {}
 }
 
+mod keyboard;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use std::{
@@ -765,30 +777,7 @@ fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
         }
         error
     })?;
-    let mut map = serde_json::Map::new();
-    if let Some(kbd) = document.get("kbd") {
-        for action in ["view.new_file", "view.new_folder"] {
-            let disabled =
-                kbd.get("disabled").and_then(|t| t.get(action)).and_then(toml_edit::Item::as_bool);
-            if disabled == Some(true) {
-                map.insert(action.to_string(), serde_json::json!([]));
-            } else if let Some(entry) = kbd.get("bindings").and_then(|t| t.get(action)) {
-                let invalid =
-                    || Failure::new("invalid", "expected a list of PortableText shortcuts");
-                let keys = entry.as_array().filter(|a| a.len() <= 16).ok_or_else(invalid)?;
-                let mut values = Vec::new();
-                for key in keys {
-                    values.push(
-                        key.as_str()
-                            .filter(|s| !s.is_empty() && s.len() <= 128)
-                            .ok_or_else(invalid)?,
-                    );
-                }
-                map.insert(action.to_string(), serde_json::json!(values));
-            }
-        }
-    }
-    Ok((policies(&document), Some(serde_json::Value::Object(map).to_string())))
+    Ok((policies(&document), Some(keyboard::bindings(&document)?)))
 }
 
 fn policies(document: &DocumentMut) -> Policies {

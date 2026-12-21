@@ -66,7 +66,7 @@ Dialog {
         for (let index = 0; index < actions.length; ++index) {
             const item = actions[index]
             let rankValue = rank(keyModel.commandKey(item.title), term)
-            if (term && (item.code.includes(term) || item.keys.some(k => keyModel.commandKey(k).includes(term))))
+            if (term && (keyModel.commandKey(item.code).includes(term) || item.keys.some(k => keyModel.commandKey(k).includes(term))))
                 rankValue = Math.max(200, rankValue)
             if (rankValue < 0) continue
             const used = helpMode ? -1 : recent.indexOf(item.code)

@@ -66,6 +66,9 @@ public:
     Q_INVOKABLE QString exactBytesText(const QString& decimal) const;
 
     /// Integer or decimal number in the current locale.
+    Q_INVOKABLE void checkDesktopKeys(const QVariantList& rows);
+    Q_INVOKABLE QString shortcutSheet(const QVariantList& rows) const;
+    Q_INVOKABLE QString chord(int key, int modifiers) const;
     Q_INVOKABLE QStringList portableKeys(const QStringList& keys, const QStringList& fallback) const;
     Q_INVOKABLE QString displayName(const QString& value) const;
     Q_INVOKABLE QString displayPath(const QString& value) const;

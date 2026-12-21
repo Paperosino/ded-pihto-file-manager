@@ -2031,6 +2031,10 @@
             <source>-- VIM -- · Esc to exit</source>
             <translation>-- VIM -- · Esc to exit</translation>
         </message>
+        <message>
+            <source>Edit shortcuts</source>
+            <translation>Edit shortcuts</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -6373,6 +6377,86 @@ Details: %2</translation>
         <message>
             <source>Cannot copy this file list here. Use local files and a different folder.</source>
             <translation>Cannot copy this file list here. Use local files and a different folder.</translation>
+        </message>
+    </context>
+    <context>
+        <name>KeyEditor</name>
+        <message>
+            <source>Invalid shortcut profile</source>
+            <translation>Invalid shortcut profile</translation>
+        </message>
+        <message>
+            <source>Reserved shortcut</source>
+            <translation>Reserved shortcut</translation>
+        </message>
+        <message>
+            <source>Already assigned · %1 · %2</source>
+            <extracomment>%1 is the command, %2 the shortcut.</extracomment>
+            <translation>Already assigned · %1 · %2</translation>
+        </message>
+        <message>
+            <source>Use a modifier or a function key</source>
+            <translation>Use a modifier or a function key</translation>
+        </message>
+        <message>
+            <source>Could not read or save shortcuts</source>
+            <translation>Could not read or save shortcuts</translation>
+        </message>
+        <message>
+            <source>Saved</source>
+            <translation>Saved</translation>
+        </message>
+        <message>
+            <source>Edit shortcuts</source>
+            <translation>Edit shortcuts</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>Default</translation>
+        </message>
+        <message>
+            <source>Press a shortcut or Escape to cancel</source>
+            <translation>Press a shortcut or Escape to cancel</translation>
+        </message>
+        <message>
+            <source>Select a command to change its shortcut</source>
+            <translation>Select a command to change its shortcut</translation>
+        </message>
+        <message>
+            <source>Reassign</source>
+            <translation>Reassign</translation>
+        </message>
+        <message>
+            <source>Apply imported shortcuts</source>
+            <translation>Apply imported shortcuts</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Reset selected</source>
+            <translation>Reset selected</translation>
+        </message>
+        <message>
+            <source>Reset all</source>
+            <translation>Reset all</translation>
+        </message>
+        <message>
+            <source>Export</source>
+            <translation>Export</translation>
+        </message>
+        <message>
+            <source>Import</source>
+            <translation>Import</translation>
+        </message>
+        <message>
+            <source>PDF</source>
+            <translation>PDF</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
         </message>
     </context>
 </TS>

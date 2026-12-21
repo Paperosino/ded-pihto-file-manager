@@ -499,3 +499,114 @@ bool FormatHelper::eventFilter(QObject*, QEvent* event)
     }
     return false;
 }
+
+#include <QBuffer>
+#include <QPdfWriter>
+#include <QProcess>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+
+QString FormatHelper::chord(int key, int modifiers) const {
+    if (key == Qt::Key_unknown || key == Qt::Key_Shift || key == Qt::Key_Control ||
+        key == Qt::Key_Alt || key == Qt::Key_Meta || key == Qt::Key_AltGr) return {};
+    return QKeySequence(QKeyCombination(Qt::KeyboardModifiers(modifiers), Qt::Key(key)))
+        .toString(QKeySequence::PortableText);
+}
+
+// Snapshot just the key names. Commands returned by the compositor stay private.
+void FormatHelper::checkDesktopKeys(const QVariantList& rows) {
+    if (qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE") || (qEnvironmentVariableIsSet("HICS_FM_SMOKE_OUTPUT") && !qEnvironmentVariableIsSet("HICS_FM_TEST_BIND_SOCKET"))) return;
+    auto* query = new QProcess(this);
+    query->setStandardErrorFile(QProcess::nullDevice());
+    connect(query, &QProcess::errorOccurred, query, [query](QProcess::ProcessError error){
+        if (error == QProcess::FailedToStart) query->deleteLater();
+    });
+    connect(query, &QProcess::readyReadStandardOutput, query, [query]{
+        if (query->bytesAvailable() > 4194304) query->kill();
+    });
+    connect(query, &QProcess::finished, query, [query,rows](int code,QProcess::ExitStatus status){
+        query->deleteLater();
+        if (code || status != QProcess::NormalExit || query->bytesAvailable() > 4194304) return;
+        const auto bindings = QJsonDocument::fromJson(query->readAllStandardOutput()).array();
+        for (const auto& value : bindings) {
+            const auto binding = value.toObject();
+            if (!binding["submap"].toString().isEmpty()) continue;
+            const auto mask = binding["modmask"].toInt();
+            QString key;
+            if (mask & 64) key += "Meta+";
+            if (mask & 4) key += "Ctrl+";
+            if (mask & 8) key += "Alt+";
+            if (mask & 1) key += "Shift+";
+            key += binding["key"].toString();
+            const auto combo = QKeySequence::fromString(key);
+            if (combo.isEmpty() || combo[0].key()==Qt::Key_unknown) continue;
+            for (const auto& row : rows) {
+                const auto map = row.toMap();
+                for (const auto& seq : map["keys"].toStringList())
+                    if (combo == QKeySequence::fromString(seq))
+                        qInfo() << "Desktop shortcut conflict" << map["code"].toString() << seq;
+            }
+        }
+    });
+    QTimer::singleShot(1500,query,[query]{ if (query->state()!=QProcess::NotRunning) query->kill(); });
+    query->start("/usr/bin/hyprctl",{"-j","binds"});
+}
+
+// Render into memory. Only the preferences worker publishes the finished PDF.
+QString FormatHelper::shortcutSheet(const QVariantList& rows) const {
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    if (!buffer.open(QIODevice::WriteOnly)) return {};
+    {
+        QPdfWriter pdf(&buffer);
+        pdf.setPageSize(QPageSize(QPageSize::A4));
+        pdf.setResolution(144);
+        QPainter painter(&pdf);
+        if (!painter.isActive()) return {};
+        const int half = pdf.width()/2;
+        for (int pixels=20; pixels>=12; --pixels) {
+            auto font = painter.font();
+            font.setPixelSize(pixels);
+            painter.setFont(font);
+            const QFontMetrics metrics(font, &pdf);
+            QList<QPair<QRect,QString>> lines;
+            int column=0, y=0;
+            for (const auto &row : rows) {
+                const auto map = row.toMap();
+                const auto keys=map["keys"].toStringList();
+                if (keys.isEmpty()) continue;
+                const auto title=map["title"].toString();
+                QStringList group{title};
+                QString line;
+                for (const auto& key : keys) {
+                    const auto candidate=line.isEmpty()?key:line+"   "+key;
+                    if (!line.isEmpty() && metrics.horizontalAdvance(candidate)>half-32) {
+                        group.append(line);
+                        line=key;
+                    } else line=candidate;
+                }
+                group.append(line);
+                const int step=metrics.height()+3;
+                const int height=step*int(group.size())+8;
+                if (y+height>pdf.height()){++column;y=0;}
+                for (const auto& text:group) {
+                    if (metrics.horizontalAdvance(text)>half-24) {column=2;break;}
+                    lines.append({QRect(column*half+6,y,half-12,step),text});
+                    y+=step;
+                }
+                y+=8;
+                if (column>1) break;
+            }
+            if (column>1 || lines.isEmpty()) {
+                if (pixels==12) return {};
+                continue;
+            }
+            for (const auto& line : lines)
+                painter.drawText(line.first, Qt::AlignLeft|Qt::AlignVCenter|Qt::TextSingleLine,line.second);
+            break;
+        }
+        if (!painter.end()) return {};
+    }
+    return QString::fromLatin1(bytes.toHex());
+}

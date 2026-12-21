@@ -1,4 +1,4 @@
-if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PALETTE")) {
+if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PALETTE") || qEnvironmentVariableIsSet("HICS_FM_SMOKE_KEYBOARD")) {
     static int step = 0;
     static QElapsedTimer timer;
     if (!timer.isValid()) timer.start();
@@ -14,7 +14,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PALETTE")) {
         finishSmoke(480);
     };
     if (!palette || !input || !view || !address || !list) { fail("missing object");return; }
-    if (timer.elapsed()>9000) { fail("timeout");return; }
+    if (timer.elapsed()>(qEnvironmentVariableIsSet("HICS_FM_SMOKE_KEYBOARD") ? 17000 : 9000)) { fail("timeout");return; }
     if (step==99) return;
     QTimer::singleShot(40,this,&SmokeProbe::check);
     if (model->property("busy").toBool() || (step < 20 && model->property("count").toInt()!=3)) return;
@@ -37,6 +37,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PALETTE")) {
     const bool ru=qEnvironmentVariable("HICS_FM_UI_LANGUAGE")=="ru";
     const auto selected=palette->property("selectedCode").toString();
     const auto query=[&](const QString& text){ key(Qt::Key_A, Qt::ControlModifier);key(Qt::Key_unknown,Qt::NoModifier,text); };
+    #include "smoke_key_editor.inc"
     static int initialZoom = -1;
     static int focusTabs = 0, arrowPhase = 0;
     switch(step) {

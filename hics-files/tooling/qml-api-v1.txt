@@ -31,6 +31,7 @@ Hics.Files 1.0 HeaderCell qml
 Hics.Files 1.0 HicsBlob qml
 Hics.Files 1.0 HicsMenu qml
 Hics.Files 1.0 HicsMenuItem qml
+Hics.Files 1.0 KeyEditor qml
 Hics.Files 1.0 ListHeader qml
 Hics.Files 1.0 LoadingSkeleton qml
 Hics.Files 1.0 MaterialIcon qml

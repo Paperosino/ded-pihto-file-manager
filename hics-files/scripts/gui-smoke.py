@@ -1020,7 +1020,10 @@ argv=[{literal="60"}]
             command = ["bwrap", "--die-with-parent", "--bind", "/", "/", "--dev-bind", "/dev", "/dev",
                        "--proc", "/proc", "--ro-bind", str(cache_root), str(cache_root),
                        "--", *command]
-        if environment.get("HICS_FM_TEST_MANAGER") == "1":
+        if environment.get("HICS_FM_SMOKE_KEYBOARD") == "1":
+            import keyboard_fixture
+            result = keyboard_fixture.run(command, environment, private, output)
+        elif environment.get("HICS_FM_TEST_MANAGER") == "1":
             import manager_fixture
             result = manager_fixture.run(command, environment, home, output)
         else:

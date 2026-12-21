@@ -2055,6 +2055,10 @@
             <source>-- VIM -- · Esc to exit</source>
             <translation>Ĥíĉš Fíĺéš: -- ṼÍM -- · Éšĉ ţó éẋíţ········</translation>
         </message>
+        <message>
+            <source>Edit shortcuts</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ šĥóŕţĉúţš····</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -6418,6 +6422,86 @@ Details: %2</source>
         <message>
             <source>Cannot copy this file list here. Use local files and a different folder.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ĉóṕý ţĥíš ƒíĺé ĺíšţ ĥéŕé. Úšé ĺóĉáĺ ƒíĺéš áńđ á đíƒƒéŕéńţ ƒóĺđéŕ.·························</translation>
+        </message>
+    </context>
+    <context>
+        <name>KeyEditor</name>
+        <message>
+            <source>Invalid shortcut profile</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ šĥóŕţĉúţ ṕŕóƒíĺé········</translation>
+        </message>
+        <message>
+            <source>Reserved shortcut</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšéŕṽéđ šĥóŕţĉúţ·····</translation>
+        </message>
+        <message>
+            <source>Already assigned · %1 · %2</source>
+            <extracomment>%1 is the command, %2 the shortcut.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Áĺŕéáđý áššíĝńéđ · %1 · %2·········</translation>
+        </message>
+        <message>
+            <source>Use a modifier or a function key</source>
+            <translation>Ĥíĉš Fíĺéš: Úšé á móđíƒíéŕ óŕ á ƒúńĉţíóń ķéý···········</translation>
+        </message>
+        <message>
+            <source>Could not read or save shortcuts</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ŕéáđ óŕ šáṽé šĥóŕţĉúţš···········</translation>
+        </message>
+        <message>
+            <source>Saved</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽéđ·</translation>
+        </message>
+        <message>
+            <source>Edit shortcuts</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ šĥóŕţĉúţš····</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>Ĥíĉš Fíĺéš: Đéƒáúĺţ··</translation>
+        </message>
+        <message>
+            <source>Press a shortcut or Escape to cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéšš á šĥóŕţĉúţ óŕ Éšĉáṕé ţó ĉáńĉéĺ············</translation>
+        </message>
+        <message>
+            <source>Select a command to change its shortcut</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ á ĉómmáńđ ţó ĉĥáńĝé íţš šĥóŕţĉúţ·············</translation>
+        </message>
+        <message>
+            <source>Reassign</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáššíĝń··</translation>
+        </message>
+        <message>
+            <source>Apply imported shortcuts</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý ímṕóŕţéđ šĥóŕţĉúţš········</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Reset selected</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšéţ šéĺéĉţéđ····</translation>
+        </message>
+        <message>
+            <source>Reset all</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšéţ áĺĺ···</translation>
+        </message>
+        <message>
+            <source>Export</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋṕóŕţ··</translation>
+        </message>
+        <message>
+            <source>Import</source>
+            <translation>Ĥíĉš Fíĺéš: Ímṕóŕţ··</translation>
+        </message>
+        <message>
+            <source>PDF</source>
+            <translation>Ĥíĉš Fíĺéš: ṔĐƑ·</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
         </message>
     </context>
 </TS>

@@ -2055,6 +2055,10 @@
             <source>-- VIM -- · Esc to exit</source>
             <translation>-- VIM -- · Esc для выхода</translation>
         </message>
+        <message>
+            <source>Edit shortcuts</source>
+            <translation>Изменить сочетания клавиш</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -6418,6 +6422,86 @@ Details: %2</source>
         <message>
             <source>Cannot copy this file list here. Use local files and a different folder.</source>
             <translation>Не удалось скопировать файлы сюда. Выберите локальные файлы и другую папку.</translation>
+        </message>
+    </context>
+    <context>
+        <name>KeyEditor</name>
+        <message>
+            <source>Invalid shortcut profile</source>
+            <translation>Неверный профиль сочетаний</translation>
+        </message>
+        <message>
+            <source>Reserved shortcut</source>
+            <translation>Сочетание зарезервировано</translation>
+        </message>
+        <message>
+            <source>Already assigned · %1 · %2</source>
+            <extracomment>%1 is the command, %2 the shortcut.</extracomment>
+            <translation>Уже назначено · %1 · %2</translation>
+        </message>
+        <message>
+            <source>Use a modifier or a function key</source>
+            <translation>Добавьте модификатор или нажмите функциональную клавишу</translation>
+        </message>
+        <message>
+            <source>Could not read or save shortcuts</source>
+            <translation>Не удалось прочитать или сохранить сочетания</translation>
+        </message>
+        <message>
+            <source>Saved</source>
+            <translation>Сохранено</translation>
+        </message>
+        <message>
+            <source>Edit shortcuts</source>
+            <translation>Изменить сочетания клавиш</translation>
+        </message>
+        <message>
+            <source>Default</source>
+            <translation>По умолчанию</translation>
+        </message>
+        <message>
+            <source>Press a shortcut or Escape to cancel</source>
+            <translation>Нажмите сочетание или Escape для отмены</translation>
+        </message>
+        <message>
+            <source>Select a command to change its shortcut</source>
+            <translation>Выберите команду для изменения сочетания</translation>
+        </message>
+        <message>
+            <source>Reassign</source>
+            <translation>Переназначить</translation>
+        </message>
+        <message>
+            <source>Apply imported shortcuts</source>
+            <translation>Применить импортированные сочетания</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Reset selected</source>
+            <translation>Сбросить выбранное</translation>
+        </message>
+        <message>
+            <source>Reset all</source>
+            <translation>Сбросить всё</translation>
+        </message>
+        <message>
+            <source>Export</source>
+            <translation>Экспорт</translation>
+        </message>
+        <message>
+            <source>Import</source>
+            <translation>Импорт</translation>
+        </message>
+        <message>
+            <source>PDF</source>
+            <translation>PDF</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
         </message>
     </context>
 </TS>

@@ -1,0 +1,223 @@
+//! The preferences writer lock also serializes profile changes and snapshots.
+use super::*;
+use std::collections::BTreeMap;
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Profile {
+    version: u8,
+    scheme: String,
+    bindings: BTreeMap<String, Vec<String>>,
+}
+
+fn invalid() -> Failure {
+    Failure::new("invalid", "invalid keyboard profile")
+}
+fn validate(p: &Profile) -> Result<(), Failure> {
+    if p.version != 1
+        || !matches!(p.scheme.as_str(), "default" | "dolphin" | "nautilus" | "mc" | "vim")
+        || p.bindings.len() > 512
+    {
+        return Err(invalid());
+    }
+    let mut keys = std::collections::HashSet::new();
+    for (name, list) in &p.bindings {
+        if name.is_empty()
+            || name.len() > 128
+            || name.starts_with('_')
+            || name == "constructor"
+            || list.len() > 16
+        {
+            return Err(invalid());
+        }
+        for key in list {
+            if key.is_empty()
+                || key.len() > 128
+                || key.chars().any(char::is_control)
+                || !keys.insert(key)
+            {
+                return Err(invalid());
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn bindings(document: &DocumentMut) -> Result<String, Failure> {
+    let mut map = serde_json::Map::new();
+    if let Some(kbd) = document.get("kbd") {
+        if let Some(s) = kbd.get("scheme").and_then(toml_edit::Item::as_str) {
+            map.insert("_scheme".into(), s.into());
+        }
+        for table in ["bindings", "disabled"] {
+            if let Some(entries) = kbd.get(table).and_then(toml_edit::Item::as_table_like) {
+                for (id, item) in entries.iter() {
+                    if id.starts_with('_') || id == "constructor" {
+                        continue;
+                    }
+                    if table == "disabled" {
+                        if item.as_bool() == Some(true) {
+                            map.insert(id.into(), serde_json::json!([]));
+                        }
+                        continue;
+                    }
+                    let list = item.as_array().filter(|a| a.len() <= 16).ok_or_else(invalid)?;
+                    let mut keys = Vec::new();
+                    for key in list {
+                        keys.push(
+                            key.as_str()
+                                .filter(|s| !s.is_empty() && s.len() <= 128)
+                                .ok_or_else(invalid)?,
+                        );
+                    }
+                    map.insert(id.into(), serde_json::json!(keys));
+                }
+            }
+        }
+    }
+    Ok(serde_json::Value::Object(map).to_string())
+}
+
+fn transact(path: &Path, op: &str, data: &str) -> Result<String, Failure> {
+    let _guard = CONFIG_WRITES.lock().map_err(|_| invalid())?;
+    let dir = path.parent().ok_or_else(invalid)?;
+    let io = |e| Failure::new("write", e);
+    fs::create_dir_all(dir).map_err(io)?;
+    let export = dir.join("shortcuts.json");
+    if op == "print" {
+        if !data.starts_with("25504446")
+            || data.len() > 4194304
+            || data.len() % 2 != 0
+            || !data.is_ascii()
+        {
+            return Err(invalid());
+        }
+        let pdf = (0..data.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&data[i..i + 2], 16).map_err(|_| invalid()))
+            .collect::<Result<Vec<_>, _>>()?;
+        let target = dir.join("shortcuts.pdf");
+        write_atomic(&target, &pdf).map_err(io)?;
+        return Ok(target.display().to_string());
+    }
+    let input =
+        if op == "import" { read(&export)?.ok_or_else(invalid)? } else { data.as_bytes().to_vec() };
+    let profile: Profile = serde_json::from_slice(&input).map_err(|_| invalid())?;
+    validate(&profile)?;
+    let json = serde_json::to_string_pretty(&profile).map_err(|_| invalid())?;
+    match op {
+        "import" => return Ok(json),
+        "export" => {
+            write_atomic(&export, json.as_bytes()).map_err(io)?;
+            return Ok(export.display().to_string());
+        },
+        "apply" => {},
+        _ => return Err(invalid()),
+    }
+    let mut doc = match read(path)? {
+        Some(bytes) => decode(&bytes)?,
+        None => DocumentMut::new(),
+    };
+    doc["version"] = value(1);
+    if doc.get("kbd").is_some_and(|k| k.as_table_like().is_none()) {
+        return Err(invalid());
+    }
+    // Indexing an absent section creates an inline value. Nested Item::Table
+    // children of that value would silently disappear during serialization.
+    let section = doc
+        .remove("kbd")
+        .map_or_else(toml_edit::Table::new, |item| item.into_table().unwrap_or_default());
+    doc["kbd"] = toml_edit::Item::Table(section);
+    doc["kbd"]["scheme"] = value(&profile.scheme);
+    let expected = profile.bindings.clone();
+    let mut assignments = toml_edit::Table::new();
+    let mut disabled = toml_edit::Table::new();
+    for (id, keys) in profile.bindings {
+        if keys.is_empty() {
+            disabled.insert(&id, value(true));
+        } else {
+            let array: toml_edit::Array = keys.into_iter().collect();
+            assignments.insert(&id, value(array));
+        }
+    }
+    doc["kbd"]["bindings"] = toml_edit::Item::Table(assignments);
+    doc["kbd"]["disabled"] = toml_edit::Item::Table(disabled);
+    let bytes = doc.to_string();
+    if bytes.len() as u64 > MAX_CONFIG_BYTES {
+        return Err(invalid());
+    }
+    let result = bindings(&decode(bytes.as_bytes())?)?;
+    let mut decoded: BTreeMap<String, serde_json::Value> =
+        serde_json::from_str(&result).map_err(|_| invalid())?;
+    if decoded.remove("_scheme") != Some(profile.scheme.into())
+        || serde_json::to_value(decoded).map_err(|_| invalid())? != serde_json::json!(expected)
+    {
+        return Err(invalid());
+    }
+    write_atomic(path, bytes.as_bytes()).map_err(io)?;
+    Ok(result)
+}
+impl qobject::PreferencesModel {
+    pub(super) fn keyboard_request(mut self: Pin<&mut Self>, operation: QString, data: QString) {
+        if *self.busy() || !*self.ready() {
+            return;
+        }
+        let Some(runtime) = crate::runtime_handle() else { return };
+        let qt = self.qt_thread();
+        let op = operation.to_string();
+        let payload = data.to_string();
+        self.as_mut().rust_mut().busy = true;
+        self.as_mut().busy_changed();
+        runtime.spawn(async move {
+            let result = tokio::task::spawn_blocking(move || {
+                transact(&config_path().ok_or_else(invalid)?, &op, &payload)
+            })
+            .await
+            .unwrap_or_else(|_| Err(invalid()));
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                let ok = result.is_ok();
+                let text = QString::from(&result.unwrap_or_else(|e| e.details));
+                if ok && operation.to_string() == "apply" {
+                    model.as_mut().rust_mut().bindings_json = text.clone();
+                    model.as_mut().bindings_json_changed();
+                }
+                model.as_mut().rust_mut().busy = false;
+                model.as_mut().busy_changed();
+                model.keyboard_finished(operation, ok, text);
+            });
+        });
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn profile_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let file = dir.path().join("config.toml");
+        fs::write(&file, "version=1\n[view]\nfuture=true\n")?;
+        let data =
+            r#"{"version":1,"scheme":"mc","bindings":{"view.new_file":["Ctrl+9"],"refresh":[]}}"#;
+        for op in ["apply", "export", "import"] {
+            let result = transact(&file, op, data).map_err(|e| e.details)?;
+            if op == "import" {
+                assert_eq!(
+                    serde_json::from_str::<serde_json::Value>(&result)?,
+                    serde_json::from_str::<serde_json::Value>(data)?
+                );
+            }
+        }
+        let before = fs::read(&file)?;
+        let map = bindings(&decode(&before).map_err(|e| e.details)?).map_err(|e| e.details)?;
+        let json: serde_json::Value = serde_json::from_str(&map)?;
+        assert_eq!(json["refresh"], serde_json::json!([]));
+        assert_eq!(json["view.new_file"][0], "Ctrl+9");
+        assert!(
+            transact(&file, "apply", &data.replace("[]", "[\"Ctrl+9\"]")).is_err(),
+            "duplicate saved"
+        );
+        assert_eq!(fs::read(&file)?, before);
+        Ok(())
+    }
+}
