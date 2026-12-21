@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-100",
+  "spec": "| REQ-SEC-100 | Запуск MUST идти через `posix_spawn` с массивом `argv`; MUST NOT использоваться `sh -c`. | MUST |",
+  "build": "67fb88913531ccf180475c9bd8f08de74cbcb5b1",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Запуск без командной оболочки",
+      "expected": "Передать отдельные элементы argv в posix_spawn",
+      "observed": "Получатель записывает массив аргументов. Запись совпала с эталоном с пробелами и полями desktop.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLERS",
+        "gui:HANDLER_NATIVE"
+      ],
+      "route": "Окно Qt → активация файла или окна → состояние модели и проверка результата",
+      "check": "gui:HANDLERS + gui:HANDLER_NATIVE"
+    }
+  ]
+}

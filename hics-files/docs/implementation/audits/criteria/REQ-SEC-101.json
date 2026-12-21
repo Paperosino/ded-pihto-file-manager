@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-101",
+  "spec": "| REQ-SEC-101 | Подстановка `%f/%F/%u/%U` MUST выполняться как подстановка аргументов, а не строк. | MUST |",
+  "build": "67fb88913531ccf180475c9bd8f08de74cbcb5b1",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Четыре поля Exec",
+      "expected": "Сохранить границы аргументов и однократное кодирование URI",
+      "observed": "Проверены пробелы, управляющие символы, метасимволы, не-UTF8 путь и два URI. Внешний редактор получил один путь или URI.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLERS",
+        "gui:HANDLER_ACTION",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_preserves_hostile_paths_as_opaque_arguments",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_uri_codes_encode_each_selection_once"
+      ],
+      "route": "Окно Qt → активация файла или окна → состояние модели и проверка результата",
+      "check": "gui:HANDLERS + gui:HANDLER_ACTION + rust:hics-fm-qt:activation::desktop::tests::exec_preserves_hostile_paths_as_opaque_arguments + rust:hics-fm-qt:activation::desktop::tests::exec_uri_codes_encode_each_selection_once"
+    }
+  ]
+}

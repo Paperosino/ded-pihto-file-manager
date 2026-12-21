@@ -1,0 +1,116 @@
+{
+  "id": "REQ-INT-165",
+  "schema": 2,
+  "sources": "2d374d3d1e91301a26a7938bd7fa3e1d1f8588fea439c41fa511ff37a968f4d5",
+  "requirement": "9ca29e0de05ac907bddf2512ae5b9e5800d7e67f0b15a9b7cf66ba5ff19fa0af",
+  "matrix": "946500127e64c3ebd2e2f44c534a35067571e7150bcd99b56b2d92e172196219",
+  "spec": "b3d502101a8cd80675ea51a9c842a11253340c17aba48dba223ff847bc416c1c",
+  "status": "PASS",
+  "mode": "development",
+  "base": "bcae6de8541fe3ed04d75bd6d924d257e3e7448b",
+  "binary": "858968afa13119c1f2bba4a205044121a6d5b256f4e78a049914d1d70f39e9b8",
+  "cli": "4f33071b739be352c721d824ec511590ff62ec822d7ab48812d1b105bfb8c32d",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b33821e9925c6ff40d6f9d350fa803f5894b87548b9869b07e24a56cf645d140"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "671414b073f7cbd7e3978d52cb1d10435d65c009a9f6b814ded60614a89a24f5",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "11108199ea6395d1fcc038559f770f946f783708df01afde610833c9e650ac9b",
+      "cacheKey": "543e882e3c5475710147b87c4aa229022615479c7729d8a6db15c88fc1f1b470",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5b781df4099841bd84d398fa1b205989446ee713170843c8408d82d488546689",
+      "cacheKey": "5202fd13eceb3414ca2f2653de0d2e8f9509f5ef4f935600c7242b5d7caa3f22",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1d20f1ac6a8a2f789f2f49635f88e5191f2595340c5f881e8e051771efe8f467",
+      "cacheKey": "b4759e965352e0e8dc19285584868a07fd461902eeedd1cd962e29f6f7d9bc84",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d68f9f658e4b2144fffd4ada9e511fb852970a08718ae65824c6ead69b2577ba",
+      "cacheKey": "2e5ae4b39e5a462ed15f6862f63ed309a2f8062ef89c1636328a16a91ccc88dc",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "8e70ed298e590f875d31e07d1667fafb0bfd619eb803011fd2b7358e6e89dc20",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "ad4e8a834d24dba04ce15cc077f486bccf0bc391954ecc97c4c0e45f070e8b99",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cf120c6fa007fe9cbcd1a572da01be9b43594a0d0b124da27cac12f2b7c86ff2",
+      "cacheKey": "f2beb00e116442abfe2078ca5fa82f687ba803ef54b6dda6edcd29c9a03ff54a",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0e9f00dcd6d6bfc474480a5af06734c6b830d12f831dde8d6ebd57b08321738a",
+      "cacheKey": "40ed343387789d478b4046705edfd16140ace996d1b4cdc4038ac7d581675c2c",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dd649b3cf27b9c22e69556adbb617da828d8632c36a8429d4ed5034bd9994149"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a569d3f186d6107912c990ff521d9a02ace077eaee391ac88db3643084dc4da6"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74f8daf3b2bf493f4806958172c102b4731fcdc2f5d66e87f6d7318800c19a1c"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "05cf1eb92b5bf12ecf63ebcd2419b133948af0170fbc08f70a2b19ddc31cc6d6"
+    }
+  },
+  "frames": {
+    "HANDLER_NATIVE": {
+      "path": "HANDLER_NATIVE/frames/2635444-7.png",
+      "png": "6df20c67388084de2d93b6ad4eb91d44275fe8641937d11514cab32cb7c096a4",
+      "observation": "Видны строка открытия файла и отмена над нижней панелью, выделение file2.txt сохраняется."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2635537-5.png",
+      "png": "db3e4b342cae9afa986bdf32edb645ae1ef1dbafb48b2fdac6cd2260f5300e92",
+      "observation": "Рамка вокруг значка file2.txt охватывает подпись, соседние значки отделены, подсказка размера справа внизу."
+    }
+  }
+}

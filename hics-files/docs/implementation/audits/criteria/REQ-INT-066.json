@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-INT-066",
+  "spec": "| REQ-INT-066 | `Actions` из `.desktop` MUST появляться в контекстном меню (например, «Открыть в новом окне»). | SHOULD |",
+  "build": "67fb88913531ccf180475c9bd8f08de74cbcb5b1",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Контекстные действия обработчика",
+      "expected": "ПКМ открывает меню с именем действия из Desktop Action",
+      "observed": "В окне выбора нажата правая кнопка на Text Viewer и выбран Inspect. Редактор подтвердил inspect и file URI.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLER_ACTION"
+      ],
+      "route": "Окно Qt → активация файла или окна → состояние модели и проверка результата",
+      "check": "gui:HANDLER_ACTION"
+    }
+  ]
+}

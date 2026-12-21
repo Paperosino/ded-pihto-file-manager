@@ -6410,18 +6410,46 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 77,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DESKTOP_LAUNCH.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/activation.rs",
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-backend-local/src/sys/launch.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "qml/Hics/Files/QuickView.qml",
+        "crates/hics-fm-qt/cpp/portal_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-002.json",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "scripts/gui-smoke.py",
+        "gui:HANDLER_NATIVE"
+      ]
     },
     {
       "id": "REQ-INT-003",
       "source": "docs/spec/18-system-integration.md",
       "line": 78,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DESKTOP_LAUNCH.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/activation.rs",
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-backend-local/src/sys/launch.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "qml/Hics/Files/QuickView.qml",
+        "crates/hics-fm-qt/cpp/portal_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-003.json",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "scripts/gui-smoke.py",
+        "gui:HANDLER_NATIVE"
+      ]
     },
     {
       "id": "REQ-INT-004",
@@ -6788,9 +6816,23 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 115,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DESKTOP_LAUNCH.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/activation.rs",
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-backend-local/src/sys/launch.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "qml/Hics/Files/QuickView.qml",
+        "crates/hics-fm-qt/cpp/portal_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-066.json",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "scripts/gui-smoke.py",
+        "gui:HANDLER_ACTION"
+      ]
     },
     {
       "id": "REQ-INT-067",
@@ -7270,9 +7312,20 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 199,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DESKTOP_LAUNCH.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "qml/Hics/Files/DesktopRouter.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-161.json",
+        "scripts/manager_fixture.py",
+        "scripts/gui-smoke.py",
+        "gui:FILE_MANAGER",
+        "rust:hics-fm-qt:file_manager::tests::startup_routes"
+      ]
     },
     {
       "id": "REQ-INT-162",
@@ -7322,9 +7375,23 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 203,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DESKTOP_LAUNCH.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/activation.rs",
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-backend-local/src/sys/launch.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "qml/Hics/Files/QuickView.qml",
+        "crates/hics-fm-qt/cpp/portal_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-165.json",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "scripts/gui-smoke.py",
+        "gui:HANDLER_NATIVE"
+      ]
     },
     {
       "id": "REQ-INT-166",
@@ -17098,36 +17165,97 @@
       "source": "docs/spec/20-security.md",
       "line": 177,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DESKTOP_LAUNCH.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/activation.rs",
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-backend-local/src/sys/launch.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "qml/Hics/Files/QuickView.qml",
+        "crates/hics-fm-qt/cpp/portal_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-100.json",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "scripts/gui-smoke.py",
+        "gui:HANDLERS",
+        "gui:HANDLER_NATIVE"
+      ]
     },
     {
       "id": "REQ-SEC-101",
       "source": "docs/spec/20-security.md",
       "line": 178,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DESKTOP_LAUNCH.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/activation.rs",
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-backend-local/src/sys/launch.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "qml/Hics/Files/QuickView.qml",
+        "crates/hics-fm-qt/cpp/portal_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-101.json",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "scripts/gui-smoke.py",
+        "gui:HANDLERS",
+        "gui:HANDLER_ACTION",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_preserves_hostile_paths_as_opaque_arguments",
+        "rust:hics-fm-qt:activation::desktop::tests::exec_uri_codes_encode_each_selection_once"
+      ]
     },
     {
       "id": "REQ-SEC-102",
       "source": "docs/spec/20-security.md",
       "line": 179,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DESKTOP_LAUNCH.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/activation.rs",
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-backend-local/src/sys/launch.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "qml/Hics/Files/QuickView.qml",
+        "crates/hics-fm-qt/cpp/portal_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-102.json",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "scripts/gui-smoke.py",
+        "gui:HANDLERS",
+        "gui:HANDLER_FALLBACK"
+      ]
     },
     {
       "id": "REQ-SEC-103",
       "source": "docs/spec/20-security.md",
       "line": 180,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DESKTOP_LAUNCH.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/activation.rs",
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-backend-local/src/sys/launch.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "qml/Hics/Files/QuickView.qml",
+        "crates/hics-fm-qt/cpp/portal_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-103.json",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "scripts/gui-smoke.py",
+        "gui:HANDLERS"
+      ]
     },
     {
       "id": "REQ-SEC-104",
@@ -23455,9 +23583,23 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1457,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DESKTOP_LAUNCH.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/activation.rs",
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-backend-local/src/sys/launch.rs",
+        "qml/Hics/Files/ApplicationChooser.qml",
+        "qml/Hics/Files/QuickView.qml",
+        "crates/hics-fm-qt/cpp/portal_client.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-076.json",
+        "crates/hics-fm-qt/cpp/smoke_handlers.inc",
+        "scripts/gui-smoke.py",
+        "gui:HANDLER_PREVIEW"
+      ]
     },
     {
       "id": "REQ-THM-077",

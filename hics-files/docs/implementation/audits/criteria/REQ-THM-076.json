@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-THM-076",
+  "spec": "| REQ-THM-076 | `Enter` MUST открывать файл во внешнем приложении через `mimeapps.list` (mime-apps 1.0.1). | MUST | Тест с несколькими ассоциациями. |",
+  "build": "67fb88913531ccf180475c9bd8f08de74cbcb5b1",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Enter из просмотра",
+      "expected": "Открыть через приоритетный mimeapps.list",
+      "observed": "После Space и Enter получена запись Text Viewer. Системное назначение Terminal Editor не перехватило файл.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLER_PREVIEW"
+      ],
+      "route": "Окно Qt → активация файла или окна → состояние модели и проверка результата",
+      "check": "gui:HANDLER_PREVIEW"
+    }
+  ]
+}

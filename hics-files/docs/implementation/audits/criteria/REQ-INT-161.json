@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-INT-161",
+  "spec": "| REQ-INT-161 | Приложение MUST поддерживать запуск с параметрами `--uri`, `--select`, `--new-window`, `--tab`. | MUST |",
+  "build": "67fb88913531ccf180475c9bd8f08de74cbcb5b1",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Параметры запуска",
+      "expected": "Передать адрес и выделение владельцу, отдельное окно не пересылать",
+      "observed": "Проверены реальные повторные запуски с --uri, --tab и --select на закрытой шине. Отдельный процесс открыл свой каталог без активации владельца.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:FILE_MANAGER",
+        "rust:hics-fm-qt:file_manager::tests::startup_routes"
+      ],
+      "route": "Окно Qt → активация файла или окна → состояние модели и проверка результата",
+      "check": "gui:FILE_MANAGER + rust:hics-fm-qt:file_manager::tests::startup_routes"
+    }
+  ]
+}
