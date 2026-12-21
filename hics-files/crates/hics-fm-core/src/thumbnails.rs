@@ -948,12 +948,42 @@ mod fail_tests {
     fn own_fail_namespace_is_bounded() -> Result<(), CacheError> {
         let root = tempfile::tempdir().map_err(CacheError::Io)?;
         let cache = cache(root.path());
+        use std::{
+            io::Write,
+            os::unix::fs::OpenOptionsExt,
+            time::{Duration, SystemTime},
+        };
+        // The boundary test starts from an existing private cache. The endurance
+        // run additionally exercises publication and fsync for every seed.
+        let endurance = std::env::var_os("HICS_FM_TEST_FAIL_CACHE_ENDURANCE").is_some();
+        let dir = cache.fail_root().join("hics-fm");
         for index in 0..1005 {
             let uri = format!("file:///fail-{index}.png");
-            cache.record_failure(&uri, &meta(&uri, 100), &|| index)?;
+            let facts = meta(&uri, 100);
+            let path = cache.own_fail_path(&uri);
+            if endurance || index == 0 || index >= 999 {
+                cache.record_failure(&uri, &facts, &|| index)?;
+            } else {
+                let mut file =
+                    fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path)?;
+                file.write_all(&encode_fail_png(&facts, &|| index))?;
+            }
+            // Stable eviction order even on coarse timestamp filesystems.
+            fs::File::open(&path)?.set_modified(
+                SystemTime::UNIX_EPOCH + Duration::from_secs(index.unsigned_abs() + 1),
+            )?;
+            if index >= 999 {
+                assert_eq!(fs::read_dir(&dir)?.count(), 1000, "wrong count after record {index}");
+            }
         }
-        let count = std::fs::read_dir(cache.fail_root().join("hics-fm"))?.count();
-        assert!(count <= 1000, "fail namespace exceeded 1000 records: {count}");
+        for index in 0..1005 {
+            let path = cache.own_fail_path(&format!("file:///fail-{index}.png"));
+            if index < 5 {
+                hics_fm_test_fs::assert_absent!(path, "old fail record survived eviction");
+            } else {
+                assert!(path.symlink_metadata()?.is_file(), "lost fail record {index}");
+            }
+        }
         hics_fm_test_fs::assert_absent!(
             cache.own_fail_path("file:///fail-0.png"),
             "oldest fail record must be pruned"
