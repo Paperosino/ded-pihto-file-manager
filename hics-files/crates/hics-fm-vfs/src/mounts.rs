@@ -333,14 +333,20 @@ mod tests {
     fn remote_thumbnail_policy() -> Result<(), Box<dyn std::error::Error>> {
         let uri = |s| hics_fm_core::Uri::from_absolute_bytes(s);
         let remote = uri(b"/share/item")?;
-        assert!(!MountPlan::default().allows_automatic_thumbnail(&remote));
+        assert!(
+            !MountPlan::default().allows_automatic_thumbnail(&remote),
+            "missing mount map admitted a thumbnail"
+        );
         for kind in ["fuse.sshfs", "nfs4", "cifs", "fuse.gvfsd-fuse"] {
             let mount = format!(
                 "12 0 0:1 / /share rw - {kind} server rw\n13 0 0:2 / /share/cache rw - ext4 disk rw\n"
             );
             let plan = MountPlan::read(mount.as_bytes())?;
             assert!(!plan.allows_automatic_thumbnail(&remote), "{kind}");
-            assert!(plan.allows_automatic_thumbnail(&uri(b"/share/cache/item")?));
+            assert!(
+                plan.allows_automatic_thumbnail(&uri(b"/share/cache/item")?),
+                "nested local mount masked by {kind}"
+            );
         }
         Ok(())
     }
