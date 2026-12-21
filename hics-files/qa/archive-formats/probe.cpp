@@ -18,12 +18,14 @@ static void run() {
         continue;
       const auto mode = qEnvironmentVariable("MODE");
       if (stage == 2 && (mode == "disabled" || mode == "solid")) {
-        auto *banner = w->findChild<QQuickItem *>("folderErrorBanner");
-        auto *reason = w->findChild<QQuickItem *>("emptyStateReason");
-        auto *primary = w->findChild<QQuickItem *>("emptyStatePrimary");
-        auto *secondary = w->findChild<QQuickItem *>("emptyStateSecondary");
-        if (!reason || !reason->isVisible() || !primary || !primary->isVisible()) continue;
-        if ((banner && banner->isVisible()) || (secondary && secondary->isVisible()))
+        const auto visible = [w](const QString &name) -> QQuickItem * {
+          for (auto *item : w->findChildren<QQuickItem *>(name))
+            if (item->isVisible()) return item;
+          return nullptr;
+        };
+        auto *reason = visible("emptyStateReason");
+        if (!reason || !visible("emptyStatePrimary")) continue;
+        if (visible("folderErrorBanner") || visible("emptyStateSecondary"))
           std::_Exit(18);
         if (reason->property("text").toString() != (mode == "solid" ? QStringLiteral("Чтение одного файла может потребовать распаковки непрерывного блока 7z больше 1 ГиБ. Это превышает лимит просмотра.") : QStringLiteral("Эта сборка не поддерживает архивы RAR.")))
           std::_Exit(16);
