@@ -43,6 +43,7 @@ BENCH
     if [[ ${3:-} == profile ]];then launch=(env LD_PRELOAD="$d/sync.so:$d/probe.so" "$binary");fi
     if [[ $mode == undo || ${3:-} == barriers ]];then
         for i in {1..400};do printf 'payload %d' "$i" >"A/item-$i";done
+        deadline=120
         flags+=(LARGE_UNDO=1)
     fi
     if [[ $mode == sleep ]];then
@@ -60,7 +61,6 @@ BENCH
     if [[ $mode == spatial ]];then flags+=(SPATIAL_TEST=1);fi
     rc=0
     if [[ ${3:-} == barriers ]];then
-        deadline=120
         flags+=(F01_EXIT_AFTER_SYNC="$mode")
         launch=(env LD_PRELOAD="$d/sync.so:$d/probe.so" "$binary")
     fi

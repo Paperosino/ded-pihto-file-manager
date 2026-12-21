@@ -23,9 +23,26 @@ static QQuickItem *visibleItem(QQuickItem *root, const char *name) {
 
 static void run() {
     auto *timer = new QTimer(qApp);
-    QTimer::singleShot(qEnvironmentVariableIsSet("COPY_BENCH") ? 300000 : (qEnvironmentVariableIsSet("F01_EXIT_AFTER_SYNC") ? 110000 : 30000), qApp, [] { std::_Exit(99); });
-    QObject::connect(timer, &QTimer::timeout, timer, [] {
+    const bool large = qEnvironmentVariableIsSet("LARGE_UNDO");
+    const int limit = qEnvironmentVariableIsSet("COPY_BENCH") ? 300000 : (large ? 110000 : 30000);
+    QTimer::singleShot(limit, qApp, [] { std::_Exit(99); });
+    QObject::connect(timer, &QTimer::timeout, timer, [large] {
         static int step = 0;
+        if (large) {
+            // The test fixture has one flat destination. Do not treat a
+            // ticking GUI or unchanged busy flag as progress.
+            static int previousStep = -1, previousCount = -1;
+            static QElapsedTimer idle;
+            const int count = QDir(QDir::homePath()+"/B").entryList(QDir::Files).size();
+            if (previousStep != step || previousCount != count) {
+                idle.start();
+                previousStep = step;
+                previousCount = count;
+            } else if (idle.elapsed() >= 30000) {
+                fprintf(stderr,"No file progress: stage=%d files=%d\n",step,count);
+                std::_Exit(98);
+            }
+        }
         const auto dir = qEnvironmentVariable("FIXTURE");
         const auto home = QDir::homePath();
         const auto args = QCoreApplication::arguments();
