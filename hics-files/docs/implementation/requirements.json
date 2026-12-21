@@ -4081,9 +4081,23 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 483,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-vfs/src/diagnostics.rs",
+        "crates/hics-fm-qt/cpp/messages.cpp",
+        "crates/hics-fm-qt/src/model.rs",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "scripts/test-vfs-guidance.py",
+        "docs/implementation/VFS_GUIDANCE.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-040.json",
+        "rust:hics-fm-vfs:diagnostics::tests::all_error_variants_mapped",
+        "script:vfs-guidance",
+        "gui:REPORT",
+        "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved"
+      ]
     },
     {
       "id": "REQ-ENG-041",
@@ -14310,19 +14324,25 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 1004,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "crates/hics-fm-cli/src/lib.rs",
-        "crates/hics-fm-cli/src/commands.rs",
-        "crates/hics-fm-cli/src/companion.rs",
         "crates/hics-fm-vfs/src/lib.rs",
-        "docs/implementation/JOURNAL.md"
+        "crates/hics-fm-vfs/src/diagnostics.rs",
+        "crates/hics-fm-qt/cpp/messages.cpp",
+        "crates/hics-fm-qt/src/model.rs",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "scripts/test-vfs-guidance.py",
+        "crates/hics-fm-cli/src/lib.rs",
+        "docs/implementation/VFS_GUIDANCE.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OBS-292.json",
+        "rust:hics-fm-vfs:diagnostics::tests::all_error_variants_mapped",
+        "script:vfs-guidance",
+        "gui:REPORT",
+        "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved",
         "script:cli-history"
-      ],
-      "remaining": "Полная матрица локализованных причин и подсказок для всех ошибок VFS ещё не подтверждена."
+      ]
     },
     {
       "id": "REQ-OPS-001",
@@ -28528,19 +28548,25 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1090,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "crates/hics-fm-cli/src/lib.rs",
-        "crates/hics-fm-cli/src/commands.rs",
-        "crates/hics-fm-cli/src/companion.rs",
         "crates/hics-fm-vfs/src/lib.rs",
-        "docs/implementation/JOURNAL.md"
+        "crates/hics-fm-vfs/src/diagnostics.rs",
+        "crates/hics-fm-qt/cpp/messages.cpp",
+        "crates/hics-fm-qt/src/model.rs",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "scripts/test-vfs-guidance.py",
+        "crates/hics-fm-cli/src/lib.rs",
+        "docs/implementation/VFS_GUIDANCE.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-103.json",
+        "rust:hics-fm-vfs:diagnostics::tests::all_error_variants_mapped",
+        "script:vfs-guidance",
+        "gui:REPORT",
+        "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved",
         "script:cli-history"
-      ],
-      "remaining": "Полная матрица локализованных причин и подсказок для всех ошибок VFS ещё не подтверждена."
+      ]
     },
     {
       "id": "REQ-VFS-104",

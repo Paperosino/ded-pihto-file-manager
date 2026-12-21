@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-040",
+  "spec": "| REQ-ENG-040 | Каждый вариант ошибки MUST отображаться в `UiError` с кодом и действием; `_ =>` в маппинге MUST NOT скрывать новые варианты. | MUST | новый вариант не должен «теряться» в UI | тест `all_error_variants_mapped` (exhaustive `match`) |",
+  "build": "235dd77895c837109590f4e75d0ba7b829a53fcd",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Исчерпывающее сопоставление кодов VfsError",
+      "expected": "Стабильный код и ключ для каждого варианта",
+      "observed": "Все 17 вариантов проверены по независимой таблице, Published с ENOSPC сохранил факт публикации",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:diagnostics::tests::all_error_variants_mapped",
+        "script:vfs-guidance",
+        "gui:REPORT"
+      ],
+      "route": "VfsError → UiError → Qt → отчёт копирования",
+      "check": "rust:hics-fm-vfs:diagnostics::tests::all_error_variants_mapped + script:vfs-guidance + gui:REPORT"
+    },
+    {
+      "condition": "Локализованное объяснение отказа и действие",
+      "expected": "Получить в Qt причину, совет и код без исходных путей",
+      "observed": "Два каталога QM, проверены 27 строк каждого языка через диспетчер сообщений, отдельно открыт отчёт",
+      "verdict": "PASS",
+      "probes": [
+        "script:vfs-guidance",
+        "gui:REPORT"
+      ],
+      "route": "VfsError → UiError → Qt → отчёт копирования",
+      "check": "script:vfs-guidance + gui:REPORT"
+    },
+    {
+      "condition": "Системные причины ввода-вывода",
+      "expected": "Не потерять errno при уточнении совета",
+      "observed": "Десять подсказок, алиас ETXTBSY и резервный EIO сохранили исходный путь и errno",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved",
+        "script:vfs-guidance",
+        "gui:REPORT"
+      ],
+      "route": "VfsError → UiError → Qt → отчёт копирования",
+      "check": "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved + script:vfs-guidance + gui:REPORT"
+    }
+  ]
+}

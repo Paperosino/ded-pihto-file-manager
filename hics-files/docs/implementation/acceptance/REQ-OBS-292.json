@@ -1,0 +1,140 @@
+{
+  "id": "REQ-OBS-292",
+  "schema": 2,
+  "sources": "10c798d4c9586af36514d815cc38a1e409d15ed4851b98ae659183f7962f8d16",
+  "requirement": "f864887ca82f484833d9f77cabaedb7b2eded797cd6de82137ad7ac34e7780cd",
+  "matrix": "9a7c5e384973c9301d89149bef66f6b45a168eca742c4261bc3a85b642432ea0",
+  "spec": "1a5bf40471d19c247a5dcb169c1bfe93ca80198b1a2742c003add42c5ccf3c6b",
+  "status": "PASS",
+  "mode": "development",
+  "base": "509a22e784b870184b023f8316eaaf9eeed3dd32",
+  "binary": "0f9cf3f90c3ddcf1eecd72a3161fa7d92b373a2eda00e704618209e8fc51942d",
+  "cli": "4342cb71d16ebe3ddd6ddeda01a9f4557880c5efaf729f3dff62efe717ef2d64",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d381f92477eacc14fc4e39eabf60015adc8ae3408acddfc8f9a22680c3e99b9b"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "ee604276baeeda169792a5cbd1d2cfb84777d62b5025f2ed3ac52c35a13b71c9",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7553d0572501eda6e52ef6f0344b8c7ad728ff43a45e926f11ce1927cc374275",
+      "cacheKey": "719bcaaae9f12828aaf9cf83d7ded19c2b930fa3af8f9f7d5c54d03902507c0f",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1ad912f9f6906cba39120bd819e2929ae8e0660480e1b043a54fedf65e43aa4b",
+      "cacheKey": "ac1bc5228e0941d6d8ce89b1cd00bd995b2038d1baef2a928d0191e6f059b862",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b60c7ecf65805f6f730a5bf71a8637739d44f3df42ba0578b497527e008edcd8",
+      "cacheKey": "86d86f7c7009b94fca0697f2ee9884519e9414aae522110adb26e67ebfaccceb",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:diagnostics::tests::all_error_variants_mapped": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "160664b5bb5d3011d34044603cb0c55eb7a9810c9936010bdaabc43107209f84",
+      "cacheKey": "532af8969f090b601c3d10844945828103a53498f123e19a74c4bf181db60907",
+      "reused": true
+    },
+    "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "12f099d62b3839097af5a9e1c310c21ce1690011cdd412d388a57a43e86e8c7d",
+      "cacheKey": "750e37107757ed314b807d37b3932770a92903f35ad41363f5af212ec915ce0a",
+      "reused": true
+    },
+    "script:cli-history": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "017ba3dc8b1b4c89f5d81ce0cbd683e1bcf61437b56a67e1c9e9a285753af5be"
+    },
+    "script:vfs-guidance": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e6bf29a6b436914c0964bff85ad613f641542994233d762a5595f16fc0e1c7c6"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "df93e4f52a08bad582879c1685defb85737c2da0a8d7e168811360e457d0c5ff",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "3d01c0f7b98e07ed72594b547a7b0836fe5106fc347a4e635993732e00a9197e",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "e84cd560abdf4fc8166b6128aa2084e138100bc6f5e3a24af7f7fa2f58ca75ed",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "a7bf78c171a53c10b4bbda35a888249173bfd276a239beb544ff9b9a2cba4d39",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "97dd8bec9e75ee79abf4d0509e7bc78423c86015ea59e123572c34fadbb69485",
+      "cacheKey": "24d5b0b630b490f22fc0224bfe92cd866a99ba1da0233c7f1450c0e1777b61c3",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f89a44490663edc9cad09110f6d3d4589adc11f03313545bcb9d98f08d326160"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f3a7de7a21630bc0279566b284bf0aeec0facaa0d0e9b3a1a021f3cb5d41e5b8"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ba46f92871adcab92d1df4ae8c8cb2dbb39e96699e51bf9f9705c0e382592c34"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a1955bbfa4279481c6dc64feb00846fd1fd98680952c5a2e8aab818dfc9023a3"
+    }
+  },
+  "frames": {
+    "REPORT": {
+      "path": "REPORT/frames/918100-16.png",
+      "png": "ae4c42ecba7033f2dfbfc2390ae42a92a8ecc483aa8ff5e1da57f73d7e1e971f",
+      "observation": "В отчёте 102 копии и одна ошибка. Совет выбрать другое назначение переносится в пределах карточки. Нижняя строка частично скрыта границей прокрутки, навигация открыта."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/918140-6.png",
+      "png": "53276048057354362fe4933c7b1fc8a31c88a18860a5b82637c01ec6e451d530",
+      "observation": "В сетке выделен file2.txt. Имя и тип внутри рамки, индикатор размера значков расположен справа над строкой состояния."
+    }
+  }
+}
