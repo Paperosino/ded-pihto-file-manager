@@ -159,7 +159,7 @@ fn server_origin(kind: &[u8], host: &str, port: Option<&str>) -> Option<String> 
         {
             return None;
         }
-        host.to_owned()
+        host.to_ascii_lowercase()
     };
     // The native consumer selects implicit TLS only on port 990.
     match port {
@@ -368,7 +368,7 @@ mod tests {
             Some("sftp://[::1]:2022")
         );
         assert_eq!(
-            server_origin(b"sftp", "files.example", None).as_deref(),
+            server_origin(b"sftp", "Files.EXAMPLE", None).as_deref(),
             Some("sftp://files.example")
         );
         assert_eq!(

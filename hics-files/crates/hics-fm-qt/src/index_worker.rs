@@ -128,23 +128,65 @@ pub(super) async fn run(
             }
             let mut bytes = vec![0; len];
             output.read_exact(&mut bytes).await?;
-            if !publish(String::from_utf8(bytes).map_err(|_| io::ErrorKind::InvalidData)?) {
+            if token.is_cancelled()
+                || !publish(String::from_utf8(bytes).map_err(|_| io::ErrorKind::InvalidData)?)
+            {
                 return Ok(false);
             }
             delivered = true;
         }
     };
     let ok = tokio::select! {
+        biased;
         _ = token.cancelled() => false,
         result = exchange => result.unwrap_or(false),
     };
-    let grace =
-        if token.is_cancelled() { Duration::from_millis(50) } else { Duration::from_secs(1) };
-    match tokio::time::timeout(grace, child.wait()).await {
-        Ok(Ok(status)) => ok && status.success(),
-        _ => {
-            let _ = child.kill().await;
-            false
-        },
+    finish_worker(&mut child, token).await && ok && !token.is_cancelled()
+}
+
+async fn finish_worker(child: &mut tokio::process::Child, token: &CancellationToken) -> bool {
+    tokio::select! {
+        biased;
+        () = token.cancelled() => {
+            if let Ok(Ok(_)) = tokio::time::timeout(Duration::from_millis(50),child.wait()).await {
+                return false;
+            }
+        }
+        result = tokio::time::timeout(Duration::from_secs(1), child.wait()) => {
+            if let Ok(Ok(status)) = result {
+                return status.success();
+            }
+        }
+    }
+    // kill_on_drop remains armed if the OS cannot reap the process promptly.
+    let _ = child.start_kill();
+    let _ = tokio::time::timeout(Duration::from_millis(25), child.wait()).await;
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[tokio::test]
+    async fn cancellation_interrupts_exit_grace() -> Result<(), Box<dyn std::error::Error>> {
+        let mut child =
+            tokio::process::Command::new("/usr/bin/sleep").arg("5").kill_on_drop(true).spawn()?;
+        let token = CancellationToken::new();
+        {
+            let wait = finish_worker(&mut child, &token);
+            tokio::pin!(wait);
+            tokio::select! {
+                biased;
+                _ = &mut wait => return Err("fixture exited before cancellation".into()),
+                () = tokio::task::yield_now()=>{}
+            }
+            let start = std::time::Instant::now();
+            token.cancel();
+            let limit = Duration::from_millis(100);
+            assert!(!tokio::time::timeout(limit, wait).await?, "cancelled search accepted");
+            assert!(start.elapsed() <= limit, "cancellation took {:?}", start.elapsed());
+        }
+        assert!(child.try_wait()?.is_some(), "delayed child still alive");
+        Ok(())
     }
 }

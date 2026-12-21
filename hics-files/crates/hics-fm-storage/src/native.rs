@@ -119,10 +119,11 @@ pub struct Browser {
 }
 pub(crate) fn endpoint(text: &str) -> Result<Url> {
     super::address(text)?;
+    let text = super::canonical_server(text)?;
     let text = if let Some(rest) = text.strip_prefix("davs://") {
         format!("https://{rest}")
     } else {
-        text.to_string()
+        text
     };
     let mut url = Url::parse(&text).map_err(|_| crate::StorageError::Invalid)?;
     if !matches!(url.scheme(), "https" | "sftp" | "ftp" | "ftps" | "smb" | "s3")

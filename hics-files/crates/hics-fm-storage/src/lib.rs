@@ -43,12 +43,27 @@ fn local(path: &Path) -> Result<String> {
         .map(|u| u.to_string())
         .map_err(|_| crate::StorageError::Invalid)
 }
+// Reject encoded/non-ASCII authorities before GLib or URL can apply IDNA.
+// Preserve the original spelling of path bytes, including percent escapes.
+fn canonical_server(text: &str) -> Result<String> {
+    let (scheme, rest) = text.split_once("://").ok_or(StorageError::Invalid)?;
+    let authority = rest.split('/').next().ok_or(StorageError::Invalid)?;
+    if !authority.is_ascii() || authority.contains('%') {
+        return Err(StorageError::Invalid);
+    }
+    Ok(format!(
+        "{}://{}{}",
+        scheme.to_ascii_lowercase(),
+        authority.to_ascii_lowercase(),
+        &rest[authority.len()..]
+    ))
+}
 fn address(text: &str) -> Result<glib::Uri> {
     if text.len() > 4096 || text.chars().any(|c| c.is_control() || c.is_whitespace() || c == '\\') {
         return Err(crate::StorageError::Invalid);
     }
-    let uri =
-        glib::Uri::parse(text, glib::UriFlags::NONE).map_err(|_| crate::StorageError::Invalid)?;
+    let uri = glib::Uri::parse(&canonical_server(text)?, glib::UriFlags::NONE)
+        .map_err(|_| crate::StorageError::Invalid)?;
     if !matches!(uri.scheme().as_str(), "sftp" | "smb" | "davs" | "ftp" | "ftps" | "s3")
         || uri.host().is_none_or(|s| s.is_empty())
         || uri.userinfo().is_some()
@@ -161,7 +176,7 @@ fn network_with(
     }
     let scheme = uri.scheme();
     let _reservation = admission::HostLease::reserve(&native::endpoint(text)?)?;
-    let result = mount(text, scheme.as_str(), cancel);
+    let result = mount(&canonical_server(text)?, scheme.as_str(), cancel);
     if scheme == "smb" {
         return smb_referral_result(result);
     }
@@ -808,6 +823,25 @@ mod tests {
             network("sftp://example.invalid/", &cancel),
             Err(crate::StorageError::Cancelled)
         );
+    }
+    #[test]
+    fn host_case_without_idna() -> Result<()> {
+        for scheme in ["sftp", "ftp", "ftps", "smb", "davs", "s3"] {
+            let input = format!("{scheme}://ExAmPle.INVALID:2121/MiX%20Case");
+            assert_eq!(address(&input)?.host().as_deref(), Some("example.invalid"));
+            let parsed = native::endpoint(&input)?;
+            assert_eq!(parsed.host_str(), Some("example.invalid"));
+            assert_eq!(parsed.path(), "/MiX%20Case/");
+            assert_eq!(parsed.port(), Some(2121));
+            for host in ["bücher.invalid", "b%C3%BCcher.invalid"] {
+                assert!(
+                    native::endpoint(&format!("{scheme}://{host}/")).is_err(),
+                    "unexpected IDNA"
+                );
+            }
+        }
+        assert_eq!(canonical_server("SFTP://[ABCD::1]/X")?, "sftp://[abcd::1]/X");
+        Ok(())
     }
     #[test]
     fn accepts_only_supported_addresses_without_credentials() {
