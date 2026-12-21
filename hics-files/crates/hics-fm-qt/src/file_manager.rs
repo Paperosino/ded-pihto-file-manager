@@ -181,7 +181,7 @@ mod tests {
         assert!(start.separate, "separate process required");
         assert_eq!(start.method(), "ShowItems");
         assert_eq!(start.uris, ["file:///a%20b"]);
-        for args in [vec!["--uri"], vec!["--select", "https://example.org"]] {
+        for args in [vec!["--uri"], vec!["--select", "sftp://example.invalid/path"]] {
             assert!(Startup::parse(args.into_iter().map(String::from)).is_none(), "invalid route");
         }
         Ok(())
