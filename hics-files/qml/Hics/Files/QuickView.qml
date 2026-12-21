@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtMultimedia
 import Hics.Files 1.0
 
 /// Same-window preview. The helper receives a pinned file descriptor, never this URI.
@@ -75,12 +76,22 @@ Dialog {
     //: %1 is a displayed file or folder name.
     readonly property string accessibleName: entryName.length ? qsTr("Quick view: %1").arg(Format.displayName(entryName)) : qsTr("Quick view")
     property bool imageFailed: false
+    property bool mediaFailed: false
     property Item returnFocusItem
+    readonly property bool mediaPreview: !directory && !preview.busy
+        && (preview.kind === "video" || preview.kind === "audio")
+    readonly property bool mediaLoading: mediaPreview && !mediaFailed
+        && mediaPlayer.mediaStatus !== MediaPlayer.LoadedMedia
+        && mediaPlayer.mediaStatus !== MediaPlayer.BufferingMedia
+        && mediaPlayer.mediaStatus !== MediaPlayer.BufferedMedia
+        && mediaPlayer.mediaStatus !== MediaPlayer.StalledMedia
+        && mediaPlayer.mediaStatus !== MediaPlayer.EndOfMedia
     readonly property string bodyText: directory
         ? qsTr("A folder. Open it to see what is inside.")
-        : (preview.busy || (preview.kind === "image" && image.status === Image.Loading)) ? qsTr("Preparing preview…")
+        : (preview.busy || (preview.kind === "image" && image.status === Image.Loading) || quickView.mediaLoading) ? qsTr("Preparing preview…")
         : preview.kind === "text" ? preview.text
         : preview.kind === "image" ? (imageFailed ? qsTr("The image could not be decoded.") : qsTr("Image preview"))
+        : (preview.kind === "audio" || preview.kind === "video") ? entryName
         : errorText(preview.errorCode)
     function errorText(code) {
         switch (code) {
@@ -98,15 +109,27 @@ Dialog {
         default: return qsTr("The preview could not be prepared.")
         }
     }
+    function stopMedia() {
+        mediaPlayer.stop()
+        mediaPlayer.source = ""
+        mediaFailed = false
+    }
+    function reportMediaFailure() {
+        if (preview.mediaSource.length > 0) {
+            mediaFailed = true
+            preview.mediaFailed(preview.mediaSource)
+        }
+    }
     function showFor(name, uri, isDirectory) {
         // Stop rendering the old source before either of the new identifying fields changes.
+        stopMedia()
         preview.cancel()
         imageFailed = false
         image.source = ""
         entryName = name
         entryUri = uri
         directory = isDirectory
-        if (!directory) preview.inspect(uri)
+        if (!directory) preview.inspectPlayback(uri)
         if (!visible) open()
     }
     /// Reported once the dialog is open: whether the keyboard focus really moved inside
@@ -124,6 +147,28 @@ Dialog {
         Qt.callLater(() => quickView.a11yOpened(quickView.activeFocus || (quickView.contentItem && quickView.contentItem.activeFocus)))
     }
     PreviewModel { id: preview; objectName: "previewModel" }
+    AudioOutput { id: audioOutput; objectName: "quickViewAudioOutput" }
+    MediaPlayer {
+        id: mediaPlayer
+        objectName: "quickViewMedia"
+        audioOutput: audioOutput
+        videoOutput: videoSurface.item
+        autoPlay: true
+        onMediaStatusChanged: (status) => {
+            if (status === MediaPlayer.InvalidMedia) quickView.reportMediaFailure()
+        }
+        onErrorOccurred: (error, errorString) => {
+            if (error !== MediaPlayer.NoError) quickView.reportMediaFailure()
+        }
+    }
+    Connections {
+        target: preview
+        function onMediaSourceChanged() {
+            mediaPlayer.stop()
+            mediaPlayer.source = preview.mediaSource
+            if (preview.mediaSource.length > 0) quickView.mediaFailed = false
+        }
+    }
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(800, parent ? parent.width - 32 : 800)
@@ -131,8 +176,12 @@ Dialog {
     padding: Theme.space2XL
     modal: true
     closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnEscape
-    onAboutToHide: playing = false
+    onAboutToHide: {
+        playing = false
+        stopMedia()
+    }
     onClosed: {
+        stopMedia()
         preview.cancel()
         image.source = ""
         if (returnFocusItem) returnFocusItem.forceActiveFocus()
@@ -158,8 +207,8 @@ Dialog {
         spacing: Theme.spaceM
         BusyIndicator {
             Layout.alignment: Qt.AlignHCenter
-            running: (preview.busy || image.status === Image.Loading) && !Motion.reduced
-            visible: preview.busy || image.status === Image.Loading
+            running: (preview.busy || image.status === Image.Loading || quickView.mediaLoading) && !Motion.reduced
+            visible: preview.busy || image.status === Image.Loading || quickView.mediaLoading
             Accessible.name: qsTr("Preparing preview")
         }
         Item {
@@ -220,10 +269,47 @@ Dialog {
                     }
                 }
             }
+            Loader {
+                id: videoSurface
+                objectName: "quickViewVideoSurface"
+                anchors.fill: parent
+                active: !quickView.directory && !preview.busy && preview.kind === "video" && !quickView.mediaFailed
+                sourceComponent: Component {
+                    VideoOutput {
+                        objectName: "quickViewVideo"
+                        anchors.fill: parent
+                        fillMode: VideoOutput.PreserveAspectFit
+                    }
+                }
+            }
+            ColumnLayout {
+                objectName: "quickViewAudio"
+                anchors.centerIn: parent
+                width: Math.min(parent.width, Theme.scaled(480))
+                visible: !quickView.directory && !preview.busy && preview.kind === "audio" && !quickView.mediaFailed
+                spacing: Theme.spaceM
+                MaterialIcon {
+                    Layout.alignment: Qt.AlignHCenter
+                    symbol: "audiotrack"
+                    color: Theme.primary
+                    font.pixelSize: Theme.scaled(64)
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: quickView.entryName
+                    color: Theme.mOnSurface
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontLarge
+                    elide: Text.ElideMiddle
+                    horizontalAlignment: Text.AlignHCenter
+                    textFormat: Text.PlainText
+                }
+            }
             Label {
                 objectName: "quickViewBody"
                 anchors.fill: parent
-                visible: quickView.directory || preview.busy || image.status === Image.Loading || quickView.imageFailed || (preview.kind !== "image" && preview.kind !== "text")
+                visible: quickView.directory || preview.busy || image.status === Image.Loading || quickView.imageFailed || quickView.mediaLoading
+                    || (preview.kind !== "image" && preview.kind !== "text" && preview.kind !== "audio" && preview.kind !== "video")
                 text: quickView.bodyText
                 color: Theme.mOnSurfaceVariant
                 wrapMode: Text.Wrap
@@ -288,7 +374,11 @@ Dialog {
                 symbol: compact ? "refresh" : ""
                 text: qsTr("Retry")
                 visible: !quickView.directory && !preview.busy && (preview.kind === "error" || quickView.imageFailed)
-                onClicked: { quickView.imageFailed = false; preview.inspect(quickView.entryUri) }
+                onClicked: {
+                    quickView.imageFailed = false
+                    quickView.stopMedia()
+                    preview.inspectPlayback(quickView.entryUri)
+                }
             }
             ToolbarButton { objectName: "quickViewClose"; compact: externalAction.visible; symbol: compact ? "close" : ""; text: qsTr("Close"); onClicked: quickView.close() }
         }

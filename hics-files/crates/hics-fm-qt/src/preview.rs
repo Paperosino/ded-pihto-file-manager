@@ -18,6 +18,7 @@ mod qobject {
         #[qproperty(QString, kind)]
         #[qproperty(QString, text)]
         #[qproperty(QString, image_source, cxx_name = "imageSource")]
+        #[qproperty(QString, media_source, cxx_name = "mediaSource")]
         #[qproperty(QString, error_code, cxx_name = "errorCode")]
         #[qproperty(bool, truncated)]
         #[qproperty(QString, requested_uri, cxx_name = "requestedUri")]
@@ -25,6 +26,9 @@ mod qobject {
         type PreviewModel = super::PreviewModelRust;
         #[qinvokable]
         fn inspect(self: Pin<&mut PreviewModel>, uri: &QString);
+        #[qinvokable]
+        #[cxx_name = "inspectPlayback"]
+        fn inspect_playback(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
         #[cxx_name = "inspectThumbnail"]
         fn inspect_thumbnail(self: Pin<&mut PreviewModel>, uri: &QString);
@@ -39,6 +43,9 @@ mod qobject {
         fn inspect_cached(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
         fn cancel(self: Pin<&mut PreviewModel>);
+        #[qinvokable]
+        #[cxx_name = "mediaFailed"]
+        fn media_failed(self: Pin<&mut PreviewModel>, source: &QString);
     }
     impl cxx_qt::Threading for PreviewModel {}
 }
@@ -73,11 +80,12 @@ mod transport;
 const MAX_TEXT: usize = 64 * 1024;
 const MAX_OUTPUT: usize = 32 * 1024 * 1024;
 const MAX_THUMB_OUTPUT: usize = 512 * 1024;
+const MEDIA_HEADER: usize = 64;
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 impl PreviewMode {
     fn budget(self) -> Duration {
         match self {
-            Self::Facts | Self::Full | Self::CacheOnly => Duration::from_secs(2),
+            Self::Facts | Self::Full | Self::Playback | Self::CacheOnly => Duration::from_secs(2),
             Self::Thumbnail | Self::Prefetch => Duration::from_secs(5),
         }
     }
@@ -98,6 +106,7 @@ pub struct PreviewModelRust {
     kind: QString,
     text: QString,
     image_source: QString,
+    media_source: QString,
     error_code: QString,
     truncated: bool,
     requested_uri: QString,
@@ -114,6 +123,7 @@ impl Drop for PreviewModelRust {
 enum PreviewMode {
     Facts,
     Full,
+    Playback,
     Thumbnail,
     Prefetch,
     CacheOnly,
@@ -126,14 +136,31 @@ impl qobject::PreviewModel {
         self.as_mut().set_busy(false);
         self.as_mut().set_text(QString::default());
         self.as_mut().set_image_source(QString::default());
+        self.as_mut().set_media_source(QString::default());
         self.as_mut().rust_mut().texture = None;
         self.as_mut().set_kind(QString::default());
         self.as_mut().set_error_code(QString::default());
         self.as_mut().set_isolation(QString::default());
         self.as_mut().set_truncated(false);
     }
+    pub fn media_failed(mut self: Pin<&mut Self>, source: &QString) {
+        let kind = self.rust().kind.to_string();
+        let current = self.rust().media_source.to_string();
+        let source = source.to_string();
+        if !media_failure_applies(&kind, &current, &source) {
+            return;
+        }
+        self.as_mut().set_busy(false);
+        self.as_mut().set_media_source(QString::default());
+        self.as_mut().set_kind(QString::from("error"));
+        self.as_mut().set_error_code(QString::from("invalid_media"));
+        self.as_mut().set_truncated(false);
+    }
     pub fn inspect(self: Pin<&mut Self>, uri: &QString) {
         self.inspect_mode(uri, PreviewMode::Full);
+    }
+    pub fn inspect_playback(self: Pin<&mut Self>, uri: &QString) {
+        self.inspect_mode(uri, PreviewMode::Playback);
     }
     pub fn inspect_facts(self: Pin<&mut Self>, uri: &QString) {
         self.inspect_mode(uri, PreviewMode::Facts);
@@ -197,9 +224,11 @@ impl qobject::PreviewModel {
         runtime.spawn(async move {
             let job = async {
                 if mode==PreviewMode::Facts {return inspector::query(parsed,cancellation.clone()).await.map(|reply|(reply,None));}
-                let lease = schedule::policy(mode != PreviewMode::Full).await?;
+                let lease = schedule::policy(!matches!(mode, PreviewMode::Full | PreviewMode::Playback)).await?;
                 if schedule::expired(start,schedule::boot(),budget) { return Err("expired") }
-                let reply = if mode == PreviewMode::Full {
+                let reply = if mode == PreviewMode::Playback {
+                    playback_preview(parsed, &cancellation, deadline).await
+                } else if mode == PreviewMode::Full {
                     full_preview(parsed, &cancellation, deadline).await
                 } else {
                     thumbnail_jobs::request(parsed, &cancellation, deadline, mode).await
@@ -271,6 +300,10 @@ impl qobject::PreviewModel {
                         model.as_mut().set_truncated(truncated);
                         model.as_mut().set_kind(QString::from("text"));
                     },
+                    Ok(Prepared::Media { kind, source }) => {
+                        model.as_mut().set_kind(QString::from(kind));
+                        model.as_mut().set_media_source(QString::from(&source));
+                    },
                     Err(code) => {
                         model.as_mut().set_kind(QString::from(
                             if code == "unsupported" || code == "encoding_unsupported" {
@@ -301,6 +334,21 @@ async fn full_preview(
     .await
     .unwrap_or(Err("worker_failed"))
 }
+async fn playback_preview(
+    parsed: Uri,
+    cancellation: &CancellationToken,
+    deadline: Instant,
+) -> Result<PreparedReply, &'static str> {
+    let permit =
+        schedule::acquire(schedule::Priority::Visible, true, cancellation, deadline).await?;
+    let worker_cancel = cancellation.clone();
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        prepare(&parsed, &worker_cancel, deadline, PreviewMode::Playback)
+    })
+    .await
+    .unwrap_or(Err("worker_failed"))
+}
 
 fn accept_reply(reply: u64, current: u64, cancellation: &CancellationToken) -> bool {
     reply == current && !cancellation.is_cancelled()
@@ -310,6 +358,7 @@ enum Prepared {
     Image(String),
     EnlargedThumbnail(String),
     Text { text: String, truncated: bool },
+    Media { kind: &'static str, source: String },
 }
 type Fingerprint = (u64, u64, u64, i64, i64, i64, i64);
 fn fingerprint(metadata: &std::fs::Metadata) -> Fingerprint {
@@ -384,7 +433,7 @@ fn prepare(
     if cancellation.is_cancelled() {
         return Err("cancelled");
     }
-    let thumbnail = mode != PreviewMode::Full;
+    let thumbnail = !matches!(mode, PreviewMode::Full | PreviewMode::Playback);
     let file = OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
@@ -401,6 +450,11 @@ fn prepare(
     }
     if thumbnail && before.len() == 0 {
         return Err("unsupported");
+    }
+    if mode == PreviewMode::Playback {
+        if let Some(media) = media_preview(&file, uri, &before, cancellation, deadline)? {
+            return Ok(PreparedReply { prepared: Ok(media), isolation: "mediaplayer".to_owned() });
+        }
     }
     let helper = helper_path()?;
     let sandbox = bwrap_available(cancellation, deadline)?;
@@ -454,6 +508,142 @@ fn prepare(
         }
     }
     Ok(PreparedReply { prepared: parse_reply(payload.to_vec()), isolation: level.to_owned() })
+}
+fn media_failure_applies(kind: &str, current: &str, source: &str) -> bool {
+    !current.is_empty() && current == source && matches!(kind, "audio" | "video")
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum MediaKind {
+    Audio,
+    Video,
+}
+impl MediaKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Audio => "audio",
+            Self::Video => "video",
+        }
+    }
+}
+/// Playback path: classify local audio/video from one bounded header read so the QML
+/// MediaPlayer streams the source instead of the parent loading the file.
+fn media_preview(
+    file: &File,
+    uri: &Uri,
+    before: &std::fs::Metadata,
+    cancellation: &CancellationToken,
+    deadline: Instant,
+) -> Result<Option<Prepared>, &'static str> {
+    if cancellation.is_cancelled() {
+        return Err("cancelled");
+    }
+    if Instant::now() >= deadline {
+        return Err("timeout");
+    }
+    let Some(kind) = media_kind_from_file(file, uri, before)? else {
+        return Ok(None);
+    };
+    Ok(Some(Prepared::Media { kind: kind.as_str(), source: uri.as_str().to_owned() }))
+}
+fn media_extension(uri: &Uri) -> Option<String> {
+    let path = uri.local_bytes();
+    let name = path.rsplit(|byte| *byte == b'/').next()?;
+    let dot = name.iter().rposition(|byte| *byte == b'.')?;
+    let extension = name.get(dot + 1..)?;
+    if extension.is_empty() || extension.len() > 8 {
+        return None;
+    }
+    std::str::from_utf8(extension)
+        .ok()
+        .filter(|ext| ext.bytes().all(|byte| byte.is_ascii_alphanumeric()))
+        .map(str::to_ascii_lowercase)
+}
+fn media_kind_from_file(
+    file: &File,
+    uri: &Uri,
+    metadata: &std::fs::Metadata,
+) -> Result<Option<MediaKind>, &'static str> {
+    use std::os::unix::fs::FileExt;
+    let mut header = [0_u8; MEDIA_HEADER];
+    let count = file.read_at(&mut header, 0).map_err(|_| "read_failed")?;
+    let extension = media_extension(uri);
+    probe_media(&header[..count], metadata.len(), extension.as_deref())
+}
+/// Image, PDF and RAW inputs return None and keep the sandboxed helper paths.
+fn probe_media(
+    header: &[u8],
+    length: u64,
+    extension: Option<&str>,
+) -> Result<Option<MediaKind>, &'static str> {
+    if header.len() < 4
+        || header.starts_with(PNG)
+        || header.starts_with(b"\xff\xd8\xff")
+        || header.starts_with(b"GIF87a")
+        || header.starts_with(b"GIF89a")
+        || header.starts_with(b"BM")
+        || header.starts_with(b"%PDF-")
+        || header.starts_with(b"II*\0")
+        || header.starts_with(b"MM\0*")
+    {
+        return Ok(None);
+    }
+    if header.len() >= 12 && header.starts_with(b"RIFF") {
+        if header.get(8..12) == Some(&b"WEBP"[..]) {
+            return Ok(None);
+        }
+        if header.get(8..12) == Some(&b"WAVE"[..]) {
+            return Ok(Some(MediaKind::Audio));
+        }
+        if header.get(8..12) == Some(&b"AVI "[..]) {
+            return Ok(Some(MediaKind::Video));
+        }
+    }
+    if header.len() >= 12 && header.get(4..8) == Some(&b"ftyp"[..]) {
+        let declared = u32::from_be_bytes([header[0], header[1], header[2], header[3]]);
+        let size = match declared {
+            0 => length,
+            1 => {
+                let bytes = header.get(8..16).ok_or("invalid_media")?;
+                let mut large = [0_u8; 8];
+                large.copy_from_slice(bytes);
+                u64::from_be_bytes(large)
+            },
+            value => {
+                if value < 8 {
+                    return Err("invalid_media");
+                }
+                u64::from(value)
+            },
+        };
+        if size < 8 || size > length {
+            return Err("invalid_media");
+        }
+        let brand = header.get(8..12);
+        let audio_brand = brand.is_some_and(|value| {
+            [&b"M4A "[..], &b"M4B "[..], &b"M4P "[..], &b"F4A "[..], &b"F4B "[..]].contains(&value)
+        });
+        let audio_extension = matches!(extension, Some("m4a" | "m4b" | "m4p" | "aac" | "f4a"));
+        return Ok(Some(if audio_brand || audio_extension {
+            MediaKind::Audio
+        } else {
+            MediaKind::Video
+        }));
+    }
+    if header.starts_with(b"\x1aE\xdf\xa3") {
+        let audio_extension = matches!(extension, Some("mka" | "weba" | "opus"));
+        return Ok(Some(if audio_extension { MediaKind::Audio } else { MediaKind::Video }));
+    }
+    if header.starts_with(b"OggS") {
+        let video_extension = matches!(extension, Some("ogv"));
+        return Ok(Some(if video_extension { MediaKind::Video } else { MediaKind::Audio }));
+    }
+    if header.starts_with(b"fLaC") || header.starts_with(b"ID3") {
+        return Ok(Some(MediaKind::Audio));
+    }
+    if header.len() >= 2 && header[0] == 0xFF && (header[1] & 0xE0) == 0xE0 {
+        return Ok(Some(MediaKind::Audio));
+    }
+    Ok(None)
 }
 fn isolation_header(bytes: &[u8]) -> Result<(&str, &[u8]), &'static str> {
     let end = bytes.iter().position(|b| *b == b'\n').ok_or("invalid_reply")?;
@@ -1125,6 +1315,152 @@ mod tests {
         assert!(
             isolation_header(&[b'S'; 100]).is_err(),
             "100-byte unterminated isolation header accepted"
+        );
+    }
+    #[test]
+    fn media_probe_routes_local_audio_and_video_without_decoding()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let mut mp4 = vec![0_u8; 32];
+        mp4[..4].copy_from_slice(&32_u32.to_be_bytes());
+        mp4[4..8].copy_from_slice(b"ftyp");
+        mp4[8..12].copy_from_slice(b"isom");
+        assert_eq!(
+            probe_media(&mp4, 32, Some("mp4")),
+            Ok(Some(MediaKind::Video)),
+            "valid ftyp header must classify as video"
+        );
+        assert_eq!(
+            probe_media(&mp4[..12], 12, Some("mp4")),
+            Err("invalid_media"),
+            "declared ftyp box longer than the file must be invalid_media"
+        );
+        let mut m4a = mp4.clone();
+        m4a[8..12].copy_from_slice(b"M4A ");
+        assert_eq!(
+            probe_media(&m4a, 32, Some("mp4")),
+            Ok(Some(MediaKind::Audio)),
+            "M4A brand must classify as audio"
+        );
+        assert_eq!(
+            probe_media(b"RIFF\x24\x00\x00\x00WAVEfmt ", 16, Some("wav")),
+            Ok(Some(MediaKind::Audio)),
+            "RIFF WAVE must classify as audio"
+        );
+        assert_eq!(
+            probe_media(b"RIFF\x10\x00\x00\x00AVI LIST", 16, Some("avi")),
+            Ok(Some(MediaKind::Video)),
+            "RIFF AVI must classify as video"
+        );
+        assert_eq!(
+            probe_media(b"OggS\x00\x02\x00\x00\x00\x00\x00\x00", 12, Some("ogv")),
+            Ok(Some(MediaKind::Video)),
+            "Ogg video extension must classify as video"
+        );
+        assert_eq!(
+            probe_media(b"OggS\x00\x02\x00\x00\x00\x00\x00\x00", 12, Some("ogg")),
+            Ok(Some(MediaKind::Audio)),
+            "Ogg audio extension must classify as audio"
+        );
+        assert_eq!(
+            probe_media(b"\x1aE\xdf\xa3\x01\xff", 6, Some("mka")),
+            Ok(Some(MediaKind::Audio)),
+            "Matroska audio extension must classify as audio"
+        );
+        assert_eq!(
+            probe_media(b"\x1aE\xdf\xa3\x01\xff", 6, Some("mkv")),
+            Ok(Some(MediaKind::Video)),
+            "Matroska video extension must classify as video"
+        );
+        for header in [&b"ID3\x04\x00"[..], &b"fLaC\x00\x00"[..], &b"\xff\xfb\x90\x00"[..]] {
+            assert_eq!(
+                probe_media(header, 64, None),
+                Ok(Some(MediaKind::Audio)),
+                "audio header must classify as audio: {header:?}"
+            );
+        }
+        for header in [
+            PNG,
+            &b"\xff\xd8\xff\xe0"[..],
+            &b"GIF89a"[..],
+            &b"BM...."[..],
+            &b"RIFF\x24\x00\x00\x00WEBPVP8 "[..],
+            &b"%PDF-1.7"[..],
+            &b"II*\0"[..],
+            &b"MM\0*"[..],
+            &b"hello"[..],
+        ] {
+            assert_eq!(
+                probe_media(header, 64, None),
+                Ok(None),
+                "image, PDF, RAW and text paths must stay unchanged: {header:?}"
+            );
+        }
+        Ok(())
+    }
+    #[test]
+    fn four_gib_media_file_is_classified_from_bounded_header()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("stream.mp4");
+        let mut header = [0_u8; 32];
+        header[..4].copy_from_slice(&32_u32.to_be_bytes());
+        header[4..8].copy_from_slice(b"ftyp");
+        header[8..12].copy_from_slice(b"isom");
+        std::fs::write(&path, header)?;
+        let file = File::options().write(true).open(&path)?;
+        file.set_len(4 * 1024 * 1024 * 1024)?;
+        drop(file);
+        let file = OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
+            .open(&path)?;
+        let metadata = file.metadata()?;
+        assert_eq!(
+            metadata.len(),
+            4 * 1024 * 1024 * 1024,
+            "sparse media fixture must have a 4 GiB length"
+        );
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        assert_eq!(
+            media_kind_from_file(&file, &uri, &metadata)?,
+            Some(MediaKind::Video),
+            "4 GiB local media must be classified from the bounded header"
+        );
+        let prepared = media_preview(
+            &file,
+            &uri,
+            &metadata,
+            &CancellationToken::new(),
+            Instant::now() + Duration::from_secs(1),
+        )?;
+        assert_eq!(
+            prepared,
+            Some(Prepared::Media { kind: "video", source: uri.as_str().to_owned() }),
+            "playback preparation must return only the MediaPlayer source"
+        );
+        Ok(())
+    }
+    #[test]
+    fn stale_or_non_media_failure_is_ignored() {
+        assert!(
+            media_failure_applies("video", "file:///a.mp4", "file:///a.mp4"),
+            "current video failure must apply"
+        );
+        assert!(
+            media_failure_applies("audio", "file:///a.ogg", "file:///a.ogg"),
+            "current audio failure must apply"
+        );
+        assert!(
+            !media_failure_applies("video", "file:///a.mp4", "file:///b.mp4"),
+            "stale source failure must be ignored"
+        );
+        assert!(
+            !media_failure_applies("image", "file:///a.mp4", "file:///a.mp4"),
+            "non-media failure must be ignored"
+        );
+        assert!(
+            !media_failure_applies("video", "", ""),
+            "empty media source failure must be ignored"
         );
     }
 }
