@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-VIEW-102",
+  "spec": "| REQ-VIEW-102 | Набор колонок details-вида конфигурируется и сохраняется per-folder | MUST | Dolphin, §4/18 | изменить колонки в папке A, открыть B — набор B не изменился |",
+  "build": "6712b18e8f4ce3738a951167ef973acee1008c2d",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Независимый набор дополнительных колонок списка по каталогам",
+      "expected": "Владелец только в A, цель ссылки только в B, после перезапуска тот же выбор",
+      "observed": "Две пары переходов A/B до и после выхода с масками 1 и 2. Сериализация сохраняет ширины и обе настройки",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder",
+        "rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field",
+        "rust:hics-fm-qt:view_store::tests::restored_tabs_keep_duplicates_and_reject_invalid_sets",
+        "script:folder-state",
+        "gui:HEADER",
+        "gui:VIEWS"
+      ],
+      "route": "Меню вида → Владелец или цель ссылки → Независимый набор дополнительных колонок списка по каталогам",
+      "check": "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder + rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field + rust:hics-fm-qt:view_store::tests::restored_tabs_keep_duplicates_and_reject_invalid_sets + script:folder-state + gui:HEADER + gui:VIEWS"
+    }
+  ]
+}

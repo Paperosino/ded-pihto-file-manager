@@ -7248,9 +7248,16 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 134,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/view_store.rs",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-103.json",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "remaining": "Сохранить состояния всех окон, их позиции и режимы каждой вкладки. Проверены вкладки одного окна."
     },
     {
       "id": "REQ-INT-104",
@@ -12036,9 +12043,16 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1053,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/view_store.rs",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-NAV-105.json",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "remaining": "Проверить несколько окон, позиции, --new-window и восстановление после аварийного прерывания."
     },
     {
       "id": "REQ-NAV-106",
@@ -26018,9 +26032,16 @@
       "source": "docs/spec/00-vision.md",
       "line": 189,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/view_store.rs",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UX-006.json",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "remaining": "Доказать восстановление окон, панелей и позиций совместно с вкладками."
     },
     {
       "id": "REQ-UX-007",
@@ -28509,9 +28530,16 @@
       "source": "docs/spec/12-views.md",
       "line": 233,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/view_store.rs",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-070.json",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "remaining": "Разделить полную историю переходов, выделения и ViewState каждой вкладки, включая вкладки с одним адресом."
     },
     {
       "id": "REQ-VIEW-071",
@@ -28719,9 +28747,24 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1031,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-core/src/view_state.rs",
+        "crates/hics-fm-qt/src/model/views.rs",
+        "crates/hics-fm-qt/src/view_store.rs",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-102.json",
+        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder",
+        "rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field",
+        "rust:hics-fm-qt:view_store::tests::restored_tabs_keep_duplicates_and_reject_invalid_sets",
+        "script:folder-state",
+        "gui:HEADER",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-VIEW-103",
@@ -28802,9 +28845,16 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1037,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/view_store.rs",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-108.json",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "remaining": "Восстанавливать фильтр с режимом и регистром, проверить все поля вместе после запуска."
     },
     {
       "id": "REQ-VIEW-109",
@@ -28923,9 +28973,16 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 996,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "docs/implementation/SCROLL_RSS_100K.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-202.json",
+        "docs/implementation/SCROLL_RSS_100K.md"
+      ],
+      "remaining": "Установить причину увеличения RSS после прогрева и повторить 10 минут прокрутки."
     },
     {
       "id": "REQ-VIEW-203",
