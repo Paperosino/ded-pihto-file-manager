@@ -24042,9 +24042,26 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1153,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/copy_perf.py",
+        "scripts/copy_profile.py",
+        "qa/folder-state/layout.sh",
+        "qa/folder-state/sync-profile.cpp",
+        "docs/implementation/benchmarks/f01/profile.json",
+        "docs/implementation/benchmarks/f01/profile.md",
+        "docs/implementation/benchmarks/f01/README.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-184.json",
+        "script:copy-perf",
+        "gui:COPY",
+        "script:grouped-copy",
+        "rust:hics-fm-ops:journal::tests::copy_validation_keeps_interleaved_evidence_and_bounds_adjacent_reads",
+        "rust:hics-fm-ops:journal::tests::archive_commit_requires_matching_verified_evidence",
+        "script:slow-copy",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-THM-001",

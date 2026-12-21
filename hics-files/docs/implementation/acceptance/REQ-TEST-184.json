@@ -1,0 +1,145 @@
+{
+  "id": "REQ-TEST-184",
+  "schema": 2,
+  "sources": "23357580e6951b005491d383502f91fef833d755691fcb46319d05f0031b5611",
+  "requirement": "3d52961b8535692c61bc67b54dbead02ada24d9d62f1f826d7c513f70474d5a1",
+  "matrix": "fc44a778a7829bd9f4ea46bbb3d30ae7cf695ff4495a89cfd3c68951d8d971ca",
+  "spec": "673c2b60951d7587596cdc7399588dd29058a7ecb2fdf3c2892e96fef5fe215d",
+  "status": "PASS",
+  "mode": "development",
+  "base": "3050258a2312b9b5a5a4e576c772c90bf169b7e5",
+  "binary": "5486459db7be9d310345f091f02ff698cd0840bdec7797000776859a83419941",
+  "cli": "a22a75289d3c7df4a500450793fd72526a958db6f9bffe13f2e2c9b4b7c0ecad",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "541607a0b3ff66dd0969108249bec694c4e56f6830f078846e1870e5ead3af01"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "d9d51e16c4bc273d54bbe4e72995d06a9284276a8b8aa0c7086a83dd917ee318",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fdfe6b168db37f98c7cc00d38e6271a2d1c234b77e9f88100a353eafc6bce043",
+      "cacheKey": "77888d432b779c9cf4caf466ffdab3304cb0c6f6ec23abc884f0f169c15b1d5c",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4544e5c246448c31a655dcddb9577d94d84930ac1517dec9bd4aafbde32649b7",
+      "cacheKey": "3620718250a085ec0a5c07a2a206f2553a4651f89f208b8b77a0df85963cadc6",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b8de3a67ce170dbbe2820ded56a2a31854288d47c3187d9ffa33838fedbcc974",
+      "cacheKey": "482880c60826279e58d3265216a57f4b148ff67924253a367ec9bea34f00ab7d",
+      "reused": false
+    },
+    "rust:hics-fm-ops:journal::tests::archive_commit_requires_matching_verified_evidence": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9e85dff1ae2e0bf70d7c9f50506f1abe006cb5d53d95cdb52f809d6106539df1",
+      "cacheKey": "e1ad07ccb30faa4a5b533f3a58aa5973871f894fc2be9d5ce83a0c04d87e864d",
+      "reused": false
+    },
+    "rust:hics-fm-ops:journal::tests::copy_validation_keeps_interleaved_evidence_and_bounds_adjacent_reads": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "80cf0261d4f7dddb3eaab9c6b28286edc74f4a385237bdd034b8f0089b91a350",
+      "cacheKey": "60b5e07a28fef42f03f8e9d61749cdbba4adfed05422873ae89537cb06260c83",
+      "reused": false
+    },
+    "script:copy-perf": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fd5c0cb5201adc26b1287a29b555e8f94a1e388de0375d31cf397674a111bcda"
+    },
+    "script:grouped-copy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9bd93630fb4be21ae44be8c92bf8630197bd7f50b8f7328ec076cf17cf3073d8"
+    },
+    "script:slow-copy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "11fb4d367fea9e3bc01c6725d021ccd9b3909e90fe9d330f00133803334d636d"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "058c63d9448e0f56ee9bb6fd37a5c799fe5870beaf30c9bd6e57060fcc14d393",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "1867c73707c7a86f7a4abec334bbf7b56758d674526e7677f54e26eac9f70cf6",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e28209ef33fed63413ede8ecf1a4008877b26ff6667dba4c3949f365bbf45801",
+      "cacheKey": "5b650d0acd3f8e7215338928de9a5ba23226d8975804b80d885bf50e8c72de68",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "ef12ce1567fb292d40e3b146bbf88339b8221b0bdb99b49319aca398045b7dfe",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3461952733950abbf0fef11762bb9e00b64682928395834387979781346af9a7",
+      "cacheKey": "237f9f8f112dc7a63917c564f7a8249353081c0f295a1e91ea36d555ff7b418c",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d98d155e5a8117527fba93ed91e27a4a992404ea163f14505f52441b8cf969d4"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f8e2eaaddc836ed7eb1f97d41078190b2538fcb547c0778ef89fba3b4fd30b15"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e6da5f160681fb826d5439ea320d2efbd2187745c943d6e1e728d20e9613e4b"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dff70e646a505a65e4d3af15a12b1c4006e165222605bcb649a44737365786d7"
+    }
+  },
+  "frames": {
+    "COPY": {
+      "path": "COPY/frames/509276-17.png",
+      "png": "86eba30d7fb4ef81bdc517e2c7479bc74aef0bcdbc55390580c22becc3c05a62",
+      "observation": "Три выделенные строки, фокус на folder, имена выровнены с иконками. Сумма 21 Б в нижней строке. Следующая колонка частично видна у границы таблицы."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/509316-6.png",
+      "png": "ad065b27c792d809a4ea5e9600e2573436ac7856b2568b2655e9fd42f2b512e5",
+      "observation": "В сетке выделен file2.txt, рамка окружает подписи и значок. Подсказка размера значков справа выше строки состояния и не закрывает данные."
+    }
+  }
+}

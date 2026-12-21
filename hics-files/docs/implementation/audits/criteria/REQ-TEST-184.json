@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-184",
+  "spec": "| REQ-TEST-184 | Результаты бенчей публикуются в репозитории (JSON + таблица), регрессия >10 % — красный CI | SHOULD | G-02 | артефакт CI |",
+  "build": "3052d6ce84bc4f98c11b24af170bf1d9065ecc5f",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Публикация фактических результатов F-01",
+      "expected": "В репозитории есть исходные логи, JSON и таблица одного набора измерений",
+      "observed": "Протоколы двух запусков проверены по исходным логам. Повторный разбор отвергает неполные данные.",
+      "verdict": "PASS",
+      "probes": [
+        "script:copy-perf",
+        "gui:COPY",
+        "script:grouped-copy"
+      ],
+      "route": "F-01 → проверка файлов → отчёт JSON и Markdown → сравнение на выделенном исполнителе",
+      "check": "script:copy-perf + gui:COPY + script:grouped-copy"
+    },
+    {
+      "condition": "Порог регрессии в CI",
+      "expected": "Медиана трёх проверенных прогонов строго выше 110% контрольной приводит к ненулевому выходу",
+      "observed": "Локальный тест команды с синтетическими замерами 100 → 110 и 111. При превышении сохранены JSON и таблица, код выхода ненулевой. Удалённый запуск workflow не выполнялся.",
+      "verdict": "PASS",
+      "probes": [
+        "script:copy-perf"
+      ],
+      "route": "F-01 → проверка файлов → отчёт JSON и Markdown → сравнение на выделенном исполнителе",
+      "check": "script:copy-perf"
+    },
+    {
+      "condition": "Повторная проверка журнальных событий под нагрузкой",
+      "expected": "Локальный префикс достаточен только для последовательных записей, чередование требует полной истории",
+      "observed": "Проверены 32 промежуточные операции, 99 событий после повторного открытия и отказ при недостающем подтверждении архива.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-ops:journal::tests::copy_validation_keeps_interleaved_evidence_and_bounds_adjacent_reads",
+        "rust:hics-fm-ops:journal::tests::archive_commit_requires_matching_verified_evidence",
+        "script:slow-copy",
+        "gui:VIEWS"
+      ],
+      "route": "F-01 → проверка файлов → отчёт JSON и Markdown → сравнение на выделенном исполнителе",
+      "check": "rust:hics-fm-ops:journal::tests::copy_validation_keeps_interleaved_evidence_and_bounds_adjacent_reads + rust:hics-fm-ops:journal::tests::archive_commit_requires_matching_verified_evidence + script:slow-copy + gui:VIEWS"
+    }
+  ]
+}
