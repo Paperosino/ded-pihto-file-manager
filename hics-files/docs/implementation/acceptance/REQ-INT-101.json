@@ -1,0 +1,121 @@
+{
+  "id": "REQ-INT-101",
+  "schema": 2,
+  "sources": "07d99895388e9868aac902bf9945904c7038a625e6b529e5975f5048729ef274",
+  "requirement": "c74f49c184d408a3e84e9d082dea14af652a806362c244f137b108614c076c2b",
+  "matrix": "9584c9df1285546be18845a9e4f49f68128233900354445e56b0cb09da6317df",
+  "spec": "db693b9c0fadba4ef1995c9da2906606c1ca59816c9d09e9db2b55670d682bd6",
+  "status": "PASS",
+  "mode": "development",
+  "base": "5b5e2464fb9f863fe88c49cb3ad7d789e00d38cb",
+  "binary": "89b7ff07a1f72da5403de461b733a6e5fa4d63540b7553c27baa7a7a1dd553c8",
+  "cli": "58c06fcf65a55c28f677971bfa970c514c33489327b26b33ee09f4d17bfb2001",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ac3af103071f59bfbe397644e099723b0b98eefb1edb103e54390b2bbbbae535"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "c9979d9e9b024fdd9e1770b09f4625df2677b9d464dd4ae66813ecc6df0d1059",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "254f9dc73e690a3a7d943f78f53e9caebdaade556a609ce3fdc70ef3ecf70bd3",
+      "cacheKey": "790795aa3bc11e80f17866988ec5216142dc7fc59cfcd152a7cf8ad12313867a",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7414de9b5390b4f0056c9bd4ddd5289a4414af899be6a0be0eb4c4c74484cbfb",
+      "cacheKey": "33440cc464ba372fe95660b3884b2c788566157dd80c6174282c06183409b6f5",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e1dbf825d058bc684376a3364842594a2bce04340f2d3318afa742a4761fce02",
+      "cacheKey": "ca774624512e2e96822f146e09d529d89c4538968bd9b65148ba295ed64c91aa",
+      "reused": false
+    },
+    "script:resume": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "991af15d9397a10686042bce55e5b6ea181c3b7f5f226b93bac31718ac3e869d"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "0259dafa4135c971d00e503310a5a81271dd52741a3b03c94f05126cb724fe35",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "6be0cd079675e47b27f4caf3f1665b42446c6eb0cb941380450b0c66239c8a3a",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "11b87c525b7fdfaa92e784d845fe74797d55ce46308fddfea4e32fe49cd3a6a0",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "2e7f6678f9f5e0bfe3640baec48e9b59a85c0a2d8cd5f4959930eba430e25126",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b611e459ef3a0978bc967d496af7a5c31082797385c97329cc182ff9e10e14c1",
+      "cacheKey": "fb2676caa2dde0ee82a7e9565f772c80d7fa554f99d3092ff2bdb5d508751194",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "17c98596bc4fe8dd160ced4769a09ded258458ea7fa1a20c8b1288a67f65478b"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "13166d15055605c88971e070d13c515bef490d89f8c508391e96a8d9709da676"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a356de4cf64ba9b2b443c190729aa22913bdf496ccad1f9e7651b9c3cacb76d"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d9c7916e8b8ae3131e7b134044c097da854b059e18510e7fa572a6868d1f7cd1"
+    }
+  },
+  "frames": {
+    "STORAGE": {
+      "path": "STORAGE/frames/234870-48.png",
+      "png": "5d2eda640f210fc593a6b7bf9ac5aa6466c49bc5d5b76a7e0259b7bb56b6c5a7",
+      "observation": "Светлый диалог «Сеть и диски», в строке Test volume открыт отдельный popup с действиями «Смонтировать» и «Извлечь». Оба пункта в пределах окна."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/234919-6.png",
+      "png": "e9b569070b375c81fa06be8761b89cfd0ea083bf0c1d256d8dca96297f65abe6",
+      "observation": "Режим значков. Выделение file2.txt охватывает подпись и значок. Папка и file10.txt не перекрыты. Внизу виден размер значков 32 px."
+    }
+  }
+}

@@ -2021,9 +2021,19 @@
       "source": "docs/spec/16-archives.md",
       "line": 476,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/protected.rs",
+        "crates/hics-fm-qt/src/model/extraction.rs",
+        "qml/Hics/Files/ExtractionPanel.qml",
+        "docs/implementation/ARCHIVE_OPERATIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-016.json",
+        "rust:hics-fm-backend-archive:legacy_zip_preflight_checks_all_members_before_publication",
+        "script:archive-legacy",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-ARCV-017",
@@ -7497,9 +7507,19 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 132,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/desktop_progress.cpp",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/StorageDialog.qml",
+        "docs/implementation/FOLDER_SESSION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-101.json",
+        "script:resume",
+        "gui:STORAGE",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-INT-102",

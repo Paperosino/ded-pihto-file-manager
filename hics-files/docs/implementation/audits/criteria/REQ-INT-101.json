@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "REQ-INT-101",
+  "spec": "| REQ-INT-101 | При `PrepareForSleep(false)` MUST выполняться ре-валидация открытых каталогов и монтирований. | MUST |",
+  "build": "0f5bc0aeed36493ae2be6a8cdebc292d21f76e95",
+  "review": "Самопроверка §32. Синтетический сигнал D-Bus без физического сна.",
+  "criteria": [
+    {
+      "condition": "При PrepareForSleep(false) обновляются открытые каталоги",
+      "expected": "Обе панели завершают повторное чтение",
+      "observed": "В раздельном окне получены refreshApplied обеих моделей после сигнала под именем login1",
+      "verdict": "PASS",
+      "probes": [
+        "script:resume",
+        "gui:STORAGE",
+        "gui:VIEWS"
+      ],
+      "route": "Две панели → Сеть и диски → сигнал login1 на изолированной шине",
+      "check": "script:resume + gui:STORAGE + gui:VIEWS"
+    },
+    {
+      "condition": "При пробуждении перепроверять монтирования",
+      "expected": "Повторный запрос списка устройств",
+      "observed": "В открытом диалоге дисков проверены начало и завершение обновления. Перед пробуждением проверено отсутствие реакции на true.",
+      "verdict": "PASS",
+      "probes": [
+        "script:resume",
+        "gui:STORAGE",
+        "gui:VIEWS"
+      ],
+      "route": "Две панели → Сеть и диски → сигнал login1 на изолированной шине",
+      "check": "script:resume + gui:STORAGE + gui:VIEWS"
+    }
+  ]
+}

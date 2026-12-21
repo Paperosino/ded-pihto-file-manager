@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-016",
+  "spec": "| REQ-ARCV-016 | ZipCrypto MUST поддерживаться на чтение с предупреждением о слабости схемы в UI. | MUST | Тест с zipcrypto-архивом; наличие предупреждения. |",
+  "build": "0f5bc0aeed36493ae2be6a8cdebc292d21f76e95",
+  "review": "Самопроверка §32 с внешним архиватором 7-Zip и контрольным содержимым.",
+  "criteria": [
+    {
+      "condition": "Чтение традиционного ZipCrypto",
+      "expected": "Оба файла совпадают с оригиналами, повреждение и неверный пароль исключают публикацию",
+      "observed": "Архив 7-Zip распакован, проверены байты и два отказа планирования",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-archive:legacy_zip_preflight_checks_all_members_before_publication"
+      ],
+      "route": "Archive → plan_with_password → write",
+      "check": "rust:hics-fm-backend-archive:legacy_zip_preflight_checks_all_members_before_publication"
+    },
+    {
+      "condition": "Предупреждение в пользовательском интерфейсе",
+      "expected": "Видно предупреждение о слабой защите, возможна повторная попытка",
+      "observed": "До ввода и после отказа показано предупреждение, поле очищено, каталог отсутствует. После подтверждения сверены байты.",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-legacy",
+        "gui:VIEWS"
+      ],
+      "route": "Выделить ZIP → распаковать → Enter → повторить мышью",
+      "check": "script:archive-legacy + gui:VIEWS"
+    }
+  ]
+}
