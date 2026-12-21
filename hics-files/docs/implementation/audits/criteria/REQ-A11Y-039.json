@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-A11Y-039",
+  "spec": "| REQ-A11Y-039 | MUST существовать автотест, снимающий дерево AT-SPI2 и сверяющий роли/имена с эталоном. | MUST |",
+  "build": "8d77a2809b13f1f4855daeef014cfc0035eaca08",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Снять дерево приложения на отдельной шине",
+      "expected": "Роли и имена равны независимому эталону",
+      "observed": "AT-SPI2 проверяет Table и каждую ListItem по списку фикстуры в двух направлениях",
+      "verdict": "PASS",
+      "probes": [
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS"
+      ],
+      "route": "Список файлов → Qt → Снять дерево приложения на отдельной шине",
+      "check": "script:virtual-rows + script:accessible-rows + gui:VIEWS"
+    }
+  ]
+}

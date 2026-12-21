@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-VIEW-113",
+  "spec": "| REQ-VIEW-113 | Дорогие роли (размер папки, mime, миниатюра) разрешаются асинхронно; первый кадр не ждёт ни одного `statx` | MUST | Dolphin | профиль: до первого кадра нет `statx` по всем записям |",
+  "build": "8d77a2809b13f1f4855daeef014cfc0035eaca08",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Запустить приложение с 2305 элементами",
+      "expected": "Первый кадр до statx по элементам",
+      "observed": "Трасса первого frameSwapped и statx по zN.txt, после кадра видны запросы и три пакета строк",
+      "verdict": "PASS",
+      "probes": [
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS"
+      ],
+      "route": "Список файлов → Qt → Запустить приложение с 2305 элементами",
+      "check": "script:virtual-rows + script:accessible-rows + gui:VIEWS"
+    }
+  ]
+}

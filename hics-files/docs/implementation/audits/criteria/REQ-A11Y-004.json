@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-A11Y-004",
+  "spec": "| REQ-A11Y-004 | `childCount()` MUST возвращать число **видимых** строк (с учётом фильтра), а не число записей в хранилище. | MUST |",
+  "build": "8d77a2809b13f1f4855daeef014cfc0035eaca08",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Сузить список фильтром и очистить",
+      "expected": "Число детей соответствует проекции",
+      "observed": "Сначала один file2.txt, затем три строки. Проверено на английском и русском",
+      "verdict": "PASS",
+      "probes": [
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS",
+        "gui:FILTER"
+      ],
+      "route": "Список файлов → Qt → Сузить список фильтром и очистить",
+      "check": "script:virtual-rows + script:accessible-rows + gui:VIEWS + gui:FILTER"
+    }
+  ]
+}

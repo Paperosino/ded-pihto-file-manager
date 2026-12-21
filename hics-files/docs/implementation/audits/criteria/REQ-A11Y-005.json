@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-A11Y-005",
+  "spec": "| REQ-A11Y-005 | Создание accessible-объекта строки MUST быть O(1) и MUST NOT выполнять I/O. | MUST |",
+  "build": "8d77a2809b13f1f4855daeef014cfc0035eaca08",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Получить строку вне экрана",
+      "expected": "Индексная адресация без обращения к диску",
+      "observed": "Проверена выдача последней строки и повторное получение того же интерфейса. В child только индекс модели, кэш и регистрация Qt",
+      "verdict": "PASS",
+      "probes": [
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS"
+      ],
+      "route": "Список файлов → Qt → Получить строку вне экрана",
+      "check": "script:virtual-rows + script:accessible-rows + gui:VIEWS"
+    }
+  ]
+}

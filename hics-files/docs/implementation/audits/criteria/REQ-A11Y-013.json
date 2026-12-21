@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-A11Y-013",
+  "spec": "| REQ-A11Y-013 | Порядок обхода MUST совпадать с визуальным порядком, включая RTL. | MUST |",
+  "build": "8d77a2809b13f1f4855daeef014cfc0035eaca08",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Пройти представление от первой до последней строки",
+      "expected": "Порядок модели сохраняется в LTR и RTL",
+      "observed": "В обеих конфигурациях проверены папка и 120 имён по порядку",
+      "verdict": "PASS",
+      "probes": [
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS"
+      ],
+      "route": "Список файлов → Qt → Пройти представление от первой до последней строки",
+      "check": "script:virtual-rows + script:accessible-rows + gui:VIEWS"
+    }
+  ]
+}

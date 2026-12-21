@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-A11Y-007",
+  "spec": "| REQ-A11Y-007 | При изменении модели MUST отправляться `QAccessibleTableModelChangeEvent` с точным диапазоном, а не полный сброс дерева. | MUST |",
+  "build": "8d77a2809b13f1f4855daeef014cfc0035eaca08",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Вставить 2305 записей и отфильтровать",
+      "expected": "События описывают точные диапазоны",
+      "observed": "Три вставки 0…1023, 1024…2047, 2048…2304. Проверка проекции после удаления и возврата строк",
+      "verdict": "PASS",
+      "probes": [
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS",
+        "gui:FILTER"
+      ],
+      "route": "Список файлов → Qt → Вставить 2305 записей и отфильтровать",
+      "check": "script:virtual-rows + script:accessible-rows + gui:VIEWS + gui:FILTER"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-A11Y-003",
+  "spec": "| REQ-A11Y-003 | Вид MUST публиковать собственный `QAccessibleInterface` с виртуальными элементами, не создавая `QQuickItem` для невидимых строк. | MUST |",
+  "build": "8d77a2809b13f1f4855daeef014cfc0035eaca08",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Виртуальные строки списка и сетки",
+      "expected": "Строки доступны без собственного QObject",
+      "observed": "AT-SPI перечисляет 121 имя, QAccessible подтверждает отсутствие QObject у строк списка и сетки",
+      "verdict": "PASS",
+      "probes": [
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS"
+      ],
+      "route": "Список файлов → Qt → Виртуальные строки списка и сетки",
+      "check": "script:virtual-rows + script:accessible-rows + gui:VIEWS"
+    }
+  ]
+}

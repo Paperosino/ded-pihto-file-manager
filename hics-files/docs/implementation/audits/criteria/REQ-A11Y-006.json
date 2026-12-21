@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-A11Y-006",
+  "spec": "| REQ-A11Y-006 | Фабрика MUST быть зарегистрирована один раз при старте и MUST NOT регистрироваться на каждый вид. | MUST |",
+  "build": "8d77a2809b13f1f4855daeef014cfc0035eaca08",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Открыть список, сетку, вернуться к списку",
+      "expected": "Одна установка фабрики на процесс",
+      "observed": "Статическая инициализация при load_ui. Переключение видов и проверка обоих контейнеров",
+      "verdict": "PASS",
+      "probes": [
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS"
+      ],
+      "route": "Список файлов → Qt → Открыть список, сетку, вернуться к списку",
+      "check": "script:virtual-rows + script:accessible-rows + gui:VIEWS"
+    }
+  ]
+}

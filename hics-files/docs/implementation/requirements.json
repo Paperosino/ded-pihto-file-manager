@@ -38,45 +38,127 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 129,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VIRTUAL_ROWS.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/AccessibilityHost.qml",
+        "crates/hics-fm-qt/cpp/virtual_rows.cpp",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-003.json",
+        "scripts/gui-smoke.py",
+        "scripts/test-virtual-rows.sh",
+        "scripts/test-virtual-rows.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-A11Y-004",
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 130,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VIRTUAL_ROWS.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/AccessibilityHost.qml",
+        "crates/hics-fm-qt/cpp/virtual_rows.cpp",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-004.json",
+        "scripts/gui-smoke.py",
+        "scripts/test-virtual-rows.sh",
+        "scripts/test-virtual-rows.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS",
+        "gui:FILTER"
+      ]
     },
     {
       "id": "REQ-A11Y-005",
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 131,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VIRTUAL_ROWS.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/AccessibilityHost.qml",
+        "crates/hics-fm-qt/cpp/virtual_rows.cpp",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-005.json",
+        "scripts/gui-smoke.py",
+        "scripts/test-virtual-rows.sh",
+        "scripts/test-virtual-rows.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-A11Y-006",
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 132,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VIRTUAL_ROWS.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/AccessibilityHost.qml",
+        "crates/hics-fm-qt/cpp/virtual_rows.cpp",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-006.json",
+        "scripts/gui-smoke.py",
+        "scripts/test-virtual-rows.sh",
+        "scripts/test-virtual-rows.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-A11Y-007",
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 133,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VIRTUAL_ROWS.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/AccessibilityHost.qml",
+        "crates/hics-fm-qt/cpp/virtual_rows.cpp",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-007.json",
+        "scripts/gui-smoke.py",
+        "scripts/test-virtual-rows.sh",
+        "scripts/test-virtual-rows.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS",
+        "gui:FILTER"
+      ]
     },
     {
       "id": "REQ-A11Y-008",
@@ -148,9 +230,25 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 188,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VIRTUAL_ROWS.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/AccessibilityHost.qml",
+        "crates/hics-fm-qt/cpp/virtual_rows.cpp",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-013.json",
+        "scripts/gui-smoke.py",
+        "scripts/test-virtual-rows.sh",
+        "scripts/test-virtual-rows.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-A11Y-014",
@@ -281,18 +379,51 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 251,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VIRTUAL_ROWS.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/AccessibilityHost.qml",
+        "crates/hics-fm-qt/cpp/virtual_rows.cpp",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-023.json",
+        "scripts/gui-smoke.py",
+        "scripts/test-virtual-rows.sh",
+        "scripts/test-virtual-rows.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-A11Y-024",
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 252,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VIRTUAL_ROWS.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/AccessibilityHost.qml",
+        "crates/hics-fm-qt/cpp/virtual_rows.cpp",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-024.json",
+        "scripts/gui-smoke.py",
+        "scripts/test-virtual-rows.sh",
+        "scripts/test-virtual-rows.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS",
+        "gui:ACTIVATE"
+      ]
     },
     {
       "id": "REQ-A11Y-025",
@@ -526,9 +657,25 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 349,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VIRTUAL_ROWS.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/AccessibilityHost.qml",
+        "crates/hics-fm-qt/cpp/virtual_rows.cpp",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-039.json",
+        "scripts/gui-smoke.py",
+        "scripts/test-virtual-rows.sh",
+        "scripts/test-virtual-rows.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-A11Y-040",
@@ -28532,9 +28679,25 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1042,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VIRTUAL_ROWS.md",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/AccessibilityHost.qml",
+        "crates/hics-fm-qt/cpp/virtual_rows.cpp",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-113.json",
+        "scripts/gui-smoke.py",
+        "scripts/test-virtual-rows.sh",
+        "scripts/test-virtual-rows.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-VIEW-114",

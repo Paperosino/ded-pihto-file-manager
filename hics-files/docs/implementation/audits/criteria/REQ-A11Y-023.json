@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-A11Y-023",
+  "spec": "| REQ-A11Y-023 | Элемент списка MUST предоставлять действия `click`, `showMenu`, `setFocus`; папка — ещё `expand`. | MUST |",
+  "build": "8d77a2809b13f1f4855daeef014cfc0035eaca08",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Запросить действия файла и папки",
+      "expected": "click, showMenu, setFocus и expand только у папки",
+      "observed": "AT-SPI получает оба набора, переводит фокус, открывает папку и вызывает меню",
+      "verdict": "PASS",
+      "probes": [
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS"
+      ],
+      "route": "Список файлов → Qt → Запросить действия файла и папки",
+      "check": "script:virtual-rows + script:accessible-rows + gui:VIEWS"
+    }
+  ]
+}

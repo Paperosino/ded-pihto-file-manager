@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-A11Y-024",
+  "spec": "| REQ-A11Y-024 | Действия AT MUST вызывать те же `ActionId`, что мышь и клавиатура ([13](13-interaction.md) §3.7). | MUST |",
+  "build": "8d77a2809b13f1f4855daeef014cfc0035eaca08",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Выполнить действия внешнего клиента",
+      "expected": "Открытие и контекст через общие команды",
+      "observed": "click и expand приводят к inside.txt, showMenu выделяет цель. Код проходит через registry.dispatch",
+      "verdict": "PASS",
+      "probes": [
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "gui:VIEWS",
+        "gui:ACTIVATE"
+      ],
+      "route": "Список файлов → Qt → Выполнить действия внешнего клиента",
+      "check": "script:virtual-rows + script:accessible-rows + gui:VIEWS + gui:ACTIVATE"
+    }
+  ]
+}
