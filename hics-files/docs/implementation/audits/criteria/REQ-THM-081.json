@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-THM-081",
+  "spec": "| REQ-THM-081 | Метаданные, уже известные из генерации миниатюры, MUST NOT извлекаться повторно. | SHOULD | Тест: после генерации панель не вызывает EXIF-парсер. |",
+  "build": "599ebbb16a042b701d00b2cb4ea0245664a69d00",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Повторное использование размеров",
+      "expected": "Готовая миниатюра передаёт размеры инспектору без повторного разбора заголовка",
+      "observed": "После генерации настоящего BMP инспектор с пустым источником вернул 4 × 2. Проверен также кэшированный декодер.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::hover_reads_cache_without_generating"
+      ],
+      "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
+      "check": "gui:GALLERY + rust:hics-fm-qt:preview::thumbnail_runtime::tests::hover_reads_cache_without_generating"
+    }
+  ]
+}

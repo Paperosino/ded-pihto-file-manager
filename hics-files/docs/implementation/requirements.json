@@ -11490,9 +11490,24 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1114,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/INSPECTOR.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/preview_inspector.rs",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs",
+        "crates/hics-fm-qt/src/properties_registry.rs",
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-143.json",
+        "crates/hics-fm-qt/cpp/smoke_gallery.inc",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:properties_registry::tests::roundtrip"
+      ]
     },
     {
       "id": "REQ-META-241",
@@ -24174,45 +24189,121 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1497,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/INSPECTOR.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/preview_inspector.rs",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs",
+        "crates/hics-fm-qt/src/properties_registry.rs",
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-079.json",
+        "crates/hics-fm-qt/cpp/smoke_gallery.inc",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::inspector::tests::rapid_selection"
+      ]
     },
     {
       "id": "REQ-THM-080",
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1498,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/INSPECTOR.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/preview_inspector.rs",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs",
+        "crates/hics-fm-qt/src/properties_registry.rs",
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-080.json",
+        "crates/hics-fm-qt/cpp/smoke_gallery.inc",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::inspector::tests::bounded"
+      ]
     },
     {
       "id": "REQ-THM-081",
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1499,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/INSPECTOR.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/preview_inspector.rs",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs",
+        "crates/hics-fm-qt/src/properties_registry.rs",
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-081.json",
+        "crates/hics-fm-qt/cpp/smoke_gallery.inc",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::hover_reads_cache_without_generating"
+      ]
     },
     {
       "id": "REQ-THM-082",
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1500,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/INSPECTOR.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/preview_inspector.rs",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs",
+        "crates/hics-fm-qt/src/properties_registry.rs",
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-082.json",
+        "crates/hics-fm-qt/cpp/smoke_gallery.inc",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::inspector::tests::interrupted",
+        "rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish"
+      ]
     },
     {
       "id": "REQ-THM-083",
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1501,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/INSPECTOR.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/preview_inspector.rs",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs",
+        "crates/hics-fm-qt/src/properties_registry.rs",
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-083.json",
+        "crates/hics-fm-qt/cpp/smoke_gallery.inc",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::inspector::tests::gps_policy"
+      ]
     },
     {
       "id": "REQ-THM-084",
@@ -24332,9 +24423,18 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1583,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/INSPECTOR.md",
+        "crates/hics-fm-core/examples/hics-fm-bench.rs",
+        "scripts/acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-091.json",
+        "scripts/acceptance.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:thumb-cache"
+      ]
     },
     {
       "id": "REQ-THM-092",
@@ -24439,18 +24539,43 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1117,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/INSPECTOR.md",
+        "crates/hics-fm-core/examples/hics-fm-bench.rs",
+        "scripts/acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-153.json",
+        "scripts/acceptance.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:thumb-cache"
+      ]
     },
     {
       "id": "REQ-THM-154",
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1118,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/INSPECTOR.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/preview_inspector.rs",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs",
+        "crates/hics-fm-qt/src/properties_registry.rs",
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-154.json",
+        "crates/hics-fm-qt/cpp/smoke_gallery.inc",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "gui:QUICKVIEW",
+        "gui:QUICKVIEW_NARROW"
+      ]
     },
     {
       "id": "REQ-THM-251",
@@ -27660,9 +27785,24 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1041,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/INSPECTOR.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/preview_inspector.rs",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs",
+        "crates/hics-fm-qt/src/properties_registry.rs",
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-112.json",
+        "crates/hics-fm-qt/cpp/smoke_gallery.inc",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:properties_registry::tests::roundtrip"
+      ]
     },
     {
       "id": "REQ-VIEW-113",
