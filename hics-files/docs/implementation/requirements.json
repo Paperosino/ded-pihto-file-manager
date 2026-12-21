@@ -14977,7 +14977,9 @@
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-qt/src/copy_job.rs",
         "qml/Hics/Files/CopyReportDialog.qml",
-        "docs/implementation/JOURNAL.md"
+        "docs/implementation/JOURNAL.md",
+        "crates/hics-fm-ops/src/engine/copy_window.rs",
+        "crates/hics-fm-ops/src/journal.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-082.json",
@@ -14988,7 +14990,11 @@
         "rust:hics-fm-ops:engine::copy_batch_undo::large_tests::multipart_copy_undo_reopens_and_removes_only_created_files",
         "rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_is_postorder",
         "rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_refuses_replaced_link",
-        "rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_preserves_unrecorded_arrivals"
+        "rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_preserves_unrecorded_arrivals",
+        "script:copy-barriers",
+        "script:grouped-copy",
+        "rust:hics-fm-ops:journal::tests::window_barrier_failure_poisoning_blocks_further_copies",
+        "rust:hics-fm-qt:copy_job::tests::groups::window_stops_on_replaced_second_source_without_replaying_prefix"
       ]
     },
     {

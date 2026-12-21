@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-OPS-082",
   "spec": "| REQ-OPS-082 | Undo копирования MUST удалять скопированное (с подтверждением при большом объёме). | MUST |",
-  "build": "d0a2d0ddaf8d3c8f471c70aa72569b7e52447fa0",
+  "build": "88d2c53e34c5a36d2dd18b948772be698bf838ac",
   "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
   "criteria": [
     {
@@ -44,6 +44,33 @@
       ],
       "route": "Отчёт о копировании → подтверждение отмены → проверка файлов на диске",
       "check": "gui:COPY + rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_is_postorder + rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_refuses_replaced_link + rust:hics-fm-ops:engine::copy_batch_undo::tests::undo_created_tree_preserves_unrecorded_arrivals"
+    },
+    {
+      "condition": "Границы группового подтверждения до общей записи Undo",
+      "expected": "Не приписывать пропущенным операциям успешное завершение, сверить префикс после остановки",
+      "observed": "Четыре аварийных выхода. Дважды прочитан журнал, сверены 0, 1, 64 и 401 файл по inode и содержимому. В штатном сценарии отмена убрала только созданные копии.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:COPY",
+        "script:copy-barriers",
+        "script:grouped-copy"
+      ],
+      "route": "F5 → копирование файлов → подтверждение результата и Undo",
+      "check": "gui:COPY + script:copy-barriers + script:grouped-copy"
+    },
+    {
+      "condition": "Нет положительного подтверждения при ошибке синхронизации",
+      "expected": "Потерянное подтверждение останавливает копирование, неподтверждённый элемент не участвует в Undo",
+      "observed": "После EIO интерфейс подтвердил 63 копии, на диске обнаружено 64 файла. Отброшенный хвост оставил намерение Pending. Проверена подмена источника после первой публикации.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:COPY",
+        "script:copy-barriers",
+        "rust:hics-fm-ops:journal::tests::window_barrier_failure_poisoning_blocks_further_copies",
+        "rust:hics-fm-qt:copy_job::tests::groups::window_stops_on_replaced_second_source_without_replaying_prefix"
+      ],
+      "route": "F5 → копирование файлов → подтверждение результата и Undo",
+      "check": "gui:COPY + script:copy-barriers + rust:hics-fm-ops:journal::tests::window_barrier_failure_poisoning_blocks_further_copies + rust:hics-fm-qt:copy_job::tests::groups::window_stops_on_replaced_second_source_without_replaying_prefix"
     }
   ]
 }
