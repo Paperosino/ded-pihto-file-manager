@@ -128,6 +128,8 @@ def plan(key, matrix, paths, strict=True):
         "REQ-OPS-133": ("script:progress",),
         "REQ-META-024": ("script:file-inspection",),
         "REQ-META-093": ("script:file-inspection",),
+        "REQ-ENG-114": ("script:view-budgets",),
+        "REQ-ENG-116": ("script:view-budgets","script:view-perf"),
         "REQ-TEST-184": ("script:copy-perf", "script:grouped-copy"),
         "REQ-PERF-011": ("script:grouped-copy", "script:slow-copy"),
         "REQ-PERF-202": ("script:grouped-copy", "script:slow-copy", "script:long-pause", "script:long-cancel"),

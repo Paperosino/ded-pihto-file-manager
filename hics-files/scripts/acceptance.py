@@ -92,6 +92,13 @@ def audit_script(stage,text):
                           "PASS barrier 65 published=64 pending=0", "PASS barrier 408 published=401 pending=0",
                           "INJECT journal sync 65 EIO", "PASS sync failure stopped after 63 confirmed copies",
                           "PASS barrier eio published=64 pending=0"])
+    elif stage=="script:view-budgets":
+        exact_lines(text,["PASS 11 release CPU and thumbnail JSON series"])
+    elif stage=="script:view-perf":
+        report=json.loads(text)
+        require(report["profile"]=="offscreen-software" and report["quick"] is True
+                and [r["rows"] for r in report["samples"]]==[0,10000,10000,100000]
+                and report["samples"][-1]["recycled"],"missing directory measurements")
     elif stage=="script:copy-perf":
         exact_lines(text,["PASS F01 median threshold and verified profiles"])
     elif stage=="script:grouped-copy":
@@ -638,6 +645,8 @@ def commands(out,binary,cases,selected,base):
         "script:layout":["bash","qa/folder-state/layout.sh",binary,out/"layout"],
         "script:file-inspection":["bash","qa/file-inspection/run.sh",binary,out/"file-inspection"],
         "script:copy-barriers":["bash","qa/folder-state/layout.sh",binary,out/"copy-barriers","barriers"],
+        "script:view-budgets":PY+["scripts/test-view-budgets.py"],
+        "script:view-perf":PY+["scripts/view-perf.py",binary,"--quick"],
         "script:copy-perf":PY+["scripts/test-copy-perf.py"],
         "script:grouped-copy":["bash","qa/folder-state/layout.sh",binary,out/"grouped-copy","grouped"],
         "script:slow-copy":["bash","qa/folder-state/layout.sh",binary,out/"slow-copy","slow"],

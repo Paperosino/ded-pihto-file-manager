@@ -15,9 +15,31 @@
 #include <QtConcurrent/QtConcurrentRun>
 #include <QVariant>
 #include <limits>
+#include <string_view>
 #include <algorithm>
 
 namespace hics {
+namespace {
+// The immutable Rust slice lives throughout one projection call. Keep only the
+// last value per low-cardinality field. Names and URIs are never interned.
+class RepeatedText {
+    std::string_view previous;
+    QString decoded;
+public:
+    QString operator()(const ::rust::String& value) {
+        const std::string_view bytes(value.data(), value.size());
+        if (previous != bytes) {
+            decoded = QString::fromUtf8(bytes.data(), static_cast<qsizetype>(bytes.size()));
+            previous = bytes;
+        }
+        return decoded;
+    }
+};
+struct BatchText {
+    RepeatedText kind_id, mime, icon, link_badge, type_description;
+};
+} // namespace
+
 static void requireGuiThread(const QObject* owner) {
     if (!QThread::isMainThread() || owner->thread() != QThread::currentThread())
         qFatal("FolderModelShim publication outside the GUI thread");
@@ -350,6 +372,7 @@ bool FolderModelShim::update_rows(::rust::Slice<const RowInsertion> updates) {
     auto text = [](const ::rust::String& value) {
         return QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size()));
     };
+    BatchText shared;
     for (const auto& update : updates) {
         auto& cached = m_rows[update.row];
         const auto& entry = update.entry;
@@ -376,12 +399,12 @@ bool FolderModelShim::update_rows(::rust::Slice<const RowInsertion> updates) {
             cached.allocated = entry.allocated;
             roles.append(AllocatedRole); roles.append(AllocatedBytesRole);
         }
-        replace(cached.kindId, text(entry.kind_id), ClassRole);
+        replace(cached.kindId, shared.kind_id(entry.kind_id), ClassRole);
         replace(cached.nameHex, text(entry.name_hex), NameHexRole);
-        replace(cached.mime, text(entry.mime), MimeRole);
-        replace(cached.typeDescription, text(entry.type_description), TypeDescriptionRole);
-        replace(cached.icon, text(entry.icon), IconRole);
-        replace(cached.linkBadge, text(entry.link_badge), LinkBadgeRole);
+        replace(cached.mime, shared.mime(entry.mime), MimeRole);
+        replace(cached.typeDescription, shared.type_description(entry.type_description), TypeDescriptionRole);
+        replace(cached.icon, shared.icon(entry.icon), IconRole);
+        replace(cached.linkBadge, shared.link_badge(entry.link_badge), LinkBadgeRole);
         // Selection belongs to the stable ID. A refreshed UiRow has no authority
         // to clear it, even when every metadata field changes.
         if (roles.isEmpty()) continue;
@@ -433,18 +456,19 @@ bool FolderModelShim::patch_rows(::rust::Slice<const int32_t> removed, ::rust::S
         const int length = static_cast<int>(cursor - start);
         beginInsertRows({}, first, first + length - 1);
         m_rows.insert(first, length, CachedRow{});
+        BatchText shared;
         for (size_t offset = start; offset < cursor; ++offset) {
             const auto& row = inserted[offset].entry;
             m_rows[inserted[offset].row] = {
                 QString::fromUtf8(row.name.data(), static_cast<qsizetype>(row.name.size())),
                 QString::fromUtf8(row.uri.data(), static_cast<qsizetype>(row.uri.size())), row.directory, row.id,
                 false, row.size, row.modified, row.allocated,
-                QString::fromUtf8(row.kind_id.data(), static_cast<qsizetype>(row.kind_id.size())),
+                shared.kind_id(row.kind_id),
                 QString::fromUtf8(row.name_hex.data(), static_cast<qsizetype>(row.name_hex.size())),
-                QString::fromUtf8(row.mime.data(), static_cast<qsizetype>(row.mime.size())),
-                QString::fromUtf8(row.icon.data(), static_cast<qsizetype>(row.icon.size())),
-                QString::fromUtf8(row.link_badge.data(), static_cast<qsizetype>(row.link_badge.size())),
-                QString::fromUtf8(row.type_description.data(), static_cast<qsizetype>(row.type_description.size())), row.modified_available, row.modified_nsec};
+                shared.mime(row.mime),
+                shared.icon(row.icon),
+                shared.link_badge(row.link_badge),
+                shared.type_description(row.type_description), row.modified_available, row.modified_nsec};
         }
         endInsertRows();
     }
@@ -464,16 +488,17 @@ void FolderModelShim::append_rows(::rust::Slice<const UiRow> rows) {
     if (rows.empty() || rows.size() > static_cast<size_t>(std::numeric_limits<int>::max() - count())) return;
     const int first=count();
     beginInsertRows({}, first, first + static_cast<int>(rows.size()) - 1);
+    BatchText shared;
     for (const auto& row : rows) {
         m_rows.append({QString::fromUtf8(row.name.data(), static_cast<qsizetype>(row.name.size())),
             QString::fromUtf8(row.uri.data(), static_cast<qsizetype>(row.uri.size())), row.directory, row.id,
             false, row.size, row.modified, row.allocated,
-            QString::fromUtf8(row.kind_id.data(), static_cast<qsizetype>(row.kind_id.size())),
+            shared.kind_id(row.kind_id),
             QString::fromUtf8(row.name_hex.data(), static_cast<qsizetype>(row.name_hex.size())),
-            QString::fromUtf8(row.mime.data(), static_cast<qsizetype>(row.mime.size())),
-            QString::fromUtf8(row.icon.data(), static_cast<qsizetype>(row.icon.size())),
-            QString::fromUtf8(row.link_badge.data(), static_cast<qsizetype>(row.link_badge.size())),
-            QString::fromUtf8(row.type_description.data(), static_cast<qsizetype>(row.type_description.size())), row.modified_available, row.modified_nsec});
+            shared.mime(row.mime),
+            shared.icon(row.icon),
+            shared.link_badge(row.link_badge),
+            shared.type_description(row.type_description), row.modified_available, row.modified_nsec});
     }
     if (qEnvironmentVariableIntValue("HICS_FM_TEST_LIST_BATCHES") == 1 && objectName() == "folderModel") {
         qInfo("LIST_BATCH %d %d", first, count() - first);

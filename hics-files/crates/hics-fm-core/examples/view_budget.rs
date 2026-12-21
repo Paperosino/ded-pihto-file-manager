@@ -29,6 +29,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut indices: Vec<_> = (0..rows.len()).collect();
         let start = Instant::now();
         indices.sort_by(|&a, &b| sort.compare(rows[a], rows[b]));
+        std::hint::black_box(&indices);
         let elapsed = start.elapsed();
         assert!(indices.windows(2).all(|p| !sort.compare(rows[p[0]], rows[p[1]]).is_gt()));
         println!(r#"{{"bench":"sort/{field:?}","ns":{}}}"#, elapsed.as_nanos());
@@ -50,7 +51,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .collect::<Result<Vec<_>, _>>()?;
     let spec = BatchRenameSpec { pattern: "{name}-{n}".into(), ..BatchRenameSpec::default() };
     let start = Instant::now();
-    let preview = preview_batch_rename(&items, &spec, &[])?;
+    let preview = std::hint::black_box(preview_batch_rename(&items, &spec, &[])?);
     let elapsed = start.elapsed();
     assert_eq!(preview.rows.len(), 1000);
     assert!(preview.conflicts.is_empty() && preview.rows.iter().all(|r| r.new.is_some()));

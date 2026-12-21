@@ -2,7 +2,8 @@
 use hics_fm_core::{SizeClass, ThumbnailCache, ThumbnailMeta, annotate_thumbnail};
 use std::time::{Duration, Instant};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    if !std::env::args().skip(1).eq(["thumbs", "--from-cache"]) {
+    let json = std::env::args().skip(1).eq(["thumbs", "--from-cache", "--message-format", "json"]);
+    if !json && !std::env::args().skip(1).eq(["thumbs", "--from-cache"]) {
         return Err("expected thumbs --from-cache".into());
     }
     let base = tempfile::tempdir()?;
@@ -31,7 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for n in 0..10000 {
         let m = meta(n * 7919 % 10000);
         let start = Instant::now();
-        let bytes = cache.read(class, &m.uri, &m)?.ok_or("cache miss")?;
+        let bytes = std::hint::black_box(cache.read(class, &m.uri, &m)?.ok_or("cache miss")?);
         samples.push(start.elapsed());
         if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
             return Err("unexpected payload".into());
@@ -39,10 +40,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     samples.sort_unstable();
     let p99 = samples[9899];
-    println!("hits={} p99_ns={}", samples.len(), p99.as_nanos());
+    if json {
+        println!(
+            r#"{{"bench":"thumbs/cache_p99","hits":{},"ns":{}}}"#,
+            samples.len(),
+            p99.as_nanos()
+        );
+    } else {
+        println!("hits={} p99_ns={}", samples.len(), p99.as_nanos());
+    }
     if p99 > Duration::from_millis(2) {
         return Err("p99 > 2 ms".into());
     }
-    println!("PASS cache 10000");
+    if !json {
+        println!("PASS cache 10000");
+    }
     Ok(())
 }

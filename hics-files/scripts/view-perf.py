@@ -1,0 +1,86 @@
+"""Measure the actual Qt window. Offscreen samples are informational only."""
+import argparse
+import json
+import os
+from pathlib import Path
+import statistics
+import subprocess
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run(binary, probe, home, count, seconds, target=None):
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(HOME=str(home), PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=tmp, TMPDIR=tmp,
+                   QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
+                   BENCH_ROWS=str(count), BENCH_SECONDS=str(seconds), LD_PRELOAD=str(probe))
+        for name in ("DATA", "CACHE", "CONFIG", "STATE"):
+            env[f"XDG_{name}_HOME"] = f"{tmp}/{name}"
+        env["XDG_CACHE_HOME"] = str(home.parent / "cache")
+        if target:
+            env["BENCH_TARGET"] = target.as_uri()
+        env["BENCH_START"] = str(time.monotonic_ns())
+        result = subprocess.run([binary], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                timeout=seconds+120, check=True)
+        row = json.loads(result.stdout)
+        if (row["rows"] != count or row["rss_kib"] <= 0 or row["final_kib"] <= 0
+                or not 0 < row["swap_ms"] <= row["ready_ms"]):
+            raise ValueError(row)
+        if count == 100000:
+            if (not row["recycled"] or row["frames"] < 30 or row["p99_ms"] <= 0
+                    or row["scroll_ms"] < seconds*1000 or row["high"] - row["low"] < 1000):
+                raise ValueError(row)
+        elif row["tab_ms"] <= 0:
+            raise ValueError(row)
+        return row
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("binary", type=Path)
+    parser.add_argument("--message-format", choices=["json"], default="json")
+    parser.add_argument("--quick", action="store_true")
+    args = parser.parse_args()
+    binary = args.binary.resolve(strict=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        probe = work / "probe.so"
+        flags = subprocess.check_output(["pkg-config", "--cflags", "--libs", "Qt6Quick", "Qt6Test"], text=True)
+        subprocess.run(["c++", "-fPIC", "-shared", "-std=c++20", "-O2",
+                        ROOT / "qa/view-perf/probe.cpp", "-o", probe, *flags.split()], check=True)
+        home = work / "home"
+        home.mkdir()
+        empty = work / "empty"
+        empty.mkdir()
+        samples = []
+        previous = 0
+        for count in (0, 10000, 100000):
+            for i in range(previous, count):
+                (home / f"entry-{i:06}").touch()
+            previous = count
+            if not args.quick:
+                start = time.monotonic()
+                while time.monotonic() - start < 3:
+                    run(binary, probe, home, count, 3)
+            for _ in range(1 if args.quick or count == 100000 else 30):
+                samples.append(run(binary, probe, home, count, 5 if args.quick else 600))
+                if count == 10000:
+                    samples.append(run(binary, probe, empty, count, 0, target=home))
+        def median(count, field):
+            return statistics.median(r[field] for r in samples if r["rows"] == count and not r["navigation"])
+        scroll = samples[-1]
+        values = {"navigation_ms": statistics.median(r["tab_ms"] for r in samples if r["navigation"]),
+                  "startup_ms": median(0,"swap_ms"), "interactive_ms": median(0,"ready_ms"),
+                  "empty_tab_ms": median(0,"tab_ms"), "large_tab_ms": median(10000,"tab_ms"),
+                  "rss_delta_kib": scroll["rss_kib"]-median(0,"rss_kib"),
+                  "scroll_p99_ms": scroll["p99_ms"]}
+        limits = dict(navigation_ms=100, startup_ms=400, interactive_ms=400, empty_tab_ms=120,
+                      large_tab_ms=120, rss_delta_kib=61440, scroll_p99_ms=16.7)
+        print(json.dumps(dict(profile="offscreen-software", quick=args.quick, samples=samples,
+                              values=values, limits=limits, exceeded=[k for k in limits if values[k]>limits[k]])))
+
+
+if __name__ == "__main__":
+    main()

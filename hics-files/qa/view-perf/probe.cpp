@@ -1,0 +1,151 @@
+// External Qt observer, loaded only into the isolated benchmark process.
+#include <QCoreApplication>
+#include <QFile>
+#include <QQuickWindow>
+#include <QQuickItem>
+#include <QPointer>
+#include <QTest>
+#include <QJsonObject>
+#include <QJsonDocument>
+#include <time.h>
+#include <array>
+
+namespace {
+qint64 now() {
+    timespec t{};
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1000000000LL + t.tv_nsec;
+}
+
+int rss() {
+    QFile f("/proc/self/status");
+    if (f.open(QIODevice::ReadOnly)) {
+        for (auto line : f.readAll().split('\n'))
+            if (line.startsWith("VmRSS:")) return line.simplified().split(' ').at(1).toInt();
+    }
+    return -1;
+}
+
+class Observer final : public QObject {
+    QPointer<QQuickWindow> window;
+    QPointer<QQuickItem> view;
+    const QString target = qEnvironmentVariable("BENCH_TARGET");
+    int rows = qEnvironmentVariableIntValue("BENCH_ROWS");
+    qint64 start = qgetenv("BENCH_START").toLongLong(), first = 0, ready = 0, tab = 0;
+    qint64 scrolling = 0, last = 0;
+    // A fixed histogram avoids growing the observer's own RSS during long runs.
+    std::array<int,10001> bins{};
+    int frames = 0, warmed = 0, moves = 0;
+    qint64 warmStart = 0;
+    int initial = 0, peak = 0, minIndex = INT_MAX, maxIndex = -1;
+    QHash<QObject*,int> seen;
+    bool recycled = false;
+
+    bool eventFilter(QObject *obj, QEvent *event) override {
+        if (!window && event->type() == QEvent::Show && (window = qobject_cast<QQuickWindow*>(obj))) {
+            connect(window.data(), &QQuickWindow::frameSwapped, this, [this] {
+                const auto t = now();
+                QMetaObject::invokeMethod(this, [this,t] { if (window && t > qMax(tab,last)) frame(t); }, Qt::QueuedConnection);
+            }, Qt::DirectConnection);
+        }
+        return false;
+    }
+
+    void frame(qint64 t) {
+        if (!first) first = t;
+        if (!view) {
+            for (auto item : window->findChildren<QQuickItem*>("listViewport"))
+                if (item->isVisible()) { view = item; break; }
+        }
+        if (!view || view->property("count").toInt() != (!target.isEmpty() && !tab ? 0 : rows)) {
+            window->update();
+            return;
+        }
+        auto content = view->property("contentItem").value<QQuickItem*>();
+        if (!content) qFatal("no content item");
+        bool visible = false;
+        for (auto child : content->childItems()) {
+            bool ok = false;
+            const int i = child->property("index").toInt(&ok);
+            if (!ok || i < 0 || !child->isVisible()) continue;
+            if (child->y()+child->height() <= -content->y() ||
+                child->y() >= -content->y()+view->height()) continue;
+            visible = true;
+            minIndex = qMin(i,minIndex);
+            maxIndex = qMax(i,maxIndex);
+            if (!seen.contains(child)) {
+                seen.insert(child,i);
+                connect(child,&QObject::destroyed,this,[this,child]{seen.remove(child);});
+            } else if (seen.value(child) != i) recycled = true;
+        }
+        if (rows && (target.isEmpty() || tab) && !visible) { window->update(); return; }
+        auto folder=window->property("folder").value<QObject*>();
+        if (!folder || folder->property("busy").toBool() || !window->isActive()) {window->update(); return;}
+        if (!ready) {
+            ready = t;
+            initial = rss();
+            if (rows < 100000) {
+                tab = now();
+                if (target.isEmpty()) {
+                    QTest::keyClick(window.data(), Qt::Key_T, Qt::ControlModifier);
+                } else if (!QMetaObject::invokeMethod(window.data(), "openNewTab", Q_ARG(QVariant, QVariant(target)))) {
+                    qFatal("cannot open target");
+                }
+            } else {
+                warmStart = now();
+                if (qgetenv("BENCH_SECONDS").toInt() < 60) scrolling = warmStart;
+            }
+        } else if (tab && window->property("activeTab").toInt() == 1) {
+            finish(t);
+            return;
+        }
+        if (warmStart) {
+            if (!scrolling && t-warmStart >= 60000000000LL) {
+                scrolling = t;
+                warmed = rss();
+                last = 0;
+            }
+            if (last && t > last && scrolling) {
+                ++bins[qMin<qint64>(10000,(t-last+9999)/10000)];
+                ++frames;
+            }
+            last = t;
+            if (scrolling && frames%120 == 0) peak = qMax(peak,rss());
+            const qint64 elapsed = t-scrolling;
+            if (scrolling && elapsed >= qgetenv("BENCH_SECONDS").toLongLong()*1000000000LL) {
+                finish(t);
+                return;
+            }
+            const double range = view->property("contentHeight").toDouble()-view->height();
+            const auto step = (++moves)%2000;
+            view->setProperty("contentY", view->property("originY").toDouble() +
+                              range * qMin(step,2000-step)/1000.);
+        }
+        window->update();
+    }
+
+    void finish(qint64 t) {
+        int threshold = (frames*99+99)/100;
+        int bucket = 0;
+        while (bucket < 10000 && (threshold -= bins[bucket]) > 0) ++bucket;
+        QJsonObject report{{"rows",rows},{"navigation",!target.isEmpty()},{"swap_ms",(first-start)/1e6},{"ready_ms",(ready-start)/1e6},
+            {"tab_ms",tab ? (t-tab)/1e6 : 0},{"rss_kib",initial},{"final_kib",rss()},
+            {"peak_sample_kib",peak},{"recycled",recycled},{"low",minIndex},{"high",maxIndex},
+            {"frames",frames},{"warm_kib",warmed},{"scroll_ms",scrolling ? (t-scrolling)/1e6 : 0},
+            {"p99_ms",bucket/100.}};
+        fprintf(stdout,"%s\n",QJsonDocument(report).toJson(QJsonDocument::Compact).constData());
+        fflush(stdout);
+        QCoreApplication::quit();
+    }
+public:
+    explicit Observer(QObject *app):QObject(app) { app->installEventFilter(this); }
+};
+
+void install() {
+    if (qEnvironmentVariableIsSet("BENCH_START")) {
+        new Observer(qApp);
+        qunsetenv("LD_PRELOAD");
+    }
+}
+}
+Q_COREAPP_STARTUP_FUNCTION(install)

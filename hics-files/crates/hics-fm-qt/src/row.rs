@@ -235,7 +235,7 @@ pub(crate) fn make_row(
         .unwrap_or_default();
     Ok(qobject::UiRow {
         name: hics_fm_core::isolate_name(&display),
-        uri: entry.resolve_uri(uri)?.to_string(),
+        uri: key,
         directory: entry.kind == EntryKind::Directory,
         id: entry.id.0,
         // A directory has no meaningful size of its own; -1 lets the view show a dash

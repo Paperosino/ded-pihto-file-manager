@@ -20,7 +20,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .collect();
     let start = Instant::now();
     for (name, expected) in &names {
-        let actual = cache.lookup(black_box(name));
+        let actual = black_box(cache.lookup(black_box(name)));
         assert_eq!(actual.as_deref(), Some(*expected), "MIME mismatch for {name}");
     }
     let elapsed = start.elapsed();
