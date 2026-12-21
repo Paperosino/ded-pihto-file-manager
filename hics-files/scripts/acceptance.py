@@ -486,8 +486,14 @@ def reviewed_frames(folder,cases):
             files=[min(files,key=lambda p:p.stat().st_mtime_ns)]
         png=owner_frame(scene) if case=="OWNER" else max(files,key=lambda p:p.stat().st_mtime_ns).with_suffix(".png")
         if case=="PARTIAL_USAGE":
-            png=scene/"final.png.usage.png"
-            require(png.is_file(), "missing partial usage capture")
+            captured=scene/"final.png.usage.png"
+            require(captured.is_file(), "missing partial usage capture")
+            expected=sha(captured)
+            paired=[p for p in files if sha(p.with_suffix(".png"))==expected and any(
+                r["part"]=="PropertiesDialog.qml" and r["label"] and r["opacity"]>=.98
+                and r["visible"][3]>=40 and not r["truncated"] for r in read(p))]
+            require(paired, "no complete scene matching partial usage capture")
+            png=max(paired,key=lambda p:p.stat().st_mtime_ns).with_suffix(".png")
         frames[case]={"path":str(png.relative_to(folder)),"png":sha(png),"observation":""}
         if case=="OWNER":
             frames[case]["visible"]=WARNINGS
@@ -759,7 +765,7 @@ def publish(out,record):
             path=Path(note["path"])
             require(not path.is_absolute() and ".." not in path.parts and path.parts[:2]==(case,"frames")
                     and path.suffix==".png","review only PNGs from this scenario")
-            if case=="OWNER":
+            if case in ("OWNER","PARTIAL_USAGE"):
                 require(note["path"]==f["path"],"must review actual warnings")
             png=out/"visual"/path
             require(png.resolve()==png.absolute() and png.with_suffix(".json").is_file()
