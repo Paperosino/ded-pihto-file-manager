@@ -1142,6 +1142,8 @@ FocusScope {
     }
     WheelHandler { onWheel: root.cancelPendingOpen() }
     property int currentIndex: -1
+    readonly property var selectionController: activeDirectoryModel
+    property int filterRevision: 0
     property var filterCursorAnchor: null
     /// The row the keyboard cursor is on. REQ-SEL-022: a cursor exists whenever there are
     /// rows, even with nothing selected, so a key pressed before any navigation still has
@@ -1657,6 +1659,7 @@ FocusScope {
                 snapshot: owner.rowSourceSnapshot(root.currentIndex), scroll: root.scrollReceipt(loader.item)}
         }
         function onFilterStateChanged() {
+            ++root.filterRevision
             const anchor = root.filterCursorAnchor
             root.filterCursorAnchor = null
             if (!anchor || anchor.owner !== root.activeDirectoryModel || anchor.viewport !== loader.item

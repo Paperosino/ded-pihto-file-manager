@@ -1125,6 +1125,15 @@ ApplicationWindow {
         const folder = sourceView.activeDirectoryModel
         if (sourceView.treeActive) { window.activateUri(folder, sourceView.treeCurrentUri, sourceView.treeCurrentName, ask); return }
         const uri = folder.rowUri(row)
+        if (uri.startsWith("archive://")) {
+            if (folder.isDirectoryRow(row)) sourceView.navigateTo(uri)
+            else window.announceError(qsTr("Unpack this file before opening it."))
+            return
+        }
+        if (!ask && !folder.isDirectoryRow(row) && /\.(zip|tar)$/i.test(folder.rowName(row))) {
+            folder.openPickerArchive(uri, true)
+            return
+        }
         window.activateUri(folder, uri, folder.rowName(row), ask)
     }
     // Scene-graph smoke surface for the SDF membrane (HICS_FM_SMOKE_BLOB).
@@ -1760,11 +1769,11 @@ ApplicationWindow {
                 }
                 ToolbarButton { objectName: "copyFilesButton"; text: qsTr("Copy"); symbol: "content_copy"; compact: true; enabled: activeFileView.selectionCount > 0 && !folder.busy; onClicked: registry.dispatch("copy") }
                 ToolbarButton { objectName: "copyToButton"; text: qsTr("Copy to…"); symbol: "file_copy"; compact: true; enabled: activeFileView.selectionCount > 0 && !folder.busy; onClicked: registry.dispatch("copyTo") }
-                ToolbarButton { objectName: "pasteFilesButton"; text: qsTr("Paste"); symbol: "content_paste"; compact: true; enabled: window.canPasteFiles && !folder.busy && !folder.trashing; onClicked: window.pasteFiles(window.activeFileView) }
-                ToolbarButton { objectName: "moveToButton"; text: qsTr("Move to…"); symbol: "drive_file_move"; compact: true; enabled: activeFileView.selectionCount > 0 && !folder.busy && !folder.trashing; onClicked: window.showMoveDialog() }
-                ToolbarButton { objectName: "renameButton"; text: qsTr("Rename"); symbol: "edit"; compact: true; enabled: !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount > 0; onClicked: registry.dispatch("rename") }
-                ToolbarButton { objectName: "newFolderButton"; text: qsTr("Create folder"); symbol: "create_new_folder"; compact: true; enabled: !folder.busy && !folder.creatingDirectory; onClicked: registry.dispatch("newFolder") }
-                ToolbarButton { objectName: "newFileButton"; text: qsTr("Create file"); symbol: "note_add"; compact: true; enabled: !folder.busy && !folder.creatingDirectory; onClicked: registry.dispatch("newFile") }
+                ToolbarButton { objectName: "pasteFilesButton"; text: qsTr("Paste"); symbol: "content_paste"; compact: true; enabled: !folder.volumeReadOnly && window.canPasteFiles && !folder.busy && !folder.trashing; onClicked: window.pasteFiles(window.activeFileView) }
+                ToolbarButton { objectName: "moveToButton"; text: qsTr("Move to…"); symbol: "drive_file_move"; compact: true; enabled: !folder.volumeReadOnly && activeFileView.selectionCount > 0 && !folder.busy && !folder.trashing; onClicked: window.showMoveDialog() }
+                ToolbarButton { objectName: "renameButton"; text: qsTr("Rename"); symbol: "edit"; compact: true; enabled: !folder.volumeReadOnly && !folder.busy && !folder.creatingDirectory && activeFileView.selectionCount > 0; onClicked: registry.dispatch("rename") }
+                ToolbarButton { objectName: "newFolderButton"; text: qsTr("Create folder"); symbol: "create_new_folder"; compact: true; enabled: !folder.volumeReadOnly && !folder.busy && !folder.creatingDirectory; onClicked: registry.dispatch("newFolder") }
+                ToolbarButton { objectName: "newFileButton"; text: qsTr("Create file"); symbol: "note_add"; compact: true; enabled: !folder.volumeReadOnly && !folder.busy && !folder.creatingDirectory; onClicked: registry.dispatch("newFile") }
                 ToolbarButton {
                     objectName: "globalSearchButton"
                     text: qsTr("Find files")
@@ -1947,7 +1956,9 @@ ApplicationWindow {
             objectName: "volumeReadOnlyNotice"
             Layout.fillWidth: true
             visible: !!window.selectionStatusModel && window.selectionStatusModel.volumeReadOnly && window.selectionStatusModel.listingFailure !== "disconnected"
-            text: qsTranslate("StorageDialog", "Read-only volume")
+            text: window.selectionStatusModel?.location.startsWith("archive://")
+                ? qsTr("Read-only archive. Extract files to edit them.")
+                : qsTranslate("StorageDialog", "Read-only volume")
             color: Theme.onSurfaceVariant
             wrapMode: Text.Wrap
             Accessible.name: text
@@ -2198,8 +2209,8 @@ ApplicationWindow {
                     onTreeQuickViewRequested: (uri, name, directory) => quickView.showFor(name, uri, directory)
                     onTreeOpenWithRequested: (uri, name) => window.activateUri(secondaryView.activeDirectoryModel, uri, name, true)
                     onTreePropertiesRequested: (uri, name) => { properties.returnFocusItem = secondaryView; properties.showFor(uri, name) }
-                    onActivationRequested: row => window.activateUri(secondaryView.activeDirectoryModel, secondaryView.activeDirectoryModel.rowUri(row), secondaryView.activeDirectoryModel.rowName(row), false)
-                    onContextOpenRequested: (row, ask) => window.activateUri(secondaryView.activeDirectoryModel, secondaryView.activeDirectoryModel.rowUri(row), secondaryView.activeDirectoryModel.rowName(row), ask)
+                    onActivationRequested: row => window.activateRowFor(row, false, secondaryView)
+                    onContextOpenRequested: (row, ask) => window.activateRowFor(row, ask, secondaryView)
                     contextCommands: window.contextCommands
                     pasteEnabled: window.canPasteFiles && !activeDirectoryModel.busy && !activeDirectoryModel.trashing
                     pasteReadPending: window.pasteView === secondaryView
@@ -2887,6 +2898,8 @@ ApplicationWindow {
         readonly property string busy: folder.busy || folder.creatingDirectory ? unavailable : ""
         readonly property string needsSelection: busy || (activeFileView.selectionCount ? "" : selection)
         function action(code, title, symbol, keys, reason, run) {
+            if (folder.volumeReadOnly && ["newFolder","newFile","rename","batchRename","cut","paste","pasteInto","moveTo","trash","deletePermanent"].includes(code))
+                reason = qsTranslate("StorageDialog", "Read-only volume")
             const binding = window.bindingNames[code] || ""
             return { code, title, symbol, keys: binding ? window.keysFor(binding, keys) : keys, defaults: keys, binding, reason, run }
         }

@@ -1,5 +1,147 @@
 use super::*;
 
+struct Projection {
+    kept: Vec<usize>,
+    candidate_count: usize,
+    by_id: BTreeMap<EntryId, i32>,
+    inserted: Vec<qobject::RowInsertion>,
+    removed: Vec<i32>,
+    order: Vec<u64>,
+}
+
+struct ProjectionJob {
+    previous: Vec<usize>,
+    mimes: Arc<crate::row::MimeRows>,
+    entries: Arc<Vec<DirEntry>>,
+    filter: hics_fm_core::DirFilter,
+    hidden: bool,
+    uri: Option<Uri>,
+    sort: EntrySort,
+}
+type ProjectionResult = Result<Projection, hics_fm_core::FilterError>;
+impl ProjectionJob {
+    fn launch(
+        self,
+        cancel: CancellationToken,
+    ) -> tokio::task::JoinHandle<Option<ProjectionResult>> {
+        tokio::task::spawn_blocking(move || self.compute(&cancel))
+    }
+    fn compute(mut self, cancel: &CancellationToken) -> Option<ProjectionResult> {
+        let entries = &self.entries;
+        if cancel.is_cancelled() {
+            return None;
+        }
+        // The name text is a temporary, so it is materialised before the borrow.
+        //
+        // It is the lossy text of the raw name bytes — what the row shows — rather than
+        // `display_one_line`, which adds visible `\\`, `\\n` and `\\u{FFFD}` escapes for
+        // controls and invalid bytes: a user typing the name they see must find the file.
+        let filter_names: Vec<_> =
+            entries.iter().map(|entry| String::from_utf8_lossy(entry.name.as_bytes())).collect();
+        // The projection must respect the same visibility rule the unfiltered list uses:
+        // a hidden entry the model holds but does not show must not appear because a
+        // filter is active.
+        let show_hidden = self.hidden;
+        // `sources` maps a filter position back to the entry index, because the filter
+        // only sees the entries the user can actually see.
+        let mut sources = Vec::with_capacity(entries.len());
+        let mut list = Vec::with_capacity(entries.len());
+        // `path:` and `in:` need the full path, which the model can build from its own URI.
+        let parent_path = self.uri.as_ref().map(|uri| uri.path_bytes().into_owned());
+        let mut paths = Vec::new();
+        if self.filter.needle().contains(':') {
+            for entry in entries.iter() {
+                let mut bytes = parent_path.clone().unwrap_or_default();
+                if !bytes.ends_with(b"/") {
+                    bytes.push(b'/');
+                }
+                bytes.extend_from_slice(entry.name.as_bytes());
+                paths.push(String::from_utf8_lossy(&bytes).into_owned());
+            }
+        }
+        for (index, (entry, name)) in entries.iter().zip(filter_names.iter()).enumerate() {
+            if !show_hidden && entry.name.is_hidden() {
+                continue;
+            }
+            sources.push(index);
+            list.push(hics_fm_core::FilterEntry {
+                id: entry.id,
+                name: name.as_ref(),
+                size: entry.size,
+                modified: entry.modified.map(|time| time.sec),
+                kind: match entry.kind {
+                    EntryKind::Directory => hics_fm_core::EntryClass::Directory,
+                    EntryKind::Symlink => hics_fm_core::EntryClass::Symlink,
+                    EntryKind::File => hics_fm_core::EntryClass::File,
+                    _ => hics_fm_core::EntryClass::Special,
+                },
+                // The path is the parent plus the name; it is built here rather than kept
+                // per row so a filtered listing does not carry a second string per entry.
+                path: paths.get(index).map(String::as_str),
+            });
+        }
+
+        if cancel.is_cancelled() {
+            return None;
+        }
+        let visible = match self.filter.apply(&list) {
+            Ok(v) => v,
+            Err(e) => return Some(Err(e)),
+        };
+        if cancel.is_cancelled() {
+            return None;
+        }
+        let mut kept: Vec<_> = visible
+            .iter()
+            .filter_map(|index| usize::try_from(*index).ok())
+            .filter_map(|index| sources.get(index).copied())
+            .collect();
+        sort_indices(entries, &mut kept, self.sort);
+        let mut present = vec![false; entries.len()];
+        for &i in &self.previous {
+            present[i] = true;
+        }
+        let mut inserted = Vec::new();
+        let mut order = Vec::with_capacity(kept.len());
+        let mut by_id = BTreeMap::new();
+        for (i, &source) in kept.iter().enumerate() {
+            if i % 1024 == 0 && cancel.is_cancelled() {
+                return None;
+            }
+            let entry = &entries[source];
+            let Ok(row) = i32::try_from(i) else {
+                return Some(Err(hics_fm_core::FilterError::NormalizationFailed));
+            };
+            by_id.insert(entry.id, row);
+            order.push(entry.id.0);
+            if !present[source] {
+                let Some(entry) =
+                    self.uri.as_ref().and_then(|uri| make_row(uri, entry, &self.mimes).ok())
+                else {
+                    return Some(Err(hics_fm_core::FilterError::NormalizationFailed));
+                };
+                inserted.push(qobject::RowInsertion { row, entry });
+            }
+            present[source] = false;
+        }
+        let removed = self
+            .previous
+            .iter()
+            .enumerate()
+            .filter(|(_, index)| present[**index])
+            .filter_map(|(i, _)| i32::try_from(i).ok())
+            .collect();
+        Some(Ok(Projection {
+            kept,
+            candidate_count: sources.len(),
+            inserted,
+            removed,
+            order,
+            by_id,
+        }))
+    }
+}
+
 /// Point at the invalid token in the editor's original text. A size-limit
 /// rejection has no syntax error, so mark the rejected expression as a whole.
 fn regex_error_span(text: &str) -> Option<hics_fm_core::Span> {
@@ -26,6 +168,26 @@ fn regex_error_span(text: &str) -> Option<hics_fm_core::Span> {
 }
 
 impl qobject::FolderModel {
+    pub fn highlighted_name(&self, name: &QString) -> QString {
+        let Some(patterns) = &self.rust().highlights else { return QString::default() };
+        let text = name.to_string();
+        let ranges = patterns.ranges(&text);
+        if ranges.is_empty() {
+            return QString::default();
+        }
+        let escape = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+        let mut out = String::new();
+        let mut start = 0;
+        for range in ranges {
+            out.push_str(&escape(&text[start..range.start]));
+            out.push_str("<u><b>");
+            out.push_str(&escape(&text[range.clone()]));
+            out.push_str("</b></u>");
+            start = range.end;
+        }
+        out.push_str(&escape(&text[start..]));
+        QString::from(&out)
+    }
     pub fn cancel_sort(mut self: Pin<&mut Self>) {
         self.rust().sort_cancellation.cancel();
         self.as_mut().set_sorting(false);
@@ -242,7 +404,6 @@ impl qobject::FolderModel {
         // Internal refresh/toggle-hidden rebuilds have their own cursor lifecycle.
         self.as_mut().filter_about_to_apply();
         self.as_mut().apply_filter();
-        self.as_mut().filter_state_changed();
     }
 
     /// Publish the span of a filter error, converted from the parser's byte offsets into
@@ -293,120 +454,90 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().filter.clear();
         self.as_mut().filter_about_to_apply();
         self.as_mut().apply_filter();
-        self.as_mut().filter_state_changed();
     }
     /// Rebuild the visible projection with the current filter applied.
     ///
     /// A pattern that cannot be applied leaves the previous projection in place and
     /// reports the reason, rather than emptying the list (REQ-SEARCH-011).
     pub(crate) fn apply_filter(mut self: Pin<&mut Self>) {
-        // The name text is a temporary, so it is materialised before the borrow.
-        //
-        // It is the lossy text of the raw name bytes — what the row shows — rather than
-        // `display_one_line`, which adds visible `\\`, `\\n` and `\\u{FFFD}` escapes for
-        // controls and invalid bytes: a user typing the name they see must find the file.
-        let filter_names: Vec<String> = self
-            .rust()
-            .entries
-            .iter()
-            .map(|entry| String::from_utf8_lossy(entry.name.as_bytes()).into_owned())
-            .collect();
-        // The projection must respect the same visibility rule the unfiltered list uses:
-        // a hidden entry the model holds but does not show must not appear because a
-        // filter is active.
-        let show_hidden = self.rust().show_hidden;
-        // `sources` maps a filter position back to the entry index, because the filter
-        // only sees the entries the user can actually see.
-        let mut sources = Vec::with_capacity(self.rust().entries.len());
-        let mut list = Vec::with_capacity(self.rust().entries.len());
-        // `path:` and `in:` need the full path, which the model can build from its own URI.
-        let parent_path = self.rust().uri.as_ref().map(|uri| uri.local_bytes().to_vec());
-        let mut paths: Vec<String> = Vec::with_capacity(self.rust().entries.len());
-        for entry in self.rust().entries.iter() {
-            let mut bytes = parent_path.clone().unwrap_or_default();
-            if !bytes.ends_with(b"/") {
-                bytes.push(b'/');
+        self.rust().filter_cancel.cancel();
+        let cancel = CancellationToken::new();
+        self.as_mut().rust_mut().filter_cancel = cancel.clone();
+        let state = self.rust();
+        let mut filter = hics_fm_core::DirFilter::new();
+        filter.set_mode(state.filter.mode());
+        filter.set_case_sensitive(state.filter_case_sensitive);
+        filter.set_needle(state.filter.needle());
+        let job = ProjectionJob {
+            entries: state.entries.clone(),
+            previous: state.visible.clone(),
+            mimes: state.mime_rows.clone(),
+            uri: state.uri.clone(),
+            filter,
+            hidden: state.show_hidden,
+            sort: EntrySort {
+                secondary: secondary_key(state.secondary_sort),
+                field: decode_sort_field(state.sort_field).unwrap_or_default(),
+                descending: state.sort_descending,
+                directories_first: !state.mix_directories,
+            },
+        };
+        if state.entries.len() <= 4096 {
+            if let Some(result) = job.compute(&cancel) {
+                self.finish_projection(result)
             }
-            bytes.extend_from_slice(entry.name.as_bytes());
-            paths.push(String::from_utf8_lossy(&bytes).into_owned());
+            return;
         }
-        for (index, (entry, name)) in
-            self.rust().entries.iter().zip(filter_names.iter()).enumerate()
-        {
-            if !show_hidden && entry.name.is_hidden() {
-                continue;
+        let Some(runtime) = crate::runtime_handle() else {
+            self.set_error(message(codes::RUNTIME_UNAVAILABLE, &[]));
+            return;
+        };
+        let qt = self.qt_thread();
+        let snapshot = Arc::downgrade(&state.entries);
+        let sorting =
+            (state.sort_field, state.secondary_sort, state.sort_descending, state.mix_directories);
+        runtime.spawn(async move {
+            let worker = cancel.clone();
+            let result = job.launch(worker).await;
+            if cancel.is_cancelled() {
+                return;
             }
-            sources.push(index);
-            list.push(hics_fm_core::FilterEntry {
-                id: entry.id,
-                name: name.as_str(),
-                size: entry.size,
-                modified: entry.modified.map(|time| time.sec),
-                kind: match entry.kind {
-                    EntryKind::Directory => hics_fm_core::EntryClass::Directory,
-                    EntryKind::Symlink => hics_fm_core::EntryClass::Symlink,
-                    EntryKind::File => hics_fm_core::EntryClass::File,
-                    _ => hics_fm_core::EntryClass::Special,
-                },
-                // The path is the parent plus the name; it is built here rather than kept
-                // per row so a filtered listing does not carry a second string per entry.
-                path: paths.get(index).map(String::as_str),
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if cancel.is_cancelled() {
+                    return;
+                }
+                let state = model.rust();
+                if !snapshot.ptr_eq(&Arc::downgrade(&state.entries))
+                    || sorting
+                        != (
+                            state.sort_field,
+                            state.secondary_sort,
+                            state.sort_descending,
+                            state.mix_directories,
+                        )
+                {
+                    model.as_mut().apply_filter();
+                    return;
+                }
+                match result {
+                    Ok(Some(value)) => model.as_mut().finish_projection(value),
+                    Ok(None) => {},
+                    Err(_) => model.set_error(internal_state("filter_worker")),
+                }
             });
-        }
+        });
+    }
+    fn finish_projection(mut self: Pin<&mut Self>, result: ProjectionResult) {
         let previous = std::mem::take(&mut self.as_mut().rust_mut().visible);
-        match self.as_mut().rust_mut().filter.apply(&list) {
-            Ok(visible) => {
-                let mut kept: Vec<usize> = visible
-                    .iter()
-                    .filter_map(|index| usize::try_from(*index).ok())
-                    .filter_map(|index| sources.get(index).copied())
-                    .collect();
+        match result {
+            Ok(Projection { kept, candidate_count, by_id, inserted, removed, order }) => {
                 // Republish the projection: rows, the id→row map and the count all follow
                 // the filtered list, so selection and keyboard navigation stay consistent.
                 let Some(uri) = self.rust().uri.clone() else {
                     self.as_mut().rust_mut().visible = previous;
                     return;
                 };
-                // Filter results are in source order. Reapply the current sort before
-                // computing the delta so persistent indices of survivors remain valid.
-                let state = self.rust();
-                sort_indices(
-                    &state.entries,
-                    &mut kept,
-                    EntrySort {
-                        secondary: secondary_key(state.secondary_sort),
-                        field: decode_sort_field(state.sort_field).unwrap_or_default(),
-                        descending: state.sort_descending,
-                        directories_first: !state.mix_directories,
-                    },
-                );
-                let mut by_id = BTreeMap::new();
-                let mut inserted = Vec::new();
-                let mut order = Vec::with_capacity(kept.len());
-                for (row, &source) in kept.iter().enumerate() {
-                    let entry = &state.entries[source];
-                    let Ok(index) = i32::try_from(row) else {
-                        self.as_mut().rust_mut().visible = previous;
-                        self.set_error(internal_state("filter_index"));
-                        return;
-                    };
-                    by_id.insert(entry.id, index);
-                    order.push(entry.id.0);
-                    if !state.row_by_id.contains_key(&entry.id) {
-                        let Ok(entry) = make_row(&uri, entry, &state.mime_rows) else {
-                            self.as_mut().rust_mut().visible = previous;
-                            self.set_error(internal_state("filter_row"));
-                            return;
-                        };
-                        inserted.push(qobject::RowInsertion { row: index, entry });
-                    }
-                }
-                let removed: Vec<_> = previous
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, index)| !by_id.contains_key(&state.entries[**index].id))
-                    .filter_map(|(row, _)| i32::try_from(row).ok())
-                    .collect();
                 let old_map = std::mem::replace(&mut self.as_mut().rust_mut().row_by_id, by_id);
                 self.as_mut().rust_mut().visible = kept;
                 self.as_mut().rust_mut().projecting = true;
@@ -425,9 +556,11 @@ impl qobject::FolderModel {
                     return;
                 }
                 self.as_mut()
-                    .set_filter_candidate_count(i32::try_from(sources.len()).unwrap_or(i32::MAX));
+                    .set_filter_candidate_count(i32::try_from(candidate_count).unwrap_or(i32::MAX));
                 self.as_mut().set_filter_error(QString::default());
                 self.as_mut().set_filter_error_span(None);
+                let highlights = self.rust().filter.highlights().ok();
+                self.as_mut().rust_mut().highlights = highlights;
                 // Filtering changes visibility, not existence: retain hidden identities.
                 self.as_mut().publish_visible_selection();
                 self.as_mut().publish_total_count();
@@ -452,6 +585,7 @@ impl qobject::FolderModel {
                 self.as_mut().set_filter_error_span(span);
             },
         }
+        self.as_mut().filter_state_changed();
     }
 
     pub(super) fn visible_order(&self) -> Vec<EntryId> {
@@ -614,5 +748,84 @@ mod pattern_tests {
             Some(0..long.len()),
             "budget rejection covers expression"
         );
+    }
+}
+
+#[cfg(test)]
+mod projection_tests {
+    use super::*;
+    fn corpus(n: usize) -> Result<Arc<Vec<DirEntry>>, Box<dyn std::error::Error>> {
+        let mut entries = Vec::with_capacity(n);
+        for i in 0..n {
+            let name = format!("item-{i:06}.txt");
+            entries.push(DirEntry::new(
+                EntryId(u64::try_from(i)?),
+                EntryName::new(name.into_bytes())?,
+                EntryKind::File,
+            ));
+        }
+        Ok(Arc::new(entries))
+    }
+    fn job(entries: &Arc<Vec<DirEntry>>, needle: &str) -> ProjectionJob {
+        let mut filter = hics_fm_core::DirFilter::new();
+        filter.set_needle(needle);
+        ProjectionJob {
+            entries: entries.clone(),
+            previous: (0..entries.len()).collect(),
+            mimes: Arc::default(),
+            filter,
+            hidden: false,
+            uri: None,
+            sort: EntrySort::default(),
+        }
+    }
+    #[tokio::test]
+    async fn off_thread_projection() -> Result<(), Box<dyn std::error::Error>> {
+        let entries = corpus(500_000)?;
+        let task = job(&entries, "499999");
+        let cancelled = CancellationToken::new();
+        cancelled.cancel();
+        assert!(job(&entries, "old").compute(&cancelled).is_none());
+        let work = task.launch(CancellationToken::new());
+        tokio::task::yield_now().await;
+        assert!(!work.is_finished(), "500k projection must leave the event loop free");
+        let Projection { kept, candidate_count: total, removed, .. } =
+            work.await?.ok_or("cancelled")?.map_err(|_| "projection failed")?;
+        assert_eq!(removed.len(), 499_999);
+        assert_eq!((kept, total), (vec![499_999], 500_000));
+        Ok(())
+    }
+
+    #[cfg(not(debug_assertions))]
+    #[test]
+    fn projection_latency() -> Result<(), Box<dyn std::error::Error>> {
+        use std::time::Instant;
+        let entries = corpus(100_000)?;
+        let visible: Vec<_> = (0..entries.len()).collect();
+        let context = OpContext::new(DirGeneration(1));
+        let mut filtering = Vec::new();
+        let mut typing = Vec::new();
+        for i in 0..100 {
+            let query = format!("{:04}", i * 97);
+            let start = Instant::now();
+            let Projection { kept, candidate_count: total, .. } = job(&entries, &query)
+                .compute(&context.cancellation)
+                .ok_or("cancelled")?
+                .map_err(|_| "filter failed")?;
+            filtering.push(start.elapsed().as_micros());
+            assert_eq!(total, 100_000);
+            assert!(!kept.is_empty());
+            let start = Instant::now();
+            let found =
+                crate::type_ahead::search(&entries, &visible, &query, None, false, true, &context)?;
+            typing.push(start.elapsed().as_micros());
+            assert!(found.is_some());
+        }
+        filtering.sort_unstable();
+        typing.sort_unstable();
+        println!("100k filter p95 {} us, type-ahead p99 {} us", filtering[94], typing[98]);
+        println!("100k filter max {} us", filtering[99]);
+        assert!(filtering[99] <= 50000 && typing[98] <= 16000);
+        Ok(())
     }
 }

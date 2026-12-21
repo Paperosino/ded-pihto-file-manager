@@ -91,6 +91,14 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     if os.environ.get("HICS_FM_SMOKE_PENDING_OPEN") == "1":
         (private / "pending-open-fixture").write_text("hics-pending-open-fixture\n")
     (home / "file2.txt").write_text("second file")
+    if os.environ.get("HICS_FM_TEST_ARCHIVE_FOLDER") == "1":
+        import tarfile, io
+        with tarfile.open(home / "sample.tar", "w", format=tarfile.USTAR_FORMAT) as tar:
+            for leaf in ("docs/item.txt", "a.txt", "z.txt"):
+                info = tarfile.TarInfo(leaf)
+                info.mtime = 1700000000
+                info.size = 3
+                tar.addfile(info, io.BytesIO(b"abc"))
     list_batches = os.environ.get("HICS_FM_TEST_LIST_BATCHES") == "1"
     large_prefix = os.environ.get("HICS_FM_TEST_PREFIX_10K") == "1"
     if large_prefix or list_batches:
@@ -1789,5 +1797,7 @@ argv=[{literal="60"}]
     for flag in ("HICS_FM_SMOKE_SELECTION", "HICS_FM_SMOKE_INPUT", "HICS_FM_SMOKE_NAV", "HICS_FM_SMOKE_PROPERTIES", "HICS_FM_SMOKE_ACL", "HICS_FM_SMOKE_ACL_EDIT", "HICS_FM_SMOKE_ACL_DEFAULT", "HICS_FM_SMOKE_CAPABILITY", "HICS_FM_SMOKE_DETECT_TYPE", "HICS_FM_SMOKE_COPY_OWNER", "HICS_FM_SMOKE_VIEWS", "HICS_FM_SMOKE_HIDDEN", "HICS_FM_SMOKE_SORT", "HICS_FM_SMOKE_ACTIVATE", "HICS_FM_SMOKE_TYPEAHEAD", "HICS_FM_SMOKE_FOCUS", "HICS_FM_SMOKE_MKDIR", "HICS_FM_SMOKE_RENAME", "HICS_FM_SMOKE_JOURNAL_FAILURE", "HICS_FM_SMOKE_FILE_CLIPBOARD", "HICS_FM_SMOKE_CLIPBOARD_READER", "HICS_FM_SMOKE_COPY_JOB", "HICS_FM_SMOKE_SPACE_WARNING", "HICS_FM_SMOKE_COPY_RENAME", "HICS_FM_SMOKE_RAW_DESTINATION", "HICS_FM_SMOKE_RAW_RENAME", "HICS_FM_SMOKE_REFRESH", "HICS_FM_SMOKE_REFRESH_GRID", "HICS_FM_SMOKE_BAND", "HICS_FM_SMOKE_PERMISSIONS", "HICS_FM_SMOKE_A11Y"):
         if environment.get(flag) == "1":
             print(f"PASS: {flag}")
+    if os.environ.get("HICS_FM_TEST_ARCHIVE_FOLDER") == "1":
+        fixture_check("PASS archive folder navigation and read-only state" in result.stderr)
     if result.stderr.strip():
         print(result.stderr.strip())

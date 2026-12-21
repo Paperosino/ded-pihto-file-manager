@@ -1203,6 +1203,7 @@
         </message>
         <message>
             <source>Selected: %1 · %2</source>
+            <extracomment>%1 is the selection count and %2 the formatted total size.</extracomment>
             <translation>Selected: %1 · %2</translation>
         </message>
         <message>
@@ -1212,6 +1213,14 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Unpack this file before opening it.</source>
+            <translation>Unpack this file before opening it.</translation>
+        </message>
+        <message>
+            <source>Read-only archive. Extract files to edit them.</source>
+            <translation>Read-only archive. Extract files to edit them.</translation>
+        </message>
         <message>
             <source>Already at default size</source>
             <translation>Already at default size</translation>
@@ -2029,6 +2038,7 @@
         </message>
         <message>
             <source>%1 ms</source>
+            <extracomment>%1 is a delay in milliseconds. Keep the unit separate.</extracomment>
             <translation>%1 ms</translation>
         </message>
         <message>

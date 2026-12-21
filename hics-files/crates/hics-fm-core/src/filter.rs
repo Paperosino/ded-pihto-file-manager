@@ -421,6 +421,9 @@ fn compare(value: u64, comparison: crate::query::Comparison, bound: u64) -> bool
 
 /// Search keys only: raw names/paths and operation identities are never rewritten.
 fn matching_text(text: &str, case_sensitive: bool) -> Result<String, FilterError> {
+    if text.len() <= 16_384 && text.is_ascii() {
+        return Ok(if case_sensitive { text.to_owned() } else { text.to_ascii_lowercase() });
+    }
     let key = hics_fm_unicode::prepare(text).map_err(|_| FilterError::NormalizationFailed)?;
     Ok(if case_sensitive { key.original } else { key.folded })
 }
@@ -443,6 +446,111 @@ fn term_matches(query: &crate::Query, entry: &FilterEntry<'_>) -> bool {
         }
     }
     !query.negated.iter().any(|term| entry.name.contains(&term.text))
+}
+
+/// A display-only matcher. Ranges refer to the displayed UTF-8 string, never raw filesystem bytes.
+pub struct NameHighlights {
+    patterns: Vec<Matcher>,
+    sensitive: bool,
+}
+impl DirFilter {
+    /// Compile once for the viewport. Metadata-only terms do not mark a file name.
+    pub fn highlights(&self) -> Result<NameHighlights, FilterError> {
+        let sensitive = self.case_sensitive || self.mode == MatchMode::Regex;
+        let patterns = if self.mode == MatchMode::Plain {
+            let query = crate::parse_query(&self.needle, self.mode)
+                .map_err(|error| FilterError::QueryParse { code: error.code, span: error.span })?;
+            query
+                .terms
+                .iter()
+                .filter(|term| {
+                    matches!(term.field, None | Some(crate::Field::Name | crate::Field::Ext))
+                })
+                .map(|term| Matcher::compile(self.mode, &term.text, sensitive))
+                .collect::<Result<_, _>>()?
+        } else {
+            vec![Matcher::compile(self.mode, &self.needle, self.case_sensitive)?]
+        };
+        Ok(NameHighlights { patterns, sensitive })
+    }
+}
+impl NameHighlights {
+    /// Merge touching ranges. Expanded Unicode folds map to the original character.
+    #[must_use]
+    pub fn ranges(&self, display: &str) -> Vec<std::ops::Range<usize>> {
+        let text = display.trim_start_matches('\u{2068}').trim_end_matches('\u{2069}');
+        let origin = display.len() - display.trim_start_matches('\u{2068}').len();
+        let Ok(key) = matching_text(text, self.sensitive) else { return Vec::new() };
+        let mut hit = vec![false; key.len()];
+        for matcher in &self.patterns {
+            match matcher {
+                Matcher::All => {},
+                Matcher::Regex(re) | Matcher::Glob(re) => {
+                    for m in re.find_iter(&key) {
+                        hit[m.range()].fill(true)
+                    }
+                },
+                Matcher::Substring(s) => {
+                    for (i, _) in key.match_indices(s) {
+                        hit[i..i + s.len()].fill(true)
+                    }
+                },
+                Matcher::Subsequence(s) => {
+                    let mut chars = key.char_indices();
+                    for c in s.chars() {
+                        if let Some((i, _)) = chars.find(|(_, b)| *b == c) {
+                            hit[i..i + c.len_utf8()].fill(true)
+                        }
+                    }
+                },
+            }
+        }
+        let mut ranges: Vec<std::ops::Range<usize>> = Vec::new();
+        if !hit.contains(&true) {
+            return ranges;
+        }
+        let mut at = 0;
+        for (i, c) in text.char_indices() {
+            let len = if text.is_ascii() {
+                1
+            } else {
+                matching_text(&c.to_string(), self.sensitive).map_or(0, |t| t.len())
+            };
+            if hit.get(at..at + len).is_some_and(|s| s.contains(&true)) {
+                let end = origin + i + c.len_utf8();
+                if let Some(last) = ranges.last_mut().filter(|r| r.end == origin + i) {
+                    last.end = end
+                } else {
+                    ranges.push(origin + i..end)
+                }
+            }
+            at += len;
+        }
+        if at != key.len() {
+            ranges.clear();
+            ranges.push(origin..origin + text.len());
+        }
+        ranges
+    }
+}
+
+#[test]
+fn highlight_ranges_preserve_spelling() -> Result<(), FilterError> {
+    let mut f = DirFilter::new();
+    for (mode, query, name, want) in [
+        (MatchMode::Plain, "ss", "Straße", "ß"),
+        (MatchMode::Plain, "TXT", "a.txt", "txt"),
+        (MatchMode::Regex, "[0-9]+", "a123.txt", "123"),
+        (MatchMode::Glob, "*.txt", "a.txt", "a.txt"),
+        (MatchMode::Fuzzy, "abc", "a_b_c", "abc"),
+        (MatchMode::Plain, "size:>20", "20", ""),
+    ] {
+        f.set_mode(mode);
+        f.set_needle(query);
+        let got: String = f.highlights()?.ranges(name).into_iter().map(|r| &name[r]).collect();
+        assert_eq!(got, want);
+    }
+    Ok(())
 }
 
 /// A compiled pattern.

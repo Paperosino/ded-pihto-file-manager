@@ -6,6 +6,7 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().loading_projection = false;
     }
     pub(super) fn start_listing(mut self: Pin<&mut Self>, uri: Uri) {
+        self.rust().filter_cancel.cancel();
         let remember = !self.rust().loading_projection
             && !self.rust().busy
             && !self.rust().projecting
@@ -76,6 +77,7 @@ impl qobject::FolderModel {
         if changed_folder {
             // The old rows are already gone. Reapplying a filter here would
             // incorrectly publish an empty selection for the incoming folder.
+            self.as_mut().rust_mut().highlights = None;
             self.as_mut().rust_mut().filter.clear();
             self.as_mut().set_filter_error(QString::default());
             self.as_mut().set_filter_error_span(None);

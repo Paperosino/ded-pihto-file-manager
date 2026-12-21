@@ -1216,6 +1216,7 @@
         </message>
         <message>
             <source>Selected: %1 · %2</source>
+            <extracomment>%1 is the selection count and %2 the formatted total size.</extracomment>
             <translation>Выбрано %1 · %2</translation>
         </message>
         <message>
@@ -1225,6 +1226,14 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Unpack this file before opening it.</source>
+            <translation>Перед открытием файл нужно распаковать.</translation>
+        </message>
+        <message>
+            <source>Read-only archive. Extract files to edit them.</source>
+            <translation>Архив только для чтения. Для редактирования файлы нужно распаковать.</translation>
+        </message>
         <message>
             <source>Already at default size</source>
             <translation>Уже установлен стандартный размер</translation>
@@ -2053,6 +2062,7 @@
         </message>
         <message>
             <source>%1 ms</source>
+            <extracomment>%1 is a delay in milliseconds. Keep the unit separate.</extracomment>
             <translation>%1 мс</translation>
         </message>
         <message>

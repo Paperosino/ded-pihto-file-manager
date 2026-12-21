@@ -148,7 +148,6 @@ void PortalClient::send_open(const QDBusMessage& message, quint64 serial) {
             if (serial != m_serial && !reply.isError()) close_request(reply.value().path());
             return;
         }
-        //: %1 is diagnostic detail supplied by the operation or system service.
         if (m_localFallback && reply.isError() && (reply.error().type()==QDBusError::ServiceUnknown ||
                                 reply.error().name()==QStringLiteral("org.freedesktop.DBus.Error.NameHasNoOwner"))) {
             cancel_portal();

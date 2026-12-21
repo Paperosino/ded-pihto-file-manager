@@ -13,6 +13,7 @@ SCRIPTS = HERE.parent
 CASES = {s: [s] for s in """VIEWS TREE COLUMNS GALLERY VIEW_MENU SPLIT HEADER FILTER
 SELECTION_CONTEXT QUICKVIEW PROPERTIES PERMISSIONS MKDIR RENAME MOVE PICKER TRASH MIME
 PATTERN PALETTE FOCUS MODALFOCUS ACTIVATE RESTORE""".split()}
+CASES.update(ARCHIVE_FOLDER=["ARCHIVE_FOLDER"], TYPEAHEAD=["TYPEAHEAD"])
 DROP_CASES = {f"DROP_{name}": str(i) for i, name in enumerate(
     ("COPY", "MOVE", "LINK", "CUT", "PATH", "PLACE", "FALLBACK", "READONLY", "BUSY", "GNOME"), 1)}
 CASES.update({name: [] for name in DROP_CASES})
@@ -80,6 +81,8 @@ def main():
         env.update(TMPDIR=str(out), HICS_VISUAL_DIR=str(frames), HICS_VISUAL_APP=str(app),
                    HICS_FM_UI_LANGUAGE=args.locale)
         env.update({"HICS_FM_SMOKE_"+flag: "1" for flag in CASES[name]})
+        if name == "ARCHIVE_FOLDER":
+            env["HICS_FM_TEST_ARCHIVE_FOLDER"] = "1"
         if name.startswith("DISPLAY_"):
             env["HICS_FM_TEST_DISPLAY"] = name.split("_")[1].lower()
         if name == "HANDLER_FALLBACK":

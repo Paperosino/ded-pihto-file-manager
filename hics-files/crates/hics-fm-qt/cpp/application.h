@@ -287,6 +287,7 @@ private:
     QSharedPointer<QQuickItemGrabResult> m_focusGrab;
     int m_backspaceStage = 0;
     int m_viewStage = 0;
+    int m_archiveStage = 0;
     bool m_zoomChecked = false;
     int m_typeAheadStage = 0;
     bool m_typeAheadReversePending = false;

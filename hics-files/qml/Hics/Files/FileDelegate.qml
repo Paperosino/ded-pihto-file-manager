@@ -7,6 +7,10 @@ Rectangle {
     id: row
     required property var controller
     required property string name
+    function marked(text) {
+        const revision = controller.filterRevision
+        return controller.activeDirectoryModel?.highlightedName(text) ?? ""
+    }
     readonly property string renameAnchorUri: entryUri
     readonly property Item renameNameSlot: controller.icons ? captionLabel : nameColumn
     required property string entryUri
@@ -97,8 +101,9 @@ Rectangle {
                     Accessible.ignored: true
                     opacity: row.controller.inlineRenameUri === row.entryUri ? 0 : row.cutPending ? 0.55 : 1
                     objectName: "cutVisualName"
-                    text: row.name
-                    textFormat: Text.PlainText
+                    readonly property string highlighted: visible ? row.marked(row.name) : ""
+                    text: highlighted || row.name
+                    textFormat: highlighted ? Text.StyledText : Text.PlainText
                     color: Theme.mOnSurface
                     Layout.fillWidth: true
                     elide: Text.ElideMiddle
@@ -254,8 +259,10 @@ Rectangle {
             Accessible.ignored: true
             opacity: row.controller.inlineRenameUri === row.entryUri ? 0 : row.cutPending ? 0.55 : 1
             objectName: "cutVisualName"
-            text: Format.elideName(row.name, font, width)
-            textFormat: Text.PlainText
+            readonly property string plainCaption: Format.elideName(row.name, font, width)
+            readonly property string highlighted: visible ? row.marked(plainCaption) : ""
+            text: highlighted || plainCaption
+            textFormat: highlighted ? Text.StyledText : Text.PlainText
             color: Theme.mOnSurface
             horizontalAlignment: Text.AlignHCenter
             Layout.fillWidth: true

@@ -314,6 +314,12 @@ def audit_script(stage,text):
         require(match and int(match.group(1))>=2,"block-on summary incomplete")
         require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"block-on reported failure")
         require(re.search(r"^PASS REQ-ENG-061\b",text,re.M),"block-on missing REQ-ENG-061 PASS")
+    elif stage=="script:projection-latency":
+        m=re.search(r"100k filter p95 (\d+) us, type-ahead p99 (\d+) us",text)
+        peak=re.search(r"100k filter max (\d+) us",text)
+        require(m and peak and int(m[1])<=int(peak[1])<=50000 and int(m[2])<=16000
+                and "test result: ok. 2 passed" in text and "off_thread_projection ... ok" in text,
+                "missing or slow 100k/500k measurements")
     elif stage=="script:archive-edit":
         exact_lines(text,["PASS "+item for item in ("empty directory roundtrip","tar closure",
                     "atomic ZIP and CRC","password rejection","independent hardlink",
@@ -542,6 +548,8 @@ def commands(out,binary,cases,selected,base):
         "script:thumbnail-fail":PY+["qa/thumbnail-fail/acceptance.py"],
         "script:thumbnail-concurrency":PY+["qa/thumbnail-concurrency/acceptance.py"],
         "script:thumbnail-budget":PY+["qa/thumbnail-budget/acceptance.py"],
+        "script:projection-latency":["cargo","test","--release","--lib","-p","hics-fm-qt",
+                                     "--locked","--offline","projection_tests::","--","--nocapture","--test-threads=1"],
         "script:archive-edit":PY+["scripts/test-archive-edit.py",binary.with_name("hics-fm-cli")],
         "script:volume-access":["bash","scripts/test-volume-access.sh"],
         "script:cache-walk":["bash","scripts/test-cache-walk.sh"],

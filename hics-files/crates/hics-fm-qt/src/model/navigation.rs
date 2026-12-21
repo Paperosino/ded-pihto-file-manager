@@ -1,5 +1,14 @@
 use super::*;
 
+fn navigation_uri(text: &str) -> Result<Uri, hics_fm_core::UriError> {
+    if text.starts_with("archive://") {
+        hics_fm_backend_archive::Address::parse(text, 2)
+            .map_err(|_| hics_fm_core::UriError::Invalid)?;
+        return Uri::parse(text);
+    }
+    canonical_location_uri(text)
+}
+
 pub(super) fn parent_of(uri: &Uri) -> Option<Uri> {
     if uri.is_archive() {
         use hics_fm_backend_archive::{Address, MAX_ARCHIVE_CHAIN_DEPTH};
@@ -11,7 +20,8 @@ pub(super) fn parent_of(uri: &Uri) -> Option<Uri> {
     ancestor_at(uri, 1)
 }
 pub(super) fn folder_label_for(uri: &Uri) -> String {
-    let path = Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()));
+    let bytes = uri.path_bytes();
+    let path = Path::new(std::ffi::OsStr::from_bytes(&bytes));
     path.file_name()
         .and_then(|name| hics_fm_core::EntryName::new(name.as_bytes().to_vec()).ok())
         .map_or_else(|| location_text(uri).to_owned(), |name| name.display_one_line().into_owned())
@@ -29,7 +39,8 @@ pub(super) fn child_from_home(home: Uri, text: &str) -> Option<Uri> {
 // Keep only labels in the model. Building a full URI for every prefix would
 // duplicate a quadratic amount of data for a deeply nested path.
 pub(super) fn crumb_labels_for(uri: &Uri) -> Vec<String> {
-    Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()))
+    let bytes = uri.path_bytes();
+    Path::new(std::ffi::OsStr::from_bytes(&bytes))
         .components()
         .rev()
         .map(|part| {
@@ -42,6 +53,16 @@ pub(super) fn crumb_labels_for(uri: &Uri) -> Vec<String> {
         .collect()
 }
 pub(super) fn ancestor_at(uri: &Uri, levels: i32) -> Option<Uri> {
+    if uri.is_archive() {
+        if levels < 0 {
+            return None;
+        }
+        let mut current = uri.clone();
+        for _ in 0..levels {
+            current = parent_of(&current)?;
+        }
+        return Some(current);
+    }
     let path = Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()));
     let ancestor = path.ancestors().nth(usize::try_from(levels).ok()?)?;
     Uri::from_absolute_bytes(ancestor.as_os_str().as_bytes()).ok()
@@ -197,9 +218,7 @@ impl qobject::FolderModel {
         crate::view_store::mode_preference(uri, Some((mode, global)));
     }
     pub fn canonical_location(&self, path: &QString) -> QString {
-        canonical_location_uri(&path.to_string())
-            .map(|uri| QString::from(uri.as_str()))
-            .unwrap_or_default()
+        navigation_uri(&path.to_string()).map(|uri| QString::from(uri.as_str())).unwrap_or_default()
     }
     pub fn restore_selection_sources(mut self: Pin<&mut Self>, sources_json: &QString) -> i32 {
         if self.rust().busy
@@ -254,7 +273,7 @@ impl qobject::FolderModel {
     }
     pub fn begin_selection_navigation(mut self: Pin<&mut Self>, path: &QString) -> bool {
         let text = path.to_string();
-        let uri = if text.starts_with("file://") {
+        let uri = if text.starts_with("file://") || text.starts_with("archive://") {
             Uri::parse(&text)
         } else {
             Uri::from_absolute_bytes(text.as_bytes())
@@ -270,7 +289,7 @@ impl qobject::FolderModel {
     }
     pub fn open_directory(mut self: Pin<&mut Self>, path: &QString) -> bool {
         let text = path.to_string();
-        let parsed = if text.starts_with("file://") {
+        let parsed = if text.starts_with("file://") || text.starts_with("archive://") {
             Uri::parse(&text)
         } else {
             Uri::from_absolute_bytes(text.as_bytes())
@@ -375,25 +394,24 @@ impl qobject::FolderModel {
         QString::from("file:///")
     }
     pub fn crumb_labels(&self, uri: &QString) -> QString {
-        let labels = canonical_location_uri(&uri.to_string())
-            .map(|uri| crumb_labels_for(&uri))
-            .unwrap_or_default();
+        let labels =
+            navigation_uri(&uri.to_string()).map(|uri| crumb_labels_for(&uri)).unwrap_or_default();
         QString::from(&serde_json::to_string(&labels).unwrap_or_else(|_| "[]".into()))
     }
     pub fn ancestor_location(&self, uri: &QString, levels: i32) -> QString {
-        canonical_location_uri(&uri.to_string())
+        navigation_uri(&uri.to_string())
             .ok()
             .and_then(|uri| ancestor_at(&uri, levels))
             .map_or_else(QString::default, |parent| QString::from(parent.as_str()))
     }
     pub fn parent_location(&self, uri: &QString) -> QString {
-        canonical_location_uri(&uri.to_string())
+        navigation_uri(&uri.to_string())
             .ok()
             .and_then(|uri| parent_of(&uri))
             .map_or_else(QString::default, |parent| QString::from(parent.as_str()))
     }
     pub fn folder_label(&self, uri: &QString) -> QString {
-        canonical_location_uri(&uri.to_string())
+        navigation_uri(&uri.to_string())
             .map_or_else(|_| QString::default(), |uri| QString::from(&folder_label_for(&uri)))
     }
     pub fn home_child(&self, text: &QString) -> QString {
@@ -450,7 +468,7 @@ impl qobject::FolderModel {
     pub fn row_uri(&self, row: i32) -> QString {
         let uri = self
             .entry_at_row(row)
-            .and_then(|entry| self.rust().uri.as_ref()?.join(entry.name.as_bytes()).ok());
+            .and_then(|entry| child_uri(self.rust().uri.as_ref()?, &entry.name).ok());
         QString::from(&uri.map(|uri| uri.to_string()).unwrap_or_default())
     }
     pub fn selected_uris_json(&self) -> QString {
@@ -572,6 +590,11 @@ impl qobject::FolderModel {
             self.as_mut().set_volume_free_bytes(QString::default());
             return;
         };
+        if uri.is_archive() {
+            self.as_mut().set_volume_free_bytes(QString::default());
+            self.set_volume_read_only(true);
+            return;
+        }
         let Some(runtime) = crate::runtime_handle() else {
             self.as_mut().set_volume_free_bytes(QString::default());
             return;

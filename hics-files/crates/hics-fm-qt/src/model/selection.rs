@@ -191,26 +191,15 @@ impl qobject::FolderModel {
         };
         if self.rust().uri.as_ref().is_some_and(Uri::is_archive) {
             // Archive entry IDs live only within this listing generation.
-            let previous = self.visible_selected_ids();
-            if modifiers == 1 {
-                self.as_mut().rust_mut().selection.toggle(id);
-            } else {
-                self.as_mut().rust_mut().selection.select_all(&[id]);
+            let order = self.visible_order();
+            let selection = &mut self.as_mut().rust_mut().selection;
+            match modifiers & 3 {
+                1 => selection.toggle(id),
+                2 => selection.select_range(id, &order),
+                3 => selection.add_range(id, &order),
+                _ => selection.replace(id),
             }
-            let changes: Vec<_> = previous
-                .into_iter()
-                .chain([id])
-                .collect::<BTreeSet<_>>()
-                .into_iter()
-                .filter_map(|key| {
-                    Some(qobject::SelectionChange {
-                        row: *self.rust().row_by_id.get(&key)?,
-                        selected: self.rust().selection.contains(key),
-                    })
-                })
-                .collect();
-            self.as_mut().update_selection(&changes);
-            self.publish_selected_count();
+            self.sync_selection_context();
             return;
         }
         let order = self.context_order();
@@ -339,6 +328,12 @@ impl qobject::FolderModel {
         if self.rust().busy || self.rust().projecting {
             return;
         }
+        if self.rust().uri.as_ref().is_some_and(Uri::is_archive) {
+            let order = self.visible_order();
+            self.as_mut().rust_mut().selection.select_all(&order);
+            self.sync_selection_context();
+            return;
+        }
         let before = self.rust().selection.ids().collect();
         let order: Vec<_> = self.visible_order();
         self.as_mut().replace_context_ids(&order);
@@ -442,8 +437,14 @@ impl qobject::FolderModel {
         });
     }
 
-    pub fn invert_selection(self: Pin<&mut Self>) {
+    pub fn invert_selection(mut self: Pin<&mut Self>) {
         if self.rust().busy || self.rust().projecting {
+            return;
+        }
+        if self.rust().uri.as_ref().is_some_and(Uri::is_archive) {
+            let order = self.visible_order();
+            self.as_mut().rust_mut().selection.invert(&order);
+            self.sync_selection_context();
             return;
         }
         let before = self.rust().selection.ids().collect();
@@ -455,8 +456,13 @@ impl qobject::FolderModel {
             .invert(&receipts);
         self.publish_selection(before);
     }
-    pub fn clear_selection(self: Pin<&mut Self>) {
+    pub fn clear_selection(mut self: Pin<&mut Self>) {
         if self.rust().projecting {
+            return;
+        }
+        if self.rust().uri.as_ref().is_some_and(Uri::is_archive) {
+            self.as_mut().rust_mut().selection.clear();
+            self.sync_selection_context();
             return;
         }
         let before = self.rust().selection.ids().collect();
@@ -575,6 +581,31 @@ impl qobject::FolderModel {
         self.sync_selection_context();
     }
     pub fn sync_selection_context(mut self: Pin<&mut Self>) {
+        if self.rust().uri.as_ref().is_some_and(Uri::is_archive) {
+            let state = self.rust();
+            let changes: Vec<_> = state
+                .row_by_id
+                .iter()
+                .map(|(id, row)| qobject::SelectionChange {
+                    row: *row,
+                    selected: state.selection.contains(*id),
+                })
+                .collect();
+            let lead = state
+                .selection
+                .lead()
+                .and_then(|id| state.row_by_id.get(&id))
+                .map(|&row| self.row_uri(row))
+                .unwrap_or_default();
+            let count = i32::try_from(state.selection.len()).unwrap_or(i32::MAX);
+            self.as_mut().update_selection(&changes);
+            self.as_mut().publish_selected_count();
+            self.as_mut().rust_mut().retained_selection_count = count;
+            self.as_mut().rust_mut().selection_lead_uri = lead;
+            self.as_mut().retained_selection_count_changed();
+            self.as_mut().selection_lead_uri_changed();
+            return;
+        }
         loop {
             let owner = Arc::clone(&self.rust().selection_context);
             let (ids, revision, count, lead) = {
@@ -583,16 +614,19 @@ impl qobject::FolderModel {
                     .selection_context
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
-                let ids: Vec<_> = self
-                    .rust()
-                    .entries
-                    .iter()
-                    .filter_map(|entry| {
-                        let uri = child_uri(self.rust().uri.as_ref()?, &entry.name).ok()?;
-                        let identity = entry.local_identity?;
-                        context.contains(uri.as_str(), &identity).then_some(entry.id)
-                    })
-                    .collect();
+                let ids: Vec<_> = if context.is_empty() {
+                    Vec::new()
+                } else {
+                    self.rust()
+                        .entries
+                        .iter()
+                        .filter_map(|entry| {
+                            let uri = child_uri(self.rust().uri.as_ref()?, &entry.name).ok()?;
+                            let identity = entry.local_identity?;
+                            context.contains(uri.as_str(), &identity).then_some(entry.id)
+                        })
+                        .collect()
+                };
                 (ids, context.revision(), context.len(), context.lead().unwrap_or("").to_string())
             };
             self.as_mut().rust_mut().selection.select_all(&ids);

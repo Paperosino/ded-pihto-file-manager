@@ -238,6 +238,10 @@ pub(crate) mod qobject {
             mode: i32,
             case_sensitive: bool,
         );
+        /// Escaped display-only caption. Original row name and URI remain plain.
+        #[qinvokable]
+        #[cxx_name = "highlightedName"]
+        fn highlighted_name(self: &FolderModel, name: &QString) -> QString;
         /// Current directory filter, owned by this model rather than the shared bar.
         #[qinvokable]
         #[cxx_name = "filterStateJson"]
@@ -893,6 +897,8 @@ pub struct FolderModelRust {
     filter_error_length: i32,
     /// Directory filter (spec §09 level 1). It narrows the visible projection without
     /// touching `entries`, so clearing it needs no reload.
+    highlights: Option<hics_fm_core::NameHighlights>,
+    filter_cancel: CancellationToken,
     filter: hics_fm_core::DirFilter,
     filter_case_sensitive: bool,
     projecting: bool,
@@ -950,6 +956,7 @@ impl Drop for FolderModelRust {
         self.refresh_cancellation.cancel();
         self.cancellation.cancel();
         self.creation_cancellation.cancel();
+        self.filter_cancel.cancel();
         self.sort_cancellation.cancel();
         self.type_ahead_cancellation.cancel();
         self.trash_cancellation.cancel();

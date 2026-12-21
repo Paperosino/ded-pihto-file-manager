@@ -71,6 +71,10 @@ fn classify(name: &str, query: &str) -> Option<(MatchKind, usize)> {
     if name.starts_with(query) {
         return Some((MatchKind::Prefix, 0));
     }
+    // Every remaining strategy needs at least the first UTF-8 byte.
+    if !name.as_bytes().contains(query.as_bytes().first()?) {
+        return None;
+    }
     for (index, character) in name.char_indices() {
         if matches!(character, ' ' | '-' | '_' | '.')
             && name[index + character.len_utf8()..].starts_with(query)

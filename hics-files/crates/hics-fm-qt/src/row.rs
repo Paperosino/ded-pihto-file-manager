@@ -353,7 +353,7 @@ pub(crate) async fn enrich_sort_metadata(
     field: SortField,
     context: OpContext,
 ) -> Result<Arc<Vec<DirEntry>>, VfsError> {
-    if field == SortField::Name {
+    if field == SortField::Name || uri.as_ref().is_some_and(Uri::is_archive) {
         return Ok(entries);
     }
     let uri = uri.ok_or_else(|| VfsError::InvalidInput("No directory to sort".into()))?;

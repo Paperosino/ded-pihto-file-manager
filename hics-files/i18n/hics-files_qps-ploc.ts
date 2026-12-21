@@ -1216,6 +1216,7 @@
         </message>
         <message>
             <source>Selected: %1 · %2</source>
+            <extracomment>%1 is the selection count and %2 the formatted total size.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 · %2·····</translation>
         </message>
         <message>
@@ -1225,6 +1226,14 @@
     </context>
     <context>
         <name>HicsFileManager</name>
+        <message>
+            <source>Unpack this file before opening it.</source>
+            <translation>Ĥíĉš Fíĺéš: Úńṕáĉķ ţĥíš ƒíĺé ƀéƒóŕé óṕéńíńĝ íţ.············</translation>
+        </message>
+        <message>
+            <source>Read-only archive. Extract files to edit them.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđ-óńĺý áŕĉĥíṽé. Éẋţŕáĉţ ƒíĺéš ţó éđíţ ţĥém.················</translation>
+        </message>
         <message>
             <source>Already at default size</source>
             <translation>Ĥíĉš Fíĺéš: Áĺŕéáđý áţ đéƒáúĺţ šížé········</translation>
@@ -2053,6 +2062,7 @@
         </message>
         <message>
             <source>%1 ms</source>
+            <extracomment>%1 is a delay in milliseconds. Keep the unit separate.</extracomment>
             <translation>Ĥíĉš Fíĺéš: %1 mš·</translation>
         </message>
         <message>
@@ -2543,8 +2553,8 @@
             <source>%1
 Partial result. Unavailable folders: %2</source>
             <extracomment>%1 is the subtotal with units, %2 counts skipped folders.</extracomment>
-            <translation>[!! %1
-Partial result. Unavailable folders: %2 !!]</translation>
+            <translation>Ĥíĉš Fíĺéš: %1
+Ṕáŕţíáĺ ŕéšúĺţ. Úńáṽáíĺáƀĺé ƒóĺđéŕš: %2··············</translation>
         </message>
         <message>
             <source>Space used (unique files): %1</source>
@@ -5669,31 +5679,31 @@ Details: %2</source>
         </message>
         <message>
             <source>Removable drive</source>
-            <translation>[!! Removable drive !!]</translation>
+            <translation>Ĥíĉš Fíĺéš: Ŕémóṽáƀĺé đŕíṽé·····</translation>
         </message>
         <message>
             <source>Fixed drive</source>
-            <translation>[!! Fixed drive !!]</translation>
+            <translation>Ĥíĉš Fíĺéš: Ƒíẋéđ đŕíṽé···</translation>
         </message>
         <message>
             <source>Drive type unknown</source>
-            <translation>[!! Drive type unknown !!]</translation>
+            <translation>Ĥíĉš Fíĺéš: Đŕíṽé ţýṕé úńķńóŵń······</translation>
         </message>
         <message>
             <source>Size unknown</source>
-            <translation>[!! Size unknown !!]</translation>
+            <translation>Ĥíĉš Fíĺéš: Šížé úńķńóŵń····</translation>
         </message>
         <message>
             <source>Free space unknown</source>
-            <translation>[!! Free space unknown !!]</translation>
+            <translation>Ĥíĉš Fíĺéš: Ƒŕéé šṕáĉé úńķńóŵń······</translation>
         </message>
         <message>
             <source>Not mounted</source>
-            <translation>[!! Not mounted !!]</translation>
+            <translation>Ĥíĉš Fíĺéš: Ńóţ móúńţéđ···</translation>
         </message>
         <message>
             <source>Read-only volume</source>
-            <translation>[!! Read-only volume !!]</translation>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđ-óńĺý ṽóĺúmé·····</translation>
         </message>
     </context>
     <context>

@@ -15,12 +15,23 @@ pub(crate) fn search(
     context.check()?;
     let query = prepare(prefix).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
     let mut best: Option<(MatchRank, EntryId, String)> = None;
+    let mut folded = String::new();
     for row in type_ahead_rows(visible.len(), current, reverse, include_current) {
         context.check()?;
         let entry = &entries[visible[row]];
         let display = entry.name.display();
-        let key = prepare(&display).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-        if let Some(rank) = type_ahead_rank(key.as_match_text(), query.as_match_text()) {
+        let unicode;
+        let key = if display.is_ascii() && display.len() <= 16_384 {
+            folded.clear();
+            folded.push_str(&display);
+            folded.make_ascii_lowercase();
+            hics_fm_core::MatchText { original: &display, folded: &folded }
+        } else {
+            unicode =
+                prepare(&display).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+            unicode.as_match_text()
+        };
+        if let Some(rank) = type_ahead_rank(key, query.as_match_text()) {
             if best.as_ref().is_none_or(|(previous, _, _)| rank > *previous) {
                 best = Some((rank, entry.id, entry.name.display_one_line().into_owned()));
             }
