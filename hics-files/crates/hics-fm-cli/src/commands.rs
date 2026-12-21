@@ -354,6 +354,9 @@ async fn execute(job: Job, ctx: OpContext, changed: &mut bool) -> Result<u8> {
 }
 
 pub(super) fn run(command: OsString, mut args: Vec<OsString>) -> ExitCode {
+    if command == "--op" && args.first().is_some_and(|s| s == "undo-extract") {
+        return super::extract::undo(&args[1..]);
+    }
     if command == "--op" && args.first().is_some_and(|s| s == "extract") {
         return super::extract::run(args.split_off(1));
     }

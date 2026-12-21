@@ -463,3 +463,69 @@ impl qobject::FolderModel {
         }
     }
 }
+
+impl qobject::FolderModel {
+    pub fn stop_archive(self: Pin<&mut Self>) {
+        if let Some(job) = &self.rust().archive_job {
+            job.cancel();
+        }
+    }
+    pub fn create_tar(mut self: Pin<&mut Self>, snapshot: &QString) -> bool {
+        if self.rust().archive_job.is_some() || self.rust().busy {
+            return false;
+        }
+        let Some(runtime) = crate::runtime_handle() else { return false };
+        let Ok(items) = strict_tree_sources(&snapshot.to_string()) else { return false };
+        let Some(parent) = self.rust().uri.as_ref().and_then(local_path_of) else { return false };
+        let mut sources = Vec::new();
+        let mut expected = Vec::new();
+        for item in items {
+            let (Some(path), Some(id)) = (local_path_of(&item.uri), item.expected) else {
+                return false;
+            };
+            if path.parent() != Some(parent.as_path()) {
+                return false;
+            }
+            sources.push(path);
+            expected.push(id);
+        }
+        let Some(first) = sources.first() else { return false };
+        let mut target = first.as_os_str().to_os_string();
+        target.push(".tar");
+        let ctx = OpContext::new(DirGeneration(self.rust().generation));
+        self.as_mut().rust_mut().archive_job = Some(ctx.cancellation.clone());
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let status =
+                tokio::task::spawn_blocking(
+                    move || match hics_fm_backend_archive::edit::create_tar(
+                        std::path::Path::new(&target),
+                        &sources,
+                        &expected,
+                        &ctx,
+                    ) {
+                        Ok(()) => 0,
+                        Err(e)
+                            if e.downcast_ref::<rustix::io::Errno>()
+                                == Some(&rustix::io::Errno::EXIST) =>
+                        {
+                            2
+                        },
+                        Err(_) if ctx.cancellation.is_cancelled() => 3,
+                        Err(_) => 1,
+                    },
+                )
+                .await
+                .unwrap_or(1);
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                model.as_mut().rust_mut().archive_job = None;
+                model.as_mut().tar_finished(status);
+                if status == 0 {
+                    model.refresh();
+                }
+            });
+        });
+        true
+    }
+}

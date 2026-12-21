@@ -1,5 +1,6 @@
 singleton Theme 1.0 Theme.qml
 singleton Motion 1.0 Motion.qml
+ExtractionPanel 1.0 ExtractionPanel.qml
 ArchiveEncodingBar 1.0 ArchiveEncodingBar.qml
 ToolbarButton 1.0 ToolbarButton.qml
 MaterialIcon 1.0 MaterialIcon.qml

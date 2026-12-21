@@ -2,15 +2,14 @@
 use hics_fm_backend_archive::{Address, Archive, ExtractionOptions, Legacy};
 use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::{DirGeneration, Uri};
-use hics_fm_ops::{Limits, Mutation, OperationEngine};
+use hics_fm_ops::{Limits, OperationEngine};
 use hics_fm_vfs::{Follow, LocalIdentity, OpContext, StatSync, VfsBackend, VfsError};
 use serde_json::json;
 use std::{
     env,
     ffi::{OsStr, OsString},
-    fs::File,
     io::{self, IsTerminal, Write},
-    os::unix::{ffi::OsStrExt, fs::MetadataExt},
+    os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
     process::ExitCode,
     sync::Arc,
@@ -107,26 +106,6 @@ async fn choose(req: &Request, ctx: &OpContext) -> Result<Uri> {
     }
     Err("no available destination".into())
 }
-fn stage_name() -> Result<String> {
-    let mut buf = [0; 16];
-    if rustix::rand::getrandom(&mut buf[..], rustix::rand::GetRandomFlags::empty())? != buf.len() {
-        return Err("random source unavailable".into());
-    }
-    Ok(format!(".hics-extract-{:032x}.partial", u128::from_le_bytes(buf)))
-}
-fn pin(uri: &Uri, id: LocalIdentity) -> Result<File> {
-    use rustix::fs::{Mode, OFlags, major, minor, open};
-    let file = File::from(open(
-        OsStr::from_bytes(uri.local_bytes()),
-        OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::RDONLY | OFlags::CLOEXEC,
-        Mode::empty(),
-    )?);
-    let m = file.metadata()?;
-    if (major(m.dev()), minor(m.dev()), m.ino()) != (id.device_major, id.device_minor, id.inode) {
-        return Err("staging directory changed".into());
-    }
-    Ok(file)
-}
 pub(super) fn emit(value: serde_json::Value) -> io::Result<()> {
     writeln!(io::stdout().lock(), "{value}")
 }
@@ -176,54 +155,36 @@ async fn extract(req: Request, ctx: OpContext, remaining: &mut Option<String>) -
         Ok(plan)
     })
     .await??;
-    let expected_parent = identity(&req.parent, &ctx).await?;
     let target = choose(&req, &ctx).await?;
-    let stage = req.parent.join(stage_name()?.as_bytes())?;
     let engine =
         OperationEngine::open(journal()?, Arc::new(LocalBackend), Limits::default()).await?;
     emit(
         json!({"event":"plan","output":target.as_str(),"items":plan.count(),"bytes":plan.bytes(),"high_ratio":plan.high_ratio()}),
     )?;
-    let receipt = engine
-        .execute(
-            Mutation::MkdirChecked { target: stage.clone(), mode: 0o700, expected_parent },
-            ctx.child(),
-        )
-        .await?;
-    *remaining = Some(stage.to_string());
-    let id = receipt.created_directory.ok_or("unconfirmed staging directory")?;
-    let op = receipt.op.to_string();
-    emit(json!({"event":"begin","op":op,"staging":stage.as_str()}))?;
-    let staged = stage.clone();
-    let child = ctx.child();
-    let root = tokio::task::spawn_blocking(move || -> Result<File> {
-        let root = pin(&staged, id)?;
-        plan.write(&root, &child, |step| {
-            let mut path = staged.local_bytes().to_vec();
-            path.push(b'/');
-            path.extend_from_slice(step.path());
-            let name = Uri::from_absolute_bytes(&path).map_err(io::Error::other)?.to_string();
-            emit(json!({
-                "event": "created", "op": op, "uri": name,
-                "directory": step.directory(), "renamed": step.renamed()
-            }))
-        })?;
-        Ok(root)
-    })
-    .await??;
-    ctx.check()?;
-    if !expected_parent.matches_observation(identity(&req.parent, &ctx).await?)
-        || !id.matches_observation(identity(&stage, &ctx).await?)
-    {
-        return Err("publication path changed".into());
-    }
     let published = engine
-        .execute(
-            Mutation::Rename { source: stage, target: target.clone(), expected_source: Some(id) },
+        .stage_extraction(
+            target.clone(),
             ctx,
+            |op, stage| {
+                *remaining = Some(stage.to_string());
+                emit(json!({"event":"begin","op":op,"staging":stage.as_str()}))
+            },
+            move |root, child, op, staged| {
+                plan.write(root, child, |step| {
+                    let mut path = staged.local_bytes().to_vec();
+                    path.push(b'/');
+                    path.extend_from_slice(step.path());
+                    let name =
+                        Uri::from_absolute_bytes(&path).map_err(io::Error::other)?.to_string();
+                    emit(json!({
+                        "event": "created", "op": op, "uri": name,
+                        "directory": step.directory(), "renamed": step.renamed()
+                    }))
+                })?;
+                Ok(())
+            },
         )
         .await?;
-    drop(root);
     *remaining = None;
     emit(json!({"event":"complete","output":target.as_str(),"op":published.op.to_string()}))?;
     Ok(())
@@ -257,5 +218,34 @@ pub(super) fn run(args: Vec<OsString>) -> ExitCode {
             let _ = emit(json!({"event":"failed","reason":e.to_string(),"staging":remaining}));
             ExitCode::from(code)
         },
+    }
+}
+
+pub(super) fn undo(args: &[OsString]) -> ExitCode {
+    let [id, json_arg] = args else { return ExitCode::from(2) };
+    let Some(op) = id
+        .to_str()
+        .and_then(|v| hics_fm_ops::OpId::try_from(v.to_owned()).ok())
+        .filter(|_| json_arg == "--json")
+    else {
+        return ExitCode::from(2);
+    };
+    let result = (|| -> Result<()> {
+        use hics_fm_backend_local::trash;
+        trash::install_data_home(
+            trash::environment_data_home().ok_or("missing trash data directory")?,
+        )?;
+        tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
+            let engine=OperationEngine::open(journal()?,Arc::new(LocalBackend),Limits::default()).await?;
+            let receipt=engine.undo_extraction(op,OpContext::new(DirGeneration(1))).await?;
+            emit(json!({"event":"rolled_back","extraction":op.to_string(),"op":receipt.op.to_string(),"disposition":"trash"}))?;
+            Ok(())
+        })
+    })();
+    if let Err(e) = result {
+        let _ = emit(json!({"event":"failed","reason":e.to_string(),"extraction":op.to_string()}));
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
     }
 }

@@ -1226,6 +1226,50 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Extract beside archive</source>
+            <translation>Extract beside archive</translation>
+        </message>
+        <message>
+            <source>Create</source>
+            <translation>Create</translation>
+        </message>
+        <message>
+            <source>Could not confirm archive creation. Check the selection and destination.</source>
+            <translation>Could not confirm archive creation. Check the selection and destination.</translation>
+        </message>
+        <message>
+            <source>Archive creation cancelled.</source>
+            <translation>Archive creation cancelled.</translation>
+        </message>
+        <message>
+            <source>Archive or temporary file already exists.</source>
+            <translation>Archive or temporary file already exists.</translation>
+        </message>
+        <message>
+            <source>TAR archive created.</source>
+            <translation>TAR archive created.</translation>
+        </message>
+        <message>
+            <source>Regular files and empty folders only. Existing files are kept.</source>
+            <translation>Regular files and empty folders only. Existing files are kept.</translation>
+        </message>
+        <message>
+            <source>Select local files in one folder.</source>
+            <translation>Select local files in one folder.</translation>
+        </message>
+        <message>
+            <source>Creating TAR…</source>
+            <translation>Creating TAR…</translation>
+        </message>
+        <message>
+            <source>Create TAR archive</source>
+            <translation>Create TAR archive</translation>
+        </message>
+        <message>
+            <source>Create TAR archive…</source>
+            <translation>Create TAR archive…</translation>
+        </message>
+        <message>
             <source>CP1252</source>
             <translation>CP1252</translation>
         </message>
@@ -6658,6 +6702,79 @@ Details: %2</translation>
         <message>
             <source>Close</source>
             <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>ExtractionPanel</name>
+        <message>
+            <source>Check the operation journal before retrying extraction.</source>
+            <translation>Check the operation journal before retrying extraction.</translation>
+        </message>
+        <message>
+            <source>Extracting %1 of %2</source>
+            <extracomment>%1 is processed entries, %2 is the total number of entries.</extracomment>
+            <translation>Extracting %1 of %2</translation>
+        </message>
+        <message>
+            <source>Preparing extraction…</source>
+            <translation>Preparing extraction…</translation>
+        </message>
+        <message>
+            <source>Recovered entries extracted. The archive is incomplete.</source>
+            <translation>Recovered entries extracted. The archive is incomplete.</translation>
+        </message>
+        <message>
+            <source>Extraction complete.</source>
+            <translation>Extraction complete.</translation>
+        </message>
+        <message>
+            <source>Destination exists or is inaccessible.</source>
+            <translation>Destination exists or is inaccessible.</translation>
+        </message>
+        <message>
+            <source>Extraction cancelled.</source>
+            <translation>Extraction cancelled.</translation>
+        </message>
+        <message>
+            <source>Moving partial results to Trash…</source>
+            <translation>Moving partial results to Trash…</translation>
+        </message>
+        <message>
+            <source>Partial results moved to Trash.</source>
+            <translation>Partial results moved to Trash.</translation>
+        </message>
+        <message>
+            <source>Could not move partial results to Trash.</source>
+            <translation>Could not move partial results to Trash.</translation>
+        </message>
+        <message>
+            <source>Damaged entries: %1</source>
+            <extracomment>%1 is the count of corrupt archive members.</extracomment>
+            <translation>Damaged entries: %1</translation>
+        </message>
+        <message>
+            <source>Extraction failed. Check the format, permissions and free space.</source>
+            <translation>Extraction failed. Check the format, permissions and free space.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Details</source>
+            <translation>Details</translation>
+        </message>
+        <message>
+            <source>Undo</source>
+            <translation>Undo</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <source>Partial results were kept. Undo moves the staging folder to Trash.</source>
+            <translation>Partial results were kept. Undo moves the staging folder to Trash.</translation>
         </message>
     </context>
 </TS>

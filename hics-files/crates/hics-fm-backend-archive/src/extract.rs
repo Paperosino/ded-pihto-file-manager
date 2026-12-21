@@ -128,6 +128,22 @@ impl Planner {
 }
 
 impl Archive {
+    /// Open the exact selected file, even if the directory changed after selection.
+    pub fn selected_container(
+        uri: &hics_fm_core::Uri,
+        id: &hics_fm_vfs::LocalIdentity,
+        ctx: &OpContext,
+    ) -> Result<Self> {
+        let root = super::Address::container_root(uri)?;
+        let archive = Self::open_top_level(
+            super::Address::parse(root.as_str(), 2)?,
+            super::DEFAULT_CHUNK,
+            ctx,
+        )?;
+        super::edit::verify_identity(&archive.file, &archive.initial, id)?;
+        Ok(archive)
+    }
+
     /// Validate the complete root selection without creating a destination.
     pub fn plan(self, options: ExtractionOptions, ctx: &OpContext) -> Result<Extraction> {
         ctx.check()?;
@@ -221,11 +237,31 @@ impl Extraction {
     /// Materialize only under a new private root. No existing component is reused.
     /// The caller owns publication and must report the private path on interruption.
     pub fn write(
-        mut self,
+        self,
         root: &File,
         ctx: &OpContext,
         mut progress: impl FnMut(&Step) -> std::io::Result<()>,
     ) -> Result<()> {
+        self.materialize(root, ctx, false, |step, _| progress(step))
+    }
+    /// Report independently damaged members, but never publish a partial tree.
+    /// The boolean indicates successful verification and publication within the stage.
+    pub fn write_report(
+        self,
+        root: &File,
+        ctx: &OpContext,
+        progress: impl FnMut(&Step, bool) -> std::io::Result<()>,
+    ) -> Result<()> {
+        self.materialize(root, ctx, true, progress)
+    }
+    fn materialize(
+        mut self,
+        root: &File,
+        ctx: &OpContext,
+        aggregate: bool,
+        mut progress: impl FnMut(&Step, bool) -> std::io::Result<()>,
+    ) -> Result<()> {
+        let mut first = None;
         let metadata = root.metadata()?;
         if !metadata.is_dir() || metadata.mode() & 0o077 != 0 {
             return invalid("private directory required");
@@ -234,11 +270,30 @@ impl Extraction {
         for (i, step) in std::mem::take(&mut self.steps).iter().enumerate() {
             ctx.check()?;
             self.archive.check()?;
-            self.write_one(root, step, ctx, &mut directories).map_err(|source| Error::Member {
-                index: step.member.unwrap_or(i) + 1,
-                source: Box::new(source),
-            })?;
-            progress(step)?;
+            if let Err(source) = self.write_one(root, step, ctx, &mut directories) {
+                let isolated = matches!(
+                    source,
+                    Error::Invalid(
+                        "ZIP entry size or CRC mismatch"
+                            | "invalid ZIP deflate stream"
+                            | "deflate output exceeds ZIP size"
+                            | "local header mismatch"
+                            | "local name mismatch"
+                    )
+                );
+                let error =
+                    Error::Member { index: step.member.unwrap_or(i) + 1, source: Box::new(source) };
+                if !aggregate || !isolated {
+                    return Err(error);
+                }
+                progress(step, false)?;
+                first.get_or_insert(error);
+            } else {
+                progress(step, true)?
+            }
+        }
+        if let Some(error) = first {
+            return Err(error);
         }
         ctx.check()?;
         self.archive.check()?;

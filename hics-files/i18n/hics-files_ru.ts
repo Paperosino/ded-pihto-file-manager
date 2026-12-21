@@ -1239,6 +1239,50 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Extract beside archive</source>
+            <translation>Распаковать рядом с архивом</translation>
+        </message>
+        <message>
+            <source>Create</source>
+            <translation>Создать</translation>
+        </message>
+        <message>
+            <source>Could not confirm archive creation. Check the selection and destination.</source>
+            <translation>Создание архива не подтверждено. Проверьте выбранные файлы и папку назначения.</translation>
+        </message>
+        <message>
+            <source>Archive creation cancelled.</source>
+            <translation>Создание архива отменено.</translation>
+        </message>
+        <message>
+            <source>Archive or temporary file already exists.</source>
+            <translation>Архив или временный файл уже существует.</translation>
+        </message>
+        <message>
+            <source>TAR archive created.</source>
+            <translation>TAR-архив создан.</translation>
+        </message>
+        <message>
+            <source>Regular files and empty folders only. Existing files are kept.</source>
+            <translation>Можно добавить обычные файлы и пустые папки. Существующий архив не будет заменён.</translation>
+        </message>
+        <message>
+            <source>Select local files in one folder.</source>
+            <translation>Выберите локальные файлы в одной папке.</translation>
+        </message>
+        <message>
+            <source>Creating TAR…</source>
+            <translation>Создаётся TAR-архив…</translation>
+        </message>
+        <message>
+            <source>Create TAR archive</source>
+            <translation>Создать TAR-архив</translation>
+        </message>
+        <message>
+            <source>Create TAR archive…</source>
+            <translation>Создать TAR-архив…</translation>
+        </message>
+        <message>
             <source>CP1252</source>
             <translation>CP1252</translation>
         </message>
@@ -6703,6 +6747,79 @@ Details: %2</source>
         <message>
             <source>Close</source>
             <translation>Закрыть</translation>
+        </message>
+    </context>
+    <context>
+        <name>ExtractionPanel</name>
+        <message>
+            <source>Check the operation journal before retrying extraction.</source>
+            <translation>Перед повторной распаковкой проверьте журнал операций.</translation>
+        </message>
+        <message>
+            <source>Extracting %1 of %2</source>
+            <extracomment>%1 is processed entries, %2 is the total number of entries.</extracomment>
+            <translation>Распаковка %1 из %2</translation>
+        </message>
+        <message>
+            <source>Preparing extraction…</source>
+            <translation>Подготовка к распаковке…</translation>
+        </message>
+        <message>
+            <source>Recovered entries extracted. The archive is incomplete.</source>
+            <translation>Восстановленные записи распакованы. Архив неполный.</translation>
+        </message>
+        <message>
+            <source>Extraction complete.</source>
+            <translation>Распаковка завершена.</translation>
+        </message>
+        <message>
+            <source>Destination exists or is inaccessible.</source>
+            <translation>Папка назначения уже существует или недоступна.</translation>
+        </message>
+        <message>
+            <source>Extraction cancelled.</source>
+            <translation>Распаковка отменена.</translation>
+        </message>
+        <message>
+            <source>Moving partial results to Trash…</source>
+            <translation>Перемещение частичного результата в корзину…</translation>
+        </message>
+        <message>
+            <source>Partial results moved to Trash.</source>
+            <translation>Частичный результат перемещён в корзину.</translation>
+        </message>
+        <message>
+            <source>Could not move partial results to Trash.</source>
+            <translation>Не удалось переместить частичный результат в корзину.</translation>
+        </message>
+        <message>
+            <source>Damaged entries: %1</source>
+            <extracomment>%1 is the count of corrupt archive members.</extracomment>
+            <translation>Повреждено записей: %1</translation>
+        </message>
+        <message>
+            <source>Extraction failed. Check the format, permissions and free space.</source>
+            <translation>Не удалось распаковать архив. Проверьте формат, права и свободное место.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Details</source>
+            <translation>Подробности</translation>
+        </message>
+        <message>
+            <source>Undo</source>
+            <translation>Отменить</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Partial results were kept. Undo moves the staging folder to Trash.</source>
+            <translation>Частичный результат сохранён. Отмена операции переместит временную папку в корзину.</translation>
         </message>
     </context>
 </TS>

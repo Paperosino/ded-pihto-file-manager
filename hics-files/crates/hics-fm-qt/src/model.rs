@@ -172,6 +172,24 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "createFile"]
         fn create_file(self: Pin<&mut FolderModel>, name: &QString);
+        #[qinvokable]
+        #[cxx_name = "createTar"]
+        fn create_tar(self: Pin<&mut FolderModel>, snapshot: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "stopArchive"]
+        fn stop_archive(self: Pin<&mut FolderModel>);
+        #[qinvokable]
+        #[cxx_name = "startExtraction"]
+        fn start_extraction(self: Pin<&mut FolderModel>, snapshot: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "undoExtraction"]
+        fn undo_extraction(self: Pin<&mut FolderModel>, op: &QString) -> bool;
+        #[qsignal]
+        #[cxx_name = "extractionUpdate"]
+        fn extraction_update(self: Pin<&mut FolderModel>, report: &QString);
+        #[qsignal]
+        #[cxx_name = "tarFinished"]
+        fn tar_finished(self: Pin<&mut FolderModel>, status: i32);
         /// Move the current selection to the freedesktop trash (REQ-OPS-060).
         #[qinvokable]
         #[cxx_name = "trashSelection"]
@@ -903,6 +921,7 @@ pub struct FolderModelRust {
     rename_target: Option<RenameTarget>,
     creation_serial: u64,
     creation_cancellation: CancellationToken,
+    archive_job: Option<CancellationToken>,
     pending_created: Option<PendingCreated>,
     sorting: bool,
     type_ahead_searching: bool,
@@ -986,6 +1005,9 @@ impl Drop for FolderModelRust {
         self.refresh_cancellation.cancel();
         self.cancellation.cancel();
         self.creation_cancellation.cancel();
+        if let Some(job) = self.archive_job.take() {
+            job.cancel();
+        }
         self.filter_cancel.cancel();
         self.sort_cancellation.cancel();
         self.type_ahead_cancellation.cancel();
@@ -1323,46 +1345,9 @@ fn entry_source_snapshot(parent: &Uri, entry: &DirEntry) -> Option<String> {
         .ok()
 }
 
-/// Access the tree state kept alongside the model's Rust state.
-///
-/// The state is per model instance so two panels opening different trees do not share
-/// expansion.
-fn tree_state(state: &FolderModelRust) -> std::sync::MutexGuard<'_, hics_fm_core::TreeState> {
-    let cell = state.tree.get_or_init(|| {
-        let root = state.uri.clone();
-        let children = root
-            .as_ref()
-            .map(|_uri| {
-                state
-                    .visible
-                    .iter()
-                    .filter_map(|source| state.entries.get(*source))
-                    .map(|entry| (entry.id, entry.name.clone(), entry.kind == EntryKind::Directory))
-                    .collect()
-            })
-            .unwrap_or_default();
-        std::sync::Mutex::new(match root {
-            Some(uri) => hics_fm_core::TreeState::new_raw(uri, children),
-            None => hics_fm_core::TreeState::default(),
-        })
-    });
-    cell.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-/// Whether a child name is a directory, judged from the listing that produced it.
-fn uri_child_is_directory(parent: &Uri, name: &str, state: &FolderModelRust) -> bool {
-    if state.uri.as_ref() != Some(parent) {
-        // A deeper level: the name came from a listing the model does not hold, so the
-        // caller's own listing is authoritative and this says "not known to be a folder".
-        return false;
-    }
-    state
-        .entries
-        .iter()
-        .find(|entry| entry.name.display_one_line() == name)
-        .is_some_and(|entry| entry.kind == EntryKind::Directory)
-}
-
+mod tree_snapshot;
+use tree_snapshot::{tree_state, uri_child_is_directory};
+mod extraction;
 #[cfg(test)]
 #[path = "model/tree_listing_tests.rs"]
 mod tree_listing_tests;

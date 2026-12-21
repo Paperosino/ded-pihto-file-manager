@@ -87,6 +87,14 @@ def audit_script(stage,text):
                           "PASS wayland app filename paste route",
                           "PASS wayland hyprland policy clipboard+primary",
                           "PASS wayland acceptance complete"])
+    elif stage=="script:archive-extract":
+        exact_lines(text,["PASS graphical extraction "+mode for mode in ("damaged","cancel","navigation")])
+    elif stage=="script:archive-create":
+        exact_lines(text,["PASS graphical TAR "+mode for mode in ("normal","conflict","replace")])
+    elif stage=="script:archive-interrupt":
+        exact_lines(text,["PASS cancelled extraction restored namespace, rejected substitution and repeat"])
+    elif stage=="script:archive-full":
+        exact_lines(text,["PASS ENOSPC ext4 prefix and journal rollback after freeing reserve"])
     elif stage=="script:archive-recovery":
         exact_lines(text,["PASS archive recovered warning and healthy reset"])
     elif stage=="script:paste-focus":
@@ -552,6 +560,10 @@ def commands(out,binary,cases,selected,base):
         "script:long-cancel":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-cancel.png","--mode","cancel"],
         "script:progress":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"progress.png","--mode","progress"],
         "script:wayland":PY+["scripts/test-wayland.py","--binary",binary,"--output",out/"wayland"],
+        "script:archive-extract":["bash","qa/archive-extract/run.sh",str(binary),str(out/"archive-extract")],
+        "script:archive-create":["bash","qa/archive-create/run.sh",str(binary),str(out/"archive-create")],
+        "script:archive-interrupt":PY+["qa/archive-undo/interrupt.py",binary.with_name("hics-fm-cli")],
+        "script:archive-full":["bash","qa/archive-undo/full.sh",binary.with_name("hics-fm-cli"),out/"archive-full"],
         "script:archive-recovery":["bash","qa/archive-recovery/run.sh",str(binary),str(out/"archive-recovery")],
         "script:paste-focus":["bash","qa/paste-focus/run.sh",str(binary),str(out/"paste-focus")],
         "script:drop-routing":["bash","qa/drop-routing/run.sh",str(binary),str(out/"drop-routing")],

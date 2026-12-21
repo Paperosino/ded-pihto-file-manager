@@ -237,6 +237,7 @@ fn tar_edit(
     old: Option<&mut File>,
     edit: &Edit<'_>,
     ctx: &OpContext,
+    expected: Option<&[hics_fm_vfs::LocalIdentity]>,
 ) -> Result<()> {
     let mut names = BTreeSet::new();
     if let Some(input) = old {
@@ -265,10 +266,17 @@ fn tar_edit(
         }
     }
     let mut tar = tar::Builder::new(output);
-    for path in additions(edit) {
+    for (i, path) in additions(edit).enumerate() {
         let name = add_name(path)?;
         reserve(&mut names, name)?;
         let mut src = Source::new(path, ctx)?;
+        if let Some(ids) = expected {
+            verify_identity(
+                src.file.get_ref(),
+                &src.initial,
+                ids.get(i).ok_or("missing source identity")?,
+            )?;
+        }
         let mut header = tar::Header::new_ustar();
         if src.initial.is_dir() {
             header.set_entry_type(tar::EntryType::Directory);
@@ -288,6 +296,29 @@ fn tar_edit(
 }
 /// Write in the destination directory. Never remove an existing part or replace on creation.
 pub fn apply(target: &Path, edit: Edit<'_>, ctx: &OpContext) -> Result<()> {
+    transaction(target, edit, ctx, None)
+}
+/// Create a new TAR using only the descriptor identities selected in the folder model.
+pub fn create_tar(
+    target: &Path,
+    sources: &[std::path::PathBuf],
+    identities: &[hics_fm_vfs::LocalIdentity],
+    ctx: &OpContext,
+) -> Result<()> {
+    if target.extension() != Some(OsStr::new("tar"))
+        || sources.is_empty()
+        || sources.len() != identities.len()
+    {
+        return Err("invalid TAR request".into());
+    }
+    transaction(target, Edit::Create(sources), ctx, Some(identities))
+}
+fn transaction(
+    target: &Path,
+    edit: Edit<'_>,
+    ctx: &OpContext,
+    expected: Option<&[hics_fm_vfs::LocalIdentity]>,
+) -> Result<()> {
     ctx.check()?;
     let name = target.file_name().ok_or("missing archive name")?;
     let parent = target.parent().ok_or("missing parent")?;
@@ -340,7 +371,7 @@ pub fn apply(target: &Path, edit: Edit<'_>, ctx: &OpContext) -> Result<()> {
     if zip {
         zip_edit(Checked(&mut file, ctx), previous, &edit, ctx)?;
     } else {
-        tar_edit(Checked(&mut file, ctx), previous, &edit, ctx)?;
+        tar_edit(Checked(&mut file, ctx), previous, &edit, ctx, expected)?;
     }
     ctx.check()?;
     file.rewind()?;
@@ -363,5 +394,33 @@ pub fn apply(target: &Path, edit: Edit<'_>, ctx: &OpContext) -> Result<()> {
     fs::renameat_with(&dir, &part.name, &dir, name, flags)?;
     part.published = true;
     dir.sync_all().map_err(|_| "published, directory sync failed")?;
+    Ok(())
+}
+
+pub(super) fn verify_identity(
+    file: &File,
+    initial: &std::fs::Metadata,
+    id: &hics_fm_vfs::LocalIdentity,
+) -> crate::Result<()> {
+    use hics_fm_vfs::{LocalIdentity, UNIQUE_MOUNT_MASK};
+
+    let mask = fs::StatxFlags::BTIME
+        | fs::StatxFlags::from_bits_retain(if id.mount_id.is_some() {
+            UNIQUE_MOUNT_MASK
+        } else {
+            0
+        });
+    let stat = fs::statx(file, "", AtFlags::EMPTY_PATH, mask)?;
+    let found = LocalIdentity {
+        device_major: fs::major(initial.dev()),
+        device_minor: fs::minor(initial.dev()),
+        inode: initial.ino(),
+        mount_id: (stat.stx_mask & UNIQUE_MOUNT_MASK != 0).then_some(stat.stx_mnt_id),
+        birth: (stat.stx_mask & fs::StatxFlags::BTIME.bits() != 0)
+            .then_some((stat.stx_btime.tv_sec, stat.stx_btime.tv_nsec)),
+    };
+    if !id.matches_observation(found) {
+        return crate::invalid("archive source replaced");
+    }
     Ok(())
 }

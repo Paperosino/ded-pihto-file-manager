@@ -1,0 +1,159 @@
+//! Recover a private extraction stage by operation ID, never by a supplied pathname.
+use super::*;
+
+struct Stage {
+    uri: Uri,
+    parent: ObjectIdentity,
+    directory: ObjectIdentity,
+}
+
+fn refused() -> OperationError {
+    VfsError::InvalidInput("unverified or completed extraction stage".into()).into()
+}
+
+fn lookup(journal: &Journal, op: OpId) -> Option<Stage> {
+    let events = journal.events();
+    let mut records = events.iter().filter(|e| e.op == op);
+    let EventKind::Begin { kind: MutationKind::Mkdir, mkdir: Some(policy), target, .. } =
+        &records.next()?.kind
+    else {
+        return None;
+    };
+    let EventKind::StepDone { observed: Some(directory), created: Some(created), step: 0, .. } =
+        &records.next()?.kind
+    else {
+        return None;
+    };
+    if !matches!(records.next()?.kind, EventKind::Commit { .. })
+        || records.next().is_some()
+        || target != created
+        || policy.mode != 0o700
+        || !policy.strict_durability
+        || directory.birth.is_none()
+        || policy.expected_parent.birth.is_none()
+    {
+        return None;
+    }
+    let uri = Uri::parse(target).ok()?;
+    let leaf = uri.try_local_bytes()?.rsplit(|b| *b == b'/').next()?;
+    let nonce = leaf.strip_prefix(b".hics-extract-")?.strip_suffix(b".partial")?;
+    if nonce.len() != 32 || !nonce.iter().all(u8::is_ascii_hexdigit) {
+        return None;
+    }
+    // A published or previously trashed stage cannot be offered again, even if
+    // someone moves the original inode back to its old staging name.
+    for event in events {
+        if let EventKind::Begin { source: Some(source), .. } = &event.kind {
+            if source == target && journal.state(event.op) != Some(crate::State::Aborted) {
+                return None;
+            }
+        }
+    }
+    Some(Stage { uri, parent: policy.expected_parent, directory: *directory })
+}
+
+impl OperationEngine {
+    /// Move an interrupted extraction, including the verified partial results,
+    /// to the ordinary trash. Never descend or permanently delete members.
+    pub async fn undo_extraction(
+        &self,
+        op: OpId,
+        context: OpContext,
+    ) -> Result<Receipt, OperationError> {
+        context.check()?;
+        let stage = self.journal(move |j| lookup(j, op).ok_or_else(refused)).await?;
+        let raw = stage.uri.local_bytes();
+        let end = raw.iter().rposition(|b| *b == b'/').ok_or_else(refused)?;
+        let parent = Uri::from_absolute_bytes(&raw[..end.max(1)]).map_err(|_| refused())?;
+        let mut captured = None;
+        for (uri, key) in [(&parent, stage.parent), (&stage.uri, stage.directory)] {
+            let stat = self
+                .0
+                .backend
+                .stat(uri, Follow::NoFollow, StatSync::Refresh, context.child())
+                .await?;
+            let actual = stat.local_identity.ok_or_else(refused)?;
+            if stat.kind != EntryKind::Directory || ObjectIdentity::from(actual) != key {
+                return Err(refused());
+            }
+            captured = Some(actual);
+        }
+        self.execute(
+            Mutation::Trash { source: stage.uri, expected: captured.ok_or_else(refused)? },
+            context,
+        )
+        .await
+    }
+}
+
+use hics_fm_vfs::LocalIdentity;
+use std::{
+    ffi::OsStr,
+    fs::File,
+    os::unix::{ffi::OsStrExt, fs::MetadataExt},
+};
+type StageResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
+fn pin(uri: &Uri, id: LocalIdentity) -> StageResult<File> {
+    use rustix::fs::{Mode, OFlags, major, minor, open};
+    let file = File::from(open(
+        OsStr::from_bytes(uri.local_bytes()),
+        OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::RDONLY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?);
+    let m = file.metadata()?;
+    if (major(m.dev()), minor(m.dev()), m.ino()) != (id.device_major, id.device_minor, id.inode) {
+        return Err("staging directory changed".into());
+    }
+    Ok(file)
+}
+
+impl OperationEngine {
+    /// Create and journal a private sibling, run the decoder on a blocking worker
+    /// and publish only on success. A failed stage stays available for explicit undo.
+    pub async fn stage_extraction(
+        &self,
+        target: Uri,
+        ctx: OpContext,
+        begin: impl FnOnce(OpId, &Uri) -> std::io::Result<()> + Send,
+        write: impl FnOnce(&File, &OpContext, OpId, &Uri) -> StageResult<()> + Send + 'static,
+    ) -> StageResult<Receipt> {
+        if !target.is_local() {
+            return Err("local destination required".into());
+        }
+        let (parent, expected_parent) = self.move_parent(&target, &ctx).await?;
+        let mut buf = [0; 16];
+        getrandom::fill(&mut buf).map_err(|_| "random source unavailable")?;
+        let stage = parent
+            .join(format!(".hics-extract-{:032x}.partial", u128::from_le_bytes(buf)).as_bytes())?;
+        let receipt = self
+            .execute(
+                Mutation::MkdirChecked { target: stage.clone(), mode: 0o700, expected_parent },
+                ctx.child(),
+            )
+            .await?;
+        let op = receipt.op;
+        begin(op, &stage)?;
+        let id = receipt.created_directory.ok_or("unconfirmed staging directory")?;
+        let staged = stage.clone();
+        let child = ctx.child();
+        let root = tokio::task::spawn_blocking(move || -> StageResult<File> {
+            let root = pin(&staged, id)?;
+            write(&root, &child, op, &staged)?;
+            Ok(root)
+        })
+        .await??;
+        ctx.check()?;
+        let current =
+            self.0.backend.stat(&stage, Follow::NoFollow, StatSync::Refresh, ctx.child()).await?;
+        if !expected_parent.matches_observation(self.move_parent(&target, &ctx).await?.1)
+            || !current.local_identity.is_some_and(|v| id.matches_observation(v))
+        {
+            return Err("publication path changed".into());
+        }
+        let published = self
+            .execute(Mutation::Rename { source: stage, target, expected_source: Some(id) }, ctx)
+            .await?;
+        drop(root);
+        Ok(published)
+    }
+}

@@ -158,7 +158,7 @@ impl OperationEngine {
         Ok((receipt, moved_from))
     }
 
-    async fn move_parent(
+    pub(super) async fn move_parent(
         &self,
         child: &Uri,
         cx: &OpContext,

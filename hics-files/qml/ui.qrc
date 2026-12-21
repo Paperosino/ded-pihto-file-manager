@@ -1,6 +1,7 @@
 <RCC><qresource prefix="/hics/files">
 <file alias="HicsFileManager.qml">Hics/Files/HicsFileManager.qml</file>
 <file alias="Theme.qml">Hics/Files/Theme.qml</file>
+<file alias="ExtractionPanel.qml">Hics/Files/ExtractionPanel.qml</file>
 <file alias="ArchiveEncodingBar.qml">Hics/Files/ArchiveEncodingBar.qml</file>
 <file alias="ToolbarButton.qml">Hics/Files/ToolbarButton.qml</file>
 <file alias="qmldir">Hics/Files/qmldir</file>

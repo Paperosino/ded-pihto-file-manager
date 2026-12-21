@@ -240,7 +240,7 @@ ApplicationWindow {
     property bool restoringSplit: false
     /// Any modal anywhere in the window, for the panels' popup suppression.
     property bool pickerOpen: false
-    readonly property bool otherModalOpen: keyEditor.visible || desktop.visible || pickerOpen || commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || appChooser.visible || riskDialog.visible
+    readonly property bool otherModalOpen: tarDialog.visible || keyEditor.visible || desktop.visible || pickerOpen || commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || appChooser.visible || riskDialog.visible
         || recoveryDialog.visible || copyDialog.visible || copyReport.visible || batchRenameDialog.visible || searchDialog.visible || storageDialog.visible
         || permanentDelete.visible || trashPanel.visible || moveDialog.visible
         || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen
@@ -632,6 +632,86 @@ ApplicationWindow {
         onAboutToShow: returnFocusItem = window.activeFileView
         returnFocusItem: window.activeFileView
         onOpenOriginal: original => { if (returnFocusItem) returnFocusItem.navigateTo(original) }
+    }
+    Dialog {
+        id: tarDialog
+        objectName: "tarDialog"
+        property var owner: null
+        property string sources: ""
+        property string filename: ""
+        property bool running: false
+        property string notice: ""
+        function prepare() {
+            if (running || !window.folder) return
+            const snapshot = window.activeFileView.selectionSourcesJson()
+            const names = JSON.parse(window.folder.sourceNamesJson(snapshot) || "[]")
+            if (!names.length) {
+                notice = qsTr("Select local files in one folder.")
+                return
+            }
+            owner = window.folder
+            sources = snapshot
+            filename = names[0] + ".tar"
+            notice = ""
+            open()
+        }
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(520, parent ? parent.width - Theme.space2XL : 520)
+        modal: true
+        focus: true
+        padding: Theme.space2XL
+        onOpened: tarCancel.forceActiveFocus()
+        onClosed: window.activeFileView.forceActiveFocus()
+        onAccepted: {
+            running = !!owner && owner.createTar(sources)
+            notice = running ? qsTr("Creating TAR…") : qsTr("Select local files in one folder.")
+        }
+        background: Rectangle {
+            radius: Theme.blobLargeRadius
+            color: Theme.surfaceContainerHigh
+        }
+        contentItem: ColumnLayout {
+            objectName: "tarOptions"
+            spacing: Theme.spaceM
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Create TAR archive")
+                color: Theme.mOnSurface
+                font.pixelSize: Theme.fontLarge
+                wrapMode: Text.Wrap
+            }
+            Label {
+                Layout.fillWidth: true
+                text: tarDialog.filename
+                textFormat: Text.PlainText
+                color: Theme.primary
+                wrapMode: Text.WrapAnywhere
+                maximumLineCount: 2
+                elide: Text.ElideMiddle
+            }
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Regular files and empty folders only. Existing files are kept.")
+                wrapMode: Text.Wrap
+                color: Theme.onSurfaceVariant
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                ToolbarButton { id: tarCancel; text: qsTr("Cancel"); onClicked: tarDialog.reject() }
+                ToolbarButton { objectName: "tarConfirm"; text: qsTr("Create"); symbol: "check"; onClicked: tarDialog.accept() }
+            }
+        }
+        Connections {
+            target: tarDialog.owner
+            function onTarFinished(status) {
+                tarDialog.running = false
+                tarDialog.notice = status === 0 ? qsTr("TAR archive created.")
+                    : status === 2 ? qsTr("Archive or temporary file already exists.")
+                    : status === 3 ? qsTr("Archive creation cancelled.")
+                    : qsTr("Could not confirm archive creation. Check the selection and destination.")
+            }
+        }
     }
     PermanentDeleteDialog {
         id: permanentDelete
@@ -1464,6 +1544,21 @@ ApplicationWindow {
                         MenuItem { text: qsTr("Select all"); onTriggered: registry.dispatch("all") }
                         MenuItem { objectName: "selectPatternAction"; text: qsTr("Select by pattern…"); enabled: activeFileView.entryCount > 0 && !folder.busy; onTriggered: registry.dispatch("pattern") }
                         MenuItem { objectName: "invertSelectionAction"; text: qsTr("Invert selection"); enabled: folder.count > 0 && !folder.busy; onTriggered: registry.dispatch("invert") }
+                        HicsMenuItem {
+                            objectName: "createTarAction"
+                            text: qsTr("Create TAR archive…")
+                            symbol: "folder_zip"
+                            enabled: !tarDialog.running && !extraction.running && !!window.folder && !window.folder.volumeReadOnly
+                                && !window.folder.busy && window.activeFileView.selectionCount > 0
+                            onTriggered: registry.dispatch("createTar")
+                        }
+                        HicsMenuItem {
+                            objectName: "extractHereAction"
+                            text: qsTr("Extract beside archive")
+                            symbol: "folder_zip"
+                            enabled: extraction.available && !tarDialog.running && !window.folder.busy && !window.folder.volumeReadOnly && window.activeFileView.selectionCount === 1
+                            onTriggered: registry.dispatch("extractHere")
+                        }
                         MenuItem { text: qsTr("Deselect"); enabled: activeFileView.retainedSelectionCount > 0; onTriggered: registry.dispatch("clear") }
                     }
                 }
@@ -2099,6 +2194,25 @@ ApplicationWindow {
                 }
             }
         }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: tarDialog.notice.length > 0
+            Label {
+                objectName: "tarNotice"
+                Layout.fillWidth: true
+                text: tarDialog.notice
+                color: Theme.onSurfaceVariant
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.AlertMessage
+            }
+            ToolbarButton {
+                text: tarDialog.running ? qsTr("Cancel") : qsTr("Close")
+                onClicked: {
+                    if (tarDialog.running && tarDialog.owner) tarDialog.owner.stopArchive()
+                    else tarDialog.notice = ""
+                }
+            }
+        }
         ArchiveEncodingBar { listing: window.selectionStatusModel }
         Label {
             objectName: "volumeReadOnlyNotice"
@@ -2554,6 +2668,7 @@ ApplicationWindow {
                 }
             }
         }
+        ExtractionPanel { id: extraction; owner: primaryFolder }
         ToolbarButton {
             objectName: "copyRestore"
             Layout.fillWidth: true
@@ -2773,6 +2888,7 @@ ApplicationWindow {
     Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("zoomIn") }
     Shortcut { sequence: "Ctrl+-"; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("zoomOut") }
     Shortcut { sequence: "Ctrl+0"; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen; onActivated: registry.dispatch("zoomReset") }
+    Shortcut { sequence: "Ctrl+Shift+E"; autoRepeat: false; enabled: window.focusNavigationAllowed && !activeFileView.renamingEntry && !activeFileView.typeAheadText.length && activeFileView.activeFocus; onActivated: registry.dispatch("extractHere") }
     // REQ-KBD-046: Ctrl+Shift+E is reserved for archive extraction; split uses Ctrl+Alt+E.
     Shortcut { sequences: window.keysFor("split", ["Ctrl+Alt+E"]); enabled: !activeFileView.newFolderEditing && !window.anyModalOpen; onActivated: registry.dispatch("split") }
     Shortcut { sequence: "Ctrl+H"; enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus && !window.anyModalOpen && !folder.sorting && !folder.refreshing; onActivated: registry.dispatch("hidden") }
@@ -3091,7 +3207,7 @@ ApplicationWindow {
         readonly property string busy: folder.busy || folder.creatingDirectory ? unavailable : ""
         readonly property string needsSelection: busy || (activeFileView.selectionCount ? "" : selection)
         function action(code, title, symbol, keys, reason, run) {
-            if (folder.volumeReadOnly && ["newFolder","newFile","rename","batchRename","cut","paste","pasteInto","moveTo","trash","deletePermanent"].includes(code))
+            if (folder.volumeReadOnly && ["createTar","extractHere","newFolder","newFile","rename","batchRename","cut","paste","pasteInto","moveTo","trash","deletePermanent"].includes(code))
                 reason = qsTranslate("StorageDialog", "Read-only volume")
             const binding = window.bindingNames[code] || ""
             return { code, title, symbol, keys: binding ? window.keysFor(binding, keys) : keys, defaults: keys, binding, reason, run }
@@ -3131,6 +3247,8 @@ ApplicationWindow {
             action("quickView", qsTr("Quick view"), "visibility", ["Space"], needsSelection, () => activeFileView.quickViewRequested(activeFileView.currentIndex)),
             action("openWith", qsTr("Open with…"), "open_in_new", ["Ctrl+Shift+O"], needsSelection, () => activeFileView.contextOpenRequested(activeFileView.currentIndex, true)),
             action("openOtherPane", qsTr("Open in other pane"), "view_column", ["Ctrl+Alt+Enter"], needsSelection, () => window.openInOtherPane()),
+            action("createTar", qsTr("Create TAR archive…"), "folder_zip", [], tarDialog.running || extraction.running ? unavailable : needsSelection, () => Qt.callLater(() => tarDialog.prepare())),
+            action("extractHere", qsTr("Extract beside archive"), "folder_zip", ["Ctrl+Shift+E"], tarDialog.running || !extraction.available ? unavailable : activeFileView.selectionCount !== 1 ? selection : needsSelection, () => extraction.start(window.activeFileView.selectionSourcesJson())),
             action("openNewWindow", qsTr("Open in new window"), "open_in_new", ["Ctrl+Shift+Enter"], needsSelection, () => window.openInNewWindow()),
             action("openNewTab", qsTr("Open in new tab"), "add", ["Ctrl+Enter"], needsSelection, () => window.openSelectedInNewTab()),
             action("newTab", qsTr("Open in new tab"), "add", ["Ctrl+T"], busy, () => window.openNewTab(activeFileView.activeLocation)),

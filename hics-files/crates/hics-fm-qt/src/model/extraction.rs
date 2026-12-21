@@ -1,0 +1,155 @@
+//! Window-owned extraction outlives navigation and reports only bounded details.
+use super::*;
+use hics_fm_backend_archive::{Archive, ExtractionOptions};
+use serde_json::json;
+use std::time::{Duration, Instant};
+type ResultBox<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+#[derive(Default)]
+struct Report {
+    stage: Option<String>,
+    total: usize,
+    processed: usize,
+    failed: usize,
+    details: Vec<String>,
+    damaged: bool,
+}
+
+impl qobject::FolderModel {
+    pub fn start_extraction(mut self: Pin<&mut Self>, snapshot: &QString) -> bool {
+        if self.rust().archive_job.is_some() {
+            return false;
+        }
+        let Some(runtime) = crate::runtime_handle() else { return false };
+        let Ok(items) = strict_tree_sources(&snapshot.to_string()) else { return false };
+        let [item] = items.as_slice() else { return false };
+        let Some(path) = local_path_of(&item.uri) else { return false };
+        let Some(id) = item.expected else { return false };
+        let source = item.uri.clone();
+        let Some(stem) = path.file_stem() else { return false };
+        let destination = path.with_file_name(stem);
+        if destination == path {
+            return false;
+        }
+        let Ok(target) = Uri::from_absolute_bytes(std::os::unix::ffi::OsStrExt::as_bytes(
+            destination.as_os_str(),
+        )) else {
+            return false;
+        };
+        let ctx = OpContext::new(DirGeneration(self.rust().generation));
+        self.as_mut().rust_mut().archive_job = Some(ctx.cancellation.clone());
+        let qt = self.qt_thread();
+        let job = async move {
+            let report = Arc::new(std::sync::Mutex::new(Report::default()));
+            let token = ctx.cancellation.clone();
+            let work = async {
+                let child = ctx.child();
+                let (plan, damaged) = tokio::task::spawn_blocking(move || -> ResultBox<_> {
+                    let archive = Archive::selected_container(&source, &id, &child)?;
+                    let damaged = archive.truncated();
+                    Ok((archive.plan(ExtractionOptions::default(), &child)?, damaged))
+                })
+                .await??;
+                let total = plan.count();
+                {
+                    let mut r = report.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                    r.total = total;
+                    r.damaged = damaged;
+                }
+                let engine = crate::operations::engine().await?;
+                if !matches!(
+                    LocalBackend
+                        .stat(
+                            &target,
+                            hics_fm_vfs::Follow::NoFollow,
+                            StatSync::Refresh,
+                            ctx.child()
+                        )
+                        .await,
+                    Err(VfsError::NotFound { .. })
+                ) {
+                    return Ok(false);
+                }
+                let state = report.clone();
+                let updates = qt.clone();
+                engine.stage_extraction(target,ctx,|op,_|{
+                    report.lock().unwrap_or_else(std::sync::PoisonError::into_inner).stage=Some(op.to_string());
+                    Ok(())
+                },move |root,child,_,_|{
+                    let mut last=None;
+                    plan.write_report(root,child,|step,verified|{
+                        let mut r=state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                        r.processed+=1;
+                        if !verified{
+                            r.failed+=1;
+                            if r.details.len()<100{
+                                let parts=step.path().split(|b|*b==b'/').filter_map(|p|EntryName::new(p.to_vec()).ok().map(|n|n.display_one_line().into_owned())).collect::<Vec<_>>();
+                                r.details.push(hics_fm_core::isolate_name(&parts.join("/")));
+                            }
+                        }
+                        if last.is_none_or(|t:Instant|t.elapsed()>=Duration::from_millis(100)){
+                            last=Some(Instant::now());
+                            let update=json!({"phase":"running","total":total,"processed":r.processed,"failed":r.failed,"damaged":damaged}).to_string();
+                            let _=updates.queue(move |mut model| {
+                                crate::require_gui_thread();
+                                model.as_mut().extraction_update(&QString::from(&update));
+                            });
+                        }
+                        Ok(())
+                    })?;
+                    Ok(())
+                }).await?;
+                Ok(true)
+            };
+            let result: ResultBox<bool> = work.await;
+            let r = report.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let phase = match result {
+                Ok(true) => "complete",
+                Ok(false) => "occupied",
+                Err(ref e)
+                    if matches!(
+                        e.downcast_ref::<hics_fm_ops::OperationError>(),
+                        Some(hics_fm_ops::OperationError::Uncertain { .. })
+                    ) =>
+                {
+                    "uncertain"
+                },
+                Err(_) if token.is_cancelled() => "cancelled",
+                Err(_) => "failed",
+            };
+            let update=json!({"phase":phase,"total":r.total,"processed":r.processed,"failed":r.failed,"damaged":r.damaged,"details":r.details,"op":if matches!(phase,"complete"|"uncertain"){None}else{r.stage.as_ref()}}).to_string();
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                model.as_mut().rust_mut().archive_job = None;
+                model.as_mut().extraction_update(&QString::from(&update));
+            });
+        };
+        runtime.spawn(job);
+        true
+    }
+
+    pub fn undo_extraction(mut self: Pin<&mut Self>, op: &QString) -> bool {
+        if self.rust().archive_job.is_some() {
+            return false;
+        }
+        let Ok(id) = hics_fm_ops::OpId::try_from(op.to_string()) else { return false };
+        let Some(runtime) = crate::runtime_handle() else { return false };
+        let ctx = OpContext::new(DirGeneration(self.rust().generation));
+        self.as_mut().rust_mut().archive_job = Some(ctx.cancellation.clone());
+        let qt = self.qt_thread();
+        let job = async move {
+            let ok = match crate::operations::engine().await {
+                Ok(engine) => engine.undo_extraction(id, ctx).await.is_ok(),
+                Err(_) => false,
+            };
+            let _=qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                model.as_mut().rust_mut().archive_job=None;
+                let result=json!({"phase":if ok{"undone"}else{"undoFailed"},"op":if ok{None}else{Some(id.to_string())}});
+                model.as_mut().extraction_update(&QString::from(&result.to_string()));
+            });
+        };
+        runtime.spawn(job);
+        true
+    }
+}

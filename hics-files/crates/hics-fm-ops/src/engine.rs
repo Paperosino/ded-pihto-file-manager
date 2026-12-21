@@ -22,6 +22,7 @@ mod providers;
 mod storage;
 pub use storage::{StorageAttempt, StorageOutcome};
 mod copy_batch_undo;
+mod extraction_undo;
 #[path = "retirement.rs"]
 mod retirement;
 use move_undo::MoveMode;
