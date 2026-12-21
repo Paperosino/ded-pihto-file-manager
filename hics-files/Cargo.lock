@@ -1731,6 +1731,7 @@ dependencies = [
 name = "hics-fm-backend-local"
 version = "0.1.0"
 dependencies = [
+ "crc",
  "hics-fm-core",
  "hics-fm-test-fs",
  "hics-fm-vfs",

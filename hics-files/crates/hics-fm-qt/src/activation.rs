@@ -99,7 +99,7 @@ pub struct FileActivationRust {
     generation: u64,
     cancellation: CancellationToken,
     pending: Option<PreparedFile>,
-    recent: Option<Uri>,
+    recent: Option<(Uri, Option<std::fs::File>)>,
 }
 impl Drop for FileActivationRust {
     fn drop(&mut self) {
@@ -134,10 +134,23 @@ impl qobject::FileActivation {
         });
     }
     pub fn portal_accepted(mut self: Pin<&mut Self>) {
-        if let (Some(uri), Some(runtime)) =
+        if let (Some((uri, file)), Some(runtime)) =
             (self.as_mut().rust_mut().recent.take(), crate::runtime_handle())
         {
             runtime.spawn_blocking(move || {
+                if !hics_fm_search::history_enabled(&uri) {
+                    return;
+                }
+                if let (Some(file), Some(profile)) = (file, crate::qt_profile::current()) {
+                    if hics_fm_meta::opened::record(
+                        &profile.search.cache_root().join("hics-fm"),
+                        &file,
+                    )
+                    .is_err()
+                    {
+                        eprintln!("hics-fm: cannot record local open count");
+                    }
+                }
                 if hics_fm_search::record_recent(&uri).is_err() {
                     eprintln!("hics-fm: cannot update desktop history");
                 }
@@ -268,6 +281,12 @@ impl qobject::FileActivation {
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let result = LocalBackend.prepare_open(&uri, context).await;
+            // Keep the accepted file, not a pathname that could be replaced
+            // while the application chooser or portal is waiting.
+            let opened = match &result {
+                Ok(PreparedOpen::File(f)) => f.file.try_clone().ok(),
+                _ => None,
+            };
             let choices = if matches!(&result,Ok(PreparedOpen::File(f)) if !f.chooser_recommended) {
                 use std::os::unix::ffi::OsStrExt;
                 let path = uri
@@ -298,7 +317,7 @@ impl qobject::FileActivation {
                         }
                     },
                     Ok(PreparedOpen::File(file)) => {
-                        model.as_mut().rust_mut().recent = Some(uri);
+                        model.as_mut().rust_mut().recent = Some((uri, opened));
                         if let Some(choices) = choices {
                             if !ask && !preferred {
                                 model.as_mut().start_portal(

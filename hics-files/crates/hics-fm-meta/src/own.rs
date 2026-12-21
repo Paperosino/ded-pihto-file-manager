@@ -83,6 +83,9 @@ fn access(
     let mut written = false;
     let result = (|| -> Result<Value> {
         let mut values = json!({});
+        if let Some(count) = crate::opened::read(&tx, &before)? {
+            values["opened"] = json!(count);
+        }
         let mut detached = Vec::new();
         let mut warnings = Vec::new();
         let mut unavailable = false;

@@ -67,6 +67,12 @@ Icon=qa-icon
 def verify(private,home,stderr,route):
     fixture_check("PASS handler selection and launch","in",stderr)
     import xml.etree.ElementTree as ET
+    import sqlite3
+    database=private/"cache/hics-fm/meta.sqlite"
+    file_info=(home/"file2.txt").stat()
+    with sqlite3.connect(database.as_uri()+"?mode=ro", uri=True) as db:
+        counters=db.execute("SELECT dev,ino,value FROM own_attr WHERE field='local.opened'").fetchall()
+    expect_equal(counters, [(file_info.st_dev,file_info.st_ino,"1")],case="private successful launch count")
     recent=private/"data/recently-used.xbel"
     from gi.repository import GLib
     reader=GLib.BookmarkFile.new()

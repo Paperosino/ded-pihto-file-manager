@@ -5,6 +5,7 @@ use quick_xml::{
     Reader,
     events::{BytesStart, Event},
 };
+pub use record::history_enabled;
 pub use record::record_recent;
 use std::{
     collections::BTreeMap,

@@ -836,6 +836,20 @@ Dialog {
                         visible: metadata.kind === 2 && !!dialog.extra.allocated
                         value: visible ? Format.dataSizeText(dialog.extra.allocated) : ""
                     }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesSharedBlocks"
+                        visible: dialog.extra.sharedBlocks === true
+                        label: qsTr("Disk blocks")
+                        value: qsTr("Shared with other files")
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesOpenCount"
+                        visible: !!dialog.annotations.opened
+                        label: qsTr("Opens on this device")
+                        value: dialog.annotations.opened || ""
+                    }
                     // REQ-META-013: how many names the inode has; more than one means the file
                     // survives under another name and an edit through either is seen by both.
                     PropertyField {
@@ -907,6 +921,20 @@ Dialog {
                                 return metadata.skipped > 0 ? qsTr("%1\nPartial result. Unavailable folders: %2").arg(total).arg(metadata.skipped) : total
                             }
                         }
+                    }
+                    ToolbarButton {
+                        objectName: "propertiesChecksumButton"
+                        visible: metadata.canChecksum
+                        text: metadata.checking ? qsTr("Cancel calculation") : qsTr("Calculate CRC32C")
+                        symbol: metadata.checking ? "close" : "calculate"
+                        onClicked: metadata.calculateChecksum()
+                    }
+                    PropertyField {
+                        Layout.fillWidth: true
+                        objectName: "propertiesChecksum"
+                        visible: metadata.checksum.length > 0
+                        label: qsTr("Checksum (CRC32C)")
+                        value: metadata.checksum
                     }
                     ToolbarButton {
                         objectName: "propertiesLayoutToggle"

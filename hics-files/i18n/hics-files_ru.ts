@@ -2693,6 +2693,26 @@
             <translation>Контекст SELinux</translation>
         </message>
         <message>
+            <source>Disk blocks</source>
+            <translation>Блоки на диске</translation>
+        </message>
+        <message>
+            <source>Shared with other files</source>
+            <translation>Блоки используются совместно с другими файлами</translation>
+        </message>
+        <message>
+            <source>Calculate CRC32C</source>
+            <translation>Вычислить CRC32C</translation>
+        </message>
+        <message>
+            <source>Checksum (CRC32C)</source>
+            <translation>Контрольная сумма (CRC32C)</translation>
+        </message>
+        <message>
+            <source>Opens on this device</source>
+            <translation>Открытий на этом устройстве</translation>
+        </message>
+        <message>
             <source>Allocated on disk</source>
             <translation>Занято на диске</translation>
         </message>

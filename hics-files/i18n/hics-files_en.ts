@@ -2666,6 +2666,26 @@
             <translation>SELinux context</translation>
         </message>
         <message>
+            <source>Disk blocks</source>
+            <translation>Disk blocks</translation>
+        </message>
+        <message>
+            <source>Shared with other files</source>
+            <translation>Shared with other files</translation>
+        </message>
+        <message>
+            <source>Calculate CRC32C</source>
+            <translation>Calculate CRC32C</translation>
+        </message>
+        <message>
+            <source>Checksum (CRC32C)</source>
+            <translation>Checksum (CRC32C)</translation>
+        </message>
+        <message>
+            <source>Opens on this device</source>
+            <translation>Opens on this device</translation>
+        </message>
+        <message>
             <source>Allocated on disk</source>
             <translation>Allocated on disk</translation>
         </message>

@@ -2693,6 +2693,26 @@
             <translation>Ĥíĉš Fíĺéš: ŠÉĹíńúẋ ĉóńţéẋţ·····</translation>
         </message>
         <message>
+            <source>Disk blocks</source>
+            <translation>Ĥíĉš Fíĺéš: Đíšķ ƀĺóĉķš···</translation>
+        </message>
+        <message>
+            <source>Shared with other files</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥáŕéđ ŵíţĥ óţĥéŕ ƒíĺéš········</translation>
+        </message>
+        <message>
+            <source>Calculate CRC32C</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáĺĉúĺáţé ĈŔĈ32Ĉ·····</translation>
+        </message>
+        <message>
+            <source>Checksum (CRC32C)</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķšúm (ĈŔĈ32Ĉ)·····</translation>
+        </message>
+        <message>
+            <source>Opens on this device</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéńš óń ţĥíš đéṽíĉé·······</translation>
+        </message>
+        <message>
             <source>Allocated on disk</source>
             <translation>Ĥíĉš Fíĺéš: Áĺĺóĉáţéđ óń đíšķ·····</translation>
         </message>

@@ -60,6 +60,9 @@ mod qobject {
         #[qproperty(QString, type_detection_error, cxx_name = "typeDetectionError")]
         #[qproperty(QString, usage)]
         #[qproperty(u64, skipped)]
+        #[qproperty(QString, checksum)]
+        #[qproperty(bool, checking)]
+        #[qproperty(bool, can_checksum, cxx_name = "canChecksum")]
         #[qproperty(bool, measuring)]
         #[qproperty(i32, kind)]
         // REQ-META-005: the current low-nine-bit mode, which the editor starts from.
@@ -87,6 +90,9 @@ mod qobject {
         fn detect_type(self: Pin<&mut PropertiesModel>);
         #[qinvokable]
         fn measure(self: Pin<&mut PropertiesModel>);
+        #[qinvokable]
+        #[cxx_name = "calculateChecksum"]
+        fn calculate_checksum(self: Pin<&mut PropertiesModel>);
         /// Apply structured ACL entries. The UI never sends raw xattr bytes.
         #[qinvokable]
         #[cxx_name = "applyAcl"]
@@ -170,6 +176,10 @@ pub struct PropertiesModelRust {
     skipped: u64,
     measuring: bool,
     measurement: CancellationToken,
+    checksum: QString,
+    checking: bool,
+    can_checksum: bool,
+    checksum_token: CancellationToken,
     kind: i32,
     mode: u32,
     special_bits: bool,
@@ -186,6 +196,7 @@ pub struct PropertiesModelRust {
 impl Drop for PropertiesModelRust {
     fn drop(&mut self) {
         self.cancellation.cancel();
+        self.checksum_token.cancel();
     }
 }
 impl qobject::PropertiesModel {
@@ -292,7 +303,49 @@ impl qobject::PropertiesModel {
         });
     }
 
+    pub fn calculate_checksum(mut self: Pin<&mut Self>) {
+        if *self.checking() {
+            self.rust().checksum_token.cancel();
+            self.set_checking(false);
+            return;
+        }
+        if *self.busy() || !*self.can_checksum() || self.rust().cancellation.is_cancelled() {
+            return;
+        }
+        let (Some(uri), Some(id), Some(runtime)) =
+            (self.rust().uri.clone(), self.rust().inspected_identity, crate::runtime_handle())
+        else {
+            self.set_checksum(message("properties_unavailable", &[]));
+            return;
+        };
+        let mut cx = OpContext::new(DirGeneration(self.rust().generation));
+        cx.deadline = Some(Instant::now() + Duration::from_secs(600));
+        let token = cx.cancellation.clone();
+        self.as_mut().rust_mut().checksum_token = token.clone();
+        self.as_mut().set_checksum(QString::default());
+        self.as_mut().set_checking(true);
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let result = hics_fm_backend_local::checksum_crc32c(uri, id, cx).await;
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if token.is_cancelled() {
+                    return;
+                }
+                model.as_mut().set_checksum(match result {
+                    Ok(value) => QString::from(&format!("{value:08x}")),
+                    Err(_) => message("properties_unavailable", &[]),
+                });
+                model.set_checking(false);
+            });
+        });
+    }
+
     pub fn cancel(mut self: Pin<&mut Self>) {
+        self.rust().checksum_token.cancel();
+        self.as_mut().set_checking(false);
+        self.as_mut().set_can_checksum(false);
+        self.as_mut().set_checksum(QString::default());
         self.as_mut().extension_request(-2);
         self.as_mut().set_measuring(false);
         self.rust().cancellation.cancel();
@@ -570,6 +623,8 @@ impl qobject::PropertiesModel {
                         // kernel would refuse or, worse, apply to another object.
                         let mode = meta.mode.unwrap_or_default() & 0o7777;
                         model.as_mut().rust_mut().inspected_identity = meta.local_identity;
+                        let local_file = meta.kind == EntryKind::File && meta.local_identity.is_some() && model.rust().uri.as_ref().is_some_and(Uri::is_local);
+                        model.as_mut().set_can_checksum(local_file);
                         model.as_mut().set_mode(mode);
                         model.as_mut().set_special_bits(mode & 0o7000 != 0);
                         model.as_mut().set_mode_editable(meta.local_identity.is_some() && meta.mode.is_some() && matches!(
@@ -1310,6 +1365,7 @@ fn encode_inspection(
         "capabilityIssue":capability_issue,
         "flags":snapshot.flags,
         "project":snapshot.project,
+        "sharedBlocks":snapshot.shared_blocks,
         "allocated":snapshot.stat.blocks.and_then(|n| n.checked_mul(512)).map(|n| n.to_string()),
         "regions":runs
     })

@@ -66,19 +66,27 @@ fn merge(dir: &Path, uri: &Uri) -> Result<()> {
 
 /// Best-effort desktop history entry for a successfully dispatched local file, on a worker.
 pub fn record_recent(uri: &Uri) -> Result<()> {
+    if !history_enabled(uri) {
+        return Ok(());
+    }
+    merge(&super::data_root()?, uri)
+}
+
+/// Single privacy decision shared by desktop history and local statistics.
+pub fn history_enabled(uri: &Uri) -> bool {
     use gio::prelude::*;
     if uri.is_archive() || !uri.as_str().starts_with("file:///") {
-        return Ok(());
+        return false;
     }
     if let Some(schema) = gio::SettingsSchemaSource::default()
         .and_then(|s| s.lookup("org.gnome.desktop.privacy", true))
     {
         let key = "remember-recent-files";
         if schema.has_key(key) && !gio::Settings::new("org.gnome.desktop.privacy").boolean(key) {
-            return Ok(());
+            return false;
         }
     }
-    merge(&super::data_root()?, uri)
+    true
 }
 #[cfg(test)]
 mod tests {

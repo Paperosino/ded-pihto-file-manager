@@ -122,6 +122,8 @@ def plan(key, matrix, paths, strict=True):
     names.update({
         "REQ-UX-009": ("script:ux009-network",),
         "REQ-OPS-133": ("script:progress",),
+        "REQ-META-024": ("script:file-inspection",),
+        "REQ-META-093": ("script:file-inspection",),
         "REQ-TEST-184": ("script:copy-perf", "script:grouped-copy"),
         "REQ-PERF-011": ("script:grouped-copy", "script:slow-copy"),
         "REQ-PERF-202": ("script:grouped-copy", "script:slow-copy", "script:long-pause", "script:long-cancel"),
@@ -131,6 +133,8 @@ def plan(key, matrix, paths, strict=True):
         "REQ-META-101": ("script:interprogram",),
         "REQ-UX-023": ("script:wayland",),
     }.get(key,()))
+    if key == "REQ-META-073":
+        cases.add("HANDLERS")
     if key in OWNER:
         cases.add("OWNER")
         names.add("copy-order")

@@ -3,6 +3,7 @@
 mod cache;
 mod codec;
 mod file;
+pub mod opened;
 pub mod own;
 pub mod thumbs;
 

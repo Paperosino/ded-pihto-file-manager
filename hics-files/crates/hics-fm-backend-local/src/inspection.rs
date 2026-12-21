@@ -43,6 +43,8 @@ pub struct FileInspection {
     pub project: Option<u32>,
     /// Complete extent map when available within the bounded probe.
     pub regions: Option<Vec<FileRegion>>,
+    /// Positive FIEMAP evidence only. False includes unsupported or incomplete probes.
+    pub shared_blocks: bool,
 }
 
 // Cache only a filesystem rejection, not permission errors. Never reuse
@@ -239,6 +241,7 @@ fn inspect(
         } else {
             None
         };
+        let shared_blocks = before.kind == EntryKind::File && sys::fiemap::shared(&file, cx);
         after_probe(&file);
         cx.check()?;
         let stat = observe(&file)?;
@@ -263,6 +266,7 @@ fn inspect(
                 flags,
                 project,
                 regions: map,
+                shared_blocks,
             });
         }
     }
