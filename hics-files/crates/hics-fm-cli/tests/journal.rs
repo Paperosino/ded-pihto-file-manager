@@ -176,7 +176,8 @@ fn export_is_read_only_even_with_incomplete_tail() -> Result<(), Box<dyn std::er
     let root = tempfile::tempdir()?;
     let path = root.path().join("hics-fm/undo.jsonl");
     let missing = history(root.path()).output()?;
-    assert!(!missing.status.success() && !path.exists(), "inspection created a missing journal");
+    assert!(!missing.status.success(), "inspection succeeded without a journal");
+    hics_fm_test_fs::assert_absent!(path);
     let op = OpId::new()?;
     fs::create_dir(root.path().join("hics-fm"))?;
     let mut writer = Journal::open(&path, Limits::default())?;
