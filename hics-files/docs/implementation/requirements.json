@@ -28984,16 +28984,19 @@
       "source": "docs/spec/12-views.md",
       "line": 233,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-qt/src/model/tabs.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/model/ordering.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
         "docs/implementation/FOLDER_SESSION.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VIEW-070.json",
-        "docs/implementation/FOLDER_SESSION.md"
-      ],
-      "remaining": "Разделить полную историю переходов, выделения и ViewState каждой вкладки, включая вкладки с одним адресом."
+        "script:tab-state",
+        "script:folder-state"
+      ]
     },
     {
       "id": "REQ-VIEW-071",
