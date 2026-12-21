@@ -22,6 +22,7 @@ tar = { version = "=0.4.46", default-features = false }
 
 zip = { version = "=2.4.2", default-features = false, features = ["deflate"] }
 [dev-dependencies]
+rustix = { version = "=1.1.2", features = ["mount"] }
 tempfile.workspace = true
 hics-fm-ops.workspace = true
 hics-fm-backend-local.workspace = true

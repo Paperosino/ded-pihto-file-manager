@@ -2,7 +2,7 @@
 use hics_fm_backend_archive::{Address, Archive, ExtractionOptions};
 use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_vfs::OpContext;
-use std::{fs::File, io, path::PathBuf, process::Command};
+use std::{fs::File, path::PathBuf};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let base = PathBuf::from(std::env::args_os().nth(1).ok_or("missing fixture")?);
@@ -14,15 +14,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut mounted = false;
     let result = plan.write(&File::open(&root)?, &ctx, |step| {
         if step.directory() && step.path() == b"nested" {
-            if !Command::new("mount")
-                .arg("--bind")
-                .arg(base.join("foreign"))
-                .arg(root.join("nested"))
-                .status()?
-                .success()
-            {
-                return Err(io::Error::other("bind failed"));
-            }
+            rustix::mount::mount_bind(base.join("foreign"), root.join("nested"))?;
             mounted = true;
         }
         Ok(())
