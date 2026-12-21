@@ -357,7 +357,7 @@ Dialog {
                                 pressedUri = hit.modelData.uri
                         }
                         onActiveChanged: {
-                            if (!active || search.busy || !dialog.owner || !pressedUri.startsWith("file:///")
+                            if (!active || search.busy || !dialog.owner || !pressedUri.length
                                 || pressedUri !== hit.modelData.uri) return
                             // Closing cancels the query and can recycle this delegate.
                             const source = dialog.owner
