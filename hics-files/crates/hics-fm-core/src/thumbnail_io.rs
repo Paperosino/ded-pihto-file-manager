@@ -15,6 +15,8 @@ use std::{
 pub(super) const MAX_PNG_BYTES: usize = 4 * 1024 * 1024;
 pub(super) const MAX_FAIL_BYTES: usize = 64 * 1024;
 pub(super) const MAX_FAIL_APPS: usize = 1024;
+/// Upper bound of the private L2 metadata record stored beside an encoded raster.
+pub(super) const MAX_L2_RECORD_BYTES: usize = 32 * 1024;
 const DIR_FLAGS: OFlags =
     OFlags::RDONLY.union(OFlags::DIRECTORY).union(OFlags::NOFOLLOW).union(OFlags::CLOEXEC);
 
@@ -345,6 +347,20 @@ mod tests {
 
     fn directory(root: &Path) -> io::Result<CacheDir> {
         CacheDir::open(root, &[], true)?.ok_or_else(|| io::Error::other("missing directory"))
+    }
+
+    #[test]
+    fn l2_metadata_record_limit_is_bounded() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let dir = directory(root.path())?;
+        let accepted = vec![0u8; MAX_L2_RECORD_BYTES];
+        dir.write(OsStr::new("record"), &accepted)?;
+        assert_eq!(dir.read(OsStr::new("record"), MAX_L2_RECORD_BYTES)?, Some(accepted.clone()));
+        assert!(
+            dir.read(OsStr::new("record"), MAX_L2_RECORD_BYTES - 1).is_err(),
+            "oversized L2 record read was accepted"
+        );
+        Ok(())
     }
 
     #[test]

@@ -234,6 +234,121 @@ impl ThumbnailCache {
     pub fn may_write(class: SizeClass, source_edge: u32) -> bool {
         class.pixels() <= source_edge
     }
+
+    /// Default codec for the private L2 cache (REQ-THM-024).
+    ///
+    /// The shared TMS cache always keeps PNG (REQ-THM-002); this name only selects
+    /// the private encoded copy under `hics-fm/thumbs`.
+    #[must_use]
+    pub fn l2_default_codec() -> &'static str {
+        "webp"
+    }
+
+    /// Validate an L2 codec name accepted by `thumbs.l2_codec`.
+    ///
+    /// Only `webp` and `avif` are defined by the specification. Unknown values are
+    /// refused instead of silently falling back inside the storage layer; the
+    /// preference reader supplies the default for an absent or invalid setting.
+    #[must_use]
+    pub fn l2_codec(name: &str) -> Option<&'static str> {
+        match name {
+            "webp" => Some("webp"),
+            "avif" => Some("avif"),
+            _ => None,
+        }
+    }
+
+    /// File extension of an accepted L2 codec.
+    #[must_use]
+    pub fn l2_extension(name: &str) -> Option<&'static str> {
+        Self::l2_codec(name)
+    }
+
+    /// Whether L2 encoding must be lossless for this source (REQ-THM-016).
+    ///
+    /// The source MIME decides `text/*` and `image/svg+xml`. A screenshot is
+    /// recognized by its URI basename because no portable MIME exists for that
+    /// role: common desktop screenshot names such as `Screenshot …`, `screen
+    /// shot …`, `Копия экрана`/`Снимок экрана` and `скриншот`. Percent-encoded
+    /// non-ASCII names are compared only in their raw form, so an encoded
+    /// Russian screenshot name is not classified as lossless. Other raster and
+    /// media sources use lossy WebP quality 82.
+    #[must_use]
+    pub fn l2_is_lossless(mime: &str, uri: &str) -> bool {
+        let lower_mime = mime.to_ascii_lowercase();
+        if lower_mime.starts_with("text/") || lower_mime.starts_with("image/svg+xml") {
+            return true;
+        }
+        let basename = uri.rsplit('/').next().unwrap_or(uri).to_lowercase();
+        [
+            "screenshot",
+            "screen shot",
+            "screen_shot",
+            "screen-shot",
+            "screencapture",
+            "screencap",
+            "скриншот",
+            "снимок экрана",
+            "снимок_экрана",
+            "копия экрана",
+        ]
+        .iter()
+        .any(|needle| basename.contains(*needle))
+    }
+
+    /// Lossy quality for L2 encoding of photos and video (REQ-THM-016).
+    #[must_use]
+    pub fn l2_quality() -> u8 {
+        82
+    }
+
+    /// Structural validation of encoded L2 bytes for `codec`.
+    ///
+    /// This checks the outer container and the presence of a known image chunk
+    /// or brand. It never decodes raster data; the sandbox helper still does that
+    /// before a cache value reaches the UI. A container that does not match the
+    /// configured codec is refused so a PNG or a different codec cannot be
+    /// recorded as an L2 WebP/AVIF entry.
+    #[must_use]
+    pub fn l2_container_matches(codec: &str, bytes: &[u8]) -> bool {
+        match codec {
+            "webp" => {
+                if bytes.len() < 12 || &bytes[..4] != b"RIFF" || &bytes[8..12] != b"WEBP" {
+                    return false;
+                }
+                let declared = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+                let Ok(declared) = usize::try_from(declared) else { return false };
+                declared >= 4
+                    && declared.checked_add(8).is_some_and(|total| total <= bytes.len())
+                    && bytes
+                        .windows(4)
+                        .any(|fourcc| fourcc == b"VP8 " || fourcc == b"VP8L" || fourcc == b"VP8X")
+            },
+            "avif" => {
+                bytes.len() >= 12
+                    && &bytes[4..8] == b"ftyp"
+                    && bytes[..bytes.len().min(64)]
+                        .windows(4)
+                        .any(|brand| brand == b"avif" || brand == b"avis" || brand == b"mif1")
+            },
+            _ => false,
+        }
+    }
+
+    /// Path of the encoded L2 file for `uri` in `class` and `codec`.
+    ///
+    /// This is a spelling helper only. Reads and writes still go through pinned
+    /// descriptor-relative operations; the returned path is never reopened to
+    /// authorize cache access. `None` means the codec name is not accepted.
+    #[must_use]
+    pub fn l2_path_for(&self, class: SizeClass, uri: &str, codec: &str) -> Option<PathBuf> {
+        let extension = Self::l2_extension(codec)?;
+        Some(
+            self.base
+                .join(class.directory())
+                .join(format!("{}.{extension}", crate::md5::md5_hex(uri.as_bytes()))),
+        )
+    }
 }
 
 #[cfg(test)]
@@ -454,6 +569,60 @@ mod tests {
             ThumbnailCache::may_write(SizeClass::Large, 256),
             "a 256 px source needs the large class"
         );
+    }
+
+    /// REQ-THM-016: lossless for text, SVG and screenshots; lossy quality 82 otherwise.
+    #[test]
+    fn l2_codec_choice_by_mime_and_screenshot_name() {
+        for (mime, uri) in [
+            ("text/plain", "file:///notes.txt"),
+            ("text/html", "file:///page.html"),
+            ("image/svg+xml", "file:///icon.svg"),
+            ("image/svg+xml; charset=utf-8", "file:///icon.svg"),
+            ("image/png", "file:///Screenshot 2026-12-22 at 10.00.png"),
+            ("image/png", "file:///screen_shot_2.png"),
+            ("image/png", "file:///Снимок экрана 2026-12-22.png"),
+            ("image/png", "file:///скриншот.png"),
+        ] {
+            assert!(
+                ThumbnailCache::l2_is_lossless(mime, uri),
+                "lossless expected for mime={mime} uri={uri}"
+            );
+        }
+        for (mime, uri) in [
+            ("image/jpeg", "file:///photo.jpg"),
+            ("image/png", "file:///photo.png"),
+            ("video/mp4", "file:///clip.mp4"),
+            ("application/pdf", "file:///document.pdf"),
+            ("image/png", "file:///screen.png"),
+        ] {
+            assert!(
+                !ThumbnailCache::l2_is_lossless(mime, uri),
+                "lossy expected for mime={mime} uri={uri}"
+            );
+        }
+        assert_eq!(ThumbnailCache::l2_quality(), 82, "lossy WebP quality");
+        assert_eq!(ThumbnailCache::l2_default_codec(), "webp", "default L2 codec");
+        assert_eq!(ThumbnailCache::l2_codec("webp"), Some("webp"));
+        assert_eq!(ThumbnailCache::l2_codec("avif"), Some("avif"));
+        assert_eq!(ThumbnailCache::l2_codec("png"), None);
+        assert_eq!(ThumbnailCache::l2_codec(""), None);
+    }
+
+    #[test]
+    fn l2_container_check_distinguishes_webp_and_avif() {
+        let mut webp = b"RIFF\x0c\x00\x00\x00WEBPVP8L\x00\x00\x00\x00".to_vec();
+        assert!(ThumbnailCache::l2_container_matches("webp", &webp), "valid VP8L container");
+        assert!(!ThumbnailCache::l2_container_matches("avif", &webp), "WebP accepted as AVIF");
+        assert!(!ThumbnailCache::l2_container_matches("png", &webp), "unknown codec accepted");
+        let mut avif = vec![0, 0, 0, 20, b'f', b't', b'y', b'p'];
+        avif.extend_from_slice(b"avif");
+        avif.extend_from_slice(&[0, 0, 0, 0, b'm', b'i', b'f', b'1']);
+        assert!(ThumbnailCache::l2_container_matches("avif", &avif), "valid AVIF container");
+        assert!(!ThumbnailCache::l2_container_matches("webp", &avif), "AVIF accepted as WebP");
+        webp[0] = b'X';
+        assert!(!ThumbnailCache::l2_container_matches("webp", &webp), "broken RIFF accepted");
+        assert!(!ThumbnailCache::l2_container_matches("webp", b"RIFF"), "short input accepted");
     }
 
     /// REQ-THM-006: the directory is created private even under a permissive umask.

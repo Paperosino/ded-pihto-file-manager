@@ -587,6 +587,26 @@ pub(crate) fn thumbnail_memory_mib(path: Option<&Path>) -> usize {
         .unwrap_or(192)
 }
 
+/// Selected private L2 codec from `thumbs.l2_codec` or its namespaced spelling.
+///
+/// The default is `webp`; an invalid or unreadable configuration keeps the
+/// documented default and never changes the shared TMS PNG format.
+pub(crate) fn thumbnail_l2_codec(path: Option<&Path>) -> &'static str {
+    let value = path
+        .and_then(|p| read(p).ok().flatten())
+        .and_then(|bytes| decode(&bytes).ok())
+        .and_then(|doc| {
+            doc.get(L2_CODEC)
+                .or_else(|| doc.get("thumbs")?.get("l2_codec"))?
+                .as_str()
+                .map(str::to_owned)
+        });
+    match value.as_deref() {
+        Some("avif") => "avif",
+        _ => hics_fm_core::ThumbnailCache::l2_default_codec(),
+    }
+}
+
 pub(crate) fn thumbnail_budget(path: Option<&Path>) -> u64 {
     let value = path
         .and_then(|p| read(p).ok().flatten())
@@ -632,6 +652,7 @@ pub(crate) fn preview_max_pixels(path: Option<&Path>) -> u64 {
 
 const FAIL_TTL: &str = "org.hics.files.thumbs.fail_ttl_days";
 const WRITE_ALL: &str = "org.hics.files.thumbs.write_all_classes";
+const L2_CODEC: &str = "org.hics.files.thumbs.l2_codec";
 
 fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
     let text = std::str::from_utf8(bytes).map_err(|error| Failure::new("invalid", error))?;
@@ -759,6 +780,18 @@ fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
     }
     if document.get(WRITE_ALL).is_some_and(|v| v.as_bool().is_none()) {
         return Err(Failure::new("invalid", "thumbnail class switch must be a boolean"));
+    }
+    let namespaced_codec = document.get(L2_CODEC);
+    let nested_codec = document.get("thumbs").and_then(|table| table.get("l2_codec"));
+    if (namespaced_codec.is_some() && nested_codec.is_some())
+        || namespaced_codec
+            .or(nested_codec)
+            .is_some_and(|item| !matches!(item.as_str(), Some("webp" | "avif")))
+    {
+        return Err(Failure::new(
+            "invalid",
+            "thumbnail L2 codec must be specified once as webp or avif",
+        ));
     }
     Ok(document)
 }
@@ -935,6 +968,7 @@ fn preserve_unknown(old: &DocumentMut, repaired: &mut DocumentMut) {
         "org.hics.files.thumbs.cache_limit_mib",
         "org.hics.files.thumbs.fail_ttl_days",
         "org.hics.files.thumbs.write_all_classes",
+        "org.hics.files.thumbs.l2_codec",
     ];
     const KNOWN_KEYS: &[(&str, &[&str])] = &[
         ("ops", &["copy", "rename_presets"]),
@@ -945,7 +979,7 @@ fn preserve_unknown(old: &DocumentMut, repaired: &mut DocumentMut) {
             &["autoscroll_max_px_s", "rename_select_basename_only", "drag_open_folder_ms"],
         ),
         ("a11y", &["ui_scale", "reduce_motion", "high_contrast", "compact_rows", "theme_mode"]),
-        ("thumbs", &["cache_limit_mib"]),
+        ("thumbs", &["cache_limit_mib", "l2_codec"]),
         ("kbd", &["disabled", "bindings"]),
     ];
     for (key, item) in old.iter() {
@@ -1179,3 +1213,54 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod l2_codec_tests {
+    use super::*;
+
+    #[test]
+    fn l2_codec_defaults_to_webp_and_selects_both_spellings()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("config.toml");
+        assert_eq!(thumbnail_l2_codec(Some(&path)), "webp", "missing config must use webp");
+        assert_eq!(thumbnail_l2_codec(None), "webp", "absent path must use webp");
+        for (body, expected) in [
+            ("version=1\n[thumbs]\nl2_codec=\"avif\"\n", "avif"),
+            ("version=1\n\"org.hics.files.thumbs.l2_codec\"=\"avif\"\n", "avif"),
+            ("version=1\n[thumbs]\nl2_codec=\"webp\"\n", "webp"),
+        ] {
+            std::fs::write(&path, body)?;
+            assert_eq!(
+                thumbnail_l2_codec(Some(&path)),
+                expected,
+                "codec selection for config {body:?}"
+            );
+            assert!(decode(body.as_bytes()).is_ok(), "valid L2 codec config rejected: {body:?}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn l2_codec_rejects_invalid_values_and_duplicate_spellings()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("config.toml");
+        for body in [
+            "version=1\n[thumbs]\nl2_codec=\"png\"\n",
+            "version=1\n[thumbs]\nl2_codec=1\n",
+            "version=1\n\"org.hics.files.thumbs.l2_codec\"=\"avif\"\n[thumbs]\nl2_codec=\"webp\"\n",
+        ] {
+            assert!(decode(body.as_bytes()).is_err(), "invalid L2 codec config accepted: {body:?}");
+            std::fs::write(&path, body)?;
+            assert_eq!(
+                thumbnail_l2_codec(Some(&path)),
+                "webp",
+                "invalid L2 codec must fall back to the default for {body:?}"
+            );
+        }
+        assert!(decode(b"version=1\n[thumbs]\nl2_codec=\"webp\"\n").is_ok(), "webp refused");
+        assert!(decode(b"version=1\n[thumbs]\nl2_codec=\"avif\"\n").is_ok(), "avif refused");
+        Ok(())
+    }
+}

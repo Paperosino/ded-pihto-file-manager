@@ -1,6 +1,164 @@
 //! Narrow maintenance for the application's private runtime cache, not shared XDG eviction.
+//!
+//! Private L2 rasters are stored as encoded WebP/AVIF (REQ-THM-016/024) with a
+//! private metadata record carrying the source URI, mtime, optional size, MIME,
+//! stronger source identity and codec. Shared TMS files remain annotated PNG.
+//! Legacy private PNG entries are readable for migration and are retired only
+//! after a new encoded entry is published and the index proves ownership.
 use super::*;
+use crate::thumbnail_io::MAX_L2_RECORD_BYTES;
 use std::fs::File;
+
+const L2_RECORD_MAGIC: &[u8] = b"HICS2\0";
+const L2_URI_MAX: usize = 16 * 1024;
+const L2_MIME_MAX: usize = 1024;
+const L2_IDENTITY_MAX: usize = 256;
+const L2_MAX_EDGE: u32 = 1024;
+
+fn l2_code_byte(codec: &str) -> Option<u8> {
+    match codec {
+        "webp" => Some(0),
+        "avif" => Some(1),
+        _ => None,
+    }
+}
+
+fn l2_code_name(byte: u8) -> Option<&'static str> {
+    match byte {
+        0 => Some("webp"),
+        1 => Some("avif"),
+        _ => None,
+    }
+}
+
+struct L2Record {
+    codec: &'static str,
+    digest: [u8; 16],
+    meta: ThumbnailMeta,
+    identity: String,
+    width: u32,
+    height: u32,
+}
+
+fn l2_record_bytes(
+    codec: &str,
+    digest: &[u8; 16],
+    meta: &ThumbnailMeta,
+    identity: &str,
+    width: u32,
+    height: u32,
+) -> Option<Vec<u8>> {
+    let code = l2_code_byte(codec)?;
+    if meta.uri.len() > L2_URI_MAX
+        || meta.mime_type.len() > L2_MIME_MAX
+        || identity.is_empty()
+        || identity.len() > L2_IDENTITY_MAX
+        || meta.uri.contains('\0')
+        || meta.mime_type.contains('\0')
+        || identity.contains('\0')
+        || width == 0
+        || height == 0
+        || width > L2_MAX_EDGE
+        || height > L2_MAX_EDGE
+    {
+        return None;
+    }
+    let mut out = Vec::new();
+    out.extend_from_slice(L2_RECORD_MAGIC);
+    out.extend_from_slice(digest);
+    out.push(code);
+    out.extend_from_slice(&width.to_le_bytes());
+    out.extend_from_slice(&height.to_le_bytes());
+    out.extend_from_slice(&meta.mtime.to_le_bytes());
+    match meta.size {
+        Some(size) => {
+            out.push(1);
+            out.extend_from_slice(&size.to_le_bytes());
+        },
+        None => out.push(0),
+    }
+    let uri = u32::try_from(meta.uri.len()).ok()?;
+    out.extend_from_slice(&uri.to_le_bytes());
+    out.extend_from_slice(meta.uri.as_bytes());
+    let mime = u32::try_from(meta.mime_type.len()).ok()?;
+    out.extend_from_slice(&mime.to_le_bytes());
+    out.extend_from_slice(meta.mime_type.as_bytes());
+    let id = u32::try_from(identity.len()).ok()?;
+    out.extend_from_slice(&id.to_le_bytes());
+    out.extend_from_slice(identity.as_bytes());
+    (out.len() <= MAX_L2_RECORD_BYTES).then_some(out)
+}
+
+fn l2_take<'a>(bytes: &'a [u8], at: &mut usize, count: usize) -> Option<&'a [u8]> {
+    let end = at.checked_add(count)?;
+    let slice = bytes.get(*at..end)?;
+    *at = end;
+    Some(slice)
+}
+
+fn l2_u32(bytes: &[u8], at: &mut usize) -> Option<u32> {
+    let raw: [u8; 4] = l2_take(bytes, at, 4)?.try_into().ok()?;
+    Some(u32::from_le_bytes(raw))
+}
+
+fn l2_text(bytes: &[u8], at: &mut usize, limit: usize) -> Option<String> {
+    let length = usize::try_from(l2_u32(bytes, at)?).ok()?;
+    if length > limit {
+        return None;
+    }
+    let text = std::str::from_utf8(l2_take(bytes, at, length)?).ok()?;
+    if text.contains('\0') {
+        return None;
+    }
+    Some(text.to_owned())
+}
+
+fn l2_record_parse(bytes: &[u8]) -> Option<L2Record> {
+    if bytes.len() > MAX_L2_RECORD_BYTES {
+        return None;
+    }
+    let mut at = 0usize;
+    if l2_take(bytes, &mut at, L2_RECORD_MAGIC.len())? != L2_RECORD_MAGIC {
+        return None;
+    }
+    let digest: [u8; 16] = l2_take(bytes, &mut at, 16)?.try_into().ok()?;
+    let code = *l2_take(bytes, &mut at, 1)?.first()?;
+    let codec = l2_code_name(code)?;
+    let width = l2_u32(bytes, &mut at)?;
+    let height = l2_u32(bytes, &mut at)?;
+    if width == 0 || height == 0 || width > L2_MAX_EDGE || height > L2_MAX_EDGE {
+        return None;
+    }
+    let mtime = i64::from_le_bytes(l2_take(bytes, &mut at, 8)?.try_into().ok()?);
+    let size_flag = *l2_take(bytes, &mut at, 1)?.first()?;
+    let size = match size_flag {
+        0 => None,
+        1 => {
+            let raw: [u8; 8] = l2_take(bytes, &mut at, 8)?.try_into().ok()?;
+            Some(u64::from_le_bytes(raw))
+        },
+        _ => return None,
+    };
+    let uri = l2_text(bytes, &mut at, L2_URI_MAX)?;
+    let mime_type = l2_text(bytes, &mut at, L2_MIME_MAX)?;
+    let identity = l2_text(bytes, &mut at, L2_IDENTITY_MAX)?;
+    if identity.is_empty() || at != bytes.len() {
+        return None;
+    }
+    Some(L2Record {
+        codec,
+        digest,
+        meta: ThumbnailMeta { uri, mtime, size, mime_type },
+        identity,
+        width,
+        height,
+    })
+}
+
+fn l2_name(uri: &str, codec: &str) -> Option<String> {
+    let extension = ThumbnailCache::l2_extension(codec)?;
+    Some(format!("{}.{extension}", crate::md5::md5_hex(uri.as_bytes())))
+}
 
 fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) -> Option<()> {
     out.extend(u32::try_from(data.len()).ok()?.to_be_bytes());
@@ -197,7 +355,11 @@ impl PrivateThumbnailSession {
         self
     }
 
-    /// Read from pinned private directories; no path returned by cache APIs is reopened.
+    /// Read a legacy PNG from pinned private directories.
+    ///
+    /// This preserves the old private L2 format (annotated PNG bytes beside a
+    /// 16-byte index record). New entries are written in the configured encoded
+    /// format by [`Self::replace_l2`]; this reader remains for migration.
     pub fn read(
         &self,
         class: SizeClass,
@@ -208,9 +370,114 @@ impl PrivateThumbnailSession {
             return Ok(None);
         }
         let bytes = self.large.read(OsStr::new(&thumbnail_name(uri)), MAX_PNG_BYTES)?;
-        Ok(bytes.filter(|png| {
+        if let Some(png) = bytes.filter(|png| {
             parse_metadata(png).is_some_and(|stored| stored.matches(meta)) && fits_class(png, class)
-        }))
+        }) {
+            return Ok(Some(png));
+        }
+        // Also allow the legacy metadata-only reader to see an encoded L2 entry;
+        // the stronger runtime path uses `read_l2` and checks source identity.
+        for codec in ["webp", "avif"] {
+            let Some(name) = l2_name(uri, codec) else { continue };
+            let Some(record_bytes) = self
+                .index
+                .read(&self.index_key(&self.large, OsStr::new(&name)), MAX_L2_RECORD_BYTES)?
+            else {
+                continue;
+            };
+            let Some(record) = l2_record_parse(&record_bytes) else { continue };
+            if record.codec != codec
+                || record.meta.uri != uri
+                || record.meta.mime_type != meta.mime_type
+                || !record.meta.matches(meta)
+                || record.width > class.pixels()
+                || record.height > class.pixels()
+            {
+                continue;
+            }
+            let Some(bytes) = self.large.read(OsStr::new(&name), MAX_PNG_BYTES)? else { continue };
+            if record.digest == crate::md5::md5(&bytes)
+                && ThumbnailCache::l2_container_matches(codec, &bytes)
+            {
+                return Ok(Some(bytes));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Read an encoded private L2 entry in `codec` (REQ-THM-016/024).
+    ///
+    /// The raster bytes are validated against the private metadata record:
+    /// source URI, mtime, optional size, MIME, stronger source identity, class
+    /// dimensions and container codec. A stale record is a miss; an indexed
+    /// entry whose bytes no longer match its digest/container is refused with
+    /// an error so a newer shared TMS copy is not silently substituted for a
+    /// damaged private entry. No raster data is decoded here.
+    pub fn read_l2(
+        &self,
+        codec: &str,
+        uri: &str,
+        meta: &ThumbnailMeta,
+        identity: &str,
+    ) -> Result<Option<Vec<u8>>, CacheError> {
+        let name = l2_name(&meta.uri, codec)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "cache.l2_codec"))?;
+        if uri != meta.uri {
+            return Ok(None);
+        }
+        let record_bytes = self
+            .index
+            .read(&self.index_key(&self.large, OsStr::new(&name)), MAX_L2_RECORD_BYTES)?;
+        let Some(record_bytes) = record_bytes else {
+            return Ok(None);
+        };
+        let record =
+            l2_record_parse(&record_bytes).ok_or_else(|| io::Error::other("cache.l2_record"))?;
+        if record.codec != codec
+            || record.identity != identity
+            || record.meta.uri != meta.uri
+            || record.meta.mime_type != meta.mime_type
+            || !record.meta.matches(meta)
+        {
+            return Ok(None);
+        }
+        if record.width > SizeClass::Large.pixels() || record.height > SizeClass::Large.pixels() {
+            return Ok(None);
+        }
+        let Some(bytes) = self.large.read(OsStr::new(&name), MAX_PNG_BYTES)? else {
+            return Ok(None);
+        };
+        if record.digest != crate::md5::md5(&bytes)
+            || !ThumbnailCache::l2_container_matches(codec, &bytes)
+        {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "cache.l2_corrupt").into());
+        }
+        Ok(Some(bytes))
+    }
+
+    /// Read a legacy private PNG for the same source identity.
+    ///
+    /// Only entries carrying an exact matching `Hics::SourceIdentity` are
+    /// returned, so a pre-migration file cannot bypass stronger invalidation.
+    pub fn read_legacy_png(
+        &self,
+        uri: &str,
+        meta: &ThumbnailMeta,
+        identity: &str,
+    ) -> Result<Option<Vec<u8>>, CacheError> {
+        let Some(bytes) = self.large.read(OsStr::new(&thumbnail_name(uri)), MAX_PNG_BYTES)? else {
+            return Ok(None);
+        };
+        let fresh = parse_metadata(&bytes).is_some_and(|stored| {
+            stored.uri == meta.uri && stored.matches(meta) && fits_class(&bytes, SizeClass::Large)
+        });
+        if !fresh {
+            return Ok(None);
+        }
+        match runtime_metadata(&bytes) {
+            Some((stored, _, _)) if stored == identity => Ok(Some(bytes)),
+            _ => Ok(None),
+        }
     }
     fn index_key(&self, dir: &CacheDir, name: &OsStr) -> std::ffi::OsString {
         let mut key = std::ffi::OsString::from(if std::ptr::eq(dir, &self.fail) {
@@ -224,27 +491,104 @@ impl PrivateThumbnailSession {
 
     // The index is private and written after publication. An interrupted write
     // leaves an unindexed file, which is deliberately never removed by admission.
-    fn publish(&self, dir: &CacheDir, name: &OsStr, png: &[u8]) -> io::Result<()> {
+    fn publish_record(
+        &self,
+        dir: &CacheDir,
+        name: &OsStr,
+        bytes: &[u8],
+        record: &[u8],
+    ) -> io::Result<()> {
         let key = self.index_key(dir, name);
-        dir.write(name, png)?;
+        dir.write(name, bytes)?;
         self.index.remove(&key)?;
-        self.index.write(&key, &crate::md5::md5(png))
+        self.index.write(&key, record)
+    }
+
+    fn publish(&self, dir: &CacheDir, name: &OsStr, png: &[u8]) -> io::Result<()> {
+        self.publish_record(dir, name, png, &crate::md5::md5(png))
     }
 
     fn retire(&self, dir: &CacheDir, name: &OsStr) -> io::Result<bool> {
         let key = self.index_key(dir, name);
-        let Some(record) = self.index.read(&key, 16)? else { return Ok(false) };
+        let Some(record) = self.index.read(&key, MAX_L2_RECORD_BYTES)? else {
+            return Ok(false);
+        };
         let Some(bytes) = dir.read(name, MAX_PNG_BYTES)? else { return Ok(false) };
-        if record != crate::md5::md5(&bytes)
-            || !png_fields(&bytes).is_some_and(|fields| {
+        let is_fail = std::ptr::eq(dir, &self.fail);
+        // Legacy records are a bare digest and authorize only our annotated PNG.
+        // Encoded L2 records carry metadata and codec and authorize only a
+        // regular file whose bytes still match that record and container.
+        let legacy = record.len() == 16
+            && record == crate::md5::md5(&bytes)
+            && png_fields(&bytes).is_some_and(|fields| {
                 fields.iter().any(|(k, v)| *k == "Software" && ThumbnailMeta::software_is_ours(v))
-            })
-        {
+            });
+        let encoded = !is_fail
+            && l2_record_parse(&record).is_some_and(|stored| {
+                stored.digest == crate::md5::md5(&bytes)
+                    && ThumbnailCache::l2_container_matches(stored.codec, &bytes)
+            });
+        if !legacy && !encoded {
             return Ok(false);
         }
         dir.remove(name)?;
         self.index.remove(&key)?;
         Ok(true)
+    }
+
+    /// Publish an encoded private L2 thumbnail (WebP or AVIF).
+    ///
+    /// The encoded bytes must match their declared container and the class
+    /// dimensions must fit 256 px. Metadata, stronger source identity and the
+    /// codec are stored in the private metadata record beside the raster. The
+    /// entry is published with NOREPLACE after bounded admission; after a
+    /// successful publish, superseded legacy PNG and other-codec files for the
+    /// same URI are retired only when the index proves they are ours.
+    pub fn replace_l2(
+        &self,
+        codec: &str,
+        bytes: &[u8],
+        meta: &ThumbnailMeta,
+        identity: &str,
+        pixels: (u32, u32),
+    ) -> Result<(), CacheError> {
+        let name = l2_name(&meta.uri, codec)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "cache.l2_codec"))?;
+        let (width, height) = pixels;
+        if bytes.is_empty()
+            || bytes.len() > MAX_PNG_BYTES
+            || !ThumbnailCache::l2_container_matches(codec, bytes)
+            || width == 0
+            || height == 0
+            || width > SizeClass::Large.pixels()
+            || height > SizeClass::Large.pixels()
+        {
+            return Err(io::Error::other("cache.private_invalid").into());
+        }
+        let digest = crate::md5::md5(bytes);
+        let record = l2_record_bytes(codec, &digest, meta, identity, width, height)
+            .ok_or_else(|| io::Error::other("cache.private_invalid"))?;
+        self.make_room(&self.large, OsStr::new(&name), bytes.len())?;
+        self.publish_record(&self.large, OsStr::new(&name), bytes, &record)?;
+        for extension in ["png", "webp", "avif"] {
+            if extension != ThumbnailCache::l2_extension(codec).unwrap_or_default() {
+                let old = format!("{}.{extension}", crate::md5::md5_hex(meta.uri.as_bytes()));
+                let _ = self.retire(&self.large, OsStr::new(&old));
+            }
+        }
+        Ok(())
+    }
+
+    fn usage_lookup(&self, name: &OsStr) -> Option<i64> {
+        let text = name.to_str()?;
+        if let Some(value) = self.usage.get(text) {
+            return Some(*value);
+        }
+        let stem = text
+            .strip_suffix(".webp")
+            .or_else(|| text.strip_suffix(".avif"))
+            .or_else(|| text.strip_suffix(".png"))?;
+        self.usage.get(&format!("{stem}.png")).copied()
     }
 
     fn make_room(
@@ -261,10 +605,14 @@ impl PrivateThumbnailSession {
         for (which, dir) in [(false, &self.large), (true, &self.fail)] {
             for (name, bytes, seconds, nanos) in dir.entries()? {
                 let raw = name.as_encoded_bytes();
-                if raw.len() != 36
-                    || !raw.ends_with(b".png")
-                    || !raw[..32].iter().all(u8::is_ascii_hexdigit)
-                {
+                let known = if raw.len() == 36 {
+                    raw.ends_with(b".png")
+                } else if !which && raw.len() == 37 {
+                    raw.ends_with(b".webp") || raw.ends_with(b".avif")
+                } else {
+                    false
+                };
+                if !known || !raw[..32].iter().all(u8::is_ascii_hexdigit) {
                     return Err(io::Error::other("cache.unmanaged_entry").into());
                 }
                 if files.len() >= 1024 {
@@ -288,9 +636,7 @@ impl PrivateThumbnailSession {
             if *failure {
                 return modified;
             }
-            name.to_str()
-                .and_then(|n| self.usage.get(n))
-                .map_or(modified, |v| modified.max(i128::from(*v)))
+            self.usage_lookup(name).map_or(modified, |v| modified.max(i128::from(v)))
         });
         let mut size = files
             .iter()
@@ -640,6 +986,156 @@ mod tests {
         );
         Ok(())
     }
+    fn webp_fixture(payload: &[u8]) -> Vec<u8> {
+        let mut chunk = Vec::new();
+        chunk.extend_from_slice(b"VP8L");
+        chunk.extend_from_slice(&u32::try_from(payload.len()).unwrap_or(0).to_le_bytes());
+        chunk.extend_from_slice(payload);
+        if payload.len() % 2 == 1 {
+            chunk.push(0);
+        }
+        let mut out = Vec::new();
+        out.extend_from_slice(b"RIFF");
+        out.extend_from_slice(&u32::try_from(4 + chunk.len()).unwrap_or(0).to_le_bytes());
+        out.extend_from_slice(b"WEBP");
+        out.extend_from_slice(&chunk);
+        out
+    }
+    fn avif_fixture() -> Vec<u8> {
+        let mut out = vec![0, 0, 0, 24];
+        out.extend_from_slice(b"ftyp");
+        out.extend_from_slice(b"avif");
+        out.extend_from_slice(&[0, 0, 0, 0, b'm', b'i', b'f', b'1', b'a', b'v', b'i', b'f']);
+        out
+    }
+
+    #[test]
+    fn l2_round_trip_validates_metadata_identity_codec_and_container()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(dir.path().join("cache"));
+        let session = cache.private_session(20, 1 << 20)?.ok_or("busy")?;
+        let a = facts("file:///l2.png");
+        let bytes = webp_fixture(b"pixels");
+        assert!(
+            session.replace_l2("webp", &avif_fixture(), &a, "stamp", (4, 2)).is_err(),
+            "AVIF bytes must not be stored under the WebP codec"
+        );
+        assert!(
+            session.replace_l2("avif", &bytes, &a, "stamp", (4, 2)).is_err(),
+            "WebP bytes must not be stored under the AVIF codec"
+        );
+        assert!(
+            session.replace_l2("png", &bytes, &a, "stamp", (4, 2)).is_err(),
+            "unknown L2 codec was accepted"
+        );
+        session.replace_l2("webp", &bytes, &a, "stamp", (4, 2))?;
+        let path = cache.l2_path_for(SizeClass::Large, &a.uri, "webp").ok_or("webp path")?;
+        assert!(std::fs::metadata(&path)?.is_file(), "L2 WebP file missing at {}", path.display());
+        assert_eq!(session.read_l2("webp", &a.uri, &a, "stamp")?, Some(bytes.clone()));
+        let mut changed = a.clone();
+        changed.mtime += 1;
+        assert!(session.read_l2("webp", &a.uri, &changed, "stamp")?.is_none(), "mtime stale");
+        let mut resized = a.clone();
+        resized.size = Some(18);
+        assert!(session.read_l2("webp", &a.uri, &resized, "stamp")?.is_none(), "size stale");
+        assert!(session.read_l2("webp", &a.uri, &a, "other")?.is_none(), "identity stale");
+        assert!(session.read_l2("avif", &a.uri, &a, "stamp")?.is_none(), "codec mismatch hit");
+        let mut damaged = bytes;
+        damaged[20] ^= 1;
+        std::fs::write(&path, damaged)?;
+        assert!(
+            session.read_l2("webp", &a.uri, &a, "stamp").is_err(),
+            "digest-mismatched L2 entry was returned"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn l2_avif_is_stored_with_its_codec_and_metadata() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(dir.path().join("cache"));
+        let session = cache.private_session(20, 1 << 20)?.ok_or("busy")?;
+        let a = facts("file:///l2.avif");
+        let bytes = avif_fixture();
+        session.replace_l2("avif", &bytes, &a, "stamp", (16, 8))?;
+        assert_eq!(session.read_l2("avif", &a.uri, &a, "stamp")?, Some(bytes));
+        let webp_path = cache.l2_path_for(SizeClass::Large, &a.uri, "webp").ok_or("webp path")?;
+        hics_fm_test_fs::assert_absent!(webp_path, "AVIF entry also created a WebP file");
+        Ok(())
+    }
+
+    #[test]
+    fn l2_migrates_legacy_private_png_after_encoded_publish()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(dir.path().join("cache"));
+        let session = cache.private_session(20, 1 << 20)?.ok_or("busy")?;
+        let a = facts("file:///legacy.png");
+        let legacy = image(&a, "stamp")?;
+        session.replace(SizeClass::Large, &legacy, &a)?;
+        assert_eq!(session.read_legacy_png(&a.uri, &a, "stamp")?, Some(legacy));
+        assert!(session.read_legacy_png(&a.uri, &a, "other")?.is_none(), "identity mismatch read");
+        let old_path = cache.path_for(SizeClass::Large, &a.uri);
+        let encoded = webp_fixture(b"encoded");
+        session.replace_l2("webp", &encoded, &a, "stamp", (1, 1))?;
+        assert_eq!(session.read_l2("webp", &a.uri, &a, "stamp")?, Some(encoded));
+        hics_fm_test_fs::assert_absent!(old_path, "legacy PNG survived migration");
+        assert!(
+            session.read_legacy_png(&a.uri, &a, "stamp")?.is_none(),
+            "legacy reader found old PNG"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn l2_entries_share_the_private_budget_and_honour_legacy_recency_keys()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(dir.path().join("cache"));
+        let session = cache.private_session(2, 1 << 20)?.ok_or("busy")?;
+        let a = facts("file:///hot.png");
+        let b = facts("file:///cold.png");
+        let c = facts("file:///new.png");
+        let legacy = image(&a, "a")?;
+        session.replace(SizeClass::Large, &legacy, &a)?;
+        session.replace_l2("webp", &webp_fixture(b"b"), &b, "b", (2, 2))?;
+        // hics-fm-meta records hashed names with the `.png` suffix even when the
+        // private raster is encoded, so the recency lookup must translate it.
+        let session = session.with_usage([(thumbnail_name(&a.uri), i64::MAX)].into());
+        session.replace_l2("webp", &webp_fixture(b"c"), &c, "c", (2, 2))?;
+        assert!(session.read_legacy_png(&a.uri, &a, "a")?.is_some(), "hot legacy entry evicted");
+        assert!(session.read_l2("webp", &b.uri, &b, "b")?.is_none(), "cold encoded entry retained");
+        assert!(session.read_l2("webp", &c.uri, &c, "c")?.is_some(), "new entry missing");
+        assert_eq!(session.large.entries()?.len(), 2, "mixed formats exceeded private entry bound");
+        Ok(())
+    }
+
+    #[test]
+    fn l2_never_evicts_or_replaces_a_foreign_webp_without_an_index()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(dir.path().join("cache"));
+        let session = cache.private_session(1, 1 << 20)?.ok_or("busy")?;
+        let foreign = facts("file:///foreign.png");
+        let name = format!("{}.webp", crate::md5::md5_hex(foreign.uri.as_bytes()));
+        let bytes = webp_fixture(b"foreign");
+        session.large.write(OsStr::new(&name), &bytes)?;
+        let other = facts("file:///other.png");
+        assert!(
+            session.replace_l2("webp", &webp_fixture(b"other"), &other, "o", (1, 1)).is_err(),
+            "foreign unindexed WebP was treated as an eviction candidate"
+        );
+        assert!(
+            session
+                .replace_l2("webp", &webp_fixture(b"replacement"), &foreign, "f", (1, 1))
+                .is_err(),
+            "foreign unindexed WebP was overwritten"
+        );
+        assert_eq!(session.large.read(OsStr::new(&name), MAX_PNG_BYTES)?, Some(bytes));
+        Ok(())
+    }
+
     #[test]
     fn shared_budget_never_replaces_a_foreign_entry() -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;

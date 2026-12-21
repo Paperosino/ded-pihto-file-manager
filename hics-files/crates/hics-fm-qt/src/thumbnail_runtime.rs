@@ -1,10 +1,17 @@
 //! Disk bytes are never UI image sources: every hit goes through the same sandbox decoder.
+//!
+//! The shared TMS cache always stores annotated PNG. The private L2 cache stores
+//! WebP (lossless for text/SVG/screenshots, lossy q=82 otherwise) or AVIF when
+//! `thumbs.l2_codec` selects it; legacy private PNG entries migrate on a cache hit.
 use super::*;
 use hics_fm_backend_local::sealed as sys;
 use hics_fm_core::{
     SizeClass, ThumbnailCache, ThumbnailMeta, annotate_thumbnail, runtime_metadata,
 };
+use std::io::Write;
 use std::os::unix::fs::MetadataExt;
+use std::os::unix::process::CommandExt;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use sys::sealed_input;
 
@@ -23,6 +30,163 @@ fn report_full(directory: &'static str) {
         LazyLock::new(Default::default);
     if INCIDENTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).should_log(directory) {
         eprintln!("Thumbnail cache {directory}: ENOSPC");
+    }
+}
+
+// The shared TMS cache stays PNG. Only the private L2 cache stores encoded
+// WebP/AVIF. The encoder runs as a fixed-argument process on a blocking worker;
+// its input is the already sandbox-sanitized PNG from the preview helper, never
+// the untrusted source file. Output is bounded and killed on cancel/deadline.
+fn run_l2_encoder(
+    args: &[&str],
+    png: &[u8],
+    cancel: &CancellationToken,
+    deadline: Instant,
+) -> Option<Vec<u8>> {
+    if cancel.is_cancelled() || Instant::now() >= deadline {
+        return None;
+    }
+    let mut command = Command::new("ffmpeg");
+    command.env_clear();
+    command.env("PATH", "/usr/bin:/bin");
+    command.env("LC_ALL", "C");
+    command.args([
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-nostdin",
+        "-f",
+        "image2pipe",
+        "-vcodec",
+        "png",
+        "-i",
+        "pipe:0",
+        "-frames:v",
+        "1",
+    ]);
+    command.args(args);
+    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    command.process_group(0);
+    let mut child = command.spawn().ok()?;
+    let mut stdin = child.stdin.take()?;
+    let stdout = child.stdout.take()?;
+    let (sender, receiver) = std::sync::mpsc::channel::<Option<Vec<u8>>>();
+    let reader = std::thread::spawn(move || {
+        let mut stdout = stdout;
+        let mut out = Vec::new();
+        let read = (&mut stdout).take((MAX_THUMB_OUTPUT + 1) as u64).read_to_end(&mut out);
+        let _ = sender.send(read.ok().map(|_| out));
+    });
+    let input = png.to_vec();
+    let writer = std::thread::spawn(move || {
+        let _ = stdin.write_all(&input);
+    });
+    let mut output = None;
+    let mut timed_out = false;
+    loop {
+        match receiver.recv_timeout(std::time::Duration::from_millis(10)) {
+            Ok(value) => {
+                output = value;
+                break;
+            },
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                if cancel.is_cancelled() || Instant::now() >= deadline {
+                    timed_out = true;
+                    break;
+                }
+            },
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+        }
+    }
+    if timed_out {
+        let _ = child.kill();
+    }
+    let status = child.wait();
+    let _ = writer.join();
+    let _ = reader.join();
+    if timed_out || cancel.is_cancelled() || Instant::now() >= deadline {
+        return None;
+    }
+    if !status.ok()?.success() {
+        return None;
+    }
+    let bytes = output?;
+    (bytes.len() <= MAX_THUMB_OUTPUT).then_some(bytes)
+}
+
+fn encode_l2(
+    codec: &str,
+    lossless: bool,
+    png: &[u8],
+    cancel: &CancellationToken,
+    deadline: Instant,
+) -> Option<Vec<u8>> {
+    let quality = ThumbnailCache::l2_quality().to_string();
+    match codec {
+        "webp" => {
+            let lossless_flag = if lossless { "1" } else { "0" };
+            let bytes = run_l2_encoder(
+                &[
+                    "-c:v",
+                    "libwebp",
+                    "-lossless",
+                    lossless_flag,
+                    "-quality",
+                    quality.as_str(),
+                    "-f",
+                    "webp",
+                    "pipe:1",
+                ],
+                png,
+                cancel,
+                deadline,
+            )?;
+            ThumbnailCache::l2_container_matches(codec, &bytes).then_some(bytes)
+        },
+        "avif" => {
+            let crf = if lossless { "0" } else { "32" };
+            let with_still = [
+                "-c:v",
+                "libaom-av1",
+                "-still-picture",
+                "1",
+                "-cpu-used",
+                "8",
+                "-crf",
+                crf,
+                "-b:v",
+                "0",
+                "-f",
+                "avif",
+                "pipe:1",
+            ];
+            let without_still = [
+                "-c:v",
+                "libaom-av1",
+                "-cpu-used",
+                "8",
+                "-crf",
+                crf,
+                "-b:v",
+                "0",
+                "-f",
+                "avif",
+                "pipe:1",
+            ];
+            let svt = ["-c:v", "libsvtav1", "-preset", "12", "-crf", crf, "-f", "avif", "pipe:1"];
+            for args in [&with_still[..], &without_still[..], &svt[..]] {
+                if cancel.is_cancelled() || Instant::now() >= deadline {
+                    return None;
+                }
+                if let Some(bytes) = run_l2_encoder(args, png, cancel, deadline) {
+                    if ThumbnailCache::l2_container_matches(codec, &bytes) {
+                        return Some(bytes);
+                    }
+                }
+            }
+            None
+        },
+        _ => None,
     }
 }
 
@@ -218,6 +382,7 @@ fn prepare_at(
         mime_type: source_mime(file).to_owned(),
     };
     let identity = stamp(before);
+    let l2_codec = crate::preferences::thumbnail_l2_codec(config);
     let private = roots.map(|(_, private)| ThumbnailCache::new(private));
     if before.len() == 0 {
         if let Some(cache) = roots.map(|(shared, _)| ThumbnailCache::new(shared)) {
@@ -264,19 +429,19 @@ fn prepare_at(
         Some((guard, session))
     };
     let shared = roots.map(|(shared, _)| ThumbnailCache::new(shared));
-    let decode_cached = |bytes: Vec<u8>| -> Result<Option<PreparedReply>, &'static str> {
+    let decode_cached = |bytes: &[u8]| -> Result<Option<PreparedReply>, &'static str> {
         // A valid standards-compliant thumbnail from another application has no
         // Hics::* chunks. TMS metadata was already checked by ThumbnailCache::read;
         // accept it regardless of Software. Our own entries still require the bound
         // source identity and dimension guard.
-        let own = runtime_metadata(&bytes);
+        let own = runtime_metadata(bytes);
         let expected = own.as_ref().and_then(|(stored_identity, width, height)| {
             (stored_identity.as_str() == identity.as_str()).then_some((*width, *height))
         });
         if own.is_some() && expected.is_none() {
             return Ok(None);
         }
-        let Ok(input) = sealed_input(&bytes) else { return Ok(None) };
+        let Ok(input) = sealed_input(bytes) else { return Ok(None) };
         stats.cache_decodes.fetch_add(1, Ordering::Relaxed);
         let result = run_helper_observed(
             &input,
@@ -311,20 +476,57 @@ fn prepare_at(
         check_current(file, uri, before, cancel, deadline)?;
         Ok(None)
     };
-    let local = if let Some((guard, session)) = admit() {
-        let bytes = session.read(SizeClass::Large, uri.as_str(), &meta).ok().flatten();
-        if bytes.is_some() {
+    let (local, legacy_hit, local_bad) = if let Some((guard, session)) = admit() {
+        let mut legacy = false;
+        let mut bad = false;
+        let found = match session.read_l2(l2_codec, uri.as_str(), &meta, &identity) {
+            Ok(Some(bytes)) => Some(bytes),
+            Ok(None) => match session.read_legacy_png(uri.as_str(), &meta, &identity) {
+                Ok(Some(bytes)) => {
+                    legacy = true;
+                    Some(bytes)
+                },
+                Ok(None) => None,
+                Err(_) => None,
+            },
+            Err(_) => {
+                bad = true;
+                None
+            },
+        };
+        if found.is_some() {
             touch();
         }
         drop(session);
         drop(guard); // Never hold either lock during sandbox decode.
-        bytes
+        (found, legacy, bad)
     } else {
-        None
+        (None, false, false)
     };
-    let local_some = local.is_some();
-    if let Some(bytes) = local {
+    let local_some = local.is_some() || local_bad;
+    if let Some(bytes) = local.as_deref() {
         if let Some(reply) = decode_cached(bytes)? {
+            // Old private PNG entries are migrated to the selected codec after a
+            // successful sandbox decode. Never migrate during a cache-only hover.
+            if legacy_hit && !cache_only {
+                if let Some((width, height)) = dimensions(bytes) {
+                    let lossless = ThumbnailCache::l2_is_lossless(&meta.mime_type, uri.as_str());
+                    if let Some(encoded) = encode_l2(l2_codec, lossless, bytes, cancel, deadline) {
+                        if let Some((_guard, session)) = admit() {
+                            let _ = cache_result(
+                                "private/large",
+                                session.replace_l2(
+                                    l2_codec,
+                                    &encoded,
+                                    &meta,
+                                    &identity,
+                                    (width, height),
+                                ),
+                            );
+                        }
+                    }
+                }
+            }
             return Ok(reply);
         }
     }
@@ -336,7 +538,7 @@ fn prepare_at(
             .as_ref()
             .and_then(|cache| cache.read(SizeClass::Large, uri.as_str(), &meta).ok().flatten())
         {
-            if let Some(reply) = decode_cached(bytes)? {
+            if let Some(reply) = decode_cached(&bytes)? {
                 return Ok(reply);
             }
         }
@@ -468,16 +670,35 @@ fn prepare_at(
                 }
             }
         }
+        // The shared TMS copy above is PNG. Encode only the private L2 raster,
+        // outside the admission lock, and reject it if the source moved meanwhile.
+        let l2_bytes = if private.is_some() && precise {
+            encode_l2(
+                l2_codec,
+                ThumbnailCache::l2_is_lossless(&meta.mime_type, uri.as_str()),
+                png,
+                cancel,
+                deadline,
+            )
+        } else {
+            None
+        };
+        check_current(file, uri, before, cancel, deadline)?;
         if let Some((_guard, session)) = admit() {
             let _ = session.clear_failure(uri.as_str());
             let usage = roots
                 .and_then(|(_, root)| hics_fm_meta::thumbs::recency(root).ok())
                 .unwrap_or_default();
             let session = session.with_usage(usage);
-            if cache_result("private/large", session.replace(SizeClass::Large, &annotated, &meta))
+            if let (Some(encoded), Some((width, height))) = (l2_bytes, dimensions(png)) {
+                if cache_result(
+                    "private/large",
+                    session.replace_l2(l2_codec, &encoded, &meta, &identity, (width, height)),
+                )
                 .is_some()
-            {
-                touch();
+                {
+                    touch();
+                }
             }
         }
     }
@@ -496,13 +717,14 @@ fn unix_seconds() -> i64 {
 mod tests {
     use super::*;
     fn bmp(color: [u8; 3]) -> Vec<u8> {
-        let mut bytes = vec![0; 54 + 24];
+        let size = 54 + 48 * 48 * 3;
+        let mut bytes = vec![0; size];
         bytes[..2].copy_from_slice(b"BM");
-        bytes[2..6].copy_from_slice(&78_u32.to_le_bytes());
+        bytes[2..6].copy_from_slice(&(size as u32).to_le_bytes());
         bytes[10..14].copy_from_slice(&54_u32.to_le_bytes());
         bytes[14..18].copy_from_slice(&40_u32.to_le_bytes());
-        bytes[18..22].copy_from_slice(&4_u32.to_le_bytes());
-        bytes[22..26].copy_from_slice(&2_u32.to_le_bytes());
+        bytes[18..22].copy_from_slice(&48_u32.to_le_bytes());
+        bytes[22..26].copy_from_slice(&48_u32.to_le_bytes());
         bytes[26..28].copy_from_slice(&1_u16.to_le_bytes());
         bytes[28..30].copy_from_slice(&24_u16.to_le_bytes());
         for pixel in bytes[54..].chunks_exact_mut(3) {
@@ -549,7 +771,9 @@ mod tests {
     fn hover_reads_cache_without_generating() -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;
         let roots = (temp.path().join("shared"), temp.path().join("private"));
-        let path = temp.path().join("hover.bmp");
+        // A screenshot name selects lossless L2 so a warm cache hit must return
+        // exactly the same raster as the fresh helper decode.
+        let path = temp.path().join("Screenshot hover.bmp");
         std::fs::write(&path, bmp([30, 60, 90]))?;
         let helper = helper_path().map_err(io::Error::other)?;
         let stats = RuntimeStats::default();
@@ -569,7 +793,7 @@ mod tests {
         )?;
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(&cached)?["pixels"],
-            "4 × 2",
+            "48 × 48",
             "missing dimensions after real decoder"
         );
         assert_eq!(
@@ -584,15 +808,108 @@ mod tests {
         );
         Ok(())
     }
-    fn crc(bytes: &[u8]) -> u32 {
+    fn push_png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+        out.extend_from_slice(&u32::try_from(data.len()).unwrap_or(0).to_be_bytes());
+        out.extend_from_slice(kind);
+        out.extend_from_slice(data);
         let mut crc = !0u32;
-        for byte in bytes {
+        for byte in &out[out.len() - data.len() - 4..] {
             crc ^= u32::from(*byte);
             for _ in 0..8 {
                 crc = (crc >> 1) ^ (0xedb88320 & 0u32.wrapping_sub(crc & 1));
             }
         }
-        !crc
+        out.extend_from_slice(&(!crc).to_be_bytes());
+    }
+    fn png_1x1() -> Vec<u8> {
+        let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+        push_png_chunk(&mut out, b"IHDR", &[0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0]);
+        push_png_chunk(&mut out, b"IDAT", &[120, 1, 1, 5, 0, 250, 255, 0, 0, 0, 0, 0, 0, 5, 0, 1]);
+        push_png_chunk(&mut out, b"IEND", &[]);
+        out
+    }
+
+    #[test]
+    fn l2_codec_selection_produces_real_webp_lossless_and_lossy()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let png = png_1x1();
+        let cancel = CancellationToken::new();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let lossless = encode_l2("webp", true, &png, &cancel, deadline).ok_or("webp lossless")?;
+        let lossy = encode_l2("webp", false, &png, &cancel, deadline).ok_or("webp lossy")?;
+        assert_eq!(
+            lossless.get(..4),
+            Some(b"RIFF".as_slice()),
+            "lossless output must be a RIFF file"
+        );
+        assert_eq!(lossless.get(8..12), Some(b"WEBP".as_slice()), "lossless WEBP tag");
+        assert!(
+            lossless.windows(4).any(|fourcc| fourcc == b"VP8L"),
+            "lossless L2 entry has no VP8L chunk"
+        );
+        assert!(
+            ThumbnailCache::l2_container_matches("webp", &lossy),
+            "lossy L2 entry is not a WebP container"
+        );
+        assert!(
+            lossy.windows(4).any(|fourcc| fourcc == b"VP8 " || fourcc == b"VP8X"),
+            "lossy q=82 L2 entry has no lossy VP8 chunk"
+        );
+        assert_ne!(lossless, lossy, "lossless and lossy WebP are identical");
+        assert!(
+            encode_l2("png", false, &png, &cancel, deadline).is_none(),
+            "unknown codec encoded"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn legacy_private_png_migrates_to_webp_on_cache_hit() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let temp = tempfile::tempdir()?;
+        let roots = (temp.path().join("shared"), temp.path().join("private"));
+        let path = temp.path().join("legacy.bmp");
+        let data = bmp([20, 80, 160]);
+        std::fs::write(&path, &data)?;
+        let helper = helper_path().map_err(io::Error::other)?;
+        let stats = RuntimeStats::default();
+        request(&path, &roots, &helper, &stats)?;
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        let private = ThumbnailCache::new(&roots.1);
+        let webp_path =
+            private.l2_path_for(SizeClass::Large, uri.as_str(), "webp").ok_or("webp path")?;
+        std::fs::remove_file(&webp_path)?;
+        let shared_path = ThumbnailCache::new(&roots.0).path_for(SizeClass::Large, uri.as_str());
+        let legacy_png = std::fs::read(&shared_path)?;
+        let metadata = std::fs::metadata(&path)?;
+        let meta = ThumbnailMeta {
+            uri: uri.as_str().to_owned(),
+            mtime: metadata.mtime(),
+            size: Some(metadata.len()),
+            mime_type: "image/bmp".into(),
+        };
+        {
+            let session =
+                private.private_session(1024, DISK_BYTES)?.ok_or("private session busy")?;
+            session.replace(SizeClass::Large, &legacy_png, &meta)?;
+        }
+        let legacy_path = private.path_for(SizeClass::Large, uri.as_str());
+        assert!(legacy_path.is_file(), "legacy PNG fixture missing");
+        let generations = stats.source_generations.load(Ordering::Relaxed);
+        let reply = request(&path, &roots, &helper, &stats)?;
+        assert_eq!(
+            stats.source_generations.load(Ordering::Relaxed),
+            generations,
+            "legacy migration decoded the source again"
+        );
+        assert!(matches!(reply, Prepared::Image(_)), "migrated cache hit returned no image");
+        hics_fm_test_fs::assert_absent!(legacy_path, "legacy PNG was not removed after migration");
+        let migrated = std::fs::read(&webp_path)?;
+        assert!(
+            ThumbnailCache::l2_container_matches("webp", &migrated),
+            "migrated private entry is not WebP"
+        );
+        Ok(())
     }
     #[test]
     fn empty_source_and_changed_observation_do_not_launch_helpers()
@@ -761,7 +1078,7 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;
         let roots = (temp.path().join("shared"), temp.path().join("private"));
-        let path = temp.path().join("raw-\u{0444}.bmp");
+        let path = temp.path().join("Screenshot raw-\u{0444}.bmp");
         std::fs::write(&path, bmp([20, 80, 160]))?;
         let helper = helper_path().map_err(io::Error::other)?;
         let initial = File::open(&path)?.metadata()?;
@@ -789,24 +1106,23 @@ mod tests {
         assert_eq!(stats.helper_launches.load(Ordering::Relaxed), launches_start + 2);
         let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
         let private = ThumbnailCache::new(&roots.1);
-        let cache_path = private.path_for(SizeClass::Large, uri.as_str());
-        let mut hostile = std::fs::read(&cache_path)?;
-        let mut offset = 8;
-        while offset < hostile.len() {
-            let count = u32::from_be_bytes(hostile[offset..offset + 4].try_into()?) as usize;
-            if &hostile[offset + 4..offset + 8] == b"IDAT" {
-                hostile[offset + 8..offset + 8 + count].fill(0xff);
-                let crc = crc(&hostile[offset + 4..offset + 8 + count]);
-                hostile[offset + 8 + count..offset + 12 + count]
-                    .copy_from_slice(&crc.to_be_bytes());
-                break;
-            }
-            offset += count + 12;
-        }
-        assert!(
-            runtime_metadata(&hostile).is_some(),
-            "hostile fixture passes structural CRC validation"
+        let shared_path = ThumbnailCache::new(&roots.0).path_for(SizeClass::Large, uri.as_str());
+        let shared_bytes = std::fs::read(&shared_path)?;
+        assert_eq!(
+            shared_bytes.get(..8),
+            Some(b"\x89PNG\r\n\x1a\n".as_slice()),
+            "shared TMS thumbnail must stay PNG"
         );
+        let cache_path = private
+            .l2_path_for(SizeClass::Large, uri.as_str(), "webp")
+            .ok_or("missing L2 WebP path")?;
+        let mut hostile = std::fs::read(&cache_path)?;
+        assert!(
+            ThumbnailCache::l2_container_matches("webp", &hostile),
+            "private L2 entry is not a WebP container"
+        );
+        let last = hostile.len().checked_sub(1).ok_or("empty L2 fixture")?;
+        hostile[last] ^= 0xff;
         std::fs::write(&cache_path, hostile)?;
         assert_eq!(request(&path, &roots, &helper, &stats)?, first);
         assert_eq!(stats.source_generations.load(Ordering::Relaxed), source_start + 2);
