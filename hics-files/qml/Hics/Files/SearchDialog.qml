@@ -347,6 +347,25 @@ Dialog {
                         : modelData.provider || (dialog.report.indexed ? qsTr("Index") : qsTr("Folder scan"))
                     //: %1 is the result label preceding the reveal action.
                     Accessible.description: qsTr("%1 · Show in folder").arg(origin)
+                    DragHandler {
+                        target: null
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        acceptedButtons: Qt.LeftButton
+                        property string pressedUri: ""
+                        onGrabChanged: (transition, point) => {
+                            if (transition === PointerDevice.GrabPassive)
+                                pressedUri = hit.modelData.uri
+                        }
+                        onActiveChanged: {
+                            if (!active || search.busy || !dialog.owner || !pressedUri.startsWith("file:///")
+                                || pressedUri !== hit.modelData.uri) return
+                            // Closing cancels the query and can recycle this delegate.
+                            const source = dialog.owner
+                            const uri = pressedUri
+                            dialog.close()
+                            source.offerFileDrag(uri, [uri])
+                        }
+                    }
                     onClicked: dialog.pick(modelData)
                     background: Rectangle {
                         radius: hit.down ? Theme.radiusSmall : Theme.radiusMedium

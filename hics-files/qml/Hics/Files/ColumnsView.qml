@@ -945,6 +945,62 @@ FocusScope {
                             keyNavigationEnabled: false
                             model: card.folderModel
                             currentIndex: -1
+                            acceptedButtons: Qt.NoButton
+                            DragHandler {
+                                id: columnBand
+                                target: null
+                                enabled: columns.interactionEnabled && !card.inPool && !!card.folderModel && !card.folderModel.busy
+                                acceptedDevices: PointerDevice.Mouse
+                                acceptedButtons: Qt.LeftButton
+                                acceptedModifiers: Qt.NoModifier
+                                property point start
+                                property point end
+                                property int anchorRow: -1
+                                property string anchorUri
+                                property int lastHit: -1
+                                function updateRange() {
+                                    if (!active || anchorRow < 0) return
+                                    if (!card.active || !card.folderModel || card.folderModel.rowUri(anchorRow) !== anchorUri) {
+                                        anchorRow = -1
+                                        return
+                                    }
+                                    const pos = files.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y)
+                                    end = Qt.point(Math.max(0, Math.min(files.width, pos.x)),
+                                                   Math.max(0, Math.min(files.height, pos.y)))
+                                    const y = Math.min(files.originY + files.contentHeight - 1, files.contentY + end.y)
+                                    const hit = files.indexAt(files.width / 2, y)
+                                    if (hit < 0 || hit === lastHit) return
+                                    lastHit = hit
+                                    columns.choose(card.index, hit, Qt.ShiftModifier, false)
+                                }
+                                onActiveChanged: {
+                                    anchorRow = -1
+                                    if (!active) return
+                                    start = files.mapFromItem(null, centroid.scenePressPosition.x, centroid.scenePressPosition.y)
+                                    const hit = files.indexAt(start.x + files.contentX, start.y + files.contentY)
+                                    if (hit < 0) return
+                                    anchorUri = card.folderModel.rowUri(hit)
+                                    anchorRow = hit
+                                    lastHit = hit
+                                    end = start
+                                    columns.choose(card.index, hit, 0, false)
+                                    updateRange()
+                                }
+                                onCentroidChanged: if (centroid.pressedButtons & Qt.LeftButton) updateRange()
+                            }
+                            Rectangle {
+                                parent: files
+                                objectName: "columnSelectionBand"
+                                visible: columnBand.active && columnBand.anchorRow >= 0
+                                x: Math.min(columnBand.start.x, columnBand.end.x)
+                                y: Math.min(columnBand.start.y, columnBand.end.y)
+                                width: Math.abs(columnBand.start.x - columnBand.end.x)
+                                height: Math.abs(columnBand.start.y - columnBand.end.y)
+                                color: Theme.primaryContainer
+                                opacity: 0.35
+                                radius: Theme.radiusSmall
+                                z: 5
+                            }
                             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                             onMovementEnded: card.savePosition()
                             delegate: Rectangle {

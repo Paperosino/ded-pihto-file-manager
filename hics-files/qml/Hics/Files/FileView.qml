@@ -314,6 +314,9 @@ FocusScope {
         cancelPendingOpen()
         const snapshot = selected ? directoryModel.selectedUrisJson() : ""
         const urls = selected ? (snapshot ? JSON.parse(snapshot) : []) : [uri]
+        offerFileDrag(uri, urls)
+    }
+    function offerFileDrag(uri, urls) {
         const owner = root.Window.window
         if (!owner || owner.draggingUris) return
         // Both panes share the native drag lifetime. This set only vetoes
