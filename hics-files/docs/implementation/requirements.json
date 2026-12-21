@@ -4590,9 +4590,26 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 754,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_texture.cpp",
+        "crates/hics-fm-qt/cpp/preview_texture.h",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "qa/preview-textures/probe.cpp",
+        "qa/preview-textures/acceptance.py",
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/ViewportImage.qml",
+        "qa/view-perf/probe.cpp",
+        "docs/implementation/PREVIEW_TEXTURES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-085.json",
+        "script:thumbnail-grid",
+        "gui:VIEWS",
+        "script:preview-textures",
+        "gui:GALLERY"
+      ]
     },
     {
       "id": "REQ-ENG-086",
@@ -25601,9 +25618,21 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1314,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_texture.cpp",
+        "crates/hics-fm-qt/cpp/preview_texture.h",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "qa/preview-textures/probe.cpp",
+        "qa/preview-textures/acceptance.py",
+        "docs/implementation/PREVIEW_TEXTURES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-068.json",
+        "script:preview-textures",
+        "gui:GALLERY"
+      ]
     },
     {
       "id": "REQ-THM-069",
@@ -26674,9 +26703,28 @@
       "source": "docs/spec/11-ui-architecture.md",
       "line": 304,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_texture.cpp",
+        "crates/hics-fm-qt/cpp/preview_texture.h",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "qa/preview-textures/probe.cpp",
+        "qa/preview-textures/acceptance.py",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/QuickView.qml",
+        "qml/Hics/Files/ColumnsView.qml",
+        "qml/Hics/Files/CopyDialog.qml",
+        "docs/implementation/PREVIEW_TEXTURES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UI-053.json",
+        "script:preview-textures",
+        "gui:GALLERY",
+        "gui:QUICKVIEW",
+        "gui:QUICKVIEW_OVERSIZED",
+        "gui:COLUMNS"
+      ]
     },
     {
       "id": "REQ-UI-054",

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-085",
+  "spec": "| REQ-ENG-085 | Иконки и миниатюры в делегате MUST идти через `QQuickImageProvider`/`Image.source` с `image://hics/…`, а не с `file://`. | MUST | декодирование в главном потоке ([11](11-ui-architecture.md) REQ-UI-053) | `grep \"source: \\\"file://\" qml/delegates` |",
+  "build": "88463c807fec7c20c2f30a5715840acb46b89d54",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Делегат получает растровые изображения через image://hics/",
+      "expected": "У каждой проверенной готовой картинки схема image, провайдер hics и числовой ID",
+      "observed": "В сетке 5000 PNG проверены асинхронный режим и URL у готовых элементов при прокрутке, цвет кадра сверяется с внешними TMS.",
+      "verdict": "PASS",
+      "probes": [
+        "script:thumbnail-grid",
+        "gui:VIEWS"
+      ],
+      "route": "Ctrl+1 → сетка → видимые растровые миниатюры",
+      "check": "script:thumbnail-grid + gui:VIEWS"
+    },
+    {
+      "condition": "Отсутствует прямое чтение пути делегатом",
+      "expected": "Файловый URL не назначается источником растра",
+      "observed": "Проверены потребители, параметры кэша и отсутствие прямых путей. Символы MIME являются текстом MaterialIcon и не используют файловую загрузку.",
+      "verdict": "PASS",
+      "probes": [
+        "script:preview-textures",
+        "gui:VIEWS",
+        "gui:GALLERY"
+      ],
+      "route": "Ctrl+1 → сетка → видимые растровые миниатюры",
+      "check": "script:preview-textures + gui:VIEWS + gui:GALLERY"
+    }
+  ]
+}

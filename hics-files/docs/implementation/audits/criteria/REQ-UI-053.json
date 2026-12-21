@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "REQ-UI-053",
+  "spec": "| REQ-UI-053 | Иконки и миниатюры MUST идти через `QQuickImageProvider` с `requestTexture`, а не через `Image` с `source: \"file://…\"`. | MUST |",
+  "build": "88463c807fec7c20c2f30a5715840acb46b89d54",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Qt получает готовый растр через requestTexture",
+      "expected": "Зарегистрирован провайдер Texture, фабрика возвращает ожидаемые размеры и цвет",
+      "observed": "Прямой вызов возвращает фабрику с независимой сверкой красного и зелёного, галерея проверяет префикс и фактические пиксели после смены файла.",
+      "verdict": "PASS",
+      "probes": [
+        "script:preview-textures",
+        "gui:GALLERY"
+      ],
+      "route": "Галерея, колонки и Space → Image → QQuickImageProvider",
+      "check": "script:preview-textures + gui:GALLERY"
+    },
+    {
+      "condition": "Нет чтения файла через Image.source",
+      "expected": "Растровые иконки и просмотр используют адрес модели без пути к файлу",
+      "observed": "Проверены обычный JPEG, увеличение TMS и смена в колонках. Material Symbols остаются шрифтовыми глифами без файлового источника.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:QUICKVIEW",
+        "gui:QUICKVIEW_OVERSIZED",
+        "gui:COLUMNS",
+        "script:preview-textures"
+      ],
+      "route": "Галерея, колонки и Space → Image → QQuickImageProvider",
+      "check": "gui:QUICKVIEW + gui:QUICKVIEW_OVERSIZED + gui:COLUMNS + script:preview-textures"
+    }
+  ]
+}
