@@ -2,36 +2,66 @@
   "version": 1,
   "id": "REQ-THM-096",
   "spec": "| REQ-THM-096 | Полный набор тестов миниатюр MUST включать фикстуры: 12 Мп JPEG/PNG/WebP, HEIC, NEF, SVG с внешними ссылками, PDF с шифром, docx без миниатюры, MP3 без обложки, zip с 10 000 записей, PNG-бомба, циклический симлинк. | MUST | Наличие файлов в `hics-fm-testkit/fixtures/thumbs/` и тестов на каждый. |",
-  "build": "2b8396d77838997ae7aaa83c0681bde96fa2f9a0",
+  "build": "27f55e19909ac50bfe8d3f13b0fb9b0be5e55a34",
   "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
   "criteria": [
     {
-      "condition": "Позитивный корпус",
-      "expected": "Декодировать три растра 12 Мп",
-      "observed": "Для JPEG, PNG и WebP получены миниатюры 256×192 с проверенным цветом.",
+      "condition": "JPEG, PNG и WebP по 12 Мп",
+      "expected": "Вернуть миниатюры нужного размера и цвета",
+      "observed": "Для всех трёх растров проверены 256×192 и зелёный канал.",
       "verdict": "PASS",
       "probes": [
         "script:preview-raster"
       ],
-      "route": "Корпус → растровый помощник",
+      "route": "Изолированные генераторы → помощники быстрого просмотра и обработка циклов",
       "check": "script:preview-raster"
     },
     {
-      "condition": "Отказ растрового помощника",
-      "expected": "Отсечь PNG-бомбу, ZIP и SVG",
-      "observed": "Проверены код отказа для PNG 200 Мп, архива 10000 элементов и внешней ссылки SVG.",
+      "condition": "PNG-бомба, SVG с внешней ссылкой, DOCX без миниатюры и ZIP на 10000 записей",
+      "expected": "Контролируемый отказ растрового помощника",
+      "observed": "Проверены протокол изоляции, код процесса и отдельные ошибки размера и неподдерживаемого формата.",
       "verdict": "PASS",
       "probes": [
         "script:preview-raster",
         "gui:QUICKVIEW_OVERSIZED"
       ],
-      "route": "Корпус → растровый помощник",
+      "route": "Изолированные генераторы → помощники быстрого просмотра и обработка циклов",
       "check": "script:preview-raster + gui:QUICKVIEW_OVERSIZED"
     },
     {
-      "condition": "Остаются HEIC, NEF, зашифрованный PDF, DOCX без миниатюры, MP3 без обложки и цикл ссылок в общем корпусе.",
-      "verdict": "NOT RUN",
-      "reason": "Остаются HEIC, NEF, зашифрованный PDF, DOCX без миниатюры, MP3 без обложки и цикл ссылок в общем корпусе."
+      "condition": "HEIC, NEF, MP3 без обложки",
+      "expected": "Получить цвет HEIC, размеры NEF и непустой спектр для аудио",
+      "observed": "Проверены зелёный HEIC, синтетический Nikon TIFF/EP 45 Мп и однотонный звук без APIC в сравнении с MP3 с обложкой.",
+      "verdict": "PASS",
+      "probes": [
+        "script:media-preview"
+      ],
+      "route": "Изолированные генераторы → помощники быстрого просмотра и обработка циклов",
+      "check": "script:media-preview"
+    },
+    {
+      "condition": "PDF с шифрованием",
+      "expected": "Отказ с типизированным ответом вместо вывода страницы",
+      "observed": "Ghostscript сформировал файл с Encrypt, изолированный медиапроцесс вернул invalid_media.",
+      "verdict": "PASS",
+      "probes": [
+        "script:media-preview"
+      ],
+      "route": "Изолированные генераторы → помощники быстрого просмотра и обработка циклов",
+      "check": "script:media-preview"
+    },
+    {
+      "condition": "Цикл ссылок",
+      "expected": "Никакого перехода по циклу, зафиксировать недоступность",
+      "observed": "В генераторе проверен ELOOP, Rust-тест проверил отказ открытия и файл отрицательного кэша.",
+      "verdict": "PASS",
+      "probes": [
+        "script:preview-raster",
+        "rust:hics-fm-qt:preview::tests::cyclic_symlink_records_fail_file"
+      ],
+      "route": "Изолированные генераторы → помощники быстрого просмотра и обработка циклов",
+      "check": "script:preview-raster + rust:hics-fm-qt:preview::tests::cyclic_symlink_records_fail_file"
     }
-  ]
+  ],
+  "criteria_change": "По docs/spec/10-thumbnails-and-preview.md:1588 прежние позитивный и негативный наборы перечислены по форматам. Общее условие NOT RUN разбито по HEIC, NEF, MP3, PDF, DOCX и циклу ссылок с отдельными проверками. Все прежние форматы сохранены."
 }

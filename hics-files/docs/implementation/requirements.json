@@ -26106,29 +26106,41 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1587,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/ViewportImage.qml",
+        "qa/view-perf/probe.cpp",
+        "scripts/view-perf.py",
+        "scripts/test-thumbnail-grid.py",
+        "docs/implementation/GRID_THUMBNAILS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-095.json",
+        "script:thumbnail-grid",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-THM-096",
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1588,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "crates/hics-fm-qt/src/preview.rs",
-        "crates/hics-fm-qt/cpp/preview_decode.cpp",
-        "scripts/test-preview-raster.py",
         "crates/hics-fm-testkit/fixtures/thumbs/corpus.py",
-        "docs/implementation/PREVIEW_LIMITS.md"
+        "scripts/test-media-preview.py",
+        "scripts/test-preview-raster.py",
+        "crates/hics-fm-qt/src/preview.rs",
+        "docs/implementation/GRID_THUMBNAILS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-THM-096.json",
         "script:preview-raster",
-        "gui:QUICKVIEW_OVERSIZED"
-      ],
-      "remaining": "Остаются HEIC, NEF, зашифрованный PDF, DOCX без миниатюры, MP3 без обложки и цикл ссылок в общем корпусе."
+        "gui:QUICKVIEW_OVERSIZED",
+        "script:media-preview",
+        "rust:hics-fm-qt:preview::tests::cyclic_symlink_records_fail_file"
+      ]
     },
     {
       "id": "REQ-THM-151",

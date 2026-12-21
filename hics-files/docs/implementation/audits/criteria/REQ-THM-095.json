@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "REQ-THM-095",
+  "spec": "| REQ-THM-095 | RSS приложения при прокрутке 5000 элементов MUST NOT расти более чем на 20 МиБ после прогрева. | SHOULD | `heaptrack`/`/proc/self/status` в бенче. |",
+  "build": "27f55e19909ac50bfe8d3f13b0fb9b0be5e55a34",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Реальная сетка и повторное использование",
+      "expected": "Пройти от индекса 0 до 4999 и получить готовые кэшированные изображения",
+      "observed": "Проверены крайние индексы, смена индекса делегата, зелёные пиксели TMS на красных исходниках и готовность Image не менее чем в 100 выборках.",
+      "verdict": "PASS",
+      "probes": [
+        "script:thumbnail-grid",
+        "gui:VIEWS"
+      ],
+      "route": "Ctrl+1 → прокрутка сетки с 5000 PNG → RSS по кадрам",
+      "check": "script:thumbnail-grid + gui:VIEWS"
+    },
+    {
+      "condition": "Память приложения после прогрева",
+      "expected": "Прирост не превышает 20 МиБ на протяжении 60 с после 60 с прогрева",
+      "observed": "Контроль максимальной выборки RSS на кадрах и итогового значения относительно прогретого процесса в Qt offscreen software.",
+      "verdict": "PASS",
+      "probes": [
+        "script:thumbnail-grid",
+        "gui:VIEWS"
+      ],
+      "route": "Ctrl+1 → прокрутка сетки с 5000 PNG → RSS по кадрам",
+      "check": "script:thumbnail-grid + gui:VIEWS"
+    }
+  ]
+}

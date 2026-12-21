@@ -1,0 +1,116 @@
+{
+  "id": "REQ-THM-095",
+  "schema": 2,
+  "sources": "f7814f1f454eec849a14daae4531da0e175fbd07e791ed9df153b8e3b7c09c24",
+  "requirement": "a1a223eedc2dbc9b9d1a9739a2647d480f7db66e0117eba5f9247a1dad8fdaa2",
+  "matrix": "623d2d7ee5054259b87bca95ce2d0960e383067628ff09448e8b1ea01347110d",
+  "spec": "48ae43bafa93800f46a9e2ef1277a3cca7b8a4e5ce917c543f66584e0e25ba42",
+  "status": "PASS",
+  "mode": "development",
+  "base": "44eb547d6df578c53c470bf500a8202a3589d0e9",
+  "binary": "b0e37b2a8d52783bcf68531d388e39829ead2d0beb92e07e8668effd49a69850",
+  "cli": "b1b9d6ac152f9a97557bf69f953250220fa3d1581f98e893b4bf053757c69fef",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "64288cd6bb8863de1759513ae231da6700660c6487f2269f6ee380c1360fad33"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "90b481abdd403f2d3aa57f7e32d339ff105ce4d26266b3ef10a943770f99adb6",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c8b9f7274b7b17f3a12cde835074a8c4d7d2a6e6b849f890869323ef647651ec",
+      "cacheKey": "06c1296d40a5caf9dc9559bbf0eb1392ee1e651f8c54086ff94ee180bd808975",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c8b3ec1dba59bf54986ef14aeb389126404a48aa0128850ea2a36b828e08dcad",
+      "cacheKey": "e2d0f84064e330f0065a79eef353077547c7765b9a3806cdc9d4aaaef5cce027",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "406499603bc1a0ed73d9585aaae1601299ffde47bb3c3c8b9faf56001aec67d0",
+      "cacheKey": "b00954a9d686aaad611d3352d4857160ee654011b5bcb795f029d9e12b13628a",
+      "reused": false
+    },
+    "script:thumbnail-grid": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7d1eb5ddf4866acb8c8051d3dd2293c6f4307247326a65196eb4f2a2fb268bd5"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "2e76cf2b20ef4825f566a5e9bb062a42e86aa5629138157874e97acebfa7ed43",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "36e35b73a0ddc543d6e095783119ed76a0728bb1f8696a670fb02ced32258799",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "e09b0a7087572e9e1626f0385537de43b438f22622e4e36bf2470c21ce7c4e61",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "9934cc155b7033a5d24f95d5cdbde33b15d2798a03d7a2bbe401ed8ec8eb3d8e",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4695ff132209d8a669f16f68546a89bc01d55ba7cc6747f7abd2d22504b71d4e",
+      "cacheKey": "d4a5ffd0d5b90bc0eabd47ca4a1002bde582d9681e55a27d588afb44f5520cad",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f24e41e31dc9d4f37c0894e4461f244da869db952ade24165f74842716fba684"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "614c317af734fdf1d8b44e4cc5e389cac5dc69453e64a9a5a685dc8bb20eadf7"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "570c79b09d73a36fb199762c8a316ebb792862fb50817c979d79091c3b9cf098"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3c62d56cc214938070221a9572a768dd403beb089d61cc7d5ba6d4dd292e00be"
+    }
+  },
+  "frames": {
+    "VIEWS": {
+      "path": "VIEWS/frames/1444016-6.png",
+      "png": "309b9892523235e3b111686c97a5e7404ae4a142964ca55daa743c0ffc2ac301",
+      "observation": "Рамка выделения охватывает среднюю карточку file2.txt, значки папки и двух документов над подписями, метка размера 32 px отдельно внизу."
+    }
+  }
+}
