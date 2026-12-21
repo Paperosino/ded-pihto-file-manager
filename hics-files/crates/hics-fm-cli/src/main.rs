@@ -3,6 +3,7 @@
 mod actions;
 mod archive;
 mod archive_edit;
+mod archive_mount;
 mod commands;
 mod extract;
 #[cfg(feature = "gvfs")]

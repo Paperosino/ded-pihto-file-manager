@@ -87,6 +87,11 @@ def audit_script(stage,text):
                           "PASS wayland app filename paste route",
                           "PASS wayland hyprland policy clipboard+primary",
                           "PASS wayland acceptance complete"])
+    elif stage=="script:archive-mount":
+        exact_lines(text,["PASS private read-only mount and EROFS",
+                          "PASS 1 GiB verified, LRU retained hot member and bounded backing",
+                          "PASS automatic unmount after SIGKILL",
+                          "PASS stale lease removed and live session preserved"])
     elif stage=="script:archive-formats":
         exact_lines(text,["PASS graphical archive "+mode for mode in
                           ("zip","tar.gz","tar.zst","tar.bz2","tar.xz","7z","rar4","rar5","solid")])
@@ -573,6 +578,7 @@ def commands(out,binary,cases,selected,base):
         "script:long-cancel":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-cancel.png","--mode","cancel"],
         "script:progress":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"progress.png","--mode","progress"],
         "script:wayland":PY+["scripts/test-wayland.py","--binary",binary,"--output",out/"wayland"],
+        "script:archive-mount":PY+["qa/archive-mount/run.py",binary.with_name("hics-fm-cli")],
         "script:archive-formats":["bash","qa/archive-formats/run.sh",binary,out/"archive-formats"],
         "script:archive-feature":["bash","qa/archive-formats/feature.sh",binary,out/"archive-feature"],
         "script:archive-decode":PY+["scripts/test-compressed-tar.py",binary.with_name("hics-fm-cli")],

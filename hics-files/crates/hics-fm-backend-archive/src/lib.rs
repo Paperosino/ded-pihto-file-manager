@@ -10,6 +10,7 @@ mod extract;
 pub use extract::{Extraction, ExtractionOptions, Step};
 use hics_fm_vfs::{OpContext, VfsError};
 mod index;
+pub mod mount_runtime;
 mod names;
 mod recovery;
 mod stream;
@@ -501,6 +502,23 @@ fn check_stream_limits(r: &Record) -> Result<()> {
         }
     }
     Ok(())
+}
+
+impl Archive {
+    /// Enumerate canonical member paths and stable record numbers for a read-only mount.
+    /// No payload is exposed until the corresponding record passes verification.
+    pub fn mount_members(&self) -> impl Iterator<Item = (usize, &[u8], bool, u64)> {
+        self.records.iter().enumerate().map(|(i, r)| (i, r.path.as_slice(), r.dir, r.size))
+    }
+
+    /// Materialize into a private, unpublished sink. Discard the sink on any error.
+    pub fn materialize_member(&mut self, index: usize, sink: &mut File) -> Result<()> {
+        self.check()?;
+        let r = self.records.get(index).ok_or(Error::Invalid("invalid archive member"))?;
+        check_stream_limits(r)?;
+        Self::stream(&mut *self.input, r, self.boundary, self.chunk, None, sink)?;
+        self.check()
+    }
 }
 
 #[cfg(test)]

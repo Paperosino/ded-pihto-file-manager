@@ -153,7 +153,13 @@ fn run_session(
 ) -> Result<(), Box<dyn Error>> {
     // Startup may await disk before any GUI object exists; workers own the actual IO.
     runtime.block_on(async {
-        tokio::task::spawn_blocking(hics_fm_qt::cleanup_standalone_bridge).await
+        tokio::task::spawn_blocking(|| {
+            hics_fm_qt::cleanup_standalone_bridge();
+            if let Err(e) = hics_fm_qt::sweep_archive_mounts() {
+                eprintln!("archive mount cleanup: {e}");
+            }
+        })
+        .await
     })?;
     if runtime.block_on(hics_fm_qt::initialize_view_state()).is_err() {
         eprintln!(

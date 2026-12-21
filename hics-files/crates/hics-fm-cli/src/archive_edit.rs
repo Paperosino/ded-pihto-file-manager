@@ -2,7 +2,9 @@ use crate::{DirGeneration, OpContext, Usage};
 use hics_fm_backend_archive::edit::{self, Edit};
 use std::{error::Error, ffi::OsString, os::unix::ffi::OsStrExt, path::PathBuf};
 
-pub(super) const HELP: &str = "hics-fm-cli archive create ARCHIVE.zip|ARCHIVE.tar SOURCE...
+pub(super) const HELP: &str =
+    "hics-fm-cli archive mount ABSOLUTE_ARCHIVE [--archive.fuse_allow_other=true|false] (foreground, read-only)
+hics-fm-cli archive create ARCHIVE.zip|ARCHIVE.tar SOURCE...
 hics-fm-cli archive add ARCHIVE.zip|ARCHIVE.tar SOURCE
 hics-fm-cli archive rename ARCHIVE.zip MEMBER NEWNAME
 hics-fm-cli archive delete ARCHIVE.zip MEMBER
@@ -10,6 +12,9 @@ hics-fm-cli archive replace ARCHIVE.zip MEMBER SOURCE
 Use absolute paths to regular files or empty directories. Output is private (0600).";
 
 pub(super) fn run(args: Vec<OsString>) -> Result<(), Box<dyn Error>> {
+    if args.first().is_some_and(|s| s == "mount") {
+        return crate::archive_mount::run(args[1..].to_vec());
+    }
     if args == ["--help"] {
         println!("{HELP}");
         return Ok(());

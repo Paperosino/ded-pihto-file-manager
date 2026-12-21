@@ -8,6 +8,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+ulid = "=1.2.1"
 tempfile.workspace = true
 hics-fm-core.workspace = true
 hics-fm-vfs.workspace = true
