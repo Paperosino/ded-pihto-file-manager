@@ -30,6 +30,7 @@ Dialog {
     property alias reportJob: job
     signal reportRequested()
     signal directoryChanged(string directory)
+    signal entriesPublished(string directory, string sources)
     property bool pathEdited: false
     property bool creatingTarget: false
     // REQ-UX-023: destination path and new-folder name use the product-owned
@@ -145,6 +146,7 @@ Dialog {
         id: job
         objectName: "copyJob"
         onDirectoryChanged: directory => dialog.directoryChanged(directory)
+        onEntriesPublished: (directory, sources) => dialog.entriesPublished(directory, sources)
         onBusyChanged: if (!busy && dialog.visible) Qt.callLater(dialog.refreshConflicts)
     }
     FolderModel {

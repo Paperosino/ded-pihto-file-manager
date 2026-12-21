@@ -87,6 +87,8 @@ def audit_script(stage,text):
                           "PASS wayland app filename paste route",
                           "PASS wayland hyprland policy clipboard+primary",
                           "PASS wayland acceptance complete"])
+    elif stage=="script:paste-focus":
+        exact_lines(text,["PASS paste focus copy","PASS paste focus move","PASS portable query drag to local folder"])
     elif stage=="script:drop-routing":
         exact_lines(text,["PASS drop "+case for case in ("http","https","mixed","credentials","stale","trash","ctrl","shift","link","same","cross")])
     elif stage=="script:archive-drag":
@@ -548,6 +550,7 @@ def commands(out,binary,cases,selected,base):
         "script:long-cancel":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-cancel.png","--mode","cancel"],
         "script:progress":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"progress.png","--mode","progress"],
         "script:wayland":PY+["scripts/test-wayland.py","--binary",binary,"--output",out/"wayland"],
+        "script:paste-focus":["bash","qa/paste-focus/run.sh",str(binary),str(out/"paste-focus")],
         "script:drop-routing":["bash","qa/drop-routing/run.sh",str(binary),str(out/"drop-routing")],
         "script:archive-drag":["bash","qa/archive-drag/run.sh",str(binary),str(out/"archive-drag")],
         "script:drag-views":["bash","qa/drag-views/run.sh",str(binary),str(out/"drag-views")],

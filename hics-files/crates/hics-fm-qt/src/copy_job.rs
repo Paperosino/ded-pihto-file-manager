@@ -85,6 +85,9 @@ mod qobject {
     }
     unsafe extern "RustQt" {
         #[qsignal]
+        #[cxx_name = "entriesPublished"]
+        fn entries_published(self: Pin<&mut CopyJob>, directory: &QString, sources: &QString);
+        #[qsignal]
         #[cxx_name = "directoryChanged"]
         fn directory_changed(self: Pin<&mut CopyJob>, directory: &QString);
     }
@@ -622,6 +625,27 @@ impl qobject::CopyJob {
             finished.store(true, Ordering::Release);
             let changed =
                 report.changed || report.copied > 0 || (report.phase == 5 && report.total > 0);
+            // Only confirmed, top-level publications can become the next selection.
+            let published = Uri::parse(&target)
+                .ok()
+                .or_else(|| Uri::from_absolute_bytes(target.as_bytes()).ok())
+                .and_then(|parent| {
+                    let entries: Vec<_> = report
+                        .created_targets
+                        .iter()
+                        .filter_map(|(path, id)| {
+                            let uri = Uri::parse(path).ok()?;
+                            let bytes = uri.local_bytes();
+                            let split = bytes.iter().rposition(|b| *b == b'/')?;
+                            let dir = &bytes[..split.max(1)];
+                            if dir != parent.local_bytes() {
+                                return None;
+                            }
+                            Some(Source { uri, expected: Some(*id) })
+                        })
+                        .collect();
+                    if entries.is_empty() { None } else { copy_sources::encode(&entries).ok() }
+                });
             let undo_op = report.undo_op;
             let snapshot = report.encode(true);
             let summary = report.encode(false);
@@ -664,7 +688,10 @@ impl qobject::CopyJob {
                 job.as_mut().set_pause_requested(false);
                 job.as_mut().set_busy(false);
                 if changed {
-                    job.directory_changed(&QString::from(&target));
+                    job.as_mut().directory_changed(&QString::from(&target));
+                    if let Some(entries) = published {
+                        job.entries_published(&QString::from(&target), &QString::from(&entries));
+                    }
                 }
             });
         });

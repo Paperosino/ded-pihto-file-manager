@@ -147,6 +147,8 @@ pub enum Comparison {
 pub struct Bound {
     /// Comparison against the value.
     pub comparison: Comparison,
+    /// Interpret the value as an age relative to now, never an epoch timestamp.
+    pub relative: bool,
     /// The value, already scaled.
     pub value: u64,
 }
@@ -391,10 +393,14 @@ impl Parser<'_> {
         }
         // `min..max`
         if let Some((lower, upper)) = value.split_once("..") {
-            let low = kind.parse_bound(lower.trim(), span.clone())?;
-            let high = kind.parse_bound(upper.trim(), span.clone())?;
-            if low.value > high.value {
+            let mut low = kind.parse_bound(lower.trim(), span.clone())?;
+            let mut high = kind.parse_bound(upper.trim(), span.clone())?;
+            if low.relative != high.relative || low.value > high.value {
                 return Err(ParseError { code: ParseErrorCode::BadRange, span });
+            }
+            if low.comparison == Comparison::Equal && high.comparison == Comparison::Equal {
+                low.comparison = Comparison::GreaterOrEqual;
+                high.comparison = Comparison::LessOrEqual;
             }
             return Ok(vec![low, high]);
         }
@@ -440,7 +446,9 @@ impl RangeKind {
                 parse_time(rest).ok_or(ParseError { code: ParseErrorCode::BadDate, span })?
             },
         };
-        Ok(Bound { comparison, value })
+        let relative = matches!(self, Self::Time)
+            && rest.get(..4).is_some_and(|s| s.eq_ignore_ascii_case("last"));
+        Ok(Bound { comparison, value, relative })
     }
 }
 
@@ -502,27 +510,38 @@ fn parse_date_seconds(text: &str) -> Option<u64> {
         Some((date, time)) => (date, Some(time)),
         None => (text, None),
     };
+    let digits = |part: &str, width: usize| -> Option<i64> {
+        if part.len() != width || !part.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        part.parse().ok()
+    };
     let mut parts = date.split('-');
-    let year: i64 = parts.next()?.parse().ok()?;
-    let month: i64 = parts.next()?.parse().ok()?;
-    let day: i64 = parts.next()?.parse().ok()?;
-    if parts.next().is_some() || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+    let year = digits(parts.next()?, 4)?;
+    let month = digits(parts.next()?, 2)?;
+    let day = digits(parts.next()?, 2)?;
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let last = match month {
+        2 if leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        1..=12 => 31,
+        _ => return None,
+    };
+    if parts.next().is_some() || !(1..=last).contains(&day) {
         return None;
     }
-    let (hour, minute) = match time {
-        Some(time) => {
-            let mut parts = time.split(':');
-            let hour: i64 = parts.next()?.parse().ok()?;
-            let minute: i64 = parts.next()?.parse().ok()?;
-            if parts.next().is_some() || hour > 23 || minute > 59 {
-                return None;
-            }
-            (hour, minute)
-        },
-        None => (0, 0),
+    let (hour, minute) = if let Some(time) = time {
+        let (h, m) = time.split_once(':')?;
+        let hour = digits(h, 2)?;
+        let minute = digits(m, 2)?;
+        if hour > 23 || minute > 59 {
+            return None;
+        }
+        (hour, minute)
+    } else {
+        (0, 0)
     };
-    // Days from the civil epoch, by the usual month-length algorithm (no timezone here:
-    // the caller applies the local offset).
     let days = days_from_civil(year, month, day);
     let seconds = days * 86_400 + hour * 3600 + minute * 60;
     u64::try_from(seconds).ok()
@@ -651,6 +670,27 @@ mod tests {
     fn a_period_becomes_a_duration() {
         let query = plain("mtime:>last7d").unwrap_or_default();
         assert_eq!(query.mtime.first().map(|bound| bound.value), Some(7 * 86_400));
+    }
+
+    #[test]
+    fn calendar_diagnostics_mark_the_exact_utf8_value() {
+        for value in [
+            "2025-02-29",
+            "2024-04-31",
+            "2024-01-01T-1:00",
+            "9223372036854775807-01-01",
+            "2024-01-01T24:00",
+        ] {
+            let query = format!("📁 отчёт mtime:{value}");
+            let error = plain(&query).err();
+            assert_eq!(error.as_ref().map(|e| e.code), Some(ParseErrorCode::BadDate));
+            assert_eq!(error.and_then(|e| query.get(e.span)), Some(value));
+        }
+        assert!(plain("mtime:2024-02-29T23:59").is_ok(), "valid leap day");
+        assert_eq!(
+            plain("mtime:last2d..2026-01-01").err().map(|e| e.code),
+            Some(ParseErrorCode::BadRange)
+        );
     }
 
     #[test]

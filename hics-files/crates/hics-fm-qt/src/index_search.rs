@@ -15,6 +15,17 @@ mod qobject {
         #[qproperty(QString, snapshot)]
         type SearchModel = super::SearchModelRust;
         #[qinvokable]
+        #[cxx_name = "loadPortable"]
+        fn load_portable(self: Pin<&mut SearchModel>, uri: QString);
+        #[qsignal]
+        #[cxx_name = "portableReady"]
+        fn portable_ready(
+            self: Pin<&mut SearchModel>,
+            title: QString,
+            root: QString,
+            query: QString,
+        );
+        #[qinvokable]
         fn recent(self: Pin<&mut SearchModel>);
         #[qinvokable]
         #[cxx_name = "resolveRecent"]
@@ -58,6 +69,50 @@ impl Drop for SearchModelRust {
     }
 }
 impl qobject::SearchModel {
+    fn load_portable(mut self: Pin<&mut Self>, uri: QString) {
+        self.as_mut().cancel();
+        let Some(runtime) = crate::runtime_handle() else { return };
+        let token = CancellationToken::new();
+        self.as_mut().rust_mut().token = token.clone();
+        let qt = self.qt_thread();
+        let raw = uri.to_string();
+        self.set_busy(true);
+        runtime.clone().spawn(async move {
+            let permit = tokio::select! {
+                _=token.cancelled()=>return,
+                Ok(permit)=WORK.acquire()=>permit,
+            };
+            let result = runtime
+                .spawn_blocking(move || {
+                    use std::os::unix::ffi::OsStrExt;
+                    let _permit = permit;
+                    let uri = hics_fm_core::Uri::parse(&raw).ok()?;
+                    let bytes = crate::model::local_uri_bytes(&uri).ok()?;
+                    let path = std::path::Path::new(std::ffi::OsStr::from_bytes(bytes));
+                    let saved = hics_fm_search::saved::portable(path).ok()?;
+                    let root = saved.location().ok()?.to_string();
+                    Some((saved.name, root, saved.query))
+                })
+                .await
+                .ok()
+                .flatten();
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if token.is_cancelled() {
+                    return;
+                }
+                let (title, root, query) = result.unwrap_or_default();
+                model.as_mut().set_busy(false);
+                if !token.is_cancelled() {
+                    model.portable_ready(
+                        QString::from(&title),
+                        QString::from(&root),
+                        QString::from(&query),
+                    );
+                }
+            });
+        });
+    }
     fn recent(mut self: Pin<&mut Self>) {
         self.as_mut().cancel();
         let Some(runtime) = crate::runtime_handle() else { return };

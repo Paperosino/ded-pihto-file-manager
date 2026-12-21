@@ -296,6 +296,9 @@ pub(crate) mod qobject {
         fn canonical_location(self: &FolderModel, path: &QString) -> QString;
         /// Restore only visible entries whose captured physical identity still matches.
         #[qinvokable]
+        #[cxx_name = "selectPublished"]
+        fn select_published(self: Pin<&mut FolderModel>, snapshot: &QString) -> i32;
+        #[qinvokable]
         #[cxx_name = "restoreSelectionSources"]
         fn restore_selection_sources(self: Pin<&mut FolderModel>, sources_json: &QString) -> i32;
         #[qinvokable]
@@ -1075,12 +1078,7 @@ pub(crate) use support::{canonical_location_uri, local_uri_bytes, matching_visib
 
 pub(crate) use support::location_text;
 
-/// Convert a local `file://` URI to a filesystem path without losing raw bytes.
-fn local_path_of(uri: &Uri) -> Option<std::path::PathBuf> {
-    use std::os::unix::ffi::OsStringExt;
-    let bytes = local_uri_bytes(uri).ok()?;
-    Some(std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
-}
+use support::local_path_of;
 
 type CheckedTrashSource = (Uri, std::path::PathBuf, hics_fm_vfs::LocalIdentity);
 

@@ -50,8 +50,8 @@ FocusScope {
         columnsHistory = visits
         columnsHistoryIndex = visits.length - 1
     }
-    onActiveLocationChanged: { resetVim(); cancelPendingOpen(false); recordColumnsLocation() }
-    onActiveDirectoryModelChanged: { reloadColumnWidths(); filterCursorAnchor = null; cancelBand(); cancelPendingOpen(false) }
+    onActiveLocationChanged: { pendingPublication = null; resetVim(); cancelPendingOpen(false); recordColumnsLocation() }
+    onActiveDirectoryModelChanged: { pendingPublication = null; reloadColumnWidths(); filterCursorAnchor = null; cancelBand(); cancelPendingOpen(false) }
     function navigateHistory(delta) {
         cancelRepresentationCursor()
         cancelBand()
@@ -1359,6 +1359,55 @@ FocusScope {
         // leaves both the selection and the anchor empty.
         for (let row = 0; row < activeDirectoryModel.count; ++row)
             if (activeDirectoryModel.isRowSelected(row)) { currentIndex = row; return }
+    }
+    property var pendingPublication: null
+    function stagePublished(directory, sources) {
+        const owner = activeDirectoryModel
+        if (!owner || !visible || owner.canonicalLocation(directory) !== owner.canonicalLocation(activeLocation)) return
+        pendingPublication = {owner, sources}
+        Qt.callLater(applyPublication)
+    }
+    function applyPublication() {
+        const batch = pendingPublication
+        if (!batch || batch.owner !== activeDirectoryModel || !visible) return
+        const owner = batch.owner
+        if (owner.busy || owner.sorting || owner.refreshing || loader.status !== Loader.Ready) return
+        const row = owner.selectPublished(batch.sources)
+        if (row === -1) return
+        pendingPublication = null
+        if (row < 0) return
+        cancelRepresentationCursor()
+        if (readyTreeItem) {
+            owner.treeSelectSources(batch.sources)
+            const uri = owner.rowUri(row)
+            const index = readyTreeItem.indexOfUri(uri)
+            if (index < 0) return
+            readyTreeItem.currentUri = uri
+            readyTreeItem.currentIndex = index
+            readyTreeItem.positionViewAtIndex(index, ListView.Beginning)
+        } else {
+            currentIndex = row
+            if (columnsActive || galleryActive) loader.item.completeEntryEdit(owner, row)
+            else {
+                const viewport = loader.item
+                viewport.forceLayout()
+                viewport.positionViewAtIndex(row, ListView.Beginning)
+                // The selection footer can shrink the viewport during this layout.
+                Qt.callLater(() => {
+                    if (viewport && loader.item === viewport && owner === activeDirectoryModel
+                        && currentIndex === row && owner.isRowSelected(row)) {
+                        viewport.forceLayout()
+                        viewport.positionViewAtIndex(row, ListView.Contain)
+                    }
+                })
+            }
+        }
+    }
+    Connections {
+        target: root.pendingPublication ? root.pendingPublication.owner : null
+        function onRefreshingChanged() { Qt.callLater(root.applyPublication) }
+        function onSortingChanged() { Qt.callLater(root.applyPublication) }
+        function onBusyChanged() { Qt.callLater(root.applyPublication) }
     }
     function selectionSourcesJson() { return treeActive ? treeSelectedSourcesJson() : activeDirectoryModel.selectedSourcesJson() }
     function requestTrash() {

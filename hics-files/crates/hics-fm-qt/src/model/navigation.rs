@@ -246,6 +246,28 @@ impl qobject::FolderModel {
     pub fn canonical_location(&self, path: &QString) -> QString {
         navigation_uri(&path.to_string()).map(|uri| QString::from(uri.as_str())).unwrap_or_default()
     }
+    /// Return the first matching visual row, -1 while publishing, -2 for no match.
+    pub fn select_published(mut self: Pin<&mut Self>, snapshot: &QString) -> i32 {
+        let state = self.rust();
+        if state.busy
+            || state.refreshing
+            || state.sorting
+            || state.projecting
+            || state.refresh_pending
+        {
+            return -1;
+        }
+        let Some(parent) = state.uri.as_ref() else { return -2 };
+        let Ok(sources) = crate::copy_sources::decode(&snapshot.to_string()) else { return -2 };
+        let ids = matching_visible_source_ids(parent, &state.entries, &state.visible, &sources);
+        let Some(row) = ids.first().and_then(|id| state.row_by_id.get(id)).copied() else {
+            return -2;
+        };
+        let before = state.selection.ids().collect();
+        self.as_mut().replace_context_ids(&ids);
+        self.publish_selection(before);
+        row
+    }
     pub fn restore_selection_sources(mut self: Pin<&mut Self>, sources_json: &QString) -> i32 {
         if self.rust().busy
             || self.rust().refreshing

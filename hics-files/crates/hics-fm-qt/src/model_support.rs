@@ -73,6 +73,13 @@ pub(crate) fn location_text(uri: &Uri) -> &str {
         .unwrap_or(uri.as_str())
 }
 
+/// Convert a local `file://` URI to a filesystem path without losing raw bytes.
+pub(super) fn local_path_of(uri: &Uri) -> Option<std::path::PathBuf> {
+    use std::os::unix::ffi::OsStringExt;
+    let bytes = local_uri_bytes(uri).ok()?;
+    Some(std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

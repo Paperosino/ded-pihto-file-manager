@@ -82,6 +82,9 @@ mod qobject {
         #[cxx_name = "cutCompleted"]
         fn cut_completed(self: Pin<&mut PasteJob>);
         #[qsignal]
+        #[cxx_name = "entriesPublished"]
+        fn entries_published(self: Pin<&mut PasteJob>, directory: &QString, sources: &QString);
+        #[qsignal]
         #[cxx_name = "directoryChanged"]
         fn directory_changed(self: Pin<&mut PasteJob>, directory: &QString);
     }
@@ -403,6 +406,7 @@ impl qobject::PasteJob {
         let progress_qt = self.qt_thread();
         runtime.spawn(async move {
             let mut requested=0;
+            let mut published=Vec::new();
             let result = async {
                 let pinned = if frozen {Some(copy_sources::decode(&uris)?)} else {None};
                 let uris = if let Some(items) = &pinned {
@@ -513,6 +517,7 @@ impl qobject::PasteJob {
                             (status, detail, true)
                         },
                         Ok(crate::operations::MoveResult::Renamed) => {
+                            published.push(Source{uri:destination.clone(),expected:Some(expected)});
                             copied += 1;
                             changed.push(source.uri.clone());
                             ("ok", crate::model::message("paste_moved", &[]).to_string(), false)
@@ -548,6 +553,7 @@ impl qobject::PasteJob {
                 let phase = if context.check().is_err() {4} else if failed > 0 {5} else {3};
                 Ok((None, json!({"phase":phase,"skipped":skipped,"total":total,"processed":rows.len(),"copied":copied,"failed":failed,"warnings":warnings,"error":"","truncated":rows.len()>200,"rows":rows.into_iter().take(200).collect::<Vec<_>>()}).to_string(), changed, completed))
             }.await;
+            let published=if published.is_empty(){None}else{copy_sources::encode(&published).ok()};
             let _ = qt.queue(move |mut job| { crate::require_gui_thread();
                 if job.rust().serial != serial { return; }
                 job.as_mut().set_busy(false);
@@ -564,6 +570,9 @@ impl qobject::PasteJob {
                         job.as_mut().set_snapshot(QString::from(&snapshot));
                         if completed { job.as_mut().cut_completed(); }
                         job.as_mut().directory_changed(&QString::from(target.uri.as_str()));
+                        if let Some(entries)=published {
+                            job.as_mut().entries_published(&QString::from(target.uri.as_str()),&QString::from(&entries));
+                        }
                         for source in changed {
                             let bytes = source.local_bytes();
                             if let Some(split) = bytes.iter().rposition(|b|*b == b'/') {

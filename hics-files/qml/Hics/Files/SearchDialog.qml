@@ -40,6 +40,20 @@ Dialog {
         target: input
         plainText: true
     }
+    property string portableUri: ""
+    property string portableTitle: ""
+    property bool loadingDefinition: false
+    function showPortable(view, uri) {
+        owner = view
+        recentMode = false
+        everywhere = false
+        byContent = false
+        walk = false
+        loadingDefinition = true
+        portableUri = uri
+        input.clear()
+        open()
+    }
     function showRecent(view) {
         owner = view
         recentMode = true
@@ -62,7 +76,7 @@ Dialog {
     }
     function submit() {
         debounce.stop()
-        if (recentMode || !visible || !input.text.trim().length || input.inputMethodComposing) return
+        if (loadingDefinition || recentMode || !visible || !input.text.trim().length || input.inputMethodComposing) return
         const text = byContent && !input.text.trim().startsWith("content:") ? "content:" + input.text : input.text
         if (text.trim() === "content:") return
         search.run(everywhere ? owner.directoryModel.homeLocation() : folderUri, text, walk && !fullText)
@@ -86,10 +100,13 @@ Dialog {
         close()
         reveal(view, hit)
     }
-    onOpened: { input.forceActiveFocus(); input.selectAll(); if (recentMode) search.recent(); else restart() }
+    onOpened: { input.forceActiveFocus(); input.selectAll(); if (loadingDefinition) search.loadPortable(portableUri); else if (recentMode) search.recent(); else restart() }
     onAboutToHide: { usageVisible = false; debounce.stop(); search.cancel(); searchPaste.invalidateScope() }
     Component.onCompleted: search.idle()
     onClosed: {
+        loadingDefinition = false
+        portableUri = ""
+        portableTitle = ""
         searchPaste.invalidateScope()
         if (owner && owner.visible) owner.forceActiveFocus()
         search.idle()
@@ -97,6 +114,20 @@ Dialog {
     SearchModel { id: search; objectName: "indexedSearch" }
     Connections {
         target: search
+        function onPortableReady(title, root, query) {
+            if (!dialog.visible || !dialog.loadingDefinition) return
+            if (!root.length) {
+                const view = dialog.owner
+                dialog.close()
+                if (view) view.transferProblem(qsTr("Search is unavailable."))
+                return
+            }
+            dialog.folderUri = root
+            dialog.portableTitle = title
+            input.text = query
+            dialog.loadingDefinition = false
+            dialog.submit()
+        }
         function onRecentResolved(result) {
             if (!dialog.visible || !dialog.recentMode) return
             if (!result) {
@@ -126,7 +157,7 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             MaterialIcon { symbol: dialog.recentMode ? "history" : "search"; color: Theme.primary }
-            Label { text: dialog.recentMode ? qsTr("Recent files") : qsTr("Find files"); font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.onSurface; Layout.fillWidth: true }
+            Label { textFormat: Text.PlainText; Layout.minimumWidth: 0; elide: Text.ElideMiddle; text: dialog.portableTitle || (dialog.recentMode ? qsTr("Recent files") : qsTr("Find files")); font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.onSurface; Layout.fillWidth: true }
             ToolbarButton {
                 objectName: "inspectIndex"
                 visible: !dialog.recentMode
@@ -187,6 +218,7 @@ Dialog {
         }
         TextField {
             id: input
+            readOnly: dialog.loadingDefinition
             objectName: "searchQuery"
             maximumLength: 1048576
             ContextMenu.menu: TextPasteMenu { editor: input; policy: searchPaste }

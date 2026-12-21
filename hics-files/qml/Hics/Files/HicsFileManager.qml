@@ -650,6 +650,7 @@ ApplicationWindow {
         id: copyDialog
         onMoveDecision: proceed => pasteJob.resolveMove(proceed)
         returnFocusItem: window.activeFileView
+        onEntriesPublished: (directory, sources) => window.activeFileView.stagePublished(directory, sources)
         onDirectoryChanged: directory => {
             primaryFolder.refreshDirectory(directory)
             if (view.activeDirectoryModel !== primaryFolder) view.activeDirectoryModel.refreshDirectory(directory)
@@ -821,6 +822,7 @@ ApplicationWindow {
             if (!copyDialog.startPaste(sources, target, targetSnapshot, window.pasteMode === "link"))
                 trashErrorBanner.show(qsTr("Another copy operation is already running."))
         }
+        onEntriesPublished: (directory, sources) => window.activeFileView.stagePublished(directory, sources)
         onDirectoryChanged: directory => {
             primaryFolder.refreshDirectory(directory)
             if (view.activeDirectoryModel !== primaryFolder) view.activeDirectoryModel.refreshDirectory(directory)
@@ -1186,6 +1188,10 @@ ApplicationWindow {
                     else window.activateUri(folder, local, name, true)
                 })
             }
+            return
+        }
+        if (!ask && !folder.isDirectoryRow(row) && /\.hicsquery$/i.test(folder.rowName(row))) {
+            searchDialog.showPortable(sourceView, uri)
             return
         }
         if (!ask && !folder.isDirectoryRow(row) && /\.(zip|tar)$/i.test(folder.rowName(row))) {

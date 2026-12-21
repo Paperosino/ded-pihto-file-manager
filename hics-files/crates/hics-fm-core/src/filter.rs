@@ -373,11 +373,7 @@ fn bounds_match(query: &crate::Query, entry: &FilterEntry<'_>, now: i64) -> bool
             .and_then(|modified| u64::try_from(modified).ok().map(|instant| (instant, modified)))
         {
             Some((instant, modified)) => {
-                // `last7d` parses to a duration; a bound with `>` compares the age, a bound
-                // with `<` or `=` compares the absolute instant. The parser cannot tell them
-                // apart, so a duration is recognised as "smaller than ten years in seconds".
-                let is_duration = bound.value < 10 * 365 * 86_400;
-                if is_duration {
+                if bound.relative {
                     let age = u64::try_from(now.saturating_sub(modified)).unwrap_or(0);
                     compare(age, bound.comparison, bound.value)
                 } else {
@@ -432,20 +428,17 @@ fn matching_text(text: &str, case_sensitive: bool) -> Result<String, FilterError
 fn term_matches(query: &crate::Query, entry: &FilterEntry<'_>) -> bool {
     // Entry text and query terms are prepared once outside this predicate.
     let extension = entry.name.rsplit_once('.').map(|(_, ext)| ext).unwrap_or_default();
-    for term in &query.terms {
+    let matches = |term: &crate::TextTerm| {
         let needle = &term.text;
-        let matches = match term.field {
+        match term.field {
             Some(crate::Field::Ext) => extension == needle,
             Some(crate::Field::Type) => entry.kind.matches_name(needle),
             Some(crate::Field::Path) => entry.path.is_some_and(|path| path.contains(needle)),
             Some(crate::Field::In) => entry.path.is_some_and(|path| path.starts_with(needle)),
             _ => entry.name.contains(needle),
-        };
-        if !matches {
-            return false;
         }
-    }
-    !query.negated.iter().any(|term| entry.name.contains(&term.text))
+    };
+    query.terms.iter().all(matches) && !query.negated.iter().any(matches)
 }
 
 /// A display-only matcher. Ranges refer to the displayed UTF-8 string, never raw filesystem bytes.
@@ -1080,6 +1073,22 @@ mod range_tests {
         let list = [sized("small.bin", 1024, 0), sized("big.bin", 20 * 1024 * 1024, 0)];
         assert_eq!(run(&list, "size:>10M"), vec!["big.bin"]);
         assert_eq!(run(&list, "size:<10M"), vec!["small.bin"]);
+    }
+
+    #[test]
+    fn date_ranges_preserve_epoch_and_age_units() {
+        let mut old = sized("early", 1, 0);
+        old.modified = Some(86400);
+        let list = [old, sized("today", 2, 0), sized("week", 3, 7), sized("other", 4, 9)];
+        assert_eq!(run(&list, "mtime:1970-01-01..1970-01-03"), vec!["early"]);
+        assert_eq!(run(&list, "mtime:last0d..last7d"), vec!["today", "week"]);
+        assert_eq!(run(&list, "mtime:>last10y"), vec!["early"]);
+    }
+
+    #[test]
+    fn negative_extension_does_not_exclude_a_name_substring() {
+        let list = [sized("txt.bin", 1, 0), sized("plain.txt", 2, 0)];
+        assert_eq!(run(&list, "-ext:txt"), vec!["txt.bin"]);
     }
 
     #[test]
