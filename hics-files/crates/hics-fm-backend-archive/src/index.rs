@@ -57,8 +57,14 @@ fn locate(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<Directory> 
             ctx.check()?;
         }
         let record = &tail[pos..];
-        if !record.starts_with(b"PK\x05\x06") || 22 + usize::from(word(record, 20)?) != record.len()
-        {
+        if !record.starts_with(b"PK\x05\x06") {
+            continue;
+        }
+        if 22 + usize::from(word(record, 20)?) != record.len() {
+            // A central directory ending exactly here anchors a damaged EOCD.
+            // Ignore coincidental signatures within payloads or comments.
+            let expected = u64::from(dword(record, 16)?) + u64::from(dword(record, 12)?);
+            found |= expected == start + u64::try_from(pos)?;
             continue;
         }
         found = true;
