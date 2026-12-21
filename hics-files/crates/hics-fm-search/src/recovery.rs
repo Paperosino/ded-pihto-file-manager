@@ -61,6 +61,8 @@ pub(super) fn check(error: &io::Error) -> Result<()> {
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct State {
+    #[serde(default)]
+    selected: bool,
     root: Vec<u8>,
     mount: u64,
     status: String,
@@ -72,7 +74,12 @@ pub(super) fn save(base: &Path, full: bool, root: &Path, mount: u64, status: &st
     let file = tempfile::NamedTempFile::new_in(base)?;
     serde_json::to_writer(
         file.as_file(),
-        &State { root: root.as_os_str().as_bytes().to_vec(), mount, status: status.to_owned() },
+        &State {
+            selected: true,
+            root: root.as_os_str().as_bytes().to_vec(),
+            mount,
+            status: status.to_owned(),
+        },
     )?;
     file.as_file().sync_all()?;
     file.persist(state_file(base, full))?;
@@ -103,6 +110,9 @@ pub(super) fn retry(base: &Path, full: bool) -> Result<Option<(PathBuf, u64)>> {
         return Err("invalid recovery state".into());
     }
     let state: State = serde_json::from_reader(file.take(32768))?;
+    if !state.selected {
+        return Err("unconfirmed recovery root".into());
+    }
     Ok(Some((PathBuf::from(std::ffi::OsStr::from_bytes(&state.root)), state.mount)))
 }
 

@@ -23,6 +23,9 @@ fn global_ignore(respect: bool) -> Option<GlobalIgnore> {
 
 #[derive(Serialize, Deserialize)]
 struct Record {
+    // Pre-selection versions may contain an automatically chosen HOME.
+    #[serde(default)]
+    selected: bool,
     version: u64,
     root: Vec<u8>,
     mount: u64,
@@ -52,7 +55,8 @@ impl Record {
         }
     }
     fn valid(&self, params: &Self) -> bool {
-        self.version == VERSION
+        self.selected
+            && self.version == VERSION
             && (self.cursor.is_none() || self.clean_prefix)
             && self.root == params.root
             && self.mount == params.mount
@@ -267,6 +271,10 @@ pub(super) fn obtain(
     cancel: &impl Fn() -> bool,
 ) -> Result<Snapshot> {
     let guard = exclusive(base)?;
+    // A foreground request may have replaced the slot while we waited.
+    if background && previous_root(base, full)? != root {
+        return Err("background selection changed".into());
+    }
     let result = build(root, base, respect, full, background, cancel, &guard);
     match result {
         Err(e) if recovery::is_io_fault(&e) => {
@@ -298,6 +306,7 @@ fn build(
     let dir = base.join(if full { "text-v3" } else { "catalog-v3" });
     let mount = try_mount_id(root)?.ok_or("missing root")?;
     let params = Record {
+        selected: true,
         version: VERSION,
         root: root.as_os_str().as_bytes().to_vec(),
         mount,
@@ -724,6 +733,9 @@ pub(super) fn previous_root(base: &Path, full: bool) -> Result<PathBuf> {
         state
     } else {
         let record = root_record(base, full)?;
+        if !record.selected {
+            return Err("root needs explicit selection".into());
+        }
         (PathBuf::from(std::ffi::OsString::from_vec(record.root)), record.mount)
     };
     if !root.is_absolute()
@@ -773,5 +785,28 @@ fn inherited_descriptor_does_not_extend_completed_index_transaction() -> Result<
         "closing an old descriptor must not unlock a new transaction"
     );
     drop(next);
+    Ok(())
+}
+
+#[test]
+fn explicit_scope_survives_disconnect_without_widening() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let cache = tmp.path().join("cache");
+    let a = tmp.path().join("one");
+    let b = tmp.path().join("two");
+    for path in [&cache, &a, &b] {
+        fs::create_dir(path)?;
+    }
+    let scan = |root: &Path, bg| obtain(root, &cache, true, false, bg, &|| false);
+    assert!(scan(tmp.path(), true).is_err(), "startup must not implicitly scan HOME");
+    drop(scan(&a, false)?);
+    fs::rename(&a, tmp.path().join("offline"))?;
+    assert!(scan(tmp.path(), true).is_err(), "missing root widened the scope");
+    fs::rename(tmp.path().join("offline"), &a)?;
+    drop(scan(&a, true)?);
+    drop(scan(&b, false)?);
+    assert!(scan(&a, true).is_err(), "late background task replaced selection");
+    assert_eq!(previous_root(&cache, false)?, b, "the selected root must survive");
+    assert!(previous_root(&cache, true).is_err(), "name search authorized content scan");
     Ok(())
 }

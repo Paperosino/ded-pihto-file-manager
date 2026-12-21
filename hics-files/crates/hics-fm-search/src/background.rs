@@ -42,8 +42,8 @@ fn wait_for(cancel: &impl Fn() -> bool, interval: Duration) {
     }
 }
 
-/// Maintain the last local catalog of each kind while idle. The first names-only
-/// scan defaults to HOME. Never start a text catalog without an explicit request.
+/// Maintain the last local catalog of each kind while idle. Both catalogs require a root
+/// explicitly selected by a foreground search, including after a purge.
 pub fn maintain(
     paths: &SearchPaths,
     cancel: impl Fn() -> bool,
@@ -51,11 +51,6 @@ pub fn maintain(
 ) -> Result<()> {
     lower_priority();
     let cache = private_cache(paths)?;
-    let home = PathBuf::from(env::var_os("HOME").ok_or("missing home")?);
-    if !home.is_absolute() {
-        return Err("missing home".into());
-    }
-    let home = home.canonicalize()?;
     let mut disabled = false;
     while !cancel() {
         let Ok((enabled, respect)) = settings(paths) else {
@@ -95,7 +90,6 @@ pub fn maintain(
             }
             let root = match durable::previous_root(&cache, full) {
                 Ok(p) => p,
-                Err(_) if !full && allowed_root(&home) => home.clone(),
                 Err(_) => continue,
             };
             if exclusions().iter().any(|p| root.starts_with(p))

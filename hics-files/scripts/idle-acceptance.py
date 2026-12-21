@@ -1,4 +1,4 @@
-"""Check UPower pause, automatic re-enable and deletion using an isolated bus."""
+"""Check UPower pause, explicit selection and deletion using an isolated bus."""
 from fixture_checks import fixture_check
 import os
 from pathlib import Path
@@ -18,9 +18,7 @@ class Power(dbus.service.Object):
     def Get(self, interface, key):
         fixture_check((interface, key), '==', ('org.freedesktop.UPower', 'OnBattery'))
         self.samples += 1
-        if self.samples == 1:
-            return dbus.Boolean(True)
-        return dbus.Boolean(False)
+        return dbus.Boolean(self.battery)
 
 
 def check(root, env):
@@ -35,6 +33,13 @@ def check(root, env):
     meta = root / 'cache/hics-fm/index/catalog-v3/meta.json'
     app = Path(env['CARGO_TARGET_DIR']) / 'debug/examples/idle_acceptance'
     try:
+        def select_home():
+            subprocess.run([app, 'select'], env=env, check=True, timeout=15)
+            fixture_check(meta.is_file(), invariant="explicit selection builds catalog")
+
+        select_home()
+        (root / "home/new-on-battery").touch()
+        initial_meta = meta.stat().st_ino
         with subprocess.Popen([app], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
             import select
 
@@ -43,8 +48,11 @@ def check(root, env):
                 fixture_check(proc.stdout.readline().strip(), '==', b'committed')
 
             try:
+                fixture_check(not select.select([proc.stdout], [], [], 6)[0], invariant="paused on battery")
+                fixture_check(power.samples >= 2 and meta.stat().st_ino == initial_meta)
+                power.battery = False
                 committed()
-                fixture_check(power.samples >= 2 and meta.exists())
+                fixture_check(meta.stat().st_ino != initial_meta, invariant="refresh after AC")
                 # A background pass processes at most 200 files/s. A 1100-file
                 # refresh therefore spans the 5 s checkpoint deadline.
                 import json, time
@@ -75,12 +83,15 @@ def check(root, env):
                 committed()
                 fixture_check(not meta.exists())
                 config.write_text('version=1\n[search.index]\nenabled=true\n')
+                fixture_check(not select.select([proc.stdout], [], [], 3)[0], invariant="no automatic HOME after purge")
+                fixture_check(not meta.exists())
+                select_home()
                 committed()
                 fixture_check(meta.exists())
                 proc.stdin.write(b'stop\n')
                 proc.stdin.flush()
                 fixture_check(proc.wait(timeout=3), '==', 0)
-                print('PASS: UPower pause, startup scan, disable, purge, resume and shutdown')
+                print('PASS: UPower pause, explicit selection, disable, purge, resume and shutdown')
             finally:
                 if proc.poll() is None:
                     proc.kill()
