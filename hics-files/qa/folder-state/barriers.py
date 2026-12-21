@@ -39,3 +39,26 @@ for _ in range(2):
     require([row["op"] for row in report["pending"]] == wanted, "wrong pending operations")
     require(report["torn_tail_offset"] is None and journal.read_bytes() == raw, "replay changed history")
 print(f"PASS barrier {point} published={done} pending={pending}")
+
+if point == "65":
+    # Last operation in a completed 64-file window. Model loss of the
+    # unconfirmed Step/Commit, including a torn JSON record. Keep the
+    # original journal intact and only inspect private prefix copies.
+    lines = raw.splitlines(keepends=True)
+    require(len(lines) == 192, "expected 64 complete triples")
+    replay = journal.with_name("prefix.jsonl")
+    for length in (190, 191, 192):
+        for fraction in (range(4) if length < 192 else [0]):
+            prefix = b"".join(lines[:length])
+            cut = lines[length][:len(lines[length])*fraction//4] if fraction else b""
+            replay.write_bytes(prefix + cut)
+            results = [json.loads(subprocess.check_output(
+                [cli, "journal", replay, "--json"], timeout=10)) for _ in range(2)]
+            require(results[0] == results[1] and replay.read_bytes() == prefix + cut,
+                    "inspection must not rewrite recovery evidence")
+            require(results[0]["torn_tail_offset"] == (len(prefix) if cut else None),
+                    "wrong torn tail offset")
+            expected_ids = [events[-1]["op"]] if length < 192 else []
+            require([row["op"] for row in results[0]["pending"]] == expected_ids,
+                    "incomplete terminal record incorrectly confirmed")
+    print("PASS 9 replay boundaries including torn Step and Commit")
