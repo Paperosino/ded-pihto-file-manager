@@ -1519,9 +1519,22 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1127,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/FILE_MANAGER.md",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-qt/cpp/portal_client.cpp",
+        "crates/hics-fm-qt/file_manager_codegen.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-124.json",
+        "scripts/gui-smoke.py",
+        "scripts/test-virtual-rows.py",
+        "script:virtual-rows",
+        "gui:FILE_MANAGER"
+      ]
     },
     {
       "id": "REQ-API-125",
@@ -1654,9 +1667,22 @@
       "source": "docs/spec/04-architecture.md",
       "line": 366,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/FILE_MANAGER.md",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-qt/cpp/portal_client.cpp",
+        "crates/hics-fm-qt/file_manager_codegen.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARC-020.json",
+        "scripts/gui-smoke.py",
+        "scripts/test-virtual-rows.py",
+        "script:virtual-rows",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-ARC-021",
@@ -6880,9 +6906,22 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 92,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/FILE_MANAGER.md",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-qt/cpp/portal_client.cpp",
+        "crates/hics-fm-qt/file_manager_codegen.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-025.json",
+        "scripts/gui-smoke.py",
+        "scripts/test-virtual-rows.py",
+        "script:virtual-rows",
+        "gui:FILE_MANAGER"
+      ]
     },
     {
       "id": "REQ-INT-040",
@@ -7231,18 +7270,44 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 145,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/FILE_MANAGER.md",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-qt/cpp/portal_client.cpp",
+        "crates/hics-fm-qt/file_manager_codegen.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-120.json",
+        "scripts/gui-smoke.py",
+        "scripts/test-virtual-rows.py",
+        "script:virtual-rows",
+        "gui:FILE_MANAGER"
+      ]
     },
     {
       "id": "REQ-INT-121",
       "source": "docs/spec/18-system-integration.md",
       "line": 146,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/FILE_MANAGER.md",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "crates/hics-fm-qt/cpp/portal_client.cpp",
+        "crates/hics-fm-qt/file_manager_codegen.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-121.json",
+        "scripts/gui-smoke.py",
+        "scripts/test-virtual-rows.py",
+        "script:virtual-rows",
+        "gui:FILE_MANAGER"
+      ]
     },
     {
       "id": "REQ-INT-122",
@@ -16598,9 +16663,24 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 993,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/INDEX_PRIVACY.md",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-core/src/name_text.rs",
+        "crates/hics-fm-cli/src/main.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-044.json",
+        "scripts/gui-smoke.py",
+        "scripts/batch-rename-smoke.py",
+        "gui:SEARCH",
+        "rust:hics-fm-search:acceptance::usage_and_purge_owned_staging"
+      ]
     },
     {
       "id": "REQ-SEARCH-045",
@@ -18040,9 +18120,25 @@
       "source": "docs/spec/20-security.md",
       "line": 200,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/INDEX_PRIVACY.md",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-core/src/name_text.rs",
+        "crates/hics-fm-cli/src/main.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-142.json",
+        "scripts/gui-smoke.py",
+        "scripts/batch-rename-smoke.py",
+        "gui:SEARCH",
+        "rust:hics-fm-search:acceptance::private_catalogs_on_create_and_reopen",
+        "rust:hics-fm-qt:view_store::tests::history_directory_is_private"
+      ]
     },
     {
       "id": "REQ-SEC-143",
@@ -18051,10 +18147,22 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "hics-fm-search/src/lib.rs honors .hics-noindex and search.index.enabled in version 1 settings."
+        "docs/implementation/INDEX_PRIVACY.md",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-core/src/name_text.rs",
+        "crates/hics-fm-cli/src/main.rs"
       ],
       "verification_evidence": [
-        "scripts/test-headless-cli.py. A private subtree did not add its matching row. Global opt-out removed indexes and reported fallback. See docs/implementation/HEADLESS_SEARCH.md."
+        "docs/implementation/audits/criteria/REQ-SEC-143.json",
+        "scripts/gui-smoke.py",
+        "scripts/batch-rename-smoke.py",
+        "gui:SEARCH",
+        "rust:hics-fm-search:profile::tests::host_paths_isolate_search_writes",
+        "rust:hics-fm-search:acceptance::marker_restricts_existing_index_and_nested_search_even_when_dangling"
       ]
     },
     {
@@ -18064,10 +18172,21 @@
       "level": "SHOULD",
       "status": "met",
       "implementation_evidence": [
-        "hics-fm-search/src/durable.rs purges owned name and content slots under exclusive lock, preserving unrelated files."
+        "docs/implementation/INDEX_PRIVACY.md",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-core/src/name_text.rs",
+        "crates/hics-fm-cli/src/main.rs"
       ],
       "verification_evidence": [
-        "scripts/test-headless-cli.py. Built both indexes, disabled indexing and verified the private index directory had zero entries. See docs/implementation/HEADLESS_SEARCH.md."
+        "docs/implementation/audits/criteria/REQ-SEC-144.json",
+        "scripts/gui-smoke.py",
+        "scripts/batch-rename-smoke.py",
+        "gui:SEARCH",
+        "rust:hics-fm-search:acceptance::usage_and_purge_owned_staging"
       ]
     },
     {
@@ -27426,9 +27545,23 @@
       "source": "docs/spec/06-vfs.md",
       "line": 2044,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/INDEX_PRIVACY.md",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-core/src/name_text.rs",
+        "crates/hics-fm-cli/src/main.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-089.json",
+        "scripts/gui-smoke.py",
+        "scripts/batch-rename-smoke.py",
+        "rust:hics-fm-core:name_text::log_bytes_remain_one_line"
+      ]
     },
     {
       "id": "REQ-VFS-090",

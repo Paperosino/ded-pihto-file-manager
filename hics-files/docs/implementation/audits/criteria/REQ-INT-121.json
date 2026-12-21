@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-INT-121",
+  "spec": "| REQ-INT-121 | Без токена окно MUST NOT пытаться «украсть» фокус; вместо этого — уведомление или подсветка в панели задач. | MUST |",
+  "build": "a2558cf662beebc8193ba6a7adae334c5b9bb090",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Послать ShowItems с пустым startup_id",
+      "expected": "Без запроса активации, вызов QWindow::alert",
+      "observed": "Между двумя положительными контролями нет дополнительной активации. Показ внимания зависит от композитора",
+      "verdict": "PASS",
+      "probes": [
+        "script:virtual-rows",
+        "gui:FILE_MANAGER"
+      ],
+      "route": "Окно → Qt → Послать ShowItems с пустым startup_id",
+      "check": "script:virtual-rows + gui:FILE_MANAGER"
+    }
+  ]
+}

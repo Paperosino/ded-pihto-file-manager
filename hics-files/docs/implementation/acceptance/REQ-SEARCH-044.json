@@ -1,0 +1,123 @@
+{
+  "id": "REQ-SEARCH-044",
+  "schema": 2,
+  "sources": "dc13e8017c4d252a4c1fd24b4b05fc7407d0155b03b7e08d3273602f932e27c8",
+  "requirement": "5e9336ce2a50219055fb55ff4f395360edb02e4b7afa72a41f7a09387876a7f2",
+  "matrix": "7f732e5f55f1c4fca284dc08b730cda9e4cb5415724a9d58228dfb6e5cf55a33",
+  "spec": "cfcfae8223df16de3feadf5c795f8bd28a5d5c88cb5ff5bb82c9b1fa71cea3b0",
+  "status": "PASS",
+  "mode": "development",
+  "base": "4fb07e9b285af07a90a24a5cad345b552a28cd13",
+  "binary": "3ca6c878205063452b43d46ae55bf4a3a91af42168886c6afb7cdae557b0f24d",
+  "cli": "9a4a6a4cab8de0c7e28ecd22b3d898a8f66db6092dc0c87e303e91c8271f29fe",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "10c2864858c306bc7ef27f8891957f141929d4bf5dca2e7f725e68b55e5c6ae4"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "33a527caede8081b7f43cb454230043db6bc64cbaffdccb8889b4a11b5afe202",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cda67c6ceb620523adf31ff0d497219c588177dd440daf7340dccb96f721aedf",
+      "cacheKey": "64817e7bea0bf6cb36c905ed49d57edef9f69d8e4d035630718662ca3c950314",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f7e70d245d4a5c3098e1839b9c49143dd42003a42504cc9c16245475ff09dfed",
+      "cacheKey": "3e00118dba275907cb0d8afdf20553650dbd02961cf82a274b4831c1075eb019",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1e39a9a0a3b8192e7f90ccf87d6e49d0cd38c866bac1f78edc71a169681ae3ed",
+      "cacheKey": "22ef0a2ec3f3b0ba8b806890e2eb21b25148b2df45087060e0944b5f41237990",
+      "reused": false
+    },
+    "rust:hics-fm-search:acceptance::usage_and_purge_owned_staging": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "40c8ec4ce6be800c24f88eab5f2f25dd4692535fc601214f0650ed03be735384",
+      "cacheKey": "7984ff0d2e3c44d94e08dd1528d939b4bf3dd53049fd601b15bd39df07ed4dec",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74f55c29d9ed791205c388ac383387c5abb7320515ada02f1243e18d0e614454",
+      "cacheKey": "c97a07cae58a8113abed9c63e6b79e7826d05b57e1f404e562bf31b6ff935742",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "1c65c647f6df2244594aa9684e0f3d358d14626bba5e400e2805303f4d015a76",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "717288896b65c3f68be414a4427d9fa364782c6864e992991ac1288a1e72819e",
+      "cacheKey": "65ef1b1ff51967250635134c62ccf7e0409287ca5669a1f1ea4b5cd933c51a3b",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d1a6ba70f6f0e59106057684ea4491480d9f289a2f87e5281b19176803952c65",
+      "cacheKey": "a3f64f635092f46ad370b1bb58d66f1f83ecd11ff1c2531677620d6dffc98132",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "59e4c56c14c8d55c9e651845b1ae57bf193f7acba7c5a3ebe4d168ad7ba21ee2",
+      "cacheKey": "1453755e70183f86fe81ecd3b67ccbdcb4207e179c2f4a46beb5513aa1fc488a",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "35103cb52e1b821a893b0caeebb8d4224127ba92201cd7a9fb8d3a888377c5ae"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1208836e0f4bc2e8d37fa03b974227046aed98c121a6e32dbb2f3740b0b1fe1e"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4cce2e448a241863bbb6500e20e42e134e98ad0b7515a439da0129aad42a752"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1d9e53e6c60b5fa48b3bc908635e0f3bccbb518bbb30886e6549cffddb4d78fc"
+    }
+  },
+  "frames": {
+    "SEARCH": {
+      "path": "SEARCH/frames/3267588-47.png",
+      "png": "1e0ae5e76fb5c673e0f585d5383ff085a00b00f13f1c34d5ace57102ec19dbef",
+      "observation": "Локальный результат не перекрыт предупреждением о внешнем поиске. На дополнительном кадре warm.usage.png путь и 31,42 кБ читаются, пояснение перенесено в пределах карточки."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3267736-6.png",
+      "png": "d84240b645e0254eb1203746e9a842a4546668309ef2fd3111cd50175003d99e",
+      "observation": "После первого кадра отображаются три карточки сетки, рамка средней не пересекается с соседними значками."
+    }
+  }
+}

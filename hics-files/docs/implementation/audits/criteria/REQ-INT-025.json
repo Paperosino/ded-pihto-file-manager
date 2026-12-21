@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-INT-025",
+  "spec": "| REQ-INT-025 | Все методы MUST иметь `startup_id`-параметр и MUST использовать его для активации (Wayland). | MUST |",
+  "build": "a2558cf662beebc8193ba6a7adae334c5b9bb090",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Методы ShowFolders, ShowItems и ShowItemProperties получают startup_id",
+      "expected": "Передача токена для каждого метода",
+      "observed": "Интроспекция сигнатур и три отдельных вызова xdg_activation_v1.activate",
+      "verdict": "PASS",
+      "probes": [
+        "script:virtual-rows",
+        "gui:FILE_MANAGER"
+      ],
+      "route": "Окно → Qt → Методы ShowFolders, ShowItems и ShowItemProperties получают startup_id",
+      "check": "script:virtual-rows + gui:FILE_MANAGER"
+    }
+  ]
+}

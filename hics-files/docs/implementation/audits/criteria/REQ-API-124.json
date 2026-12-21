@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-API-124",
+  "spec": "| REQ-API-124 | `org.hics.Files.Manager1` и `org.freedesktop.FileManager1` (ShowItems/ShowFolders/ShowItemProperties) | MUST | F-04 | `dbus-send` ShowItems на 2 файла |",
+  "build": "a2558cf662beebc8193ba6a7adae334c5b9bb090",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Контракт трёх Show-методов из раздела 01 на обоих интерфейсах",
+      "expected": "Маршрутизация по шине с выделением двух файлов",
+      "observed": "Интроспекция обеих сигнатур и живой вызов Manager1.ShowItems. Управление окнами из раздела 24 отдельно",
+      "verdict": "PASS",
+      "probes": [
+        "script:virtual-rows",
+        "gui:FILE_MANAGER"
+      ],
+      "route": "Окно → Qt → Контракт трёх Show-методов из раздела 01 на обоих интерфейсах",
+      "check": "script:virtual-rows + gui:FILE_MANAGER"
+    }
+  ]
+}

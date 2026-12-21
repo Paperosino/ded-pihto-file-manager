@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-144",
+  "spec": "| REQ-SEC-144 | Удаление индекса MUST полностью удалять данные (без «остатков» в WAL/сегментах). | SHOULD |",
+  "build": "a2558cf662beebc8193ba6a7adae334c5b9bb090",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Удалить индекс после перезапуска",
+      "expected": "Удалить оба слота и помеченные остатки сборки",
+      "observed": "Проверены WAL, временный сегмент, каталог без маркера и удаление из GUI",
+      "verdict": "PASS",
+      "probes": [
+        "gui:SEARCH",
+        "rust:hics-fm-search:acceptance::usage_and_purge_owned_staging"
+      ],
+      "route": "Локальные данные → Удалить индекс после перезапуска",
+      "check": "gui:SEARCH + rust:hics-fm-search:acceptance::usage_and_purge_owned_staging"
+    }
+  ]
+}

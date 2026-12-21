@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-089",
+  "spec": "| REQ-VFS-089 | Имена MUST логироваться с экранированием `\\n`, `\\r`, `\\t`, `\\0` и невалидного UTF-8. | MUST | unit-тест форматтера лога |",
+  "build": "a2558cf662beebc8193ba6a7adae334c5b9bb090",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Формат имени в диагностике",
+      "expected": "Однострочное обратимое экранирование",
+      "observed": "Проверены перенос, CR, табуляция, NUL, обратная косая черта, FF и читаемый Unicode",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-core:name_text::log_bytes_remain_one_line"
+      ],
+      "route": "Локальные данные → Формат имени в диагностике",
+      "check": "rust:hics-fm-core:name_text::log_bytes_remain_one_line"
+    }
+  ]
+}

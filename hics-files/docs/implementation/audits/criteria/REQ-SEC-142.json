@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-142",
+  "spec": "| REQ-SEC-142 | Индекс и история MUST храниться с правами 0700 в каталоге, недоступном другим пользователям. | MUST |",
+  "build": "a2558cf662beebc8193ba6a7adae334c5b9bb090",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Приватные каталоги индекса и истории представлений",
+      "expected": "Режим 0700, защита от подмены ссылкой",
+      "observed": "Создание и повторное открытие, исправление режима, отклонение ссылки. Внешний XBEL имеет собственный режим 0600",
+      "verdict": "PASS",
+      "probes": [
+        "gui:SEARCH",
+        "rust:hics-fm-search:acceptance::private_catalogs_on_create_and_reopen",
+        "rust:hics-fm-qt:view_store::tests::history_directory_is_private"
+      ],
+      "route": "Локальные данные → Приватные каталоги индекса и истории представлений",
+      "check": "gui:SEARCH + rust:hics-fm-search:acceptance::private_catalogs_on_create_and_reopen + rust:hics-fm-qt:view_store::tests::history_directory_is_private"
+    }
+  ]
+}

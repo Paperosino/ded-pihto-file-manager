@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-143",
+  "spec": "| REQ-SEC-143 | «Не индексировать» MUST быть доступно per-каталог и глобально, и MUST работать. | MUST |",
+  "build": "a2558cf662beebc8193ba6a7adae334c5b9bb090",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Глобальное отключение и исключение поддерева",
+      "expected": "Индекс отключается для профиля или папки",
+      "observed": "Проверены настройки двух профилей, вложенная папка и маркер после заполнения кэша",
+      "verdict": "PASS",
+      "probes": [
+        "gui:SEARCH",
+        "rust:hics-fm-search:profile::tests::host_paths_isolate_search_writes",
+        "rust:hics-fm-search:acceptance::marker_restricts_existing_index_and_nested_search_even_when_dangling"
+      ],
+      "route": "Локальные данные → Глобальное отключение и исключение поддерева",
+      "check": "gui:SEARCH + rust:hics-fm-search:profile::tests::host_paths_isolate_search_writes + rust:hics-fm-search:acceptance::marker_restricts_existing_index_and_nested_search_even_when_dangling"
+    }
+  ]
+}

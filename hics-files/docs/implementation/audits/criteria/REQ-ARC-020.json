@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-ARC-020",
+  "spec": "| REQ-ARC-020 | Первое окно MUST быть показано до завершения первого листинга. | MUST |",
+  "build": "a2558cf662beebc8193ba6a7adae334c5b9bb090",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Первый кадр окна на 2305 записях",
+      "expected": "Показ до завершения листинга",
+      "observed": "Сигнал frameSwapped опережает три пакета строк и обращения statx к записям",
+      "verdict": "PASS",
+      "probes": [
+        "script:virtual-rows",
+        "gui:VIEWS"
+      ],
+      "route": "Окно → Qt → Первый кадр окна на 2305 записях",
+      "check": "script:virtual-rows + gui:VIEWS"
+    }
+  ]
+}

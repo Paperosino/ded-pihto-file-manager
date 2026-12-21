@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-INT-120",
+  "spec": "| REQ-INT-120 | Активация окна MUST использовать `xdg-activation-v1` с токеном, полученным из D-Bus/CLI. | MUST |",
+  "build": "a2558cf662beebc8193ba6a7adae334c5b9bb090",
+  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "criteria": [
+    {
+      "condition": "Передать токен с шины и через второй процесс",
+      "expected": "Протокол композитора получает исходные значения",
+      "observed": "Проверены последовательность D-Bus и пересылка CLI --select в окно на labwc",
+      "verdict": "PASS",
+      "probes": [
+        "script:virtual-rows",
+        "gui:FILE_MANAGER"
+      ],
+      "route": "Окно → Qt → Передать токен с шины и через второй процесс",
+      "check": "script:virtual-rows + gui:FILE_MANAGER"
+    }
+  ]
+}
