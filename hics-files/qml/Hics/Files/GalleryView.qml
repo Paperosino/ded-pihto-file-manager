@@ -525,6 +525,7 @@ FocusScope {
                 readonly property bool inViewport: x + width > ribbon.contentX && x < ribbon.contentX + ribbon.width
                 // Warm only the disk cache. Offscreen delegates own no Image.
                 Loader {
+                    asynchronous: true
                     active: !card.inViewport && !ribbon.moving && !gallery.publishing && !preview.busy
                         && !gallery.directoryModel.isDirectoryRow(card.index)
                         && card.x + card.width > ribbon.contentX - ribbon.width * 2
