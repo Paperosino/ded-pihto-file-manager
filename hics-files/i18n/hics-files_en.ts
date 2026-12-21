@@ -2513,6 +2513,13 @@
             <translation>Cancel calculation</translation>
         </message>
         <message>
+            <source>%1
+Partial result. Unavailable folders: %2</source>
+            <extracomment>%1 is the subtotal with units, %2 counts skipped folders.</extracomment>
+            <translation>%1
+Partial result. Unavailable folders: %2</translation>
+        </message>
+        <message>
             <source>Space used (unique files): %1</source>
             <extracomment>%1 is the exact total including the localized byte unit.</extracomment>
             <translation>Space used (unique files): %1</translation>

@@ -314,6 +314,8 @@ def audit_script(stage,text):
         require(match and int(match.group(1))>=2,"block-on summary incomplete")
         require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"block-on reported failure")
         require(re.search(r"^PASS REQ-ENG-061\b",text,re.M),"block-on missing REQ-ENG-061 PASS")
+    elif stage=="script:cache-walk":
+        exact_lines(text,["PASS immediate preview and refresh","PASS bind boundary and removal","PASS denied subtree","PASS watch and provider","PASS bounded previews","PASS kernel overflow"])
     elif stage=="script:volume-table":
         exact_lines(text,["PASS native 10000 and atomic fallback","PASS burst 100",
                           "PASS bind remount","PASS dangling and cyclic links","PASS cached background walk"])
@@ -483,6 +485,9 @@ def reviewed_frames(folder,cases):
         if case == "HOVER_ACTIONS":
             files=[min(files,key=lambda p:p.stat().st_mtime_ns)]
         png=owner_frame(scene) if case=="OWNER" else max(files,key=lambda p:p.stat().st_mtime_ns).with_suffix(".png")
+        if case=="PARTIAL_USAGE":
+            png=scene/"final.png.usage.png"
+            require(png.is_file(), "missing partial usage capture")
         frames[case]={"path":str(png.relative_to(folder)),"png":sha(png),"observation":""}
         if case=="OWNER":
             frames[case]["visible"]=WARNINGS
@@ -525,6 +530,7 @@ def commands(out,binary,cases,selected,base):
         "script:thumbnail-fail":PY+["qa/thumbnail-fail/acceptance.py"],
         "script:thumbnail-concurrency":PY+["qa/thumbnail-concurrency/acceptance.py"],
         "script:thumbnail-budget":PY+["qa/thumbnail-budget/acceptance.py"],
+        "script:cache-walk":["bash","scripts/test-cache-walk.sh"],
         "script:volume-table":["bash","scripts/test-volume-table.sh"],
         "script:thumb-cache":["cargo","run","--locked","--offline","-p","hics-fm-core","--example","hics-fm-bench","--","thumbs","--from-cache"],
         "script:media-preview":PY+["scripts/test-media-preview.py",binary],

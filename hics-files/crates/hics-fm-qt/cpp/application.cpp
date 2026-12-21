@@ -8214,6 +8214,12 @@ void SmokeProbe::check() {
         if (m_propertiesStage == 7) {
             const auto usage = metadata->property("usage").toString();
             auto* value = root->findChild<QQuickItem*>("folderUsage");
+            const bool partialUsage = qEnvironmentVariableIntValue("HICS_FM_SMOKE_PARTIAL_USAGE") == 1;
+            if (metadata->property("skipped").toULongLong() != (partialUsage ? 1u : 0u)
+                || (partialUsage && (!value || !value->property("text").toString().endsWith(": 1")))) {
+                qWarning() << "incorrect skipped folder total";
+                finishSmoke(45); return;
+            }
             if (usage != qEnvironmentVariable("HICS_FM_EXPECT_USAGE") || !value || !value->isVisible()
                 || !value->property("text").toString().contains(QLocale().toString(usage.toULongLong()))) {
                 qWarning() << "bad unique size" << usage << qEnvironmentVariable("HICS_FM_EXPECT_USAGE");

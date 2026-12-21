@@ -506,6 +506,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
             group = str(stat.st_gid)
         environment["HICS_FM_EXPECT_OWNER"] = f"{owner}:{group}"
         environment["HICS_FM_EXPECT_MODIFIED"] = str(stat.st_mtime_ns)
+        if environment.get("HICS_FM_SMOKE_PARTIAL_USAGE") == "1":
+            (home / folder_name / "unavailable").mkdir(mode=0)
         usage = sum(item.lstat().st_blocks * 512 for item in (home / folder_name).iterdir())
         fixture_check(payload.stat().st_blocks, '>', 0)
         environment["HICS_FM_EXPECT_USAGE"] = str(usage)

@@ -105,6 +105,7 @@ fn directory_key(uri: &Uri) -> Result<&[u8], hics_fm_core::UriError> {
 }
 impl qobject::FolderModel {
     pub fn refresh(mut self: Pin<&mut Self>) {
+        hics_fm_vfs::view_cache::invalidate();
         if !self.rust().watching && !self.rust().watch_error.to_string().is_empty() {
             if let Some(uri) = self.rust().uri.clone() {
                 self.as_mut().start_watching(uri);
@@ -189,10 +190,12 @@ impl qobject::FolderModel {
         let mime_rows = Arc::clone(&self.rust().mime_rows);
         runtime.spawn(async move {
             let result = async {
+                let ticket = hics_fm_vfs::view_cache::generation();
                 let incoming =
                     collect(&uri, context.child(), sort, true, Arc::clone(&mime_rows)).await?;
                 tokio::task::spawn_blocking(move || {
                     context.check()?;
+                    hics_fm_vfs::view_cache::publish(ticket, &uri, &format!("{sort:?}"), &incoming);
                     let (entries, entry_serial) = reconcile(&old, incoming, entry_serial)?;
                     let visible: Vec<_> = entries
                         .iter()

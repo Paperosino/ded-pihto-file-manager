@@ -59,6 +59,7 @@ mod qobject {
         #[qproperty(bool, type_detection_available, cxx_name = "typeDetectionAvailable")]
         #[qproperty(QString, type_detection_error, cxx_name = "typeDetectionError")]
         #[qproperty(QString, usage)]
+        #[qproperty(u64, skipped)]
         #[qproperty(bool, measuring)]
         #[qproperty(i32, kind)]
         // REQ-META-005: the current low-nine-bit mode, which the editor starts from.
@@ -166,6 +167,7 @@ pub struct PropertiesModelRust {
     type_detection_error: QString,
     sniff_target: Option<(Uri, DirEntry)>,
     usage: QString,
+    skipped: u64,
     measuring: bool,
     measurement: CancellationToken,
     kind: i32,
@@ -208,19 +210,21 @@ impl qobject::PropertiesModel {
         let token = self.rust().cancellation.child_token();
         context.cancellation = token.clone();
         self.as_mut().rust_mut().measurement = token.clone();
+        self.as_mut().set_skipped(0);
         self.as_mut().set_usage(QString::default());
         self.as_mut().set_measuring(true);
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let value = LocalBackend
-                .directory_size(&uri, context)
-                .await
-                .map_or_else(|_| "error".to_owned(), |t| t.allocated().to_string());
+            let (value, skipped) = LocalBackend.directory_size(&uri, context).await.map_or_else(
+                |_| ("error".to_owned(), 0),
+                |t| (t.allocated().to_string(), t.skipped),
+            );
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
                 }
+                model.as_mut().set_skipped(skipped);
                 model.as_mut().set_usage(QString::from(&value));
                 model.set_measuring(false);
             });
@@ -328,6 +332,7 @@ impl qobject::PropertiesModel {
         self.as_mut().set_io_block_size(QString::default());
         self.as_mut().set_item_count(QString::default());
         self.as_mut().set_kind(0);
+        self.as_mut().set_skipped(0);
         self.as_mut().set_usage(QString::default());
         self.as_mut().set_file_type(QString::default());
         self.as_mut().set_icon_symbol(QString::default());

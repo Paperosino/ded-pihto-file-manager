@@ -427,7 +427,7 @@ impl VfsBackend for LocalBackend {
         options: ListOptions,
         context: OpContext,
     ) -> Result<DirStream, VfsError> {
-        start_listing(uri, options, context, None)
+        start_listing(uri, options, context, None, None)
     }
 }
 fn start_listing(
@@ -435,6 +435,7 @@ fn start_listing(
     options: ListOptions,
     context: OpContext,
     maintenance: Option<hics_fm_vfs::mounts::Maintenance>,
+    anchor: Option<(std::sync::Arc<std::fs::File>, usize)>,
 ) -> Result<DirStream, VfsError> {
     context.check()?;
     if !(32..=256).contains(&options.dirent_buffer_kib) {
@@ -481,6 +482,7 @@ fn start_listing(
             &context,
             &send,
             maintenance.as_ref(),
+            anchor.as_ref(),
             sys::read_directory,
         ) {
             let _ = send(Err(error));
@@ -628,6 +630,7 @@ fn list_directory(
     context: &OpContext,
     send: &impl Fn(Result<DirectoryBatch, VfsError>) -> Result<(), VfsError>,
     maintenance: Option<&hics_fm_vfs::mounts::Maintenance>,
+    anchor: Option<&(std::sync::Arc<std::fs::File>, usize)>,
     mut read: impl FnMut(std::os::fd::RawFd, &mut [u8]) -> std::io::Result<usize>,
 ) -> Result<(), VfsError> {
     context.blocking_copy_step()?;
@@ -645,16 +648,35 @@ fn list_directory(
     };
     // Ordinary navigation may select a directory symlink. Resolve that once
     // with O_PATH, then enumerate "." relative to the pinned directory.
-    let pin = OpenOptions::new()
-        .read(true)
-        .custom_flags(
-            libc::O_PATH
-                | libc::O_DIRECTORY
-                | libc::O_CLOEXEC
-                | if options.expected_directory.is_some() { libc::O_NOFOLLOW } else { 0 },
-        )
-        .open(OsStr::from_bytes(path))
-        .map_err(|error| VfsError::from_io(error, uri))?;
+    let pin = if let Some((root, prefix)) = anchor {
+        use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+        let suffix =
+            path.get(*prefix..).ok_or_else(|| VfsError::SourceChanged { uri: uri.clone() })?;
+        let suffix = suffix.strip_prefix(b"/").unwrap_or(suffix);
+        let relative = if suffix.is_empty() { b".".as_slice() } else { suffix };
+        match openat2(
+            root.as_ref(),
+            OsStr::from_bytes(relative),
+            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+            Mode::empty(),
+            ResolveFlags::BENEATH | ResolveFlags::NO_XDEV | ResolveFlags::NO_SYMLINKS,
+        ) {
+            Ok(fd) => std::fs::File::from(fd),
+
+            Err(e) => return Err(VfsError::from_io(e.into(), uri)),
+        }
+    } else {
+        OpenOptions::new()
+            .read(true)
+            .custom_flags(
+                libc::O_PATH
+                    | libc::O_DIRECTORY
+                    | libc::O_CLOEXEC
+                    | if options.expected_directory.is_some() { libc::O_NOFOLLOW } else { 0 },
+            )
+            .open(OsStr::from_bytes(path))
+            .map_err(|error| VfsError::from_io(error, uri))?
+    };
     let directory = std::fs::File::from(
         sys::open_at(
             pin.as_raw_fd(),
@@ -823,7 +845,7 @@ impl LocalBackend {
             if let Some(scan) = &gate {
                 scan.wait(&context).await?;
             }
-            let mut stream = start_listing(&uri, options, context.clone(), gate)?;
+            let mut stream = start_listing(&uri, options, context.clone(), gate, None)?;
             let mut total = 0u64;
             while let Some(batch) = stream.next().await {
                 let batch = batch?;
@@ -887,17 +909,28 @@ impl LocalBackend {
                 .await?;
             let root_id =
                 root.local_identity.ok_or_else(|| VfsError::SourceChanged { uri: uri.clone() })?;
-            let mut visited = std::collections::HashSet::from([(
-                root_id.device_major,
-                root_id.device_minor,
-                root_id.inode,
-            )]);
+            let root_uri = uri.clone();
+            let anchor = blocking::run(context.child(), move || {
+                let bytes = root_uri.local_bytes();
+                let len = bytes.iter().rposition(|b| *b != b'/').map_or(1, |i| i + 1);
+                let file = OpenOptions::new()
+                    .read(true)
+                    .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW)
+                    .open(OsStr::from_bytes(&bytes[..len]))
+                    .map_err(|e| VfsError::from_io(e, &root_uri))?;
+                Ok((std::sync::Arc::new(file), len))
+            })
+            .await?;
+            let mount = root_id.mount_id.or(root.mnt_id);
+            let mut visited = std::collections::HashSet::from([(mount, root_id.inode)]);
+            let root_path = uri.clone();
             let mut pending = vec![(uri, root_id)];
             while let Some((directory, expected)) = pending.pop() {
                 context.check()?;
                 let mut options = ListOptions::default();
                 options.include_hidden = true;
                 options.expected_directory = Some(expected);
+                options.persistent_identity = true;
                 options.stat_all = true;
                 let gate = plan
                     .lookup(&directory)
@@ -905,9 +938,30 @@ impl LocalBackend {
                 if let Some(scan) = &gate {
                     scan.wait(&context).await?;
                 }
-                let mut stream = start_listing(&directory, options, context.clone(), gate)?;
+                let mut stream = start_listing(
+                    &directory,
+                    options,
+                    context.clone(),
+                    gate,
+                    Some(anchor.clone()),
+                )?;
                 while let Some(batch) = stream.next().await {
-                    let batch = batch?;
+                    let batch = match batch {
+                        Err(VfsError::Io { source, .. })
+                            if source.raw_os_error() == Some(libc::EXDEV)
+                                && directory != root_path =>
+                        {
+                            tally.skipped += 1;
+                            break;
+                        },
+                        Err(VfsError::PermissionDenied { .. } | VfsError::NotFound { .. })
+                            if directory != root_path =>
+                        {
+                            tally.skipped += 1;
+                            break;
+                        },
+                        other => other?,
+                    };
                     for entry in &batch.entries {
                         context.check()?;
                         let id = entry
@@ -922,7 +976,7 @@ impl LocalBackend {
                         };
                         tally.add(Some(identity), allocated, logical);
                         if entry.kind == EntryKind::Directory
-                            && visited.insert((id.device_major, id.device_minor, id.inode))
+                            && visited.insert((id.mount_id.or(mount), id.inode))
                         {
                             pending.push((join_child(&directory, entry)?, id));
                         }
@@ -1044,6 +1098,7 @@ fn streaming_dirents_retain_only_bounded_batches() -> Result<(), Box<dyn std::er
             consumed.set(consumed.get() + batch.entries.len() as u64);
             Ok(())
         },
+        None,
         None,
         |_, buf| {
             let mut bytes = 0;

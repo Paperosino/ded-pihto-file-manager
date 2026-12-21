@@ -581,7 +581,12 @@ impl qobject::FolderModel {
         let context = OpContext::new(DirGeneration(generation));
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let (free, read_only) = match LocalBackend.filesystem_space(&uri, context).await {
+            let (free, read_only) = match hics_fm_vfs::view_cache::display_space(
+                &uri,
+                LocalBackend.filesystem_space(&uri, context),
+            )
+            .await
+            {
                 Ok(space) => (space.available_bytes.to_string(), space.read_only),
                 Err(_) => (String::new(), false),
             };

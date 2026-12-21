@@ -43,6 +43,7 @@ impl BackendRegistry {
             return Err(VfsError::InvalidInput("duplicate backend id".into()));
         };
         slot.insert(Candidate { priority, backend });
+        crate::view_cache::invalidate();
         Ok(())
     }
 
@@ -58,6 +59,9 @@ impl BackendRegistry {
             scheme: scheme.clone(),
             reason: "unregistered_scheme",
         })?;
+        if preferred.is_some() {
+            crate::view_cache::invalidate();
+        }
         let candidate = match preferred {
             Some(id) => choices.get(id),
             None => choices.values().min_by_key(|c| std::cmp::Reverse(c.priority)),

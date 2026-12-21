@@ -148,6 +148,7 @@ pub fn install_reader(reader: Reader) {
 static EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Invalidate without blocking the D-Bus dispatcher on filesystem access.
 pub fn invalidate() {
+    crate::view_cache::invalidate();
     EPOCH.fetch_add(1, std::sync::atomic::Ordering::Release);
 }
 fn epoch() -> u64 {
@@ -197,6 +198,16 @@ fn table() -> std::io::Result<Vec<u8>> {
     File::open("/proc/self/mountinfo")?.take(8 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
     Ok(bytes)
 }
+/// A previously observed mount disappeared or was replaced.
+#[derive(Clone, Debug)]
+pub struct VolumeRemoved(pub Volume);
+static REMOVALS: std::sync::LazyLock<tokio::sync::broadcast::Sender<VolumeRemoved>> =
+    std::sync::LazyLock::new(|| tokio::sync::broadcast::channel(32).0);
+/// Observe losses from completed mount snapshots. A lagged consumer must reload.
+pub fn removals() -> tokio::sync::broadcast::Receiver<VolumeRemoved> {
+    REMOVALS.subscribe()
+}
+
 fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
     let mut cache = CACHE.lock().map_err(|_| std::io::Error::other("mount cache poisoned"))?;
     if let Some(current) = cache.current.as_ref() {
@@ -208,7 +219,10 @@ fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
         wait_for_read(std::time::Instant::now() + std::time::Duration::from_millis(100))?;
     }
     // A poll consumes the event. Never reuse that generation after a failed reload.
-    cache.current = None;
+    let previous = cache.current.take();
+    if previous.is_some() {
+        crate::view_cache::invalidate();
+    }
     const MAX: u64 = 8 * 1024 * 1024;
     for _ in 0..3 {
         if let Some(deadline) = cache.next_read {
@@ -223,6 +237,13 @@ fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
         }
         let plan = MountPlan::read(bytes.as_slice())?;
         if !monitor.changed()? {
+            if let Some(old) = &previous {
+                for (key, v) in old.plan.1.iter() {
+                    if !plan.1.contains_key(key) {
+                        let _receivers = REMOVALS.send(VolumeRemoved(v.clone()));
+                    }
+                }
+            }
             ISSUES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
             return Ok(select(cache.current.insert(Snapshot { monitor, plan, raw: bytes.into() })));
         }
@@ -306,8 +327,13 @@ impl MountPlan {
         let mut mounts = Vec::new();
         let uuid = volume::uuids();
         let mut records = volume::Records::new();
+        // Keep the parsed plan bounded independently of raw table size.
+        let mut budget = 32_usize * 1024 * 1024;
         for line in BufReader::new(file.take(8 * 1024 * 1024)).split(b'\n') {
             let line = line?;
+            budget = budget
+                .checked_sub(1536 + 4 * line.len())
+                .ok_or_else(|| std::io::Error::other("mount plan memory budget exceeded"))?;
             let Some((path, kind)) = mount_record(&line) else { continue };
             let Some(id) = line
                 .split(|c| *c == b' ')

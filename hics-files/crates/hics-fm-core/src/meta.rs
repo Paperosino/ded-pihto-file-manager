@@ -870,6 +870,8 @@ mod link_tests {
 /// within its filesystem: the same number exists on every device.
 #[derive(Debug, Default)]
 pub struct SizeTally {
+    /// Descendants skipped due to access denial or disappearance.
+    pub skipped: u64,
     seen: std::collections::HashSet<(u64, u64)>,
     allocated: u64,
     logical: u64,

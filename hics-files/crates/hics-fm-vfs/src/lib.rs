@@ -26,6 +26,7 @@ mod registry;
 pub use registry::{BackendRegistry, transfer_uri};
 pub mod mounts;
 mod poll;
+pub mod view_cache;
 pub use poll::{PollPolicy, PollState};
 mod watch;
 pub use watch::{

@@ -102,7 +102,25 @@ impl qobject::FolderModel {
         };
         let mime_rows = Arc::clone(&self.rust().mime_rows);
         runtime.spawn(async move {
-            let result = collect(&uri, context, sort, false, Arc::clone(&mime_rows)).await;
+            use hics_fm_vfs::view_cache;
+            let order = format!("{sort:?}");
+            let ticket = view_cache::generation();
+            let cached = if changed_folder && !uri.is_archive() {
+                let remote = hics_fm_vfs::mounts::listing_kind(&uri).await.is_some();
+                view_cache::preview(&uri, &order, remote, false)
+            } else {
+                None
+            };
+            let provisional = cached.is_some();
+            let result = if let Some(rows) = cached {
+                Ok(rows)
+            } else {
+                let result = collect(&uri, context, sort, false, Arc::clone(&mime_rows)).await;
+                if let Ok(rows) = &result {
+                    view_cache::publish(ticket, &uri, &order, rows);
+                }
+                result
+            };
             match result {
                 Ok(entries) => {
                     let mut iter = entries.into_iter();
@@ -175,6 +193,14 @@ impl qobject::FolderModel {
                     let _ = qt_thread.queue(move |mut model| {
                         crate::require_gui_thread();
                         if model.rust().generation == generation {
+                            if provisional {
+                                model.as_mut().set_busy(false);
+                                if model.rust().generation == generation {
+                                    model.as_mut().rust_mut().refresh_pending = true;
+                                    model.flush_refresh();
+                                }
+                                return;
+                            }
                             model.as_mut().observe_selection_parent();
                             model.as_mut().set_busy(false);
                             if model.rust().generation != generation {

@@ -149,6 +149,12 @@ impl WatchSubscription for RegisteredWatch {
         Box::pin(async move {
             let old = self.tree_coverage();
             let event = self.inner.next_event().await;
+            if matches!(event, Ok(Some(WatchEvent::Unmounted))) {
+                crate::mounts::invalidate();
+            } else {
+                // Invalidate every alias before the consumer can observe the event.
+                crate::view_cache::invalidate();
+            }
             let mechanism = self.inner.mechanism();
             if mechanism != self.reported || old != self.tree_coverage() {
                 self.reported = mechanism;

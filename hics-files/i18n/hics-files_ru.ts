@@ -2540,6 +2540,13 @@
             <translation>Отменить подсчёт</translation>
         </message>
         <message>
+            <source>%1
+Partial result. Unavailable folders: %2</source>
+            <extracomment>%1 is the subtotal with units, %2 counts skipped folders.</extracomment>
+            <translation>%1
+Неполный результат. Недоступно папок: %2</translation>
+        </message>
+        <message>
             <source>Space used (unique files): %1</source>
             <extracomment>%1 is the exact total including the localized byte unit.</extracomment>
             <translation>Занято без повторного учёта ссылок: %1</translation>

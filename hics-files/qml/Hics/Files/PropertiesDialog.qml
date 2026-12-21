@@ -891,7 +891,7 @@ Dialog {
                                     dialog.usageRevealPending = false
                             }
                             Layout.fillWidth: true
-                            color: metadata.usage === "error" ? Theme.error : Theme.mOnSurfaceVariant
+                            color: metadata.usage === "error" || metadata.skipped > 0 ? Theme.error : Theme.mOnSurfaceVariant
                             visible: metadata.measuring || metadata.usage.length > 0
                             wrapMode: Text.Wrap
                             text: {
@@ -899,12 +899,12 @@ Dialog {
                                 if (metadata.usage === "error") return qsTr("Could not measure all items. Try again.")
                                 if (!metadata.usage.length) return ""
                                 const size = Format.dataSizeText(metadata.usage)
-                                if (Format.usesExactSizes()) {
-                                    //: %1 is the exact total including the localized byte unit.
-                                    return qsTr("Space used (unique files): %1").arg(size)
-                                }
+                                //: %1 is the exact total including the localized byte unit.
+                                const exact = qsTr("Space used (unique files): %1").arg(size)
                                 //: %1 is the human-readable size, %2 the exact byte count.
-                                return qsTr("Space used (unique files): %1 (%2 bytes)").arg(size).arg(Format.exactBytesText(metadata.usage))
+                                const total = Format.usesExactSizes() ? exact : qsTr("Space used (unique files): %1 (%2 bytes)").arg(size).arg(Format.exactBytesText(metadata.usage))
+                                //: %1 is the subtotal with units, %2 counts skipped folders.
+                                return metadata.skipped > 0 ? qsTr("%1\nPartial result. Unavailable folders: %2").arg(total).arg(metadata.skipped) : total
                             }
                         }
                     }
