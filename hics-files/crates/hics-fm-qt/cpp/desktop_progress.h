@@ -11,6 +11,7 @@ class SleepMonitor final : public QObject {
 public:
     explicit SleepMonitor(QObject* parent);
 Q_SIGNALS:
+    void suspending();
     void resumed();
 private Q_SLOTS:
     void prepareForSleep(bool sleeping);

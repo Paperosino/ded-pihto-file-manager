@@ -220,9 +220,22 @@ ApplicationWindow {
         openNewTab(uri)
     }
     onNarrowPlacesChanged: if (!narrowPlaces) placesDrawer.close()
+    property bool sleepPausedCopy: false
     Connections {
         target: sleepMonitor
+        function onSuspending() {
+            if (searchDialog.systemSleeping) return
+            searchDialog.suspendIdle()
+            const job = copyDialog.reportJob
+            window.sleepPausedCopy = job.busy && !job.pauseRequested && [1,2].includes(copyDialog.report.phase)
+            if (window.sleepPausedCopy) job.requestPause(true)
+            primaryFolder.checkpointJournal()
+        }
         function onResumed() {
+            searchDialog.resumeIdle()
+            const job = copyDialog.reportJob
+            if (window.sleepPausedCopy && job.busy && job.pauseRequested) job.requestPause(false)
+            window.sleepPausedCopy = false
             primaryFolder.refresh()
             primaryFolder.refreshVolumeSpace()
             placesModel.refresh()
@@ -492,6 +505,7 @@ ApplicationWindow {
                 spoken = "start"
                 window.announce(window.progressMessage("start", 0, report.total, 0, ""), false)
             } else if (spoken.length) {
+                window.sleepPausedCopy = false
                 spoken = ""
                 const completed = report.phase === 3
                 const message = completed ? window.progressMessage("done", report.processed, report.total, report.failed, report.error) : copyDialog.phaseText
@@ -1407,6 +1421,9 @@ ApplicationWindow {
     FolderModel {
         id: primaryFolder
         objectName: "folderModel"
+        onJournalCheckpointed: success => {
+            if (!success) trashErrorBanner.show(qsTr("Could not save the operation journal before sleep."))
+        }
         onBusyChanged: if (!busy && !error.length) { rememberPrimary(); Qt.callLater(window.persistTabs); if (window.orthodoxLayout && !window.secondaryCreated) Qt.callLater(window.ensureOrthodoxLayout); refreshVolumeSpace() }
         function startInitialListing() {
             if (busy || location.length) return

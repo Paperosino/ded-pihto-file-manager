@@ -1239,6 +1239,10 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Could not save the operation journal before sleep.</source>
+            <translation>Не удалось сохранить журнал операций перед переходом в спящий режим.</translation>
+        </message>
+        <message>
             <source>Open folder</source>
             <translation>Открыть папку</translation>
         </message>

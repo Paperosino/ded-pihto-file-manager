@@ -219,7 +219,7 @@ SleepMonitor::SleepMonitor(QObject* parent) : QObject(parent)
 
 void SleepMonitor::prepareForSleep(bool sleeping)
 {
-    if (!sleeping)
-        Q_EMIT resumed();
+    if (sleeping) Q_EMIT suspending();
+    else Q_EMIT resumed();
 }
 }

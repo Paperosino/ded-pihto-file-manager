@@ -102,14 +102,24 @@ Dialog {
     }
     onOpened: { input.forceActiveFocus(); input.selectAll(); if (loadingDefinition) search.loadPortable(portableUri); else if (recentMode) search.recent(); else restart() }
     onAboutToHide: { usageVisible = false; debounce.stop(); search.cancel(); searchPaste.invalidateScope() }
-    Component.onCompleted: search.idle()
+    property bool systemSleeping: false
+    function suspendIdle() {
+        systemSleeping = true
+        if (!visible) search.cancel()
+    }
+    function resumeIdle() {
+        if (!systemSleeping) return
+        systemSleeping = false
+        if (!visible) search.idle()
+    }
+    Component.onCompleted: if (!systemSleeping) search.idle()
     onClosed: {
         loadingDefinition = false
         portableUri = ""
         portableTitle = ""
         searchPaste.invalidateScope()
         if (owner && owner.visible) owner.forceActiveFocus()
-        search.idle()
+        if (!systemSleeping) search.idle()
     }
     SearchModel { id: search; objectName: "indexedSearch" }
     Connections {

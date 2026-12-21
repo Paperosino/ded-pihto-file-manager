@@ -1,4 +1,10 @@
 #include <QDir>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSignalSpy>
+#include <memory>
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -85,8 +91,29 @@ static void run() {
             } else {
                 auto *s = find("folderModelSecondary");
                 auto *editor = find("keyEditor");
+                const bool sleep = qEnvironmentVariableIsSet("SLEEP_TEST");
+                static std::unique_ptr<QSignalSpy> checkpoint;
+                static int held = 0;
+                auto *job = find("copyJob");
+                auto sleeping = [&]() {return find("searchDialog")->property("systemSleeping").toBool();};
+                auto report = [&]() {
+                    return QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
+                };
+                auto send = [&](bool entering) {
+                    auto msg = QDBusMessage::createSignal("/org/freedesktop/login1",
+                        "org.freedesktop.login1.Manager", "PrepareForSleep");
+                    msg << entering;
+                    check(QDBusConnection::systemBus().send(msg));
+                };
                 switch(step) {
-                case 0: dispatch("keyboardEdit"); break;
+                case 0:
+                    if (sleep) {
+                        check(QDBusConnection::systemBus().registerService("org.freedesktop.login1"));
+                        checkpoint = std::make_unique<QSignalSpy>(m,SIGNAL(journalCheckpointed(bool)));
+                        check(checkpoint->isValid());
+                    }
+                    dispatch("keyboardEdit");
+                    break;
                 case 1:
                     if (!editor || !editor->property("opened").toBool()) return;
                     frame("editor");
@@ -108,7 +135,8 @@ static void run() {
                     if (s->property("busy").toBool() || path != home+"/A" ||
                         s->property("location").toString()!=home+"/B") return;
                     v->forceActiveFocus();
-                    check(QMetaObject::invokeMethod(m,"selectRow",Q_ARG(int,0),Q_ARG(int,0)));
+                    if (sleep) check(QMetaObject::invokeMethod(m,"selectAll"));
+                    else check(QMetaObject::invokeMethod(m,"selectRow",Q_ARG(int,0),Q_ARG(int,0)));
                     break;
                 case 5:
                     frame("panes");
@@ -120,9 +148,53 @@ static void run() {
                     if (!click("copyStart")) return;
                     break;
                 case 7:
+                    if (sleep) {
+                        if (report()["copied"].toInt() < 1) return;
+                        check(job->property("busy").toBool());
+                        send(true);
+                        step = 19;
+                        break;
+                    }
                     if (!QFile::exists(home+"/B/first") || find("copyJob")->property("busy").toBool()) return;
                     if (qEnvironmentVariableIsSet("NOTIFY_ACTION")) break;
                     fprintf(stderr,"PASS Orthodox F5 copied to opposite pane\n");
+                    qApp->quit();
+                    break;
+                case 20:
+                    if (checkpoint->isEmpty() || report()["pauseStatus"].toString()!="paused") return;
+                    check(sleeping() && w->property("sleepPausedCopy").toBool());
+                    check(checkpoint->at(0).at(0).toBool());
+                    held = report()["copied"].toInt();
+                    frame("paused");
+                    send(true);
+                    break;
+                case 21:
+                    check(checkpoint->size()==1 && report()["copied"].toInt()==held);
+                    send(false);
+                    break;
+                case 22:
+                    if (report()["copied"].toInt() <= held) return;
+                    check(!sleeping() && !job->property("pauseRequested").toBool());
+                    check(click("copyPause"));
+                    break;
+                case 23:
+                    if (report()["pauseStatus"].toString() != "paused") return;
+                    send(true);
+                    break;
+                case 24:
+                    if (checkpoint->size()<2) return;
+                    check(checkpoint->at(1).at(0).toBool() && !w->property("sleepPausedCopy").toBool());
+                    send(false);
+                    break;
+                case 25:
+                    if (sleeping()) return;
+                    check(job->property("pauseRequested").toBool() && click("copyPause"));
+                    break;
+                case 26:
+                    if (job->property("busy").toBool()) return;
+                    check(report()["copied"].toInt()==161);
+                    checkpoint.reset();
+                    fprintf(stderr,"PASS login1 paused transfer, journal checkpoint, resumed and respected manual pause\n");
                     qApp->quit();
                     break;
                 case 8:

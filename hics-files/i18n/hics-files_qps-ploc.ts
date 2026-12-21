@@ -1239,6 +1239,10 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Could not save the operation journal before sleep.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šáṽé ţĥé óṕéŕáţíóń ĵóúŕńáĺ ƀéƒóŕé šĺééṕ.·················</translation>
+        </message>
+        <message>
             <source>Open folder</source>
             <translation>Ĥíĉš Fíĺéš: Óṕéń ƒóĺđéŕ···</translation>
         </message>

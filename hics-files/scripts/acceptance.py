@@ -74,6 +74,8 @@ def audit_script(stage,text):
     elif stage=="script:interprogram":
         require(re.search(r"^PASS: external DnD both directions and independent clipboard peer .+$",text,re.M),
                 "missing interprogram result")
+    elif stage=="script:suspend":
+        exact_lines(text,["PASS login1 paused transfer, journal checkpoint, resumed and respected manual pause"])
     elif stage=="script:layout":
         exact_lines(text,["PASS Orthodox F5 copied to opposite pane","PASS spatial three sibling windows and unchanged parent"])
     elif stage=="script:completion":
@@ -608,6 +610,7 @@ def commands(out,binary,cases,selected,base):
         "script:actions":PY+["qa/actions/acceptance.py",binary.with_name("hics-fm-cli")],
         "script:ux009-network":PY+["scripts/test-ux009-network.py","--binary",binary],
         "script:interprogram":PY+["scripts/test-interprogram.py","--binary",binary,"--output",out/"interprogram"],
+        "script:suspend":["bash","qa/folder-state/layout.sh",binary,out/"suspend","sleep"],
         "script:layout":["bash","qa/folder-state/layout.sh",binary,out/"layout"],
         "script:completion":["bash","qa/folder-state/layout.sh",binary,out/"completion","notifications"],
         "script:termination":["bash","scripts/check-session-termination.sh",binary,out/"termination"],

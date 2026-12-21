@@ -340,6 +340,15 @@ impl OperationEngine {
         drop(guard);
         result
     }
+    /// Serialize a durability barrier with journal appends without closing admission.
+    pub async fn checkpoint(&self) -> Result<(), OperationError> {
+        self.journal(|journal| {
+            journal.sync_for_recovery()?;
+            Ok(())
+        })
+        .await
+    }
+
     /// Stop admission and wait for owned jobs within a bounded shutdown budget.
     pub async fn drain(&self, timeout: Duration) -> bool {
         self.0.closing.store(true, Ordering::Release);

@@ -641,6 +641,24 @@ fn valid_drop_effect(raw: &str, gnome: &str, kde: &str, cut: bool) -> bool {
 }
 
 impl qobject::FolderModel {
+    pub fn checkpoint_journal(self: Pin<&mut Self>) {
+        let Some(runtime) = crate::runtime_handle() else {
+            self.journal_checkpointed(false);
+            return;
+        };
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let success = match crate::operations::active_engine() {
+                Some(engine) => engine.checkpoint().await.is_ok(),
+                None => true, // No open journal in this process.
+            };
+            let _ = qt.queue(move |model| {
+                crate::require_gui_thread();
+                model.journal_checkpointed(success);
+            });
+        });
+    }
+
     pub fn refresh_volume_space(mut self: Pin<&mut Self>) {
         self.as_mut().set_volume_read_only(false);
         let Some(uri) = self.rust().uri.clone() else {
