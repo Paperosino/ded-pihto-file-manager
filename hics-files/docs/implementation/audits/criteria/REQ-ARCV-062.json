@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-062",
+  "spec": "| REQ-ARCV-062 | `AllowOther` MUST быть выключен по умолчанию и требовать `user_allow_other`. | MUST | Тест конфигурации. |",
+  "build": "87bd1005e0b2f5d3c7c14875e4565b5115fa1a0d",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Проверить настройки доступа при монтировании",
+      "expected": "По умолчанию нет allow_other. Для явного разрешения требуется точная системная директива",
+      "observed": "Фактические параметры точки без allow_other, отказ явного запроса без user_allow_other. Таблица комбинаций в тесте CLI.",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-mount",
+        "rust:hics-fm-cli:archive_mount::tests::sharing_requires_both_explicit_opt_in_and_exact_system_directive"
+      ],
+      "route": "hics-fm-cli archive mount → Проверить настройки доступа при монтировании",
+      "check": "script:archive-mount + rust:hics-fm-cli:archive_mount::tests::sharing_requires_both_explicit_opt_in_and_exact_system_directive"
+    }
+  ]
+}

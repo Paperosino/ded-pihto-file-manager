@@ -2733,45 +2733,83 @@
       "source": "docs/spec/16-archives.md",
       "line": 1154,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-cli/src/archive_mount.rs",
+        "crates/hics-fm-backend-archive/src/mount_runtime.rs",
+        "docs/implementation/ARCHIVE_OPERATIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-060.json",
+        "script:archive-mount"
+      ]
     },
     {
       "id": "REQ-ARCV-061",
       "source": "docs/spec/16-archives.md",
       "line": 1155,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-cli/src/archive_mount.rs",
+        "crates/hics-fm-backend-archive/src/mount_runtime.rs",
+        "docs/implementation/ARCHIVE_OPERATIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-061.json",
+        "script:archive-mount"
+      ]
     },
     {
       "id": "REQ-ARCV-062",
       "source": "docs/spec/16-archives.md",
       "line": 1156,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-cli/src/archive_mount.rs",
+        "crates/hics-fm-backend-archive/src/mount_runtime.rs",
+        "docs/implementation/ARCHIVE_OPERATIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-062.json",
+        "script:archive-mount",
+        "rust:hics-fm-cli:archive_mount::tests::sharing_requires_both_explicit_opt_in_and_exact_system_directive"
+      ]
     },
     {
       "id": "REQ-ARCV-063",
       "source": "docs/spec/16-archives.md",
       "line": 1157,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-cli/src/archive_mount.rs",
+        "crates/hics-fm-backend-archive/src/mount_runtime.rs",
+        "docs/implementation/ARCHIVE_OPERATIONS.md",
+        "crates/hics-fm-app/src/main.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-063.json",
+        "script:archive-mount"
+      ]
     },
     {
       "id": "REQ-ARCV-064",
       "source": "docs/spec/16-archives.md",
       "line": 1158,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-cli/src/archive_mount.rs",
+        "crates/hics-fm-backend-archive/src/mount_runtime.rs",
+        "docs/implementation/ARCHIVE_OPERATIONS.md",
+        "crates/hics-fm-backend-archive/src/lib.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-064.json",
+        "script:archive-mount"
+      ]
     },
     {
       "id": "REQ-ARCV-065",
@@ -2980,9 +3018,18 @@
       "source": "docs/spec/16-archives.md",
       "line": 1280,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-cli/src/archive_mount.rs",
+        "crates/hics-fm-backend-archive/src/mount_runtime.rs",
+        "docs/implementation/ARCHIVE_OPERATIONS.md",
+        "scripts/acceptance.py",
+        "qa/archive-mount/run.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-080.json",
+        "script:archive-mount"
+      ]
     },
     {
       "id": "REQ-ARCV-171",

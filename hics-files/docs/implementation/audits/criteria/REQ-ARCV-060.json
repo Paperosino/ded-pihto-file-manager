@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-060",
+  "spec": "| REQ-ARCV-060 | Монтирование MUST быть read-only; любые `write`/`create`/`unlink` возвращают `EROFS`. | MUST | Тест `touch` внутри точки монтирования. |",
+  "build": "87bd1005e0b2f5d3c7c14875e4565b5115fa1a0d",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Монтировать ZIP и попробовать изменения",
+      "expected": "EROFS для записи, создания, удаления и переименования",
+      "observed": "В mountinfo ro,nodev,noexec,nosuid. Все четыре системных вызова отклонены с EROFS, исходные данные прочитаны.",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-mount"
+      ],
+      "route": "hics-fm-cli archive mount → Монтировать ZIP и попробовать изменения",
+      "check": "script:archive-mount"
+    }
+  ]
+}

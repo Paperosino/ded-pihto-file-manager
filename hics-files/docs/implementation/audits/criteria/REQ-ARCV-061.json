@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-061",
+  "spec": "| REQ-ARCV-061 | `AutoUnmount` MUST быть включён; при смерти процесса точка MUST исчезать. | MUST | Тест `kill -9` процесса; `/proc/mounts` чист. |",
+  "build": "87bd1005e0b2f5d3c7c14875e4565b5115fa1a0d",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Аварийно остановить процесс с открытой точкой",
+      "expected": "Исчезновение точки из mountinfo без ручного снятия",
+      "observed": "Завершение по сигналу 9. Проверка исчезновения в пределах 8 секунд до запуска sweep, вторая точка осталась активной.",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-mount"
+      ],
+      "route": "hics-fm-cli archive mount → Аварийно остановить процесс с открытой точкой",
+      "check": "script:archive-mount"
+    }
+  ]
+}

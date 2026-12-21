@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-080",
+  "spec": "| REQ-ARCV-080 | Тест FUSE MUST проверять размонтирование после `SIGKILL` и отсутствие «висящих» точек. | MUST | Скрипт в CI с `fusermount3`. |",
+  "build": "87bd1005e0b2f5d3c7c14875e4565b5115fa1a0d",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Воспроизвести аварийное и обычное снятие в CI",
+      "expected": "SIGKILL и fusermount3 не оставляют точек",
+      "observed": "Стадия проверяет mountinfo после каждого снятия, чистоту каталога после новой сессии и сохранение живого соседа.",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-mount"
+      ],
+      "route": "hics-fm-cli archive mount → Воспроизвести аварийное и обычное снятие в CI",
+      "check": "script:archive-mount"
+    }
+  ]
+}
