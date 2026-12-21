@@ -45,7 +45,9 @@ fn open(path: &Path, flags: OFlags) -> Result<File> {
     Ok(fs::openat2(
         fs::CWD,
         path,
-        flags | OFlags::CLOEXEC | OFlags::NONBLOCK,
+        flags
+            | OFlags::CLOEXEC
+            | if flags.contains(OFlags::PATH) { OFlags::empty() } else { OFlags::NONBLOCK },
         Mode::empty(),
         ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_MAGICLINKS,
     )?
