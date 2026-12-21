@@ -60,8 +60,11 @@ mod tests {
             let mut file = create()?;
             let mut writer = file.try_clone()?;
             file.write_all(data)?;
-            assert!(super::super::parse_reply(collect(file, 100)?).is_err());
-            assert!(writer.write_all(b"changed").is_err());
+            assert!(
+                super::super::parse_reply(collect(file, 100)?).is_err(),
+                "accepted malformed image reply"
+            );
+            assert!(writer.write_all(b"changed").is_err(), "sealed output remained writable");
         }
         let file = create()?;
         file.set_len(101)?;
