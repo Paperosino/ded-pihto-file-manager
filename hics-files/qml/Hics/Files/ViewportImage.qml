@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // Release even if a delegate is pooled before its Loader is destroyed.
