@@ -369,6 +369,9 @@ fn prepare_at(
     if std::env::var("HICS_FM_TEST_THUMB_URI").as_deref() == Ok(uri.as_str()) {
         eprintln!("thumbnail probe source generation");
     }
+    if !super::schedule::permits_source(&meta.mime_type) {
+        return Err("unsupported");
+    }
     super::thumbnail_jobs::admit(uri.as_str())?;
     stats.source_generations.fetch_add(1, Ordering::Relaxed);
     let output = match run_helper_observed(
@@ -647,6 +650,39 @@ mod tests {
         assert_eq!(
             request(&path, &roots, &helper, &stats).err().map(|e| e.to_string()).as_deref(),
             Some("image_too_large")
+        );
+        Ok(())
+    }
+    #[test]
+    fn timeout_records_failure() -> Result<(), Box<dyn std::error::Error>> {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = tempfile::tempdir()?;
+        let roots = (temp.path().join("shared"), temp.path().join("private"));
+        let path = temp.path().join("slow.bmp");
+        std::fs::write(&path, bmp([10, 20, 30]))?;
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        let file = File::open(&path)?;
+        let helper = temp.path().join("wait-helper");
+        rustix::fs::mkfifoat(rustix::fs::CWD, temp.path().join("gate"), rustix::fs::Mode::RUSR)?;
+        std::fs::write(&helper, b"#!/bin/sh\nexec /bin/cat \"$(dirname \"$0\")/gate\"\n")?;
+        std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o755))?;
+        let stats = RuntimeStats::default();
+        let result = prepare_at(
+            &file,
+            &uri,
+            &file.metadata()?,
+            &CancellationToken::new(),
+            Instant::now() + Duration::from_millis(300),
+            (&helper, false),
+            CacheContext { cache_only: false, roots: Some(&roots), stats: &stats, config: None },
+        );
+        assert_eq!(result.err(), Some("timeout"));
+        assert_eq!(stats.helper_launches.load(Ordering::Relaxed), 1);
+        let fail = ThumbnailCache::new(&roots.0).own_fail_path(uri.as_str());
+        let bytes = std::fs::read(fail)?;
+        assert_eq!(
+            hics_fm_core::parse_metadata(&bytes).map(|m| m.uri),
+            Some(uri.as_str().to_owned())
         );
         Ok(())
     }

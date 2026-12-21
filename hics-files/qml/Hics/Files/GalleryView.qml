@@ -498,6 +498,7 @@ FocusScope {
             Layout.fillWidth: true
             Layout.preferredHeight: Math.max(gallery.cardHeight + Theme.spaceM, Theme.scaled(100))
             orientation: ListView.Horizontal
+            cacheBuffer: width * 2
             spacing: Theme.spaceS
             clip: true
             model: gallery.directoryModel
@@ -522,6 +523,20 @@ FocusScope {
                 required property string modifiedText
                 required property int modifiedNsec
                 readonly property bool inViewport: x + width > ribbon.contentX && x < ribbon.contentX + ribbon.width
+                // Warm only the disk cache. Offscreen delegates own no Image.
+                Loader {
+                    active: !card.inViewport && !ribbon.moving && !gallery.publishing && !preview.busy
+                        && !gallery.directoryModel.isDirectoryRow(card.index)
+                        && card.x + card.width > ribbon.contentX - ribbon.width * 2
+                        && card.x < ribbon.contentX + ribbon.width * 3
+                    sourceComponent: Item {
+                        PreviewModel { id: warm }
+                        function start() { warm.prefetchThumbnail(card.entryUri) }
+                        Component.onCompleted: start()
+                        Component.onDestruction: warm.cancel()
+                        Connections { target: card; function onEntryUriChanged() { warm.prefetchThumbnail(card.entryUri) } }
+                    }
+                }
                 readonly property bool thumbnailAdmitted: inViewport && index >= Math.floor(ribbon.contentX / gallery.cardStride) && index < Math.floor(ribbon.contentX / gallery.cardStride) + 12
                 width: gallery.cardWidth
                 height: gallery.cardHeight

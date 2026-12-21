@@ -1,5 +1,8 @@
 //! One raster pass supplies both gallery sizes. Only queued work belongs to subscribers.
-use super::{CancellationToken, Duration, Instant, LazyLock, PreparedReply, SLOTS, Uri, prepare};
+use super::schedule::Priority;
+use super::{
+    CancellationToken, Duration, Instant, LazyLock, PreparedReply, Uri, prepare, schedule,
+};
 use std::{
     collections::{HashMap, VecDeque},
     sync::Mutex,
@@ -34,52 +37,61 @@ pub(super) async fn request(
     if !hics_fm_vfs::mounts::MountPlan::load().await.allows_automatic_thumbnail(&uri) {
         return Err("unsupported");
     }
-    run(uri, cancel, deadline, mode == super::PreviewMode::CacheOnly, move |uri| {
-        prepare(&uri, &CancellationToken::new(), deadline, mode)
-    })
-    .await
+    let lane = match mode {
+        super::PreviewMode::CacheOnly => Priority::Background,
+        super::PreviewMode::Prefetch => Priority::Prefetch,
+        _ => Priority::Visible,
+    };
+    run(uri, cancel, deadline, lane, move |uri, token| prepare(&uri, &token, deadline, mode)).await
 }
 
 async fn run(
     uri: Uri,
     cancel: &CancellationToken,
     deadline: Instant,
-    cache_only: bool,
-    work: impl FnOnce(Uri) -> Reply + Send + 'static,
+    lane: Priority,
+    work: impl FnOnce(Uri, CancellationToken) -> Reply + Send + 'static,
 ) -> Reply {
-    let key = if cache_only { format!("cached:{}", uri.as_str()) } else { uri.as_str().to_owned() };
+    let key = if lane == Priority::Background {
+        format!("cached:{}", uri.as_str())
+    } else {
+        uri.as_str().to_owned()
+    };
     let (mut rx, leader) = subscribe(&mut *JOBS.lock().map_err(|_| "worker_failed")?, &key)?;
     if leader {
+        let tx =
+            JOBS.lock().map_err(|_| "worker_failed")?.get(&key).cloned().ok_or("worker_failed")?;
         tokio::spawn(async move {
-            let mut retired = false;
-            let outcome = async {
-                let permit = tokio::select! {
-                    _ = tokio::time::sleep_until(deadline.into()) => return Err("timeout"),
-                    slot = SLOTS.clone().acquire_owned() => slot.map_err(|_| "worker_failed")?,
-                };
-                // Removal and the final subscriber check must be atomic with subscribe.
-                {
-                    let mut jobs = JOBS.lock().map_err(|_| "worker_failed")?;
-                    if jobs.get(&key).is_some_and(|tx| tx.receiver_count() == 0) {
-                        jobs.remove(&key);
-                        retired = true;
-                        return Err("cancelled");
-                    }
-                }
+            let token = CancellationToken::new();
+            let worker = token.clone();
+            let generate = async {
+                let permit = schedule::acquire(lane, false, &worker, deadline).await?;
                 tokio::task::spawn_blocking(move || {
                     let _permit = permit;
-                    work(uri)
+                    work(uri, worker)
                 })
                 .await
                 .unwrap_or(Err("worker_failed"))
-            }
-            .await;
-            if retired {
-                return;
-            }
-            if let Ok(mut jobs) = JOBS.lock() {
-                if let Some(tx) = jobs.remove(&key) {
-                    let _ = tx.send(Some(outcome));
+            };
+            tokio::pin!(generate);
+            loop {
+                tokio::select! {
+                    outcome=&mut generate=>{
+                        if let Ok(mut jobs)=JOBS.lock(){
+                            jobs.remove(&key);
+                        }
+                        let _=tx.send(Some(outcome));
+                        return;
+                    }
+                    ()=tx.closed()=>{
+                        // Recheck under the subscribe lock before retiring this flight.
+                        if let Ok(mut jobs)=JOBS.lock(){
+                            if tx.receiver_count()>0 {continue}
+                            jobs.remove(&key);
+                        }
+                        if Instant::now()<deadline { token.cancel(); }
+                        return;
+                    }
                 }
             }
         });
@@ -130,6 +142,51 @@ pub(super) fn admit(uri: &str) -> Result<(), &'static str> {
 mod tests {
     use super::*;
     #[tokio::test(flavor = "current_thread")]
+    async fn last_subscriber_stops_process() -> Result<(), Box<dyn std::error::Error>> {
+        use std::os::unix::fs::PermissionsExt;
+        for lane in [Priority::Visible, Priority::Prefetch] {
+            let tmp = tempfile::tempdir()?;
+            let helper = tmp.path().join("wait");
+            rustix::fs::mkfifoat(rustix::fs::CWD, tmp.path().join("gate"), rustix::fs::Mode::RUSR)?;
+            std::fs::write(&helper, b"#!/bin/sh\nexec /bin/cat \"$(dirname \"$0\")/gate\"\n")?;
+            std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o700))?;
+            let uri = Uri::parse("file:///cancel-last.bmp")?;
+            let input = std::fs::File::open(&helper)?;
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let stop = CancellationToken::new();
+            let cancel = stop.clone();
+            let (started, pid) = tokio::sync::oneshot::channel();
+            let (done, result) = tokio::sync::oneshot::channel();
+            let task = tokio::spawn(async move {
+                run(uri, &cancel, deadline, lane, move |_, token| {
+                    let reply = super::super::run_helper_observed(
+                        &input,
+                        &helper,
+                        &token,
+                        deadline,
+                        false,
+                        &[],
+                        |id| {
+                            let _ = started.send(id);
+                        },
+                    );
+                    let _ = done.send(reply.err());
+                    Err("cancelled")
+                })
+                .await
+            });
+            let id = rustix::process::Pid::from_raw(i32::try_from(pid.await?)?).ok_or("pid")?;
+            stop.cancel();
+            assert_eq!(task.await?.err(), Some("cancelled"));
+            assert_eq!(
+                tokio::time::timeout(Duration::from_secs(1), result).await??,
+                Some("cancelled")
+            );
+            assert_eq!(rustix::process::test_kill_process(id), Err(rustix::io::Errno::SRCH));
+        }
+        Ok(())
+    }
+    #[tokio::test(flavor = "current_thread")]
     async fn running_work_survives_cancellation_and_serves_late_subscribers()
     -> Result<(), Box<dyn std::error::Error>> {
         let uri = Uri::parse("file:///test-cancel.bmp")?;
@@ -140,7 +197,7 @@ mod tests {
         let (started, ready) = tokio::sync::oneshot::channel();
         let (release, wait) = std::sync::mpsc::channel();
         let leader = tokio::spawn(async move {
-            run(first, &token, deadline, false, move |_| {
+            run(first, &token, deadline, Priority::Visible, move |_, _| {
                 started.send(()).map_err(|()| "start")?;
                 wait.recv_timeout(Duration::from_secs(2)).map_err(|_| "timeout")?;
                 Err("original")
@@ -148,17 +205,20 @@ mod tests {
             .await
         });
         ready.await?;
+        let (follower, first) = subscribe(&mut *JOBS.lock().map_err(|_| "jobs")?, uri.as_str())?;
+        assert!(!first, "follower must join the running job");
         cancel.cancel();
         assert_eq!(leader.await?.err(), Some("cancelled"));
         let token = CancellationToken::new();
         let (a, b, released) = tokio::join!(
-            run(uri.clone(), &token, deadline, false, |_| Err("duplicate")),
-            run(uri, &token, deadline, false, |_| Err("duplicate")),
+            run(uri.clone(), &token, deadline, Priority::Visible, |_, _| Err("duplicate")),
+            run(uri, &token, deadline, Priority::Visible, |_, _| Err("duplicate")),
             async {
                 tokio::task::yield_now().await;
                 release.send(())
             }
         );
+        drop(follower);
         released?;
         assert_eq!((a.err(), b.err()), (Some("original"), Some("original")));
         Ok(())

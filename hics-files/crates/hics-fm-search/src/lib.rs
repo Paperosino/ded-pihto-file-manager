@@ -21,7 +21,7 @@ mod recent;
 pub mod saved;
 pub use recent::{recent, recent_target};
 mod content;
-pub use background::maintain;
+pub use background::{maintain, on_battery};
 mod documents;
 mod extractor;
 mod profile;

@@ -2860,6 +2860,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <source>Stop slideshow</source>
             <translation>Остановить показ</translation>
         </message>
+        <message>
+            <source>Open externally</source>
+            <translation>Открыть во внешнем приложении</translation>
+        </message>
     </context>
     <context>
         <name>RecoveryDialog</name>

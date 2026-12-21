@@ -24,6 +24,9 @@ mod qobject {
         #[cxx_name = "inspectThumbnail"]
         fn inspect_thumbnail(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
+        #[cxx_name = "prefetchThumbnail"]
+        fn prefetch_thumbnail(self: Pin<&mut PreviewModel>, uri: &QString);
+        #[qinvokable]
         #[cxx_name = "inspectCached"]
         fn inspect_cached(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
@@ -34,6 +37,8 @@ mod qobject {
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use hics_fm_core::Uri;
+#[path = "thumbnail_schedule.rs"]
+mod schedule;
 #[path = "thumbnail_jobs.rs"]
 mod thumbnail_jobs;
 #[path = "thumbnail_runtime.rs"]
@@ -49,7 +54,7 @@ use std::{
     path::{Path, PathBuf},
     pin::Pin,
     process::{Child, Command, Stdio},
-    sync::{Arc, LazyLock},
+    sync::LazyLock,
     time::{Duration, Instant},
 };
 use tokio_util::sync::CancellationToken;
@@ -57,14 +62,18 @@ const MAX_TEXT: usize = 64 * 1024;
 const MAX_OUTPUT: usize = 32 * 1024 * 1024;
 const MAX_THUMB_OUTPUT: usize = 512 * 1024;
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
-static SLOTS: LazyLock<Arc<tokio::sync::Semaphore>> = LazyLock::new(|| {
-    Arc::new(tokio::sync::Semaphore::new(
-        (std::thread::available_parallelism().map_or(1, usize::from) / 2).clamp(1, 4),
-    ))
-});
+impl PreviewMode {
+    fn budget(self) -> Duration {
+        match self {
+            Self::Full | Self::CacheOnly => Duration::from_secs(2),
+            Self::Thumbnail | Self::Prefetch => Duration::from_secs(5),
+        }
+    }
+}
 
 #[derive(Default)]
 pub struct PreviewModelRust {
+    lease: Option<schedule::Lease>,
     busy: bool,
     kind: QString,
     text: QString,
@@ -85,12 +94,14 @@ impl Drop for PreviewModelRust {
 enum PreviewMode {
     Full,
     Thumbnail,
+    Prefetch,
     CacheOnly,
 }
 
 impl qobject::PreviewModel {
     pub fn cancel(mut self: Pin<&mut Self>) {
         self.rust().cancellation.cancel();
+        self.as_mut().rust_mut().lease = None;
         self.as_mut().set_busy(false);
         self.as_mut().set_text(QString::default());
         self.as_mut().set_image_source(QString::default());
@@ -104,6 +115,9 @@ impl qobject::PreviewModel {
     }
     pub fn inspect_thumbnail(self: Pin<&mut Self>, uri: &QString) {
         self.inspect_mode(uri, PreviewMode::Thumbnail);
+    }
+    pub fn prefetch_thumbnail(self: Pin<&mut Self>, uri: &QString) {
+        self.inspect_mode(uri, PreviewMode::Prefetch);
     }
     pub fn inspect_cached(self: Pin<&mut Self>, uri: &QString) {
         self.inspect_mode(uri, PreviewMode::CacheOnly);
@@ -142,12 +156,23 @@ impl qobject::PreviewModel {
         self.as_mut().rust_mut().cancellation = cancellation.clone();
         self.as_mut().set_busy(true);
         let qt = self.qt_thread();
-        let deadline = Instant::now() + Duration::from_secs(2);
+        let budget = mode.budget();
+        let start = schedule::boot();
+        let deadline = Instant::now() + budget;
         runtime.spawn(async move {
-            let result = if mode != PreviewMode::Full {
-                thumbnail_jobs::request(parsed, &cancellation, deadline, mode).await
-            } else {
-                full_preview(parsed, &cancellation, deadline).await
+            let job = async {
+                let lease = schedule::policy(mode != PreviewMode::Full).await?;
+                if schedule::expired(start,schedule::boot(),budget) { return Err("expired") }
+                let reply = if mode == PreviewMode::Full {
+                    full_preview(parsed, &cancellation, deadline).await
+                } else {
+                    thumbnail_jobs::request(parsed, &cancellation, deadline, mode).await
+                }?;
+                Ok((reply,lease))
+            };
+            let result = tokio::select! {
+                _ = cancellation.cancelled() => return,
+                outcome = tokio::time::timeout_at(deadline.into(), job) => outcome.unwrap_or(Err("timeout")),
             };
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
@@ -155,7 +180,13 @@ impl qobject::PreviewModel {
                     return;
                 }
                 model.as_mut().set_busy(false);
-                let result = result.and_then(|reply| {
+                if schedule::expired(start,schedule::boot(),budget) {
+                    model.as_mut().set_error_code(QString::from("timeout"));
+                    model.as_mut().set_kind(QString::from("error"));
+                    return;
+                }
+                let result = result.and_then(|(reply,lease)| {
+                    model.as_mut().rust_mut().lease = lease;
                     model.as_mut().set_isolation(QString::from(&reply.isolation));
                     reply.prepared
                 });
@@ -189,12 +220,8 @@ async fn full_preview(
     cancellation: &CancellationToken,
     deadline: Instant,
 ) -> Result<PreparedReply, &'static str> {
-    let permit = tokio::select! {
-        biased;
-        _ = cancellation.cancelled() => return Err("cancelled"),
-        _ = tokio::time::sleep_until(deadline.into()) => return Err("timeout"),
-        permit = SLOTS.clone().acquire_owned() => permit.map_err(|_| "worker_failed")?,
-    };
+    let permit =
+        schedule::acquire(schedule::Priority::Visible, true, cancellation, deadline).await?;
     let worker_cancel = cancellation.clone();
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
@@ -291,7 +318,7 @@ fn prepare(
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
         .open(std::ffi::OsStr::from_bytes(uri.local_bytes()))
         .map_err(|_| {
-            if mode == PreviewMode::Thumbnail {
+            if matches!(mode, PreviewMode::Thumbnail | PreviewMode::Prefetch) {
                 thumbnail_runtime::record_unreadable(uri);
             }
             "read_failed"

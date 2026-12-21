@@ -1,0 +1,275 @@
+//! Shared admission for full previews, the gallery ribbon and cached hover.
+//! Nothing awaits while holding the queue lock. Dropping a ticket unlinks it.
+use super::{CancellationToken, Duration, Instant};
+use std::collections::VecDeque;
+use std::sync::{
+    LazyLock, Mutex,
+    atomic::{AtomicUsize, Ordering},
+};
+use tokio::sync::Notify;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Priority {
+    Visible,
+    Prefetch,
+    Background,
+}
+const ROUND: [usize; 11] = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 2];
+
+#[derive(Default)]
+struct Queue {
+    lanes: [VecDeque<(u64, bool)>; 3],
+    cursor: usize,
+    next: u64,
+    running: usize,
+    heavy: bool,
+    battery: bool,
+}
+
+fn capacity(cpus: usize, battery: bool) -> usize {
+    if battery { 1 } else { (cpus / 2).clamp(1, 4) }
+}
+
+impl Queue {
+    fn permits_source(&self, mime: &str) -> bool {
+        !self.battery
+            || matches!(mime, "image/jpeg" | "image/png" | "image/webp" | "image/gif" | "image/bmp")
+    }
+    fn push(&mut self, lane: Priority, heavy: bool) -> u64 {
+        self.next += 1;
+        self.lanes[lane as usize].push_back((self.next, heavy));
+        self.next
+    }
+    fn candidate(&self, cpus: usize) -> Option<(usize, usize, u64)> {
+        if self.running >= capacity(cpus, self.battery) {
+            return None;
+        }
+        (0..ROUND.len()).find_map(|i| {
+            let pos = (self.cursor + i) % ROUND.len();
+            let lane = ROUND[pos];
+            let &(id, heavy) = self.lanes[lane].front()?;
+            (!heavy || !self.heavy).then_some((pos, lane, id))
+        })
+    }
+    fn take(&mut self, id: u64, cpus: usize) -> bool {
+        let Some((pos, lane, head)) = self.candidate(cpus) else { return false };
+        if head != id {
+            return false;
+        }
+        let Some((_, heavy)) = self.lanes[lane].pop_front() else { return false };
+        self.heavy |= heavy;
+        self.running += 1;
+        self.cursor = (pos + 1) % ROUND.len();
+        true
+    }
+}
+
+static QUEUE: LazyLock<Mutex<Queue>> = LazyLock::new(Mutex::default);
+static WAKE: Notify = Notify::const_new();
+static CPUS: LazyLock<usize> =
+    LazyLock::new(|| std::thread::available_parallelism().map_or(1, usize::from));
+pub(super) struct Ticket {
+    id: u64,
+    heavy: bool,
+    active: bool,
+}
+impl Drop for Ticket {
+    fn drop(&mut self) {
+        if let Ok(mut q) = QUEUE.lock() {
+            if self.active {
+                q.running -= 1;
+                if self.heavy {
+                    q.heavy = false;
+                }
+            } else {
+                for lane in &mut q.lanes {
+                    lane.retain(|(id, _)| *id != self.id);
+                }
+            }
+        }
+        WAKE.notify_waiters();
+    }
+}
+
+// Allow cached results on battery, but do not start a video or an unknown
+// generator. The caller supplies the input signature, not the extension.
+pub(super) fn permits_source(mime: &str) -> bool {
+    QUEUE.lock().is_ok_and(|q| q.permits_source(mime))
+}
+
+pub(super) async fn acquire(
+    lane: Priority,
+    heavy: bool,
+    cancel: &CancellationToken,
+    deadline: Instant,
+) -> Result<Ticket, &'static str> {
+    let id = QUEUE.lock().map_err(|_| "worker_failed")?.push(lane, heavy);
+    let mut ticket = Ticket { id, heavy, active: false };
+    loop {
+        let wake = WAKE.notified();
+        if cancel.is_cancelled() {
+            return Err("cancelled");
+        }
+        if Instant::now() >= deadline {
+            return Err("timeout");
+        }
+        if QUEUE.lock().map_err(|_| "worker_failed")?.take(id, *CPUS) {
+            ticket.active = true;
+            WAKE.notify_waiters();
+            return Ok(ticket);
+        }
+        tokio::select! {
+            _=cancel.cancelled()=>return Err("cancelled"),
+            _=tokio::time::sleep_until(deadline.into())=>return Err("timeout"),
+            ()=wake=>{}
+        }
+    }
+}
+
+// One charge per GUI consumer covers 512 KiB compressed, base64, UTF-16
+// strings, the 256² raster and texture. Held until cancellation/destruction.
+const COST: usize = 4;
+static USED: AtomicUsize = AtomicUsize::new(0);
+pub(super) struct Lease;
+impl Drop for Lease {
+    fn drop(&mut self) {
+        USED.fetch_sub(COST, Ordering::Relaxed);
+    }
+}
+fn reserve(used: &AtomicUsize, limit: usize) -> bool {
+    used.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+        (n + COST <= limit).then_some(n + COST)
+    })
+    .is_ok()
+}
+pub(super) async fn policy(thumbnail: bool) -> Result<Option<Lease>, &'static str> {
+    static SAMPLE: Mutex<Option<(Instant, bool, usize)>> = Mutex::new(None);
+    tokio::task::spawn_blocking(move || {
+        let mut sample = SAMPLE.lock().map_err(|_| "worker_failed")?;
+        let (_, battery, limit) = *sample.get_or_insert_with(read_policy);
+        let (battery, limit) =
+            if sample.is_some_and(|(t, _, _)| t.elapsed() >= Duration::from_secs(1)) {
+                let current = read_policy();
+                *sample = Some(current);
+                (current.1, current.2)
+            } else {
+                (battery, limit)
+            };
+        QUEUE.lock().map_err(|_| "worker_failed")?.battery = battery;
+        WAKE.notify_waiters();
+        if !thumbnail {
+            return Ok(None);
+        }
+        if !reserve(&USED, limit) {
+            return Err("busy");
+        }
+        Ok(Some(Lease))
+    })
+    .await
+    .map_err(|_| "worker_failed")?
+}
+fn read_policy() -> (Instant, bool, usize) {
+    let path = crate::preferences::config_path();
+    (
+        Instant::now(),
+        hics_fm_search::on_battery(),
+        crate::preferences::thumbnail_memory_mib(path.as_deref()),
+    )
+}
+
+pub(super) fn boot() -> Duration {
+    let t = rustix::time::clock_gettime(rustix::time::ClockId::Boottime);
+    Duration::try_from(t).unwrap_or_default()
+}
+pub(super) fn expired(start: Duration, now: Duration, budget: Duration) -> bool {
+    now.saturating_sub(start) >= budget * 2
+}
+#[cfg(test)]
+mod tests {
+    use super::super::PreviewMode;
+    use super::*;
+    #[test]
+    fn weighted_fairness() -> Result<(), &'static str> {
+        let mut q = Queue::default();
+        for _ in 0..1000 {
+            q.push(Priority::Background, false);
+        }
+        for _ in 0..10 {
+            q.push(Priority::Visible, false);
+        }
+        for _ in 0..20 {
+            q.push(Priority::Prefetch, false);
+        }
+        let mut lanes = Vec::new();
+        for _ in 0..1030 {
+            let (_, lane, id) = q.candidate(8).ok_or("lost queued work")?;
+            assert!(q.take(id, 8), "ticket {id} rejected");
+            lanes.push(lane);
+            q.running -= 1;
+        }
+        assert_eq!(&lanes[..11], &[0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 2]);
+        assert_eq!(lanes.iter().filter(|lane| **lane == 2).count(), 1000);
+        assert_eq!(q.candidate(8), None);
+        Ok(())
+    }
+    #[test]
+    fn admission_limits() {
+        for (cpu, max) in [(1, 1), (2, 1), (4, 2), (6, 3), (8, 4), (64, 4)] {
+            let mut q = Queue::default();
+            for i in 0..100 {
+                let id = q.push(Priority::Visible, false);
+                assert_eq!(q.take(id, cpu), i < max, "cpu {cpu} at {i}");
+            }
+            assert_eq!(q.running, max);
+        }
+        let mut q = Queue::default();
+        let first = q.push(Priority::Visible, true);
+        let second = q.push(Priority::Visible, true);
+        assert!(q.take(first, 16), "first heavy job rejected");
+        assert!(!q.take(second, 16), "two heavy jobs admitted");
+        q.battery = true;
+        assert!(!q.permits_source("video/mp4"), "video admitted on battery");
+        assert!(!q.permits_source("application/octet-stream"), "unknown source on battery");
+        assert!(q.permits_source("image/png"), "PNG blocked on battery");
+        let other = q.push(Priority::Background, false);
+        assert!(!q.take(other, 16), "extra worker on battery");
+        q.battery = false;
+        assert!(q.take(other, 16), "AC did not release background work");
+    }
+    #[test]
+    fn memory_config() -> Result<(), Box<dyn std::error::Error>> {
+        use crate::preferences::thumbnail_memory_mib;
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("config.toml");
+        assert_eq!(thumbnail_memory_mib(Some(&path)), 192);
+        for key in ["thumbs.memory_budget_mib", r#""org.hics.files.thumbs.memory_budget_mib""#] {
+            std::fs::write(&path, format!("version=1\n{key}=12\n"))?;
+            let limit = thumbnail_memory_mib(Some(&path));
+            assert_eq!(limit, 12);
+            let used = AtomicUsize::new(0);
+            for i in 0..5000 {
+                assert_eq!(reserve(&used, limit), i < 3, "consumer {i}");
+            }
+            assert_eq!(used.load(Ordering::Relaxed), 12);
+        }
+        Ok(())
+    }
+    #[test]
+    fn resume_and_deadlines() {
+        let start = boot();
+        for (mode, secs) in [
+            (PreviewMode::Full, 2),
+            (PreviewMode::Thumbnail, 5),
+            (PreviewMode::Prefetch, 5),
+            (PreviewMode::CacheOnly, 2),
+        ] {
+            let limit = Duration::from_secs(secs);
+            assert_eq!(mode.budget(), limit);
+            assert!(!expired(start, start + limit, limit), "valid request expired at {secs}s");
+            assert!(
+                expired(start, start + limit * 2 + Duration::from_secs(60), limit),
+                "resumed stale request exposed"
+            );
+        }
+    }
+}

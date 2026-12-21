@@ -3474,6 +3474,29 @@ void SmokeProbe::check() {
         if(m_quickViewStage==2){
             if(!m_quickViewGrab || m_quickViewGrab->image().isNull())return;
             if(!m_quickViewGrab->saveToFile(m_output+".preview-text.png")){finishSmoke(555);return;}m_quickViewGrab.clear();
+            // Synthetic timeout presentation. The worker deadline and process
+            // cleanup are tested separately against a real blocking FIFO.
+            preview->setProperty("text", QString());
+            preview->setProperty("kind", QStringLiteral("error"));
+            preview->setProperty("errorCode", QStringLiteral("timeout"));
+            m_quickViewStage=22;tick();return;
+        }
+        if(m_quickViewStage==22){
+            auto *footer=root->findChild<QQuickItem*>("quickViewFooter");
+            if(!footer){finishSmoke(555);return;}
+            for(const auto name: {"quickViewExternal","quickViewRetry","quickViewClose"}){
+                auto *button=root->findChild<QQuickItem*>(name);
+                if(!button || !button->isVisible() || !button->isEnabled()
+                   || !footer->boundingRect().contains(button->mapRectToItem(footer,button->boundingRect()))){
+                    qWarning()<<"preview action outside footer"<<name;finishSmoke(555);return;
+                }
+            }
+            auto *external=root->findChild<QQuickItem*>("quickViewExternal");
+            if(!external || !external->isVisible() || !external->isEnabled()
+               || external->width()<=0 || quick->property("bodyText").toString().isEmpty()
+               || !window->grabWindow().save(m_output+".preview-timeout.png")){
+                qWarning()<<"missing preview timeout action";finishSmoke(555);return;
+            }
             const auto uri=qEnvironmentVariable("HICS_FM_TEST_PREVIEW_IMAGE_URI");
             if(uri.isEmpty() || !QMetaObject::invokeMethod(quick,"showFor",Q_ARG(QVariant,QVariant("preview-image.png")),Q_ARG(QVariant,QVariant(uri)),Q_ARG(QVariant,QVariant(false)))){finishSmoke(556);return;}
             // Old text/pixels must be cleared synchronously when the identifying URI changes.

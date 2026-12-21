@@ -59,15 +59,16 @@ Dialog {
     Shortcut { sequences: ["Left", "Up"]; enabled: quickView.opened; onActivated: quickView.advance(-1, false) }
     Shortcut { sequences: ["Right", "Down"]; enabled: quickView.opened; onActivated: quickView.advance(1, false) }
     signal openRequested(string uri, string name)
+    function openExternal() {
+        const uri = entryUri
+        const name = entryName
+        close()
+        openRequested(uri, name)
+    }
     Shortcut {
         sequences: ["Return", "Enter"]
         enabled: quickView.opened && !quickView.directory
-        onActivated: {
-            const uri = quickView.entryUri
-            const name = quickView.entryName
-            quickView.close()
-            quickView.openRequested(uri, name)
-        }
+        onActivated: quickView.openExternal()
     }
     /// The name a screen reader hears: the dialog kind and the file being previewed.
     //: %1 is a displayed file or folder name.
@@ -245,7 +246,9 @@ Dialog {
             textFormat: Text.PlainText
         }
     }
+    FontMetrics { id: externalMetrics; font: externalAction.font }
     footer: Item {
+        objectName: "quickViewFooter"
         implicitHeight: Theme.scaled(64)
         RowLayout {
             anchors.fill: parent
@@ -256,7 +259,7 @@ Dialog {
                 objectName: "quickSlide"
                 symbol: quickView.playing ? "pause" : "play_arrow"
                 text: quickView.playing ? qsTr("Stop slideshow") : qsTr("Slideshow")
-                compact: quickView.width < Theme.scaled(640)
+                compact: externalAction.visible || quickView.width < Theme.scaled(640)
                 checked: quickView.playing
                 enabled: quickView.canBrowse
                 onClicked: quickView.playing = !quickView.playing
@@ -264,12 +267,23 @@ Dialog {
             ToolbarButton { compact: true; symbol: "chevron_right"; text: qsTranslate("GalleryView", "Next"); enabled: quickView.canBrowse; onClicked: quickView.advance(1, true) }
             Item { Layout.fillWidth: true }
             ToolbarButton {
+                id: externalAction
+                objectName: "quickViewExternal"
+                compact: externalMetrics.advanceWidth(text) + Theme.scaled(360) > quickView.width
+                symbol: compact ? "open_in_new" : ""
+                text: qsTr("Open externally")
+                visible: !quickView.directory && !preview.busy && preview.errorCode === "timeout"
+                onClicked: quickView.openExternal()
+            }
+            ToolbarButton {
                 objectName: "quickViewRetry"
+                compact: externalAction.visible
+                symbol: compact ? "refresh" : ""
                 text: qsTr("Retry")
                 visible: !quickView.directory && !preview.busy && (preview.kind === "error" || quickView.imageFailed)
                 onClicked: { quickView.imageFailed = false; preview.inspect(quickView.entryUri) }
             }
-            ToolbarButton { objectName: "quickViewClose"; text: qsTr("Close"); onClicked: quickView.close() }
+            ToolbarButton { objectName: "quickViewClose"; compact: externalAction.visible; symbol: compact ? "close" : ""; text: qsTr("Close"); onClicked: quickView.close() }
         }
     }
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }

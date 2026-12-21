@@ -563,6 +563,19 @@ pub(crate) fn allow_reflink() -> bool {
         .unwrap_or(true)
 }
 
+pub(crate) fn thumbnail_memory_mib(path: Option<&Path>) -> usize {
+    path.and_then(|p| read(p).ok().flatten())
+        .and_then(|bytes| decode(&bytes).ok())
+        .and_then(|doc| {
+            doc.get("org.hics.files.thumbs.memory_budget_mib")
+                .or_else(|| doc.get("thumbs")?.get("memory_budget_mib"))?
+                .as_integer()
+        })
+        .and_then(|n| usize::try_from(n).ok())
+        .filter(|n| (4..=8192).contains(n))
+        .unwrap_or(192)
+}
+
 pub(crate) fn thumbnail_budget(path: Option<&Path>) -> u64 {
     let value = path
         .and_then(|p| read(p).ok().flatten())

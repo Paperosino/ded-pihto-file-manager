@@ -2,7 +2,6 @@
 use super::*;
 
 fn paused() -> bool {
-    use gio::glib::{Variant, variant::ToVariant};
     let load = fs::read_to_string("/proc/loadavg")
         .ok()
         .and_then(|v| v.split_whitespace().next()?.parse::<f64>().ok());
@@ -11,6 +10,12 @@ fn paused() -> bool {
             return true;
         }
     }
+    on_battery()
+}
+
+/// Read UPower on a blocking worker, with no service activation.
+pub fn on_battery() -> bool {
+    use gio::glib::{Variant, variant::ToVariant};
     let Ok(bus) = gio::bus_get_sync(gio::BusType::System, None::<&gio::Cancellable>) else {
         return false;
     };
