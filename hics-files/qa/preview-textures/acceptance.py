@@ -22,7 +22,7 @@ print("PASS delegate image routes", flush=True)
 with tempfile.TemporaryDirectory() as tmp:
     binary = Path(tmp) / "probe"
     flags = subprocess.check_output(["pkg-config", "--cflags", "--libs", "Qt6Quick"], text=True)
-    subprocess.run(["c++", "-O2", "-fPIC", "-std=c++20", "-pthread", "-I",
+    subprocess.run(["c++", "-O2", "-fPIC", "-std=c++17", "-pthread", "-I",
                     root / "crates/hics-fm-qt/cpp", Path(__file__).with_name("probe.cpp"),
                     root / "crates/hics-fm-qt/cpp/preview_texture.cpp", "-o", binary, *flags.split()], check=True)
     subprocess.run([binary], check=True, timeout=30, cwd=tmp,

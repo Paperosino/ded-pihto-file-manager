@@ -3,7 +3,7 @@
 #include <QGuiApplication>
 #include <QThread>
 #include <algorithm>
-#include <barrier>
+#include <QSemaphore>
 #include <chrono>
 #include <cstdio>
 #include <thread>
@@ -59,7 +59,7 @@ int main(int argc, char** argv) {
     std::puts("PASS bounded lifetime, stale release and retained pixels");
     constexpr int workers = 4, iterations = 2048;
     std::array<qint64, workers> maxima{};
-    std::barrier start(workers);
+    QSemaphore ready, start;
     std::vector<std::thread> threads;
     const auto shared = publish_preview(red);
     const auto common = QString::number(shared);
@@ -67,7 +67,8 @@ int main(int argc, char** argv) {
         threads.emplace_back([&, i] {
             const auto local = publish_preview(green);
             const auto name = QString::number(local);
-            start.arrive_and_wait();
+            ready.release();
+            start.acquire();
             for (int j = 0; j < iterations; ++j) {
                 QSize dims;
                 const auto& lookup = (j % 2) ? common : name;
@@ -82,6 +83,8 @@ int main(int argc, char** argv) {
             release_preview(local);
         });
     }
+    ready.acquire(workers);
+    start.release(workers);
     for (auto& thread : threads) thread.join();
     release_preview(shared);
     auto worst = *std::max_element(maxima.begin(), maxima.end());

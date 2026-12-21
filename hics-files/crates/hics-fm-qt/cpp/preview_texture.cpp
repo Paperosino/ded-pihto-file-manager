@@ -11,7 +11,7 @@ struct PreviewFrame {
     std::uint64_t id;
     QImage pixels;
 };
-std::array<std::atomic<std::shared_ptr<const PreviewFrame>>, previewSlots> previewFrames;
+std::array<std::shared_ptr<const PreviewFrame>, previewSlots> previewFrames;
 std::atomic<std::uint64_t> nextPreview{1};
 
 std::uint64_t publish_preview(const QString& source) {
@@ -23,26 +23,26 @@ std::uint64_t publish_preview(const QString& source) {
         const auto id = nextPreview.fetch_add(1, std::memory_order_relaxed);
         if (!id) continue;
         auto& slot = previewFrames[id % previewSlots];
-        if (slot.load()) continue;
+        if (std::atomic_load(&slot)) continue;
         std::shared_ptr<const PreviewFrame> empty;
         auto frame = std::make_shared<const PreviewFrame>(PreviewFrame{id, pixels});
-        if (slot.compare_exchange_strong(empty, frame)) return id;
+        if (std::atomic_compare_exchange_strong(&slot, &empty, frame)) return id;
     }
     return 0;
 }
 
 void release_preview(std::uint64_t id) {
     auto& slot = previewFrames[id % previewSlots];
-    auto previous = slot.load();
+    auto previous = std::atomic_load(&slot);
     if (previous && previous->id == id)
-        slot.compare_exchange_strong(previous, std::shared_ptr<const PreviewFrame>{});
+        std::atomic_compare_exchange_strong(&slot, &previous, std::shared_ptr<const PreviewFrame>{});
 }
 
 QImage preview_pixels(const QString& key) {
     bool ok = false;
     const auto id = key.toULongLong(&ok);
     if (!ok || !id || QString::number(id) != key) return {};
-    auto frame = previewFrames[id % previewSlots].load();
+    auto frame = std::atomic_load(&previewFrames[id % previewSlots]);
     return frame && frame->id == id ? frame->pixels : QImage{};
 }
 
