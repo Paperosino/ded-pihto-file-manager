@@ -672,7 +672,7 @@ mod tests {
             &uri,
             &file.metadata()?,
             &CancellationToken::new(),
-            Instant::now() + Duration::from_millis(300),
+            Instant::now() + super::super::PreviewMode::Thumbnail.budget(),
             (&helper, false),
             CacheContext { cache_only: false, roots: Some(&roots), stats: &stats, config: None },
         );
