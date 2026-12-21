@@ -19,7 +19,7 @@ mod presentation;
 mod provider;
 mod recent;
 pub mod saved;
-pub use recent::{recent, recent_target};
+pub use recent::{recent, recent_target, record_recent};
 mod content;
 pub use background::{maintain, on_battery};
 mod documents;

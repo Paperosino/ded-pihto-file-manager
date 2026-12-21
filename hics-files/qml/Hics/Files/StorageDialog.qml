@@ -1289,7 +1289,36 @@ Dialog {
                         color: Theme.error
                         Accessible.name: issue === "staleMount" ? qsTr("The server lost the file handle. Refresh the mount list and reopen the folder.") : qsTr("The file system disconnected. Remount it outside the app, then refresh the list.")
                     }
-                    Label { Layout.fillWidth: true; text: volume.modelData.label; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.onSurface }
+                    MaterialIcon {
+                        visible: !!volume.modelData.device
+                        symbol: volume.modelData.removable ? "eject" : "storage"
+                        color: Theme.onSurfaceVariant
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: Theme.spaceXS
+                        Label { Layout.fillWidth: true; text: volume.modelData.label; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.onSurface }
+                        Label {
+                            objectName: "volumeDetails-" + volume.index
+                            Layout.fillWidth: true
+                            visible: !!volume.modelData.device
+                            color: Theme.onSurfaceVariant
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            text: {
+                                const row = volume.modelData
+                                if (!row.device) return ""
+                                const parts = [row.removable === true ? qsTr("Removable drive") : row.removable === false ? qsTr("Fixed drive") : qsTr("Drive type unknown")]
+                                if (row.totalBytes) parts.push(Format.dataSizeText(row.totalBytes))
+                                else parts.push(qsTr("Size unknown"))
+                                if (row.freeBytes) parts.push(qsTr("Available ≈ %1").arg(Format.dataSizeText(row.freeBytes)))
+                                else parts.push(row.uri ? qsTr("Free space unknown") : qsTr("Not mounted"))
+                                if (row.readOnly) parts.push(qsTr("Read-only volume"))
+                                return parts.join(" · ")
+                            }
+                        }
+                    }
                     ToolbarButton {
                         objectName: "cameraSend-" + volume.index
                         visible: !!volume.modelData.mtp && dialog.exportCount > 0

@@ -66,6 +66,16 @@ Icon=qa-icon
 
 def verify(private,home,stderr,route):
     fixture_check("PASS handler selection and launch","in",stderr)
+    import xml.etree.ElementTree as ET
+    recent=private/"data/recently-used.xbel"
+    from gi.repository import GLib
+    reader=GLib.BookmarkFile.new()
+    reader.load_from_file(str(recent))
+    expect_equal(reader.get_uris(),[(home/"file2.txt").as_uri()],case="GLib recent URI")
+    expect_equal(reader.get_applications((home/"file2.txt").as_uri()),["HICS Files"],case="GLib recent application")
+    entries=ET.parse(recent).getroot().findall("bookmark")
+    expect_equal([v.attrib["href"] for v in entries],[(home/"file2.txt").as_uri()],case="recent successful dispatch")
+    expect_equal(recent.stat().st_mode & 0o777,0o600,case="private desktop history")
     tools=private/"tools"
     expected=["two words","--icon","qa-icon","Terminal Editor",str(private/"data/applications/qa-terminal.desktop"),str(home/"file2.txt")]
     if route:

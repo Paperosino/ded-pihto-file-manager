@@ -59,10 +59,11 @@ class Manager(dbus.service.Object):
         paths = [dbus.ByteArray(os.fsencode(self.volume.path) + b'\0')] if self.volume.mounted else []
         if 'eject' in self.volume.calls:
             return {}
-        return {DRIVE_PATH: {DRIVE: {'Ejectable': True}}} | {ROOT + '/block_devices/' + name: {
+        return {DRIVE_PATH: {DRIVE: {'Ejectable': True, 'Removable': True}}} | {ROOT + '/block_devices/' + name: {
             'org.freedesktop.UDisks2.Block': {
                 'Drive': dbus.ObjectPath('/' if system else DRIVE_PATH),
-                'HintSystem': system, 'HintIgnore': False, 'DeviceNumber': dbus.UInt64(42),
+                'HintSystem': system, 'HintIgnore': False, 'DeviceNumber': dbus.UInt64(self.volume.path.stat().st_dev),
+                'Size': dbus.UInt64(4000000000), 'IdType': 'ext4',
                 'Device': dbus.ByteArray(b'/dev/mock\0'), 'IdUUID': 'fixture', 'IdLabel': 'Test volume'},
             FS: {'MountPoints': dbus.Array(paths, signature='ay')}}
             for name, system in [('test', False), ('system', True)]}

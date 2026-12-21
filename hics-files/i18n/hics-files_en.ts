@@ -5625,6 +5625,34 @@ Details: %2</translation>
             <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
             <translation>%1 · %2</translation>
         </message>
+        <message>
+            <source>Removable drive</source>
+            <translation>Removable drive</translation>
+        </message>
+        <message>
+            <source>Fixed drive</source>
+            <translation>Fixed drive</translation>
+        </message>
+        <message>
+            <source>Drive type unknown</source>
+            <translation>Drive type unknown</translation>
+        </message>
+        <message>
+            <source>Size unknown</source>
+            <translation>Size unknown</translation>
+        </message>
+        <message>
+            <source>Free space unknown</source>
+            <translation>Free space unknown</translation>
+        </message>
+        <message>
+            <source>Not mounted</source>
+            <translation>Not mounted</translation>
+        </message>
+        <message>
+            <source>Read-only volume</source>
+            <translation>Read-only volume</translation>
+        </message>
     </context>
     <context>
         <name>ArchiveActions</name>

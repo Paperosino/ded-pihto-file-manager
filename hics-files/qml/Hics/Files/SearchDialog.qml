@@ -31,6 +31,9 @@ Dialog {
     signal reveal(var item, var hit)
     property bool recentMode: false
     property bool unavailable: false
+    property string resolvingUri: ""
+    property var unavailableUris: []
+    readonly property int unavailableCount: unavailableUris.length
     FilenamePastePolicy {
         id: searchPaste
         target: input
@@ -39,6 +42,8 @@ Dialog {
     function showRecent(view) {
         owner = view
         recentMode = true
+        unavailableUris = []
+        resolvingUri = ""
         byContent = false
         walk = false
         unavailable = false
@@ -72,6 +77,7 @@ Dialog {
         if (search.busy || !hit) return
         if (recentMode) {
             unavailable = false
+            resolvingUri = hit.uri
             search.resolveRecent(hit.uri)
             return
         }
@@ -92,7 +98,12 @@ Dialog {
         target: search
         function onRecentResolved(result) {
             if (!dialog.visible || !dialog.recentMode) return
-            if (!result) { dialog.unavailable = true; return }
+            if (!result) {
+                dialog.unavailable = true
+                dialog.unavailableUris = dialog.unavailableUris.concat([dialog.resolvingUri])
+                results.currentIndex = -1
+                return
+            }
             const view = dialog.owner
             dialog.close()
             dialog.reveal(view, JSON.parse(result))
@@ -261,7 +272,9 @@ Dialog {
                 enabled: dialog.visible
                 keyNavigationEnabled: true
                 model: {
-                    const rows = dialog.report.rows || []
+                    const all = dialog.report.rows || []
+                    const excluded = new Set(dialog.unavailableUris)
+                    const rows = dialog.recentMode && excluded.size ? all.filter(row => !excluded.has(row.uri)) : all
                     if (!dialog.recentMode || !input.text.trim()) return rows
                     const needle = input.text.trim().toLocaleLowerCase()
                     return rows.filter(row => row.name.toLocaleLowerCase().includes(needle))

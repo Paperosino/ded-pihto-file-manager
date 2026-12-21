@@ -59,3 +59,17 @@ fn retained_copy_is_explained_as_partial_with_its_location_and_reason()
     assert!(text.contains("copy interrupted"), "keep the underlying diagnostic");
     Ok(())
 }
+
+#[test]
+fn readonly_mount_is_not_immutable() -> Result<(), Box<dyn std::error::Error>> {
+    let uri = Uri::parse("file:///media/item")?;
+    let protected = describe_trash_error(&VfsError::Immutable { uri: uri.clone() });
+    let readonly = describe_trash_error(&VfsError::from_io(
+        std::io::Error::from_raw_os_error(libc::EROFS),
+        &uri,
+    ));
+    assert_eq!(protected.to_string(), message("trash_immutable", &[]).to_string());
+    assert_eq!(readonly.to_string(), message("trash_read_only", &[]).to_string());
+    assert_ne!(protected.to_string(), readonly.to_string());
+    Ok(())
+}

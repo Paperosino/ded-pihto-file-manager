@@ -269,6 +269,32 @@ fn devices(bus: &gio::DBusConnection, cancel: &Cancellable) -> Result<Vec<Value>
     volume_rows(&objects)
 }
 
+fn device_type(fs: &str) -> bool {
+    !hics_fm_vfs::mounts::pseudo(fs.as_bytes())
+        && !matches!(
+            fs,
+            "nfs"
+                | "nfs4"
+                | "cifs"
+                | "smb3"
+                | "smbfs"
+                | "9p"
+                | "davfs"
+                | "davfs2"
+                | "sshfs"
+                | "ceph"
+                | "afs"
+                | "sys"
+                | "dev"
+        )
+        && !fs.starts_with("fuse.")
+        && !fs.starts_with("cgroup")
+}
+fn same_device(current: &Value, request: &Value) -> bool {
+    ["id", "device", "uuid", "drive", "uri", "volumeId", "label"]
+        .iter()
+        .all(|field| current[*field] == request[*field])
+}
 fn volume_rows(objects: &Objects) -> Result<Vec<Value>> {
     let mut rows = Vec::new();
     let mut ejectable = std::collections::BTreeSet::new();
@@ -311,11 +337,7 @@ fn volume_rows(objects: &Objects) -> Result<Vec<Value>> {
         };
         let Some(node) = block.get("Device").and_then(Variant::get::<Vec<u8>>) else { continue };
         let label = block.get("IdLabel").and_then(Variant::str).filter(|s| !s.is_empty());
-        if block
-            .get("IdType")
-            .and_then(Variant::str)
-            .is_some_and(|t| hics_fm_vfs::mounts::pseudo(t.as_bytes()))
-        {
+        if block.get("IdType").and_then(Variant::str).is_some_and(|t| !device_type(t)) {
             continue;
         }
         let volume_id = |uuid: &str| {
@@ -332,7 +354,35 @@ fn volume_rows(objects: &Objects) -> Result<Vec<Value>> {
         let uri = path.map(local).transpose()?.unwrap_or_default();
         let node = String::from_utf8_lossy(node.strip_suffix(&[0]).unwrap_or(&node));
         let drive = block.get("Drive").and_then(Variant::str).filter(|d| ejectable.contains(*d));
-        rows.push(json!({"drive":drive,"id":id.as_str(),"device":device.to_string(),"uuid":uuid,"volumeId":volume_id(uuid),"label":label.unwrap_or(&node),"uri":uri}));
+        let physical = block
+            .get("Drive")
+            .and_then(Variant::str)
+            .and_then(|path| objects.iter().find(|(k, _)| k.as_str() == path))
+            .and_then(|(_, v)| v.get(DRIVE));
+        let removable = physical.and_then(|d| d.get("Removable")).and_then(Variant::get::<bool>);
+        let total = block.get("Size").and_then(Variant::get::<u64>).filter(|n| *n > 0);
+        let mounted = path.and_then(|p| {
+            use rustix::fs::{Mode, OFlags, fstat, fstatvfs, open};
+            let fd = open(
+                p,
+                OFlags::PATH | OFlags::CLOEXEC | OFlags::DIRECTORY | OFlags::NOFOLLOW,
+                Mode::empty(),
+            )
+            .ok()?;
+            if fstat(&fd).ok()?.st_dev != device {
+                return None;
+            }
+            let space = fstatvfs(&fd).ok()?;
+            let capacity = space.f_blocks.checked_mul(space.f_frsize)?;
+            let available = space.f_bavail.checked_mul(space.f_frsize)?;
+            let readonly = space.f_flag.contains(rustix::fs::StatVfsMountFlags::RDONLY);
+            (available <= capacity && capacity > 0).then_some((capacity, available, readonly))
+        });
+        let total = mounted.map(|v| v.0).or(total);
+        let free = mounted.map(|v| v.1);
+        let readonly = mounted.is_some_and(|v| v.2)
+            || block.get("ReadOnly").and_then(Variant::get::<bool>).unwrap_or(false);
+        rows.push(json!({"removable":removable,"totalBytes":total.map(|n|n.to_string()),"freeBytes":free.map(|n|n.to_string()),"readOnly":readonly,"drive":drive,"id":id.as_str(),"device":device.to_string(),"uuid":uuid,"volumeId":volume_id(uuid),"label":label.unwrap_or(&node),"uri":uri}));
     }
     Ok(rows)
 }
@@ -507,7 +557,8 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
     }
     let bus = bus()?;
     let rows = devices(&bus, cancel)?;
-    let row = rows.iter().find(|r| **r == requested).ok_or(crate::StorageError::Changed)?;
+    let row =
+        rows.iter().find(|r| same_device(r, &requested)).ok_or(crate::StorageError::Changed)?;
     if action == "open" {
         let uri = row["uri"]
             .as_str()
@@ -672,6 +723,34 @@ mod tests {
             execute("unmount", r#"{"network":true}"#, &Cancellable::new()),
             Err(crate::StorageError::Invalid)
         );
+    }
+    #[test]
+    fn device_filter_and_volatile_fields() {
+        for kind in [
+            "proc",
+            "sys",
+            "sysfs",
+            "dev",
+            "devtmpfs",
+            "devpts",
+            "cgroup2",
+            "securityfs",
+            "debugfs",
+            "tracefs",
+            "nfs4",
+            "smb3",
+            "cifs",
+            "fuse.sshfs",
+            "9p",
+        ] {
+            assert!(!device_type(kind), "unexpected device {kind}");
+        }
+        let a = json!({"id":"mock","device":"42","uuid":"abc","uri":"file:///media/test","freeBytes":"10"});
+        let mut b = a.clone();
+        b["freeBytes"] = json!("9");
+        assert!(same_device(&a, &b), "free space is not identity");
+        b["uuid"] = json!("def");
+        assert!(!same_device(&a, &b), "replaced volume accepted");
     }
     #[test]
     fn mounted_hidden_sibling_blocks_drive_ejection()

@@ -26,9 +26,17 @@ async fn receive(stream: &mut MessageStream) -> bool {
 }
 /// Run as an owned desktop task until the bus disconnects or the window session exits.
 pub async fn monitor_mounts() {
+    let ((), kernel) = tokio::join!(monitor_bus(), hics_fm_vfs::mounts::monitor_namespace(None));
+    if kernel.is_err() {
+        hics_fm_vfs::mounts::invalidate();
+    }
+}
+async fn monitor_bus() {
     let Ok(bus) = Connection::system().await else { return };
     let Ok(mut stream) = listen(&bus).await else { return };
-    while receive(&mut stream).await {}
+    while receive(&mut stream).await {
+        let _snapshot = hics_fm_vfs::mounts::MountPlan::load().await;
+    }
 }
 #[cfg(test)]
 mod tests {

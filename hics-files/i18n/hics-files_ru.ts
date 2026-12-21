@@ -5667,6 +5667,34 @@ Details: %2</source>
             <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
             <translation>%1 · %2</translation>
         </message>
+        <message>
+            <source>Removable drive</source>
+            <translation>Съёмный диск</translation>
+        </message>
+        <message>
+            <source>Fixed drive</source>
+            <translation>Несъёмный диск</translation>
+        </message>
+        <message>
+            <source>Drive type unknown</source>
+            <translation>Тип диска неизвестен</translation>
+        </message>
+        <message>
+            <source>Size unknown</source>
+            <translation>Размер неизвестен</translation>
+        </message>
+        <message>
+            <source>Free space unknown</source>
+            <translation>Свободное место неизвестно</translation>
+        </message>
+        <message>
+            <source>Not mounted</source>
+            <translation>Не подключён</translation>
+        </message>
+        <message>
+            <source>Read-only volume</source>
+            <translation>Том доступен только для чтения</translation>
+        </message>
     </context>
     <context>
         <name>ArchiveActions</name>

@@ -938,7 +938,9 @@ Item {
         case 0: click(sidebar->findChild<QQuickItem*>("storageButton")); return;
         case 1: {
             if (!popup->property("opened").toBool()) return;
-            if (devices.size()!=1 || devices.at(0).toObject()["label"].toString()!="Test volume") {
+            if (devices.size()!=1 || !devices.at(0).toObject()["removable"].toBool()
+                || devices.at(0).toObject()["totalBytes"].toString()!="4000000000"
+                || devices.at(0).toObject()["label"].toString()!="Test volume") {
                 qWarning() << error << devices; fail("volume list"); return;
             }
             if (!address->isVisible() || !address->isEnabled()) return;
@@ -1014,6 +1016,13 @@ Item {
             click(sidebar->findChild<QQuickItem*>("storageButton")); return;
         case 5:
             if (!popup->property("opened").toBool()) return;
+            if (devices.size()!=1 || devices.first().toObject()["freeBytes"].toString().isEmpty()
+                || devices.first().toObject()["freeBytes"].toString().toULongLong()
+                    > devices.first().toObject()["totalBytes"].toString().toULongLong()
+                || !button("volumeDetails-0") || !button("volumeDetails-0")->isVisible()
+                || button("volumeDetails-0")->property("truncated").toBool()) {
+                fail("volume details missing"); return;
+            }
             click(button("unmountVolume-0")); return;
         case 6:
             if (!service->property("holders").toString().split(", ").contains(qEnvironmentVariable("HICS_FM_TEST_HOLDER_PID"))) {
@@ -1246,6 +1255,7 @@ Item {
         }
         case 2:
             if (!popup->property("unavailable").toBool()) return;
+            if (popup->property("unavailableCount").toInt()!=1) {fail("recent missing marker");return;}
             key(Qt::Key_Down); key(Qt::Key_Return); ++p.stage; return;
         case 3:
             if (popup->property("visible").toBool()) return;

@@ -39,6 +39,9 @@ mod qobject {
         #[qinvokable]
         fn cancel(self: Pin<&mut FileActivation>);
         #[qinvokable]
+        #[cxx_name = "portalAccepted"]
+        fn portal_accepted(self: Pin<&mut FileActivation>);
+        #[qinvokable]
         #[cxx_name = "confirmChoice"]
         fn confirm_choice(self: Pin<&mut FileActivation>);
     }
@@ -96,6 +99,7 @@ pub struct FileActivationRust {
     generation: u64,
     cancellation: CancellationToken,
     pending: Option<PreparedFile>,
+    recent: Option<Uri>,
 }
 impl Drop for FileActivationRust {
     fn drop(&mut self) {
@@ -129,7 +133,19 @@ impl qobject::FileActivation {
             }
         });
     }
+    pub fn portal_accepted(mut self: Pin<&mut Self>) {
+        if let (Some(uri), Some(runtime)) =
+            (self.as_mut().rust_mut().recent.take(), crate::runtime_handle())
+        {
+            runtime.spawn_blocking(move || {
+                if hics_fm_search::record_recent(&uri).is_err() {
+                    eprintln!("hics-fm: cannot update desktop history");
+                }
+            });
+        }
+    }
     pub fn cancel(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().recent = None;
         self.rust().cancellation.cancel();
         self.as_mut().cancel_portal();
         self.as_mut().rust_mut().pending = None;
@@ -185,7 +201,10 @@ impl qobject::FileActivation {
                 }
                 model.as_mut().set_preparing(false);
                 match result {
-                    Ok(saved) => model.set_association_failed(!saved),
+                    Ok(saved) => {
+                        model.as_mut().portal_accepted();
+                        model.set_association_failed(!saved)
+                    },
                     Err(e) => model.set_preparation_error(crate::model::message(
                         "action_open",
                         &[&e.to_string()],
@@ -279,6 +298,7 @@ impl qobject::FileActivation {
                         }
                     },
                     Ok(PreparedOpen::File(file)) => {
+                        model.as_mut().rust_mut().recent = Some(uri);
                         if let Some(choices) = choices {
                             if !ask && !preferred {
                                 model.as_mut().start_portal(

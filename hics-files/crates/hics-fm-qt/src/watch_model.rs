@@ -126,6 +126,7 @@ impl qobject::FolderModel {
         self.as_mut().set_watch_error(QString::default());
         let qt = self.qt_thread();
         runtime.spawn(async move {
+            let mut volume = hics_fm_vfs::mounts::VolumeWatch::subscribe(&uri).await;
             let result = LocalBackend.observe(&uri, WatchMode::DirtyOnly, context).await;
             let mut stream = match result {
                 Ok(stream) => stream,
@@ -185,6 +186,10 @@ impl qobject::FolderModel {
                         if new_access!=access {stream.touch();access=new_access;}
                         continue;
                     },
+                    _=async {match &mut volume{
+                        Some(v)=>v.detached().await,
+                        None=>std::future::pending::<()>().await,
+                    }}=>Ok(Some(WatchEvent::Unmounted)),
                     event=stream.next_event()=>event,
                 };
                 let event = match next {
@@ -199,7 +204,8 @@ impl qobject::FolderModel {
                     continue;
                 }
                 let current_mechanism = stream.mechanism();
-                let ended = event.is_err()
+                let ended = matches!(event, Ok(WatchEvent::Unmounted))
+                    || event.is_err()
                     || (current_mechanism != WatchMechanism::Polling
                         && matches!(
                             &event,
@@ -218,7 +224,13 @@ impl qobject::FolderModel {
                                     WatchMechanism::Polling => "polling",
                                 },
                             ));
-                            model.as_mut().watch_hint();
+                            if matches!(event, Ok(WatchEvent::Unmounted)) {
+                                model.as_mut().set_listing_failure(QString::from("disconnected"));
+                                model.as_mut().set_volume_read_only(true);
+                                model.as_mut().set_volume_free_bytes(QString::default());
+                            } else {
+                                model.as_mut().watch_hint();
+                            }
                             if ended
                                 && !active.is_cancelled()
                                 && model.rust().watch_serial == serial

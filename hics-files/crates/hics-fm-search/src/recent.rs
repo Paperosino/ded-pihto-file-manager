@@ -1,9 +1,11 @@
-//! Read-only local projection of XDG recently-used.xbel. Enumeration never opens a target.
+//! Local projection of XDG recently-used.xbel. Enumeration never opens a target.
+mod record;
 use super::*;
 use quick_xml::{
     Reader,
     events::{BytesStart, Event},
 };
+pub use record::record_recent;
 use std::{
     collections::BTreeMap,
     io::{Read, Write},
@@ -128,16 +130,7 @@ pub fn recent(cancel: impl Fn() -> bool) -> Result<String> {
     if cancel() {
         return Err("cancelled".into());
     }
-    let data = env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .or_else(|| {
-            env::var_os("HOME")
-                .map(PathBuf::from)
-                .filter(|p| p.is_absolute())
-                .map(|p| p.join(".local/share"))
-        })
-        .ok_or("missing data directory")?;
+    let data = data_root()?;
     let file = match fs::OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
@@ -160,7 +153,26 @@ pub fn recent(cancel: impl Fn() -> bool) -> Result<String> {
 pub fn recent_target(address: &str) -> Result<String> {
     let uri = Uri::parse(address)?;
     let path = Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()));
+    rustix::fs::accessat(
+        rustix::fs::CWD,
+        path,
+        rustix::fs::Access::READ_OK,
+        rustix::fs::AtFlags::EACCESS,
+    )?;
     Ok(hit(path, &path.symlink_metadata()?)?.to_string())
+}
+
+fn data_root() -> Result<PathBuf> {
+    env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| {
+            env::var_os("HOME")
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .map(|p| p.join(".local/share"))
+        })
+        .ok_or_else(|| "missing data directory".into())
 }
 
 #[cfg(test)]

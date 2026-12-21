@@ -516,3 +516,52 @@ fn mount_cache_stable_lookup_loop() -> std::io::Result<()> {
     assert!(reused > 0, "none of the 10000 consecutive lookups shared a snapshot");
     Ok(())
 }
+
+/// Dedicated kernel wakeup. Reopen after notification to consume the old poll generation.
+/// Caller owns the listener future, dropping it closes the fd.
+pub async fn monitor_namespace(
+    mut ready: Option<tokio::sync::oneshot::Sender<()>>,
+) -> std::io::Result<()> {
+    use tokio::io::{Interest, unix::AsyncFd};
+    loop {
+        let file = tokio::task::spawn_blocking(|| File::open("/proc/self/mounts")).await??;
+        let fd = AsyncFd::with_interest(file, Interest::PRIORITY | Interest::ERROR)?;
+        let _snapshot = MountPlan::load().await;
+        if let Some(tx) = ready.take() {
+            let _sent = tx.send(());
+        }
+        let _ready = fd.ready(Interest::PRIORITY | Interest::ERROR).await?;
+        invalidate();
+    }
+}
+
+/// A subscription belongs to a single tab and a single mount generation.
+pub struct VolumeWatch {
+    key: VolumeKey,
+    path: std::path::PathBuf,
+    events: tokio::sync::broadcast::Receiver<VolumeRemoved>,
+}
+impl VolumeWatch {
+    /// Subscribe before reading the plan, avoiding a missed detach during setup.
+    pub async fn subscribe(uri: &hics_fm_core::Uri) -> Option<Self> {
+        let events = removals();
+        let path = std::path::PathBuf::from(OsStr::from_bytes(uri.try_local_bytes()?));
+        let key = MountPlan::load().await.at(&path)?.key.clone();
+        Some(Self { key, path, events })
+    }
+    /// Ignore unrelated detachments. On lag compare against the latest snapshot.
+    pub async fn detached(&mut self) {
+        loop {
+            match self.events.recv().await {
+                Ok(v) if v.0.key == self.key => return,
+                Ok(_) => continue,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                    if MountPlan::load().await.at(&self.path).map(|v| &v.key) != Some(&self.key) {
+                        return;
+                    }
+                },
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+            }
+        }
+    }
+}

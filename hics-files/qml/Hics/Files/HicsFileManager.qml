@@ -1085,6 +1085,7 @@ ApplicationWindow {
     FileActivation {
         id: activation
         onPortalUnavailable: fallbackApplication()
+        onPortalFinished: response => { if (response === 0) portalAccepted() }
         Component.onCompleted: listenDesktop()
         onDesktopRequested: payload => desktop.acceptRequest(JSON.parse(payload))
         objectName: "fileActivation"
@@ -1941,6 +1942,15 @@ ApplicationWindow {
                     }
                 }
             }
+        }
+        Label {
+            objectName: "volumeReadOnlyNotice"
+            Layout.fillWidth: true
+            visible: !!window.selectionStatusModel && window.selectionStatusModel.volumeReadOnly && window.selectionStatusModel.listingFailure !== "disconnected"
+            text: qsTranslate("StorageDialog", "Read-only volume")
+            color: Theme.onSurfaceVariant
+            wrapMode: Text.Wrap
+            Accessible.name: text
         }
         Label {
             Layout.fillWidth: true
