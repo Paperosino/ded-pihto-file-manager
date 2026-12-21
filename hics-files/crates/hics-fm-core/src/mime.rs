@@ -58,12 +58,16 @@ fn table_capacity(bytes: &[u8], offset: usize, stride: usize) -> usize {
 
 /// Read a zero-terminated string at `offset`.
 fn text(bytes: &[u8], offset: usize) -> Option<String> {
+    borrowed_text(bytes, offset).map(str::to_owned)
+}
+
+fn borrowed_text(bytes: &[u8], offset: usize) -> Option<&str> {
     if offset == 0 || offset >= bytes.len() {
         return None;
     }
     let rest = bytes.get(offset..)?;
     let end = rest.iter().position(|byte| *byte == 0)?;
-    String::from_utf8(rest.get(..end)?.to_vec()).ok()
+    std::str::from_utf8(rest.get(..end)?).ok()
 }
 
 impl MimeCache {
@@ -94,90 +98,86 @@ impl MimeCache {
 
     /// The MIME type by content, reading at most eight kilobytes (REQ-META-026).
     ///
-    /// Each top-level `Match` carries a priority and a list of matchlets; a matchlet tests
-    /// bytes at `range_start` for `value_length` bytes with an optional mask, and may have
-    /// children that must also match. The first top-level match whose whole tree succeeds
-    /// wins, because the list is sorted by descending priority.
+    /// Siblings are alternatives. A matching parent with children requires at
+    /// least one matching child. Higher-priority rules precede lower-priority rules.
     #[must_use]
     pub fn by_magic(&self, content: &[u8]) -> Option<String> {
+        let content = &content[..content.len().min(SNIFF_LIMIT)];
         let list = self.magic_list()?;
         let count = word(&self.bytes, list)? as usize;
-        let first = word(&self.bytes, list + 8)? as usize;
+        let first = word(&self.bytes, list.checked_add(8)?)? as usize;
+        // Bound shared subtrees, cycles and repeated long masked comparisons.
+        let mut budget = 16 * 1024 * 1024;
         for index in 0..count {
             let entry = first.checked_add(index.checked_mul(16)?)?;
-            let mime_offset = word(&self.bytes, entry + 4)? as usize;
-            let matchlets = word(&self.bytes, entry + 8)? as usize;
-            let first_matchlet = word(&self.bytes, entry + 12)? as usize;
-            let mut all = matchlets > 0;
-            for child in 0..matchlets {
-                let node = first_matchlet.checked_add(child.checked_mul(32)?)?;
-                if !self.matchlet_holds(node, content) {
-                    all = false;
-                    break;
-                }
-            }
-            if all {
+            let mime_offset = word(&self.bytes, entry.checked_add(4)?)? as usize;
+            let alternatives = word(&self.bytes, entry.checked_add(8)?)?;
+            let nodes = word(&self.bytes, entry.checked_add(12)?)? as usize;
+            if self.matches_any(nodes, alternatives, content, 0, &mut budget)? {
                 return text(&self.bytes, mime_offset);
             }
         }
         None
     }
 
-    /// Whether one matchlet and its children hold for `content`.
-    ///
-    /// A malformed node is "does not hold" rather than an error: the cache is data from
-    /// another program, and a rule that cannot be read must not decide a type.
-    fn matchlet_holds(&self, node: usize, content: &[u8]) -> bool {
-        let Some(start) = word(&self.bytes, node).map(|value| value as usize) else { return false };
-        let Some(length) = word(&self.bytes, node + 4) else { return false };
-        let Some(value_length) = word(&self.bytes, node + 12).map(|value| value as usize) else {
-            return false;
-        };
-        let Some(value_offset) = word(&self.bytes, node + 16).map(|value| value as usize) else {
-            return false;
-        };
-        let Some(mask_offset) = word(&self.bytes, node + 20).map(|value| value as usize) else {
-            return false;
-        };
-        let Some(children) = word(&self.bytes, node + 24) else { return false };
-        let Some(first_child) = word(&self.bytes, node + 28).map(|value| value as usize) else {
-            return false;
-        };
-        // `range_length` is the length of the region the rule *may* compare across, not the
-        // number of bytes it needs: a PNG rule has range_length 1 and an eight-byte value.
-        // The comparison therefore spans the value's own length, and the region only caps
-        // how far it may reach.
-        let Some(value_end) = value_offset.checked_add(value_length) else { return false };
-        let Some(value) = self.bytes.get(value_offset..value_end) else { return false };
-        let wanted = value.len().max(length as usize);
-        let Some(end) = start.checked_add(wanted) else { return false };
-        let Some(window) = content.get(start..end) else { return false };
-        if window.len() < value.len() {
-            return false;
+    fn matches_any(
+        &self,
+        first: usize,
+        count: u32,
+        content: &[u8],
+        depth: u8,
+        budget: &mut usize,
+    ) -> Option<bool> {
+        if depth >= 32 {
+            return None;
         }
-        for (index, expected) in value.iter().enumerate() {
-            let mask = if mask_offset == 0 {
-                0xff
-            } else {
-                match self.bytes.get(mask_offset + index) {
-                    Some(mask) => *mask,
-                    None => return false,
+        for index in 0..count as usize {
+            *budget = budget.checked_sub(32)?;
+            let node = first.checked_add(index.checked_mul(32)?)?;
+            let fields = self.bytes.get(node..node.checked_add(32)?)?;
+            let start = word(fields, 0)? as usize;
+            let range = word(fields, 4)? as usize;
+            let size = word(fields, 12)? as usize;
+            let offset = word(fields, 16)? as usize;
+            let mask = word(fields, 20)? as usize;
+            if size == 0 || range == 0 || size > content.len().saturating_sub(start) {
+                continue;
+            }
+            let value = self.bytes.get(offset..offset.checked_add(size)?)?;
+            let mask =
+                if mask == 0 { None } else { Some(self.bytes.get(mask..mask.checked_add(size)?)?) };
+            // RANGE_LENGTH counts candidate start positions. Even a short file
+            // can match near the beginning of a much larger search interval.
+            let windows = content.get(start..)?.windows(size).take(range);
+            let mut found = false;
+            for candidate in windows {
+                *budget = budget.checked_sub(size)?;
+                if mask.map_or_else(
+                    || candidate == value,
+                    |bits| {
+                        candidate.iter().zip(value).zip(bits).all(|((&a, &b), &m)| a & m == b & m)
+                    },
+                ) {
+                    found = true;
+                    break;
                 }
-            };
-            let actual = *window.get(index).unwrap_or(&0);
-            if actual & mask != expected & mask {
-                return false;
+            }
+            if found {
+                let children = word(fields, 24)?;
+                if children == 0
+                    || self.matches_any(
+                        word(fields, 28)? as usize,
+                        children,
+                        content,
+                        depth + 1,
+                        budget,
+                    )?
+                {
+                    return Some(true);
+                }
             }
         }
-        for child in 0..children {
-            let Some(child_node) = first_child.checked_add(child as usize * 32) else {
-                return false;
-            };
-            if !self.matchlet_holds(child_node, content) {
-                return false;
-            }
-        }
-        true
+        Some(false)
     }
 
     /// Immediate `sub-class-of` parents of a MIME type, in cache order.
@@ -322,7 +322,10 @@ impl MimeCache {
     /// backwards from its last character, keeping the deepest leaf it passed.
     #[must_use]
     pub fn by_suffix(&self, name: &str) -> Option<String> {
-        let lowered = name.to_lowercase();
+        self.suffix_lowered(&name.to_lowercase())
+    }
+
+    fn suffix_lowered(&self, lowered: &str) -> Option<String> {
         let tree = self.suffix_tree()?;
         let root_count = word(&self.bytes, tree)? as usize;
         let first_root = word(&self.bytes, tree + 4)? as usize;
@@ -405,10 +408,47 @@ impl MimeCache {
         best.map(|(_, mime)| mime)
     }
 
-    /// The MIME type for `name`: suffix first, glob second, `None` when nothing matches.
+    // LiteralList is sorted by literal. Case-sensitive records use the original
+    // spelling, the other records contain the folded name. Never allocate a
+    // String for each visited key in this hot path.
+    fn literal(&self, key: &str, exact: bool) -> Option<String> {
+        let table = word(&self.bytes, 12)? as usize;
+        let count = word(&self.bytes, table)? as usize;
+        if count > table_capacity(&self.bytes, table, 12) {
+            return None;
+        }
+        let record = |i: usize| table + 4 + i * 12;
+        let literal = |i: usize| borrowed_text(&self.bytes, word(&self.bytes, record(i))? as usize);
+        let (mut lo, mut hi) = (0, count);
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            if literal(mid)? < key {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        let mut best = None;
+        let mut weight = 0;
+        while lo < count && literal(lo)? == key {
+            let flags = word(&self.bytes, record(lo) + 8)?;
+            if (flags & 0x100 != 0) == exact && flags & 0xff > weight {
+                weight = flags & 0xff;
+                best = Some(word(&self.bytes, record(lo) + 4)?);
+            }
+            lo += 1;
+        }
+        text(&self.bytes, best? as usize)
+    }
+
+    /// Literal names take precedence over suffixes, then other wildcard patterns.
     #[must_use]
     pub fn lookup(&self, name: &str) -> Option<String> {
-        self.by_suffix(name).or_else(|| self.by_glob(name))
+        let folded = name.to_lowercase();
+        self.literal(name, true)
+            .or_else(|| self.literal(&folded, false))
+            .or_else(|| self.suffix_lowered(&folded))
+            .or_else(|| self.by_glob(name))
     }
 }
 
@@ -835,6 +875,53 @@ pub const SNIFF_LIMIT: usize = 8192;
 mod resolve_tests {
     use super::*;
 
+    #[test]
+    fn magic_searches_each_offset_and_requires_one_alternative_at_each_level() {
+        let mut bytes = vec![0u8; 256];
+        // Two root alternatives X or A with children Y or masked B.
+        for (start, fields) in [
+            (0, [0, 1, 1, 1, 200, 0, 0, 0]),
+            (32, [0, 100, 1, 1, 201, 0, 2, 64]),
+            (64, [0, 1, 1, 1, 202, 0, 0, 0]),
+            (96, [2, 1, 1, 1, 203, 204, 0, 0]),
+        ] {
+            for (i, n) in fields.into_iter().enumerate() {
+                let at = start + i * 4;
+                bytes[at..at + 4].copy_from_slice(&u32::to_be_bytes(n));
+            }
+        }
+        bytes[200..205].copy_from_slice(b"XAYB\xdf");
+        let mut cache = MimeCache { bytes };
+        for (content, expected) in
+            [(b"X..", true), (b".Ab", true), (b".Ac", false), (b"..b", false)]
+        {
+            assert_eq!(cache.matches_any(0, 2, content, 0, &mut 4096), Some(expected));
+        }
+        cache.bytes[60..64].copy_from_slice(&32u32.to_be_bytes());
+        assert_eq!(cache.matches_any(0, 2, b".Ab", 0, &mut 4096), None);
+        assert_eq!(cache.matches_any(0, 2, b"X..", 0, &mut 1), None);
+    }
+
+    #[test]
+    fn literal_names_override_suffixes_and_respect_case_flags() {
+        let mut bytes = vec![0; 128];
+        for (i, n) in
+            [(12, 32), (32, 2), (36, 72), (40, 96), (44, 0x132), (48, 80), (52, 96), (56, 50)]
+        {
+            bytes[i..i + 4].copy_from_slice(&u32::to_be_bytes(n));
+        }
+        bytes[72..77].copy_from_slice(b"BUILD");
+        bytes[80..89].copy_from_slice(b"build.txt");
+        bytes[96..102].copy_from_slice(b"x/test");
+        let db = MimeCache { bytes };
+        assert_eq!(db.lookup("BUILD").as_deref(), Some("x/test"));
+        assert_eq!(db.lookup("Build"), None);
+        assert_eq!(db.lookup("Build.txt").as_deref(), Some("x/test"));
+        if let Some(real) = cache() {
+            assert_eq!(real.lookup("meson_options.txt").as_deref(), Some("text/x-meson"));
+        }
+    }
+
     fn cache() -> Option<MimeCache> {
         match MimeCache::load() {
             Ok(cache) => Some(cache),
@@ -940,9 +1027,18 @@ mod resolve_tests {
     #[test]
     fn the_narrower_type_wins_when_both_have_an_opinion() {
         let Some(cache) = cache() else { return };
-        let script = b"#!/usr/bin/env python3\nprint('hi')\n".to_vec();
-        let mime = resolve(Some(&cache), ObjectKind::File, "tool.py", Some(&script));
-        assert_eq!(mime, "text/x-python", "the name is narrower than plain text");
+        let source = b"print('hi')\n";
+        assert_eq!(
+            resolve(Some(&cache), ObjectKind::File, "tool.py", Some(source)),
+            "text/x-python",
+            "the name is narrower than plain text"
+        );
+        let script = b"#!/usr/bin/env python3\nprint('hi')\n";
+        assert_eq!(
+            resolve(Some(&cache), ObjectKind::File, "tool.py", Some(script)),
+            "text/x-python3",
+            "the Python 3 signature refines the generic Python suffix"
+        );
     }
 
     /// The subclass rules from the freedesktop specification itself.
