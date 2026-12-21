@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-004",
+  "spec": "| REQ-VFS-004 | Если возможность не заявлена в `caps`, соответствующий метод MUST вернуть `Unsupported`, а не errno-производную ошибку. | MUST | property-тест по всем методам и всем бэкендам |",
+  "build": "3441b4f5227e3ed7d8e3b275452c918e36f7445d",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Отсутствующие методы архивного бэкенда",
+      "expected": "Незаявленные запросы возвращают Unsupported до обращения к имени",
+      "observed": "Проверены все неподдержанные запросы с корнем, отсутствующим и сырым именем, отдельно проверен None для опциональных интерфейсов",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-archive:backend::tests::archive_caps_and_refusals_agree"
+      ],
+      "route": "VfsBackend → capabilities → вызов операции",
+      "check": "rust:hics-fm-backend-archive:backend::tests::archive_caps_and_refusals_agree"
+    },
+    {
+      "condition": "Локальные ограничения",
+      "expected": "Нет потока архива и замены, поддержаны no-replace, sparse и перенос xattr",
+      "observed": "Три класса входов для потока вернули Unsupported, проверен набор локальных возможностей",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::local_refuses_archive_stream_before_lookup",
+        "rust:hics-fm-backend-local:namespace::local_capabilities_exclude_replace",
+        "gui:TRASH",
+        "gui:RENAME"
+      ],
+      "route": "VfsBackend → capabilities → вызов операции",
+      "check": "rust:hics-fm-backend-local:namespace::local_refuses_archive_stream_before_lookup + rust:hics-fm-backend-local:namespace::local_capabilities_exclude_replace + gui:TRASH + gui:RENAME"
+    }
+  ]
+}

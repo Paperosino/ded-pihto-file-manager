@@ -12137,9 +12137,18 @@
       "source": "docs/spec/08-metadata.md",
       "line": 1796,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/namespace.rs",
+        "crates/hics-fm-backend-local/src/sys/removal.rs",
+        "crates/hics-fm-backend-local/src/trash.rs",
+        "docs/implementation/VFS_MIGRATION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-128.json",
+        "rust:hics-fm-backend-local:namespace::tests::protected_flags_are_masked_and_distinct"
+      ],
+      "remaining": "Нет полной проверки всех операций с реальными флагами и диалогами."
     },
     {
       "id": "REQ-META-129",
@@ -26892,9 +26901,21 @@
       "source": "docs/spec/06-vfs.md",
       "line": 674,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-archive/src/backend.rs",
+        "docs/implementation/VFS_MIGRATION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-004.json",
+        "rust:hics-fm-backend-archive:backend::tests::archive_caps_and_refusals_agree",
+        "rust:hics-fm-backend-local:namespace::local_refuses_archive_stream_before_lookup",
+        "rust:hics-fm-backend-local:namespace::local_capabilities_exclude_replace",
+        "gui:TRASH",
+        "gui:RENAME"
+      ]
     },
     {
       "id": "REQ-VFS-005",
@@ -27269,9 +27290,18 @@
       "source": "docs/spec/06-vfs.md",
       "line": 1285,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/namespace.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "docs/implementation/VFS_MIGRATION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-033.json",
+        "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape",
+        "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times"
+      ],
+      "remaining": "Не проверены все открытия вне namespace и реальная гонка с EAGAIN."
     },
     {
       "id": "REQ-VFS-034",
@@ -28346,9 +28376,18 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1088,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-core/src/uri.rs",
+        "crates/hics-fm-backend-local/src/namespace.rs",
+        "docs/implementation/VFS_MIGRATION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-101.json",
+        "rust:hics-fm-backend-local:namespace::tests::uri_boundary_rejects_implicit_paths",
+        "rust:hics-fm-core:uri::tests::canonical_roundtrip_for_ten_thousand_posix_paths"
+      ]
     },
     {
       "id": "REQ-VFS-102",
@@ -28373,9 +28412,17 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1091,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/namespace.rs",
+        "crates/hics-fm-core/src/uri.rs",
+        "docs/implementation/VFS_MIGRATION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-104.json",
+        "rust:hics-fm-backend-local:namespace::tests::uri_boundary_rejects_implicit_paths",
+        "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
+      ]
     },
     {
       "id": "REQ-VFS-105",
@@ -28426,9 +28473,22 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 980,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-archive/src/backend.rs",
+        "docs/implementation/VFS_MIGRATION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-202.json",
+        "rust:hics-fm-backend-archive:backend::tests::archive_caps_and_refusals_agree",
+        "rust:hics-fm-backend-local:namespace::local_refuses_archive_stream_before_lookup",
+        "rust:hics-fm-backend-local:namespace::local_capabilities_exclude_replace",
+        "gui:TRASH",
+        "gui:RENAME"
+      ],
+      "remaining": "Доступны две реализации VfsBackend вместо четырёх из приёмочного условия."
     },
     {
       "id": "REQ-VFS-203",

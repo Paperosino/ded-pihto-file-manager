@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-101",
+  "spec": "| REQ-VFS-101 | Канонический `Uri` — единственный идентификатор ресурса; путь без схемы недопустим | MUST | ARCH-SKELETON §B | компиляция: API принимает только `Uri` |",
+  "build": "3441b4f5227e3ed7d8e3b275452c918e36f7445d",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Путь без схемы не является Uri",
+      "expected": "Публичная сигнатура принимает только Uri",
+      "observed": "Отрицательный пример компиляции list и отклонение строк без схемы, включая абсолютный путь",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::uri_boundary_rejects_implicit_paths"
+      ],
+      "route": "Uri::parse → VfsBackend::list",
+      "check": "rust:hics-fm-backend-local:namespace::tests::uri_boundary_rejects_implicit_paths"
+    },
+    {
+      "condition": "Каноническая форма",
+      "expected": "Обратимое кодирование байтов",
+      "observed": "Круговое преобразование 10 000 POSIX-путей и имени с #, % и не-UTF-8",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-core:uri::tests::canonical_roundtrip_for_ten_thousand_posix_paths"
+      ],
+      "route": "Uri::parse → VfsBackend::list",
+      "check": "rust:hics-fm-core:uri::tests::canonical_roundtrip_for_ten_thousand_posix_paths"
+    }
+  ]
+}

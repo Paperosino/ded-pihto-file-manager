@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-033",
+  "spec": "| REQ-VFS-033 | Открытия MUST использовать `openat2` с `RESOLVE_BENEATH\\|RESOLVE_NO_MAGICLINKS`; при `EAGAIN` — повтор (не более 3 раз). | MUST | тест с гонкой rename каталога |",
+  "build": "3441b4f5227e3ed7d8e3b275452c918e36f7445d",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Ограничение разрешения",
+      "expected": "Запрет выхода через ссылку",
+      "observed": "Ядро отказало с EXDEV",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
+      ],
+      "route": "namespace::opened → openat2",
+      "check": "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
+    },
+    {
+      "condition": "Повторы",
+      "expected": "Только EAGAIN до трёх повторов",
+      "observed": "Детерминированная подстановка ошибок и успех четвёртого вызова",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times"
+      ],
+      "route": "namespace::opened → openat2",
+      "check": "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times"
+    },
+    {
+      "condition": "Не проверены все открытия вне namespace и реальная гонка с EAGAIN.",
+      "verdict": "NOT RUN",
+      "reason": "Не проверены все открытия вне namespace и реальная гонка с EAGAIN."
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "id": "REQ-VFS-101",
+  "schema": 2,
+  "sources": "252348011f9ba3b2d4d31305b4c23832ac224310bc73e71cf725da1209262694",
+  "requirement": "1c06cda9642f115e76335441b3e642c5ef8c625f4b4e4454d6b0ecd66415adc6",
+  "matrix": "818cf03f88d37555c7b877b7db3f96f6cbc9487eb3a60c397da27324d9573e19",
+  "spec": "0aa71f186438c8448a04f932a2bc801959d3aec4776f62d187471731546025b8",
+  "status": "PASS",
+  "mode": "development",
+  "base": "f29ed84d97e4689672d1d5f79a9cb6c10a95bf76",
+  "binary": "4ceacdc8734108c31f45c66a7fd8b3d917271fd881a488e69dec0e8e13ddbc02",
+  "cli": "5664dd50f77487e67a22696819d9b76cfbe7e05eccb1f7ea7d2ec61e2cc37770",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "059358c7ea115bb2e7bf82dcd76094fd323e2342d8f465080a7dc4c73ab431ef"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "e6ea983e19da6e6a552064ef8c9b2889a59f52049648278a4c27f8cda16c6f40",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3133a2e64266072c8720359318f39878229a437b7f1afff1796836aaded91171",
+      "cacheKey": "b99dd5704b87e395c0b8dd82f9db48bbd9c84cffa5cc849d5e3767cd49b28cec",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "256cfd040a039df97e51a0c15e36133c75280464d984c4283d5e30831a9ba9fa",
+      "cacheKey": "c69f1104869b5790f77d2a7bad1d4c383918317328a47d23aeab494b542d2c40",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "46e25e71a92c826a36eabc138095599f6d7a1263ab0f5011c52fc1aefc18f216",
+      "cacheKey": "c6758ff05743eb21ba89b292bbdaf4a43b0620788abdd1ba6f9cd423c1bb2886",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:namespace::tests::uri_boundary_rejects_implicit_paths": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f91889c19190d3e9c514628471b919a0d00be0601706259875cfa0f0c87d71d4",
+      "cacheKey": "874bf7ca93537d97e1604c9f521d1a5da45ca1788508d206da932cef61698d21",
+      "reused": false
+    },
+    "rust:hics-fm-core:uri::tests::canonical_roundtrip_for_ten_thousand_posix_paths": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "35d158f620fe0888dac8441ae0183a6c35439abaebac904bb51985328c95917e",
+      "cacheKey": "d147ae823ee537eee227a650057f025340888d617e12d794726cb9e5e82d1b55",
+      "reused": false
+    }
+  },
+  "frames": {}
+}

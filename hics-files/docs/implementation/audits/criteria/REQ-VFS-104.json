@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-104",
+  "spec": "| REQ-VFS-104 | Относительные пути не разрешаются от CWD: только абсолютные или от `dirfd` (`openat2` + `RESOLVE_BENEATH`) | MUST | F-07 | тест с симлинком, ведущим за пределы каталога |",
+  "build": "3441b4f5227e3ed7d8e3b275452c918e36f7445d",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Относительный родитель",
+      "expected": "Запрет неявного CWD",
+      "observed": "Отклонены точка в open и относительные байты при построении Uri",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::uri_boundary_rejects_implicit_paths",
+        "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
+      ],
+      "route": "Uri → namespace::open → namespace::opened",
+      "check": "rust:hics-fm-backend-local:namespace::tests::uri_boundary_rejects_implicit_paths + rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
+    },
+    {
+      "condition": "Закреплённый родитель",
+      "expected": "Не выходить за каталог через симлинк",
+      "observed": "EXDEV для ссылки наружу, абсолютного и родительского пути. После замены родителя прочитан исходный файл",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
+      ],
+      "route": "Uri → namespace::open → namespace::opened",
+      "check": "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
+    }
+  ]
+}

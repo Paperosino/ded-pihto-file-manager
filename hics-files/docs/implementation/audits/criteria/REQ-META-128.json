@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-META-128",
+  "spec": "| REQ-META-128 | `immutable`/`append` MUST обнаруживаться до попытки операции и объясняться в диалоге. | MUST | UI-тест |",
+  "build": "3441b4f5227e3ed7d8e3b275452c918e36f7445d",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Флаги подтверждены маской",
+      "expected": "Разные коды для append и immutable",
+      "observed": "Проверены оба бита с маской и без неё",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::protected_flags_are_masked_and_distinct"
+      ],
+      "route": "remove_checked → statx → preflight",
+      "check": "rust:hics-fm-backend-local:namespace::tests::protected_flags_are_masked_and_distinct"
+    },
+    {
+      "condition": "Нет полной проверки всех операций с реальными флагами и диалогами.",
+      "verdict": "NOT RUN",
+      "reason": "Нет полной проверки всех операций с реальными флагами и диалогами."
+    }
+  ]
+}

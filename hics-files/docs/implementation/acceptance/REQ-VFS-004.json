@@ -1,0 +1,142 @@
+{
+  "id": "REQ-VFS-004",
+  "schema": 2,
+  "sources": "252348011f9ba3b2d4d31305b4c23832ac224310bc73e71cf725da1209262694",
+  "requirement": "4af0c22ad5b16f79b1099ca33b432897ef3ec9b7b213c6026fde62e2f31d3da4",
+  "matrix": "dc680b8db2c3563c7f1a7ae5efd1e9a40e58bad3cc4069db2ce700d7307a03e7",
+  "spec": "93717ad973808d9bb4293b35b40202d405c0f6a2fc39a14d06d4258277408271",
+  "status": "PASS",
+  "mode": "development",
+  "base": "f29ed84d97e4689672d1d5f79a9cb6c10a95bf76",
+  "binary": "4ceacdc8734108c31f45c66a7fd8b3d917271fd881a488e69dec0e8e13ddbc02",
+  "cli": "5664dd50f77487e67a22696819d9b76cfbe7e05eccb1f7ea7d2ec61e2cc37770",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "059358c7ea115bb2e7bf82dcd76094fd323e2342d8f465080a7dc4c73ab431ef"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "e6ea983e19da6e6a552064ef8c9b2889a59f52049648278a4c27f8cda16c6f40",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3133a2e64266072c8720359318f39878229a437b7f1afff1796836aaded91171",
+      "cacheKey": "b99dd5704b87e395c0b8dd82f9db48bbd9c84cffa5cc849d5e3767cd49b28cec",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "256cfd040a039df97e51a0c15e36133c75280464d984c4283d5e30831a9ba9fa",
+      "cacheKey": "c69f1104869b5790f77d2a7bad1d4c383918317328a47d23aeab494b542d2c40",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "46e25e71a92c826a36eabc138095599f6d7a1263ab0f5011c52fc1aefc18f216",
+      "cacheKey": "c6758ff05743eb21ba89b292bbdaf4a43b0620788abdd1ba6f9cd423c1bb2886",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:backend::tests::archive_caps_and_refusals_agree": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fc92741682920fdb8233760afb6e4b4db10fc4e5ff237b71f6b1dab665d326ba",
+      "cacheKey": "671f2d3b6d575025db3d38aa09fa90c54ce5c6a529c2207dde13a6fc676a5fb1",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:namespace::local_capabilities_exclude_replace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b63ce8041b3dc991f70b8eb3da13aee4d00e296c1ce95b5c7c20faf0f7382e7b",
+      "cacheKey": "04b2a0dde8f79d327e74b5b60e018dc3a1c5141439816c48a4e2c17f286cdc30",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:namespace::local_refuses_archive_stream_before_lookup": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "91115485cc1ba4f24e9a63976065f45e429146aec3f68c4c1773a25e30f5a3f8",
+      "cacheKey": "b0dbb26b1c5869db8ddc012869be615c88bd85acf666cfa1cae7f9798d3f4812",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "bf34e4ad4d3d8e2311721efe91a9b415a6c75a570bbcb4a8c46513f720d69de1",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "7afb9702930373f83f342dc520212313d099529a2cff060bcbd0b58f054b6649",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "a3c0f098430236bea5999bbe50dec2d84e7b48bcf4b6dcfd7a849620f5fc1dae",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "3481543f1103d036d3c76bdb7ddb3fc4656eb2d0f9789d581eecbcc4c4121759",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cb6b6c3929d03009c06fab180579cf2b0a9f150bf4da970bbe9c9f372bbc931c",
+      "cacheKey": "435cf03e60f9d60b04e1499c921546283e544d4d994c989ba27b6cb3a62b5d3f",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "721fe8cddac538cad181c9bea102c344fe80f0154cc113a2483f5125cb6c1fe9"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d3f47f0f016cbff0670564a6aecf34512b57471ac2075f2fde273268e18c06e4"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "570c79b09d73a36fb199762c8a316ebb792862fb50817c979d79091c3b9cf098"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "17295ec0cb2af7475462a4f5649b507f8734077708de93f93cb40a9eb86cdc75"
+    }
+  },
+  "frames": {
+    "RENAME": {
+      "path": "RENAME/frames/686987-13.png",
+      "png": "98fc3a7829b1e7cd52975a272a9921cda7625712bdab34caad1eb36b1a0d7189",
+      "observation": "После операции строка file2.txt с рамкой фокуса, имя на одной линии с размером и датой. Редактор в этом кадре уже закрыт."
+    },
+    "TRASH": {
+      "path": "TRASH/frames/687046-22.png",
+      "png": "6a2ad08b7ed3281368af6284385837747ddf2ed0206728ba11c59b59e8d86403",
+      "observation": "Подтверждение очистки находится в центре корзины. Текст перенесён, красная кнопка с рамкой фокуса отделена от отмены."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/687091-6.png",
+      "png": "88ee79625fb983e149aa81de6b4f308c99e043d8c0fc2d9f0a72e2099ee52b2f",
+      "observation": "Плитка file2.txt обведена полностью, подписи соседних элементов не перекрыты, внизу выбран один из трёх файлов."
+    }
+  }
+}
