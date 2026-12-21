@@ -7620,9 +7620,21 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 98,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/KEYBOARD_PROFILES.md",
+        "qml/Hics/Files/KeyEditor.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences/keyboard.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-008.json",
+        "crates/hics-fm-qt/cpp/smoke_key_editor.inc",
+        "scripts/keyboard_fixture.py",
+        "gui:KEYBOARD",
+        "gui:KEYBOARD_NARROW"
+      ]
     },
     {
       "id": "REQ-KBD-009",
@@ -8220,9 +8232,21 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 373,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/KEYBOARD_PROFILES.md",
+        "qml/Hics/Files/KeyEditor.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences/keyboard.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-041.json",
+        "crates/hics-fm-qt/cpp/smoke_key_editor.inc",
+        "scripts/keyboard_fixture.py",
+        "gui:KEYBOARD",
+        "gui:KEYBOARD_NARROW"
+      ]
     },
     {
       "id": "REQ-KBD-042",
@@ -8765,63 +8789,150 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 685,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/KEYBOARD_PROFILES.md",
+        "qml/Hics/Files/KeyEditor.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences/keyboard.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-079.json",
+        "crates/hics-fm-qt/cpp/smoke_key_editor.inc",
+        "scripts/keyboard_fixture.py",
+        "gui:KEYBOARD",
+        "gui:KEYBOARD_NARROW"
+      ]
     },
     {
       "id": "REQ-KBD-080",
       "source": "docs/spec/14-keyboard.md",
       "line": 686,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/KEYBOARD_PROFILES.md",
+        "qml/Hics/Files/KeyEditor.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences/keyboard.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-080.json",
+        "crates/hics-fm-qt/cpp/smoke_key_editor.inc",
+        "scripts/keyboard_fixture.py",
+        "gui:KEYBOARD",
+        "gui:KEYBOARD_NARROW"
+      ]
     },
     {
       "id": "REQ-KBD-081",
       "source": "docs/spec/14-keyboard.md",
       "line": 715,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/KEYBOARD_PROFILES.md",
+        "qml/Hics/Files/KeyEditor.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences/keyboard.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-081.json",
+        "crates/hics-fm-qt/cpp/smoke_key_editor.inc",
+        "scripts/keyboard_fixture.py",
+        "gui:KEYBOARD",
+        "gui:KEYBOARD_NARROW"
+      ]
     },
     {
       "id": "REQ-KBD-082",
       "source": "docs/spec/14-keyboard.md",
       "line": 716,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/KEYBOARD_PROFILES.md",
+        "qml/Hics/Files/KeyEditor.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences/keyboard.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-082.json",
+        "crates/hics-fm-qt/cpp/smoke_key_editor.inc",
+        "scripts/keyboard_fixture.py",
+        "gui:KEYBOARD",
+        "gui:KEYBOARD_NARROW",
+        "rust:hics-fm-qt:preferences::keyboard::tests::profile_roundtrip"
+      ]
     },
     {
       "id": "REQ-KBD-083",
       "source": "docs/spec/14-keyboard.md",
       "line": 717,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/KEYBOARD_PROFILES.md",
+        "qml/Hics/Files/KeyEditor.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences/keyboard.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-083.json",
+        "crates/hics-fm-qt/cpp/smoke_key_editor.inc",
+        "scripts/keyboard_fixture.py",
+        "gui:KEYBOARD",
+        "gui:KEYBOARD_NARROW",
+        "rust:hics-fm-qt:preferences::keyboard::tests::profile_roundtrip"
+      ]
     },
     {
       "id": "REQ-KBD-084",
       "source": "docs/spec/14-keyboard.md",
       "line": 718,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/KEYBOARD_PROFILES.md",
+        "qml/Hics/Files/KeyEditor.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences/keyboard.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-084.json",
+        "crates/hics-fm-qt/cpp/smoke_key_editor.inc",
+        "scripts/keyboard_fixture.py",
+        "gui:KEYBOARD",
+        "gui:KEYBOARD_NARROW",
+        "rust:hics-fm-qt:preferences::keyboard::tests::profile_roundtrip"
+      ]
     },
     {
       "id": "REQ-KBD-085",
       "source": "docs/spec/14-keyboard.md",
       "line": 719,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/KEYBOARD_PROFILES.md",
+        "qml/Hics/Files/KeyEditor.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences/keyboard.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-085.json",
+        "crates/hics-fm-qt/cpp/smoke_key_editor.inc",
+        "scripts/keyboard_fixture.py",
+        "gui:KEYBOARD",
+        "gui:KEYBOARD_NARROW"
+      ]
     },
     {
       "id": "REQ-KBD-086",
@@ -8893,9 +9004,21 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 892,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/KEYBOARD_PROFILES.md",
+        "qml/Hics/Files/KeyEditor.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences/keyboard.rs",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-091.json",
+        "crates/hics-fm-qt/cpp/smoke_key_editor.inc",
+        "scripts/keyboard_fixture.py",
+        "gui:KEYBOARD",
+        "gui:KEYBOARD_NARROW"
+      ]
     },
     {
       "id": "REQ-KBD-092",

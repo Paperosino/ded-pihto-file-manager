@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-KBD-083",
+  "spec": "| REQ-KBD-083 | Должно быть возможно вернуть значение по умолчанию для одного действия и для всех. | MUST |",
+  "build": "9e87cb2d46770dcfe2a60ab25328a50a881ce4f5",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Два уровня сброса",
+      "expected": "Локальный сброс сохраняет остальные назначения, общий возвращает стандартную схему",
+      "observed": "Снят только fullscreen, затем исчезло отключение newTab и вернулась default.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:KEYBOARD",
+        "gui:KEYBOARD_NARROW",
+        "rust:hics-fm-qt:preferences::keyboard::tests::profile_roundtrip"
+      ],
+      "route": "Окно Qt → редактор клавиш → состояние модели и проверка результата",
+      "check": "gui:KEYBOARD + gui:KEYBOARD_NARROW + rust:hics-fm-qt:preferences::keyboard::tests::profile_roundtrip"
+    }
+  ]
+}

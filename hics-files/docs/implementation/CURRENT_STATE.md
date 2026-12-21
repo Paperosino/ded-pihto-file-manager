@@ -4,6 +4,8 @@
 
 ## Текущее состояние, 21 декабря 2026
 
+[Профили клавиш](sessions/20261221T014201Z.md) — 9e87cb2d. Принято десять KBD. В реестре 1354 met, 2 partial, 522 unassessed. [Область действия](KEYBOARD_PROFILES.md).
+
 [Выдача поиска](sessions/20261221T012412Z.md) — 0902dd78. Принято десять SEARCH. В реестре 1344 met, 2 partial, 532 unassessed. [Маршруты и проверки](SEARCH_RESULTS.md).
 
 [Запуск приложений](sessions/20261221T010209Z.md) — 67fb8891. Принято десять функциональных требований SEC, INT и THM. В реестре 1334 met, 2 partial, 542 unassessed. [Маршруты и проверки](DESKTOP_LAUNCH.md).

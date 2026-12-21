@@ -1,0 +1,121 @@
+{
+  "id": "REQ-KBD-079",
+  "schema": 2,
+  "sources": "0068ef33c851f4a00654838b23aac65d03ecff7e8862dc1d0eb7c95a86f1cb14",
+  "requirement": "416ecfe3ed80795d9c572699f77363d87e9a2ecae4e051bee1b0bb222602af26",
+  "matrix": "8694e600e9084e7664157b8015e84570c56ee8a089b642b01f77f202390ef485",
+  "spec": "7ea5a0a53ca8404c4532b872cd530cd8c16863397497c419ef0ae32998df504b",
+  "status": "PASS",
+  "mode": "development",
+  "base": "a669ea1275dbbf2061394e3e37dd6b68a25fd392",
+  "binary": "d7bd607e7f6dbc68a7129ea71ecc399effaf0885d91be0824f3510345c7fd015",
+  "cli": "2e39d3d4c7d475d0f4f139b3e28daf82c4ec10652042db74743f0365b7f1764b",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a7eb275adfedf377021fb6518a93c0356f5cea19cde2b78f87d3c505f59266d4"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "92e6bb64d202717cae8b37e3d841504ec9abe66f33fb6474d73dcf805a83145f",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c5996449ca7aa3532352882cab30188f82d1f248d88570d423c474ebf9dcc354",
+      "cacheKey": "33eb414315d91ede074a109f739cb6c5c16086ecb59dfe91f35a2c0a9f581b19",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0f619a41ee5398bc8881ae2f9290bba7c31cf12b1d05d0823fee0ac3be9dcd36",
+      "cacheKey": "52a49829a315b498f0dd6335d1e0b41dc6dac3d21e5b6fb61a7a23a05ffe1e94",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1d20f1ac6a8a2f789f2f49635f88e5191f2595340c5f881e8e051771efe8f467",
+      "cacheKey": "4bd03cc64f42542b9b5468b4fde0a7a77bdf58c04d3010f36bfa38825588f71f",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4f497af564b9bf9d1e48131a0319fc5094c402a656e2407b45757f89e1aedd2d",
+      "cacheKey": "aee85aa70d45234d57c7ba670a603087c12864b0adb52db98c468ff4ddbaf2b5",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "f1aae640a415752d9af5210c2712e4f324394be2b5db5f7d87ab5df6d61294f2",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "688fd99b310b607f4deae95ddf5d57761424049af2a0d0257cf552f9f6e73ff3",
+      "cacheKey": "a393b58195621dac8b6849a721376ef28c7721f8d23b862f0b0424e6af4396d4",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a7e6aa11176365cd90c2c7db897b65a296e7f00a6114884e36ae68ab151813cc",
+      "cacheKey": "f362c22f0f12cb80cc749eb1e25194a105cc0700f12172f7c8b4ce65346267f8",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2bf178b23f1e9dd5b8b21c5fe33987da37bb0772da7eec4bd046acbdec9908a8",
+      "cacheKey": "4593edc4360a66777a56711286dbd6a29bbaba355708c4f549a6e0db34713428",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fc1241180d135e21822a385ac0e392faeec2def44cb1a198925700bd5ca48656"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6142044edd8265fab5476f2fb95988e5522661d569a37011093a2173b077cb90"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "570c79b09d73a36fb199762c8a316ebb792862fb50817c979d79091c3b9cf098"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c8b40074476cb7b9357ad9e4bdd8780730ec4b5332770db46aefdc4dfec58942"
+    }
+  },
+  "frames": {
+    "KEYBOARD": {
+      "path": "KEYBOARD/frames/2695632-48.png",
+      "png": "ab7a90159731f1b845ca5d1f9a8367a31cdbaeb64524e07a25589001f0b71a88",
+      "observation": "После выхода видны рамка фокуса на folder и строка состояния. Дополнительно просмотрен открытый редактор Dolphin с Ctrl+T и фокусом PDF, действия внутри поверхности."
+    },
+    "KEYBOARD_NARROW": {
+      "path": "KEYBOARD_NARROW/frames/2695681-48.png",
+      "png": "c0bd55b8a732d55860167f15dd38d84543ba0288cfc2fee4acc8931fbd1a107d",
+      "observation": "Фокус на «Сбросить всё» читаем, кнопка «Закрыть» на второй строке внутри диалога. Выбор схемы и выделение команды различимы."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2695740-5.png",
+      "png": "242d8a696f41756d78dd94b6e6879d9fbfc40dfcde922a13ba65864d9f7da67c",
+      "observation": "В сетке выделен file2.txt, подпись отделена от пиктограммы. Размер значков и строка состояния не перекрывают файлы."
+    }
+  }
+}

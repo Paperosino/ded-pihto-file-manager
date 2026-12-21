@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-KBD-084",
+  "spec": "| REQ-KBD-084 | Экспорт/импорт привязок MUST сохранять все переопределения и MUST быть валидируемым при импорте. | SHOULD |",
+  "build": "9e87cb2d46770dcfe2a60ab25328a50a881ce4f5",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Перенос назначений через JSON",
+      "expected": "Подтверждённый импорт восстанавливает назначения и отключения, некорректный профиль отвергается",
+      "observed": "Сверены экспорт, TOML и выполнение Ctrl+T после сброса и импорта. Проверен отказ записи конфликтного набора.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:KEYBOARD",
+        "gui:KEYBOARD_NARROW",
+        "rust:hics-fm-qt:preferences::keyboard::tests::profile_roundtrip"
+      ],
+      "route": "Окно Qt → редактор клавиш → состояние модели и проверка результата",
+      "check": "gui:KEYBOARD + gui:KEYBOARD_NARROW + rust:hics-fm-qt:preferences::keyboard::tests::profile_roundtrip"
+    }
+  ]
+}

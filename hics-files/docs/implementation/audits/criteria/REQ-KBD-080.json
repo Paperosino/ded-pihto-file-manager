@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-KBD-080",
+  "spec": "| REQ-KBD-080 | Пользовательские переопределения MUST NOT теряться при смене схемы. | MUST |",
+  "build": "9e87cb2d46770dcfe2a60ab25328a50a881ce4f5",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Смена схемы с явным назначением и отключением",
+      "expected": "Оба состояния имеют приоритет над схемой",
+      "observed": "После перехода на Dolphin JSON содержит fullscreen Ctrl+T и пустой newTab.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:KEYBOARD",
+        "gui:KEYBOARD_NARROW"
+      ],
+      "route": "Окно Qt → редактор клавиш → состояние модели и проверка результата",
+      "check": "gui:KEYBOARD + gui:KEYBOARD_NARROW"
+    }
+  ]
+}
