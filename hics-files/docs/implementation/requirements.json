@@ -16896,9 +16896,16 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 968,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-search/src/recovery.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-041.json",
+        "rust:hics-fm-search:recovery::tests::restart_after_pending_event",
+        "rust:hics-fm-search:recovery::tests::interrupted_claim_keeps_later_notification"
+      ]
     },
     {
       "id": "REQ-SEARCH-042",
@@ -16918,9 +16925,15 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 992,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-search/src/durable/quota.rs",
+        "crates/hics-fm-search/src/durable.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-043.json",
+        "rust:hics-fm-search:durable::quota::tests::ten_mib_quota_evicts_whole_least_recent_root"
+      ]
     },
     {
       "id": "REQ-SEARCH-044",
@@ -17537,9 +17550,16 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 1492,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-search/src/recovery.rs",
+        "crates/hics-fm-search/src/lib.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-084.json",
+        "rust:hics-fm-search:recovery::tests::disk_fault_stops_root_and_recovers"
+      ]
     },
     {
       "id": "REQ-SEARCH-085",

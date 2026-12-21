@@ -1,0 +1,57 @@
+{
+  "id": "REQ-SEARCH-084",
+  "schema": 2,
+  "sources": "3bf57e1b6907c37e801a87881a867953d33baf885a60c047e081bdb31d27cc79",
+  "requirement": "c3c158c3933142ea674c4bf155772ad5afe96e3e63cc4085516c3e339d89779f",
+  "matrix": "35e81995e8bb656beadfee00e38493d05a22d8e039879d6584002b562ff0b6dd",
+  "spec": "959fe6ccd1c2187500120afa98e2a87189f50b1a07d8016713f366147cbe961a",
+  "status": "PASS",
+  "mode": "development",
+  "base": "9a23b6c0327e130153d0ea8996287b339d361c1d",
+  "binary": "0dce63e759493f073c22c3b1bef7c419eb5886031dfbdcd5f23ac10cbc61051d",
+  "cli": "3fb2109cd3694085373f5695412ad1dc859f9e3b9f121b8b0429d6ecbe2f9785",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e8add2519a1fc176b53619c8fd9aedfabcc23600c18b19992ad09f568ec76a9c"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "e7adcb683cc0a5e218ef9d7f078faa831af527def72bd9610bd8d8052ed33532",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0bfc735daa79dbfaa90765a8d63530d18b51fd19f2afd5546f4d18ee83ce648e",
+      "cacheKey": "a9255d3013a0c3f1c84f095bb7e3ee8bfa46bfed8eec1c87e84fcb8c5a70a413",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3df043fd44ad75ea288eda9e424cc9ae9cd15b1d40a4d11ff59f50a48781806f",
+      "cacheKey": "746bf4dbfd6c77478133381be96e37c893b5e9c532ee33c474489636987e5959",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b4c4725457814356eabfea82f0f7f58d8b8d91fa8cb5cdd6ff24d4763b6efa1f",
+      "cacheKey": "7f187f49abc5d75e093b64e84ac8416d86f0fa5ece8d055f2b4f2327e95ad3ea",
+      "reused": false
+    },
+    "rust:hics-fm-search:recovery::tests::disk_fault_stops_root_and_recovers": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0d8c274a0519c7273d111250802742b252351d2ac97d5570d64b8b41407f7288",
+      "cacheKey": "2c4bef955f8d8c5673449e2019d230693220fa6101f21f828a37d87a5c13c834",
+      "reused": false
+    }
+  },
+  "frames": {}
+}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-084",
+  "spec": "| REQ-SEARCH-084 | `EIO` при скане MUST останавливать скан корня и помечать его `error`. | MUST | тест с фейковым бэкендом |",
+  "build": "68667edcc07f1e393a42bba3acdf3884dacc84ee",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Остановить сканирование корня на EIO и сохранить состояние error",
+      "expected": "После инъекции ошибки нет продолжения обхода, повтор восстанавливает выдачу",
+      "observed": "Сбой statx смоделирован в потоке теста, проверены статус, прерывание и повторный запрос",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-search:recovery::tests::disk_fault_stops_root_and_recovers"
+      ],
+      "route": "Поиск по индексу → Остановить сканирование корня на EIO и сохранить состояние error",
+      "check": "rust:hics-fm-search:recovery::tests::disk_fault_stops_root_and_recovers"
+    }
+  ]
+}

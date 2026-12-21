@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-041",
+  "spec": "| REQ-SEARCH-041 | Необработанные события MUST сохраняться в `pending` и дожиматься после рестарта. | SHOULD | тест: убить процесс сразу после записи события |",
+  "build": "68667edcc07f1e393a42bba3acdf3884dacc84ee",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Сохранить необработанные изменения при аварии и завершить обновление после запуска",
+      "expected": "После SIGKILL новое имя находится при запросе. Событие после захвата pending не теряется",
+      "observed": "Реальное событие наблюдателя и перезапуск, повторный захват и поздняя запись проверены",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-search:recovery::tests::restart_after_pending_event",
+        "rust:hics-fm-search:recovery::tests::interrupted_claim_keeps_later_notification"
+      ],
+      "route": "Поиск по индексу → Сохранить необработанные изменения при аварии и завершить обновление после запуска",
+      "check": "rust:hics-fm-search:recovery::tests::restart_after_pending_event + rust:hics-fm-search:recovery::tests::interrupted_claim_keeps_later_notification"
+    }
+  ]
+}
