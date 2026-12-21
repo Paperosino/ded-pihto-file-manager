@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-018",
+  "spec": "| REQ-ARCV-018 | При отсутствии EOCD MUST выполняться восстановление индекса сканированием LFH, с флагом `TRUNCATED`. | SHOULD | Тест с обрезанным на 30 % архивом. |",
+  "build": "e5f5e9f924a15a0998ceabda572531c395e9e4c4",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Открыть ZIP без последних 30 процентов и перейти в оригинал",
+      "expected": "Семь целых записей из десяти, предупреждение и TRUNCATED только при восстановлении",
+      "observed": "Stored и Deflate возвращают семь исходных payload, восьмой недоступен. Контроль с испорченным CRC отклонён. В Qt предупреждение исчезает на полном ZIP",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-recovery",
+        "gui:VIEWS",
+        "rust:hics-fm-backend-archive:thirty_percent_cut_salvages_only_complete_members",
+        "rust:hics-fm-backend-archive:damaged_headers_cannot_shadow_or_escape_salvaged_entries"
+      ],
+      "route": "Основное окно → представление каталога → Открыть ZIP без последних 30 процентов и перейти в оригинал",
+      "check": "script:archive-recovery + gui:VIEWS + rust:hics-fm-backend-archive:thirty_percent_cut_salvages_only_complete_members + rust:hics-fm-backend-archive:damaged_headers_cannot_shadow_or_escape_salvaged_entries"
+    }
+  ]
+}

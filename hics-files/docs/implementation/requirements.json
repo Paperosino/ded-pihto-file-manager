@@ -1994,9 +1994,24 @@
       "source": "docs/spec/16-archives.md",
       "line": 478,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/backend.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qa/archive-recovery/probe.cpp",
+        "qa/archive-recovery/run.sh",
+        "docs/implementation/ARCHIVE_RECOVERY.md",
+        "crates/hics-fm-backend-archive/src/recovery.rs",
+        "crates/hics-fm-backend-archive/tests/recovery.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-018.json",
+        "script:archive-recovery",
+        "gui:VIEWS",
+        "rust:hics-fm-backend-archive:thirty_percent_cut_salvages_only_complete_members",
+        "rust:hics-fm-backend-archive:damaged_headers_cannot_shadow_or_escape_salvaged_entries"
+      ]
     },
     {
       "id": "REQ-ARCV-019",
@@ -2068,18 +2083,46 @@
       "source": "docs/spec/16-archives.md",
       "line": 647,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/backend.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qa/archive-recovery/probe.cpp",
+        "qa/archive-recovery/run.sh",
+        "docs/implementation/ARCHIVE_RECOVERY.md",
+        "qml/Hics/Files/ArchiveEncodingBar.qml",
+        "crates/hics-fm-backend-archive/src/names.rs",
+        "crates/hics-fm-qt/src/view_store.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-024.json",
+        "script:archive-recovery",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-ARCV-025",
       "source": "docs/spec/16-archives.md",
       "line": 648,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/backend.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qa/archive-recovery/probe.cpp",
+        "qa/archive-recovery/run.sh",
+        "docs/implementation/ARCHIVE_RECOVERY.md",
+        "qml/Hics/Files/ArchiveEncodingBar.qml",
+        "crates/hics-fm-backend-archive/src/names.rs",
+        "crates/hics-fm-qt/src/view_store.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-025.json",
+        "script:archive-recovery",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-ARCV-026",

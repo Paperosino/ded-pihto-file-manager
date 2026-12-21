@@ -1,0 +1,116 @@
+{
+  "id": "REQ-ARCV-025",
+  "schema": 2,
+  "sources": "d0df509f590df9b8ee32eda153aa3165a5d0a9b438aaa5e37eadf38c0f7268bc",
+  "requirement": "195bb8e6e0a9a755a41ebf7dcdccfd09929cb587d0222558622553bdd35d7bb9",
+  "matrix": "3030c47ad409f91d136b2c73480bb72d5b06cb8745f29cac6a83b37fa6a0819b",
+  "spec": "ddbef7b90d4fbc927153734ff8fc61da3a811465159746d038c441fd8de202ec",
+  "status": "PASS",
+  "mode": "development",
+  "base": "56a26b441c4ccdafe4deca6af7a4c15ace2b30a8",
+  "binary": "f931e6367cb35f2fb8f07f080f3b9b2069e7f6ba263261bc43d0c78a1d914596",
+  "cli": "d86f733fb33199790530538b620e923db0ed72accfdd111314e663e95b860c62",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9c97396b7d3e131055e222386b1258fcc0a404805e38311b58e07a9f5ddfa248"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "99b2f4e703353312788dd38d071f7098ddac01c3b3c8a4412532a10b38b45c47",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7e12bc250f0983074cfd4dcbcb15948895e7515c3eb235f61389cfa9375138b4",
+      "cacheKey": "d7b0589d98a2d48df93fb2f4e8685e0fa520b23773461909e33cc0b642266325",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3e640dca4e27156282edde09990c14c6fb35fe6b37643cfcaec6a58b3791de24",
+      "cacheKey": "c272b2da266d83215b4b3db04b719fcc1997d1932fa4e526890c18b1a9fc68bf",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8a50d1a78a7643c27817656d746c6fdba92491fca10626035a5d3f4c6e0de6a9",
+      "cacheKey": "de92a828f444d267268d416404b4a4a7b2b7e79436a8f4232acd37e232fb71eb",
+      "reused": false
+    },
+    "script:archive-recovery": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3114d1471749b0954be3e176935496e5402aa0ed063d873e0bd4b6d1859b5ca3"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5d4613e85c5ba0d5d4cd973164d242b31e919d5210137bf7bb238bf1c2eabf84",
+      "cacheKey": "a6b0dbf5782fd0ecdd07f55a886335d8155ea18568823e42849c0b06b31050d8",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "1aa8eabfaad81c601023d5c6a23bccc61a6d8f1587e7e2b9c4367dbc96c44643",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "688fd99b310b607f4deae95ddf5d57761424049af2a0d0257cf552f9f6e73ff3",
+      "cacheKey": "baf4aa31b117ca19d0634b0ef9f32e4e36038355e80ea0e9119b5ae5f3c39bc6",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3615fcad7f4037bf7e326871de582634fac3b302faf4f0b88b08cc7e6f5f6299",
+      "cacheKey": "82195b54645c7dedf08b7cc0c9c725b4f1c542611dcdc48810f2d5fca23d0b85",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f8e8b6eaa18692ed90c257f5b1023bfd0a402851f9cd40fedd40aa6c0de5fcf9",
+      "cacheKey": "e387e1fe74ec9941101817e7c61f2fc7ccfb63b2232d2baff45f47412fb5f191",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1191db5d196b8b6d990bcb26e78c3cb91b2f5d91423e533823574d8d4c410c29"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1ffab4280263253ac737d866478f114ea55dbb1870c28204ae7c9897b80a4ba2"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "670e406b1c1a9f06047061e55702ef2c0728c1d8b5b311a2e9a78badd75c830f"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "82e208560ff77a4a3edd4af31c0ea8a93c2e2d262a8ab1c1d729f62daf04b48b"
+    }
+  },
+  "frames": {
+    "VIEWS": {
+      "path": "VIEWS/frames/3766861-6.png",
+      "png": "7e7f00a6d045d4a38a71e59e49f6df988b9385d036a69ad339bfd46457a0b873",
+      "observation": "В светлой сетке рамка file2.txt охватывает значок и обе подписи, справа file10.txt не перекрыт. В тёмных архивных кадрах предупреждение над списком, шесть вариантов имён и отметка Windows-1251 помещаются в окне."
+    }
+  }
+}
