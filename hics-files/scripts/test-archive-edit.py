@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import signal
 import struct
+import sys
 import subprocess as sp
 import tarfile
 import tempfile
@@ -178,7 +179,7 @@ def large():
     check(elapsed<=3)
     print('PASS raw copy budget')
 
-cli=build('hics-fm-cli','hics-fm-cli')
+cli=Path(sys.argv[1]).resolve(strict=True) if len(sys.argv)>1 else build('hics-fm-cli','hics-fm-cli')
 boundary=build('hics-fm-backend-archive','archive_boundary','--example','archive_boundary')
 with tempfile.TemporaryDirectory(prefix='archive-edit-') as tmp:
     root=Path(tmp)

@@ -542,7 +542,7 @@ def commands(out,binary,cases,selected,base):
         "script:thumbnail-fail":PY+["qa/thumbnail-fail/acceptance.py"],
         "script:thumbnail-concurrency":PY+["qa/thumbnail-concurrency/acceptance.py"],
         "script:thumbnail-budget":PY+["qa/thumbnail-budget/acceptance.py"],
-        "script:archive-edit":PY+["scripts/test-archive-edit.py"],
+        "script:archive-edit":PY+["scripts/test-archive-edit.py",binary.with_name("hics-fm-cli")],
         "script:volume-access":["bash","scripts/test-volume-access.sh"],
         "script:cache-walk":["bash","scripts/test-cache-walk.sh"],
         "script:volume-table":["bash","scripts/test-volume-table.sh"],
