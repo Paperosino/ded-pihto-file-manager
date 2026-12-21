@@ -458,7 +458,14 @@ pub(crate) mod qobject {
         fn go_home(self: Pin<&mut FolderModel>);
         #[qinvokable]
         #[cxx_name = "dropSources"]
-        fn drop_sources(self: &FolderModel, payload: &QString, target: &QString) -> QString;
+        fn drop_sources(
+            self: &FolderModel,
+            payload: &QString,
+            target: &QString,
+            gnome: &QString,
+            kde: &QString,
+            cut: bool,
+        ) -> QString;
         /// Resolve the dropped file's type off the GUI thread. Extension-bearing
         /// sources are answered by name; content magic is read only when needed.
         #[qinvokable]
@@ -1459,38 +1466,4 @@ mod publication_receipt_tests;
 
 pub(crate) fn secondary_key(code: i32) -> Option<(hics_fm_core::SortField, bool)> {
     decode_sort_field(code.checked_abs()? - 1).map(|field| (field, code < 0))
-}
-
-impl qobject::FolderModel {
-    pub fn refresh_volume_space(mut self: Pin<&mut Self>) {
-        self.as_mut().set_volume_read_only(false);
-        let Some(uri) = self.rust().uri.clone() else {
-            self.as_mut().set_volume_free_bytes(QString::default());
-            return;
-        };
-        let Some(runtime) = crate::runtime_handle() else {
-            self.as_mut().set_volume_free_bytes(QString::default());
-            return;
-        };
-        self.as_mut().set_volume_free_bytes(QString::default());
-        let generation = self.rust().generation;
-        let context = OpContext::new(DirGeneration(generation));
-        let qt = self.qt_thread();
-        runtime.spawn(async move {
-            let (free, read_only) = match LocalBackend.filesystem_space(&uri, context).await {
-                Ok(space) => (space.available_bytes.to_string(), space.read_only),
-                Err(_) => (String::new(), false),
-            };
-            let _ = qt.queue(move |mut model| {
-                crate::require_gui_thread();
-                if model.rust().generation == generation {
-                    model.as_mut().set_volume_read_only(read_only);
-                    let value = QString::from(&free);
-                    if model.volume_free_bytes() != &value {
-                        model.as_mut().set_volume_free_bytes(value);
-                    }
-                }
-            });
-        });
-    }
 }

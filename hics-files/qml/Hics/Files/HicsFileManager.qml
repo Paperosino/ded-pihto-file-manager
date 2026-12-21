@@ -596,9 +596,42 @@ ApplicationWindow {
         onClosed: window.openPendingCopyReport()
     }
     property var draggingUris: null
+    property var dropReceiver: null
+    function inspectDrop(receiver, uri) {
+        dropReceiver = receiver
+        pasteJob.inspectDrop(uri)
+    }
+    function commitDrop(owner, sources, uri, row, identity, mode, capture) {
+        if (placesDrawer.visible) placesDrawer.close()
+        if (dropQueue.length >= 8 || !capture) return
+        const request = ++dropSerial
+        lastDropGate = ({explicit:true, sourceBytes:sources.length, destination:uri, mode})
+        dropQueue = dropQueue.concat([{request, uri, mode, capture, frozen: null}])
+        pasteJob.freezeDrop(request, sources)
+    }
+    property int dropSerial: 0
+    property var dropQueue: []
+    readonly property bool dropSlotFree: pasteJobsIdle && !pasteJob.prepared && !pasteView && !anyModalOpen
+    onDropSlotFreeChanged: if (dropSlotFree) Qt.callLater(drainDrops)
+    function drainDrops() {
+        if (!dropSlotFree || !dropQueue.length) return
+        const head = dropQueue[0]
+        if (head.frozen === null) return
+        dropQueue = dropQueue.slice(1)
+        if (!head.frozen) {
+            trashErrorBanner.show(qsTr("The destination is unavailable."))
+            Qt.callLater(drainDrops)
+            return
+        }
+        pasteCutReceipt = ""
+        pasteMode = head.mode
+        copyDialog.returnFocusItem = activeFileView
+        pasteJob.beginDrop(head.uri, head.capture, head.frozen, head.mode === "move")
+    }
     property var pendingTransfer: null
     property var lastDropGate: ({})
     function beginTransfer(owner, sources, destination, row, identity) {
+
         // A drop already carries its validated URI snapshot; it must not wait for the
         // clipboard reader, which may concurrently be reading an unrelated clipboard.
         const explicit = typeof sources === "string" && sources.length > 2
@@ -607,7 +640,7 @@ ApplicationWindow {
             clipboardBusy: fileClipboardReader.busy, modal: window.anyModalOpen,
             prepared: pasteJob.prepared, sourceBytes: typeof sources === "string" ? sources.length : 0,
             destination: destination })
-        if (!(explicit ? (transferJobsIdle && !window.anyModalOpen) : canPasteFiles)
+        if (!(explicit ? (transferJobsIdle && !window.otherModalOpen) : canPasteFiles)
             || !owner || !destination || owner.newFolderEditing) return
         // Drop data is already complete. Cancel a previously prepared clipboard paste,
         // whose target belongs to the old location, before beginning this destination.
@@ -654,6 +687,16 @@ ApplicationWindow {
     PasteJob {
         id: pasteJob
         objectName: "pasteJob"
+        onDropFrozen: (request, frozen) => {
+            const item = window.dropQueue.find(entry => entry.request === request)
+            if (item) {
+                item.frozen = frozen
+                Qt.callLater(window.drainDrops)
+            }
+        }
+        onDropChecked: (uri, capture, readOnly) => {
+            if (window.dropReceiver) window.dropReceiver.checked(uri, capture, readOnly)
+        }
         onPreparedForRead: {
             if (!window.pasteView || window.pasteView.activeLocation !== window.pasteLocation) { window.cancelPasteRead(); return }
             if (window.pendingTransfer) {
@@ -669,7 +712,7 @@ ApplicationWindow {
                 window.pendingTransfer = null
                 if (request.sources) {
                     window.pasteView = null
-                    pasteJob.accept(request.sources, false)
+                    pasteJob.accept(request.sources, window.pasteMode === "move")
                     return
                 }
             }
@@ -769,6 +812,7 @@ ApplicationWindow {
         if (geometryReady) Qt.callLater(trackGeometry)
     }
     Component.onCompleted: {
+        Format.observeDragWindow(window)
         if (savedWindow) {
             const available = Format.availableSize(window)
             normalWidth = Math.max(minimumWidth, Math.min(savedWindow.width, available.width > 0 ? available.width : 1100))
@@ -1179,6 +1223,15 @@ ApplicationWindow {
                                 height: crumbs.height
                                 ToolbarButton {
                                     objectName: "crumb-" + segment.index
+                                    FileDrop {
+                                        objectName: "crumbDrop-" + segment.index
+                                        anchors.fill: parent
+                                        host: window
+                                        ownerView: window.activeFileView
+                                        folderUri: segment.index ? primaryFolder.ancestorLocation(pathBar.location, segment.index)
+                                            : primaryFolder.canonicalLocation(pathBar.location)
+                                        preferMove: true
+                                    }
                                     height: segment.height
                                     width: Math.min(implicitWidth, Math.max(Theme.touchTargetSize, Theme.scaled(40), crumbs.width * 0.6))
                                     text: segment.modelData
@@ -1921,7 +1974,6 @@ ApplicationWindow {
             onPasteIntoRequested: (destination, row, identity) => window.beginTransfer(view, "", destination, row, identity)
             dropAvailable: window.canPasteFiles
             onTransferProblem: text => trashErrorBanner.show(text)
-            onFilesDropped: (sources, destination, row, identity) => window.beginTransfer(view, sources, destination, row, identity)
             onCopyToRequested: window.showCopyDialogFor(view)
             onMoveToRequested: window.showMoveDialogFor(view)
             onPatternRequested: patternDialog.begin()
@@ -1998,7 +2050,6 @@ ApplicationWindow {
                     onPasteIntoRequested: (destination, row, identity) => window.beginTransfer(secondaryView, "", destination, row, identity)
                     dropAvailable: window.canPasteFiles
                     onTransferProblem: text => trashErrorBanner.show(text)
-                    onFilesDropped: (sources, destination, row, identity) => window.beginTransfer(secondaryView, sources, destination, row, identity)
                     onCopyToRequested: window.showCopyDialogFor(secondaryView)
                     onMoveToRequested: window.showMoveDialogFor(secondaryView)
                     onPatternRequested: patternDialog.begin()
@@ -2161,6 +2212,13 @@ ApplicationWindow {
                 copyDialog.returnFocusItem = window.activeFileView
                 copyDialog.open()
             }
+        }
+        ToolbarButton {
+            objectName: "cancelQueuedDrops"
+            visible: window.dropQueue.length > 0
+            text: qsTr("Cancel queued drops")
+            symbol: "cancel"
+            onClicked: { window.dropQueue = []; pasteJob.cancelDrops() }
         }
         ColumnLayout {
             Layout.fillWidth: true

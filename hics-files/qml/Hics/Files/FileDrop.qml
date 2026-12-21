@@ -1,0 +1,227 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import Hics.Files 1.0
+
+// The receiver owns the mutation. Copy is the transport acknowledgement,
+// never permission for a foreign drag source to unlink after asynchronous work.
+DropArea {
+    id: target
+    required property var host
+    required property var ownerView
+    property var viewport: null
+    property string folderUri: ""
+    property bool preferMove: false
+    keys: ["text/uri-list"]
+    readonly property var folder: ownerView?.activeDirectoryModel || null
+    property string destination: ""
+    property string identity: ""
+    property string reason: ""
+    property string capture: ""
+    property string mode: ""
+    property bool cut: false
+    property bool pending: false
+    property bool invalidated: false
+    property int rowIndex: -1
+    property point pointer: Qt.point(0,0)
+    property rect bounds: Qt.rect(0, 0, width, height)
+    property string lastRaw: ""
+    property string lastSources: ""
+    property string lastReason: ""
+    property string lastDeferredRaw: ""
+    property bool lastDeferredRequested: false
+    readonly property string effectLabel: reason ? "⊘  " + reason
+        : pending ? qsTr("Checking folder…") : mode === "link" ? qsTr("Create link here")
+        : mode === "move" ? qsTr("Move here") : qsTr("Copy here")
+    function invalidateTarget() {
+        if (!containsDrag || !destination) return
+        invalidated = true
+        rejectTarget(qsTr("The destination is unavailable."))
+    }
+    function clearTarget() {
+        if (host && host.dropReceiver === target) host.inspectDrop(null, "")
+        destination = ""
+        identity = ""
+        capture = ""
+        reason = ""
+        mode = ""
+        pending = false
+        rowIndex = -1
+    }
+    function rejectTarget(message) {
+        clearTarget()
+        reason = message
+    }
+    function checked(uri, snapshot, readOnly) {
+        if (uri !== destination || !pending) return
+        pending = false
+        if (!snapshot) {
+            invalidated = true
+            rejectTarget(readOnly ? qsTr("Read-only folder") : qsTr("The destination is unavailable."))
+        } else capture = snapshot
+    }
+    function recursiveTarget(uri) {
+        const sources = host.draggingUris
+        if (!sources) return false
+        for (let path = uri; path.length > 7; path = path.slice(0, path.lastIndexOf("/")))
+            if (sources.has(path)) return true
+        return false
+    }
+    function effect(event) {
+        const ctrl = !!(Format.dragModifiers() & Qt.ControlModifier)
+        const shift = !!(Format.dragModifiers() & Qt.ShiftModifier)
+        const local = !!host.draggingUris
+        const actions = event.supportedActions
+        if (ctrl && shift && (local || (actions & Qt.LinkAction))) return "link"
+        if (ctrl) return "copy"
+        if (cut) return "move"
+        return (preferMove || shift) && (local || (actions & Qt.MoveAction)) ? "move" : "copy"
+    }
+    function locate(event) {
+        pointer = Qt.point(event.x, event.y)
+        if (invalidated) return
+        if (!folder || host.dropQueue.length >= 8 || host.otherModalOpen || folder.busy || folder.refreshing
+            || folder.trashing || ownerView.newFolderEditing) {
+            rejectTarget(qsTr("Wait for the current operation to finish."))
+            return
+        }
+        if (!(event.supportedActions & Qt.CopyAction)) {
+            rejectTarget(qsTr("No safe transfer is available."))
+            return
+        }
+        let uri = folderUri
+        let index = -1
+        let key = ""
+        let rect = Qt.rect(0, 0, width, height)
+        if (viewport) {
+            index = viewport.indexAt(event.x + viewport.contentX, event.y + viewport.contentY)
+            if (index >= 0) {
+                const row = viewport.itemAtIndex(index)
+                if (!row || !folder.isDirectoryRow(index)) {
+                    rejectTarget(qsTr("Drop files on a folder."))
+                    return
+                }
+                const pos = row.mapToItem(target, 0, 0)
+                rect = Qt.rect(pos.x, pos.y, row.width, row.height)
+                key = folder.rowIdentity(index)
+                uri = folder.rowUri(index)
+            } else uri = folder.canonicalLocation(folder.location)
+        }
+        if (!uri || (index >= 0 && !key) || recursiveTarget(uri)) {
+            rejectTarget(qsTr("The destination is unavailable."))
+            return
+        }
+        if (destination !== uri || identity !== key) {
+            clearTarget()
+            destination = uri
+            identity = key
+            rowIndex = index
+            pending = true
+            host.inspectDrop(target, uri)
+        }
+        bounds = rect
+        mode = effect(event)
+        event.action = Qt.CopyAction
+    }
+    onEntered: drag => {
+        invalidated = false
+        cut = !host.draggingUris && ((drag.formats.indexOf("application/x-kde-cutselection") >= 0
+            && /^1(\r?\n)?$/.test(drag.getDataAsString("application/x-kde-cutselection")))
+            || (drag.formats.indexOf("x-special/gnome-copied-files") >= 0
+            && /^cut\r?\n/.test(drag.getDataAsString("x-special/gnome-copied-files"))))
+        clearTarget()
+        locate(drag)
+    }
+    onPositionChanged: drag => locate(drag)
+    onExited: clearTarget()
+    onEnabledChanged: if (!enabled) clearTarget()
+    onDropped: drop => {
+        const previous = destination
+        const pinned = identity
+        const shown = mode
+        locate(drop)
+        drop.accepted = false
+        if (!reason && (!capture || previous !== destination || pinned !== identity || shown !== mode))
+            reason = qsTr("The destination is unavailable.")
+        if (!reason) {
+            const raw = drop.getDataAsString("text/uri-list")
+            lastRaw = raw
+            const gnome = drop.formats.indexOf("x-special/gnome-copied-files") >= 0
+                ? drop.getDataAsString("x-special/gnome-copied-files") || "invalid" : ""
+            const kde = drop.formats.indexOf("application/x-kde-cutselection") >= 0
+                ? drop.getDataAsString("application/x-kde-cutselection") || "invalid" : ""
+            const sources = raw ? folder.dropSources(raw, destination, gnome, kde, cut) : ""
+            lastSources = sources || ""
+            if (!sources) reason = qsTr("Cannot copy this file list here. Use local files and a different folder.")
+            else {
+                drop.accept(Qt.CopyAction)
+                folder.probeDropMime(sources)
+                host.commitDrop(ownerView, sources, destination, rowIndex, identity, mode, capture)
+            }
+        }
+        lastReason = reason
+        if (reason) ownerView.transferProblem(reason)
+        clearTarget()
+    }
+    Rectangle {
+        visible: target.containsDrag && !target.reason && !!target.destination
+        x: target.bounds.x
+        y: target.bounds.y
+        width: target.bounds.width
+        height: target.bounds.height
+        color: "transparent"
+        radius: Theme.radiusMedium
+        border.width: Theme.focusStrokeWidth
+        border.color: Theme.primary
+    }
+    // Format.dragFiles uses an 88x40 logical pixmap at (+8,+8). Keep
+    // the emblem beside its lower right edge, outside the native drag surface.
+    Rectangle {
+        id: emblem
+        objectName: "dropEffectEmblem"
+        parent: target.Overlay.overlay
+        visible: badge.visible
+        z: badge.z + 1
+        width: 16
+        height: 16
+        radius: width / 2
+        readonly property point pos: visible && parent
+            ? target.mapToItem(parent, target.pointer.x, target.pointer.y) : Qt.point(0,0)
+        x: pos.x + 96 + width <= (parent?.width || 0) ? pos.x + 96 : Math.max(0, pos.x - width)
+        y: Math.min(Math.max(0, pos.y + 48 - height), (parent?.height || 0) - height)
+        color: target.reason ? Theme.errorContainer : Theme.primaryContainer
+        MaterialIcon {
+            anchors.centerIn: parent
+            font.pixelSize: 16
+            symbol: target.reason ? "block" : target.pending ? "schedule"
+                : target.mode === "move" ? "arrow_forward" : target.mode === "link" ? "link" : "add"
+            color: target.reason ? Theme.onErrorContainer : Theme.onPrimaryContainer
+        }
+    }
+    // A separate overlay in window coordinates never inherits drag pixmap scale.
+    Rectangle {
+        id: badge
+        objectName: "dropEffectBadge"
+        parent: target.Overlay.overlay
+        visible: target.containsDrag && target.enabled && (!!target.reason || !!target.destination)
+        z: 100
+        readonly property point pos: visible && parent ? target.mapToItem(parent, target.width / 2,
+            target.viewport ? target.height - height - Theme.spaceM : target.height + Theme.spaceXS) : Qt.point(0,0)
+        x: Math.max(0, Math.min(pos.x - width / 2, (parent?.width || 0) - width))
+        y: Math.max(0, Math.min(pos.y, (parent?.height || 0) - height))
+        radius: Theme.radiusLarge
+        width: Math.min(parent?.width || 0, dropText.implicitWidth + Theme.spaceXL * 2)
+        height: dropText.height + Theme.spaceL
+        color: target.reason ? Theme.errorContainer : Theme.primaryContainer
+        Label {
+            id: dropText
+            width: parent.width - Theme.spaceXL
+            anchors.centerIn: parent
+            text: target.effectLabel
+            color: target.reason ? Theme.onErrorContainer : Theme.onPrimaryContainer
+            font.family: Theme.fontFamily
+            wrapMode: Text.Wrap
+            horizontalAlignment: Text.AlignHCenter
+        }
+    }
+}

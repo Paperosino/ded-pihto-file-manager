@@ -975,26 +975,6 @@
             <translation>Cannot drag this selection. Try fewer files.</translation>
         </message>
         <message>
-            <source>Copy here</source>
-            <translation>Copy here</translation>
-        </message>
-        <message>
-            <source>Drop files on a folder.</source>
-            <translation>Drop files on a folder.</translation>
-        </message>
-        <message>
-            <source>Only copying is available here.</source>
-            <translation>Only copying is available here.</translation>
-        </message>
-        <message>
-            <source>Wait for the current operation to finish.</source>
-            <translation>Wait for the current operation to finish.</translation>
-        </message>
-        <message>
-            <source>Cannot copy this file list here. Use local files and a different folder.</source>
-            <translation>Cannot copy this file list here. Use local files and a different folder.</translation>
-        </message>
-        <message>
             <source>Paste into folder</source>
             <translation>Paste into folder</translation>
         </message>
@@ -1628,6 +1608,10 @@
         <message>
             <source>Close</source>
             <translation>Close</translation>
+        </message>
+        <message>
+            <source>Cancel queued drops</source>
+            <translation>Cancel queued drops</translation>
         </message>
         <message>
             <source>Reading clipboard…</source>
@@ -6252,6 +6236,49 @@ Details: %2</translation>
         <message>
             <source>Action unavailable in the current state</source>
             <translation>Action unavailable in the current state</translation>
+        </message>
+    </context>
+    <context>
+        <name>FileDrop</name>
+        <message>
+            <source>Checking folder…</source>
+            <translation>Checking folder…</translation>
+        </message>
+        <message>
+            <source>Create link here</source>
+            <translation>Create link here</translation>
+        </message>
+        <message>
+            <source>Move here</source>
+            <translation>Move here</translation>
+        </message>
+        <message>
+            <source>Copy here</source>
+            <translation>Copy here</translation>
+        </message>
+        <message>
+            <source>The destination is unavailable.</source>
+            <translation>The destination is unavailable.</translation>
+        </message>
+        <message>
+            <source>Read-only folder</source>
+            <translation>Read-only folder</translation>
+        </message>
+        <message>
+            <source>Wait for the current operation to finish.</source>
+            <translation>Wait for the current operation to finish.</translation>
+        </message>
+        <message>
+            <source>No safe transfer is available.</source>
+            <translation>No safe transfer is available.</translation>
+        </message>
+        <message>
+            <source>Drop files on a folder.</source>
+            <translation>Drop files on a folder.</translation>
+        </message>
+        <message>
+            <source>Cannot copy this file list here. Use local files and a different folder.</source>
+            <translation>Cannot copy this file list here. Use local files and a different folder.</translation>
         </message>
     </context>
 </TS>

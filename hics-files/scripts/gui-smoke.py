@@ -262,6 +262,15 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         raise SystemExit("raw destination uses an existing directory; mkdir editing has its own fixture")
     folder_name = os.fsdecode(b"folder-\xff\n") if raw_destination else "folder"
     (home / folder_name).mkdir()
+    drop_fixture = os.environ.get("HICS_FM_TEST_DROP")
+    if drop_fixture:
+        (home / folder_name / "drop.txt").write_bytes(b"second file")
+        if drop_fixture == "6":
+            drop_bookmarks = private / "config/hics-fm/bookmarks.toml"
+            drop_bookmarks.parent.mkdir(parents=True, exist_ok=True)
+            drop_data = ('version = 1\n[[bookmark]]\nid = "fixture-drop"\nuri = ' + json.dumps((home / folder_name).as_uri())
+                         + '\nlabel = "Drop fixture"\nicon = "folder"\norder = 1\n')
+            drop_bookmarks.write_text(drop_data)
     if os.environ.get("HICS_FM_SMOKE_PICKER") == "1":
         import zipfile
         with zipfile.ZipFile(home / folder_name / "sample.zip", "w") as archive:
@@ -975,6 +984,9 @@ argv=[{literal="60"}]
                 (folder / "plugin.toml").write_text(manifest.replace('api_version="1.0"', f'api_version="{version}"'))
             command = ["bwrap", "--die-with-parent", "--bind", "/", "/", "--dev", "/dev", "--ro-bind",
                        "/usr/bin/sleep", "/usr/bin/dirname", "--", *command]
+        if drop_fixture == "8":
+            command = ["bwrap", "--die-with-parent", "--bind", "/", "/", "--dev-bind", "/dev", "/dev",
+                       "--proc", "/proc", "--ro-bind", str(home), str(home), "--", *command]
         readonly_thumbnails = os.environ.get("HICS_FM_TEST_THUMB_READONLY") == "1"
         if readonly_thumbnails:
             if not gallery_probe or thumbnail_gate:
@@ -1001,6 +1013,8 @@ argv=[{literal="60"}]
     if os.environ.get("HICS_FM_SMOKE_VERBOSE") == "1":
         # Debug aid for the long trash/panel flows: show the app log first.
         print(f"--- app stderr (rc={result.returncode}) ---\n{result.stderr}")
+    if drop_fixture == "6":
+        expect_equal(drop_bookmarks.read_text(), drop_data, case=args.output.name)
     if result.returncode:
         raise SystemExit(f"GUI smoke failed ({result.returncode}):\n{result.stderr}")
     if environment.get("HICS_FM_TEST_HANDLERS")=="1":

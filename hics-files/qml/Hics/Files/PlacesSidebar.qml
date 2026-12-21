@@ -291,6 +291,15 @@ Rectangle {
                 height: button.implicitHeight
                 z: sidebar.draggedId === model.bookmarkId && sidebar.draggedId.length ? 2 : 0
                 readonly property var record: ({id:model.id, uri:model.uri, label:model.label, icon:model.icon, group:model.group, kind:model.kind, badge:model.badge, available:model.available, bookmarkId:model.bookmarkId, bookmarkIndex:model.bookmarkIndex})
+                FileDrop {
+                    objectName: "placeDrop-" + (destination.model.bookmarkId || destination.model.id)
+                    anchors.fill: parent
+                    z: 4
+                    host: sidebar.Window.window
+                    ownerView: host?.activeFileView || null
+                    folderUri: destination.model.uri
+                    enabled: destination.model.available && folderUri.startsWith("file:///") && !sidebar.draggedId.length
+                }
                 Item {
                     id: dragPoint
                     // The row stays in its layout; only the internal drag position

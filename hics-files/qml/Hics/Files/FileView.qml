@@ -307,7 +307,6 @@ FocusScope {
     Component.onDestruction: { directoryModel.finishSelectionPreview(false); disposing() }
     // Keep the host stable across delegate recycling and layout changes.
     property bool dropAvailable: false
-    signal filesDropped(string sources, string destination, int row, string identity)
     signal transferProblem(string text)
     function startFileDrag(uri, index, selected) {
         if (!bandAvailable || band || newFolderEditing || contextMenuShowing || externalModalOpen
@@ -2061,157 +2060,15 @@ FocusScope {
                 root.focusContent()
         }
     }
-    DropArea {
+    FileDrop {
         id: fileTarget
         objectName: "fileDropTarget"
         anchors.fill: loader
         z: 4
+        host: root.Window.window
+        ownerView: root
+        viewport: loader.item
         enabled: root.bandAvailable && !root.newFolderEditing && !root.externalModalOpen && !root.contextMenuShowing
-        keys: ["text/uri-list"]
-        property string destination: ""
-        property string identity: ""
-        property string reason: ""
-        property string lastRaw: ""
-        property string lastSources: ""
-        property string lastReason: ""
-        property string lastDeferredRaw: ""
-        property bool lastDeferredRequested: false
-        property int rowIndex: -1
-        property int targetLeft: 0
-        property int targetTop: 0
-        property int span: 0
-        property int extent: 0
-        property bool invalidated: false
-        function invalidateTarget() {
-            if (!containsDrag || !destination) return
-            invalidated = true
-            clearTarget()
-            reason = qsTr("The destination is unavailable.")
-        }
-        function recursiveTarget(uri) {
-            const sources = root.Window.window?.draggingUris
-            if (!sources) return false
-            // Check component boundaries without decoding POSIX bytes.
-            for (let path = uri; path.length > 7; path = path.slice(0, path.lastIndexOf("/"))) {
-                if (sources.has(path)) return true
-            }
-            return false
-        }
-        function clearTarget() {
-            destination = ""
-            identity = ""
-            reason = ""
-            rowIndex = -1
-        }
-        function locate(event) {
-            clearTarget()
-            const viewport = loader.item
-            const model = root.directoryModel
-            if (invalidated) reason = qsTr("The destination is unavailable.")
-            else if (!viewport || !root.dropAvailable || model.busy || model.refreshing || model.trashing)
-                reason = qsTr("Wait for the current operation to finish.")
-            else if (!(event.supportedActions & Qt.CopyAction) || event.proposedAction === Qt.LinkAction)
-                reason = qsTr("Only copying is available here.")
-            else {
-                const x = event.x + viewport.contentX
-                const y = event.y + viewport.contentY
-                rowIndex = viewport.indexAt(x, y)
-                if (rowIndex >= 0) {
-                    const row = viewport.itemAtIndex(rowIndex)
-                    if (!row || !model.isDirectoryRow(rowIndex)) reason = qsTr("Drop files on a folder.")
-                    else {
-                        const pos = row.mapToItem(fileTarget, 0, 0)
-                        targetLeft = pos.x
-                        targetTop = pos.y
-                        span = row.width
-                        extent = row.height
-                        identity = model.rowIdentity(rowIndex)
-                        destination = model.rowUri(rowIndex)
-                    }
-                } else {
-                    targetLeft = 0
-                    targetTop = 0
-                    span = width
-                    extent = height
-                    destination = model.canonicalLocation(model.location)
-                }
-                if (destination && recursiveTarget(destination)) {
-                    clearTarget()
-                    reason = qsTr("Cannot copy this file list here. Use local files and a different folder.")
-                }
-                if ((!destination || (rowIndex >= 0 && !identity)) && !reason) reason = qsTr("The destination is unavailable.")
-            }
-            if (reason) event.action = Qt.IgnoreAction
-            else event.action = Qt.CopyAction
-        }
-        onEntered: drag => { invalidated = false; locate(drag) }
-        onPositionChanged: drag => locate(drag)
-        onExited: clearTarget()
-        onEnabledChanged: if (!enabled) clearTarget()
-        onDropped: drop => {
-            const previous = destination
-            const pinned = identity
-            locate(drop)
-            drop.accepted = false
-            if (!reason && (previous !== destination || pinned !== identity))
-                reason = qsTr("The destination is unavailable.")
-            if (!reason) {
-                const raw = drop.getDataAsString("text/uri-list")
-                lastRaw = raw
-                if (!raw) {
-                    // Wayland delivers the target data after the drop callback has returned.
-                    // Accept now and read the already requested MIME data on the next turn.
-                    lastDeferredRequested = true
-                    drop.accept(Qt.CopyAction)
-                    Qt.callLater(function () {
-                        lastDeferredRaw = drop.getDataAsString("text/uri-list")
-                    })
-                }
-                const sources = raw ? root.directoryModel.dropSources(raw, destination) : ""
-                lastSources = sources || ""
-                if (!sources) reason = qsTr("Cannot copy this file list here. Use local files and a different folder.")
-                else {
-                    drop.accept(Qt.CopyAction)
-                    root.directoryModel.probeDropMime(sources)
-                    root.filesDropped(sources, destination, rowIndex, identity)
-                }
-            }
-            lastReason = reason
-            if (reason) root.transferProblem(reason)
-            clearTarget()
-        }
-        clip: true
-        Rectangle {
-            visible: fileTarget.containsDrag && !fileTarget.reason && !!fileTarget.destination
-            x: fileTarget.targetLeft
-            y: fileTarget.targetTop
-            width: fileTarget.span
-            height: fileTarget.extent
-            color: "transparent"
-            radius: Theme.radiusMedium
-            border.width: Theme.focusStrokeWidth
-            border.color: Theme.primary
-        }
-        Rectangle {
-            visible: fileTarget.containsDrag && (!!fileTarget.reason || !!fileTarget.destination)
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: Theme.spaceM
-            radius: Theme.radiusLarge
-            width: Math.min(parent.width, dropText.implicitWidth + Theme.spaceXL * 2)
-            height: dropText.height + Theme.spaceL
-            color: fileTarget.reason ? Theme.errorContainer : Theme.primaryContainer
-            Label {
-                id: dropText
-                width: parent.width - Theme.spaceXL
-                anchors.centerIn: parent
-                text: fileTarget.reason ? "⊘  " + fileTarget.reason : qsTr("Copy here")
-                color: fileTarget.reason ? Theme.onErrorContainer : Theme.onPrimaryContainer
-                font.family: Theme.fontFamily
-                wrapMode: Text.Wrap
-                horizontalAlignment: Text.AlignHCenter
-            }
-        }
     }
     Label {
         objectName: "dropMimeLabel"

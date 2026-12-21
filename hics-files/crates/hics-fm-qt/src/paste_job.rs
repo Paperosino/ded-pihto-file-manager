@@ -14,6 +14,24 @@ mod qobject {
         #[qproperty(QString, snapshot)]
         type PasteJob = super::PasteJobRust;
         #[qinvokable]
+        #[cxx_name = "inspectDrop"]
+        fn inspect_drop(self: Pin<&mut PasteJob>, target: &QString);
+        #[qinvokable]
+        #[cxx_name = "beginDrop"]
+        fn begin_drop(
+            self: Pin<&mut PasteJob>,
+            target: &QString,
+            capture: &QString,
+            sources: &QString,
+            cut: bool,
+        );
+        #[qinvokable]
+        #[cxx_name = "freezeDrop"]
+        fn freeze_drop(self: Pin<&mut PasteJob>, request: i32, sources: &QString);
+        #[qinvokable]
+        #[cxx_name = "cancelDrops"]
+        fn cancel_drops(self: Pin<&mut PasteJob>);
+        #[qinvokable]
         fn begin(self: Pin<&mut PasteJob>, target: &QString);
         #[qinvokable]
         fn accept(self: Pin<&mut PasteJob>, uris: &QString, cut: bool);
@@ -24,6 +42,12 @@ mod qobject {
         fn cancel(self: Pin<&mut PasteJob>);
     }
     unsafe extern "RustQt" {
+        #[qsignal]
+        #[cxx_name = "dropFrozen"]
+        fn drop_frozen(self: Pin<&mut PasteJob>, request: i32, frozen: &QString);
+        #[qsignal]
+        #[cxx_name = "dropChecked"]
+        fn drop_checked(self: Pin<&mut PasteJob>, uri: &QString, capture: &QString, readonly: bool);
         #[qsignal]
         #[cxx_name = "preparedForRead"]
         fn prepared_for_read(self: Pin<&mut PasteJob>);
@@ -65,11 +89,15 @@ pub struct PasteJobRust {
     snapshot: QString,
     serial: u64,
     target: Option<Source>,
+    drop_probe: CancellationToken,
+    queued: CancellationToken,
     decision: Option<tokio::sync::oneshot::Sender<bool>>,
     cancellation: CancellationToken,
 }
 impl Drop for PasteJobRust {
     fn drop(&mut self) {
+        self.drop_probe.cancel();
+        self.queued.cancel();
         self.cancellation.cancel();
     }
 }
@@ -92,6 +120,16 @@ async fn observe(uri: Uri, context: &OpContext, directory: bool) -> Result<Sourc
         .ok_or_else(|| crate::model::message("paste_identity", &[]).to_string())?;
     Ok(Source { uri, expected: Some(expected) })
 }
+async fn inspect_destination(text: &str, context: &OpContext) -> Option<(String, bool)> {
+    let uri = hics_fm_vfs::transfer_uri(text).ok()?;
+    let target = observe(uri.clone(), context, true).await.ok()?;
+    let space = LocalBackend.filesystem_space(&uri, context.child()).await.ok()?;
+    if space.read_only {
+        return Some((String::new(), true));
+    }
+    Some((copy_sources::encode(&[target]).ok()?, false))
+}
+
 fn parse_uris(text: &str) -> Result<Vec<Uri>, String> {
     if text.len() > copy_sources::MAX_BYTES {
         return Err(crate::model::message("paste_size", &[]).to_string());
@@ -114,6 +152,87 @@ fn cut_batch_completed(
     total > 0 && committed == total && failed == 0 && warnings == 0 && !cancelled
 }
 impl qobject::PasteJob {
+    pub fn inspect_drop(mut self: Pin<&mut Self>, target: &QString) {
+        self.rust().drop_probe.cancel();
+        let token = CancellationToken::new();
+        self.as_mut().rust_mut().drop_probe = token.clone();
+        let Some(runtime) = crate::runtime_handle() else { return };
+        let text = target.to_string();
+        if text.is_empty() {
+            return;
+        }
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let mut context = OpContext::new(DirGeneration(0));
+            context.cancellation = token.clone();
+            context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(3));
+            let (capture, readonly) =
+                inspect_destination(&text, &context).await.unwrap_or_default();
+            let _ = qt.queue(move |job| {
+                crate::require_gui_thread();
+                if !token.is_cancelled() {
+                    job.drop_checked(&QString::from(&text), &QString::from(&capture), readonly);
+                }
+            });
+        });
+    }
+    pub fn cancel_drops(mut self: Pin<&mut Self>) {
+        self.rust().queued.cancel();
+        self.as_mut().rust_mut().queued = CancellationToken::new();
+    }
+    pub fn freeze_drop(self: Pin<&mut Self>, request: i32, sources: &QString) {
+        let Some(runtime) = crate::runtime_handle() else {
+            self.drop_frozen(request, &QString::default());
+            return;
+        };
+        let qt = self.qt_thread();
+        let text = sources.to_string();
+        let token = self.rust().queued.child_token();
+        runtime.spawn(async move {
+            let mut context = OpContext::new(DirGeneration(0));
+            context.cancellation = token.clone();
+            context.deadline = Some(std::time::Instant::now() + std::time::Duration::from_secs(30));
+            let frozen: Result<String, String> = async {
+                let mut entries = Vec::new();
+                for uri in parse_uris(&text)? {
+                    entries.push(observe(uri, &context, false).await?);
+                }
+                copy_sources::encode(&entries)
+            }
+            .await;
+            let _ = qt.queue(move |job| {
+                crate::require_gui_thread();
+                if !token.is_cancelled() {
+                    job.drop_frozen(request, &QString::from(&frozen.unwrap_or_default()));
+                }
+            });
+        });
+    }
+    // accept() re-observes the pinned directory before any mutation.
+    pub fn begin_drop(
+        mut self: Pin<&mut Self>,
+        target: &QString,
+        capture: &QString,
+        sources: &QString,
+        cut: bool,
+    ) {
+        if *self.busy() || *self.prepared() {
+            return;
+        }
+        let Ok(entries) = copy_sources::decode(&capture.to_string()) else { return };
+        let [entry] = entries.as_slice() else { return };
+        if entry.expected.is_none() || entry.uri.as_str() != target.to_string() {
+            return;
+        }
+        let Some(serial) = self.rust().serial.checked_add(1) else { return };
+        self.as_mut().rust_mut().serial = serial;
+        self.as_mut().rust_mut().cancellation = CancellationToken::new();
+        self.as_mut().rust_mut().target = Some(entry.clone());
+        self.as_mut().set_snapshot(QString::default());
+        self.as_mut().set_prepared(true);
+        self.accept_inner(sources, cut, true);
+    }
+
     pub fn resolve_move(mut self: Pin<&mut Self>, proceed: bool) {
         if let Some(reply) = self.as_mut().rust_mut().decision.take() {
             let _ = reply.send(proceed);
@@ -176,7 +295,10 @@ impl qobject::PasteJob {
             });
         });
     }
-    pub fn accept(mut self: Pin<&mut Self>, uris: &QString, cut: bool) {
+    pub fn accept(self: Pin<&mut Self>, uris: &QString, cut: bool) {
+        self.accept_inner(uris, cut, false);
+    }
+    fn accept_inner(mut self: Pin<&mut Self>, uris: &QString, cut: bool, frozen: bool) {
         if *self.busy() || !*self.prepared() {
             return;
         }
@@ -199,7 +321,10 @@ impl qobject::PasteJob {
         runtime.spawn(async move {
             let mut requested=0;
             let result = async {
-                let uris = parse_uris(&uris)?;
+                let pinned = if frozen {Some(copy_sources::decode(&uris)?)} else {None};
+                let uris = if let Some(items) = &pinned {
+                    items.iter().map(|s|s.uri.clone()).collect()
+                } else {parse_uris(&uris)?};
                 requested=uris.len();
                 let fresh_target = observe(target.uri.clone(), &context, true).await?;
                 if !target.expected.zip(fresh_target.expected).is_some_and(|(expected, actual)|expected.matches_observation(actual)) {
@@ -213,6 +338,12 @@ impl qobject::PasteJob {
                         Err(_) if context.check().is_ok() => Source { uri, expected: None },
                         Err(error) => return Err(error),
                     };
+                    if let Some(items) = &pinned {
+                        if !items[sources.len()].expected.zip(captured.expected)
+                            .is_some_and(|(a,b)|a.matches_observation(b)) {
+                            return Err(crate::model::message("copy_source_identity", &[]).to_string());
+                        }
+                    }
                     sources.push(captured);
                 }
                 if !cut {

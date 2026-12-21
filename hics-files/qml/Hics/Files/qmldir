@@ -13,6 +13,7 @@ FolderPlaceholder 1.0 FolderPlaceholder.qml
 LoadingSkeleton 1.0 LoadingSkeleton.qml
 BatchUndoBar 1.0 BatchUndoBar.qml
 FileDelegate 1.0 FileDelegate.qml
+FileDrop 1.0 FileDrop.qml
 SelectionMark 1.0 SelectionMark.qml
 RiskDialog 1.0 RiskDialog.qml
 DesktopRouter 1.0 DesktopRouter.qml

@@ -23,6 +23,8 @@ class FormatHelper : public QObject
 public:
     /// Offer an immutable local URI snapshot to the platform's copy-only data device.
     Q_INVOKABLE bool dragFiles(const QStringList& entries, const QColor& surface, const QColor& ink);
+    Q_INVOKABLE void observeDragWindow(QObject* window);
+    Q_INVOKABLE int dragModifiers() const { return m_dragModifiers; }
     explicit FormatHelper(QObject* parent = nullptr);
     void setDateLocale(const QLocale& locale) { m_dateLocale = locale; }
 
@@ -89,6 +91,8 @@ signals:
     void clockChanged();
 
 private:
+    bool eventFilter(QObject*, QEvent*) override;
+    int m_dragModifiers = 0;
     QString m_sizePreference;
     std::optional<QLocale> m_dateLocale;
     mutable QTimer m_clock;

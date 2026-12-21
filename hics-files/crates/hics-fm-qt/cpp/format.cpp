@@ -7,6 +7,7 @@
 #include <QDateTime>
 #include <QGuiApplication>
 #include <QWindow>
+#include <QDropEvent>
 #include <QScreen>
 #include <QRegularExpression>
 #include <QLocale>
@@ -430,6 +431,7 @@ QStringList FormatHelper::portableKeys(const QStringList& keys, const QStringLis
 #include <QPainter>
 #include <QUrl>
 #include <QWindow>
+#include <QDropEvent>
 
 bool FormatHelper::dragFiles(const QStringList& entries, const QColor& surface, const QColor& ink)
 {
@@ -466,10 +468,34 @@ bool FormatHelper::dragFiles(const QStringList& entries, const QColor& surface, 
     font.setPixelSize(16);
     font.setBold(true);
     painter.setFont(font);
-    painter.drawText(QRectF(0,0,88,40), Qt::AlignCenter, QStringLiteral("+  ") + QLocale().toString(entries.size()));
+    painter.drawText(QRectF(0,0,88,40), Qt::AlignCenter, QLocale().toString(entries.size()));
     painter.end();
     drag->setPixmap(badge);
     drag->setHotSpot(QPoint(-8,-8));
     drag->exec(Qt::CopyAction, Qt::CopyAction);
     return true;
+}
+
+// QQuickDragEvent exposes proposedAction but not the actual keyboard
+// modifiers. Observe the delivered event, without consuming it or polling.
+void FormatHelper::observeDragWindow(QObject* window)
+{
+    if (auto* surface = qobject_cast<QWindow*>(window)) surface->installEventFilter(this);
+}
+
+bool FormatHelper::eventFilter(QObject*, QEvent* event)
+{
+    switch (event->type()) {
+    case QEvent::DragEnter:
+    case QEvent::DragMove:
+    case QEvent::Drop:
+        m_dragModifiers = static_cast<QDropEvent*>(event)->modifiers().toInt();
+        break;
+    case QEvent::DragLeave:
+        m_dragModifiers = 0;
+        break;
+    default:
+        break;
+    }
+    return false;
 }

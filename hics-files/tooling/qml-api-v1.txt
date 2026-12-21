@@ -20,6 +20,7 @@ Hics.Files 1.0 DetailColumns rust
 Hics.Files 1.0 EmptyState qml
 Hics.Files 1.0 FileActivation rust
 Hics.Files 1.0 FileDelegate qml
+Hics.Files 1.0 FileDrop qml
 Hics.Files 1.0 FileView qml
 Hics.Files 1.0 FilterBar qml
 Hics.Files 1.0 FolderModel rust

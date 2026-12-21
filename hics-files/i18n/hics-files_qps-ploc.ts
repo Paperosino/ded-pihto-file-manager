@@ -987,26 +987,6 @@
             <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ đŕáĝ ţĥíš šéĺéĉţíóń. Ţŕý ƒéŵéŕ ƒíĺéš.···············</translation>
         </message>
         <message>
-            <source>Copy here</source>
-            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ĥéŕé···</translation>
-        </message>
-        <message>
-            <source>Drop files on a folder.</source>
-            <translation>Ĥíĉš Fíĺéš: Đŕóṕ ƒíĺéš óń á ƒóĺđéŕ.········</translation>
-        </message>
-        <message>
-            <source>Only copying is available here.</source>
-            <translation>Ĥíĉš Fíĺéš: Óńĺý ĉóṕýíńĝ íš áṽáíĺáƀĺé ĥéŕé.··········</translation>
-        </message>
-        <message>
-            <source>Wait for the current operation to finish.</source>
-            <translation>Ĥíĉš Fíĺéš: Ŵáíţ ƒóŕ ţĥé ĉúŕŕéńţ óṕéŕáţíóń ţó ƒíńíšĥ.··············</translation>
-        </message>
-        <message>
-            <source>Cannot copy this file list here. Use local files and a different folder.</source>
-            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ĉóṕý ţĥíš ƒíĺé ĺíšţ ĥéŕé. Úšé ĺóĉáĺ ƒíĺéš áńđ á đíƒƒéŕéńţ ƒóĺđéŕ.·························</translation>
-        </message>
-        <message>
             <source>Paste into folder</source>
             <translation>Ĥíĉš Fíĺéš: Ṕášţé íńţó ƒóĺđéŕ·····</translation>
         </message>
@@ -1641,6 +1621,10 @@
         <message>
             <source>Close</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Cancel queued drops</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ qúéúéđ đŕóṕš······</translation>
         </message>
         <message>
             <source>Reading clipboard…</source>
@@ -6297,6 +6281,49 @@ Details: %2</source>
         <message>
             <source>Action unavailable in the current state</source>
             <translation>Ĥíĉš Fíĺéš: Áĉţíóń úńáṽáíĺáƀĺé íń ţĥé ĉúŕŕéńţ šţáţé·············</translation>
+        </message>
+    </context>
+    <context>
+        <name>FileDrop</name>
+        <message>
+            <source>Checking folder…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķíńĝ ƒóĺđéŕ…·····</translation>
+        </message>
+        <message>
+            <source>Create link here</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé ĺíńķ ĥéŕé·····</translation>
+        </message>
+        <message>
+            <source>Move here</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽé ĥéŕé···</translation>
+        </message>
+        <message>
+            <source>Copy here</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ĥéŕé···</translation>
+        </message>
+        <message>
+            <source>The destination is unavailable.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń íš úńáṽáíĺáƀĺé.··········</translation>
+        </message>
+        <message>
+            <source>Read-only folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđ-óńĺý ƒóĺđéŕ·····</translation>
+        </message>
+        <message>
+            <source>Wait for the current operation to finish.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵáíţ ƒóŕ ţĥé ĉúŕŕéńţ óṕéŕáţíóń ţó ƒíńíšĥ.··············</translation>
+        </message>
+        <message>
+            <source>No safe transfer is available.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó šáƒé ţŕáńšƒéŕ íš áṽáíĺáƀĺé.··········</translation>
+        </message>
+        <message>
+            <source>Drop files on a folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Đŕóṕ ƒíĺéš óń á ƒóĺđéŕ.········</translation>
+        </message>
+        <message>
+            <source>Cannot copy this file list here. Use local files and a different folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ĉóṕý ţĥíš ƒíĺé ĺíšţ ĥéŕé. Úšé ĺóĉáĺ ƒíĺéš áńđ á đíƒƒéŕéńţ ƒóĺđéŕ.·························</translation>
         </message>
     </context>
 </TS>

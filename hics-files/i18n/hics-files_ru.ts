@@ -987,26 +987,6 @@
             <translation>Не удалось начать перетаскивание. Выберите меньше файлов.</translation>
         </message>
         <message>
-            <source>Copy here</source>
-            <translation>Копировать сюда</translation>
-        </message>
-        <message>
-            <source>Drop files on a folder.</source>
-            <translation>Перетащите файлы на папку.</translation>
-        </message>
-        <message>
-            <source>Only copying is available here.</source>
-            <translation>Здесь доступно только копирование.</translation>
-        </message>
-        <message>
-            <source>Wait for the current operation to finish.</source>
-            <translation>Дождитесь завершения текущей операции.</translation>
-        </message>
-        <message>
-            <source>Cannot copy this file list here. Use local files and a different folder.</source>
-            <translation>Не удалось скопировать файлы сюда. Выберите локальные файлы и другую папку.</translation>
-        </message>
-        <message>
             <source>Paste into folder</source>
             <translation>Вставить в папку</translation>
         </message>
@@ -1641,6 +1621,10 @@
         <message>
             <source>Close</source>
             <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Cancel queued drops</source>
+            <translation>Отменить очередь перетаскиваний</translation>
         </message>
         <message>
             <source>Reading clipboard…</source>
@@ -6297,6 +6281,49 @@ Details: %2</source>
         <message>
             <source>Action unavailable in the current state</source>
             <translation>Действие сейчас недоступно</translation>
+        </message>
+    </context>
+    <context>
+        <name>FileDrop</name>
+        <message>
+            <source>Checking folder…</source>
+            <translation>Проверка папки…</translation>
+        </message>
+        <message>
+            <source>Create link here</source>
+            <translation>Создать ссылку здесь</translation>
+        </message>
+        <message>
+            <source>Move here</source>
+            <translation>Переместить сюда</translation>
+        </message>
+        <message>
+            <source>Copy here</source>
+            <translation>Копировать сюда</translation>
+        </message>
+        <message>
+            <source>The destination is unavailable.</source>
+            <translation>Папка назначения недоступна.</translation>
+        </message>
+        <message>
+            <source>Read-only folder</source>
+            <translation>Папка только для чтения</translation>
+        </message>
+        <message>
+            <source>Wait for the current operation to finish.</source>
+            <translation>Дождитесь завершения текущей операции.</translation>
+        </message>
+        <message>
+            <source>No safe transfer is available.</source>
+            <translation>Безопасная передача недоступна.</translation>
+        </message>
+        <message>
+            <source>Drop files on a folder.</source>
+            <translation>Перетащите файлы на папку.</translation>
+        </message>
+        <message>
+            <source>Cannot copy this file list here. Use local files and a different folder.</source>
+            <translation>Не удалось скопировать файлы сюда. Выберите локальные файлы и другую папку.</translation>
         </message>
     </context>
 </TS>

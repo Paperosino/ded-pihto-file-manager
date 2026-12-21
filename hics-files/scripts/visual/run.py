@@ -13,6 +13,9 @@ SCRIPTS = HERE.parent
 CASES = {s: [s] for s in """VIEWS TREE COLUMNS GALLERY VIEW_MENU SPLIT HEADER FILTER
 SELECTION_CONTEXT QUICKVIEW PROPERTIES PERMISSIONS MKDIR RENAME MOVE PICKER TRASH MIME
 PATTERN PALETTE FOCUS MODALFOCUS ACTIVATE RESTORE""".split()}
+DROP_CASES = {f"DROP_{name}": str(i) for i, name in enumerate(
+    ("COPY", "MOVE", "LINK", "CUT", "PATH", "PLACE", "FALLBACK", "READONLY", "BUSY", "GNOME"), 1)}
+CASES.update({name: [] for name in DROP_CASES})
 CASES.update(PASTE_CONFLICT=[], MENU_CONTEXT=[], HOVER_ACTIONS=[], HOVER_PREVIEW=[], FILE_MANAGER=[], FILE_MANAGER_NARROW=["NARROW"], NO_BUS=["VIEWS"], HANDLER_FALLBACK=["ACTIVATE","NARROW"], HANDLERS=["ACTIVATE"], EXTENSIONS=["PROPERTIES"], OWNER=["COPY_JOB","COPY_REPORT","COPY_OWNER"], NARROW=["NAV", "NARROW"], COPY=["COPY_JOB"], REPORT=["COPY_JOB", "COPY_RENAME",
              "COPY_REPORT", "REPORT_PAGES"], RECOVERY=["RECOVERY_NAV"], ACL=["PROPERTIES", "ACL", "ACL_EDIT"],
              DEFAULT=["PROPERTIES", "ACL", "ACL_DEFAULT"], BATCH=[], SEARCH=[], STORAGE=[], PREFERENCES=[], PLACES=[], CREATE=[], TREE_DIALOGS=[], FOLDERS=[], EMPTY=[])
@@ -76,6 +79,8 @@ def main():
         env.update({"HICS_FM_SMOKE_"+flag: "1" for flag in CASES[name]})
         if name == "HANDLER_FALLBACK":
             env["HICS_FM_TEST_FALLBACK"]="1"
+        if name in DROP_CASES:
+            env.update(HICS_FM_TEST_DROP=DROP_CASES[name], HICS_FM_REDUCED_MOTION="1")
         if name == "MENU_CONTEXT":
             check_context_structure()
         if name in ("MENU_CONTEXT", "PASTE_CONFLICT"):
@@ -106,7 +111,7 @@ def main():
         elif name == "PREFERENCES":
             probe = "preferences-smoke.py"
             extra = ["--output", case / "prefs", "--language", args.locale]
-        elif not CASES[name] and name not in ("PASTE_CONFLICT", "MENU_CONTEXT", "FILE_MANAGER", "HOVER_ACTIONS", "HOVER_PREVIEW"):
+        elif not CASES[name] and name not in DROP_CASES and name not in ("PASTE_CONFLICT", "MENU_CONTEXT", "FILE_MANAGER", "HOVER_ACTIONS", "HOVER_PREVIEW"):
             probe = "batch-rename-smoke.py"
             extra = ["--output", case / "batch", "--locale", args.locale]
             if name != "BATCH":

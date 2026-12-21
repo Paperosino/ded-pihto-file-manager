@@ -88,6 +88,7 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
     println!("cargo:rerun-if-changed=cpp/smoke_manager.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_hover.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_context.inc");
+    println!("cargo:rerun-if-changed=cpp/smoke_drop.inc");
     println!("cargo:rerun-if-changed=cpp/preview_decode.cpp");
     let qt =
         pkg_config::Config::new().cargo_metadata(false).atleast_version("6.9").probe("Qt6Gui")?;

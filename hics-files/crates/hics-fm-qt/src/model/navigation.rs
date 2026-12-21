@@ -287,13 +287,23 @@ impl qobject::FolderModel {
             },
         }
     }
-    pub fn drop_sources(&self, payload: &QString, target: &QString) -> QString {
+    pub fn drop_sources(
+        &self,
+        payload: &QString,
+        target: &QString,
+        gnome: &QString,
+        kde: &QString,
+        cut: bool,
+    ) -> QString {
         let Ok(target) = Uri::parse(&target.to_string()) else { return QString::default() };
         if crate::model::local_uri_bytes(&target).is_err() {
             return QString::default();
         }
         let payload = payload.to_string();
         if payload.contains(char::REPLACEMENT_CHARACTER) {
+            return QString::default();
+        }
+        if !valid_drop_effect(&payload, &gnome.to_string(), &kde.to_string(), cut) {
             return QString::default();
         }
         let Ok(offer) = hics_fm_core::parse_copy_drop(payload.as_bytes(), &target) else {
@@ -538,5 +548,77 @@ impl qobject::FolderModel {
             sources.push(crate::copy_sources::Source { uri, expected: entry.local_identity });
         }
         QString::from(&crate::copy_sources::encode(&sources).unwrap_or_default())
+    }
+}
+
+fn valid_drop_effect(raw: &str, gnome: &str, kde: &str, cut: bool) -> bool {
+    use hics_fm_core::{ClipboardEffect, FileClipboardOffer, parse_file_clipboard};
+    if gnome.is_empty() && kde.is_empty() {
+        return !cut;
+    }
+    parse_file_clipboard(FileClipboardOffer {
+        uri_list: Some(raw.as_bytes()),
+        gnome: (!gnome.is_empty()).then_some(gnome.as_bytes()),
+        kde_cut: (!kde.is_empty()).then_some(kde.as_bytes()),
+        text: None,
+    })
+    .is_ok_and(|offer| (offer.effect == ClipboardEffect::Cut) == cut)
+}
+
+#[cfg(test)]
+mod drop_tests {
+    #[test]
+    fn inconsistent_cut_must_never_move_another_uri() {
+        let raw = "file:///a\r\n";
+        for (gnome, kde, cut) in [
+            ("cut\nfile:///b", "", true),
+            ("copy\nfile:///a", "1", true),
+            ("", "1", false),
+            ("", "0", true),
+            ("", "invalid", false),
+        ] {
+            assert!(
+                !super::valid_drop_effect(raw, gnome, kde, cut),
+                "ambiguous drop admitted: {gnome}/{kde}"
+            );
+        }
+        assert!(
+            super::valid_drop_effect(raw, "cut\nfile:///a", "1", true),
+            "consistent cut refused"
+        );
+    }
+}
+
+impl qobject::FolderModel {
+    pub fn refresh_volume_space(mut self: Pin<&mut Self>) {
+        self.as_mut().set_volume_read_only(false);
+        let Some(uri) = self.rust().uri.clone() else {
+            self.as_mut().set_volume_free_bytes(QString::default());
+            return;
+        };
+        let Some(runtime) = crate::runtime_handle() else {
+            self.as_mut().set_volume_free_bytes(QString::default());
+            return;
+        };
+        self.as_mut().set_volume_free_bytes(QString::default());
+        let generation = self.rust().generation;
+        let context = OpContext::new(DirGeneration(generation));
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let (free, read_only) = match LocalBackend.filesystem_space(&uri, context).await {
+                Ok(space) => (space.available_bytes.to_string(), space.read_only),
+                Err(_) => (String::new(), false),
+            };
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if model.rust().generation == generation {
+                    model.as_mut().set_volume_read_only(read_only);
+                    let value = QString::from(&free);
+                    if model.volume_free_bytes() != &value {
+                        model.as_mut().set_volume_free_bytes(value);
+                    }
+                }
+            });
+        });
     }
 }
