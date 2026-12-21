@@ -1,135 +1,135 @@
 {
   "id": "REQ-THM-075",
   "schema": 2,
-  "sources": "24bfb09cdd25580397b6862cccb6a2bcc5384ad51e259c3dee03f2242f043d35",
+  "sources": "0d23b54993f92ab8538f29e38430602a89ee5b55bba1994b53d8b3598782a5c6",
   "requirement": "b36d71639ad088e918d4a17100277a91a2fd440c235b18682eb9de95567b5e28",
   "matrix": "6fa38996113a93932d53ce1878347e0ffb8bb34f936e6cb3b9bf74906117c178",
   "spec": "9ab0bb83f557c56e9fd8c99daa7645df4ef7d8e20799803b4d497a50c6f698f8",
   "status": "PASS",
   "mode": "development",
-  "base": "5f36017020867a6fe7b6b4fa9138bf9a358badc4",
-  "binary": "d7c600e673095d41f2cf40cfd02960f52de3a415ee73325f090c82f676b32545",
-  "cli": "8dd44982f8bee6fd4c6b3b8598c162b58ab55c942c25408e98d6fbc09609fd24",
+  "base": "bd8c5de830534855748c3b57d1024c9f9b895f5f",
+  "binary": "9798b311aeef6699a644ef53e8e1d52553c916bd1a8de1dadf4a012f6f6df3d0",
+  "cli": "b1b9d6ac152f9a97557bf69f953250220fa3d1581f98e893b4bf053757c69fef",
   "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
   "steps": {
     "requirements": {
       "exit": 0,
       "status": "PASS",
-      "log": "610ef771e8bca6dd18b8a06b618f03b4743683ab111ac8338fc51fdd02a8f43c"
+      "log": "e5c011efcd1c99bf59722a9ac4db5012ab751c32f78ed305805272fdc6d35b05"
     },
     "format": {
       "exit": 0,
       "status": "PASS",
       "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "cacheKey": "4a1605b9cce7bc557755bd2d280c51f3376de803670d9b7fcd6a400a6e8605f6",
+      "cacheKey": "cc4534f52b268a98fe293811f31ab89eb429bc1d4ddc710eac52adcfc094319d",
       "reused": false
     },
     "clippy": {
       "exit": 0,
       "status": "PASS",
-      "log": "a8f6c53346e286d56c70f79b760f1f68f74a005445d1f04a311154c699f3a0fd",
-      "cacheKey": "4cf09c4e2179679840c7e610b75f7a30fb8b206bf1945a128452f2f1ff220254",
+      "log": "c4a944b5992c6f798bc752a9d4f319b81bd1f54b5191a35b9d9513f70a2d1016",
+      "cacheKey": "d483808494206d3abd0c75fe555d4af42d04d767774821c84cb7bf4dac570351",
       "reused": false
     },
     "workspace": {
       "exit": 0,
       "status": "PASS",
-      "log": "75af5cc0aeac6115e09097256f0c099d1ac6deb98670666f1b70a4ef85a2f5ba",
-      "cacheKey": "831754598af7b2f2a35141ab89c9efa577914b2278f45a1b8f9140a712d9ea30",
+      "log": "45b3746434946782cccef17bdd1c5a856fd41290f536e83d9fb9346fdb439d4e",
+      "cacheKey": "8c2a50fa7806878cf601d97cee68a36117c1ac4874db890cb3198087f4a0e867",
       "reused": false
     },
     "build": {
       "exit": 0,
       "status": "PASS",
-      "log": "dc7361b68da3cc316861bc9d3b53fcb8320cd2d8e3555d5d2ed1dbf21c89218d",
-      "cacheKey": "b6d2eaab83d8e3d58ded39ab996ba3a25533a0e21913033807f3fd241f9c96c6",
+      "log": "7816bb5e03c808c3dc6ca604c2a779496313bf903987fba7fb76674a647e66a8",
+      "cacheKey": "a795d1576259e429956f9b39bea05a21d08284e549a31ae7d99aeda7b977e744",
       "reused": false
     },
     "rust:hics-fm-qt:preview::schedule::tests::resume_and_deadlines": {
       "exit": 0,
       "status": "PASS",
-      "log": "5196ac8b169fd3036c9f8c780c545bbc3c80c3744f949aa907cc235ccc4f0a19",
-      "cacheKey": "681aa304b274dcc83fcccb527149f405d508093ba670b975092a61e9e29350e9",
+      "log": "e8106e26229ed8b5de2376e7694b5ada4ea2fbf3b77fcdda96b9492eec49d07b",
+      "cacheKey": "fa818d855dee9cd5919d658282bca30e4c52ed50f40c8ff00020f554b127c687",
       "reused": false
     },
     "rust:hics-fm-qt:preview::tests::blocked_helper_is_killed_and_reaped_at_deadline": {
       "exit": 0,
       "status": "PASS",
-      "log": "9765ab74f2d05b1e9f589eb2060d26c1a8472b75f7bc063dc993775104a7b3c5",
-      "cacheKey": "50fff06ebdda13afbbb7becfcfc550f48bc041a1899078fc561d4fae3b6cc106",
+      "log": "c9803ec010c671da093266ab0b85c2fad6701312209b5f1d8e7d5ce72e259281",
+      "cacheKey": "d0f08567d955b36eff8a515e30c6b553c4b8107085ca8523de646ef9da80c01e",
       "reused": false
     },
     "fields": {
       "exit": 0,
       "status": "PASS",
-      "log": "4f497af564b9bf9d1e48131a0319fc5094c402a656e2407b45757f89e1aedd2d",
-      "cacheKey": "fcd57b6f4bd6d29a9bd42ac38c77d0b8d4311ab1e39adc82e73d37e8e921eab1",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "d4cf9d23582b2bc91fc0438d0ad77b6660f962522d00861914f5d405ea0ecc99",
       "reused": false
     },
     "hierarchy": {
       "exit": 0,
       "status": "PASS",
       "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
-      "cacheKey": "0c37c980222a5bb38768ee114bd12083bd02e2d7c6cf1c421ac97001609798b7",
+      "cacheKey": "c1afb54e3fd2794b704e172f00d09eb3a9abb6ffb84ae90b2aff90c61c7c8db8",
       "reused": false
     },
     "contrast": {
       "exit": 0,
       "status": "PASS",
-      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
-      "cacheKey": "35da046c302efcb3028b319a59e88900137868d033d9558a69dd264c4a52c965",
+      "log": "688fd99b310b607f4deae95ddf5d57761424049af2a0d0257cf552f9f6e73ff3",
+      "cacheKey": "be80c1de07a1fa35f93dcfa39afcd261b7936dfe690aea1e4d47173496d97283",
       "reused": false
     },
     "motion": {
       "exit": 0,
       "status": "PASS",
-      "log": "a7e6aa11176365cd90c2c7db897b65a296e7f00a6114884e36ae68ab151813cc",
-      "cacheKey": "47da70a9842531cc4af72d64844ee7dad0146e3bb837ea26b5f536f6040c9c54",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "ec7bc62d1811ff52f2c4aa45ff2da5871a9d1662cd398043949d049a68dde74c",
       "reused": false
     },
     "translations": {
       "exit": 0,
       "status": "PASS",
-      "log": "4fe19d6993bd07c618e329362fcfd098e997be558dc2e29cbaad411b9ced6c4e",
-      "cacheKey": "a1bf56efad358510f664e8d3092d23f8878d96f73256b6eee1a29794ac058e51",
+      "log": "4695ff132209d8a669f16f68546a89bc01d55ba7cc6747f7abd2d22504b71d4e",
+      "cacheKey": "130fec002eac9b86b1e34296c607399e6fc5241b6a122214dd7962eca8f0288a",
       "reused": false
     },
     "capture": {
       "exit": 0,
       "status": "PASS",
-      "log": "6c10816442eb1254595290255c4a33a9dd1141634017d38438f5e9c479aeecf1"
+      "log": "39e943e1f95a804590291fd1d49ba97e5be8225bdb896942c6509a288669aacb"
     },
     "audit": {
       "exit": 0,
       "status": "PASS",
-      "log": "5469d0b4fdfc4bf681d0e09eca00c56abf5bef40378bb2b32f7353cd69bf7a7b"
+      "log": "cc0249ef0bc7fe03c21bc4ea59b64775170160744e6fab15a4530695b79d68bd"
     },
     "product": {
       "exit": 0,
       "status": "PASS",
-      "log": "7685c220b42bec28eadc5a6a36ffeff448b76041adc86625f743a76abc94392c"
+      "log": "e246f5bda9316990b752c1c97e30b4c0c4f301b3b89114ed4ef3fcdafd06b36f"
     },
     "frames": {
       "exit": 0,
       "status": "PASS",
-      "log": "d5285072bcabe98e14803067f63a569da0fec29f16fcea1a75f359d638f01490"
+      "log": "392338f62c048843993ce0d2a848b5a8f7e17d3fd09183bea89fcb60e0f155eb"
     }
   },
   "frames": {
     "QUICKVIEW": {
-      "path": "QUICKVIEW/frames/2799781-17.png",
-      "png": "cc117192b5d4df078d50305639a024a0f34745ffaf6bf9ef15cda91383c751d9",
-      "observation": "После выхода выделен file2.txt. Проверен дополнительный кадр тайм-аута. Текст внешнего открытия и две иконки помещаются в футере."
+      "path": "QUICKVIEW/frames/1106194-21.png",
+      "png": "13da581504baeb75dee5768ebe8c74414f5450774b28939b272421677dbbfc44",
+      "observation": "После закрытия выделен file2.txt. На дополнительном кадре красное изображение 4:3 без предупреждения, управление внизу."
     },
     "QUICKVIEW_NARROW": {
-      "path": "QUICKVIEW_NARROW/frames/2799851-19.png",
-      "png": "a8a87d41437ed32cb3b602eac7fdad6d833b8a31370d7f8a569740c1ff238236",
-      "observation": "При ширине 640 после закрытия остаётся выделение. На кадре тайм-аута видны три раздельные кнопки справа, включая закрытие. Сообщение не выходит за границы."
+      "path": "QUICKVIEW_NARROW/frames/1106376-23.png",
+      "png": "04255dac9fed7321e04aa9146060d904934b293c44ffa344d8ae62e082e485e6",
+      "observation": "На узком кадре выделение остаётся во второй строке, команды просмотра компактны и не задевают красный растр."
     },
     "VIEWS": {
-      "path": "VIEWS/frames/2799942-5.png",
-      "png": "6f18d217163bf2fd31b12bb422701a52f2925e85b39879141d6340c344343f8f",
-      "observation": "В сетке выделен file2.txt, подпись и значок помещаются внутри рамки. Строка состояния отделена от элементов."
+      "path": "VIEWS/frames/1106826-6.png",
+      "png": "188816fe528959fb10904e8e4f350f4bb8b99c28e6544f3159dec1ab6ec162f4",
+      "observation": "Три элемента в сетке, рамка на среднем файле, подсказка размера в правом нижнем углу отдельно от подписей."
     }
   }
 }

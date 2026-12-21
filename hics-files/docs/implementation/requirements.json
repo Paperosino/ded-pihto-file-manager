@@ -25673,18 +25673,44 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1454,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "scripts/test-preview-raster.py",
+        "docs/implementation/PREVIEW_LIMITS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-073.json",
+        "script:preview-raster",
+        "gui:QUICKVIEW"
+      ],
+      "remaining": "Остаются mmap для текста и MediaPlayer для видео и аудио с измерением памяти приложения."
     },
     {
       "id": "REQ-THM-074",
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1455,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "scripts/test-preview-raster.py",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "qml/Hics/Files/QuickView.qml",
+        "scripts/preview_fixture.py",
+        "docs/implementation/PREVIEW_LIMITS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-074.json",
+        "gui:QUICKVIEW_OVERSIZED",
+        "script:preview-raster",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::hover_reads_cache_without_generating",
+        "gui:QUICKVIEW_RESTRICTED",
+        "rust:hics-fm-qt:preferences::tests::quick_view_pixel_limit_cannot_raise_decoder_ceiling",
+        "rust:hics-fm-qt:preview::tests::real_thumbnail_scales_raster_and_does_not_read_text_payload"
+      ]
     },
     {
       "id": "REQ-THM-075",
@@ -26089,9 +26115,20 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1588,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "scripts/test-preview-raster.py",
+        "crates/hics-fm-testkit/fixtures/thumbs/corpus.py",
+        "docs/implementation/PREVIEW_LIMITS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-096.json",
+        "script:preview-raster",
+        "gui:QUICKVIEW_OVERSIZED"
+      ],
+      "remaining": "Остаются HEIC, NEF, зашифрованный PDF, DOCX без миниатюры, MP3 без обложки и цикл ссылок в общем корпусе."
     },
     {
       "id": "REQ-THM-151",

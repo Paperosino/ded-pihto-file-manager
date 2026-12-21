@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "REQ-THM-096",
+  "spec": "| REQ-THM-096 | Полный набор тестов миниатюр MUST включать фикстуры: 12 Мп JPEG/PNG/WebP, HEIC, NEF, SVG с внешними ссылками, PDF с шифром, docx без миниатюры, MP3 без обложки, zip с 10 000 записей, PNG-бомба, циклический симлинк. | MUST | Наличие файлов в `hics-fm-testkit/fixtures/thumbs/` и тестов на каждый. |",
+  "build": "2b8396d77838997ae7aaa83c0681bde96fa2f9a0",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Позитивный корпус",
+      "expected": "Декодировать три растра 12 Мп",
+      "observed": "Для JPEG, PNG и WebP получены миниатюры 256×192 с проверенным цветом.",
+      "verdict": "PASS",
+      "probes": [
+        "script:preview-raster"
+      ],
+      "route": "Корпус → растровый помощник",
+      "check": "script:preview-raster"
+    },
+    {
+      "condition": "Отказ растрового помощника",
+      "expected": "Отсечь PNG-бомбу, ZIP и SVG",
+      "observed": "Проверены код отказа для PNG 200 Мп, архива 10000 элементов и внешней ссылки SVG.",
+      "verdict": "PASS",
+      "probes": [
+        "script:preview-raster",
+        "gui:QUICKVIEW_OVERSIZED"
+      ],
+      "route": "Корпус → растровый помощник",
+      "check": "script:preview-raster + gui:QUICKVIEW_OVERSIZED"
+    },
+    {
+      "condition": "Остаются HEIC, NEF, зашифрованный PDF, DOCX без миниатюры, MP3 без обложки и цикл ссылок в общем корпусе.",
+      "verdict": "NOT RUN",
+      "reason": "Остаются HEIC, NEF, зашифрованный PDF, DOCX без миниатюры, MP3 без обложки и цикл ссылок в общем корпусе."
+    }
+  ]
+}

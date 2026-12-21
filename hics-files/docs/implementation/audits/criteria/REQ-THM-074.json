@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "REQ-THM-074",
+  "spec": "| REQ-THM-074 | При превышении `thumbs.preview_max_pixels` MUST показываться миниатюра с увеличением и сообщение, а не происходить попытка декодирования. | MUST | Тест с изображением 200 Мп. |",
+  "build": "2b8396d77838997ae7aaa83c0681bde96fa2f9a0",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "criteria": [
+    {
+      "condition": "Превышение 128 Мп",
+      "expected": "До декодирования оригинала показать увеличенную миниатюру с предупреждением",
+      "observed": "Чёрный PNG 200 Мп даёт ошибку размера помощника, приложение показывает зелёный TMS и текст предупреждения.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:QUICKVIEW_OVERSIZED",
+        "script:preview-raster",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::hover_reads_cache_without_generating"
+      ],
+      "route": "Space → быстрый просмотр → сменить изображение",
+      "check": "gui:QUICKVIEW_OVERSIZED + script:preview-raster + rust:hics-fm-qt:preview::thumbnail_runtime::tests::hover_reads_cache_without_generating"
+    },
+    {
+      "condition": "Порог из TOML и точное равенство",
+      "expected": "Уменьшить лимит, сохранить возможность просмотра на границе",
+      "observed": "В узком окне JPEG 12 Мп при 10 Мп заменён зелёной миниатюрой. BMP 307200 пикселей проходит на равенстве и отклонён при 307199.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:QUICKVIEW_RESTRICTED",
+        "rust:hics-fm-qt:preferences::tests::quick_view_pixel_limit_cannot_raise_decoder_ceiling",
+        "rust:hics-fm-qt:preview::tests::real_thumbnail_scales_raster_and_does_not_read_text_payload"
+      ],
+      "route": "Space → быстрый просмотр → сменить изображение",
+      "check": "gui:QUICKVIEW_RESTRICTED + rust:hics-fm-qt:preferences::tests::quick_view_pixel_limit_cannot_raise_decoder_ceiling + rust:hics-fm-qt:preview::tests::real_thumbnail_scales_raster_and_does_not_read_text_payload"
+    }
+  ]
+}
