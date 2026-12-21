@@ -1,0 +1,123 @@
+{
+  "id": "REQ-SEARCH-071",
+  "schema": 2,
+  "sources": "3484ff9a611e4e5fcbd116a34f5efa88b285eb39a9f4f9d064f46dfbe2a2dab7",
+  "requirement": "f1e9b6d65ce23755b55c6ee087a7a9c03c710dadff3b8efa38544004fe9985f5",
+  "matrix": "f5a4359993d3b412e9c46dfdd2ca98a9b13ace20b3c152d389fac83cce47c9dd",
+  "spec": "e53c10b7ccfe65f985646d3bf1ab336828429b7af6f96cecaab9d6240a28175d",
+  "status": "PASS",
+  "mode": "development",
+  "base": "3d4654cb01ae3f88d0fa31b78833a66704ee342b",
+  "binary": "2a09dc983e9ba21ed6729b7be8a4a45c252aa5719cf3aca20771ae988f3e3305",
+  "cli": "2e39d3d4c7d475d0f4f139b3e28daf82c4ec10652042db74743f0365b7f1764b",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "33b8cd4b382619bd3d9c80faa714a85fb02d5adf91931f3cddc27c6b3dc088c1"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "9c78ac230a1e78f42b325f89fdb8771cdb956eb84fa99d81d1b4b155ab151187",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3ae8e9d25cd5e9e98d2ac00aa597073d5a8ce4a751f752a18e28a3cff8762b99",
+      "cacheKey": "df36c1e76f066dd5edfb6048bb9b6ae68ae2e74caf46b032528b5131d88e7dd8",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "54c95e8f6b737cd4d86367fdc994b15256c4aca1f9792a1c4e64daf272a88f45",
+      "cacheKey": "14af1d9e754f44a3b261cfe759b7e174fe8eb904916afbdb84b0f7c3452d76fa",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "85ffe9bbcdaf3ed77cebd6c0e92961e5ef913908dbb8ab731b2f654e45b1d6d2",
+      "cacheKey": "47dfe342832a6bc9129961e8478f7cbb64c294baede4b6d995251d71020bb27e",
+      "reused": false
+    },
+    "rust:hics-fm-search:provider::tests::provider_order_and_failure": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fbf37e4c21cf14ed55de231cab9b19ba2abba85b33d7fd805b05b80db03e196a",
+      "cacheKey": "3e898249c66eb66af904fc867c6c010fd36e33e3843d61397e6371b9b4de2023",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3235b74757289d6424196b63d5c5a8237963a7fa1664596c343c223860b513de",
+      "cacheKey": "46780d692c08c6af2ec53724171ffecd4f097c17247aaff2ed217fffe6974c83",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "c78ed1324b48ec84ed0d2287d16b1ba0c57befecbda938bb34fbfea34bb8ba88",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e28209ef33fed63413ede8ecf1a4008877b26ff6667dba4c3949f365bbf45801",
+      "cacheKey": "c4f876af336b5c44ed1f26a5f60a762d9863611d7f85e46db99b6e2dacd8b7b5",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cf120c6fa007fe9cbcd1a572da01be9b43594a0d0b124da27cac12f2b7c86ff2",
+      "cacheKey": "36d8a5240b1e1a566dc7d1ddc88afd85cea21ede5a87b272b7d7d533b744c3f3",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "af2174b646b1007b8a2dc813502e75610046597f2df401b1d1ffba88dd0f2f75",
+      "cacheKey": "1ccd324a0efc903af7f77b709d0ac18169174fd0d1bc6feebb4294f6dfcf6586",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "34e1a33439905c6fd572209f1104f429b7b1cc0105bcdbaa3915e9d60ede1063"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9dd4d2a63df79355b43ca1f66c689e70b38acca4ab5b63228bc0915e32825ad4"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e6da5f160681fb826d5439ea320d2efbd2187745c943d6e1e728d20e9613e4b"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b53674befdc44fc8a2b1a0ab8ef77445b0d76ead71e2591cce3c97cc14d0168a"
+    }
+  },
+  "frames": {
+    "SEARCH": {
+      "path": "SEARCH/frames/2667155-46.png",
+      "png": "e5b87b2089019923a3f1d4b883ed89e1af9ed12bc28750c0ed10f54151e48a50",
+      "observation": "Узкий диалог сохраняет две строки действий. На дополнительных кадрах проверены подсветка АРТАЛ, оценка, текст preserve, путь и предупреждение провайдера."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2667294-5.png",
+      "png": "9f1afaef8c736f0a5f537f4ec15693181a6085a3d53d7fa2e7fa7f7cff6be9fa",
+      "observation": "Подпись выделенного file2.txt внутри рамки. Подсказка масштаба не перекрывает нижнюю строку состояния."
+    }
+  }
+}

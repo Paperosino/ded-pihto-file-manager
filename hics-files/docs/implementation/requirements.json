@@ -15473,9 +15473,20 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 271,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/SEARCH_RESULTS.md",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-qt/src/index_worker.rs",
+        "crates/hics-fm-search/src/lib.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-007.json",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "scripts/batch-rename-smoke.py",
+        "gui:SEARCH"
+      ]
     },
     {
       "id": "REQ-SEARCH-008",
@@ -16210,18 +16221,44 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 1157,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/SEARCH_RESULTS.md",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-qt/src/index_worker.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/presentation.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-058.json",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "scripts/batch-rename-smoke.py",
+        "gui:SEARCH",
+        "rust:hics-fm-search:presentation::tests::unicode_ranges_and_score"
+      ]
     },
     {
       "id": "REQ-SEARCH-059",
       "source": "docs/spec/09-search-and-index.md",
       "line": 1158,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/SEARCH_RESULTS.md",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-qt/src/index_worker.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/presentation.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-059.json",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "scripts/batch-rename-smoke.py",
+        "gui:SEARCH",
+        "rust:hics-fm-search:presentation::tests::unicode_ranges_and_score"
+      ]
     },
     {
       "id": "REQ-SEARCH-060",
@@ -16289,9 +16326,22 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 1256,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/SEARCH_RESULTS.md",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-qt/src/index_worker.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/presentation.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-065.json",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "scripts/batch-rename-smoke.py",
+        "gui:SEARCH",
+        "rust:hics-fm-search:presentation::tests::unicode_ranges_and_score"
+      ]
     },
     {
       "id": "REQ-SEARCH-066",
@@ -16350,18 +16400,44 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 1392,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/SEARCH_RESULTS.md",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-qt/src/index_worker.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/provider.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-070.json",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "scripts/batch-rename-smoke.py",
+        "gui:SEARCH",
+        "rust:hics-fm-search:provider::tests::provider_order_and_failure"
+      ]
     },
     {
       "id": "REQ-SEARCH-071",
       "source": "docs/spec/09-search-and-index.md",
       "line": 1393,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/SEARCH_RESULTS.md",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-qt/src/index_worker.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/provider.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-071.json",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "scripts/batch-rename-smoke.py",
+        "gui:SEARCH",
+        "rust:hics-fm-search:provider::tests::provider_order_and_failure"
+      ]
     },
     {
       "id": "REQ-SEARCH-072",
@@ -16381,9 +16457,23 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 1395,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/SEARCH_RESULTS.md",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-qt/src/index_worker.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/provider.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-073.json",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "scripts/batch-rename-smoke.py",
+        "gui:SEARCH",
+        "rust:hics-fm-search:provider::tests::slow_provider_is_bounded",
+        "rust:hics-fm-search:provider::tests::provider_order_and_failure"
+      ]
     },
     {
       "id": "REQ-SEARCH-074",
@@ -16501,9 +16591,21 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 1491,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/SEARCH_RESULTS.md",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-qt/src/index_worker.rs",
+        "crates/hics-fm-search/src/lib.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-083.json",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "scripts/batch-rename-smoke.py",
+        "gui:SEARCH",
+        "rust:hics-fm-search:acceptance::unavailable_root_hides_old_index"
+      ]
     },
     {
       "id": "REQ-SEARCH-084",
@@ -16545,9 +16647,21 @@
       "source": "docs/spec/09-search-and-index.md",
       "line": 1495,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/SEARCH_RESULTS.md",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-qt/src/index_worker.rs",
+        "crates/hics-fm-search/src/lib.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-087.json",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "scripts/batch-rename-smoke.py",
+        "gui:LIMIT",
+        "rust:hics-fm-qt:index_search::tests::bounded_pages"
+      ]
     },
     {
       "id": "REQ-SEARCH-088",
@@ -16676,9 +16790,22 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1111,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/SEARCH_RESULTS.md",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-qt/src/index_worker.rs",
+        "crates/hics-fm-search/src/lib.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEARCH-115.json",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "scripts/batch-rename-smoke.py",
+        "gui:SEARCH",
+        "gui:LIMIT",
+        "gui:DENIED"
+      ]
     },
     {
       "id": "REQ-SEARCH-211",

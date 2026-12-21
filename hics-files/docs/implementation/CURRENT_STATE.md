@@ -4,6 +4,8 @@
 
 ## Текущее состояние, 21 декабря 2026
 
+[Выдача поиска](sessions/20261221T012412Z.md) — 0902dd78. Принято десять SEARCH. В реестре 1344 met, 2 partial, 532 unassessed. [Маршруты и проверки](SEARCH_RESULTS.md).
+
 [Запуск приложений](sessions/20261221T010209Z.md) — 67fb8891. Принято десять функциональных требований SEC, INT и THM. В реестре 1334 met, 2 partial, 542 unassessed. [Маршруты и проверки](DESKTOP_LAUNCH.md).
 
 [Вкладки и дерево](sessions/20261221T003834Z.md) — 182b1f9d. Принято десять функциональных требований NAV, VIEW, KBD, SEL и OPS. В реестре 1324 met, 2 partial, 552 unassessed. [Маршруты и проверки](TABS_AND_SPRING.md).

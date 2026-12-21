@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-059",
+  "spec": "| REQ-SEARCH-059 | Буст свежести MUST NOT применяться к результатам без `mtime` (архивные/виртуальные записи). | MUST | unit-тест |",
+  "build": "0902dd78cf9565be6d3a75d8eeb9669756a2f583",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Нет времени изменения",
+      "expected": "Не добавлять вес за свежесть при отсутствующем mtime",
+      "observed": "Синтетический документ без mtime сохраняет оценку 2.5 и нулевой boost_recency. Компонент свежести отключён и для остальных записей.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:SEARCH",
+        "rust:hics-fm-search:presentation::tests::unicode_ranges_and_score"
+      ],
+      "route": "Окно Qt → поиск в каталоге → состояние модели и проверка результата",
+      "check": "gui:SEARCH + rust:hics-fm-search:presentation::tests::unicode_ranges_and_score"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-073",
+  "spec": "| REQ-SEARCH-073 | Таймаут на внешний провайдер MUST быть 2 с; превышение — результат помечается неполным. | MUST | тест с фейковым медленным провайдером |",
+  "build": "0902dd78cf9565be6d3a75d8eeb9669756a2f583",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Предел ожидания ответа",
+      "expected": "Через 2 с завершить ожидание и отметить неполноту",
+      "observed": "Заблокированный ответ возвращает None через двухсекундный recv_timeout. Этот же исход проверен при слиянии и в видимой строке статуса.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:SEARCH",
+        "rust:hics-fm-search:provider::tests::slow_provider_is_bounded",
+        "rust:hics-fm-search:provider::tests::provider_order_and_failure"
+      ],
+      "route": "Окно Qt → поиск в каталоге → состояние модели и проверка результата",
+      "check": "gui:SEARCH + rust:hics-fm-search:provider::tests::slow_provider_is_bounded + rust:hics-fm-search:provider::tests::provider_order_and_failure"
+    }
+  ]
+}

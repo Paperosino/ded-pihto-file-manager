@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-071",
+  "spec": "| REQ-SEARCH-071 | Результаты разных провайдеров MUST NOT перемешиваться по оценке (score); порядок — сначала наш индекс. | MUST | unit-тест слияния |",
+  "build": "0902dd78cf9565be6d3a75d8eeb9669756a2f583",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Упорядочение источников",
+      "expected": "Сначала свои строки, затем внешние в порядке источника",
+      "observed": "Проверены неизменный локальный URI на первой позиции, удаление его дубликата, внешний порядок b перед a.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:SEARCH",
+        "rust:hics-fm-search:provider::tests::provider_order_and_failure"
+      ],
+      "route": "Окно Qt → поиск в каталоге → состояние модели и проверка результата",
+      "check": "gui:SEARCH + rust:hics-fm-search:provider::tests::provider_order_and_failure"
+    }
+  ]
+}

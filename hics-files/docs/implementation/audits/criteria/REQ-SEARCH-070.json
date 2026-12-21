@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-070",
+  "spec": "| REQ-SEARCH-070 | Отсутствие или ошибка провайдера MUST NOT ломать поиск и MUST NOT показывать модальный диалог. | MUST | тест: убить `tracker-miner-fs-3`, выполнить поиск |",
+  "build": "0902dd78cf9565be6d3a75d8eeb9669756a2f583",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Ошибка провайдера",
+      "expected": "Сохранить локальные совпадения и показать предупреждение без модального окна",
+      "observed": "При повторном запуске на отсутствующей шине виден статус неполноты, работает поиск и переход к исходному файлу.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:SEARCH",
+        "rust:hics-fm-search:provider::tests::provider_order_and_failure"
+      ],
+      "route": "Окно Qt → поиск в каталоге → состояние модели и проверка результата",
+      "check": "gui:SEARCH + rust:hics-fm-search:provider::tests::provider_order_and_failure"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-083",
+  "spec": "| REQ-SEARCH-083 | Отключённый/отсутствующий корень MUST NOT выдавать результаты и MUST показывать предупреждение. | MUST | тест с вынутой флешкой |",
+  "build": "0902dd78cf9565be6d3a75d8eeb9669756a2f583",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Недоступная папка",
+      "expected": "Не выдавать из индекса старые URI при отсутствии или отключении корня",
+      "observed": "Прогретый каталог отключён маркером и перемещён. Оба запроса без строк. В окне подтверждено предупреждение о пропавшей папке.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:SEARCH",
+        "rust:hics-fm-search:acceptance::unavailable_root_hides_old_index"
+      ],
+      "route": "Окно Qt → поиск в каталоге → состояние модели и проверка результата",
+      "check": "gui:SEARCH + rust:hics-fm-search:acceptance::unavailable_root_hides_old_index"
+    }
+  ]
+}
