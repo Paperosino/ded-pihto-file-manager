@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ARCV-077",
+  "spec": "| REQ-ARCV-077 | Набор фикстур MUST включать: zip 10 000 записей, zip64 (> 4 ГиБ), zip с AES-256, zipcrypto, обрезанный zip, zip с комментарием `PK\\x05\\x06`, tar с симлинками и hardlink, tar с устройствами, tar.gz, 7z solid, rar (RAR4 и RAR5), ISO9660, squashfs, deb, AppImage, архивы CP866/CP1251/UTF-8, zip-бомбы трёх видов, архив с `../` и абсолютными путями. | MUST | Наличие в `hics-fm-testkit/fixtures/archive/` и теста на каждый. |",
+  "build": "2af01616955070d90596e8560000cacab8bfb73f",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Сформировать полный корпус архивов",
+      "expected": "Проверить структуру и содержимое каждого типа",
+      "observed": "ZIP64, 10 тысяч, кодировки, пути, три лимита, шифрование, TAR, 7z, оба RAR и дисковые форматы проверены",
+      "verdict": "PASS",
+      "probes": [
+        "script:archive-fixtures"
+      ],
+      "route": "testkit → corpus.py → проверка временных архивов",
+      "check": "script:archive-fixtures"
+    }
+  ]
+}

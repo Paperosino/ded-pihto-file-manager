@@ -2310,9 +2310,25 @@
       "source": "docs/spec/16-archives.md",
       "line": 795,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_OPERATIONS.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/ExtractionPanel.qml",
+        "crates/hics-fm-qt/src/model/extraction.rs",
+        "crates/hics-fm-backend-archive/src/extract.rs",
+        "crates/hics-fm-ops/src/engine/extraction_undo.rs",
+        "qa/archive-extract/probe.cpp",
+        "qa/archive-extract/run.sh",
+        "qa/archive-undo/interrupt.py",
+        "crates/hics-fm-cli/src/extract.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-039.json",
+        "script:archive-interrupt",
+        "script:archive-extract",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-ARCV-040",
@@ -2512,18 +2528,22 @@
       "source": "docs/spec/16-archives.md",
       "line": 998,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "docs/implementation/ARCHIVE_READER.md",
+        "docs/implementation/ARCHIVE_OPERATIONS.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-qt/src/model/namespace_edits.rs",
         "crates/hics-fm-cli/src/archive_edit.rs",
-        "crates/hics-fm-backend-archive/src/edit.rs"
+        "qa/archive-create/probe.cpp",
+        "qa/archive-create/run.sh"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ARCV-052.json",
-        "scripts/test-archive-edit.py",
-        "script:archive-edit"
-      ],
-      "remaining": "Проверить отсутствие поля пароля при выборе TAR в графическом диалоге создания после его реализации."
+        "script:archive-create",
+        "script:archive-edit",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-ARCV-053",
@@ -2574,18 +2594,44 @@
       "source": "docs/spec/16-archives.md",
       "line": 1071,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_OPERATIONS.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/ExtractionPanel.qml",
+        "crates/hics-fm-qt/src/model/extraction.rs",
+        "crates/hics-fm-backend-archive/src/extract.rs",
+        "crates/hics-fm-ops/src/engine/extraction_undo.rs",
+        "qa/archive-extract/probe.cpp",
+        "qa/archive-extract/run.sh"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-055.json",
+        "script:archive-extract",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-ARCV-056",
       "source": "docs/spec/16-archives.md",
       "line": 1072,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_OPERATIONS.md",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/ExtractionPanel.qml",
+        "crates/hics-fm-qt/src/model/extraction.rs",
+        "crates/hics-fm-backend-archive/src/extract.rs",
+        "crates/hics-fm-ops/src/engine/extraction_undo.rs",
+        "qa/archive-extract/probe.cpp",
+        "qa/archive-extract/run.sh"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-056.json",
+        "script:archive-extract",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-ARCV-057",
@@ -2808,9 +2854,19 @@
       "source": "docs/spec/16-archives.md",
       "line": 1251,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/ARCHIVE_OPERATIONS.md",
+        "crates/hics-fm-cli/src/extract.rs",
+        "crates/hics-fm-ops/src/engine/extraction_undo.rs",
+        "qa/archive-undo/full.sh",
+        "qa/archive-undo/interrupt.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-074.json",
+        "script:archive-full",
+        "script:archive-interrupt"
+      ]
     },
     {
       "id": "REQ-ARCV-075",
@@ -2835,9 +2891,15 @@
       "source": "docs/spec/16-archives.md",
       "line": 1277,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-testkit/fixtures/archive/corpus.py",
+        "crates/hics-fm-testkit/fixtures/archive/rar.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-077.json",
+        "script:archive-fixtures"
+      ]
     },
     {
       "id": "REQ-ARCV-078",
